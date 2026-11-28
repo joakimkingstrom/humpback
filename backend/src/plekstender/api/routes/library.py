@@ -1173,8 +1173,7 @@ async def get_artist_appears_on(
     if not songs:
         return AppearsOnOut(albums=[])
     summaries = {
-        a.rating_key: a
-        for a in await _albums(db, user.id, us, Album.rating_key.in_(list(songs)))
+        a.rating_key: a for a in await _albums(db, user.id, us, Album.rating_key.in_(list(songs)))
     }
     album_artists = (
         await db.execute(

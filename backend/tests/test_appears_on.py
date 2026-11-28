@@ -34,7 +34,8 @@ def test_credits_by_the_track_artist_key() -> None:
 
 
 def test_a_band_in_the_library_keeps_its_name_whole() -> None:
-    """"Simon & Garfunkel" is "Simon" and "Garfunkel" only when they aren't a library artist."""
+    """A credit like "Simon & Garfunkel" names "Simon" and "Garfunkel" only when the band isn't
+    a library artist."""
     known = frozenset({"simon and garfunkel"})
     assert credits("simon", None, "Simon & Garfunkel", "Song") is True
     assert credits("simon", None, "Simon & Garfunkel", "Song", known) is False
