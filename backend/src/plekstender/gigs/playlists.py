@@ -53,7 +53,8 @@ MAX_ARTISTS = 4  # per gig (a festival's bill can be long)
 
 
 def bill_names(names: list[str]) -> str:
-    """"A", "A and B", "A, B, and C" (an Oxford comma before the last of three or more)."""
+    """Names joined as "A", "A and B", or "A, B, and C" (an Oxford comma before the last of
+    three or more)."""
     if len(names) <= 2:
         return " and ".join(names)
     return f"{', '.join(names[:-1])}, and {names[-1]}"
