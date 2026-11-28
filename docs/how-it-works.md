@@ -563,6 +563,7 @@ All from the whole history (Plex plays and imports, `history/insights.py`), matc
 - **Library → Playlists**: importing a playlist is above the playlists, not below them.
 - **Sorts are remembered** in this browser, each page its own (`useStoredChoice`, which the cover sizes use too): the library's artists and albums (and their genre / style / mood switch), and a genre's page. Rate's settings and Artwork's sort already were.
 - **Song previews** (Profile, off by default: `Preferences.track_previews`): a play button before each song on album pages and in an artist's most popular songs, playing the same 40-second preview as Rate.
+- **README**: a warning near the top (Plekstender changes quickly: read the release notes before updating, and keep backups), and a *Backups* section: the database with `pg_dump`, the `data` volume, and the music files when Plekstender may change them.
 
 ## Polish, second round (27 Nov)
 - **Gig rows**: the "Got a ticket" pill asks before taking the ticket back; a starred gig without one has a dashed "Got a ticket?" pill. On the right, in order: add to calendar (an icon, starred gigs), make or rebuild the before-the-gig playlist (an icon), Tickets / Details, and the star. The playlist button makes it now (`POST /api/live/shows/{id}/playlist`, setlist.fm's recent setlists as for the automatic ones), also when it was deleted before and whether or not gig playlists are turned on; gigs carry `playlist_id` when they have one.

@@ -9,6 +9,9 @@ A self-hosted helper app for Plex & Plexamp music libraries: rate songs, albums 
 
 Plekstender isn't affiliated with or endorsed by Plex.
 
+> [!WARNING]
+> Plekstender is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/plekstender/releases), and take regular [backups](#backups).
+
 ![artist page](screenshots/SCR-20261122-bucl.png)
 
 ## What it does
@@ -86,6 +89,25 @@ Open your Plekstender address in Safari and choose **Share → Add to Home Scree
 - **Gigs, second source:** a free Ticketmaster Discovery API key (an app at [developer.ticketmaster.com](https://developer.ticketmaster.com); Settings → Services, or `TICKETMASTER_API_KEY`) adds Ticketmaster's shows; shows both sources find are listed once. Starred shows are in a private calendar feed (Gigs → Upcoming → Your calendar) that calendar apps fetch without signing in, so `APP_URL` must be reachable from them.
 - **Image search:** start with `--profile search` to run SearXNG next to Plekstender, or point `SEARXNG_URL` at your own.
 - **Artist folders:** to save `artist.jpg` next to your music, mount the music folder read-write into the **worker** container only (see `compose.override.example.yaml`; the web app never touches music files) and set it up in Settings → Music files.
+
+### Backups
+
+Back up regularly, and before every update:
+
+- **The database** (ratings, history, playlists, settings): with the stack running,
+
+  ```bash
+  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > plekstender.dump
+  ```
+
+  To restore it, stop the app (`docker compose stop frontend worker`), then run `docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < plekstender.dump` and start it again.
+- **The `data` volume** (fonts, uploads, logo packs, previews, video covers), for example:
+
+  ```bash
+  docker run --rm -v plekstender_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/plekstender-data.tgz -C /data .
+  ```
+
+- **Your music files**, if you've allowed Plekstender to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
 
 ### Who can sign in
 
