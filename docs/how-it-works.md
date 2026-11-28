@@ -482,7 +482,7 @@ All from the whole history (Plex plays and imports, `history/insights.py`), matc
 ## Appears on (28 Nov)
 Artist pages have an *Appears on* card below the releases: albums by others that the artist is on, newest first, each with the artist's songs on it (`GET …/library/artists/{key}/appears-on`).
 - **Which songs:** on an album whose album artist isn't them, a song whose track artist (Plex's `originalTitle`) is them, as on *Various Artists* compilations; or one of the names in it ("Portishead feat. Radiohead", "A & B", "A x B", "A with B"); or a guest named in its title ("Song (feat. Radiohead)", "[ft. …]", "featuring …") (`plekstender/appears_on.py`).
-- **Whole names only:** after normalising (as artist keys are), so "Radioheads Tribute" isn't Radiohead. In SQL, a rough match on the name's longest word comes first, then the exact one in Python, as the Covers card does.
+- **Whole names only:** after normalising (as artist keys are), so "Radioheads Tribute" isn't Radiohead. A name that is itself an artist in the library isn't split: with Simon & Garfunkel in the library, "Simon & Garfunkel" isn't "Simon" and "Garfunkel" (guests are still split off: "Simon & Garfunkel feat. X"). In SQL, a rough match on the name's longest word comes first, then the exact one in Python, as the Covers card does.
 - **The grid:** the same covers as the releases, at the releases' cover size, with each album's artist, the year, and the songs ("Lucky, Airbag, and Creep"; all of them in a tooltip).
 
 ## Song versions (28 Nov)

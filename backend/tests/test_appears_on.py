@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 
 from plekstender.appears_on import credits
-from tests.fakes import FakePlex, _track
+from tests.fakes import FakePlex, _artist, _track
 from tests.test_sync import owner_with_library
 
 
@@ -33,6 +33,18 @@ def test_credits_by_the_track_artist_key() -> None:
     assert credits("radiohead", "radiohead", None, "Song")
 
 
+def test_a_band_in_the_library_keeps_its_name_whole() -> None:
+    """"Simon & Garfunkel" is "Simon" and "Garfunkel" only when they aren't a library artist."""
+    known = frozenset({"simon and garfunkel"})
+    assert credits("simon", None, "Simon & Garfunkel", "Song") is True
+    assert credits("simon", None, "Simon & Garfunkel", "Song", known) is False
+    assert credits("simon and garfunkel", None, "Simon & Garfunkel", "Song", known) is True
+    # A guest of theirs is still split off; the band itself stays whole.
+    assert credits("radiohead", None, "Simon & Garfunkel feat. Radiohead", "Song", known) is True
+    assert credits("simon", None, "Simon & Garfunkel feat. Radiohead", "Song", known) is False
+    assert credits("simon", None, None, "Song (feat. Simon & Garfunkel)", known) is False
+
+
 async def test_appears_on(app: FastAPI, plex: FakePlex) -> None:
     def song(key: int, title: str, album: int, artist: int, number: int, credit: str | None):
         track = _track(key, title, album, artist, number, 100)
@@ -43,8 +55,10 @@ async def test_appears_on(app: FastAPI, plex: FakePlex) -> None:
     # On Portishead's Dummy: one song credits them as a guest, another names them in its title.
     song(3091, "Roads", 202, 101, 1, "Portishead feat. Radiohead")
     song(3092, "Sour Times (feat. Radiohead)", 202, 101, 3, None)
-    # Not them: a longer name.
+    # Not them: a longer name, or a band named with theirs that's in the library.
     song(3093, "Tribute", 203, 102, 2, "Radioheads Tribute")
+    plex.library.items[105] = _artist(105, "Radiohead & Friends")
+    song(3094, "Friends", 202, 101, 5, "Radiohead & Friends")
     owner, sid = await owner_with_library(app, plex)
 
     found = (await owner.get(f"/api/servers/{sid}/library/artists/100/appears-on")).json()

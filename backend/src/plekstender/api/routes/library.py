@@ -1158,9 +1158,17 @@ async def get_artist_appears_on(
             )
         )
     ).all()
+    # The library's artists, whose names aren't split: "Simon & Garfunkel" isn't "Simon".
+    known = frozenset(
+        k
+        for k in await db.scalars(
+            select(Artist.name_key).where(Artist.server_id == us.server_id).distinct()
+        )
+        if k
+    )
     songs: dict[int, list[Any]] = {}
     for row in rows:
-        if credits(key, row.artist_key, row.original_title, row.title):
+        if credits(key, row.artist_key, row.original_title, row.title, known):
             songs.setdefault(row.album_rating_key, []).append(row)
     if not songs:
         return AppearsOnOut(albums=[])
