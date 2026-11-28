@@ -288,6 +288,23 @@ class ArtistArea(Base):
     checked_at: Mapped[dt.datetime]
 
 
+class BandMembers(Base):
+    """A band's members, as MusicBrainz lists them (its "member of band" relations), with a
+    short Wikipedia summary and photo of each where Wikidata links one (artist pages). Shared by
+    every server, by the band's MusicBrainz ID. A solo artist is kept as `is_group` False, so
+    it isn't looked up again soon (see plekstender.band_members)."""
+
+    __tablename__ = "band_members"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    is_group: Mapped[bool] = mapped_column(default=False)
+    # [{mbid, name, instruments, begin, end, current, founder, bio, page_url, photo,
+    #   photo_page}], current members first.
+    members: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AlbumColour(Base):
     """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
     was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""

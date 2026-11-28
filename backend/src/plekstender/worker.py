@@ -837,6 +837,27 @@ async def enqueue_discover_art() -> None:
         pass
 
 
+@app.task(queue="maintenance")
+async def look_up_band_members(mbid: str) -> None:
+    """When an artist page asks: the band's members, on MusicBrainz and Wikipedia (see
+    plekstender.band_members)."""
+    from plekstender import band_members
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        row = await band_members.look_up(db, http, get_settings(), mbid)
+    log.info("Looked up the members of %s: %d", mbid, len(row.members))
+
+
+async def enqueue_band_members(mbid: str) -> None:
+    """Look a band's members up, once at a time per band."""
+    try:
+        await look_up_band_members.configure(queueing_lock=f"band-members:{mbid}").defer_async(
+            mbid=mbid
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 @app.periodic(cron="*/10 * * * *", periodic_id="cover-songs")
 @app.task(queue="maintenance", queueing_lock="cover-songs", lock="cover-songs")
 async def find_cover_songs(timestamp: int | None = None) -> None:

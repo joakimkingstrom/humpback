@@ -6,6 +6,8 @@ their own Plex account can access, in the music libraries they selected.
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -19,7 +21,9 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select, true, tu
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
+from plekstender import band_members, musicbrainz
 from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     AlbumDetail,
@@ -33,6 +37,8 @@ from plekstender.api.schemas import (
     ArtistNeighboursOut,
     ArtistPage,
     ArtistSummary,
+    BandMemberOut,
+    BandMembersOut,
     CoveredSong,
     CoverOf,
     CoverOriginalIn,
@@ -58,6 +64,7 @@ from plekstender.artist_countries import ArtistKey, artist_country
 from plekstender.db.models import (
     Album,
     Artist,
+    BandMembers,
     FolderVideo,
     ItemTag,
     MediaFile,
@@ -76,8 +83,10 @@ from plekstender.sync.parse import core_title, normalise_artist, normalise_title
 from plekstender.tags.lyrics_kinds import Kind, best
 from plekstender.tags.read import LYRICS_READER
 from plekstender.tags.scan import video_folder
+from plekstender.worker import enqueue_band_members
 
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
+photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 
 ArtistSort = Literal["title", "popularity", "plays", "rating", "added"]
 AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "plays", "popularity"]
@@ -1277,6 +1286,82 @@ async def get_artist_covers(
             )
         )
     return ArtistCoversOut(covers=out_mine, covered=out_covered)
+
+
+@router.get("/library/artists/{rating_key}/members", response_model=BandMembersOut)
+async def get_artist_members(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> BandMembersOut:
+    """A band's members, current ones first, with a short Wikipedia summary and photo each.
+    Looked up by the worker the first time (and once a month): "looking" until then."""
+    us = await get_user_server(db, user, server_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    artist = await db.scalar(
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+    )
+    if artist is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    if not artist.mbid or not musicbrainz.MBID.fullmatch(artist.mbid):
+        return BandMembersOut(status="none", members=[])
+    row = await db.get(BandMembers, artist.mbid)
+    if band_members.due(row, dt.datetime.now(dt.UTC)):
+        await enqueue_band_members(artist.mbid)
+    if row is None:
+        return BandMembersOut(status="looking", members=[])
+    if not row.is_group:
+        return BandMembersOut(status="none", members=[])
+    # Members who are artists in the library too (by MusicBrainz ID, else by name).
+    mbids = [m["mbid"] for m in row.members]
+    names = [normalise_artist(m["name"]) for m in row.members]
+    in_library: dict[str, int] = {}
+    for key, mbid, name_key in await db.execute(
+        select(Artist.rating_key, Artist.mbid, Artist.name_key)
+        .join(a_state, a_cond)
+        .where(*a_where, or_(Artist.mbid.in_(mbids), Artist.name_key.in_(names)))
+    ):
+        if mbid:
+            in_library.setdefault(mbid, key)
+        if name_key:
+            in_library.setdefault(f"name:{name_key}", key)
+    return BandMembersOut(
+        status="done",
+        members=[
+            BandMemberOut(
+                mbid=m["mbid"],
+                name=m["name"],
+                instruments=m.get("instruments") or [],
+                begin=m.get("begin"),
+                end=m.get("end"),
+                current=bool(m.get("current")),
+                founder=bool(m.get("founder")),
+                rating_key=in_library.get(m["mbid"])
+                or in_library.get(f"name:{normalise_artist(m['name'])}"),
+                bio=m.get("bio"),
+                page_url=m.get("page_url"),
+                photo=f"/api/band-member-photos/{m['mbid']}" if m.get("photo") else None,
+                photo_page=m.get("photo_page"),
+            )
+            for m in row.members
+        ],
+    )
+
+
+@photos_router.get(
+    "/{mbid}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
+    dependencies=[rate_limit("band-member-photos", limit=600, window=60)],
+)
+async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> Response:
+    """A band member's photo, as Plekstender keeps it (from Wikimedia Commons)."""
+    if not musicbrainz.MBID.fullmatch(mbid):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    try:
+        body = await asyncio.to_thread(band_members.photo_path(settings, mbid).read_bytes)
+    except OSError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    kind = "image/png" if body.startswith(b"\x89PNG") else "image/jpeg"
+    return Response(body, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/library/artists/{rating_key}", response_model=ArtistDetail)

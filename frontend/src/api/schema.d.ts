@@ -677,6 +677,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Artist Members
+         * @description A band's members, current ones first, with a short Wikipedia summary and photo each.
+         *     Looked up by the worker the first time (and once a month): "looking" until then.
+         */
+        get: operations["get_artist_members_api_servers__server_id__library_artists__rating_key__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}": {
         parameters: {
             query?: never;
@@ -4751,6 +4772,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/band-member-photos/{mbid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Band Member Photo
+         * @description A band member's photo, as Plekstender keeps it (from Wikimedia Commons).
+         */
+        get: operations["band_member_photo_api_band_member_photos__mbid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artwork/fonts": {
         parameters: {
             query?: never;
@@ -5951,6 +5992,71 @@ export interface components {
              * @default 0
              */
             blur: number;
+        };
+        /** BandMemberOut */
+        BandMemberOut: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /**
+             * Instruments
+             * @description What they play, as MusicBrainz says.
+             */
+            instruments: string[];
+            /**
+             * Begin
+             * @description When they joined: a year, or a date.
+             */
+            begin: string | null;
+            /**
+             * End
+             * @description When they left; None while they're in the band.
+             */
+            end: string | null;
+            /** Current */
+            current: boolean;
+            /** Founder */
+            founder: boolean;
+            /**
+             * Rating Key
+             * @description Their own artist page in the library, if any.
+             */
+            rating_key: number | null;
+            /**
+             * Bio
+             * @description The start of their English Wikipedia article.
+             */
+            bio: string | null;
+            /**
+             * Page Url
+             * @description That article.
+             */
+            page_url: string | null;
+            /**
+             * Photo
+             * @description Their photo (from Wikimedia Commons): an API path.
+             */
+            photo: string | null;
+            /**
+             * Photo Page
+             * @description The photo's page on Wikimedia Commons (credit).
+             */
+            photo_page: string | null;
+        };
+        /** BandMembersOut */
+        BandMembersOut: {
+            /**
+             * Status
+             * @description none: not a band, or not on MusicBrainz; looking: the worker is on it.
+             * @enum {string}
+             */
+            status: "none" | "looking" | "done";
+            /**
+             * Members
+             * @description Current members first.
+             */
+            members: components["schemas"]["BandMemberOut"][];
         };
         /** BestCoversJobIn */
         BestCoversJobIn: {
@@ -12837,6 +12943,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistCoversOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_artist_members_api_servers__server_id__library_artists__rating_key__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandMembersOut"];
                 };
             };
             /** @description Validation Error */
@@ -20216,6 +20354,45 @@ export interface operations {
             path: {
                 mbid: string;
                 kind: "background" | "banner" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    band_member_photo_api_band_member_photos__mbid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mbid: string;
             };
             cookie?: never;
         };
