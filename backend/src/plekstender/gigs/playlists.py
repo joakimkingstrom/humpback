@@ -50,6 +50,16 @@ MIN_SHARE = 0.25  # of those shows, to count as "been playing"
 MIN_SONGS = 8  # fewer than this: the most played ones instead
 FALLBACK_SONGS = 15
 MAX_ARTISTS = 4  # per gig (a festival's bill can be long)
+
+
+def bill_names(names: list[str]) -> str:
+    """Names joined as "A", "A and B", or "A, B, and C" (an Oxford comma before the last of
+    three or more)."""
+    if len(names) <= 2:
+        return " and ".join(names)
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
 MAX_MISSING = 50  # setlist songs not in the library, listed on the playlist's card
 SETLISTFM_INTERVAL = 0.6  # its limit is about two requests a second
 
@@ -485,7 +495,7 @@ async def _make_before(
         parts.append(Part(a["name"], usual, a.get("rating_key")))
     us, matched = await _best_server(db, servers, parts)
     show = group[0]
-    names = ", ".join(reversed([a["name"] for a in bill]))  # headliners first
+    names = bill_names(list(reversed([a["name"] for a in bill])))  # headliners first
     place = ", ".join(x for x in (show.venue, show.city) if x)
     await _save(
         db,
@@ -496,7 +506,7 @@ async def _make_before(
         gig_date=show.start_date,
         us=us,
         matched=matched,
-        name=f"Before the gig: {names}, {nice_date(show.start_date)}",
+        name=f"{names} pre-gig playlist",
         description=(
             f"What {names} {'has' if len(bill) == 1 else 'have'} been playing lately "
             f"(recent setlists on setlist.fm), for the gig"
@@ -625,7 +635,7 @@ async def _after(
             for s in setlists
         ]
         us, matched = await _best_server(db, servers, parts)
-        names = ", ".join(str(a.get("name")) for a in gig.artists[:MAX_ARTISTS])
+        names = bill_names([str(a.get("name")) for a in gig.artists[:MAX_ARTISTS]])
         place = ", ".join(x for x in (gig.venue, gig.city) if x)
         await _save(
             db,
@@ -636,9 +646,7 @@ async def _after(
             gig_date=gig.date,
             us=us,
             matched=matched,
-            name=f"{names} live"
-            + (f", {gig.venue}" if gig.venue else "")
-            + f", {nice_date(gig.date)}",
+            name=f"{names} post-gig playlist",
             description=(
                 "What was played"
                 + (f" at {place}" if place else "")
