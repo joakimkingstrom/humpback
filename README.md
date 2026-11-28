@@ -88,7 +88,7 @@ Open your Plekstender address in Safari and choose **Share → Add to Home Scree
 - **Gigs from setlist.fm:** Gigs → Been to can import the concerts people marked as attended on setlist.fm with an admin's free, non-commercial API key (Settings → Services, or `SETLISTFM_API_KEY`). Venues are placed on the gig map with OpenStreetMap's Nominatim (one request a second, results shared).
 - **Gigs, second source:** a free Ticketmaster Discovery API key (an app at [developer.ticketmaster.com](https://developer.ticketmaster.com); Settings → Services, or `TICKETMASTER_API_KEY`) adds Ticketmaster's shows; shows both sources find are listed once. Starred shows are in a private calendar feed (Gigs → Upcoming → Your calendar) that calendar apps fetch without signing in, so `APP_URL` must be reachable from them.
 - **Image search:** start with `--profile search` to run SearXNG next to Plekstender, or point `SEARXNG_URL` at your own.
-- **Artist folders:** to save `artist.jpg` next to your music, mount the music folder read-write into the **worker** container only (see `compose.override.example.yaml`; the web app never touches music files) and set it up in Settings → Music files.
+- **Music files and artist folders:** to read and edit your files' tags, find lyrics, or save `artist.jpg` next to your music, set `MUSIC_MOUNT` in `.env` to your music folder. `compose.yaml` mounts it read-write at `/music` in the **worker** container only (the web app never touches music files). Then set it up in Settings → Music files.
 
 ### Backups
 

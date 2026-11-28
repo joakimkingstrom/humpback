@@ -88,6 +88,15 @@ services:
     networks:
       - db
       - default
+    # A service's own `volumes:` replaces the shared list (it isn't added to it), so the
+    # data volume is listed again: without it /data is read-only in the worker.
+    # The music folder is mounted read-write at /music, in the worker only (the web app never
+    # touches music files): set MUSIC_MOUNT in .env, then set the folder up in Settings ->
+    # Music files. Without MUSIC_MOUNT, /music is an empty volume and the music file features
+    # say so.
+    volumes:
+      - data:/data
+      - ${MUSIC_MOUNT:-no-music}:/music
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -176,4 +185,6 @@ networks:
 volumes:
   db:
   data:
+  # Stands in for the music folder when MUSIC_MOUNT isn't set (see the worker).
+  no-music:
   letsencrypt:

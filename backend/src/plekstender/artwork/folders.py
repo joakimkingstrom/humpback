@@ -83,6 +83,16 @@ def is_dir(path: Path) -> bool:
     return path.is_dir()
 
 
+def is_empty(path: Path) -> bool:
+    """A folder with nothing in it: the music folder isn't mounted (compose.yaml mounts an
+    empty volume when MUSIC_MOUNT isn't set)."""
+    return next(path.iterdir(), None) is None
+
+
+# What to do when the worker can't see the music folder.
+MOUNT_HINT = "Set MUSIC_MOUNT in .env to your music folder (compose.yaml mounts it at /music)."
+
+
 def _write(folder: Path, data: bytes) -> Path:
     if not folder.is_dir():
         raise FolderError(f"{folder} doesn't exist in Plekstender's container (is it mounted?).")
@@ -130,8 +140,12 @@ async def check_mapping(
     result: dict[str, object] = {"root_ok": False, "problem": None, "example": None}
     if not server.local_path_prefix or not await asyncio.to_thread(is_dir, root):
         result["problem"] = (
-            f"{server.local_path_prefix} doesn't exist in the worker container. Mount your "
-            "music folder there (see compose.override.example.yaml)."
+            f"{server.local_path_prefix} doesn't exist in the worker container. {MOUNT_HINT}"
+        )
+        return result
+    if await asyncio.to_thread(is_empty, root):
+        result["problem"] = (
+            f"{server.local_path_prefix} is empty in the worker container. {MOUNT_HINT}"
         )
         return result
     result["root_ok"] = True

@@ -253,6 +253,7 @@ Requests after using Phases 1–4 on the real library. Notes in italics are how 
 ## Music files and the tag editor
 
 **Music folder on the worker only**
+- Mounted by `compose.yaml` from `MUSIC_MOUNT` (in `.env`) at `/music` in the worker (28 Nov; there used to be a second compose file, `compose.musicmount.yaml`, just for this). Without `MUSIC_MOUNT`, `/music` is an empty volume (`no-music`), so the stack starts anyway; the folder check and the scan then say the folder is empty and to set `MUSIC_MOUNT`.
 - Only the worker mounts the music folder (read-write); the web container never touches music files. "Save to artist folders" becomes a background job (the rendered image is handed over through `/data`), and the folder check runs in the worker.
 
 **Tag editor** (server owners; off until an admin turns it on)

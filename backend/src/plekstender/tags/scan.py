@@ -23,6 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender.artwork.folders import MOUNT_HINT, is_empty
 from plekstender.config import get_settings
 from plekstender.db.models import (
     FileScan,
@@ -447,10 +448,9 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
             raise ScanError("Set up the music folder first (Settings → Music files).")
         root = Path(server.local_path_prefix)
         if not await asyncio.to_thread(root.is_dir):
-            raise ScanError(
-                f"{root} doesn't exist in the worker container. Mount your music folder there "
-                "(see compose.override.example.yaml)."
-            )
+            raise ScanError(f"{root} doesn't exist in the worker container. {MOUNT_HINT}")
+        if await asyncio.to_thread(is_empty, root):
+            raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
         resolved = await asyncio.to_thread(root.resolve)
         stats = await _scan(db, scan, server, resolved)
         scan.stats = stats
