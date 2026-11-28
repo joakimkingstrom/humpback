@@ -24,6 +24,7 @@ import { GameSettingsPage } from './pages/GameSettingsPage'
 import { GigsPage } from './pages/GigsPage'
 import { MapPage } from './pages/MapPage'
 import { PlaylistEditorPage, PlaylistsPage } from './pages/PlaylistsPage'
+import { PlaylistImagesPage } from './pages/PlaylistImagesPage'
 import { RatePage } from './pages/RatePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RatingsPage } from './pages/RatingsPage'
@@ -145,6 +146,7 @@ const router = createBrowserRouter([
           { path: 'files', element: <FilesSettingsPage /> },
           { path: 'files/:part', element: <FilesSettingsPage /> },
           { path: 'new-music', element: <NewMusicSettingsPage /> },
+          { path: 'playlist-images', element: <PlaylistImagesPage /> },
           { path: 'game', element: <GameSettingsPage /> },
           { path: 'jobs', element: <JobsPage /> },
           { path: 'library', element: <LibrarySettingsPage /> },

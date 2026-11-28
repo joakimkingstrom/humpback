@@ -1,0 +1,233 @@
+"""Playlist images: a server's presets (its owner changes them), and previews of an image."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+
+from plekstender import musicbrainz
+from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.ratelimit import rate_limit
+from plekstender.api.routes.artwork import owner_server
+from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.db.instance import get_fonts
+from plekstender.db.models import Album, Artist, PlaylistArtPreset, UserServer
+from plekstender.playlists import images
+from plekstender.playlists.artwork import ArtStyle
+from plekstender.plex.server import PlexServerClient
+from plekstender.plex.tv import PlexError
+
+router = APIRouter(prefix="/api/servers/{server_id}/playlist-art", tags=["playlists"])
+
+COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
+
+
+class PlaylistArtPresetOut(BaseModel):
+    id: int
+    name: str
+    style: ArtStyle
+    is_default: bool = Field(description="Used for playlists made in one click.")
+    for_gigs: bool = Field(description="Used for pre- and post-gig playlists.")
+
+
+class PlaylistArtPresetIn(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    style: ArtStyle
+
+
+class PresetRoleIn(BaseModel):
+    role: Literal["default", "gigs"]
+
+
+class ArtPreviewIn(BaseModel):
+    style: ArtStyle
+    title: Annotated[str, Field(max_length=200)]
+    seed: int = 0
+    size: Annotated[int, Field(ge=120, le=1000)] = 500
+    artist_key: int | None = Field(
+        default=None, description="Whose photo, for an artist photo (else the top artist)."
+    )
+
+
+class ArtPreviewOut(BaseModel):
+    image: str = Field(description="The image, as a data: URL (JPEG).")
+    fits: bool = Field(description="False: the name is too long to read, and was cut.")
+    shown: str = Field(description="The name as the image shows it.")
+    rows: int
+    font_px: int = Field(description="How tall the letters are, at 1000 px.")
+    photos: int = Field(description="How many photos the artist has on fanart.tv.")
+
+
+def _out(preset: PlaylistArtPreset) -> PlaylistArtPresetOut:
+    return PlaylistArtPresetOut.model_validate(images.preset_out(preset))
+
+
+async def _check_font(db: DbDep, style: ArtStyle) -> None:
+    offered = {name for names in (await get_fonts(db)).values() for name in names}
+    if style.font not in offered:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "That font isn't offered here (Settings → Text logo fonts).",
+        )
+
+
+async def _preset(db: DbDep, us: UserServer, preset_id: int) -> PlaylistArtPreset:
+    preset = await db.get(PlaylistArtPreset, preset_id)
+    if preset is None or preset.server_id != us.server_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such preset")
+    return preset
+
+
+@router.get("/presets", response_model=list[PlaylistArtPresetOut])
+async def list_presets(server_id: int, db: DbDep, user: UserDep) -> list[PlaylistArtPresetOut]:
+    """The server's looks for playlist images (a starter set until its owner changes them)."""
+    us = await get_user_server(db, user, server_id)
+    return [_out(p) for p in await images.presets(db, us.server_id)]
+
+
+@router.post("/presets", response_model=PlaylistArtPresetOut, status_code=201)
+async def add_preset(
+    server_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
+) -> PlaylistArtPresetOut:
+    us = await owner_server(db, user, server_id)
+    await _check_font(db, body.style)
+    existing = await images.presets(db, us.server_id)
+    preset = PlaylistArtPreset(
+        server_id=us.server_id,
+        name=body.name.strip(),
+        style=body.style.model_dump(),
+        position=max((p.position for p in existing), default=0) + 1,
+    )
+    db.add(preset)
+    await db.commit()
+    return _out(preset)
+
+
+@router.put("/presets/{preset_id}", response_model=PlaylistArtPresetOut)
+async def update_preset(
+    server_id: int, preset_id: int, body: PlaylistArtPresetIn, db: DbDep, user: UserDep
+) -> PlaylistArtPresetOut:
+    us = await owner_server(db, user, server_id)
+    preset = await _preset(db, us, preset_id)
+    if body.style.font != ArtStyle.model_validate(preset.style).font:
+        await _check_font(db, body.style)
+    preset.name, preset.style = body.name.strip(), body.style.model_dump()
+    await db.commit()
+    return _out(preset)
+
+
+@router.delete("/presets/{preset_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_preset(server_id: int, preset_id: int, db: DbDep, user: UserDep) -> Response:
+    us = await owner_server(db, user, server_id)
+    preset = await _preset(db, us, preset_id)
+    if preset.is_default or preset.for_gigs:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This preset is in use as a default: make another one the default first.",
+        )
+    await db.delete(preset)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/presets/{preset_id}/role", response_model=list[PlaylistArtPresetOut])
+async def set_role(
+    server_id: int, preset_id: int, body: PresetRoleIn, db: DbDep, user: UserDep
+) -> list[PlaylistArtPresetOut]:
+    """Make a preset the default for one-click playlists, or the one for gig playlists."""
+    us = await owner_server(db, user, server_id)
+    chosen = await _preset(db, us, preset_id)
+    for preset in await images.presets(db, us.server_id):
+        if body.role == "default":
+            preset.is_default = preset.id == chosen.id
+        else:
+            preset.for_gigs = preset.id == chosen.id
+    await db.commit()
+    return [_out(p) for p in await images.presets(db, us.server_id)]
+
+
+async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> list[bytes]:
+    """Nine of the library's best-known albums' covers, for previews."""
+    thumbs = await db.scalars(
+        select(Album.thumb)
+        .where(Album.server_id == server_id, Album.thumb.is_not(None))
+        .order_by(Album.popularity.desc().nulls_last(), Album.rating_key)
+        .limit(9)
+    )
+    return await album_covers(client, [t for t in thumbs if t])
+
+
+async def album_covers(client: PlexServerClient, thumbs: list[str]) -> list[bytes]:
+    async def one(thumb: str) -> bytes | None:
+        try:
+            body, _ = await client.photo(thumb, COVER_PX)
+        except PlexError:
+            return None
+        return body
+
+    found = await asyncio.gather(*(one(t) for t in thumbs[:9]))
+    return [b for b in found if b]
+
+
+async def _artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
+    """The artist's MusicBrainz ID (the given one, else the library's best-known with one)."""
+    query = select(Artist.mbid).where(Artist.server_id == server_id, Artist.mbid.is_not(None))
+    if artist_key is not None:
+        query = query.where(Artist.rating_key == artist_key)
+    else:
+        query = query.order_by(Artist.popularity.desc().nulls_last(), func.random())
+    for mbid in await db.scalars(query.limit(20)):
+        if mbid and musicbrainz.MBID.fullmatch(mbid):
+            return mbid
+    return None
+
+
+@router.post(
+    "/preview",
+    response_model=ArtPreviewOut,
+    dependencies=[rate_limit("playlist-art-preview", limit=120, window=60)],
+)
+async def preview(
+    server_id: int,
+    body: ArtPreviewIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> ArtPreviewOut:
+    """An image in a style, for a name: what it looks like, and whether the name fits."""
+    us = await get_user_server(db, user, server_id)
+    covers: list[bytes] = []
+    photo: bytes | None = None
+    photos = 0
+    if body.style.background == "covers":
+        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
+    elif body.style.background == "artist":
+        mbid = await _artist_mbid(db, us.server_id, body.artist_key)
+        urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
+        photos = len(urls)
+        url = images.pick(urls, body.seed)
+        photo = await images.picture(http, url) if url else None
+    jpeg, fit = await images.make(
+        http,
+        settings,
+        body.style,
+        body.title,
+        seed=body.seed,
+        side=body.size,
+        pictures=images.Pictures(covers=covers, photo=photo),
+    )
+    return ArtPreviewOut(
+        image="data:image/jpeg;base64," + base64.b64encode(jpeg).decode(),
+        fits=fit.fits,
+        shown=fit.shown,
+        rows=len(fit.lines),
+        font_px=fit.font_px,
+        photos=photos,
+    )

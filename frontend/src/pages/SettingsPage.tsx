@@ -92,6 +92,11 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
           })),
         },
         { to: '/settings/new-music', label: 'New music', keywords: 'new releases albums added automatic actions playlist' },
+        {
+          to: '/settings/playlist-images',
+          label: 'Playlist images',
+          keywords: 'playlist cover image artwork preset font colours gradient pattern artist photo fanart.tv gigs',
+        },
       ],
     })
   if (admin)
