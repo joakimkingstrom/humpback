@@ -8,7 +8,8 @@ import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
-import { useLyricsIcons } from '../api/hooks'
+import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
+import { PlayButton } from '../components/PlayButton'
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
@@ -524,6 +525,7 @@ function TrackList({
   showListens?: boolean
 }) {
   const lyricsIcons = useLyricsIcons()
+  const previews = useTrackPreviews()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   return (
     <>
@@ -536,6 +538,7 @@ function TrackList({
           <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">
             {showAlbum ? i + 1 : (t.number ?? '')}
           </span>
+          {previews && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this song">

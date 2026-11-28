@@ -9709,6 +9709,12 @@ export interface components {
              */
             lyrics_icons: boolean;
             /**
+             * Track Previews
+             * @description A play button on song rows (album and artist pages): a 40-second preview.
+             * @default false
+             */
+            track_previews: boolean;
+            /**
              * Instance Notifications
              * @description Admins: notifications about this Plekstender's services.
              * @default true

@@ -162,6 +162,10 @@ class Preferences(BaseModel):
         default=False,
         description="Small icons on song and album rows: what lyrics their files have.",
     )
+    track_previews: bool = Field(
+        default=False,
+        description="A play button on song rows (album and artist pages): a 40-second preview.",
+    )
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Plekstender's services."
     )
