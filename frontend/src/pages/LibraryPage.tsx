@@ -41,6 +41,7 @@ import { Card, Notice, Spinner } from '../components/ui'
 import { formatCompact, formatCount, formatDate, formatDuration, formatRelative } from '../format'
 import { countryFlag, countryName } from '../places'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
+import { useStoredChoice } from '../storedChoice'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 
 const SORTS: { value: ArtistSort; label: string }[] = [
@@ -50,6 +51,7 @@ const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'rating', label: 'Your rating' },
   { value: 'added', label: 'Recently added' },
 ]
+const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
 
 export function ServerPicker({
   servers,
@@ -126,9 +128,9 @@ function TagKindSwitch({ value, onChange }: { value: TagKind; onChange: (kind: T
 
 function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<ArtistSort>('title')
+  const [sort, setSort] = useStoredChoice<ArtistSort>('library-artists-sort', ARTIST_SORT_KEYS, 'title')
   const [tag, setTag] = useState<number | null>(null)
-  const [kind, setKind] = useState<TagKind>('genre')
+  const [kind, setKind] = useStoredChoice<TagKind>('library-artists-tag-kind', TAG_KIND_KEYS, 'genre')
   const [size, setSize] = useCoverSize('library-cover-size')
   const deferredQuery = useDeferredValue(query.trim())
   return (
@@ -187,6 +189,7 @@ const ALBUM_SORTS: { value: AlbumSort; label: string }[] = [
   { value: 'plays', label: 'Most played' },
   { value: 'popularity', label: 'Popularity' },
 ]
+const ALBUM_SORT_KEYS = ALBUM_SORTS.map((s) => s.value)
 
 /** Release types as the type filter names them (others as Plex has them). */
 const TYPE_NAMES: Record<string, string> = {
@@ -203,9 +206,9 @@ const TYPE_NAMES: Record<string, string> = {
 
 function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<AlbumSort>('artist')
+  const [sort, setSort] = useStoredChoice<AlbumSort>('library-albums-sort', ALBUM_SORT_KEYS, 'artist')
   const [tag, setTag] = useState<number | null>(null)
-  const [kind, setKind] = useState<TagKind>('genre')
+  const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
   const q = useDeferredValue(query.trim())
@@ -355,6 +358,7 @@ const FILTER_KINDS: [TagKind, string][] = [
   ['style', 'Styles'],
   ['mood', 'Moods'],
 ]
+const TAG_KIND_KEYS = FILTER_KINDS.map(([k]) => k)
 
 /** Under the search: genres, styles, or moods (`start`, the switch for `kind`), the ones to
  * filter by as chips, and the cover size and sort on the right (`end`). The switch and the chips

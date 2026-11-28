@@ -72,3 +72,10 @@ it('lists every album with its artist, and filters them by release type', async 
   // Sorted by artist to start with.
   expect(asked[0].searchParams.get('sort')).toBe('artist')
 })
+
+it('remembers the sort in this browser', async () => {
+  localStorage.setItem('library-albums-sort', 'newest')
+  renderLibrary('/library?view=albums')
+  await vi.waitFor(() => expect(asked[0]?.searchParams.get('sort')).toBe('newest'))
+  localStorage.clear()
+})
