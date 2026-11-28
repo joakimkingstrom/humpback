@@ -1,4 +1,4 @@
-"""Library → Artwork → Album covers (server owners): the albums whose covers most need
+"""Library → Edit → Album covers (server owners): the albums whose covers most need
 replacing (none, or low resolution), better covers from open sources and web search, and
 saving one to Plex for everyone using the server."""
 

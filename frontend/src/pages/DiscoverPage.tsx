@@ -16,7 +16,7 @@ const PAGE = 50
 const TOP = 3 // big cards
 const BANNERS = 10 // rows with the artist's banner, after the cards
 
-/** Library → Discover: artists to add to the library. */
+/** Library → Explore → Discover: artists to add to the library. */
 export function DiscoverPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker

@@ -6,9 +6,9 @@ import { JobStop } from './JobStop'
 type Kind = ArtworkJob['kind']
 
 const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
-  covers: { running: 'Applying best album covers', done: 'Best album covers applied', page: '/library/artwork/albums' },
-  fanart: { running: 'Applying fanart.tv logos', done: 'fanart.tv logos applied', page: '/library/artwork' },
-  text: { running: 'Making text logos', done: 'Text logos applied', page: '/library/artwork' },
+  covers: { running: 'Applying best album covers', done: 'Best album covers applied', page: '/library/edit/album-covers' },
+  fanart: { running: 'Applying fanart.tv logos', done: 'fanart.tv logos applied', page: '/library/edit/artist-pics' },
+  text: { running: 'Making text logos', done: 'Text logos applied', page: '/library/edit/artist-pics' },
   export: { running: 'Exporting artist logos', done: 'Artist logos exported', page: '/settings/export/logos' },
   import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/export/logos' },
 }

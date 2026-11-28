@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { formatReleaseDate } from '../api/releases'
-import { ReleasesPage } from './ReleasesPage'
+import { ReleasesPage, type ReleasesPart } from './ReleasesPage'
 
 const release = (n: number, title: string, extra: object = {}) => ({
   mbid: `0000000${n}-0000-4000-8000-000000000000`,
@@ -82,11 +82,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderAt(path: string) {
+function renderAt(path: string, part: ReleasesPart = 'new') {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
-        <ReleasesPage />
+        <ReleasesPage part={part} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -100,12 +100,18 @@ it('formats release dates as precise as MusicBrainz knows them', () => {
   expect(formatReleaseDate(null)).toBe('Date unknown')
 })
 
-it('shows new releases from followed artists, coming ones first, and hides one', async () => {
-  renderAt('/library/releases')
+it('shows what is coming up from followed artists on its own page', async () => {
+  renderAt('/library/releases/upcoming', 'upcoming')
   const coming = (await screen.findByRole('heading', { name: 'Coming up' })).closest('section')!
   expect(within(coming).getByText('Still to Come')).toBeInTheDocument()
   expect(within(coming).getByText(/EP · December 2026/)).toBeInTheDocument()
-  const out = screen.getByRole('heading', { name: 'Out in the last 90 days' }).closest('section')!
+  expect(screen.queryByRole('heading', { name: 'Out in the last 90 days' })).not.toBeInTheDocument()
+})
+
+it('shows new releases from followed artists, and hides one', async () => {
+  renderAt('/library/releases')
+  const out = (await screen.findByRole('heading', { name: 'Out in the last 90 days' })).closest('section')!
+  expect(screen.queryByRole('heading', { name: 'Coming up' })).not.toBeInTheDocument()
   expect(within(out).getByRole('img', { name: 'In your library' })).toBeInTheDocument()
   expect(within(out).getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', '/library/artists/100')
   // Releases you have are listed too; artists not read yet are said to be.
@@ -168,7 +174,7 @@ it("shows how albums stand in Lidarr as icons", async () => {
 
 it('has Lidarr monitor an album coming up', async () => {
   lidarrOn = true
-  renderAt('/library/releases')
+  renderAt('/library/releases/upcoming', 'upcoming')
   fireEvent.click(await screen.findByRole('button', { name: 'Monitor Still to Come in Lidarr' }))
   await vi.waitFor(async () => {
     const [post] = fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/lidarr/albums' && r.method === 'POST')
@@ -179,7 +185,7 @@ it('has Lidarr monitor an album coming up', async () => {
 it('makes the covers smaller or bigger, and remembers it', async () => {
   localStorage.removeItem('releases-cover-size')
   const { container, unmount } = renderAt('/library/releases')
-  await screen.findByRole('heading', { name: 'Coming up' })
+  await screen.findByRole('heading', { name: 'Out in the last 90 days' })
   const covers = () => [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
   expect(covers().every((src) => !src?.includes('size='))).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'L' }))
@@ -188,12 +194,12 @@ it('makes the covers smaller or bigger, and remembers it', async () => {
   expect(localStorage.getItem('releases-cover-size')).toBe('large')
   unmount()
   renderAt('/library/releases')
-  await screen.findByRole('heading', { name: 'Coming up' })
+  await screen.findByRole('heading', { name: 'Out in the last 90 days' })
   expect(screen.getByRole('button', { name: 'L' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 it('lists what is missing by artist, with how far the MusicBrainz lookups are', async () => {
-  renderAt('/library/releases?view=missing')
+  renderAt('/library/releases/missing', 'missing')
   const artist = (await screen.findByRole('link', { name: 'Radiohead' })).closest('section')!
   // Closed to a line at first: how many are missing, by kind.
   const toggle = within(artist).getByRole('button', { name: 'Show the 2 missing from Radiohead' })

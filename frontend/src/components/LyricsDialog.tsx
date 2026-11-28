@@ -350,7 +350,7 @@ export function LyricsPanel({
   )
 }
 
-/** The lyrics panel for some albums (Library → Tag editing). */
+/** The lyrics panel for some albums (Library → Edit → Tags). */
 export function LyricsDialog({
   serverId,
   albums,

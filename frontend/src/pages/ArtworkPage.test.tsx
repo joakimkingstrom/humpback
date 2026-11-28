@@ -180,6 +180,6 @@ describe('ArtworkPage', () => {
   it('tells people who don’t own the server', async () => {
     owner = false
     renderPage()
-    expect(await screen.findByText(/Only the owner of Home can change artist images/)).toBeInTheDocument()
+    expect(await screen.findByText(/Only the owner of Home can change artist pictures/)).toBeInTheDocument()
   })
 })

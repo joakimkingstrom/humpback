@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useLidarrAvailable, useLidarrStates, type LidarrAlbumState } from '../api/lidarr'
 import { useMe, useSetPreferences } from '../api/hooks'
@@ -40,7 +40,8 @@ const KIND_NAME: Record<ReleaseKind, string> = {
   compilation: 'Compilation',
   other: 'Other',
 }
-type View = 'new' | 'missing'
+/** Explore's three release pages: out lately, announced, and missing from the library. */
+export type ReleasesPart = 'new' | 'upcoming' | 'missing'
 type Settings = Required<Schemas['ReleaseSettings']>
 const DEFAULT_SETTINGS: Settings = { kinds: ['album', 'ep'], follow_rating: 8, follow_top: 50 }
 
@@ -178,36 +179,27 @@ function useGrid(): string {
   return GRIDS[useContext(CoverSizeContext)]
 }
 
-/** Library → Releases: what's new from your artists, and what's missing from the library. */
-export function ReleasesPage() {
+/** Library → Explore → New releases, Upcoming releases, and Missing: what's new and coming from your artists, and what's missing from the library. */
+export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
   const { active, blocker } = useLibraryServer()
-  const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'missing' ? 'missing' : 'new'
+  const [params] = useSearchParams()
   const [settings, saveSettings] = useReleaseSettings()
   const kinds = settings.kinds.length ? settings.kinds : DEFAULT_SETTINGS.kinds
   const [includeHidden, setIncludeHidden] = useState(false)
   const [size, setSize] = useCoverSize(SIZE_KEY)
-  const update = (patch: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...patch }, { replace: true })
   // Saved on your account: the same kinds next time, on any device.
   const toggleKind = (kind: ReleaseKind) => {
     const next = kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]
     if (next.length) saveSettings({ kinds: KINDS.map(([k]) => k).filter((k) => next.includes(k)) })
   }
 
+  // The old address of Missing (Releases with ?view=missing).
+  if (part === 'new' && params.get('view') === 'missing') return <Navigate to="/library/releases/missing" replace />
   if (blocker) return blocker
   const serverId = active!.id
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          label="Releases"
-          value={view}
-          onChange={(v) => update({ view: v })}
-          options={[
-            ['new', 'New releases'],
-            ['missing', 'Missing from your library'],
-          ]}
-        />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of release">
           {KINDS.map(([kind, label]) => (
             <button
@@ -230,9 +222,10 @@ export function ReleasesPage() {
         </div>
       </div>
       <CoverSizeContext value={size}>
-      {view === 'new' ? (
+      {part !== 'missing' ? (
         <NewReleases
           serverId={serverId}
+          part={part}
           kinds={kinds}
           includeHidden={includeHidden}
           settings={settings}
@@ -276,12 +269,15 @@ function Following({ settings, onSettings }: { settings: Settings; onSettings: (
 
 function NewReleases({
   serverId,
+  part,
   kinds,
   includeHidden,
   settings,
   onSettings,
 }: {
   serverId: number
+  /** New releases (out lately), or upcoming ones (announced). */
+  part: 'new' | 'upcoming'
   kinds: ReleaseKind[]
   includeHidden: boolean
   settings: Settings
@@ -321,7 +317,16 @@ function NewReleases({
           far (a few hundred an hour). Their new releases show up here as they're read.
         </Notice>
       )}
-      {upcoming.length > 0 && (
+      {part === 'upcoming' && upcoming.length === 0 && (
+        <Card>
+          <p className="text-sm text-muted">
+            {reading
+              ? `Nothing announced yet from the ${formatCount(read)} artists read so far.`
+              : `Nothing announced from the ${formatCount(following)} artists you follow.`}
+          </p>
+        </Card>
+      )}
+      {part === 'upcoming' && upcoming.length > 0 && (
         <Card title="Coming up">
           <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
             <ul className={grid}>
@@ -332,6 +337,7 @@ function NewReleases({
           </LidarrStates>
         </Card>
       )}
+      {part === 'new' && (
       <Card
         title={`Out in the last ${new_days} days`}
         action={
@@ -372,6 +378,7 @@ function NewReleases({
             ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID in Plex, so their releases can't be looked up.`}
         </p>
       </Card>
+      )}
     </>
   )
 }

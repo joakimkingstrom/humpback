@@ -41,7 +41,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
 
   return (
     <>
-      <Link to="/library" className="mb-4 inline-block text-sm text-muted hover:text-text">
+      <Link to="/library/artists" className="mb-4 inline-block text-sm text-muted hover:text-text">
         ← Library
       </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

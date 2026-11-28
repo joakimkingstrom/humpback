@@ -1,4 +1,4 @@
-"""Album covers (Library → Artwork → Album covers): how big each cover in Plex is, where
+"""Album covers (Library → Edit → Album covers): how big each cover in Plex is, where
 better ones come from, and saving one to Plex.
 
 Sources, all open: the Cover Art Archive (MusicBrainz), Deezer's and Apple's (iTunes) public
