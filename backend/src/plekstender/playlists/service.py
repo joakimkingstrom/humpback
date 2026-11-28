@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.config import Settings
 from plekstender.db.models import Artist, Playlist, PlexServer, Track, UserServer
+from plekstender.playlists import images
 from plekstender.playlists.builder import Song, matching_songs, pick
 from plekstender.playlists.definition import Definition
 from plekstender.plex.server import PlexServerClient, client_for
@@ -140,6 +141,12 @@ async def build(
         playlist.error = None
         playlist.last_result = {**summarise(songs), "matched": matched}
         playlist.song_keys = [s.rating_key for s in songs]
+        try:
+            await images.apply(db, http, settings, client, us, playlist, songs)
+        except (*images.IMAGE_ERRORS, PlexError, httpx.HTTPError) as exc:
+            # The songs are in Plex either way; the image is tried again next time.
+            log.warning("playlist %s: its image: %s", playlist_id, exc)
+            playlist.last_result = {**playlist.last_result, "image_error": str(exc)}
     except PlaylistError as exc:
         playlist.status = "error"
         playlist.error = str(exc)

@@ -1790,6 +1790,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlist-art/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description Upload an image for a playlist (the raw bytes as the request body): cropped to a square.
+         */
+        post: operations["upload_api_servers__server_id__playlist_art_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/artist-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Photos
+         * @description An artist's photos on fanart.tv, to choose one for a playlist's image.
+         */
+        get: operations["artist_photos_api_servers__server_id__playlist_art_artist_photos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/artist-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Photo
+         * @description A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one.
+         */
+        get: operations["artist_photo_api_servers__server_id__playlist_art_artist_photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -5798,6 +5858,22 @@ export interface components {
              * @description Whose photo, for an artist photo (else the top artist).
              */
             artist_key?: number | null;
+            /**
+             * Photo
+             * @description A chosen fanart.tv photo (else one at random, by the seed).
+             */
+            photo?: string | null;
+            /**
+             * Upload
+             * @description An uploaded image instead.
+             */
+            upload?: string | null;
+            /**
+             * Name On Image
+             * @description False: the image alone.
+             * @default true
+             */
+            name_on_image: boolean;
         };
         /** ArtPreviewOut */
         ArtPreviewOut: {
@@ -5892,6 +5968,11 @@ export interface components {
              * @default
              */
             tag: string;
+        };
+        /** ArtUploadOut */
+        ArtUploadOut: {
+            /** Upload Id */
+            upload_id: string;
         };
         /** ArtistCountriesOut */
         ArtistCountriesOut: {
@@ -5998,6 +6079,19 @@ export interface components {
             offset: number;
             /** Limit */
             limit: number;
+        };
+        /** ArtistPhotoOut */
+        ArtistPhotoOut: {
+            /**
+             * Url
+             * @description The photo on fanart.tv (to choose it).
+             */
+            url: string;
+            /**
+             * Thumb
+             * @description A small version, through Plekstender: an API path.
+             */
+            thumb: string;
         };
         /** ArtistSuggestionOut */
         ArtistSuggestionOut: {
@@ -9713,6 +9807,67 @@ export interface components {
             /** Attribution */
             attribution: string;
         };
+        /**
+         * PlaylistArt
+         * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
+         *     chosen), an uploaded image, or none (Plex's own mosaic of album covers).
+         */
+        PlaylistArt: {
+            /**
+             * Kind
+             * @default none
+             * @enum {string}
+             */
+            kind: "preset" | "upload" | "none";
+            /**
+             * Preset Id
+             * @description None: the server's default.
+             */
+            preset_id?: number | null;
+            /**
+             * Gigs
+             * @description Without a preset: the gig playlists' one.
+             * @default false
+             */
+            gigs: boolean;
+            /**
+             * Seed
+             * @description Another take on the same preset.
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Colors
+             * @description This playlist's own colours.
+             */
+            colors?: string[] | null;
+            /**
+             * Artist Key
+             * @description Whose photo (an artist photo); None: who's in it most.
+             */
+            artist_key?: number | null;
+            /**
+             * Photo
+             * @description A chosen fanart.tv photo; None: one at random (the seed).
+             */
+            photo?: string | null;
+            /**
+             * Upload
+             * @description An uploaded image's id.
+             */
+            upload?: string | null;
+            /**
+             * Name On Upload
+             * @description The name on the uploaded image.
+             * @default true
+             */
+            name_on_upload: boolean;
+            /**
+             * Applied
+             * @description What's in Plex (a digest).
+             */
+            applied?: string | null;
+        };
         /** PlaylistArtPresetIn */
         PlaylistArtPresetIn: {
             /** Name */
@@ -9785,6 +9940,7 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            art?: components["schemas"]["PlaylistArt"];
             /** Seed Artists */
             seed_artists: components["schemas"]["SeedArtist"][];
             /** Seed Tracks */
@@ -9865,6 +10021,8 @@ export interface components {
              * @enum {string}
              */
             schedule: "manual" | "daily" | "weekly" | "monthly";
+            /** @description Its image in Plex: the server's default preset unless said otherwise. */
+            art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistOut */
         PlaylistOut: {
@@ -9914,6 +10072,7 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistPreviewOut */
         PlaylistPreviewOut: {
@@ -15446,6 +15605,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_servers__server_id__playlist_art_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtUploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_photos_api_servers__server_id__playlist_art_artist_photos_get: {
+        parameters: {
+            query: {
+                artist_key: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistPhotoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_photo_api_servers__server_id__playlist_art_artist_photo_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

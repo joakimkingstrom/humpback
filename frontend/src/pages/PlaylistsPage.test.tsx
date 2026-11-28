@@ -164,6 +164,8 @@ describe('Playlists', () => {
             order: 'random',
           },
           display: { genres: [], tags: [] },
+          // The server's default preset, unless another is chosen.
+          art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
         },
       ]),
     )

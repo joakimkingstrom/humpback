@@ -212,3 +212,101 @@ async def test_preview_with_an_artist_photo(
         )
     ).json()
     assert shown["photos"] == 2
+    # The photos to choose from, with small versions through Plekstender.
+    photos = (
+        await owner.get(
+            f"/api/servers/{sid}/playlist-art/artist-photos", params={"artist_key": 100}
+        )
+    ).json()
+    assert [p["url"] for p in photos] == [
+        "https://assets.fanart.tv/fanart/music/thumb.jpg",
+        "https://assets.fanart.tv/fanart/music/bg.jpg",
+    ]
+    small = await owner.get(photos[0]["thumb"])
+    assert small.status_code == 200 and small.headers["content-type"] == "image/jpeg"
+    elsewhere = await owner.get(
+        f"/api/servers/{sid}/playlist-art/artist-photo", params={"url": "https://example.com/x.jpg"}
+    )
+    assert elsewhere.status_code == 404
+
+
+async def test_a_playlists_image_goes_to_plex(app: FastAPI, plex: FakePlex) -> None:
+    """A new playlist gets the default preset's image, uploaded when it's built; the same
+    image isn't uploaded again; "Make another" (a new seed) is; none leaves Plex's own."""
+    from tests.test_playlists import run_queued_builds
+
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/playlists"
+    body: dict[str, Any] = {"name": "Radiohead essentials", "definition": {"artists": [100]}}
+    created = (await owner.post(base, json=body, headers=CSRF)).json()
+    assert created["art"]["kind"] == "preset"  # the server's default, unless chosen
+    [built] = await run_queued_builds()
+    assert built.status == "ok", built.error
+    [(key, jpeg)] = plex.library.uploaded
+    assert key == built.plex_playlist_key
+    assert Image.open(io.BytesIO(jpeg)).size == (1000, 1000)
+
+    # Rebuilt unchanged: the image in Plex is the same, so it isn't sent again.
+    await owner.post(f"{base}/{created['id']}/build", headers=CSRF)
+    await run_queued_builds()
+    assert len(plex.library.uploaded) == 1
+
+    # Another take on the preset, or its own colours: a new image.
+    body["art"] = {"kind": "preset", "seed": 5, "colors": ["#000000", "#ffffff", "#ff0000"]}
+    await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
+    await run_queued_builds()
+    assert len(plex.library.uploaded) == 2
+
+    # None: Plex's own mosaic, nothing uploaded.
+    body["art"] = {"kind": "none"}
+    await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
+    await run_queued_builds()
+    assert len(plex.library.uploaded) == 2
+
+
+async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
+    from tests.test_playlists import run_queued_builds
+
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/playlist-art/uploads"
+    bad = await owner.post(
+        url, content=b"not an image", headers={**CSRF, "content-type": "application/octet-stream"}
+    )
+    assert bad.status_code == 422
+    made = await owner.post(
+        url,
+        content=picture("PNG", (1200, 800)),
+        headers={**CSRF, "content-type": "application/octet-stream"},
+    )
+    upload_id = made.json()["upload_id"]
+    shown = (
+        await owner.post(
+            f"/api/servers/{sid}/playlist-art/preview",
+            json={
+                "style": ArtStyle().model_dump(),
+                "title": "Mine",
+                "upload": upload_id,
+                "name_on_image": False,
+                "size": 200,
+            },
+            headers=CSRF,
+        )
+    ).json()
+    assert shown["image"].startswith("data:image/jpeg;base64,")
+    body = {
+        "name": "Mine",
+        "definition": {"artists": [100]},
+        "art": {"kind": "upload", "upload": upload_id, "name_on_upload": False},
+    }
+    assert (
+        await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
+    ).status_code == 201
+    [built] = await run_queued_builds()
+    assert built.status == "ok" and len(plex.library.uploaded) == 1
+    # Ids are checked.
+    wrong = await owner.post(
+        f"/api/servers/{sid}/playlists",
+        json={**body, "art": {"kind": "upload", "upload": "../../etc"}},
+        headers=CSRF,
+    )
+    assert wrong.status_code == 422

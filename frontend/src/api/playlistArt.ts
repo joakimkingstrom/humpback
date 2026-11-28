@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, type Schemas } from './client'
+import { api, postRaw, unwrap, type Schemas } from './client'
 
 export type ArtStyle = Schemas['ArtStyle']
 export type ArtPreset = Schemas['PlaylistArtPresetOut']
@@ -60,5 +60,30 @@ export function useArtPreview(serverId: number, body: Schemas['ArtPreviewIn'] | 
     enabled: body !== null,
     placeholderData: keepPreviousData,
     staleTime: Infinity,
+  })
+}
+
+export type PlaylistArt = Schemas['PlaylistArt']
+
+/** An artist's photos on fanart.tv, to choose one (none without a key or a photo). */
+export function useArtistPhotos(serverId: number, artistKey: number | null) {
+  return useQuery({
+    queryKey: ['servers', serverId, 'playlist-art', 'artist-photos', artistKey] as const,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/playlist-art/artist-photos', {
+          params: { path: { server_id: serverId }, query: { artist_key: artistKey! } },
+        }),
+      ),
+    enabled: artistKey !== null,
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** Upload an image for a playlist: its id, to use as the playlist's image. */
+export function useUploadPlaylistImage(serverId: number) {
+  return useMutation({
+    mutationFn: (file: File) =>
+      postRaw<Schemas['ArtUploadOut']>(`/api/servers/${serverId}/playlist-art/uploads`, file, 'application/octet-stream'),
   })
 }

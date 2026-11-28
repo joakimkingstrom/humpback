@@ -249,6 +249,9 @@ def _apply(playlist: Playlist, body: PlaylistIn) -> None:
     if playlist.schedule != body.schedule:
         playlist.next_run_at = None
     playlist.schedule = body.schedule
+    # What's in Plex stays known, so an unchanged image isn't uploaded again.
+    applied = (playlist.art or {}).get("applied")
+    playlist.art = {**body.art.model_dump(exclude={"applied"}), "applied": applied}
 
 
 @router.post("", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)

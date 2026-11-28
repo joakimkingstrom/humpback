@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import base64
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -15,16 +16,14 @@ from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.artwork import owner_server
 from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.artwork.images import ImageError, thumbnail
 from plekstender.db.instance import get_fonts
 from plekstender.db.models import Album, Artist, PlaylistArtPreset, UserServer
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
 from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlist-art", tags=["playlists"])
-
-COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
 
 
 class PlaylistArtPresetOut(BaseModel):
@@ -52,6 +51,11 @@ class ArtPreviewIn(BaseModel):
     artist_key: int | None = Field(
         default=None, description="Whose photo, for an artist photo (else the top artist)."
     )
+    photo: str | None = Field(
+        default=None, description="A chosen fanart.tv photo (else one at random, by the seed)."
+    )
+    upload: str | None = Field(default=None, description="An uploaded image instead.")
+    name_on_image: bool = Field(default=True, description="False: the image alone.")
 
 
 class ArtPreviewOut(BaseModel):
@@ -159,19 +163,7 @@ async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> 
         .order_by(Album.popularity.desc().nulls_last(), Album.rating_key)
         .limit(9)
     )
-    return await album_covers(client, [t for t in thumbs if t])
-
-
-async def album_covers(client: PlexServerClient, thumbs: list[str]) -> list[bytes]:
-    async def one(thumb: str) -> bytes | None:
-        try:
-            body, _ = await client.photo(thumb, COVER_PX)
-        except PlexError:
-            return None
-        return body
-
-    found = await asyncio.gather(*(one(t) for t in thumbs[:9]))
-    return [b for b in found if b]
+    return await images.album_covers(client, [t for t in thumbs if t])
 
 
 async def _artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
@@ -206,22 +198,29 @@ async def preview(
     covers: list[bytes] = []
     photo: bytes | None = None
     photos = 0
-    if body.style.background == "covers":
+    style = body.style
+    if body.upload is not None:
+        photo = images.read_upload(settings, body.upload)
+        if photo is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "That upload is gone; upload it again.")
+        style = style.model_copy(update={"background": "artist"})
+    elif body.style.background == "covers":
         covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
     elif body.style.background == "artist":
         mbid = await _artist_mbid(db, us.server_id, body.artist_key)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         photos = len(urls)
-        url = images.pick(urls, body.seed)
+        url = body.photo if body.photo in urls else images.pick(urls, body.seed)
         photo = await images.picture(http, url) if url else None
     jpeg, fit = await images.make(
         http,
         settings,
-        body.style,
+        style,
         body.title,
         seed=body.seed,
         side=body.size,
         pictures=images.Pictures(covers=covers, photo=photo),
+        name=body.name_on_image,
     )
     return ArtPreviewOut(
         image="data:image/jpeg;base64," + base64.b64encode(jpeg).decode(),
@@ -231,3 +230,88 @@ async def preview(
         font_px=fit.font_px,
         photos=photos,
     )
+
+
+class ArtUploadOut(BaseModel):
+    upload_id: str
+
+
+@router.post(
+    "/uploads",
+    response_model=ArtUploadOut,
+    dependencies=[rate_limit("playlist-art-upload", limit=30, window=60)],
+    openapi_extra={"requestBody": {"content": {"application/octet-stream": {}}, "required": True}},
+)
+async def upload(
+    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+) -> ArtUploadOut:
+    """Upload an image for a playlist (the raw bytes as the request body): cropped to a square."""
+    await get_user_server(db, user, server_id)
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > images.MAX_UPLOAD:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Images can be up to 15 MB.")
+    try:
+        upload_id = await asyncio.to_thread(images.save_upload, settings, bytes(data))
+    except ImageError as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "That file isn't an image we can read (PNG, JPEG, WebP, GIF).",
+        ) from exc
+    return ArtUploadOut(upload_id=upload_id)
+
+
+class ArtistPhotoOut(BaseModel):
+    url: str = Field(description="The photo on fanart.tv (to choose it).")
+    thumb: str = Field(description="A small version, through Plekstender: an API path.")
+
+
+@router.get("/artist-photos", response_model=list[ArtistPhotoOut])
+async def artist_photos(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    artist_key: Annotated[int, Query()],
+) -> list[ArtistPhotoOut]:
+    """An artist's photos on fanart.tv, to choose one for a playlist's image."""
+    us = await get_user_server(db, user, server_id)
+    mbid = await _artist_mbid(db, us.server_id, artist_key)
+    urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
+    return [
+        ArtistPhotoOut(
+            url=url,
+            thumb=f"/api/servers/{server_id}/playlist-art/artist-photo?{urlencode({'url': url})}",
+        )
+        for url in urls
+    ]
+
+
+@router.get(
+    "/artist-photo",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+    dependencies=[rate_limit("playlist-art-photo", limit=300, window=60)],
+)
+async def artist_photo(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    http: HttpDep,
+    url: Annotated[str, Query(max_length=500)],
+) -> Response:
+    """A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one."""
+    await get_user_server(db, user, server_id)
+    if not url.startswith(images.FANART_ASSETS):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a fanart.tv photo")
+    small = url.replace("/fanart/", "/preview/", 1)
+    body = await images.picture(http, small) or await images.picture(http, url)
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "fanart.tv didn't send it")
+    try:
+        jpeg, kind = await asyncio.to_thread(thumbnail, body, 300)
+    except ImageError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not an image") from exc
+    return Response(jpeg, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})

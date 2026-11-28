@@ -330,7 +330,8 @@ class FakeLibrary:
         key = int(request.url.path.split("/")[3])
         if request.method == "POST":
             self.uploaded.append((key, request.content))
-            self.items[key]["thumb"] = f"/library/metadata/{key}/thumb/{len(self.uploaded)}"
+            if key in self.items:  # a playlist's isn't one of the library's items
+                self.items[key]["thumb"] = f"/library/metadata/{key}/thumb/{len(self.uploaded)}"
             # Plex keeps it among the item's posters, selected.
             listed = self.posters.setdefault(key, [])
             for poster in listed:

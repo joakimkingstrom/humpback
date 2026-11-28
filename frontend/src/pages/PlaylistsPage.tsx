@@ -1,4 +1,6 @@
 import { PlaylistImport } from '../components/PlaylistImport'
+import { PlaylistImagePicker } from '../components/PlaylistImagePicker'
+import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
@@ -344,6 +346,8 @@ type Draft = {
   tags: RuleTag[]
   covers: CoversRule
   lyrics: LyricsRule
+  /** Its image in Plex. */
+  art: PlaylistArt
 }
 
 type RuleTag = { id: number; name: string; kind: string }
@@ -373,6 +377,8 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     tags: ruleTags.map((id) => display.tags?.find((t) => t.id === id) ?? { id, name: `#${id}`, kind: 'genre' }),
     covers: d?.rules?.covers ?? 'any',
     lyrics: d?.rules?.lyrics ?? 'any',
+    // A new playlist: the server's default preset.
+    art: p?.art ?? { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
   }
 }
 
@@ -444,6 +450,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
         schedule: draft.schedule,
         definition: def,
         display: { genres: draft.genres, tags: draft.tags },
+        art: draft.art,
       },
       { onSuccess: () => navigate('/library/playlists') },
     )
@@ -606,6 +613,16 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
               />
             </label>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium">Image</span>
+              <PlaylistImagePicker
+                serverId={serverId}
+                title={draft.name}
+                art={draft.art}
+                onChange={(art) => set({ art })}
+                artistKey={draft.artists[0]?.rating_key ?? null}
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <Select label="Refresh" value={draft.schedule} options={SCHEDULES} onChange={(schedule) => set({ schedule })} />
               <p className="text-xs text-muted">

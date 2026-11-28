@@ -8,23 +8,35 @@ The image itself is drawn by plekstender.playlists.artwork.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import random
+import re
 import time
+import uuid
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import httpx
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import musicbrainz
 from plekstender.artwork import text
 from plekstender.artwork.fetch import USER_AGENT, FetchError, fetch
+from plekstender.artwork.images import ImageError, hex_rgb, open_image, to_jpeg
 from plekstender.config import Settings
 from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import PlaylistArtPreset
+from plekstender.db.models import Artist, Playlist, PlaylistArtPreset, UserServer
 from plekstender.playlists.artwork import ArtStyle, Fit, render
+
+if TYPE_CHECKING:
+    from plekstender.playlists.builder import Song
+    from plekstender.plex.server import PlexServerClient
 
 log = logging.getLogger(__name__)
 
@@ -213,3 +225,186 @@ def preset_out(preset: PlaylistArtPreset) -> dict[str, Any]:
         "is_default": preset.is_default,
         "for_gigs": preset.for_gigs,
     }
+
+
+# --- a playlist's own image ------------------------------------------------------------------
+
+UPLOAD_ID = re.compile(r"^[0-9a-f]{32}$")
+MAX_UPLOAD = 15 * 1024 * 1024
+FANART_ASSETS = "https://assets.fanart.tv/"
+
+
+class PlaylistArt(BaseModel):
+    """A playlist's image: a preset (the server's default, or the gigs' one, unless one is
+    chosen), an uploaded image, or none (Plex's own mosaic of album covers)."""
+
+    kind: Literal["preset", "upload", "none"] = "none"
+    preset_id: int | None = Field(default=None, description="None: the server's default.")
+    gigs: bool = Field(default=False, description="Without a preset: the gig playlists' one.")
+    seed: int = Field(default=0, description="Another take on the same preset.")
+    colors: list[str] | None = Field(
+        default=None, min_length=3, max_length=3, description="This playlist's own colours."
+    )
+    artist_key: int | None = Field(
+        default=None, description="Whose photo (an artist photo); None: who's in it most."
+    )
+    photo: str | None = Field(
+        default=None, description="A chosen fanart.tv photo; None: one at random (the seed)."
+    )
+    upload: str | None = Field(default=None, description="An uploaded image's id.")
+    name_on_upload: bool = Field(default=True, description="The name on the uploaded image.")
+    applied: str | None = Field(default=None, description="What's in Plex (a digest).")
+
+    @field_validator("colors")
+    @classmethod
+    def _colours(cls, value: list[str] | None) -> list[str] | None:
+        for colour in value or []:
+            hex_rgb(colour)
+        return value
+
+    @field_validator("photo")
+    @classmethod
+    def _photo(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(FANART_ASSETS):
+            raise ValueError("photos are fanart.tv's")
+        return value
+
+    @field_validator("upload")
+    @classmethod
+    def _upload(cls, value: str | None) -> str | None:
+        if value is not None and not UPLOAD_ID.match(value):
+            raise ValueError("not an upload")
+        return value
+
+
+def uploads_dir(settings: Settings) -> Path:
+    return settings.data_dir / "playlist-images"
+
+
+def save_upload(settings: Settings, data: bytes) -> str:
+    """Keep an uploaded image: decoded, cropped to a square, re-encoded. Returns its id."""
+    from PIL import Image, ImageOps
+
+    img = ImageOps.fit(open_image(data).convert("RGB"), (1000, 1000), Image.Resampling.LANCZOS)
+    upload_id = uuid.uuid4().hex
+    folder = uploads_dir(settings)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{upload_id}.jpg").write_bytes(to_jpeg(img, quality=90))
+    return upload_id
+
+
+def read_upload(settings: Settings, upload_id: str) -> bytes | None:
+    if not UPLOAD_ID.match(upload_id):
+        return None
+    try:
+        return (uploads_dir(settings) / f"{upload_id}.jpg").read_bytes()
+    except OSError:
+        return None
+
+
+async def style_for(db: AsyncSession, server_id: int, art: PlaylistArt) -> ArtStyle:
+    """The style a playlist's image is drawn in: its preset (or the default), its colours."""
+    preset = await db.get(PlaylistArtPreset, art.preset_id) if art.preset_id else None
+    if preset is None or preset.server_id != server_id:
+        preset = await default_preset(db, server_id, gigs=art.gigs)
+    style = ArtStyle.model_validate(preset.style)
+    if art.colors:
+        style = style.model_copy(update={"colors": art.colors})
+    return style
+
+
+async def artist_mbid(db: AsyncSession, server_id: int, artist_key: int | None) -> str | None:
+    if artist_key is None:
+        return None
+    mbid = await db.scalar(
+        select(Artist.mbid).where(Artist.server_id == server_id, Artist.rating_key == artist_key)
+    )
+    return mbid if mbid and musicbrainz.MBID.fullmatch(mbid) else None
+
+
+async def artist_photo(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    mbid: str | None,
+    art: PlaylistArt,
+) -> tuple[str | None, bytes | None]:
+    """The artist photo to use: the chosen one if fanart.tv still has it, else one by the seed."""
+    urls = await artist_photos(db, http, settings, mbid) if mbid else []
+    url = art.photo if art.photo in urls else pick(urls, art.seed)
+    return url, (await picture(http, url) if url else None)
+
+
+COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
+
+
+async def album_covers(client: PlexServerClient, thumbs: list[str]) -> list[bytes]:
+    """Albums' covers from Plex (small: a ninth of the image each); those that fail are skipped."""
+    from plekstender.plex.tv import PlexError
+
+    async def one(thumb: str) -> bytes | None:
+        try:
+            body, _ = await client.photo(thumb, COVER_PX)
+        except PlexError:
+            return None
+        return body
+
+    found = await asyncio.gather(*(one(t) for t in thumbs[:9]))
+    return [b for b in found if b]
+
+
+def main_artist(songs: list[Song]) -> int | None:
+    """The artist with the most songs in the playlist."""
+    counts = Counter(s.artist_key for s in songs if s.artist_key is not None)
+    return counts.most_common(1)[0][0] if counts else None
+
+
+def album_thumbs(songs: list[Song]) -> list[str]:
+    """The covers of the playlist's nine most played-in albums (by songs in it)."""
+    counts = Counter(s.thumb for s in songs if s.thumb)
+    return [thumb for thumb, _ in counts.most_common(9)]
+
+
+async def apply(
+    db: AsyncSession,
+    http: httpx.AsyncClient,
+    settings: Settings,
+    client: PlexServerClient,
+    us: UserServer,
+    playlist: Playlist,
+    songs: list[Song],
+) -> None:
+    """Draw the playlist's image and upload it to Plex, unless what's there is the same."""
+    art = PlaylistArt.model_validate(playlist.art or {})
+    if art.kind == "none" or playlist.plex_playlist_key is None:
+        return
+    style = await style_for(db, us.server_id, art)
+    upload = read_upload(settings, art.upload) if art.kind == "upload" and art.upload else None
+    thumbs = album_thumbs(songs) if style.background == "covers" and upload is None else []
+    artist = art.artist_key or main_artist(songs)
+    mbid = None
+    if style.background == "artist" and upload is None:
+        mbid = await artist_mbid(db, us.server_id, artist)
+    inputs = json.dumps(
+        [playlist.plex_playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
+         art.upload, art.name_on_upload, art.photo, thumbs, mbid],
+        sort_keys=True,
+    )  # fmt: skip
+    digest = hashlib.sha256(inputs.encode()).hexdigest()[:24]
+    if digest == art.applied:
+        return
+    if upload is not None:
+        pictures = Pictures(covers=[], photo=upload)
+        style = style.model_copy(update={"background": "artist"})
+    else:
+        _, photo = await artist_photo(db, http, settings, mbid, art)
+        pictures = Pictures(covers=await album_covers(client, thumbs), photo=photo)
+    jpeg, _ = await make(
+        http, settings, style, playlist.name, seed=art.seed, pictures=pictures,
+        name=art.kind != "upload" or art.name_on_upload,
+    )  # fmt: skip
+    await client.upload_poster(playlist.plex_playlist_key, jpeg)
+    playlist.art = {**(playlist.art or {}), "applied": digest}
+
+
+IMAGE_ERRORS = (ImageError, text.FontError, OSError)
