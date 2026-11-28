@@ -66,6 +66,18 @@ beforeEach(() => {
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
       if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
+      if (/^\/api\/servers\/1\/library\/artists\/(99|101)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
+      if (url.pathname === '/api/servers/1/library/artists/100/appears-on')
+        return json({
+          albums: [
+            {
+              rating_key: 400, title: 'Trip-Hop Classics', year: 2005, thumb: null, popularity: null, critic_rating: null,
+              track_count: 12, user_rating: null, plays: 0, release_type: 'Compilation', video: null, lyrics: null,
+              artist_rating_key: 104, artist_title: 'Various Artists',
+              songs: [{ rating_key: 4001, title: 'Lucky' }, { rating_key: 4005, title: 'Airbag' }, { rating_key: 4009, title: 'Creep' }],
+            },
+          ],
+        })
       if (url.pathname.startsWith('/api/servers/1/library/tracks/303/original')) {
         if ((input as Request).method === 'PUT') {
           const body = await (input as Request).clone().json()
@@ -124,6 +136,14 @@ describe('Artist page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'L' }))
     expect(await cover()).toContain('size=512')
     expect(localStorage.getItem('artist-cover-size')).toBe('large')
+  })
+
+  it('lists the albums by others they appear on, with their songs there', async () => {
+    renderArtist()
+    const card = (await screen.findByRole('heading', { name: 'Appears on' })).closest('section')!
+    expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
+    expect(within(card).getByRole('link', { name: 'Various Artists' })).toHaveAttribute('href', '/library/artists/104')
+    expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
   })
 
   it('says whose song a cover is, artist first, linking to them in the library', async () => {

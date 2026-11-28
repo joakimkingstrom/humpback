@@ -226,6 +226,19 @@ export function useArtistCovers(serverId: number, key: number) {
   })
 }
 
+/** Others' albums the artist is on: compilations, and songs crediting them as a guest. */
+export function useArtistAppearsOn(serverId: number, key: number) {
+  return useQuery({
+    queryKey: [...libraryKeys.library(serverId), 'artist-appears-on', key],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/appears-on', {
+          params: { path: { server_id: serverId, rating_key: key } },
+        }),
+      ),
+  })
+}
+
 /** For a cover: the library's songs with its song's title by other artists, to choose its
  * original from. */
 export function useCoverOriginals(serverId: number, key: number, enabled = true) {

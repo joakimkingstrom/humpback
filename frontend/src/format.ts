@@ -120,3 +120,9 @@ export function formatShare(part: number, whole: number): string {
   const shown = pct < 10 ? pct.toFixed(1) : String(Math.round(pct))
   return `${shown === '100' ? '99' : shown}%`
 }
+
+/** "A", "A and B", "A, B, and C" (an Oxford comma before the last of three or more). */
+export function formatList(items: string[]): string {
+  if (items.length <= 2) return items.join(' and ')
+  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
+}
