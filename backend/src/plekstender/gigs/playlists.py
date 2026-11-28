@@ -58,6 +58,8 @@ def bill_names(names: list[str]) -> str:
     if len(names) <= 2:
         return " and ".join(names)
     return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
 MAX_MISSING = 50  # setlist songs not in the library, listed on the playlist's card
 SETLISTFM_INTERVAL = 0.6  # its limit is about two requests a second
 
