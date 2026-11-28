@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlbumFiles, ScanCard } from './MusicFiles'
 
 afterEach(() => {
@@ -40,6 +40,12 @@ const plex = (title: string, track: number) => ({
 })
 
 describe('Music files', () => {
+  // The album page's file cards start closed; these tests are about what's inside them.
+  beforeEach(() => {
+    for (const card of ['album-tags', 'album-artwork', 'album-tag-history']) localStorage.setItem(`card-open:${card}`, '1')
+  })
+  afterEach(() => localStorage.clear())
+
   it('shows the last scan and starts another', async () => {
     const fetch = renderWith(<ScanCard serverId={1} />, {
       'GET /api/servers/1/files/summary': {
@@ -75,6 +81,26 @@ describe('Music files', () => {
     expect(different).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows[3].textContent).toContain('no file found')
+  })
+
+  it('starts closed, saying whether the files differ, and opens on a click (remembered)', async () => {
+    localStorage.clear()
+    const album = {
+      'GET /api/servers/1/files/albums/200': {
+        scanned: true,
+        tracks: [
+          { rating_key: 301, disc: 1, number: 6, plex: plex('Karma Police', 6), file: 'Radiohead/OK Computer/06.flac', format: 'flac', duration_ms: 261_000, has_cover: false, tags: { title: 'Karma Police (Live)' }, error: null, differences: ['title'] },
+        ],
+      },
+    }
+    renderWith(<AlbumFiles serverId={1} albumKey={200} />, album)
+    const toggle = await screen.findByRole('button', { name: 'Tags in the files' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('1 of 1 songs differ from Plex')).toHaveClass('text-warn')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(localStorage.getItem('card-open:album-tags')).toBe('1')
   })
 
   it('points to the scan when the folder has never been scanned', async () => {

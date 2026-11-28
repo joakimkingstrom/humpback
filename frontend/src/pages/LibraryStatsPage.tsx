@@ -70,13 +70,13 @@ function Stats({ serverId }: { serverId: number }) {
           </div>
         ))}
       </div>
-      <SeenLive serverId={serverId} />
+      <Growth growth={s.growth} />
       <FileTypes serverId={serverId} />
       <Countries serverId={serverId} />
-      <Growth growth={s.growth} />
+      <SeenLive serverId={serverId} />
       <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
-      <Colours serverId={serverId} />
       <Words serverId={serverId} />
+      <Colours serverId={serverId} />
     </div>
   )
 }

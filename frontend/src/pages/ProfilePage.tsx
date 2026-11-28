@@ -143,6 +143,16 @@ export function ProfilePage() {
             their songs), from what the music files have. Needs the music folder read on Settings → Music files.
           </Toggle>
         </Card>
+        <Card title="Song previews">
+          <Toggle
+            label="A play button on every song"
+            checked={prefs?.track_previews ?? false}
+            onChange={(track_previews) => save.mutate({ track_previews })}
+          >
+            On album and artist pages, a button before each song that plays 40 seconds of it (from where the music
+            starts), as on Rate.
+          </Toggle>
+        </Card>
         <Card title="Achievements">
           <Toggle label="Achievements" checked={prefs?.achievements ?? true} onChange={(achievements) => save.mutate({ achievements })}>
             Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one

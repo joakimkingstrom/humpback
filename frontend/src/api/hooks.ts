@@ -239,6 +239,7 @@ const DEFAULT_PREFERENCES: Schemas["Preferences"] = {
   theme: null,
   achievements: true,
   lyrics_icons: false,
+  track_previews: false,
   instance_notifications: true,
   cover_source: "deezer",
   cover_tabs: [],
@@ -248,6 +249,11 @@ const DEFAULT_PREFERENCES: Schemas["Preferences"] = {
 /** Whether the person wants the lyrics icons on song and album rows (their profile). */
 export function useLyricsIcons(): boolean {
   return useMe().data?.preferences?.lyrics_icons === true;
+}
+
+/** Whether the person wants a preview button on each song row (their profile). */
+export function useTrackPreviews(): boolean {
+  return useMe().data?.preferences?.track_previews === true;
 }
 
 /** Change some preferences (the rest stay as saved). */

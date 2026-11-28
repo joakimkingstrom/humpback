@@ -555,6 +555,16 @@ All from the whole history (Plex plays and imports, `history/insights.py`), matc
 - **Out in the last 90 days** can show only the albums not in the library (*All / Not in your library*, remembered in the browser).
 - **Discover → + Lidarr**: looks the artist up by name in Lidarr's metadata (up to six matches, with MusicBrainz's disambiguation, type and the start of the biography; those in Lidarr already can't be picked), then adds the one picked, monitoring new albums from now on (the default), the latest and new ones, every album, or nothing yet, and optionally searching for them now (`searchForMissingAlbums`).
 
+## Polish, third round (28 Nov)
+- **The light/dark button** in the header is a moon or a sun drawn like the bell and the sign-out icon beside it, at the same size (it was a small text character).
+- **Album pages**: *Tags in the files*, *Artwork in the files* and *Tag history* start closed; the title opens them (`Card`'s `collapsible`), and each card stays as it was left, in this browser. Closed, *Tags in the files* still says whether the files differ from Plex (in orange when they do), and *Tag history* how many edits there are.
+- **Gigs you have a ticket for**: their ticket link says *Details* instead of *Tickets* (the same page, now for the gig's details), with the tooltip "The gig on Ticketmaster".
+- **Library → Stats**, under the artist, album and song counts: the library over time, types of file, where artists are from, seen live, music by decade, words in names, cover colours.
+- **Library → Playlists**: importing a playlist is above the playlists, not below them.
+- **Sorts are remembered** in this browser, each page its own (`useStoredChoice`, which the cover sizes use too): the library's artists and albums (and their genre / style / mood switch), and a genre's page. Rate's settings and Artwork's sort already were.
+- **Song previews** (Profile, off by default: `Preferences.track_previews`): a play button before each song on album pages and in an artist's most popular songs, playing the same 40-second preview as Rate.
+- **README**: a warning near the top (Plekstender changes quickly: read the release notes before updating, and keep backups), and a *Backups* section: the database with `pg_dump`, the `data` volume, and the music files when Plekstender may change them.
+
 ## Polish, second round (27 Nov)
 - **Gig rows**: the "Got a ticket" pill asks before taking the ticket back; a starred gig without one has a dashed "Got a ticket?" pill. On the right, in order: add to calendar (an icon, starred gigs), make or rebuild the before-the-gig playlist (an icon), Tickets / Details, and the star. The playlist button makes it now (`POST /api/live/shows/{id}/playlist`, setlist.fm's recent setlists as for the automatic ones), also when it was deleted before and whether or not gig playlists are turned on; gigs carry `playlist_id` when they have one.
 - **Servers**: Reconnect and Disconnect stay stacked, but hang into the space below the title row instead of making it taller.

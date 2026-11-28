@@ -356,7 +356,18 @@ function ChangeRow({
  * The history of edits to an album's or an artist's files (or all files), newest first. Each
  * edit lists its changes file by file; it can be undone as a whole, or change by change.
  */
-export function TagHistory({ serverId, album, artist }: { serverId: number; album?: number; artist?: number }) {
+export function TagHistory({
+  serverId,
+  album,
+  artist,
+  collapsible,
+}: {
+  serverId: number
+  album?: number
+  artist?: number
+  /** Closed until opened, remembered under this name (see Card). */
+  collapsible?: string
+}) {
   const history = useTagHistory(serverId, album !== undefined ? { album } : { artist })
   const undo = useUndoTags(serverId)
   const [picked, setPicked] = useState<Set<number>>(new Set())
@@ -372,6 +383,12 @@ export function TagHistory({ serverId, album, artist }: { serverId: number; albu
   return (
     <Card
       title="Tag history"
+      collapsible={collapsible}
+      summary={
+        <span className="text-xs text-muted">
+          {history.data.length} {history.data.length === 1 ? 'edit' : 'edits'}
+        </span>
+      }
       action={
         picked.size > 0 ? (
           <Button

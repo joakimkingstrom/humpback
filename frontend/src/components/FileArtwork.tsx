@@ -57,7 +57,7 @@ export function AlbumArtworkCard({ serverId, albumKey, canWrite }: { serverId: n
   const art = useAlbumArtwork(serverId, albumKey)
   if (!art.data || art.data.songs === 0) return null
   return (
-    <Card title="Artwork in the files">
+    <Card title="Artwork in the files" collapsible="album-artwork">
       <ArtworkBody serverId={serverId} albumKey={albumKey} art={art.data} canWrite={canWrite} />
     </Card>
   )

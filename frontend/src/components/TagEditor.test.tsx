@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlbumFiles } from './MusicFiles'
 
 afterEach(() => {
@@ -28,6 +28,12 @@ const history = [
 ]
 
 describe('Editing tags', () => {
+  // The album page's file cards start closed; these tests are about what's inside them.
+  beforeEach(() => {
+    for (const card of ['album-tags', 'album-artwork', 'album-tag-history']) localStorage.setItem(`card-open:${card}`, '1')
+  })
+  afterEach(() => localStorage.clear())
+
   it('edits, reviews and writes; then undoes from the history', async () => {
     const fetch = vi.fn(async (input: Request) => {
       const url = new URL(input.url)

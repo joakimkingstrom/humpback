@@ -86,8 +86,8 @@ export function PlaylistsPage() {
       </p>
       {blocker ?? (
         <div className="space-y-6">
-          <PlaylistList serverId={active!.id} />
           <PlaylistImport serverId={active!.id} />
+          <PlaylistList serverId={active!.id} />
         </div>
       )}
     </>
