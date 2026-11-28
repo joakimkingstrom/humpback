@@ -98,7 +98,7 @@ describe('Playlists', () => {
     playlists = [
       {
         id: 7,
-        name: 'Before the gig: Radiohead, 7 Dec 2026',
+        name: 'Radiohead pre-gig playlist',
         description: null,
         definition: { tracks: [303, 300, 301], order: 'listed' },
         display: {
