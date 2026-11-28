@@ -558,6 +558,7 @@ All from the whole history (Plex plays and imports, `history/insights.py`), matc
 ## Polish, third round (28 Nov)
 - **The light/dark button** in the header is a moon or a sun drawn like the bell and the sign-out icon beside it, at the same size (it was a small text character).
 - **Album pages**: *Tags in the files*, *Artwork in the files* and *Tag history* start closed; the title opens them (`Card`'s `collapsible`), and each card stays as it was left, in this browser. Closed, *Tags in the files* still says whether the files differ from Plex (in orange when they do), and *Tag history* how many edits there are.
+- **Gigs you have a ticket for**: their ticket link says *Details* instead of *Tickets* (the same page, now for the gig's details), with the tooltip "The gig on Ticketmaster".
 
 ## Polish, second round (27 Nov)
 - **Gig rows**: the "Got a ticket" pill asks before taking the ticket back; a starred gig without one has a dashed "Got a ticket?" pill. On the right, in order: add to calendar (an icon, starred gigs), make or rebuild the before-the-gig playlist (an icon), Tickets / Details, and the star. The playlist button makes it now (`POST /api/live/shows/{id}/playlist`, setlist.fm's recent setlists as for the automatic ones), also when it was deleted before and whether or not gig playlists are turned on; gigs carry `playlist_id` when they have one.
