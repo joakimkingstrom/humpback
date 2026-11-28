@@ -675,6 +675,18 @@ async def test_saving_to_artist_folders(
     assert checked["checking"] is False
     assert "doesn't exist in the worker container" in checked["problem"]
 
+    # An empty folder: the music folder isn't mounted (compose.yaml's empty volume).
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    await owner.put(
+        f"{base}/folder",
+        json={"enabled": True, "plex_prefix": "/music", "local_prefix": str(empty)},
+        headers=CSRF,
+    )
+    await check_artist_folders.func(server_id=server_id)
+    checked = (await owner.get(f"{base}/folder")).json()
+    assert "is empty in the worker container. Set MUSIC_MOUNT" in checked["problem"]
+
     on = await owner.put(
         f"{base}/folder",
         json={"enabled": True, "plex_prefix": "/music/", "local_prefix": str(music)},

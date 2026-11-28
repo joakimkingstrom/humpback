@@ -20,14 +20,3 @@ services:
 networks:
   proxy:
     external: true
-
-# Optional: let Plekstender save artist.jpg into your artist folders (and, later, edit tags).
-# Mount the music folder read-write into the worker only (here at /music): the web app
-# never touches music files. Then in Settings -> Music files set where the music is as Plex
-# sees it, and as Plekstender's worker sees it (/music).
-#
-# services:
-#   worker:
-#     volumes:
-#       - data:/data
-#       - /mnt/media/music:/music

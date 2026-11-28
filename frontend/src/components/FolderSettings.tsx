@@ -27,8 +27,9 @@ export function FolderSettings({ serverId }: { serverId: number }) {
     <Card title="Music folder">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Mount your music folder read-write into the <strong>worker</strong> container (only the worker touches music
-          files; see <code>compose.override.example.yaml</code>), then say where Plex's paths are there.
+          Set <code>MUSIC_MOUNT</code> in <code>.env</code> to your music folder: it's mounted read-write at{' '}
+          <code>/music</code> in the <strong>worker</strong> container (only the worker touches music files). Then say
+          where Plex's paths are there.
         </p>
         <label className="block">
           <span className="mb-1 block font-medium">Music folder as Plex sees it</span>
