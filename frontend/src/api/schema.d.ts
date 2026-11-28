@@ -656,6 +656,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/appears-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Artist Appears On
+         * @description Others' albums the artist is on: compilations of several artists, and songs that credit
+         *     them as a guest (in the track artist, or in the title: "Song (feat. Them)").
+         */
+        get: operations["get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/covers": {
         parameters: {
             query?: never;
@@ -5575,6 +5596,67 @@ export interface components {
              * @description Time in use since the last report.
              */
             seconds: number;
+        };
+        /**
+         * AppearsOnAlbum
+         * @description An album by someone else that the artist is on.
+         */
+        AppearsOnAlbum: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Popularity */
+            popularity: number | null;
+            /** Critic Rating */
+            critic_rating: number | null;
+            /** Track Count */
+            track_count: number | null;
+            /** User Rating */
+            user_rating: number | null;
+            /** Plays */
+            plays: number;
+            /**
+             * Release Type
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @default Album
+             */
+            release_type: string;
+            /**
+             * Video
+             * @description Its video cover (cover.mp4 in its folder), to play: an API path.
+             */
+            video?: string | null;
+            /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
+            lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
+            /** Artist Rating Key */
+            artist_rating_key: number | null;
+            /** Artist Title */
+            artist_title: string | null;
+            /**
+             * Songs
+             * @description The artist's songs on it, in album order.
+             */
+            songs: components["schemas"]["AppearsOnSong"][];
+        };
+        /** AppearsOnOut */
+        AppearsOnOut: {
+            /**
+             * Albums
+             * @description Newest first.
+             */
+            albums: components["schemas"]["AppearsOnAlbum"][];
+        };
+        /** AppearsOnSong */
+        AppearsOnSong: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
         };
         /** ArtistCountriesOut */
         ArtistCountriesOut: {
@@ -12799,6 +12881,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistNeighboursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearsOnOut"];
                 };
             };
             /** @description Validation Error */

@@ -450,6 +450,21 @@ class TagAlbum(AlbumSummary):
     artist_title: str | None
 
 
+class AppearsOnSong(BaseModel):
+    rating_key: int
+    title: str
+
+
+class AppearsOnAlbum(TagAlbum):
+    """An album by someone else that the artist is on."""
+
+    songs: list[AppearsOnSong] = Field(description="The artist's songs on it, in album order.")
+
+
+class AppearsOnOut(BaseModel):
+    albums: list[AppearsOnAlbum] = Field(description="Newest first.")
+
+
 class AlbumListPage(BaseModel):
     items: list[TagAlbum] = Field(description="Albums with their artist.")
     total: int

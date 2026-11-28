@@ -26,6 +26,9 @@ from plekstender.api.schemas import (
     AlbumListPage,
     AlbumLyricsOut,
     AlbumSummary,
+    AppearsOnAlbum,
+    AppearsOnOut,
+    AppearsOnSong,
     ArtistCover,
     ArtistCoversOut,
     ArtistDetail,
@@ -54,6 +57,7 @@ from plekstender.api.schemas import (
     TrackOut,
     YearListens,
 )
+from plekstender.appears_on import credits
 from plekstender.artist_countries import ArtistKey, artist_country
 from plekstender.db.models import (
     Album,
@@ -1107,6 +1111,91 @@ async def artist_neighbours(
         return ArtistNeighbourOut(rating_key=row[0], title=row[1]) if row else None
 
     return ArtistNeighboursOut(previous=await one(True), next=await one(False))
+
+
+@router.get("/library/artists/{rating_key}/appears-on", response_model=AppearsOnOut)
+async def get_artist_appears_on(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> AppearsOnOut:
+    """Others' albums the artist is on: compilations of several artists, and songs that credit
+    them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
+    us = await get_user_server(db, user, server_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    artist = await db.scalar(
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+    )
+    if artist is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    key = normalise_artist(artist.title)
+    # A rough match in SQL (the name's longest word), then the exact one.
+    words = sorted(re.findall(r"\w+", artist.title.lower()), key=len, reverse=True)
+    rough: list[ColumnElement[bool]] = [Track.artist_key == key]
+    if words:
+        like = _like(words[0])
+        rough += [
+            Track.original_title.ilike(like, escape="\\"),
+            Track.title.ilike(like, escape="\\"),
+        ]
+    t_state, t_cond, t_where = visible(Track, user.id, us)
+    rows = (
+        await db.execute(
+            select(
+                Track.rating_key,
+                Track.title,
+                Track.artist_key,
+                Track.original_title,
+                Track.album_rating_key,
+                Track.disc,
+                Track.number,
+            )
+            .join(t_state, t_cond)
+            .where(
+                *t_where,
+                Track.album_rating_key.is_not(None),
+                # Not on their own albums.
+                or_(Track.artist_rating_key.is_(None), Track.artist_rating_key != rating_key),
+                or_(*rough),
+            )
+        )
+    ).all()
+    songs: dict[int, list[Any]] = {}
+    for row in rows:
+        if credits(key, row.artist_key, row.original_title, row.title):
+            songs.setdefault(row.album_rating_key, []).append(row)
+    if not songs:
+        return AppearsOnOut(albums=[])
+    summaries = {
+        a.rating_key: a
+        for a in await _albums(db, user.id, us, Album.rating_key.in_(list(songs)))
+    }
+    album_artists = (
+        await db.execute(
+            select(Album.rating_key, Album.artist_rating_key, Artist.title)
+            .outerjoin(
+                Artist,
+                and_(
+                    Artist.server_id == Album.server_id,
+                    Artist.rating_key == Album.artist_rating_key,
+                ),
+            )
+            .where(Album.server_id == us.server_id, Album.rating_key.in_(list(songs)))
+        )
+    ).all()
+    albums = [
+        AppearsOnAlbum(
+            **summaries[album_key].model_dump(),
+            artist_rating_key=artist_key,
+            artist_title=artist_title,
+            songs=[
+                AppearsOnSong(rating_key=r.rating_key, title=r.title)
+                for r in sorted(songs[album_key], key=lambda r: (r.disc or 1, r.number or 0))
+            ],
+        )
+        for album_key, artist_key, artist_title in album_artists
+        if album_key in summaries
+    ]
+    albums.sort(key=lambda a: (-(a.year or 0), a.title.lower()))
+    return AppearsOnOut(albums=albums)
 
 
 @router.get("/library/artists/{rating_key}/covers", response_model=ArtistCoversOut)

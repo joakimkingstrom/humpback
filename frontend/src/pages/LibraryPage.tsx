@@ -20,6 +20,7 @@ import {
   imageUrl,
   useAlbum,
   useArtist,
+  useArtistAppearsOn,
   useArtistNeighbours,
   useArtists,
   useLibraryAlbums,
@@ -38,7 +39,7 @@ import { TagHistory } from '../components/TagEditor'
 import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
-import { formatCompact, formatCount, formatDate, formatDuration, formatRelative } from '../format'
+import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
 import { countryFlag, countryName } from '../places'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
@@ -757,8 +758,17 @@ function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['Alb
 }
 
 /** An artist's releases, grouped by type (albums, EPs, singles, live, compilations…). */
-function Releases({ serverId, albums }: { serverId: number; albums: Schemas['AlbumSummary'][] }) {
-  const [size, setSize] = useCoverSize('artist-cover-size')
+function Releases({
+  serverId,
+  albums,
+  size,
+  setSize,
+}: {
+  serverId: number
+  albums: Schemas['AlbumSummary'][]
+  size: CoverSize
+  setSize: (size: CoverSize) => void
+}) {
   const lyricsIcons = useLyricsIcons()
   const ordered = releaseGroups(albums)
   return (
@@ -791,6 +801,44 @@ function Releases({ serverId, albums }: { serverId: number; albums: Schemas['Alb
         </Card>
       ))}
     </>
+  )
+}
+
+/** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
+function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey: number; size: CoverSize }) {
+  const appears = useArtistAppearsOn(serverId, artistKey)
+  if (!appears.data || appears.data.albums.length === 0) return null
+  return (
+    <Card title="Appears on">
+      <ul className={ALBUM_GRIDS[size]}>
+        {appears.data.albums.map((al) => {
+          const songs = al.songs.map((s) => s.title)
+          return (
+            <li key={al.rating_key}>
+              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+                <VideoCover video={al.video}>
+                  <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
+                </VideoCover>
+                <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+              </Link>
+              <div className="truncate text-xs text-muted">
+                {al.artist_rating_key ? (
+                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                    {al.artist_title}
+                  </Link>
+                ) : (
+                  al.artist_title
+                )}
+                {al.year ? ` · ${al.year}` : ''}
+              </div>
+              <Tooltip content={songs.join(', ')}>
+                <div className="truncate text-xs text-muted">{formatList(songs)}</div>
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
   )
 }
 
@@ -904,6 +952,8 @@ function usePageMargins(): { left: number; right: number } | null {
 
 function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const artist = useArtist(serverId, artistKey)
+  // The releases' cover size, for "Appears on" too.
+  const [size, setSize] = useCoverSize('artist-cover-size')
   const gigs = useArtistGigs(serverId, artistKey)
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
@@ -965,7 +1015,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}
-          <Releases serverId={serverId} albums={a.albums} />
+          <Releases serverId={serverId} albums={a.albums} size={size} setSize={setSize} />
+          <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
         </div>
         <div className="space-y-6">
         <YourListens listens={a.your_listens} showSongs name={a.title} />
