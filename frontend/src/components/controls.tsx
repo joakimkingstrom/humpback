@@ -63,7 +63,7 @@ export function Stepper({
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, (valid ? value : min) + delta)))
   const button = 'flex w-8 items-center justify-center text-muted hover:text-text disabled:opacity-30'
   return (
-    <span className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border'}`}>
+    <span className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border focus-within:border-accent'}`}>
       <button type="button" className={button} onClick={() => step(-1)} disabled={valid && value <= min} aria-label={`Decrease ${label}`}>
         −
       </button>
@@ -77,7 +77,7 @@ export function Stepper({
         onChange={(e) => onChange(e.target.valueAsNumber)}
         aria-label={label}
         aria-invalid={invalid}
-        className="w-14 bg-transparent text-center text-sm tabular-nums focus:outline-none"
+        className="focus-in-box w-14 bg-transparent text-center text-sm tabular-nums"
       />
       <button type="button" className={button} onClick={() => step(1)} disabled={valid && value >= max} aria-label={`Increase ${label}`}>
         +

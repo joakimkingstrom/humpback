@@ -276,7 +276,7 @@ function SettingsSearch({
         }}
         placeholder="Search settings"
         aria-label="Search settings"
-        className="w-full bg-transparent py-1.5 text-sm text-text outline-none placeholder:text-muted"
+        className="focus-in-box w-full bg-transparent py-1.5 text-sm text-text placeholder:text-muted"
       />
     </label>
   )

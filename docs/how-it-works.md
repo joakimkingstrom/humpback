@@ -340,6 +340,7 @@ A search field at the top of the Settings list (above the section picker on phon
 - **Pages with parts** (Music files, Services, Export & import, Text logo fonts) keep the parts that match, or all of them when the page's own name matches, and show them open.
 - **Elsewhere:** what's on Profile (theme, background, lyrics icons, song previews…) is found too, as "Your profile".
 - **Keys:** Enter opens the first page left; Esc clears the search. Nothing matching says "No settings match."
+- **Focus (fix):** the field showed a second outline inside its box when clicked. The app's focus outline (`:focus-visible`, outside Tailwind's layers) beat Tailwind's `outline-none`; fields that sit in a box showing the focus itself (its border) now have `focus-in-box`, a plain CSS rule that does. The number steppers had the same problem and now light their border instead.
 
 ## Genres, styles and moods; tag editing in bulk
 Plex gives albums one or two broad genres (often "Pop/Rock") but many **styles** ("Art Rock", "Prog-Rock") and **moods** ("Witty", "Laid-Back/Mellow") from its own metadata. Plekstender already mirrors them (`tags`, kinds genre / style / mood / country); they just aren't used yet.

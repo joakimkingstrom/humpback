@@ -91,6 +91,12 @@ body {
   outline-offset: 2px;
 }
 
+/* A field inside a box that shows the focus itself (its border, with focus-within): no second
+   outline around the field alone. Outside Tailwind's layers, like the rule above, to beat it. */
+.focus-in-box:focus-visible {
+  outline: none;
+}
+
 /* Horizontally scrolling rows (chips, period buttons) without a visible scrollbar. */
 @utility no-scrollbar {
   scrollbar-width: none;
