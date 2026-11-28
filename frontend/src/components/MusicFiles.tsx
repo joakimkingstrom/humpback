@@ -148,6 +148,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   const different = tracks.filter((t) => t.differences.length > 0).length
   const withFiles = tracks.filter((t) => t.file_id && !t.error)
   const canEdit = Boolean(summary.data?.tag_editing) && withFiles.length > 0
+  const differ = different ? `${different} of ${tracks.length} songs differ from Plex` : 'Same as Plex'
   return (
     <div className="space-y-4">
     {renaming && (
@@ -173,12 +174,16 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
     )}
     <Card
       title="Tags in the files"
+      collapsible="album-tags"
+      summary={
+        scanned ? (
+          <span className={`text-xs ${different ? 'text-warn' : 'text-muted'}`}>{differ}</span>
+        ) : undefined
+      }
       action={
         scanned ? (
           <span className="flex items-center gap-3">
-            <span className="text-xs text-muted">
-              {different ? `${different} of ${tracks.length} songs differ from Plex` : 'Same as Plex'}
-            </span>
+            <span className="text-xs text-muted">{differ}</span>
             {withFiles.length > 0 && !editing && (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setLookup({})}>
@@ -279,7 +284,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
     </Card>
     <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={Boolean(summary.data?.tag_editing)} />
     <AlbumNfo serverId={serverId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
-    <TagHistory serverId={serverId} album={albumKey} />
+    <TagHistory serverId={serverId} album={albumKey} collapsible="album-tag-history" />
     </div>
   )
 }
