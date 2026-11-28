@@ -49,7 +49,7 @@ const FIELD_NAMES: Record<string, string> = {
 
 type Action = 'musicbrainz' | 'plex' | 'rename' | 'lyrics' | 'duplicates'
 
-/** Library → Tag editing (server owners): albums whose files need a look, fixed in bulk. */
+/** Library → Edit → Tags (server owners): albums whose files need a look, fixed in bulk. */
 export function TagEditingPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
@@ -144,7 +144,7 @@ function TagEditing({ serverId }: { serverId: number }) {
       </p>
       <div className="flex flex-wrap gap-2">
         <Link
-          to="/library/lyrics"
+          to="/library/edit/lyrics"
           className="inline-flex items-center rounded-lg bg-surface-2 px-3 py-1.5 text-xs font-semibold hover:bg-border"
         >
           Lyrics for the whole library

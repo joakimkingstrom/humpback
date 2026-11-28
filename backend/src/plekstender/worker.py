@@ -891,7 +891,7 @@ async def find_cover_colours(timestamp: int) -> None:
 
 @app.task(queue="maintenance", queueing_lock="cover-sizes")
 async def measure_cover_sizes() -> None:
-    """Measure album covers not measured yet, or changed (Library → Artwork → Album covers).
+    """Measure album covers not measured yet, or changed (Library → Edit → Album covers).
     Only the start of each image is read."""
     from plekstender.artwork.covers import measure_covers  # (import cycle)
 

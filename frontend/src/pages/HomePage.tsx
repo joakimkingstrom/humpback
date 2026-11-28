@@ -72,7 +72,7 @@ export function HomePage() {
                 servers.data.length > 1 ? `Library · ${s.name}` : "Library"
               }
               action={
-                <Link to="/library" className="text-sm text-accent">
+                <Link to="/library/artists" className="text-sm text-accent">
                   Browse
                 </Link>
               }

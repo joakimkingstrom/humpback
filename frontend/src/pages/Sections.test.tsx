@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './Sections'
@@ -49,20 +49,37 @@ function renderAt(path: string) {
 }
 
 describe('Library and Gigs', () => {
-  it('has tabs for the library, playlists, rating and (owners) discover, artwork and tag editing', async () => {
+  it('has Library, Edit and Explore, with the chosen one’s pages on a row below', async () => {
     renderAt('/library/playlists')
-    expect(await screen.findByRole('link', { name: 'Artwork' })).toHaveAttribute('href', '/library/artwork')
-    const tabs = screen.getByRole('navigation', { name: 'Library' })
-    expect([...tabs.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Library', 'Stats', 'Playlists', 'Rate', 'Releases', 'Discover', 'Artwork', 'Tag editing', 'Lyrics'])
-    expect(screen.getByRole('link', { name: 'Playlists' })).toHaveAttribute('aria-current', 'page')
+    const main = screen.getByRole('navigation', { name: 'Library' })
+    expect(await within(main).findByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/library/edit/artist-pics')
+    expect([...main.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Library', 'Edit', 'Explore'])
+    expect(within(main).getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'true')
+    // Library's pages, the one shown marked; no page title but for screen readers.
+    const pages = screen.getByRole('navigation', { name: 'Library pages' })
+    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Playlists', 'Stats', 'Rate'])
+    expect(within(pages).getByRole('link', { name: 'Playlists' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 1, name: 'Playlists' })).toHaveClass('sr-only')
   })
 
-  it('leaves Artwork out for people who don’t own the server', async () => {
+  it('opens Explore’s pages on its own address', async () => {
+    renderAt('/library/releases/upcoming')
+    const main = screen.getByRole('navigation', { name: 'Library' })
+    expect(within(main).getByRole('link', { name: 'Explore' })).toHaveAttribute('aria-current', 'true')
+    await screen.findByRole('link', { name: 'Discover' }) // once the server's owner is known
+    const pages = screen.getByRole('navigation', { name: 'Explore pages' })
+    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['New releases', 'Upcoming releases', 'Discover', 'Missing'])
+    expect(within(pages).getByRole('link', { name: 'Upcoming releases' })).toHaveAttribute('aria-current', 'page')
+    expect(within(pages).getByRole('link', { name: 'New releases' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('leaves Edit and Discover out for people who don’t own the server', async () => {
     owner = false
-    renderAt('/library')
-    expect(await screen.findByRole('link', { name: 'Rate' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Artwork' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Tag editing' })).not.toBeInTheDocument()
+    renderAt('/library/releases')
+    await screen.findByRole('link', { name: 'Explore' })
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Discover' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Missing' })).toHaveAttribute('href', '/library/releases/missing')
   })
 
   it('has Upcoming and Been to under Gigs', () => {

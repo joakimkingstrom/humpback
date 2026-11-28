@@ -1,4 +1,4 @@
-"""Release covers (Library → Releases), kept on disk under DATA_DIR/release-covers.
+"""Release covers (Library → Explore → New releases), kept on disk under DATA_DIR/release-covers.
 
 The Cover Art Archive's 250 and 500 px front covers of release groups, so the page doesn't
 fetch them from the archive on every visit:

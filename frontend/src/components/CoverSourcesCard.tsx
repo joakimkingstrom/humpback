@@ -33,7 +33,7 @@ export function CoverSourcesCard() {
     <Card title="Album cover sources">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Artwork →
+          These need no key, so they're on unless turned off here. A source that's off isn't offered on Library → Edit →
           Album covers, and best matches don't look there.
         </p>
         {current.isPending ? (

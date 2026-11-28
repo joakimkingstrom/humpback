@@ -17,7 +17,7 @@ export function TidalCard() {
     <Card title="Tidal">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Album covers from Tidal’s catalogue (Library → Artwork → Album covers) and importing public Tidal playlists from
+          Album covers from Tidal’s catalogue (Library → Edit → Album covers) and importing public Tidal playlists from
           their links (Playlists). The same app is used for both, so it shows under Services → Playlists and Artwork. Make
           a free app at{' '}
           <a href="https://developer.tidal.com" target="_blank" rel="noreferrer" className="text-accent underline">

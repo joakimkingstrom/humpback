@@ -1,5 +1,5 @@
-"""Artwork for the artists suggested on Library → Discover: the top few get fanart.tv's most
-liked background, banner and HD logo, kept under DATA_DIR/discover-art.
+"""Artwork for the artists suggested on Library → Explore → Discover: the top few get
+fanart.tv's most liked background, banner and HD logo, kept under DATA_DIR/discover-art.
 
 Suggested artists aren't in the library, so they have no MusicBrainz ID yet: each is looked
 up by name (only an exact, confident match), then on fanart.tv. Done by the worker, hourly

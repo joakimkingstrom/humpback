@@ -15,7 +15,7 @@ import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import {
   imageUrl,
@@ -71,65 +71,31 @@ export function ServerPicker({
   )
 }
 
-type View = 'artists' | 'albums'
-const VIEWS: [View, string][] = [
-  ['artists', 'Artists'],
-  ['albums', 'Albums'],
-]
-
-/** Library: its artists, or its albums (?view=albums), each searchable and filterable. */
+/** Library → Artists or Albums: the old address (/library, ?view=albums) goes to the page. */
 export function LibraryPage() {
+  const [params] = useSearchParams()
+  return <Navigate to={params.get('view') === 'albums' ? '/library/albums' : '/library/artists'} replace />
+}
+
+/** Library → Artists: searchable, and filtered by genre, style, or mood. */
+export function LibraryArtistsPage() {
   const { active, blocker } = useLibraryServer()
-  const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'albums' ? 'albums' : 'artists'
-  const viewSwitch = (
-    <Segmented
-      label="Show"
-      prefix="Show"
-      value={view}
-      options={VIEWS}
-      className={SWITCH_WIDTH}
-      onChange={(v) => setParams(v === 'albums' ? { view: v } : {}, { replace: true })}
-    />
-  )
-
-  return (
-    <>
-      {blocker ?? (
-        <>
-          {view === 'albums' ? (
-            <AlbumsView serverId={active!.id} viewSwitch={viewSwitch} />
-          ) : (
-            <ArtistsView serverId={active!.id} viewSwitch={viewSwitch} />
-          )}
-        </>
-      )}
-    </>
-  )
+  return blocker ?? <ArtistsView serverId={active!.id} />
 }
 
-/** The first row: what's shown ("Show: Artists | Albums") on the left, then the search. On
- * narrow windows just the search: the switch is at the start of the row below (TagFilter). */
-function Toolbar({ left, search }: { left: ReactNode; search: ReactNode }) {
-  return (
-    <div className="mb-3 flex items-center gap-2">
-      <div className="shrink-0 max-sm:hidden">{left}</div>
-      <div className="min-w-0 flex-1">{search}</div>
-    </div>
-  )
+/** Library → Albums: searchable by album or artist, filtered by tag and release type. */
+export function LibraryAlbumsPage() {
+  const { active, blocker } = useLibraryServer()
+  return blocker ?? <AlbumsView serverId={active!.id} />
 }
-
-/** "Show Artists | Albums" and "Genres | Styles | Moods" are one above the other: the same
- * width (on windows wide enough for both; their buttons share it). */
-const SWITCH_WIDTH = 'sm:w-56'
 
 /** Genres, styles, or moods: which the chips under the search row are. */
 function TagKindSwitch({ value, onChange }: { value: TagKind; onChange: (kind: TagKind) => void }) {
   // Not on narrow windows, like the chips: too little room for them to be of use.
-  return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className={`max-sm:hidden ${SWITCH_WIDTH}`} />
+  return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className="max-sm:hidden" />
 }
 
-function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
+function ArtistsView({ serverId }: { serverId: number }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useStoredChoice<ArtistSort>('library-artists-sort', ARTIST_SORT_KEYS, 'title')
   const [tag, setTag] = useState<number | null>(null)
@@ -138,18 +104,13 @@ function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: R
   const deferredQuery = useDeferredValue(query.trim())
   return (
     <>
-      <Toolbar
-        left={viewSwitch}
-        search={
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search artists"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
-            aria-label="Search artists"
-          />
-        }
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search artists"
+        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        aria-label="Search artists"
       />
       <TagFilter
         serverId={serverId}
@@ -157,18 +118,13 @@ function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: R
         selected={tag}
         onSelect={setTag}
         start={
-          <>
-            {/* Narrow windows: the view switch here, under the search (hidden from both the
-                eye and screen readers at the other width). */}
-            <div className="sm:hidden">{viewSwitch}</div>
-            <TagKindSwitch
-              value={kind}
-              onChange={(k) => {
-                setKind(k)
-                setTag(null)
-              }}
-            />
-          </>
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
         }
         end={
           <>
@@ -207,7 +163,7 @@ const TYPE_NAMES: Record<string, string> = {
   Mixtape: 'Mixtapes',
 }
 
-function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
+function AlbumsView({ serverId }: { serverId: number }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useStoredChoice<AlbumSort>('library-albums-sort', ALBUM_SORT_KEYS, 'artist')
   const [tag, setTag] = useState<number | null>(null)
@@ -221,18 +177,13 @@ function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: Re
   const all = types.reduce((n, [, c]) => n + c, 0)
   return (
     <>
-      <Toolbar
-        left={viewSwitch}
-        search={
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search albums or artists"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
-            aria-label="Search albums or artists"
-          />
-        }
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search albums or artists"
+        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        aria-label="Search albums or artists"
       />
       <TagFilter
         serverId={serverId}
@@ -241,18 +192,13 @@ function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: Re
         onSelect={setTag}
         className="mb-3"
         start={
-          <>
-            {/* Narrow windows: the view switch here, under the search (hidden from both the
-                eye and screen readers at the other width). */}
-            <div className="sm:hidden">{viewSwitch}</div>
-            <TagKindSwitch
-              value={kind}
-              onChange={(k) => {
-                setKind(k)
-                setTag(null)
-              }}
-            />
-          </>
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
         }
         end={
           <>
@@ -969,7 +915,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
 
   return (
     <>
-      <BackLink to="/library" label="Library" />
+      <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
         <div className="relative w-40 shrink-0 self-center sm:self-start">
@@ -1089,7 +1035,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
           <AlbumSteps serverId={serverId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
         </>
       ) : (
-        <BackLink to="/library" label="Library" />
+        <BackLink to="/library/albums" label="Library" />
       )}
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
         <AlbumCoverView serverId={serverId} album={al} className="w-56 shrink-0 self-center sm:self-start">

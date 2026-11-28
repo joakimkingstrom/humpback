@@ -59,7 +59,7 @@ export function LyricsJobItem({
           </>
         )}
         <p className="text-xs">
-          <Link to="/library/lyrics" onClick={onNavigate} className="text-accent hover:underline">
+          <Link to="/library/edit/lyrics" onClick={onNavigate} className="text-accent hover:underline">
             {running ? 'Open' : 'See them'}
           </Link>
         </p>

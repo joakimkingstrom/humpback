@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { LibraryPage } from './LibraryPage'
+import { LibraryAlbumsPage, LibraryPage } from './LibraryPage'
 
 const album = (key: number, title: string, artist: string, year: number, release_type = 'Album') => ({
   rating_key: key, title, year, thumb: null, popularity: null, critic_rating: null, track_count: 10,
@@ -43,6 +43,8 @@ function renderLibrary(at: string) {
       <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/library/albums" element={<LibraryAlbumsPage />} />
+          <Route path="/library/artists" element={<p>the artists</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -50,11 +52,7 @@ function renderLibrary(at: string) {
 }
 
 it('lists every album with its artist, and filters them by release type', async () => {
-  renderLibrary('/library')
-  // The view switch is on row 1 on wide windows, on row 2 on narrow ones (CSS shows one).
-  const albumsButtons = await screen.findAllByRole('button', { name: 'Albums' })
-  expect(albumsButtons).toHaveLength(2)
-  fireEvent.click(albumsButtons[0])
+  renderLibrary('/library/albums')
   const grid = await screen.findByRole('list', { name: 'Albums' })
   expect(within(grid).getAllByRole('listitem').map((li) => li.textContent?.split('Rate')[0])).toEqual([
     // (The cover's placeholder letter first: there's no cover.)
@@ -75,7 +73,21 @@ it('lists every album with its artist, and filters them by release type', async 
 
 it('remembers the sort in this browser', async () => {
   localStorage.setItem('library-albums-sort', 'newest')
-  renderLibrary('/library?view=albums')
+  renderLibrary('/library/albums')
   await vi.waitFor(() => expect(asked[0]?.searchParams.get('sort')).toBe('newest'))
   localStorage.clear()
+})
+
+it('sends the old addresses to Library → Artists or Albums', async () => {
+  renderLibrary('/library?view=albums')
+  expect(await screen.findByRole('list', { name: 'Albums' })).toBeInTheDocument()
+  cleanup()
+  renderLibrary('/library')
+  expect(await screen.findByText('the artists')).toBeInTheDocument()
+})
+
+it('finds an artist’s albums by the artist’s name too', async () => {
+  renderLibrary('/library/albums')
+  fireEvent.change(await screen.findByRole('searchbox', { name: 'Search albums or artists' }), { target: { value: 'radiohead' } })
+  await vi.waitFor(() => expect(asked.at(-1)?.searchParams.get('q')).toBe('radiohead'))
 })

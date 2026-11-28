@@ -358,6 +358,14 @@ Plex gives albums one or two broad genres (often "Pop/Rock") but many **styles**
 ## Library → Discover
 - Artists to add (owners' tab): artists not in the library that Plex lists as "similar" to the library's artists, ranked by how many library artists list them, then by the person's own listens to them (scrobbles count even for artists not in the library). Each with the library artists it's like (most played first, linked) and a Last.fm link. Hide ones you don't want (`hidden_suggestions`, per person, on every server); a Hidden view brings them back.
 
+## Library navigation: Library, Edit and Explore (29 Nov)
+Library's nine tabs became three main tabs, with the chosen one's pages on a row of their own below (chosen from a mockup of two layouts, `LibraryLayout` in `pages/Sections.tsx`):
+- **Library:** Artists, Albums, Playlists, Stats, Rate. Artists and Albums are pages of their own (`/library/artists`, `/library/albums`), so the "Show Artists | Albums" switch is gone; Albums still finds an artist's albums by the artist's name.
+- **Edit** (server owners): Artist pics and Album covers (Artwork's two sub-tabs, now two pages), Tags (was Tag editing), Lyrics, under `/library/edit/…`.
+- **Explore:** New releases, Upcoming releases (the "Coming up" card, now a page of its own), Discover (server owners), and Missing (Releases' "Missing from your library", also its own page), under `/library/releases/…` and `/library/discover`.
+- **No "Library" title:** the header's Library and the main tab are enough; the page's name is an `sr-only` heading for screen readers. The server picker (two servers or more) is at the end of the main tabs' row.
+- **Old addresses** go to the new pages: `/library` (Artists, or Albums with `?view=albums`), `/library/artwork` and `/artwork/albums`, `/library/tag-editing`, `/library/lyrics`, and `/library/releases?view=missing`.
+
 ## Library stats
 Library → Stats (a tab next to Library; Tag editing is its own tab since Phase 13). Counts only what the person's Plex account can see.
 - Where artists are from: the listens map's world map counting artists, zooming by continent; a country (on the map or in the top-12 row under it) lists its artists, most played first. The country is Plex's (its country tag, names mapped to ISO codes, old names like "Soviet Union" or "England" included), else MusicBrainz's: the worker looks up artists Plex has no country for, hourly, 300 a run at one every two seconds (half MusicBrainz's limit, leaving room for the tag editor), by MusicBrainz ID, else by name (only an exact, 100-score match whose namesakes agree). The artist's country, else their area's or begin area's. Kept in `artist_areas` (shared by servers; "not found" retried after 90 days). The note under the map says how many are placed and how many are still to be looked up.

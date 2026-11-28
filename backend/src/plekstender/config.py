@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     # User-Agent. MusicBrainz asks apps for one and may slow down those without; it's only
     # sent to MusicBrainz. None: no contact.
     musicbrainz_contact: str | None = None
-    # Album covers (Library → Artwork → Album covers): open APIs, no keys (Tidal's is set on
+    # Album covers (Library → Edit → Album covers): open APIs, no keys (Tidal's is set on
     # Settings by an admin).
     coverartarchive_url: str = "https://coverartarchive.org"
     lrclib_url: str = "https://lrclib.net"

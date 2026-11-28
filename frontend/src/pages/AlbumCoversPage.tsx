@@ -107,7 +107,7 @@ function useKept<T extends string | number>(key: string, initial: T, allowed: re
   ]
 }
 
-/** Library → Artwork → Album covers (server owners): the albums down the left third, the
+/** Library → Edit → Album covers (server owners): the albums down the left third, the
  * preview and (glued to the bottom of the window) the covers found on the rest. */
 export function AlbumCovers({ serverId }: { serverId: number }) {
   const [show, setShow] = useState<CoverFilter>('needs')

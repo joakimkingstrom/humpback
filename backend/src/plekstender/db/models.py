@@ -327,7 +327,7 @@ class AlbumColour(Base):
 
 
 class AlbumCover(Base):
-    """An album cover's size in Plex (measured by the worker, for Library → Artwork →
+    """An album cover's size in Plex (measured by the worker, for Library → Edit →
     Album covers), and what's been done about it."""
 
     __tablename__ = "album_covers"
@@ -797,7 +797,7 @@ class SongCover(Base):
 
 
 class DiscoverArt(Base):
-    """fanart.tv artwork of an artist suggested on Library → Discover (the top few): the
+    """fanart.tv artwork of an artist suggested on Library → Explore → Discover (the top few): the
     artist found on MusicBrainz by name, and which of its images are saved under
     DATA_DIR/discover-art (see plekstender.discover_art)."""
 

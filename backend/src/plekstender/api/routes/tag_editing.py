@@ -1,4 +1,4 @@
-"""Library → Tag editing: albums whose files need a look, and MusicBrainz's best match for
+"""Library → Edit → Tags: albums whose files need a look, and MusicBrainz's best match for
 each (so several albums can be fixed in a row). Server owners only, like the other file
 pages; the edits themselves go through the album endpoints in files.py, one edit per album.
 """
