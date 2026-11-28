@@ -91,6 +91,7 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/servers/1/library/tracks/301/versions') return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
       if (m) return json(artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'))
+      if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
       if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 2, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
       return json([], 200)

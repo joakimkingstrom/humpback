@@ -32,6 +32,7 @@ import {
 } from '../api/library'
 import { ColumnChart } from '../components/charts'
 import { Artwork } from '../components/library'
+import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
@@ -1027,6 +1028,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         </div>
         <div className="space-y-6">
         <YourListens listens={a.your_listens} showSongs name={a.title} />
+        <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
           <Card title="Similar artists">

@@ -213,6 +213,21 @@ export function useSongVersions(serverId: number, key: number | null) {
   })
 }
 
+/** A band's members, current ones first (asked again every few seconds while the worker looks
+ * them up). */
+export function useArtistMembers(serverId: number, key: number) {
+  return useQuery({
+    queryKey: [...libraryKeys.library(serverId), 'artist-members', key],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/members', {
+          params: { path: { server_id: serverId, rating_key: key } },
+        }),
+      ),
+    refetchInterval: (query) => (query.state.data?.status === 'looking' ? 4000 : false),
+  })
+}
+
 /** The artist's covers, and their songs others covered, in the library (Cover songs). */
 export function useArtistCovers(serverId: number, key: number) {
   return useQuery({

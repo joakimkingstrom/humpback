@@ -3220,3 +3220,25 @@ class NewMusicOut(NewMusicIn):
     fanart_ready: bool = Field(description="fanart.tv has an API key (logos need one).")
     folder_ready: bool = Field(description="The music folder is set up (lyrics need it).")
     tag_editing: bool = Field(description="Tag editing is on (writing lyrics needs it).")
+
+
+class BandMemberOut(BaseModel):
+    mbid: str
+    name: str
+    instruments: list[str] = Field(description="What they play, as MusicBrainz says.")
+    begin: str | None = Field(description="When they joined: a year, or a date.")
+    end: str | None = Field(description="When they left; None while they're in the band.")
+    current: bool
+    founder: bool
+    rating_key: int | None = Field(description="Their own artist page in the library, if any.")
+    bio: str | None = Field(description="The start of their English Wikipedia article.")
+    page_url: str | None = Field(description="That article.")
+    photo: str | None = Field(description="Their photo (from Wikimedia Commons): an API path.")
+    photo_page: str | None = Field(description="The photo's page on Wikimedia Commons (credit).")
+
+
+class BandMembersOut(BaseModel):
+    status: Literal["none", "looking", "done"] = Field(
+        description="none: not a band, or not on MusicBrainz; looking: the worker is on it."
+    )
+    members: list[BandMemberOut] = Field(description="Current members first.")
