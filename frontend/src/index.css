@@ -207,6 +207,16 @@ input[type='range']:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
+/* The DJ dials: filled from the middle (no lean) to the thumb (--dial-track). */
+input[type='range'].dial::-webkit-slider-runnable-track {
+  background: var(--dial-track);
+}
+input[type='range'].dial::-moz-range-track {
+  background: var(--dial-track);
+}
+input[type='range'].dial::-moz-range-progress {
+  background: transparent;
+}
 
 /* Number inputs: no browser spinners (the Stepper has its own buttons). */
 input[type='number'] {

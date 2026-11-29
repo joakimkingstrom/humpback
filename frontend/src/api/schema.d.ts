@@ -7328,6 +7328,14 @@ export interface components {
              * @default false
              */
             all_covers: boolean;
+            /**
+             * Whole Library
+             * @description Every song in the library, like Plex's Library Radio (best with the dials and a size; the rules still apply).
+             * @default false
+             */
+            whole_library: boolean;
+            /** @description How a shuffled pick leans (not the other orders). */
+            dials?: components["schemas"]["Dials"];
             rules?: components["schemas"]["Rules"];
             /**
              * Limit
@@ -7345,6 +7353,32 @@ export interface components {
         DeletedOut: {
             /** Deleted */
             deleted: number;
+        };
+        /**
+         * Dials
+         * @description How a shuffled pick leans, like a DJ: each from -2 to 2 (0 = no lean). They change how
+         *     likely each song is to be picked, so the far ends still mix in a few others, except the
+         *     far ends of energy, which leave out songs clearly the other way.
+         */
+        Dials: {
+            /**
+             * Popularity
+             * @description -2 deep cuts ... 2 the hits.
+             * @default 0
+             */
+            popularity: number;
+            /**
+             * Rating
+             * @description -2 your lower-rated ... 2 your favourites.
+             * @default 0
+             */
+            rating: number;
+            /**
+             * Energy
+             * @description -2 very calm ... 2 fast and loud (from the moods, styles and genres of the song, its album and its artist).
+             * @default 0
+             */
+            energy: number;
         };
         /** DupeFileOut */
         DupeFileOut: {

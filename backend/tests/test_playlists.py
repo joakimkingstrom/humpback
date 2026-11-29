@@ -13,7 +13,16 @@ from sqlalchemy import select, text, update
 
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album, MediaFile, Playlist, SongCover, User, UserServer
+from plekstender.db.models import (
+    Album,
+    ItemTag,
+    MediaFile,
+    Playlist,
+    SongCover,
+    Tag,
+    User,
+    UserServer,
+)
 from plekstender.playlists.service import build
 from plekstender.tags.read import LYRICS_READER
 from plekstender.worker import schedule_due_playlists
@@ -341,3 +350,34 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     assert resp.status_code == 204
     assert key not in lib.playlists
     assert (await owner.get(base)).json() == []
+
+
+async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -> None:
+    """Every song, like Library Radio; the far ends of the energy dial leave out songs
+    clearly the other way (by their artist's moods here)."""
+    owner, sid = await owner_with_library(app, plex)
+    each = [keys(await preview(owner, sid, artists=[a], order="popular")) for a in (100, 101, 102)]
+    everything = await preview(owner, sid, whole_library=True, order="popular")
+    assert sorted(keys(everything)) == sorted(k for found in each for k in found)
+    radiohead, other = set(each[0]), set(each[1])
+
+    async with get_sessionmaker()() as db:
+        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
+        calm = Tag(server_id=plex_id, kind="mood", name="Peaceful")
+        db.add_all([loud, calm])
+        await db.flush()
+        db.add_all([
+            ItemTag(server_id=plex_id, rating_key=100, tag_id=loud.id),
+            ItemTag(server_id=plex_id, rating_key=101, tag_id=calm.id),
+        ])  # fmt: skip
+        await db.commit()
+
+    async def dialled(energy: int) -> set[int]:
+        body = await preview(owner, sid, whole_library=True, dials={"energy": energy})
+        return set(keys(body))
+
+    assert radiohead <= await dialled(2) and not other & await dialled(2)
+    assert other <= await dialled(-2) and not radiohead & await dialled(-2)
+    # Not at the far end: everything, just likelier one way.
+    assert await dialled(1) == set(keys(everything))

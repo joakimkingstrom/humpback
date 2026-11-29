@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,7 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.history.insights import forgotten_keys
-from plekstender.playlists.definition import Definition, NewAlbums
+from plekstender.playlists.definition import Definition, Dials, NewAlbums
+from plekstender.playlists.energy import energies, song_energy
 from plekstender.sync.parse import normalise_artist
 from plekstender.tags.read import LYRICS_READER
 
@@ -47,7 +49,7 @@ _SONGS = """
         LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
         LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
         WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
-          AND (t.artist_rating_key = ANY(:artists) OR t.rating_key = ANY(:tracks)
+          AND (:whole OR t.artist_rating_key = ANY(:artists) OR t.rating_key = ANY(:tracks)
                OR t.rating_key = ANY(:found) OR t.rating_key = ANY(:fresh))
         WINDOW song AS (PARTITION BY t.artist_rating_key, t.title_norm)
     ),
@@ -168,6 +170,11 @@ class Song:
     duration_ms: int | None
     popularity: int
     rating: float | None
+    album_key: int | None = None
+    # Within its artist's songs: 0 the most popular, 1 the least.
+    pct: float = 0.0
+    # -1 very calm ... 1 fast and loud; None when nothing says (only worked out for the dial).
+    energy: float | None = None
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -227,6 +234,7 @@ async def matching_songs(
             "fresh": fresh,
             "tags": d.rules.tags,
             "lyrics_reader": LYRICS_READER,
+            "whole": d.whole_library,
         },
     )
     songs = [
@@ -240,10 +248,17 @@ async def matching_songs(
             duration_ms=r.duration_ms,
             popularity=r.popularity,
             rating=r.rating,
+            album_key=r.album_rating_key,
+            pct=float(r.pct),
         )
         for r in rows.all()
         if _passes(r, d)
     ]
+    if d.dials.energy and d.order == "random":
+        await _add_energy(db, server_id, songs)
+        if abs(d.dials.energy) == 2:  # the far ends: not songs clearly the other way
+            way = 1 if d.dials.energy > 0 else -1
+            songs = [s for s in songs if s.energy is None or s.energy * way > -FAR_END]
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
         songs.sort(key=lambda s: (place.get(s.rating_key, len(place)), -s.popularity))
@@ -252,12 +267,64 @@ async def matching_songs(
     return songs
 
 
+async def _add_energy(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
+    keys = [k for s in songs for k in (s.rating_key, s.album_key, s.artist_key) if k is not None]
+    found = await energies(db, server_id, keys)
+    for s in songs:
+        s.energy = song_energy(
+            found.get(s.rating_key),
+            found.get(s.album_key) if s.album_key is not None else None,
+            found.get(s.artist_key) if s.artist_key is not None else None,
+        )
+
+
+# A song "clearly the other way" for the far ends of the energy dial.
+FAR_END = 0.15
+# How strongly a dial leans: at 2, a song at one end is e^(2 * 2 * LEAN) (about 25 times)
+# likelier than one at the other.
+LEAN = 0.8
+
+
+def weights(songs: list[Song], dials: Dials) -> list[float]:
+    """How likely each song is to be picked, by the dials (1 each when they're all at 0).
+
+    Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
+    songs (the hits or the deep cuts) and half among all of them; rating from your stars
+    (unrated in the middle); energy from its moods, styles and genres (unknown in the
+    middle)."""
+    if not dials.any():
+        return [1.0] * len(songs)
+    overall: dict[int, float] = {}
+    if dials.popularity and len(songs) > 1:
+        ranked = sorted(songs, key=lambda s: -s.popularity)
+        overall = {s.rating_key: i / (len(songs) - 1) for i, s in enumerate(ranked)}
+    out = []
+    for s in songs:
+        lean = 0.0
+        if dials.popularity:
+            pct = (s.pct + overall.get(s.rating_key, s.pct)) / 2
+            lean += dials.popularity * (1 - 2 * pct)
+        if dials.rating:
+            lean += dials.rating * ((s.rating - 5) / 5 if s.rating is not None else 0.0)
+        if dials.energy:
+            lean += dials.energy * (s.energy or 0.0)
+        out.append(math.exp(LEAN * lean))
+    return out
+
+
 def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
     """Apply the order and the limit: the first N (most popular, or as listed), or a random N
-    in random order."""
+    in random order (leaning the way the dials say)."""
     if d.order in ("popular", "listed"):
         return songs[: d.limit] if d.limit else songs
-    chosen = rng.sample(songs, min(len(songs), d.limit)) if d.limit else list(songs)
+    if d.limit and d.dials.any() and len(songs) > d.limit:
+        # A weighted sample without replacement (Efraimidis and Spirakis): each song's key
+        # is u^(1/w), and the highest keys win.
+        keyed = [(rng.random() ** (1 / w), i) for i, w in enumerate(weights(songs, d.dials))]
+        keyed.sort(reverse=True)
+        chosen = [songs[i] for _, i in keyed[: d.limit]]
+    else:
+        chosen = rng.sample(songs, min(len(songs), d.limit)) if d.limit else list(songs)
     rng.shuffle(chosen)
     return chosen
 

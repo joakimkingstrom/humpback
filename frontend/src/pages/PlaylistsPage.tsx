@@ -23,6 +23,7 @@ import {
   type SeedTrack,
 } from '../api/playlists'
 import { Dialog } from '../components/Dialog'
+import { DjDials, NO_DIALS, type DialValues } from '../components/DjDials'
 import { Artwork } from '../components/library'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
@@ -562,6 +563,10 @@ type Draft = {
   newAlbums: NewAlbums | null
   /** Also every cover song in the library (found again at each refresh). */
   allCovers: boolean
+  /** Every song in the library, like Library Radio (best with the dials). */
+  wholeLibrary: boolean
+  /** Which way a shuffled pick leans. */
+  dials: DialValues
   minRating: number | null
   includeUnrated: boolean
   topPercent: number
@@ -593,6 +598,8 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     titleWords: d?.title_words ?? [],
     newAlbums: d?.new_albums ? { days: d.new_albums.days ?? 30, per_album: d.new_albums.per_album ?? 3 } : null,
     allCovers: d?.all_covers ?? false,
+    wholeLibrary: d?.whole_library ?? false,
+    dials: { ...NO_DIALS, ...d?.dials },
     minRating: d?.rules?.min_rating ?? null,
     includeUnrated: d?.rules?.include_unrated ?? true,
     topPercent: d?.rules?.top_percent ?? 0,
@@ -616,7 +623,7 @@ function hasSource(draft: Draft) {
 
 /** A rule that finds songs by itself (forgotten favourites, new albums, title words, covers). */
 function hasFinder(draft: Draft) {
-  return draft.forgotten || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers
+  return draft.forgotten || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers || draft.wholeLibrary
 }
 
 function definitionOf(draft: Draft): Definition | null {
@@ -628,6 +635,8 @@ function definitionOf(draft: Draft): Definition | null {
     new_albums: draft.newAlbums,
     title_words: draft.titleWords,
     all_covers: draft.allCovers,
+    whole_library: draft.wholeLibrary,
+    dials: draft.dials,
     rules: {
       min_rating: draft.minRating,
       include_unrated: draft.includeUnrated,
@@ -798,6 +807,28 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               <span className="block text-xs text-muted">
                 Every song in the library that's a cover of someone else's (Settings → Services → Cover songs finds them).
                 Found again at each refresh, so newly found covers come in.
+              </span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.wholeLibrary}
+              onChange={(e) =>
+                // Like Library Radio: named, shuffled, and with a size for the dials to pick.
+                setDraft((d) =>
+                  e.target.checked
+                    ? { ...d, wholeLibrary: true, name: d.name.trim() ? d.name : 'Library mix', order: 'random', limit: d.limit || 100 }
+                    : { ...d, wholeLibrary: false },
+                )
+              }
+            />
+            <span>
+              <span className="font-medium">Your whole library</span>
+              <span className="block text-xs text-muted">
+                Every song, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the
+                hits or the deep cuts, and towards your favourites.
               </span>
             </span>
           </label>
@@ -1269,6 +1300,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           ]}
         />
       </div>
+      <DjDials value={draft.dials} onChange={(dials) => set({ dials })} shuffled={draft.order === 'random'} limited={draft.limit > 0} />
       <p className="text-xs text-muted">
         Songs released more than once (remasters, compilations) count once. Chosen songs are always kept.
       </p>
