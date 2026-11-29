@@ -188,7 +188,9 @@ it("lists every connection on the Status card", async () => {
   expect(screen.getByText("Koito rejected the token.")).toBeTruthy();
   expect(screen.getByText("765 of 900 requests this month")).toBeTruthy();
   expect(screen.getByText("SearXNG (image search)")).toBeTruthy();
-  expect(screen.getByText("Not set up: Ticketmaster, Spotify")).toBeTruthy();
+  // Services not set up aren't named: one line says there are more, linking admins to them.
+  expect(screen.queryByText("Ticketmaster")).toBeNull();
+  expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings/services");
   // The version, and the commit it was built from (linked).
   expect(screen.getByRole("link", { name: "abcdef1" }).getAttribute("href")).toMatch(/\/commit\/abcdef1234567$/);
   // A summary up top; tiles grouped: Plekstender itself, yours, the services here.
