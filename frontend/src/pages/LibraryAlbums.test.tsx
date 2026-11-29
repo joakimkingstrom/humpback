@@ -91,3 +91,17 @@ it('finds an artist’s albums by the artist’s name too', async () => {
   fireEvent.change(await screen.findByRole('searchbox', { name: 'Search albums or artists' }), { target: { value: 'radiohead' } })
   await vi.waitFor(() => expect(asked.at(-1)?.searchParams.get('q')).toBe('radiohead'))
 })
+
+it('shows the albums as Cover Flow or a crate, remembered in this browser', async () => {
+  renderLibrary('/library/albums')
+  const views = await screen.findByRole('group', { name: 'Show the albums as' })
+  fireEvent.click(within(views).getByRole('button', { name: 'Cover Flow' }))
+  expect(await screen.findByRole('region', { name: 'Albums, as Cover Flow' })).toBeInTheDocument()
+  // No cover sizes there.
+  expect(screen.queryByRole('group', { name: 'Cover size' })).toBeNull()
+  expect(localStorage.getItem('library-albums-view')).toBe('flow')
+  cleanup()
+  renderLibrary('/library/albums')
+  expect(await screen.findByRole('region', { name: 'Albums, as Cover Flow' })).toBeInTheDocument()
+  localStorage.clear()
+})
