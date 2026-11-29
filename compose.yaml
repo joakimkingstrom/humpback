@@ -117,7 +117,7 @@ services:
   # Optional image search for artist logos: `docker compose --profile search up -d`.
   # Not published on any port; only Plekstender can reach it.
   searxng:
-    image: searxng/searxng:2026.11.21-c6ee3e9fd
+    image: searxng/searxng:2026.11.23-a7163d091
     profiles: ["search"]
     restart: unless-stopped
     environment:
@@ -180,7 +180,7 @@ services:
   # instead of being given the Docker socket to discover containers.
   # Already run Traefik? See compose.override.example.yaml instead.
   traefik:
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     profiles: ["traefik"]
     restart: unless-stopped
     command:
