@@ -83,9 +83,30 @@ function Presets({ serverId }: { serverId: number }) {
         click (the word cloud, covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
-      {/* The presets across the top; the chosen one's settings and its preview below. */}
+      {/* The presets across the top (a new one first); the chosen one's settings and its preview below. */}
       <Card title="Presets">
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
+          <li className="min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="aspect-square h-full w-full border border-dashed border-border"
+              busy={edit.add.isPending}
+              onClick={() =>
+                edit.add.mutate(
+                  { name: `${current.name} (copy)`, style: current.style },
+                  {
+                    onSuccess: (made) => {
+                      setChosenId(made.id)
+                      setDraft(null)
+                    },
+                  },
+                )
+              }
+            >
+              + New preset
+            </Button>
+          </li>
           {list.map((p) => (
             <li key={p.id} className="min-w-0">
               <button
@@ -109,27 +130,6 @@ function Presets({ serverId }: { serverId: number }) {
               </button>
             </li>
           ))}
-          <li className="min-w-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="aspect-square w-full border border-dashed border-border"
-              busy={edit.add.isPending}
-              onClick={() =>
-                edit.add.mutate(
-                  { name: `${current.name} (copy)`, style: current.style },
-                  {
-                    onSuccess: (made) => {
-                      setChosenId(made.id)
-                      setDraft(null)
-                    },
-                  },
-                )
-              }
-            >
-              + New preset
-            </Button>
-          </li>
         </ul>
       </Card>
 
