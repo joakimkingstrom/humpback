@@ -15,6 +15,8 @@ import {
 import { Artwork } from '../components/library'
 import { HideToggle } from '../components/HideToggle'
 import { DownloadIcon, LidarrBadge, LidarrDownloadDialog, LidarrMonitorButton } from '../components/LidarrDownload'
+import { MusicRequestButton } from '../components/MusicRequestButton'
+import { useMyRequests } from '../api/requests'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
@@ -85,9 +87,17 @@ function Cover({ release }: { release: Release }) {
 /** Each album's state in Lidarr (when it's available), for the cards in a grid. */
 const LidarrStates = createContext<Record<string, LidarrAlbumState> | null>(null)
 
+/** Whether to ask Lidarr what it has: for admins, and for anyone who may request music. */
+function useLidarrStatesOn(): boolean {
+  const tools = useLidarrAvailable()
+  const me = useMyRequests()
+  return tools || Boolean(me.data?.lidarr && me.data.permission?.permission !== 'none')
+}
+
 function ReleaseCard({ release, serverId, artist }: { release: Release; serverId: number; artist?: NewRelease['artist'] }) {
   const hide = useHideRelease(serverId)
   const lidarr = useContext(LidarrStates)
+  const tools = useLidarrAvailable() // Lidarr's own buttons: admins'
   const state = lidarr?.[release.mbid]
   const out = !('upcoming' in release && release.upcoming)
   const [downloading, setDownloading] = useState(false)
@@ -123,8 +133,14 @@ function ReleaseCard({ release, serverId, artist }: { release: Release; serverId
           </Tooltip>
         )}
         <LidarrBadge state={state} upcoming={!out} />
-        {lidarr && !out && (state === 'absent' || state === 'unmonitored') && <LidarrMonitorButton mbid={release.mbid} title={release.title} />}
-        {lidarr && out && !release.in_library && state !== 'downloaded' && (
+        {tools && !out && (state === 'absent' || state === 'unmonitored') && <LidarrMonitorButton mbid={release.mbid} title={release.title} />}
+        {/* Everyone else asks for it (or adds it, within their limits). */}
+        {!tools && !release.in_library && state !== 'downloaded' && state !== 'monitored' && (
+          <MusicRequestButton
+            item={{ kind: 'album', mbid: release.mbid, title: release.title, artist: artist?.name ?? null, release_kind: release.kind }}
+          />
+        )}
+        {tools && out && !release.in_library && state !== 'downloaded' && (
           <Tooltip content="Download with Lidarr">
             <Button variant="ghost" size="xs" onClick={() => setDownloading(true)} aria-label={`Download ${release.title} with Lidarr`}>
               <DownloadIcon />
@@ -286,7 +302,7 @@ function NewReleases({
   const found = useNewReleases(serverId, kinds, includeHidden, settings)
   const grid = useGrid()
   const [show, setShow] = useOutFilter()
-  const lidarrOn = useLidarrAvailable()
+  const lidarrOn = useLidarrStatesOn()
   const lidarr = useLidarrStates((found.data?.items ?? []).map((r) => r.mbid), lidarrOn)
   const followingControls = <Following settings={settings} onSettings={onSettings} />
   if (found.isPending) return <Spinner />
@@ -416,7 +432,7 @@ function MissingArtistCard({
 }) {
   const panel = `missing-${artist.rating_key}`
   const grid = useGrid()
-  const lidarrOn = useLidarrAvailable()
+  const lidarrOn = useLidarrStatesOn()
   const lidarr = useLidarrStates(open ? artist.releases.map((r) => r.mbid) : [], lidarrOn)
   return (
     <section className="rounded-2xl border border-border bg-surface">

@@ -51,7 +51,8 @@ it('checks the address and key, then saves the choices', async () => {
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'right-key' } })
   fireEvent.click(screen.getByRole('button', { name: 'Check' }))
   expect(await screen.findByText('/music (4 TB free)')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+  // Who may add is on Users & access now; the saved choice is kept as it was.
+  expect(screen.getByText(/Settings → Users & access → Music requests/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Saved.')).toBeInTheDocument()
   expect(sent.find((r) => r.method === 'PUT')?.body).toEqual({
@@ -60,6 +61,6 @@ it('checks the address and key, then saves the choices', async () => {
     root_folder: '/music',
     quality_profile_id: 1,
     metadata_profile_id: 1,
-    access: 'everyone',
+    access: 'admins',
   })
 })

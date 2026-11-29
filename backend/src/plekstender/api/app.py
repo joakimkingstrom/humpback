@@ -35,6 +35,7 @@ from plekstender.api.routes import (
     listens,
     live,
     lyrics,
+    music_requests,
     new_music,
     notifications,
     playlist_art,
@@ -154,6 +155,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         app.include_router(module.router)
     app.include_router(discover.art_router)
+    app.include_router(music_requests.router)
+    app.include_router(music_requests.admin_router)
     app.include_router(library.photos_router)
     app.include_router(artwork.fonts_router)
     app.include_router(game.stats_router)

@@ -103,7 +103,7 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     groups.push({
       name: 'Admin',
       sections: [
-        { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements' },
+        { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr' },
         { to: '/settings/library', label: 'Library tuning', keywords: 'popularity Last.fm listeners top songs sync schedule' },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
         {
