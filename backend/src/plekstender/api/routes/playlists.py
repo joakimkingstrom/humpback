@@ -36,7 +36,7 @@ from plekstender.api.schemas import (
 )
 from plekstender.db.instance import get_spotify_app, get_tidal_client
 from plekstender.db.models import Playlist, Track, UserServer
-from plekstender.playlists import builder, imports, spotify
+from plekstender.playlists import builder, images, imports, spotify
 from plekstender.playlists.definition import Definition
 from plekstender.playlists.service import (
     BATCH,
@@ -209,6 +209,26 @@ async def list_playlists(server_id: int, db: DbDep, user: UserDep) -> list[Playl
         select(Playlist).where(Playlist.user_server_id == us.id).order_by(Playlist.name)
     )
     return [_out(p) for p in rows]
+
+
+@router.get(
+    "/{playlist_id}/image",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def playlist_image(
+    server_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+) -> Response:
+    """The image last uploaded to Plex for the playlist (by Plekstender)."""
+    us = await get_user_server(db, user, server_id)
+    playlist = await _get(db, us, playlist_id)
+    try:
+        body = await asyncio.to_thread(images.built_path(settings, playlist.id).read_bytes)
+    except OSError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No image yet") from exc
+    return Response(
+        body, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+    )
 
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)

@@ -4,7 +4,7 @@ import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useTags } from '../api/library'
+import { imageUrl, useTags } from '../api/library'
 import {
   fetchTagArtists,
   useDeletePlaylist,
@@ -31,6 +31,7 @@ import { Tooltip } from '../components/Tooltip'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
+import { useStoredChoice } from '../storedChoice'
 import { formatCount, formatDuration, formatListeningTime, formatRelative } from '../format'
 
 type Order = Definition['order']
@@ -86,12 +87,7 @@ export function PlaylistsPage() {
       <p className="mb-4 text-sm text-muted">
         Playlists built from artists, songs, and genres, saved to Plex under your own account.
       </p>
-      {blocker ?? (
-        <div className="space-y-6">
-          <PlaylistImport serverId={active!.id} />
-          <PlaylistList serverId={active!.id} />
-        </div>
-      )}
+      {blocker ?? <Playlists serverId={active!.id} />}
     </>
   )
 }
@@ -135,14 +131,234 @@ function SetlistMissing({ playlist }: { playlist: Playlist }) {
   )
 }
 
-function PlaylistList({ serverId }: { serverId: number }) {
-  const playlists = usePlaylists(serverId)
+type CardView = 'covers' | 'details'
+const CARD_VIEWS: [CardView, string][] = [
+  ['covers', 'Covers'],
+  ['details', 'Details'],
+]
+
+/** Import (folded away), with how the playlists are shown on its row, then the playlists. */
+function Playlists({ serverId }: { serverId: number }) {
+  const [view, setView] = useStoredChoice<CardView>('playlists-view', ['covers', 'details'], 'covers')
+  return (
+    <div className="space-y-6">
+      <PlaylistImport
+        serverId={serverId}
+        extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
+      />
+      <PlaylistList serverId={serverId} view={view} />
+    </div>
+  )
+}
+
+type Result = { count?: number; duration_ms?: number; artists?: number; top_artists?: string[]; covers?: string[]; image_error?: string }
+
+/** Whether the playlist's image (made by Plekstender) shows its name already. */
+function imageHasName(p: Playlist) {
+  const art = p.art
+  return Boolean(art?.applied) && (art?.kind === 'preset' || (art?.kind === 'upload' && art.name_on_upload))
+}
+
+/** The playlist's image: the one uploaded to Plex, else a few of its album covers. */
+function PlaylistPicture({ serverId, playlist, className = '' }: { serverId: number; playlist: Playlist; className?: string }) {
+  const covers = (playlist.last_result as Result).covers ?? []
+  const applied = playlist.art?.applied
+  if (applied)
+    return (
+      <img
+        src={`/api/servers/${serverId}/playlists/${playlist.id}/image?v=${applied}`}
+        alt=""
+        loading="lazy"
+        className={`aspect-square object-cover ${className}`}
+      />
+    )
+  if (covers.length >= 4)
+    return (
+      <span className={`grid aspect-square grid-cols-2 overflow-hidden ${className}`} aria-hidden>
+        {covers.slice(0, 4).map((c) => (
+          <img key={c} src={imageUrl(serverId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
+        ))}
+      </span>
+    )
+  if (covers.length > 0)
+    return <img src={imageUrl(serverId, covers[0], 400) ?? undefined} alt="" loading="lazy" className={`aspect-square object-cover ${className}`} />
+  return (
+    <span className={`flex aspect-square items-center justify-center bg-surface-2 text-muted ${className}`} aria-hidden>
+      <NoteIcon className="size-1/4" />
+    </span>
+  )
+}
+
+function NoteIcon({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 18V5l11-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="17" cy="16" r="3" />
+    </svg>
+  )
+}
+
+const ICONS = {
+  info: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
+  edit: <path d="M4 20h4L19 9l-4-4L4 16z" />,
+  rebuild: (
+    <>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 5v6h-6" />
+    </>
+  ),
+  delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="9" r="3.5" />
+      <path d="M3 20c.8-3.2 3.2-5 6-5s5.2 1.8 6 5M16 5.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.4 3 5" />
+    </>
+  ),
+}
+
+function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {ICONS[name]}
+    </svg>
+  )
+}
+
+/** Details, edit, rebuild and delete: icon buttons with tooltips. */
+function PlaylistActions({
+  serverId,
+  playlist,
+  onInfo,
+  onDelete,
+  onError,
+  className,
+  buttonClass,
+}: {
+  serverId: number
+  playlist: Playlist
+  onInfo: () => void
+  onDelete: () => void
+  onError: (message: string) => void
+  className: string
+  buttonClass: string
+}) {
   const rebuild = useRebuildPlaylist(serverId)
+  const building = playlist.status === 'queued' || playlist.status === 'running'
+  return (
+    <div className={className}>
+      <Tooltip content="Details">
+        <button type="button" aria-label={`Details of ${playlist.name}`} onClick={onInfo} className={buttonClass}>
+          <Icon name="info" />
+        </button>
+      </Tooltip>
+      <Tooltip content="Edit">
+        <Link to={`/library/playlists/${playlist.id}`} aria-label={`Edit ${playlist.name}`} className={buttonClass}>
+          <Icon name="edit" />
+        </Link>
+      </Tooltip>
+      <Tooltip content="Rebuild now">
+        <button
+          type="button"
+          aria-label={`Rebuild ${playlist.name} now`}
+          disabled={building || rebuild.isPending}
+          onClick={() => rebuild.mutate(playlist.id, { onError: (e) => onError(errorMessage(e)) })}
+          className={`${buttonClass} disabled:opacity-40`}
+        >
+          {rebuild.isPending ? <Spinner small /> : <Icon name="rebuild" />}
+        </button>
+      </Tooltip>
+      <Tooltip content="Delete">
+        <button type="button" aria-label={`Delete ${playlist.name}`} onClick={onDelete} className={buttonClass}>
+          <Icon name="delete" />
+        </button>
+      </Tooltip>
+    </div>
+  )
+}
+
+/** "42 songs · 2 h 51 min" */
+function songsAndLength(result: Result) {
+  return `${formatCount(result.count ?? 0)} ${result.count === 1 ? 'song' : 'songs'} · ${formatListeningTime(result.duration_ms ?? 0)}`
+}
+
+/** What doesn't fit on a card: the description, the setlists' songs, when it's rebuilt, the
+ * artists, and the M3U8 downloads. */
+function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playlist: Playlist; onClose: () => void }) {
+  const result = playlist.last_result as Result
+  return (
+    <Dialog title={playlist.name} subtitle={result.count !== undefined ? songsAndLength(result) : undefined} onClose={onClose} panelClassName="max-h-[90dvh] w-full max-w-lg">
+      <div className="space-y-4 text-sm">
+        <div className="flex items-start gap-4">
+          <PlaylistPicture serverId={serverId} playlist={playlist} className="w-24 shrink-0 rounded-lg" />
+          <div className="min-w-0 space-y-2">
+            {playlist.description && <p className="leading-relaxed">{playlist.description}</p>}
+            <StatusBadge playlist={playlist} />
+          </div>
+        </div>
+        {playlist.status === 'error' && playlist.error && <Notice tone="warn">{playlist.error}</Notice>}
+        {result.image_error && <Notice tone="warn">Its image couldn’t be made: {result.image_error}</Notice>}
+        <SetlistMissing playlist={playlist} />
+        <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+          <dt className="text-muted">Refreshes</dt>
+          <dd>{scheduleText(playlist.schedule)}</dd>
+          {playlist.last_built_at && (
+            <>
+              <dt className="text-muted">Last built</dt>
+              <dd>{formatRelative(playlist.last_built_at)}</dd>
+            </>
+          )}
+          {result.top_artists?.length ? (
+            <>
+              <dt className="text-muted">Artists</dt>
+              <dd>
+                {result.top_artists.join(', ')}
+                {(result.artists ?? 0) > result.top_artists.length && ` and ${formatCount((result.artists ?? 0) - result.top_artists.length)} more`}
+              </dd>
+            </>
+          ) : null}
+          {playlist.exportable && (
+            <>
+              <dt className="text-muted">Download (M3U8)</dt>
+              <dd>
+                <a href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8`} download className="text-accent underline">
+                  Plex's file paths
+                </a>
+                {' · '}
+                <Tooltip content="Paths relative to your music folder: save the file in that folder.">
+                  <a href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8?paths=relative`} download className="text-accent underline">
+                    relative paths
+                  </a>
+                </Tooltip>
+              </dd>
+            </>
+          )}
+        </dl>
+      </div>
+    </Dialog>
+  )
+}
+
+function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) {
+  const playlists = usePlaylists(serverId)
   const [deleting, setDeleting] = useState<Playlist | null>(null)
+  const [info, setInfo] = useState<Playlist | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   if (playlists.isPending) return <Spinner />
   if (playlists.isError) return <Notice tone="error">{errorMessage(playlists.error)}</Notice>
+  const shownInfo = info && (playlists.data.find((p) => p.id === info.id) ?? info)
 
   return (
     <div className="space-y-4">
@@ -169,81 +385,90 @@ function PlaylistList({ serverId }: { serverId: number }) {
             </p>
           </div>
         </Card>
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+      ) : view === 'covers' ? (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Playlists">
           {playlists.data.map((p) => {
-            const result = p.last_result as { count?: number; duration_ms?: number; top_artists?: string[] }
+            const result = p.last_result as Result
+            const building = p.status === 'queued' || p.status === 'running'
+            return (
+              <li key={p.id} className="group relative overflow-hidden rounded-2xl bg-surface-2">
+                <PlaylistPicture serverId={serverId} playlist={p} className="w-full" />
+                <PlaylistActions
+                  serverId={serverId}
+                  playlist={p}
+                  onInfo={() => setInfo(p)}
+                  onDelete={() => setDeleting(p)}
+                  onError={setError}
+                  className="absolute right-2 top-2 flex gap-0.5 rounded-lg bg-black/55 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                  buttonClass="grid size-8 place-items-center rounded-md hover:bg-white/15"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-8 text-white">
+                  {/* The image shows the name already; one without its name says it here. */}
+                  <h2 className={imageHasName(p) ? 'sr-only' : 'truncate text-sm font-semibold'}>{p.name}</h2>
+                  <p className="flex items-center gap-2 text-xs text-white/80">
+                    {building ? (
+                      <>
+                        <Spinner small /> Building in Plex…
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className={`size-2 shrink-0 rounded-full ${p.status === 'ok' ? 'bg-ok' : 'bg-warn'}`}
+                          title={p.status === 'ok' ? 'In Plex' : p.status === 'error' ? 'Needs attention' : 'Not built yet'}
+                        />
+                        {result.count !== undefined ? songsAndLength(result) : 'Not built yet'}
+                      </>
+                    )}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2" aria-label="Playlists">
+          {playlists.data.map((p) => {
+            const result = p.last_result as Result
             return (
               <li key={p.id}>
                 <Card className="h-full">
-                  <div className="flex h-full flex-col gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="truncate font-semibold">{p.name}</h2>
-                        {p.description && <p className="line-clamp-2 text-sm text-muted">{p.description}</p>}
+                  <div className="flex gap-4">
+                    <PlaylistPicture serverId={serverId} playlist={p} className="w-28 shrink-0 rounded-lg" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <h2 className="min-w-0 font-semibold leading-snug">{p.name}</h2>
+                        <div className="shrink-0 whitespace-nowrap">
+                          <StatusBadge playlist={p} />
+                        </div>
                       </div>
-                      {/* Its own width: "In Plex" on one line, not squeezed by a long name. */}
-                      <div className="shrink-0 whitespace-nowrap">
-                        <StatusBadge playlist={p} />
-                      </div>
-                    </div>
-                    {result.count !== undefined && (
-                      <p className="text-sm">
-                        {formatCount(result.count)} songs · {formatListeningTime(result.duration_ms ?? 0)}
-                        {result.top_artists?.length ? (
-                          <span className="text-muted"> · {result.top_artists.slice(0, 3).join(', ')}</span>
-                        ) : null}
-                      </p>
-                    )}
-                    <SetlistMissing playlist={p} />
-                    {p.status === 'error' && p.error && <Notice tone="warn">{p.error}</Notice>}
-                    <p className="text-xs text-muted">
-                      {scheduleText(p.schedule)}
-                      {p.last_built_at && ` · last built ${formatRelative(p.last_built_at)}`}
-                    </p>
-                    {p.exportable && (
-                      <p className="text-xs text-muted">
-                        Download as M3U8:{' '}
-                        <a
-                          href={`/api/servers/${serverId}/playlists/${p.id}/export.m3u8`}
-                          download
-                          className="text-accent underline"
-                        >
-                          Plex's file paths
-                        </a>
-                        {' · '}
-                        <Tooltip content="Paths relative to your music folder: save the file in that folder.">
-                          <a
-                            href={`/api/servers/${serverId}/playlists/${p.id}/export.m3u8?paths=relative`}
-                            download
-                            className="text-accent underline"
-                          >
-                            relative paths
-                          </a>
-                        </Tooltip>
-                      </p>
-                    )}
-                    <div className="mt-auto flex flex-wrap gap-2">
-                      <Link
-                        to={`/library/playlists/${p.id}`}
-                        className="inline-flex items-center rounded-lg bg-surface-2 px-4 py-2 text-sm font-semibold hover:bg-border"
-                      >
-                        Edit
-                      </Link>
-                      <Button
-                        variant="ghost"
-                        disabled={p.status === 'queued' || p.status === 'running'}
-                        busy={rebuild.isPending && rebuild.variables === p.id}
-                        onClick={() => {
-                          setError(null)
-                          rebuild.mutate(p.id, { onError: (e) => setError(errorMessage(e)) })
-                        }}
-                      >
-                        Rebuild now
-                      </Button>
-                      <Button variant="danger" className="ml-auto" onClick={() => setDeleting(p)}>
-                        Delete
-                      </Button>
+                      {result.count !== undefined && (
+                        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                          <span className="inline-flex items-center gap-1.5">
+                            <NoteIcon />
+                            {formatCount(result.count)} {result.count === 1 ? 'song' : 'songs'}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Icon name="clock" />
+                            {formatListeningTime(result.duration_ms ?? 0)}
+                          </span>
+                          {result.artists !== undefined && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Icon name="people" />
+                              {formatCount(result.artists)} {result.artists === 1 ? 'artist' : 'artists'}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                      <p className="text-xs text-muted">{scheduleText(p.schedule)}</p>
+                      <PlaylistActions
+                        serverId={serverId}
+                        playlist={p}
+                        onInfo={() => setInfo(p)}
+                        onDelete={() => setDeleting(p)}
+                        onError={setError}
+                        className="-ml-1.5 mt-auto flex gap-0.5"
+                        buttonClass="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                      />
                     </div>
                   </div>
                 </Card>
@@ -252,6 +477,7 @@ function PlaylistList({ serverId }: { serverId: number }) {
           })}
         </ul>
       )}
+      {shownInfo && <PlaylistInfo serverId={serverId} playlist={shownInfo} onClose={() => setInfo(null)} />}
       {deleting && <DeleteDialog serverId={serverId} playlist={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )

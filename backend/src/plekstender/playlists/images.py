@@ -293,6 +293,11 @@ def save_upload(settings: Settings, data: bytes) -> str:
     return upload_id
 
 
+def built_path(settings: Settings, playlist_id: int) -> Path:
+    """The image last uploaded to Plex for a playlist (shown on the playlists page)."""
+    return uploads_dir(settings) / "built" / f"{playlist_id}.jpg"
+
+
 def read_upload(settings: Settings, upload_id: str) -> bytes | None:
     if not UPLOAD_ID.match(upload_id):
         return None
@@ -404,6 +409,9 @@ async def apply(
         name=art.kind != "upload" or art.name_on_upload,
     )  # fmt: skip
     await client.upload_poster(playlist.plex_playlist_key, jpeg)
+    target = built_path(settings, playlist.id)
+    await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
+    await asyncio.to_thread(target.write_bytes, jpeg)
     playlist.art = {**(playlist.art or {}), "applied": digest}
 
 

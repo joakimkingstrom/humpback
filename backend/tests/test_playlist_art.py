@@ -245,6 +245,11 @@ async def test_a_playlists_image_goes_to_plex(app: FastAPI, plex: FakePlex) -> N
     [(key, jpeg)] = plex.library.uploaded
     assert key == built.plex_playlist_key
     assert Image.open(io.BytesIO(jpeg)).size == (1000, 1000)
+    # The playlists page shows the same image, and a few album covers are kept too.
+    shown = await owner.get(f"{base}/{created['id']}/image")
+    assert shown.status_code == 200 and shown.content == jpeg
+    assert built.last_result["covers"]
+    assert (await owner.get(f"{base}/9999/image")).status_code == 404
 
     # Rebuilt unchanged: the image in Plex is the same, so it isn't sent again.
     await owner.post(f"{base}/{created['id']}/build", headers=CSRF)

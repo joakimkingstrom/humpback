@@ -52,6 +52,8 @@ def summarise(songs: list[Song]) -> dict[str, Any]:
         "duration_ms": sum(s.duration_ms or 0 for s in songs),
         "artists": len(artists),
         "top_artists": [name for name, _ in artists.most_common(5)],
+        # A few of its album covers, for a playlist without an image of its own.
+        "covers": images.album_thumbs(songs)[:4],
     }
 
 

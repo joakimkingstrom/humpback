@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import {
   useCreatePlaylistImport,
@@ -11,14 +11,15 @@ import { FilePicker } from './controls'
 import { Button, Card, Notice } from './ui'
 
 /** Bring a playlist in from Spotify, Apple Music, Tidal… (their exports) as a Plex playlist. */
-export function PlaylistImport({ serverId }: { serverId: number }) {
+export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: ReactNode }) {
   const preview = usePreviewPlaylistImport(serverId)
   const fromLink = usePreviewLinkImport(serverId)
   const [link, setLink] = useState('')
   // The last one read (a file or a link), shown for review.
   const latest = (preview.submittedAt ?? 0) >= (fromLink.submittedAt ?? 0) ? preview : fromLink
   return (
-    <Card title="Import a playlist">
+    // Folded away until opened (remembered); `extra` sits at the end of its title row either way.
+    <Card title="Import a playlist" collapsible="playlist-import" action={extra} summary={extra}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its
