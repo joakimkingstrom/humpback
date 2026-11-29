@@ -15,7 +15,7 @@ import { Dialog } from '../components/Dialog'
 import { MusicRequestButton } from '../components/MusicRequestButton'
 import { Select } from '../components/Select'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { formatRelative } from '../format'
+import { formatBytes, formatRelative } from '../format'
 
 const KIND_NAMES: Record<string, string> = {
   album: 'Album', ep: 'EP', single: 'Single', live: 'Live', compilation: 'Compilation', soundtrack: 'Soundtrack', other: 'Other',
@@ -66,6 +66,7 @@ function RequestRow({ request, children }: { request: MusicRequest; children?: R
         </p>
         <p className="text-xs text-muted">
           {about(request)}
+          {request.size_bytes ? ` · ${formatBytes(request.size_bytes)}` : ''}
           {request.user && ` · asked by ${request.user}`} · {formatRelative(request.created_at)}
           {request.decided_by && ` · ${request.status === 'declined' ? 'declined' : 'approved'} by ${request.decided_by}`}
         </p>

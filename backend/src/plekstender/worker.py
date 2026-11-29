@@ -383,6 +383,21 @@ async def enqueue_listenbrainz(user_ids: list[int] | None = None) -> int:
     return len(linked)
 
 
+@app.periodic(cron="7-59/15 * * * *", periodic_id="music-request-downloads")
+@app.task(queue="maintenance", queueing_lock="music-request-downloads")
+async def check_music_request_downloads(timestamp: int | None = None) -> None:
+    """Every 15 minutes: approved albums Lidarr has downloaded (see
+    plekstender.music_requests.check_downloads)."""
+    from plekstender import music_requests
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        done = await music_requests.check_downloads(
+            db, http, get_settings(), dt.datetime.now(dt.UTC)
+        )
+    if done:
+        log.info("%d requested albums downloaded", done)
+
+
 @app.periodic(cron="*/15 * * * *", periodic_id="retry-listenbrainz")
 @app.task(queue="maintenance", queueing_lock="retry-listenbrainz")
 async def retry_listenbrainz(timestamp: int) -> None:

@@ -386,3 +386,45 @@ async def decline(
     await tell_asker(db, request, now)
     await notify_admins(db, now)
     return request
+
+
+async def check_downloads(
+    db: AsyncSession, http: httpx.AsyncClient, settings: Settings, now: dt.datetime
+) -> int:
+    """Approved albums Lidarr has all the tracks of: downloaded, with their size (what the
+    gigabyte limit counts), and the person who asked (or added it) is told. Returns how many."""
+    waiting = list(
+        await db.scalars(
+            select(MusicRequest).where(
+                MusicRequest.status == "approved",
+                MusicRequest.kind == "album",
+                MusicRequest.lidarr_id.is_not(None),
+            )
+        )
+    )
+    if not waiting:
+        return 0
+    found = await lidarr.connected(db, settings, http)
+    if found is None:
+        return 0
+    done = 0
+    for request in waiting:
+        assert request.lidarr_id is not None
+        try:
+            album = await found.client.album_by_id(request.lidarr_id)
+        except lidarr.LidarrError:
+            return done  # Lidarr isn't answering: next time
+        if album is None:  # removed from Lidarr: nothing more will come of it
+            request.status, request.reply = "failed", "It was removed from Lidarr."
+            await tell_asker(db, request, now)
+            continue
+        stats = album.get("statistics") or {}
+        have, want = int(stats.get("trackFileCount") or 0), int(stats.get("totalTrackCount") or 0)
+        if want and have >= want:
+            request.status = "downloaded"
+            request.size_bytes = int(stats.get("sizeOnDisk") or 0) or None
+            request.tracks = request.tracks or want
+            await tell_asker(db, request, now)
+            done += 1
+    await db.commit()
+    return done

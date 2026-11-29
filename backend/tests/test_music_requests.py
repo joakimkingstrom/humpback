@@ -221,3 +221,53 @@ async def test_searching_musicbrainz_without_lidarr(
 
 def _items(bell: Any) -> list[dict[str, Any]]:
     return bell["items"] if isinstance(bell, dict) else bell
+
+
+async def test_downloads_count_towards_the_gigabytes(
+    app: FastAPI, plex: FakePlex, fake_lidarr: FakeLidarr, kinds: Any
+) -> None:
+    from plekstender.worker import check_music_request_downloads
+
+    owner, friend = await connected(app, plex)
+    own = {"permission": "add", "limits": {"period": "week", "gigabytes": 1}}
+    await owner.put("/api/admin/music-permissions/default", json=own, headers=CSRF)
+    added = (
+        await friend.post("/api/requests", json=album(OK_COMPUTER, "OK Computer"), headers=CSRF)
+    ).json()
+    assert (added["status"], added["direct"]) == ("approved", True)
+
+    # Not all its tracks yet: still approved.
+    await check_music_request_downloads.func()
+    assert (await friend.get("/api/requests/me")).json()["requests"][0]["status"] == "approved"
+    # All of them: downloaded, with its size, and the person who added it is told.
+    lidarr_album = fake_lidarr.albums[1]
+    lidarr_album["statistics"] = {
+        "trackFileCount": 12,
+        "totalTrackCount": 12,
+        "sizeOnDisk": 1_500_000_000,
+    }
+    await check_music_request_downloads.func()
+    me = (await friend.get("/api/requests/me")).json()
+    assert (me["requests"][0]["status"], me["requests"][0]["size_bytes"]) == (
+        "downloaded",
+        1_500_000_000,
+    )
+    assert me["usage"]["gigabytes"] == 1.5
+    told = _items((await friend.get("/api/notifications")).json())
+    assert any(n["title"] == "Downloaded: Radiohead · OK Computer" for n in told)
+    # Its gigabyte this week used: the next one is a request.
+    single = (
+        await friend.post("/api/requests", json=album(NEW_ALBUM, "Coming Soon"), headers=CSRF)
+    ).json()
+    assert single["status"] == "waiting"
+
+    # Removed from Lidarr: it won't come.
+    approved = await owner.post(f"/api/requests/{single['id']}/approve", json={}, headers=CSRF)
+    assert approved.json()["status"] == "approved"
+    del fake_lidarr.albums[2]
+    await check_music_request_downloads.func()
+    mine = {r["title"]: r for r in (await friend.get("/api/requests/me")).json()["requests"]}
+    assert (mine["Coming Soon"]["status"], mine["Coming Soon"]["reply"]) == (
+        "failed",
+        "It was removed from Lidarr.",
+    )

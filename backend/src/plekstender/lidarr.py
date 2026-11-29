@@ -37,6 +37,10 @@ ArtistMonitor = Literal["none", "future", "latest", "all"]
 class LidarrError(Exception):
     """Lidarr couldn't be reached, refused, or answered something unexpected."""
 
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 class LidarrSettings(BaseModel):
     """What an admin set up (the API key is stored apart, encrypted)."""
@@ -136,7 +140,7 @@ class LidarrClient:
         if resp.status_code == 401:
             raise LidarrError("Lidarr didn't accept the API key.")
         if resp.status_code >= 400:
-            raise LidarrError(_problem(resp))
+            raise LidarrError(_problem(resp), resp.status_code)
         if not resp.content:
             return None
         try:
@@ -167,6 +171,16 @@ class LidarrClient:
         """The album in Lidarr with this release group MBID, if it's there."""
         found = await self._request("GET", "/album", params={"foreignAlbumId": mbid})
         return next((a for a in found or [] if a.get("foreignAlbumId") == mbid), None)
+
+    async def album_by_id(self, album_id: int) -> dict[str, Any] | None:
+        """An album in Lidarr by its id there, with its statistics (None: it's gone)."""
+        try:
+            found: dict[str, Any] = await self._request("GET", f"/album/{album_id}")
+        except LidarrError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return found
 
     async def lookup_albums(self, term: str) -> list[dict[str, Any]]:
         """Albums Lidarr's metadata server finds for a search."""

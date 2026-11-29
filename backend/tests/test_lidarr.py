@@ -91,6 +91,9 @@ class FakeLidarr:
             return httpx.Response(
                 200, json=[a for a in self.albums.values() if a["foreignAlbumId"] == mbid]
             )
+        if path.startswith("/album/") and path.removeprefix("/album/").isdigit():
+            album = self.albums.get(int(path.removeprefix("/album/")))
+            return httpx.Response(200, json=album) if album else httpx.Response(404)
         if path == "/album/lookup":
             mbid = params["term"].removeprefix("lidarr:")
             return httpx.Response(200, json=[METADATA[mbid]] if mbid in METADATA else [])
