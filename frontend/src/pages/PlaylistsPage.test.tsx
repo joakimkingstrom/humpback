@@ -192,6 +192,8 @@ describe('Playlists', () => {
             new_albums: null,
             title_words: [],
             all_covers: false,
+            whole_library: false,
+            dials: { popularity: 0, rating: 0, energy: 0 },
             rules: { min_rating: null, include_unrated: true, top_percent: null, op: 'AND', tags: [], covers: 'any', lyrics: 'any' },
             limit: 100,
             order: 'random',
@@ -274,5 +276,28 @@ describe('Playlists', () => {
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
+  })
+
+  it('mixes the whole library, leaning the way the DJ dials say', async () => {
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Your whole library/ }))
+    expect(screen.getByDisplayValue('Library mix')).toBeInTheDocument()
+    const dials = screen.getByRole('region', { name: 'DJ dials' })
+    fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })
+    fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
+    expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    await vi.waitFor(async () =>
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ whole_library: true, dials: { energy: 2, popularity: -1, rating: 0 } }),
+    )
+    // Only a shuffled pick leans.
+    fireEvent.click(screen.getByRole('button', { name: 'Most popular' }))
+    expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffled' }))
+    fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
+    expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/servers/1/playlists')
+    expect(saved).toMatchObject({ name: 'Library mix', definition: { whole_library: true, order: 'random', limit: 100 } })
   })
 })
