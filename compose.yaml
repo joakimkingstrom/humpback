@@ -171,7 +171,7 @@ services:
   # instead of being given the Docker socket to discover containers.
   # Already run Traefik? See compose.override.example.yaml instead.
   traefik:
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     profiles: ["traefik"]
     restart: unless-stopped
     command:
