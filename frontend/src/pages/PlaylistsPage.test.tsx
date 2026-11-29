@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlaylistEditorPage, PlaylistsPage } from './PlaylistsPage'
@@ -122,10 +122,43 @@ describe('Playlists', () => {
       },
     ]
     renderAt('/playlists')
+    // On the cover's details.
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Radiohead pre-gig playlist' }))
     const summary = await screen.findByText("2 of the setlists' 5 songs aren't in your library")
     fireEvent.click(summary)
     expect(screen.getByText('Creep')).toBeInTheDocument()
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
+  })
+
+  it('shows the playlists as covers or with details, and the rest in a popup', async () => {
+    localStorage.removeItem('playlists-view')
+    const base = {
+      description: 'The best of them.', definition: { artists: [100] }, display: {}, schedule: 'weekly', plex_playlist_key: 9,
+      status: 'ok', error: null, last_built_at: '2026-11-28T10:00:00Z', exportable: true, created_at: '2026-11-28T10:00:00Z',
+      last_result: { count: 42, duration_ms: 10_260_000, artists: 12, top_artists: ['Radiohead', 'Portishead'], covers: [] },
+    }
+    playlists = [
+      { ...base, id: 1, name: 'With its own image', art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true, applied: 'abc' } },
+      { ...base, id: 2, name: 'Plex’s own', art: { kind: 'none', gigs: false, seed: 0, name_on_upload: true } },
+    ]
+    renderAt('/playlists')
+    const list = await screen.findByRole('list', { name: 'Playlists' })
+    // Covers: the image is the card; its name isn't laid over an image that shows it.
+    expect(within(list).getByRole('heading', { name: 'With its own image' })).toHaveClass('sr-only')
+    expect(within(list).getByRole('heading', { name: 'Plex’s own' })).not.toHaveClass('sr-only')
+    expect(list.querySelector('img')).toHaveAttribute('src', '/api/servers/1/playlists/1/image?v=abc')
+    expect(within(list).getAllByText('42 songs · 2 h 51 m')).toHaveLength(2)
+    // The rest is in the details popup.
+    fireEvent.click(within(list).getByRole('button', { name: 'Details of With its own image' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: "Plex's file paths" })).toHaveAttribute('href', '/api/servers/1/playlists/1/export.m3u8')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
+    // Details: the image beside them, remembered.
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    expect(await screen.findAllByText('12 artists')).toHaveLength(2)
+    expect(localStorage.getItem('playlists-view')).toBe('details')
   })
 
   it('builds a playlist from search and suggestions, previews it and saves it', async () => {
@@ -164,6 +197,8 @@ describe('Playlists', () => {
             order: 'random',
           },
           display: { genres: [], tags: [] },
+          // The server's default preset, unless another is chosen.
+          art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
         },
       ]),
     )

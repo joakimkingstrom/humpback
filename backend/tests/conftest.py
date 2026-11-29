@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import tempfile
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -46,6 +47,20 @@ def known_setup_code(monkeypatch: pytest.MonkeyPatch) -> None:
     from tests.fakes import SETUP_CODE
 
     monkeypatch.setattr(setup, "new_code", lambda: SETUP_CODE)
+
+
+@pytest.fixture(autouse=True)
+def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Playlist images are drawn with Pillow's own font: no Google Fonts in tests."""
+    from PIL import ImageFont
+
+    from plekstender.playlists import artwork, images
+
+    async def font_file(*_args: object) -> Path:
+        return tmp_path / "font.ttf"
+
+    monkeypatch.setattr(images, "font_file", font_file)
+    monkeypatch.setattr(artwork, "_font", lambda _file, size: ImageFont.load_default(max(1, size)))
 
 
 @pytest.fixture(scope="session")

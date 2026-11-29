@@ -19,6 +19,8 @@ const preview = {
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
+  // The card is folded away until opened; these tests are about what's inside.
+  localStorage.setItem('card-open:playlist-import', '1')
   fetchMock = vi.fn(async (input: Request | string) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
     const json = (body: unknown, status = 200) =>
@@ -35,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('Importing a playlist', () => {

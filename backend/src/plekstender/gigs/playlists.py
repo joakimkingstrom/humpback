@@ -37,6 +37,7 @@ from plekstender.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, 
 from plekstender.gigs.imports import ImportError_, setlistfm_search
 from plekstender.live.merge import merge
 from plekstender.playlists.definition import Definition
+from plekstender.playlists.images import PlaylistArt
 from plekstender.playlists.service import PlaylistError, remove_from_plex
 from plekstender.sync.parse import normalise_artist, normalise_title
 
@@ -328,9 +329,12 @@ async def _save(
     description: str,
     now: dt.datetime,
     result: Made,
+    headliner: int | None = None,
 ) -> None:
     """Make or update the playlist (when songs matched), and remember it, with the setlist
-    songs the library doesn't have (shown on its card)."""
+    songs the library doesn't have (shown on its card). A new one gets the gig playlists'
+    image (the server's preset for them, with the headliner's photo when it's an artist
+    photo)."""
     songs = matched.keys
     if record is None:
         record = GigPlaylist(user_id=user.id, kind=kind, ref=ref, made_at=now, songs=0)
@@ -341,7 +345,8 @@ async def _save(
         return
     playlist = await db.get(Playlist, record.playlist_id) if record.playlist_id else None
     if playlist is None:
-        playlist = Playlist(user_server_id=us.id, schedule="manual")
+        art = PlaylistArt(kind="preset", gigs=True, artist_key=headliner)
+        playlist = Playlist(user_server_id=us.id, schedule="manual", art=art.model_dump())
         db.add(playlist)
         result.made += 1
     else:
@@ -506,6 +511,7 @@ async def _make_before(
         gig_date=show.start_date,
         us=us,
         matched=matched,
+        headliner=bill[-1].get("rating_key") if bill else None,  # headliners last
         name=f"{names} pre-gig playlist",
         description=(
             f"What {names} {'has' if len(bill) == 1 else 'have'} been playing lately "
@@ -646,6 +652,7 @@ async def _after(
             gig_date=gig.date,
             us=us,
             matched=matched,
+            headliner=_rating_key(gig, str(gig.artists[0].get("name") or "")),
             name=f"{names} post-gig playlist",
             description=(
                 "What was played"

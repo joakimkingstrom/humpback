@@ -90,7 +90,7 @@ CSP = "; ".join(
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://plex.tv https://*.plex.tv",
+        "img-src 'self' data: blob: https://plex.tv https://*.plex.tv https://images.unsplash.com",
         "font-src 'self'",
         # Map tiles and fonts for the gig map; MapLibre runs its workers from blobs.
         "connect-src 'self' https://tiles.openfreemap.org",

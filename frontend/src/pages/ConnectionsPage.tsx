@@ -13,6 +13,7 @@ import { SetlistFmKeyCard } from '../components/SetlistFmKeyCard'
 import { SpotifyAppCard } from '../components/SpotifyAppCard'
 import { TicketmasterKeyCard } from '../components/TicketmasterKeyCard'
 import { TidalCard } from '../components/TidalCard'
+import { UnsplashKeyCard } from '../components/UnsplashKeyCard'
 import { LastFmKeyCard } from '../components/LastFmKeyCard'
 import { Notice, Spinner } from '../components/ui'
 import { SERVICE_KINDS, type ServiceKind } from '../settingsSections'
@@ -61,6 +62,7 @@ const CARDS: Record<ServiceKind, () => ReactNode> = {
     <>
       <SpotifyAppCard />
       <TidalCard />
+      <UnsplashKeyCard />
     </>
   ),
   artwork: () => (

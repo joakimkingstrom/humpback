@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     fpcalc_path: str = "fpcalc"
     acoustid_api_key: SecretStr | None = None
     acoustid_api_url: str = "https://api.acoustid.org/v2"
+    # Photos for playlist images (an Unsplash app's access key; also on Settings → Services).
+    unsplash_access_key: SecretStr | None = None
+    unsplash_api_url: str = "https://api.unsplash.com"
     # Live: upcoming shows from JamBase (an admin's Developer key, or set on Settings →
     # Connections; that wins). Plekstender stops at its own monthly cap, well under the
     # plan's 1,000 requests, because requests past the quota are billed.

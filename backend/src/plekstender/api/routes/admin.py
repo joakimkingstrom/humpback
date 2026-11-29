@@ -8,7 +8,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from plekstender import acoustid, cover_songs, musicbrainz, tidal
+from plekstender import acoustid, cover_songs, musicbrainz, tidal, unsplash
 from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
@@ -47,6 +47,7 @@ from plekstender.api.schemas import (
     TicketmasterKeyOut,
     TidalIn,
     TidalOut,
+    UnsplashKeyIn,
 )
 from plekstender.artwork.catalogue import catalogue, find
 from plekstender.artwork.sources import SourceError, fanart_logos
@@ -76,6 +77,7 @@ from plekstender.db.instance import (
     get_ticketmaster_api_key,
     get_ticketmaster_usage,
     get_tidal_client,
+    get_unsplash_access_key,
     save_datathistle_quota,
     save_jambase_quota,
     set_access_settings,
@@ -93,6 +95,7 @@ from plekstender.db.instance import (
     set_spotify_app,
     set_ticketmaster_api_key,
     set_tidal_client,
+    set_unsplash_access_key,
 )
 from plekstender.db.models import PlexServer, User, UserServer
 from plekstender.history import scrobblers
@@ -429,6 +432,28 @@ async def put_acoustid(
     await set_acoustid_api_key(db, settings, body.api_key)
     await db.commit()
     return await get_acoustid(db, admin, settings)
+
+
+@router.get("/unsplash", response_model=AcoustIdKeyOut)
+async def get_unsplash(db: DbDep, _: AdminDep, settings: SettingsDep) -> AcoustIdKeyOut:
+    """Whether there's an Unsplash access key (photos for playlist images), and from where."""
+    key, source = await get_unsplash_access_key(db, settings)
+    return AcoustIdKeyOut(configured=key is not None, source=source)
+
+
+@router.put("/unsplash", response_model=AcoustIdKeyOut)
+async def put_unsplash(
+    body: UnsplashKeyIn, db: DbDep, admin: AdminDep, settings: SettingsDep, http: HttpDep
+) -> AcoustIdKeyOut:
+    """Set (after checking it with Unsplash) or clear the Unsplash access key."""
+    if body.api_key:
+        try:
+            await unsplash.check_key(http, settings.unsplash_api_url, body.api_key)
+        except unsplash.UnsplashError as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    await set_unsplash_access_key(db, settings, body.api_key)
+    await db.commit()
+    return await get_unsplash(db, admin, settings)
 
 
 @router.get("/jambase", response_model=JamBaseKeyOut)

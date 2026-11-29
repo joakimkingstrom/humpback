@@ -266,6 +266,40 @@ async def set_acoustid_api_key(db: AsyncSession, settings: Settings, api_key: st
     await _put(db, ACOUSTID_KEY, value)
 
 
+# --- Unsplash (photos for playlist images) -------------------------------------------------
+
+UNSPLASH_KEY = "unsplash"
+UNSPLASH_PURPOSE = "instance.unsplash_access_key"
+
+
+async def get_unsplash_access_key(
+    db: AsyncSession, settings: Settings
+) -> tuple[str | None, Literal["settings", "environment"] | None]:
+    """The Unsplash access key and where it came from: Settings first, then the environment."""
+    stored = await _get(db, UNSPLASH_KEY) or {}
+    if encrypted := stored.get("api_key_enc"):
+        try:
+            return _cipher(settings).decrypt(encrypted, purpose=UNSPLASH_PURPOSE), "settings"
+        except DecryptionError:
+            pass
+    if settings.unsplash_access_key and (
+        env := settings.unsplash_access_key.get_secret_value().strip()
+    ):
+        return env, "environment"
+    return None, None
+
+
+async def set_unsplash_access_key(
+    db: AsyncSession, settings: Settings, api_key: str | None
+) -> None:
+    value = (
+        {"api_key_enc": _cipher(settings).encrypt(api_key, purpose=UNSPLASH_PURPOSE)}
+        if api_key
+        else {}
+    )
+    await _put(db, UNSPLASH_KEY, value)
+
+
 # --- Tidal (album covers) ------------------------------------------------------------------
 
 TIDAL_KEY = "tidal"

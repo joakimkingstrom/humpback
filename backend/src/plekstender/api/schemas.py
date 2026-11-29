@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from plekstender.config import AccessMode
 from plekstender.playlists.definition import Definition
+from plekstender.playlists.images import PlaylistArt
 
 
 class GameSettings(BaseModel):
@@ -1145,6 +1146,10 @@ class AcoustIdKeyIn(BaseModel):
     api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,64}$")
 
 
+class UnsplashKeyIn(BaseModel):
+    api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{20,100}$")
+
+
 class ArtworkJobOut(BaseModel):
     id: int
     kind: Literal["fanart", "text", "export", "import", "covers"]
@@ -1486,6 +1491,10 @@ class PlaylistIn(BaseModel):
     definition: Definition
     display: dict[str, Any] = Field(default_factory=dict)
     schedule: Schedule = "manual"
+    art: PlaylistArt = Field(
+        default_factory=lambda: PlaylistArt(kind="preset"),
+        description="Its image in Plex: the server's default preset unless said otherwise.",
+    )
 
 
 class PlaylistOut(BaseModel):
@@ -1503,6 +1512,7 @@ class PlaylistOut(BaseModel):
     next_run_at: dt.datetime | None
     created_at: dt.datetime
     exportable: bool = Field(description="Built at least once, so it can be exported as M3U.")
+    art: PlaylistArt = Field(default_factory=PlaylistArt)
 
 
 class PlaylistDetail(PlaylistOut):
