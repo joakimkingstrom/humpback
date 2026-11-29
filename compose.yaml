@@ -114,7 +114,16 @@ services:
     profiles: ["search"]
     restart: unless-stopped
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env to use the search profile}
+      # Not required here: Compose checks every service, also ones whose profile isn't used,
+      # so a required value would stop Plekstender from starting without search. SearXNG
+      # checks it instead, when it's started.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        [ -n "$$SEARXNG_SECRET" ] || { echo "Set SEARXNG_SECRET in .env to use the search profile
+        (openssl rand -hex 32)." >&2; exit 1; }; exec /usr/local/searxng/entrypoint.sh
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     networks:
