@@ -37,6 +37,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
       { to: '/library/releases/upcoming', label: 'Upcoming releases' },
       { to: '/library/discover', label: 'Discover', owners: true },
       { to: '/library/releases/missing', label: 'Missing' },
+      { to: '/library/requests', label: 'Requests' },
     ],
   },
 ]

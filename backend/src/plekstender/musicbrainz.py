@@ -423,3 +423,30 @@ async def lookup(
     if not isinstance(data, dict):
         raise MusicBrainzError("MusicBrainz's answer wasn't readable.")
     return data
+
+
+async def search_release_groups(
+    http: httpx.AsyncClient, text: str, limit: int = 12
+) -> list[dict[str, Any]]:
+    """Albums (release groups) by title, or "artist - title", the best matches first."""
+    text = " ".join(text.split())
+    if not text:
+        return []
+    artist, _, title = text.partition(" - ")
+    query = (
+        f"releasegroup:{_quote(title)} AND artist:{_quote(artist)}"
+        if title
+        else f"releasegroup:{_quote(text)}"
+    )
+    data = await _get(http, "/release-group", {"query": query, "limit": str(limit)})
+    return list(data.get("release-groups") or [])
+
+
+async def search_artists(
+    http: httpx.AsyncClient, name: str, limit: int = 6
+) -> list[dict[str, Any]]:
+    name = " ".join(name.split())
+    if not name:
+        return []
+    data = await _get(http, "/artist", {"query": f"artist:{_quote(name)}", "limit": str(limit)})
+    return list(data.get("artists") or [])

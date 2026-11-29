@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { checkLidarr, useDisconnectLidarr, useLidarrAdmin, useSaveLidarr, type LidarrOptions } from '../api/lidarr'
 import { formatBytes } from '../format'
-import { Segmented } from './Segmented'
 import { Select } from './Select'
 import { Button, Card, Notice, Spinner } from './ui'
 
@@ -156,18 +155,10 @@ export function LidarrCard() {
                 />
               </div>
             </div>
-            <div className="space-y-1">
-              <span className="block text-xs font-medium text-muted">Who can add to Lidarr</span>
-              <Segmented
-                label="Who can add to Lidarr"
-                value={access}
-                onChange={setAccess}
-                options={[
-                  ['admins', 'Admins only'],
-                  ['everyone', 'Everyone'],
-                ]}
-              />
-            </div>
+            <p className="text-xs text-muted">
+              Who may request music, or add it themselves (with or without limits), is set on Settings → Users &amp; access →
+              Music requests.
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"

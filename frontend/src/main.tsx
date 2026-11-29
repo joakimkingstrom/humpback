@@ -17,6 +17,7 @@ import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
+import { RequestsPage } from './pages/RequestsPage'
 import { TailscalePage } from './pages/TailscalePage'
 import { LyricsPage } from './pages/LyricsPage'
 import { ListeningSettingsPage } from './pages/ListeningSettingsPage'
@@ -86,6 +87,7 @@ const router = createBrowserRouter([
           { path: 'releases/upcoming', element: <ReleasesPage part="upcoming" /> },
           { path: 'releases/missing', element: <ReleasesPage part="missing" /> },
           { path: 'discover', element: <DiscoverPage /> },
+          { path: 'requests', element: <RequestsPage /> },
           // Old addresses (bookmarks).
           { path: 'artwork', element: <Navigate to="/library/edit/artist-pics" replace /> },
           { path: 'artwork/albums', element: <Navigate to="/library/edit/album-covers" replace /> },

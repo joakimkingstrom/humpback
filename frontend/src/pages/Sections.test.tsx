@@ -68,7 +68,7 @@ describe('Library and Gigs', () => {
     expect(within(main).getByRole('link', { name: 'Explore' })).toHaveAttribute('aria-current', 'true')
     await screen.findByRole('link', { name: 'Discover' }) // once the server's owner is known
     const pages = screen.getByRole('navigation', { name: 'Explore pages' })
-    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['New releases', 'Upcoming releases', 'Discover', 'Missing'])
+    expect([...pages.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['New releases', 'Upcoming releases', 'Discover', 'Missing', 'Requests'])
     expect(within(pages).getByRole('link', { name: 'Upcoming releases' })).toHaveAttribute('aria-current', 'page')
     expect(within(pages).getByRole('link', { name: 'New releases' })).not.toHaveAttribute('aria-current')
   })

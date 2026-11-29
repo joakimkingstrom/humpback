@@ -67,6 +67,9 @@ class User(TimestampMixin, Base):
     last_login_at: Mapped[dt.datetime | None]
     # Per-user settings (see api.schemas.Preferences), e.g. the accent colour.
     preferences: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # What they may do with music requests, where it differs from the default (see
+    # plekstender.music_requests); None: the default.
+    music_permission: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     sessions: Mapped[list[Session]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
@@ -722,6 +725,36 @@ class TrackIntro(Base):
     # Silence before the music starts (ms, below -40 dB).
     leading_silence_ms: Mapped[int]
     analysed_at: Mapped[dt.datetime]
+
+
+class MusicRequest(Base):
+    """An album or artist someone asked for (status "waiting" until an admin decides), or
+    added themselves within their limits (`direct`). See plekstender.music_requests."""
+
+    __tablename__ = "music_requests"
+    __table_args__ = (
+        Index("ix_music_requests_user", "user_id", "created_at"),
+        Index("ix_music_requests_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # album | artist
+    mbid: Mapped[str] = mapped_column(String(36))  # the release group's, or the artist's
+    title: Mapped[str] = mapped_column(String(500))
+    artist: Mapped[str | None] = mapped_column(String(500))
+    release_kind: Mapped[str | None] = mapped_column(String(16))  # album, ep, live...
+    tracks: Mapped[int | None]
+    note: Mapped[str | None] = mapped_column(Text)  # from the person asking
+    # waiting | approved | downloaded | declined | failed | done (by hand, without Lidarr)
+    status: Mapped[str] = mapped_column(String(12))
+    reply: Mapped[str | None] = mapped_column(Text)  # why declined, or what went wrong
+    direct: Mapped[bool] = mapped_column(default=False)  # added by them, within limits
+    lidarr_id: Mapped[int | None]
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)  # once downloaded
+    created_at: Mapped[dt.datetime]
+    decided_at: Mapped[dt.datetime | None]
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Notification(Base):

@@ -5041,6 +5041,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Requests
+         * @description What you may do, what you've added this week or month, and your requests.
+         */
+        get: operations["my_requests_api_requests_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Requests
+         * @description Admins: the requests waiting (oldest first), or those decided and added (newest first).
+         */
+        get: operations["all_requests_api_requests_get"];
+        put?: never;
+        /**
+         * Ask
+         * @description Ask for an album or artist; added straight away for someone who may add it.
+         */
+        post: operations["ask_api_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel
+         * @description Take back a request still waiting.
+         */
+        delete: operations["cancel_api_requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Albums and artists to ask for: Lidarr's metadata search, or MusicBrainz without it.
+         */
+        get: operations["search_api_requests_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Send it to Lidarr (an artist: with the albums chosen), or mark it done without Lidarr.
+         */
+        post: operations["approve_api_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline */
+        post: operations["decline_api_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions
+         * @description What people may do with music requests: the default, and each person's own.
+         */
+        get: operations["permissions_api_admin_music_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Default */
+        put: operations["set_default_api_admin_music_permissions_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions/people/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Own */
+        put: operations["set_own_api_admin_music_permissions_people__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/band-member-photos/{mbid}": {
         parameters: {
             query?: never;
@@ -5212,7 +5387,8 @@ export interface paths {
         };
         /**
          * Lidarr Status
-         * @description Whether Lidarr's buttons show for you (connected, and admins let you).
+         * @description Whether Lidarr's own buttons show for you (connected, and you're an admin; others
+         *     request or add music through plekstender.music_requests, within their limits).
          */
         get: operations["lidarr_status_api_lidarr_get"];
         put?: never;
@@ -5946,6 +6122,16 @@ export interface components {
             rating_key: number;
             /** Title */
             title: string;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Monitor
+             * @description An artist: which of their albums Lidarr gets.
+             * @default future
+             * @enum {string}
+             */
+            monitor: "none" | "future" | "latest" | "all";
         };
         /** ArtPreviewIn */
         ArtPreviewIn: {
@@ -7108,6 +7294,11 @@ export interface components {
             decade: number;
             /** Albums */
             albums: number;
+        };
+        /** DeclineIn */
+        DeclineIn: {
+            /** Reason */
+            reason?: string | null;
         };
         /** Definition */
         Definition: {
@@ -8755,6 +8946,26 @@ export interface components {
              */
             available: boolean;
         };
+        /**
+         * Limits
+         * @description How much someone may add themselves; None: no limit.
+         */
+        Limits: {
+            /**
+             * Period
+             * @default month
+             * @enum {string}
+             */
+            period: "week" | "month";
+            /** Albums */
+            albums?: number | null;
+            /** Tracks */
+            tracks?: number | null;
+            /** Gigabytes */
+            gigabytes?: number | null;
+            /** Kinds */
+            kinds?: ("album" | "ep" | "single" | "live" | "compilation" | "soundtrack" | "other")[];
+        };
         /** ListenBrainzImportIn */
         ListenBrainzImportIn: {
             /** Username */
@@ -9591,6 +9802,36 @@ export interface components {
             /** Source */
             source: ("settings" | "environment") | null;
         };
+        /** MusicPermission */
+        MusicPermission: {
+            /**
+             * Permission
+             * @default request
+             * @enum {string}
+             */
+            permission: "none" | "request" | "add";
+            limits?: components["schemas"]["Limits"];
+        };
+        /** MusicPermissionsOut */
+        MusicPermissionsOut: {
+            default: components["schemas"]["MusicPermission"];
+            /** People */
+            people: components["schemas"]["PersonPermissionOut"][];
+        };
+        /** MyRequestsOut */
+        MyRequestsOut: {
+            permission: components["schemas"]["MusicPermission"];
+            usage: components["schemas"]["UsageOut"];
+            /**
+             * Lidarr
+             * @description Lidarr is connected (else requests are done by hand).
+             */
+            lidarr: boolean;
+            /** Admin */
+            admin: boolean;
+            /** Requests */
+            requests: components["schemas"]["RequestOut"][];
+        };
         /**
          * NewAlbums
          * @description The best songs of albums added to the library lately ("Fresh picks").
@@ -9852,6 +10093,23 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /** OwnPermissionIn */
+        OwnPermissionIn: {
+            own: components["schemas"]["MusicPermission"] | null;
+        };
+        /** PersonPermissionOut */
+        PersonPermissionOut: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Is Admin */
+            is_admin: boolean;
+            /** @description Their own; None: the default. */
+            own: components["schemas"]["MusicPermission"] | null;
         };
         /** PinCheckOut */
         PinCheckOut: {
@@ -10915,6 +11173,74 @@ export interface components {
              */
             transform: components["schemas"]["Transform"];
         };
+        /** RequestIn */
+        RequestIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist?: string | null;
+            /** Release Kind */
+            release_kind?: ("album" | "ep" | "single" | "live" | "compilation" | "soundtrack" | "other") | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Release Kind */
+            release_kind: string | null;
+            /** Tracks */
+            tracks: number | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "downloaded" | "declined" | "failed" | "done";
+            /** Reply */
+            reply: string | null;
+            /**
+             * Direct
+             * @description Added by them, within their limits (not asked for).
+             */
+            direct: boolean;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * User
+             * @description Who asked (admins' lists).
+             */
+            user?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+        };
         /** RewindGame */
         RewindGame: {
             /** Rounds */
@@ -11227,6 +11553,29 @@ export interface components {
              * @description Songs: their album.
              */
             album_rating_key?: number | null;
+        };
+        /** SearchResultOut */
+        SearchResultOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Year */
+            year: number | null;
+            /** Release Kind */
+            release_kind: string | null;
+            /**
+             * Detail
+             * @description An artist's disambiguation, or type.
+             */
+            detail: string | null;
         };
         /** SectionOut */
         SectionOut: {
@@ -12494,6 +12843,20 @@ export interface components {
         UploadOut: {
             /** Upload Id */
             upload_id: string;
+        };
+        /** UsageOut */
+        UsageOut: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "week" | "month";
+            /** Albums */
+            albums: number;
+            /** Tracks */
+            tracks: number;
+            /** Gigabytes */
+            gigabytes: number;
         };
         /** UserOut */
         UserOut: {
@@ -21631,6 +21994,308 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_requests_api_requests_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRequestsOut"];
+                };
+            };
+        };
+    };
+    all_requests_api_requests_get: {
+        parameters: {
+            query?: {
+                which?: "waiting" | "decided";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_requests_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_api_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permissions_api_admin_music_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
+            };
+        };
+    };
+    set_default_api_admin_music_permissions_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicPermission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_own_api_admin_music_permissions_people__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPermissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

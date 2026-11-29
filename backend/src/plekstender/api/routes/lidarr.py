@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from plekstender import lidarr
+from plekstender import lidarr, music_requests
 from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.schemas import (
@@ -136,29 +136,45 @@ async def delete_lidarr(db: DbDep, _: AdminDep, settings: SettingsDep) -> Respon
 
 @router.get("", response_model=LidarrStatusOut)
 async def lidarr_status(db: DbDep, user: UserDep, settings: SettingsDep) -> LidarrStatusOut:
-    """Whether Lidarr's buttons show for you (connected, and admins let you)."""
+    """Whether Lidarr's own buttons show for you (connected, and you're an admin; others
+    request or add music through plekstender.music_requests, within their limits)."""
     found = await lidarr.load(db, settings)
-    return LidarrStatusOut(available=found is not None and lidarr.may_use(found[0], user.is_admin))
+    return LidarrStatusOut(available=found is not None and user.is_admin)
 
 
 async def _user_lidarr(
     db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> lidarr.Lidarr:
-    """The connected Lidarr, for someone who may use it."""
+    """The connected Lidarr, for an admin."""
     found = await lidarr.connected(db, settings, http)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Lidarr isn't connected.")
-    if not lidarr.may_use(found.settings, user.is_admin):
+    if not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins can add to Lidarr here.")
     return found
 
 
+async def _requesting_lidarr(
+    db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> lidarr.Lidarr:
+    """The connected Lidarr, for anyone who may request music (to see what's in it)."""
+    found = await lidarr.connected(db, settings, http)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lidarr isn't connected.")
+    if (await music_requests.permission_for(db, user)).permission == "none":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't request music here.")
+    return found
+
+
 LidarrDep = Annotated[lidarr.Lidarr, Depends(_user_lidarr)]
+RequestingLidarrDep = Annotated[lidarr.Lidarr, Depends(_requesting_lidarr)]
 AT_ONCE = 8  # albums asked about at a time
 
 
 @router.post("/albums/states", response_model=dict[str, LidarrAlbumState])
-async def album_states(body: LidarrStatesIn, found: LidarrDep) -> dict[str, LidarrAlbumState]:
+async def album_states(
+    body: LidarrStatesIn, found: RequestingLidarrDep
+) -> dict[str, LidarrAlbumState]:
     """Whether each album (release group MBID) is in Lidarr: absent, monitored, not
     monitored, or downloaded."""
     gate = asyncio.Semaphore(AT_ONCE)

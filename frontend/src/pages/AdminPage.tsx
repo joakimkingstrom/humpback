@@ -13,6 +13,7 @@ import {
 } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
+import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 
 type Mode = Schemas['AccessMode']
 
@@ -178,6 +179,7 @@ export function AdminSettings() {
         <AccessCard />
         <ServersCard />
         <UsersCard selfId={me.id} />
+        <MusicPermissionsCard />
         <AchievementsCard />
       </div>
     </section>
