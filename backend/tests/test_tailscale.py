@@ -115,7 +115,7 @@ async def test_the_settings_page(
         True,
         False,
     )
-    assert "https://plekstender.example.ts.net" in origins.allowed(settings)
+    assert origins.allowed(settings) >= {"https://plekstender.example.ts.net"}
 
     # Funnel only once the tailnet allows it.
     refused = await owner.put(
