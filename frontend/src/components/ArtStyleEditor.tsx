@@ -32,7 +32,7 @@ export function ColourPickers({ style, onChange }: { style: ArtStyle; onChange: 
   return (
     <div className="flex flex-wrap gap-4">
       {colours.slice(0, Math.max(used, 1)).map((c, i) => (
-        <label key={i} className="inline-flex items-center gap-2 text-xs text-muted">
+        <label key={i} className="inline-flex">
           <input
             type="color"
             value={c}
@@ -40,7 +40,6 @@ export function ColourPickers({ style, onChange }: { style: ArtStyle; onChange: 
             onChange={(e) => onChange(colours.map((x, j) => (j === i ? e.target.value : x)))}
             className="h-8 w-10 cursor-pointer rounded-md border border-border bg-transparent p-0"
           />
-          <span className="font-mono">{c}</span>
         </label>
       ))}
     </div>
@@ -66,7 +65,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
   return (
     <div className="space-y-5">
       <Field label="Background">
-        <Segmented label="Background" value={style.background} options={BACKGROUNDS} onChange={(background) => set({ background })} className="flex-wrap" />
+        <Segmented label="Background" value={style.background} options={BACKGROUNDS} onChange={(background) => set({ background })} className="grid! w-full grid-cols-2 sm:grid-cols-3" />
         {style.background === 'pattern' && (
           <div className="pt-1">
             <Segmented label="Pattern" value={style.pattern} options={PATTERNS} onChange={(pattern) => set({ pattern })} />
@@ -93,7 +92,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
             : 'A photo of the playlist’s artist from fanart.tv, picked at random (or chosen for a playlist). Without one, a gradient.'}
         </p>
       )}
-      <Field label="Font" hint="The fonts offered for text logos (Settings → Text logo fonts).">
+      <Field label="Font">
         <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3" role="group" aria-label="Font">
           {families.map((f) => {
             const on = style.font === f
