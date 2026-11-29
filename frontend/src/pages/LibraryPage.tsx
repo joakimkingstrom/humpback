@@ -10,7 +10,8 @@ import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
-import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { AlbumFlow, AlbumViewSwitch, type AlbumView, type FlowMode } from '../components/AlbumFlow'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -170,6 +171,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
+  const [view, setView] = useStoredChoice<AlbumView>('library-albums-view', ['grid', 'flow', 'crate'], 'grid')
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -202,7 +204,8 @@ function AlbumsView({ serverId }: { serverId: number }) {
         }
         end={
           <>
-            <CoverSizeSwitch value={size} onChange={setSize} />
+            <AlbumViewSwitch value={view} onChange={setView} />
+            {view === 'grid' && <CoverSizeSwitch value={size} onChange={setSize} />}
             <Select label="Sort by" value={sort} onChange={setSort} options={ALBUM_SORTS} />
           </>
         }
@@ -229,8 +232,32 @@ function AlbumsView({ serverId }: { serverId: number }) {
           )}
         </div>
       </div>
-      <AlbumGrid serverId={serverId} albums={albums} size={size} />
+      {view === 'grid' ? (
+        <AlbumGrid serverId={serverId} albums={albums} size={size} />
+      ) : (
+        // Back to the first album when what's shown changes.
+        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} />
+      )}
     </>
+  )
+}
+
+function AlbumFlowView({ serverId, albums, mode }: { serverId: number; albums: ReturnType<typeof useLibraryAlbums>; mode: FlowMode }) {
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = albums
+  const loadMore = useCallback(() => {
+    if (!isFetchingNextPage) void fetchNextPage()
+  }, [isFetchingNextPage, fetchNextPage])
+  if (albums.isPending) return <Spinner />
+  if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
+  return (
+    <AlbumFlow
+      serverId={serverId}
+      albums={albums.data.pages.flatMap((p) => p.items)}
+      total={albums.data.pages[0]?.total ?? 0}
+      mode={mode}
+      hasMore={Boolean(hasNextPage)}
+      loadMore={loadMore}
+    />
   )
 }
 
@@ -366,7 +393,7 @@ function TagFilter({
           {chosen.name} page →
         </Link>
       )}
-      {end && <div className="ml-auto flex shrink-0 gap-2">{end}</div>}
+      {end && <div className="ml-auto flex shrink-0 gap-2 max-sm:shrink max-sm:flex-wrap max-sm:justify-end">{end}</div>}
     </div>
   )
 }
