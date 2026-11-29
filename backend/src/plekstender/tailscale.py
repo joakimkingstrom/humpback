@@ -27,7 +27,7 @@ from plekstender.config import Settings
 SERVE_FILE = "serve.json"
 HOST = "${TS_CERT_DOMAIN}:443"
 FUNNEL_CAP = "funnel"
-HTTPS_CAP = "https"
+HTTPS_HELP = "https://tailscale.com/kb/1153/enabling-https"
 
 
 class TailscaleError(Exception):
@@ -39,7 +39,9 @@ class Status:
     state: str  # NeedsLogin, NeedsMachineAuth, Starting, Running, Stopped...
     name: str | None  # the node's address: plekstender.example.ts.net
     login_url: str | None
-    https: bool  # the tailnet lets it have certificates (HTTPS)
+    # The tailnet gives it certificate domains, so it can have HTTPS certificates: that needs
+    # both MagicDNS and HTTPS certificates on (the "https" capability alone isn't enough).
+    https: bool
     funnel_allowed: bool  # the tailnet's policy gives it the funnel attribute
 
     @property
@@ -66,7 +68,7 @@ def parse_status(data: dict[str, Any]) -> Status:
         state=str(data.get("BackendState") or "Unknown"),
         name=name,
         login_url=str(data.get("AuthURL") or "") or None,
-        https=bool(data.get("CertDomains")) or HTTPS_CAP in caps,
+        https=bool(data.get("CertDomains")),
         funnel_allowed=FUNNEL_CAP in caps,
     )
 
@@ -141,3 +143,24 @@ async def ensure_serve(settings: Settings) -> None:
             await write_serve(settings, serve=True, funnel=False)
         except TailscaleError:
             pass
+
+
+def health(found: Status, *, serve: bool, funnel: bool) -> tuple[str, str]:
+    """How it's doing, for Home → Status and admins' notifications: a state (ok, warning,
+    error) and what to say."""
+    if found.state == "NeedsLogin":
+        return "warning", "Needs signing in (Settings → Admin → Tailscale)"
+    if found.state == "NeedsMachineAuth":
+        return "warning", "Waiting for approval in the tailnet's admin console"
+    if found.state != "Running":
+        return "warning", f"Not connected ({found.state})"
+    if serve and not found.https:
+        return "error", (
+            "Can't get an HTTPS certificate: turn on MagicDNS and HTTPS certificates in the "
+            "tailnet's admin console (DNS page)"
+        )
+    if funnel and not found.funnel_allowed:
+        return "warning", "Funnel is on, but the tailnet doesn't allow it for this machine"
+    if not serve:
+        return "ok", "Connected; not serving Plekstender"
+    return "ok", found.url or "Connected"

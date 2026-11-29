@@ -8,7 +8,8 @@ export function useTailscale() {
   return useQuery({
     queryKey: ['admin', 'tailscale'],
     queryFn: () => unwrap(api.GET('/api/admin/tailscale')),
-    refetchInterval: (query) => (query.state.data?.available && query.state.data.state !== 'Running' ? 5000 : false),
+    // Asked again until it's running with HTTPS (both are done outside Plekstender).
+    refetchInterval: (query) => (query.state.data?.available && (query.state.data.state !== 'Running' || !query.state.data.https) ? 5000 : false),
   })
 }
 

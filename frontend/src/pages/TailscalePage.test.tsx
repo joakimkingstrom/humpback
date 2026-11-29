@@ -53,3 +53,9 @@ it('serves on the tailnet, and Funnel only once the tailnet allows it, with a wa
   const [put] = fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.method === 'PUT')
   expect(await put.clone().json()).toEqual({ serve: true, funnel: true })
 })
+
+it('says why Serve can’t work without an HTTPS certificate', async () => {
+  renderWith({ https: false })
+  expect(await screen.findByText(/Serve can’t work yet/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Tailscale’s guide' })).toHaveAttribute('href', 'https://tailscale.com/kb/1153/enabling-https')
+})

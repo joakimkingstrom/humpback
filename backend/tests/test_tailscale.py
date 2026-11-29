@@ -49,6 +49,30 @@ def test_status_is_read_from_tailscales_answer() -> None:
     )
 
 
+def test_https_needs_certificate_domains() -> None:
+    """The "https" capability alone isn't enough: without certificate domains (MagicDNS and
+    HTTPS certificates both on), Tailscale can't get a certificate, and Serve can't work."""
+    no_certs = {**RUNNING, "CertDomains": None}
+    found = tailscale.parse_status(no_certs)
+    assert found.https is False
+    state, detail = tailscale.health(found, serve=True, funnel=False)
+    assert state == "error" and "MagicDNS and HTTPS certificates" in detail
+    # Not serving: nothing wrong yet.
+    assert tailscale.health(found, serve=False, funnel=False)[0] == "ok"
+
+
+def test_health() -> None:
+    running = tailscale.parse_status(RUNNING)
+    assert tailscale.health(running, serve=True, funnel=True) == (
+        "ok",
+        "https://plekstender.example.ts.net",
+    )
+    login = tailscale.parse_status({"BackendState": "NeedsLogin", "Self": {}})
+    assert tailscale.health(login, serve=True, funnel=False)[0] == "warning"
+    no_funnel = tailscale.Status("Running", "plekstender.example.ts.net", None, True, False)
+    assert tailscale.health(no_funnel, serve=True, funnel=True)[0] == "warning"
+
+
 async def test_status_through_the_socket() -> None:
     asked: list[str] = []
 
@@ -127,4 +151,8 @@ async def test_the_settings_page(
         await owner.put("/api/admin/tailscale", json={"serve": True, "funnel": True}, headers=CSRF)
     ).json()
     assert (funnel["serve"], funnel["funnel"]) == (True, True)
+    # Home → Status (and admins' notifications): Tailscale, and how it's doing.
+    statuses = (await owner.get("/api/status/connections")).json()
+    [line] = [c for c in statuses if c["name"] == "Tailscale"]
+    assert (line["state"], line["detail"]) == ("ok", "https://plekstender.example.ts.net")
     origins.forget()
