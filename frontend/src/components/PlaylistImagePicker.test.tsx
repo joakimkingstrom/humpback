@@ -89,3 +89,37 @@ it('warns when the name is too long to read', async () => {
   renderPicker('A very long name that will never fit on one image at all')
   expect(await screen.findByText(/too long to read on the image.*“A VERY LONG…”/, {}, { timeout: 2000 })).toBeInTheDocument()
 })
+
+it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen', async () => {
+  fetchMock.mockImplementation(async (input: Request) => {
+    const url = new URL(input.url)
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+    if (url.pathname === '/api/servers/1/playlist-art/presets') return json([{ id: 1, name: 'Amber night', style, is_default: true, for_gigs: false }])
+    if (url.pathname === '/api/servers/1/playlist-art/unsplash')
+      return json({
+        configured: true,
+        pages: 1,
+        results: [
+          {
+            id: 'abc', thumb: 'https://images.unsplash.com/photo-1?w=400', url: 'https://images.unsplash.com/photo-1?w=1080',
+            description: 'a night road', photographer: 'A Photographer', photographer_url: 'https://unsplash.com/@someone?utm_source=plekstender',
+            page_url: 'https://unsplash.com/photos/abc?utm_source=plekstender', download_location: 'https://api.unsplash.com/photos/abc/download',
+          },
+        ],
+      })
+    if (url.pathname === '/api/servers/1/playlist-art/unsplash/chosen') return new Response(null, { status: 204 })
+    if (url.pathname === '/api/servers/1/playlist-art/preview')
+      return json({ image: 'data:image/jpeg;base64,AAAA', fits: true, shown: 'NIGHT', rows: 1, font_px: 200, photos: 0 })
+    return json([])
+  })
+  renderPicker('Night')
+  fireEvent.click(await screen.findByRole('button', { name: 'Unsplash' }))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search Unsplash' }), { target: { value: 'night road' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'a night road' }, { timeout: 2000 }))
+  expect(changes.at(-1)).toMatchObject({ kind: 'photo', unsplash: { id: 'abc', photographer: 'A Photographer' } })
+  await vi.waitFor(() => expect(calls('/api/servers/1/playlist-art/unsplash/chosen')).toHaveLength(1))
+  expect(await screen.findByText((_, el) => el?.textContent === 'Photo by A Photographer on Unsplash')).toBeInTheDocument()
+})
+
+const calls = (path: string) =>
+  fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => new URL(r.url).pathname === path && r.method === 'POST')

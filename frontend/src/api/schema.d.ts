@@ -1870,6 +1870,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlist-art/unsplash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Unsplash
+         * @description Photos on Unsplash for a playlist's image.
+         */
+        get: operations["search_unsplash_api_servers__server_id__playlist_art_unsplash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/unsplash/chosen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsplash Chosen
+         * @description Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask.
+         */
+        post: operations["unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -4731,6 +4771,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/unsplash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Unsplash
+         * @description Whether there's an Unsplash access key (photos for playlist images), and from where.
+         */
+        get: operations["get_unsplash_api_admin_unsplash_get"];
+        /**
+         * Put Unsplash
+         * @description Set (after checking it with Unsplash) or clear the Unsplash access key.
+         */
+        put: operations["put_unsplash_api_admin_unsplash_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/jambase": {
         parameters: {
             query?: never;
@@ -5888,6 +5952,11 @@ export interface components {
              * @description An uploaded image instead.
              */
             upload?: string | null;
+            /**
+             * Unsplash Url
+             * @description An Unsplash photo instead.
+             */
+            unsplash_url?: string | null;
             /**
              * Name On Image
              * @description False: the image alone.
@@ -9830,7 +9899,8 @@ export interface components {
         /**
          * PlaylistArt
          * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
-         *     chosen), an uploaded image, or none (Plex's own mosaic of album covers).
+         *     chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
+         *     new image), or none (Plex's own mosaic of album covers).
          */
         PlaylistArt: {
             /**
@@ -9838,7 +9908,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            kind: "preset" | "upload" | "none";
+            kind: "preset" | "upload" | "photo" | "none";
             /**
              * Preset Id
              * @description None: the server's default.
@@ -9882,6 +9952,8 @@ export interface components {
              * @default true
              */
             name_on_upload: boolean;
+            /** @description A photo from Unsplash. */
+            unsplash?: components["schemas"]["UnsplashChoice"] | null;
             /**
              * Applied
              * @description What's in Plex (a digest).
@@ -12268,6 +12340,75 @@ export interface components {
             folder: string;
             /** Files */
             files: number;
+        };
+        /**
+         * UnsplashChoice
+         * @description A photo chosen on Unsplash, with its credit (shown in Plekstender, as Unsplash asks).
+         */
+        UnsplashChoice: {
+            /** Id */
+            id: string;
+            /**
+             * Url
+             * @description The photo (images.unsplash.com).
+             */
+            url: string;
+            /** Photographer */
+            photographer: string;
+            /** Photographer Url */
+            photographer_url: string;
+            /** Page Url */
+            page_url: string;
+        };
+        /** UnsplashChosenIn */
+        UnsplashChosenIn: {
+            /** Download Location */
+            download_location: string;
+        };
+        /** UnsplashKeyIn */
+        UnsplashKeyIn: {
+            /** Api Key */
+            api_key?: string | null;
+        };
+        /** UnsplashPhotoOut */
+        UnsplashPhotoOut: {
+            /** Id */
+            id: string;
+            /**
+             * Thumb
+             * @description A small version, on Unsplash (shown from there).
+             */
+            thumb: string;
+            /**
+             * Url
+             * @description The photo, to make the playlist's image from.
+             */
+            url: string;
+            /** Description */
+            description: string;
+            /** Photographer */
+            photographer: string;
+            /** Photographer Url */
+            photographer_url: string;
+            /** Page Url */
+            page_url: string;
+            /**
+             * Download Location
+             * @description To tell Unsplash when it's chosen.
+             */
+            download_location: string;
+        };
+        /** UnsplashSearchOut */
+        UnsplashSearchOut: {
+            /**
+             * Configured
+             * @description False: no Unsplash key (Settings → Services).
+             */
+            configured: boolean;
+            /** Results */
+            results: components["schemas"]["UnsplashPhotoOut"][];
+            /** Pages */
+            pages: number;
         };
         /** UploadOut */
         UploadOut: {
@@ -15766,6 +15907,73 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_unsplash_api_servers__server_id__playlist_art_unsplash_get: {
+        parameters: {
+            query: {
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsplashSearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsplashChosenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -20719,6 +20927,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcoustIdKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unsplash_api_admin_unsplash_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+        };
+    };
+    put_unsplash_api_admin_unsplash_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsplashKeyIn"];
             };
         };
         responses: {

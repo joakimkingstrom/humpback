@@ -87,3 +87,43 @@ export function useUploadPlaylistImage(serverId: number) {
       postRaw<Schemas['ArtUploadOut']>(`/api/servers/${serverId}/playlist-art/uploads`, file, 'application/octet-stream'),
   })
 }
+
+export type UnsplashPhoto = Schemas['UnsplashPhotoOut']
+
+/** Admins: whether there's an Unsplash access key. */
+export function useUnsplashKey(enabled: boolean) {
+  return useQuery({ queryKey: ['admin', 'unsplash'], enabled, queryFn: () => unwrap(api.GET('/api/admin/unsplash')) })
+}
+
+export function useSetUnsplashKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (apiKey: string | null) => unwrap(api.PUT('/api/admin/unsplash', { body: { api_key: apiKey } })),
+    onSuccess: (data) => qc.setQueryData(['admin', 'unsplash'], data),
+  })
+}
+
+/** Photos on Unsplash for a search (nothing until there's one). */
+export function useUnsplashSearch(serverId: number, q: string, page: number) {
+  return useQuery({
+    queryKey: ['servers', serverId, 'playlist-art', 'unsplash', q, page] as const,
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/playlist-art/unsplash', { params: { path: { server_id: serverId }, query: { q, page } } })),
+    enabled: q.trim().length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** Tell Unsplash a photo was chosen (it counts downloads). */
+export function useUnsplashChosen(serverId: number) {
+  return useMutation({
+    mutationFn: (downloadLocation: string) =>
+      unwrap(
+        api.POST('/api/servers/{server_id}/playlist-art/unsplash/chosen', {
+          params: { path: { server_id: serverId } },
+          body: { download_location: downloadLocation },
+        }),
+      ),
+  })
+}

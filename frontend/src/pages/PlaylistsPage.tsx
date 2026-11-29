@@ -1,5 +1,5 @@
 import { PlaylistImport } from '../components/PlaylistImport'
-import { PlaylistImagePicker } from '../components/PlaylistImagePicker'
+import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -309,6 +309,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
         </div>
         {playlist.status === 'error' && playlist.error && <Notice tone="warn">{playlist.error}</Notice>}
         {result.image_error && <Notice tone="warn">Its image couldn’t be made: {result.image_error}</Notice>}
+        {playlist.art?.kind === 'photo' && playlist.art.unsplash && <UnsplashCredit photo={playlist.art.unsplash} />}
         <SetlistMissing playlist={playlist} />
         <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <dt className="text-muted">Refreshes</dt>

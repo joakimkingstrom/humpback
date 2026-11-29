@@ -1,13 +1,16 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { errorMessage, type Schemas } from '../api/client'
 import {
   useArtistPhotos,
   useArtPresets,
   useArtPreview,
+  useUnsplashChosen,
+  useUnsplashSearch,
   useUploadPlaylistImage,
   type ArtPreset,
   type ArtStyle,
   type PlaylistArt,
+  type UnsplashPhoto,
 } from '../api/playlistArt'
 import { coloursUsed, fitText, useSettled } from '../artStyles'
 import { ColourPickers } from './ArtStyleEditor'
@@ -18,8 +21,80 @@ type Kind = PlaylistArt['kind']
 const KINDS: [Kind, string][] = [
   ['preset', 'Preset'],
   ['upload', 'Upload'],
+  ['photo', 'Unsplash'],
   ['none', 'None'],
 ]
+
+/** Unsplash: search, choose a photo (Unsplash is told), each credited to its photographer. */
+function UnsplashPhotos({ serverId, chosen, onChoose }: { serverId: number; chosen: string | null; onChoose: (photo: UnsplashPhoto) => void }) {
+  const [typed, setTyped] = useState('')
+  const [page, setPage] = useState(1)
+  const q = useSettled(typed.trim(), 500)
+  const found = useUnsplashSearch(serverId, q, page)
+  const told = useUnsplashChosen(serverId)
+  return (
+    <div className="space-y-2">
+      <input
+        type="search"
+        value={typed}
+        onChange={(e) => {
+          setTyped(e.target.value)
+          setPage(1)
+        }}
+        placeholder="Search Unsplash, e.g. night road"
+        aria-label="Search Unsplash"
+        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+      />
+      {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
+      {found.data && !found.data.configured && <Notice>Unsplash isn’t set up here: an admin can add its key in Settings → Services → Playlists.</Notice>}
+      {found.data?.configured && found.data.results.length === 0 && <p className="text-xs text-muted">No photos for that.</p>}
+      {found.data && found.data.results.length > 0 && (
+        <>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Photos on Unsplash">
+            {found.data.results.map((photo) => (
+              <li key={photo.id} className="min-w-0 space-y-0.5">
+                <button
+                  type="button"
+                  aria-pressed={chosen === photo.id}
+                  aria-label={photo.description || `Photo by ${photo.photographer}`}
+                  onClick={() => {
+                    onChoose(photo)
+                    told.mutate(photo.download_location)
+                  }}
+                  className={`block aspect-square w-full overflow-hidden rounded-md border-2 ${chosen === photo.id ? 'border-accent' : 'border-transparent'}`}
+                >
+                  <img src={photo.thumb} alt="" loading="lazy" className="size-full object-cover" />
+                </button>
+                <a href={photo.photographer_url} target="_blank" rel="noopener noreferrer" className="block truncate text-[11px] text-muted hover:underline">
+                  {photo.photographer}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span>
+              Photos from{' '}
+              <a href="https://unsplash.com/?utm_source=plekstender&utm_medium=referral" target="_blank" rel="noopener noreferrer" className="underline">
+                Unsplash
+              </a>
+              . The name always goes on the photo, in the preset’s style.
+            </span>
+            {found.data.pages > 1 && (
+              <span className="ml-auto flex gap-1">
+                <Button size="xs" variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  ‹ Back
+                </Button>
+                <Button size="xs" variant="ghost" disabled={page >= found.data.pages} onClick={() => setPage((p) => p + 1)}>
+                  More ›
+                </Button>
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 /** A server-drawn image for a playlist, settling a moment after the last change. */
 function useImage(serverId: number, body: Schemas['ArtPreviewIn'] | null) {
@@ -84,7 +159,7 @@ export function PlaylistImagePicker({
   const photos = useArtistPhotos(serverId, isPhoto ? artistKey : null)
   const image = useImage(
     serverId,
-    style && art.kind !== 'none' && (art.kind !== 'upload' || art.upload)
+    style && art.kind !== 'none' && (art.kind !== 'upload' || art.upload) && (art.kind !== 'photo' || art.unsplash)
       ? {
           style,
           title: title || 'Your playlist',
@@ -93,6 +168,7 @@ export function PlaylistImagePicker({
           artist_key: artistKey,
           photo: isPhoto ? (art.photo ?? null) : null,
           upload: art.kind === 'upload' ? art.upload : null,
+          unsplash_url: art.kind === 'photo' ? (art.unsplash?.url ?? null) : null,
           name_on_image: art.kind !== 'upload' || art.name_on_upload !== false,
         }
       : null,
@@ -192,6 +268,23 @@ export function PlaylistImagePicker({
           </label>
         </div>
       )}
+      {kind === 'photo' && (
+        <UnsplashPhotos
+          serverId={serverId}
+          chosen={art.unsplash?.id ?? null}
+          onChoose={(photo) =>
+            set({
+              unsplash: {
+                id: photo.id,
+                url: photo.url,
+                photographer: photo.photographer,
+                photographer_url: photo.photographer_url,
+                page_url: photo.page_url,
+              },
+            })
+          }
+        />
+      )}
       {kind === 'none' && <p className="text-sm text-muted">No image from Plekstender: Plex shows its own mosaic of the album covers.</p>}
       {image.data && kind !== 'none' && (
         <div className="space-y-2">
@@ -208,6 +301,7 @@ export function PlaylistImagePicker({
               ↻ Make another
             </Button>
           )}
+          {kind === 'photo' && art.unsplash && <UnsplashCredit photo={art.unsplash} />}
           {image.data.fits ? (
             <p className="text-xs text-muted">{fitText(image.data)}</p>
           ) : (
@@ -218,5 +312,21 @@ export function PlaylistImagePicker({
         </div>
       )}
     </div>
+  )
+}
+
+/** "Photo by X on Unsplash", with links, as Unsplash asks wherever its photo is shown. */
+export function UnsplashCredit({ photo }: { photo: NonNullable<PlaylistArt['unsplash']> }) {
+  return (
+    <p className="text-xs text-muted">
+      Photo by{' '}
+      <a href={photo.photographer_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+        {photo.photographer}
+      </a>{' '}
+      on{' '}
+      <a href={photo.page_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+        Unsplash
+      </a>
+    </p>
   )
 }

@@ -315,3 +315,87 @@ async def test_an_uploaded_image(app: FastAPI, plex: FakePlex) -> None:
         headers=CSRF,
     )
     assert wrong.status_code == 422
+
+
+async def test_unsplash_photos(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Searching Unsplash with the admin's key, telling it when a photo is chosen, and a
+    playlist's image made from one (with the name on it)."""
+    from plekstender.artwork import fetch as fetch_mod
+    from tests.test_playlists import run_queued_builds
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(fetch_mod, "resolver", resolve)
+    pinged: list[str] = []
+
+    def search(request: httpx.Request) -> httpx.Response:
+        if request.headers["Authorization"] != "Client-ID " + "u" * 43:
+            return httpx.Response(401)
+        return httpx.Response(200, json={"total_pages": 3, "results": [{
+            "id": "abc", "alt_description": "a night road",
+            "urls": {"small": "https://images.unsplash.com/photo-1?w=400", "regular": "https://images.unsplash.com/photo-1?w=1080"},
+            "user": {"name": "A Photographer", "links": {"html": "https://unsplash.com/@someone"}},
+            "links": {"html": "https://unsplash.com/photos/abc", "download_location": "https://api.unsplash.com/photos/abc/download?ixid=x"},
+        }]})  # fmt: skip
+
+    def download(request: httpx.Request) -> httpx.Response:
+        pinged.append(str(request.url))
+        return httpx.Response(200, json={"url": "x"})
+
+    plex.router.get("https://api.unsplash.com/search/photos").mock(side_effect=search)
+    plex.router.get("https://api.unsplash.com/photos/abc/download").mock(side_effect=download)
+    plex.router.get(url__startswith="https://images.unsplash.com/").mock(
+        return_value=httpx.Response(200, content=picture("JPEG", (1080, 720)))
+    )
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/playlist-art/unsplash"
+    # No key yet: nothing to search.
+    assert (await owner.get(url, params={"q": "night"})).json() == {
+        "configured": False,
+        "results": [],
+        "pages": 0,
+    }
+    wrong = await owner.put("/api/admin/unsplash", json={"api_key": "w" * 43}, headers=CSRF)
+    assert wrong.status_code == 400
+    assert (
+        await owner.put("/api/admin/unsplash", json={"api_key": "u" * 43}, headers=CSRF)
+    ).json() == {
+        "configured": True,
+        "source": "settings",
+    }
+    found = (await owner.get(url, params={"q": "night"})).json()
+    [photo] = found["results"]
+    assert (found["pages"], photo["photographer"]) == (3, "A Photographer")
+    assert (
+        photo["page_url"]
+        == "https://unsplash.com/photos/abc?utm_source=plekstender&utm_medium=referral"
+    )
+    chosen = await owner.post(
+        f"{url}/chosen", json={"download_location": photo["download_location"]}, headers=CSRF
+    )
+    assert chosen.status_code == 204 and pinged == [
+        "https://api.unsplash.com/photos/abc/download?ixid=x"
+    ]
+    elsewhere = await owner.post(
+        f"{url}/chosen", json={"download_location": "https://example.com/x"}, headers=CSRF
+    )
+    assert elsewhere.status_code == 502
+
+    body = {
+        "name": "Night drive",
+        "definition": {"artists": [100]},
+        "art": {
+            "kind": "photo",
+            "unsplash": {
+                k: photo[k] for k in ("id", "url", "photographer", "photographer_url", "page_url")
+            },
+        },
+    }
+    assert (
+        await owner.post(f"/api/servers/{sid}/playlists", json=body, headers=CSRF)
+    ).status_code == 201
+    [built] = await run_queued_builds()
+    assert built.status == "ok" and len(plex.library.uploaded) == 1

@@ -1146,6 +1146,10 @@ class AcoustIdKeyIn(BaseModel):
     api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,64}$")
 
 
+class UnsplashKeyIn(BaseModel):
+    api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{20,100}$")
+
+
 class ArtworkJobOut(BaseModel):
     id: int
     kind: Literal["fanart", "text", "export", "import", "covers"]

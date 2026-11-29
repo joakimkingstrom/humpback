@@ -11,13 +11,13 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from plekstender import musicbrainz
+from plekstender import musicbrainz, unsplash
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.artwork import owner_server
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.artwork.images import ImageError, thumbnail
-from plekstender.db.instance import get_fonts
+from plekstender.db.instance import get_fonts, get_unsplash_access_key
 from plekstender.db.models import Album, Artist, PlaylistArtPreset, UserServer
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
@@ -55,6 +55,7 @@ class ArtPreviewIn(BaseModel):
         default=None, description="A chosen fanart.tv photo (else one at random, by the seed)."
     )
     upload: str | None = Field(default=None, description="An uploaded image instead.")
+    unsplash_url: str | None = Field(default=None, description="An Unsplash photo instead.")
     name_on_image: bool = Field(default=True, description="False: the image alone.")
 
 
@@ -204,6 +205,11 @@ async def preview(
         if photo is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "That upload is gone; upload it again.")
         style = style.model_copy(update={"background": "artist"})
+    elif body.unsplash_url is not None:
+        if not body.unsplash_url.startswith(unsplash.IMAGES):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not an Unsplash photo")
+        photo = await images.picture(http, body.unsplash_url)
+        style = style.model_copy(update={"background": "artist"})
     elif body.style.background == "covers":
         covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
     elif body.style.background == "artist":
@@ -315,3 +321,72 @@ async def artist_photo(
     except ImageError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not an image") from exc
     return Response(jpeg, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
+
+
+class UnsplashPhotoOut(BaseModel):
+    id: str
+    thumb: str = Field(description="A small version, on Unsplash (shown from there).")
+    url: str = Field(description="The photo, to make the playlist's image from.")
+    description: str
+    photographer: str
+    photographer_url: str
+    page_url: str
+    download_location: str = Field(description="To tell Unsplash when it's chosen.")
+
+
+class UnsplashSearchOut(BaseModel):
+    configured: bool = Field(description="False: no Unsplash key (Settings → Services).")
+    results: list[UnsplashPhotoOut]
+    pages: int
+
+
+class UnsplashChosenIn(BaseModel):
+    download_location: Annotated[str, Field(max_length=1000)]
+
+
+@router.get(
+    "/unsplash",
+    response_model=UnsplashSearchOut,
+    dependencies=[rate_limit("playlist-art-unsplash", limit=30, window=60)],
+)
+async def search_unsplash(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    q: Annotated[str, Query(min_length=1, max_length=100)],
+    page: Annotated[int, Query(ge=1, le=50)] = 1,
+) -> UnsplashSearchOut:
+    """Photos on Unsplash for a playlist's image."""
+    await get_user_server(db, user, server_id)
+    key, _ = await get_unsplash_access_key(db, settings)
+    if not key:
+        return UnsplashSearchOut(configured=False, results=[], pages=0)
+    try:
+        found, pages = await unsplash.search(http, settings.unsplash_api_url, key, q.strip(), page)
+    except unsplash.UnsplashError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return UnsplashSearchOut(
+        configured=True, results=[UnsplashPhotoOut(**vars(p)) for p in found], pages=pages
+    )
+
+
+@router.post("/unsplash/chosen", status_code=status.HTTP_204_NO_CONTENT)
+async def unsplash_chosen(
+    server_id: int,
+    body: UnsplashChosenIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+) -> Response:
+    """Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask."""
+    await get_user_server(db, user, server_id)
+    key, _ = await get_unsplash_access_key(db, settings)
+    if key:
+        try:
+            await unsplash.downloaded(http, settings.unsplash_api_url, key, body.download_location)
+        except unsplash.UnsplashError as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

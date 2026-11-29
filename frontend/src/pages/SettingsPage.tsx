@@ -36,7 +36,7 @@ const FILES_PARTS = [
 /** Search words for Settings → Services, page by page. */
 const SERVICE_KEYWORDS: Record<string, string> = {
   gigs: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
-  playlists: 'Spotify Tidal import app client',
+  playlists: 'Spotify Tidal import app client Unsplash photos',
   artwork: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG',
   lidarr: 'Lidarr download monitor',
   covers: 'SecondHandSongs originals versions requests',

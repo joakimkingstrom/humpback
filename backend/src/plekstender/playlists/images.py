@@ -234,11 +234,36 @@ MAX_UPLOAD = 15 * 1024 * 1024
 FANART_ASSETS = "https://assets.fanart.tv/"
 
 
+class UnsplashChoice(BaseModel):
+    """A photo chosen on Unsplash, with its credit (shown in Plekstender, as Unsplash asks)."""
+
+    id: str = Field(max_length=40)
+    url: str = Field(max_length=1000, description="The photo (images.unsplash.com).")
+    photographer: str = Field(max_length=200)
+    photographer_url: str = Field(max_length=1000)
+    page_url: str = Field(max_length=1000)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, value: str) -> str:
+        if not value.startswith("https://images.unsplash.com/"):
+            raise ValueError("Unsplash photos are on images.unsplash.com")
+        return value
+
+    @field_validator("photographer_url", "page_url")
+    @classmethod
+    def _link(cls, value: str) -> str:
+        if not value.startswith("https://unsplash.com/"):
+            raise ValueError("credit links are Unsplash's")
+        return value
+
+
 class PlaylistArt(BaseModel):
     """A playlist's image: a preset (the server's default, or the gigs' one, unless one is
-    chosen), an uploaded image, or none (Plex's own mosaic of album covers)."""
+    chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
+    new image), or none (Plex's own mosaic of album covers)."""
 
-    kind: Literal["preset", "upload", "none"] = "none"
+    kind: Literal["preset", "upload", "photo", "none"] = "none"
     preset_id: int | None = Field(default=None, description="None: the server's default.")
     gigs: bool = Field(default=False, description="Without a preset: the gig playlists' one.")
     seed: int = Field(default=0, description="Another take on the same preset.")
@@ -253,6 +278,7 @@ class PlaylistArt(BaseModel):
     )
     upload: str | None = Field(default=None, description="An uploaded image's id.")
     name_on_upload: bool = Field(default=True, description="The name on the uploaded image.")
+    unsplash: UnsplashChoice | None = Field(default=None, description="A photo from Unsplash.")
     applied: str | None = Field(default=None, description="What's in Plex (a digest).")
 
     @field_validator("colors")
@@ -385,6 +411,8 @@ async def apply(
         return
     style = await style_for(db, us.server_id, art)
     upload = read_upload(settings, art.upload) if art.kind == "upload" and art.upload else None
+    if art.kind == "photo" and art.unsplash is not None:
+        upload = await picture(http, art.unsplash.url)
     thumbs = album_thumbs(songs) if style.background == "covers" and upload is None else []
     artist = art.artist_key or main_artist(songs)
     mbid = None
@@ -392,7 +420,8 @@ async def apply(
         mbid = await artist_mbid(db, us.server_id, artist)
     inputs = json.dumps(
         [playlist.plex_playlist_key, playlist.name, style.model_dump(), art.seed, art.kind,
-         art.upload, art.name_on_upload, art.photo, thumbs, mbid],
+         art.upload, art.name_on_upload, art.photo, thumbs, mbid,
+         art.unsplash.id if art.unsplash else None],
         sort_keys=True,
     )  # fmt: skip
     digest = hashlib.sha256(inputs.encode()).hexdigest()[:24]
