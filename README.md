@@ -59,6 +59,7 @@ Services:
 | `worker` | Background jobs |
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
+| `tailscale` | Optional (`--profile tailscale`): Plekstender on your tailnet over HTTPS, and on the internet with Funnel |
 
 Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
 
@@ -82,6 +83,7 @@ Open your Plekstender address in Safari and choose **Share → Add to Home Scree
 - **Last.fm import and scrobbling:** import needs an API key, scrobbling to Last.fm needs its shared secret too (Settings → Scrobbling, or `LASTFM_API_KEY` and `LASTFM_SHARED_SECRET`). From 1 December 2026, importing only works with a key whose owner has Last.fm Pro; scrobbling works with any key.
 - **Lidarr:** connect it (Settings → Services → Lidarr: its address and API key) to download albums from Library → Explore → New releases, have it monitor ones on Upcoming releases, and add artists from Discover. Admins choose whether everyone may use it or only admins.
 - **Identifying files by sound:** needs a free AcoustID application key (register one at [acoustid.org/new-application](https://acoustid.org/new-application); Settings → Services, or `ACOUSTID_API_KEY`). The Docker image includes Chromaprint's `fpcalc`; elsewhere, install it or set `FPCALC_PATH`.
+- **Tailscale:** `docker compose --profile tailscale up -d` puts Plekstender on your tailnet at `https://plekstender.<tailnet>.ts.net`, with a certificate Tailscale gets and renews (no reverse proxy needed; turn on MagicDNS and HTTPS certificates in the tailnet's admin console first). Sign it in and turn Serve and Funnel (the internet) on or off on Settings → Admin → Tailscale. Plekstender lets requests from that address through by itself; for other addresses it's opened at, set `EXTRA_ORIGINS`.
 - **Gigs (upcoming):** needs a JamBase Data API key (the free Developer plan at [data.jambase.com](https://data.jambase.com) is for non-commercial use; Settings → Services, or `JAMBASE_API_KEY`). It has 1,000 requests a month and bills requests past that, so Plekstender stops at `JAMBASE_MONTHLY_CAP` (default 900) and spreads each person's daily refresh over the month. Places are searched with Open-Meteo's free geocoding (only the typed text is sent).
 - **Gigs, UK listings:** Data Thistle (a free account at [api.datathistle.com](https://api.datathistle.com)): paste its access and refresh tokens in Settings → Services; Plekstender renews them itself. 1,000 requests a month (`DATATHISTLE_DAILY_CAP`, default 30 a day); listings are looked up when someone opens Live and kept a day at most, as its terms ask.
 - **More scrobble services:** besides ListenBrainz, each person can send their Plex plays to Last.fm, Maloja, Koito, Multi-Scrobbler (or any ListenBrainz-compatible server) and Libre.fm, under Settings → Scrobbling. Last.fm is connected by signing in on last.fm.

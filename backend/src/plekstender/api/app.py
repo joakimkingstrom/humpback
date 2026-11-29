@@ -11,7 +11,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse
 
-from plekstender import __version__
+from plekstender import __version__, origins, tailscale
 from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
 from plekstender.api.routes import (
     achievements,
@@ -54,6 +54,7 @@ from plekstender.api.routes import jobs as job_stops
 from plekstender.auth import setup
 from plekstender.config import Settings, get_settings
 from plekstender.db import get_engine, get_sessionmaker
+from plekstender.db.instance import get_tailscale_url
 from plekstender.worker import app as jobs
 
 log = logging.getLogger(__name__)
@@ -70,6 +71,18 @@ async def _offer_setup_code(settings: Settings) -> None:
         log.info("No setup code made at start-up (database not ready?)", exc_info=True)
 
 
+async def _other_addresses(settings: Settings) -> None:
+    """The Tailscale address known from before is let through again, and Tailscale's container
+    (if it's there) serves Plekstender unless the admin turned that off."""
+    try:
+        async with get_sessionmaker()() as db:
+            if url := await get_tailscale_url(db):
+                origins.add(url)
+    except Exception:  # the database may not be up yet: the settings page adds it again
+        log.info("The Tailscale address wasn't read at start-up", exc_info=True)
+    await tailscale.ensure_serve(settings)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -84,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             app.state.http = http
             await _offer_setup_code(settings)
+            await _other_addresses(settings)
             yield
         await get_engine().dispose()
 
@@ -96,7 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.state.rate_limiter = RateLimiter()
-    app.add_middleware(CSRFMiddleware, allowed_origin=settings.app_origin)
+    app.add_middleware(CSRFMiddleware, settings=settings)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
 
     for module in (

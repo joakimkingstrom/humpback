@@ -744,3 +744,17 @@ async def set_cover_songs(db: AsyncSession, settings: Settings, value: CoverSong
             value.api_key, purpose=SECONDHANDSONGS_PURPOSE
         )
     await _put(db, COVER_SONGS_KEY, stored)
+
+
+# --- Tailscale (its address, to let requests from it through) ------------------------------
+
+TAILSCALE_KEY = "tailscale"
+
+
+async def get_tailscale_url(db: AsyncSession) -> str | None:
+    stored = await _get(db, TAILSCALE_KEY) or {}
+    return str(stored["url"]) if stored.get("url") else None
+
+
+async def set_tailscale_url(db: AsyncSession, url: str | None) -> None:
+    await _put(db, TAILSCALE_KEY, {"url": url} if url else {})
