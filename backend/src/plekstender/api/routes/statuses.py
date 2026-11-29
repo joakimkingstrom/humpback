@@ -16,6 +16,7 @@ import httpx
 from fastapi import APIRouter
 from sqlalchemy import select
 
+from plekstender import tailscale
 from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.schemas import ConnectionStatus
 from plekstender.config import Settings
@@ -165,6 +166,15 @@ async def instance_connections(
     simple(
         "AcoustID", (await get_acoustid_api_key(db, settings))[0] is not None, f"{SERVICES}/files"
     )
+    if tailscale.available(settings):  # only with its container (the compose profile)
+        serve, funnel = tailscale.read_serve(settings)
+        try:
+            found = await tailscale.status(settings)
+        except tailscale.TailscaleError:
+            out.append(instance("Tailscale", "error", "Not answering", "/settings/tailscale"))
+        else:
+            state, detail = tailscale.health(found, serve=serve, funnel=funnel)
+            out.append(instance("Tailscale", state, detail, "/settings/tailscale"))  # type: ignore[arg-type]
     searxng = "SearXNG (image search)"
     if not settings.searxng_url:
         out.append(instance(searxng, "off", "Not set up"))

@@ -70,9 +70,13 @@ export function TailscalePage() {
             </p>
           )}
           {running && !t.https && (
-            <Notice tone="warn">
-              The tailnet doesn’t give this machine HTTPS certificates yet: turn on MagicDNS and HTTPS certificates in the
-              admin console (DNS page).
+            <Notice tone={t.serve ? 'error' : 'warn'}>
+              {t.serve ? 'Serve can’t work yet: ' : ''}the tailnet doesn’t give this machine an HTTPS certificate. Turn on both{' '}
+              <strong>MagicDNS</strong> and <strong>HTTPS certificates</strong> in the tailnet’s admin console (DNS page;{' '}
+              <a href="https://tailscale.com/kb/1153/enabling-https" target="_blank" rel="noopener noreferrer" className="underline">
+                Tailscale’s guide
+              </a>
+              ). This page notices by itself once it’s done.
             </Notice>
           )}
         </div>
