@@ -17,6 +17,7 @@ import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
+import { TailscalePage } from './pages/TailscalePage'
 import { LyricsPage } from './pages/LyricsPage'
 import { ListeningSettingsPage } from './pages/ListeningSettingsPage'
 import { LivePage } from './pages/LivePage'
@@ -150,6 +151,7 @@ const router = createBrowserRouter([
           { path: 'game', element: <GameSettingsPage /> },
           { path: 'jobs', element: <JobsPage /> },
           { path: 'library', element: <LibrarySettingsPage /> },
+          { path: 'tailscale', element: <TailscalePage /> },
           { path: 'admin', element: <Navigate to="/settings" replace /> },
         ],
       },

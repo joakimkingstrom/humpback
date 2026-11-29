@@ -43,6 +43,8 @@ from plekstender.api.schemas import (
     SetlistFmKeyOut,
     SpotifyAppIn,
     SpotifyAppOut,
+    TailscaleIn,
+    TailscaleOut,
     TicketmasterKeyIn,
     TicketmasterKeyOut,
     TidalIn,
@@ -74,6 +76,7 @@ from plekstender.db.instance import (
     get_musicbrainz_contact,
     get_setlistfm_api_key,
     get_spotify_app,
+    get_tailscale_url,
     get_ticketmaster_api_key,
     get_ticketmaster_usage,
     get_tidal_client,
@@ -93,6 +96,7 @@ from plekstender.db.instance import (
     set_musicbrainz_contact,
     set_setlistfm_api_key,
     set_spotify_app,
+    set_tailscale_url,
     set_ticketmaster_api_key,
     set_tidal_client,
     set_unsplash_access_key,
@@ -107,6 +111,7 @@ from plekstender.history.lastfm import (
 )
 from plekstender.history.listenbrainz import ScrobbleServiceError
 from plekstender.live import datathistle, jambase, ticketmaster
+from plekstender.origins import add as allow_origin
 from plekstender.sync.popularity import preview_artist_ranking
 from plekstender.worker import enqueue_popularity_recompute
 
@@ -804,3 +809,60 @@ async def reset_fonts(db: DbDep, _: AdminDep) -> list[FontGroup]:
     await set_fonts(db, None)
     await db.commit()
     return await _font_groups(db)
+
+
+@router.get("/tailscale", response_model=TailscaleOut)
+async def get_tailscale(db: DbDep, _: AdminDep, settings: SettingsDep) -> TailscaleOut:
+    """Tailscale's container (the compose profile): how it is, and whether Plekstender is
+    served on the tailnet and (Funnel) the internet. Its address is let through from now on."""
+    from plekstender import tailscale
+
+    serve, funnel = tailscale.read_serve(settings)
+    out = TailscaleOut(
+        available=tailscale.available(settings), state=None, url=None, login_url=None,
+        https=False, funnel_allowed=False, serve=serve, funnel=funnel,
+    )  # fmt: skip
+    if not out.available:
+        return out
+    try:
+        found = await tailscale.status(settings)
+    except tailscale.TailscaleError as exc:
+        return out.model_copy(update={"error": str(exc)})
+    if found.url:
+        allow_origin(found.url)
+        if await get_tailscale_url(db) != found.url:
+            await set_tailscale_url(db, found.url)
+            await db.commit()
+    return out.model_copy(
+        update={
+            "state": found.state, "url": found.url, "login_url": found.login_url,
+            "https": found.https, "funnel_allowed": found.funnel_allowed,
+        }
+    )  # fmt: skip
+
+
+@router.put("/tailscale", response_model=TailscaleOut)
+async def put_tailscale(
+    body: TailscaleIn, db: DbDep, admin: AdminDep, settings: SettingsDep
+) -> TailscaleOut:
+    """Turn Serve (the tailnet) and Funnel (the internet) on or off."""
+    from plekstender import tailscale
+
+    if not tailscale.available(settings):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")
+    if body.serve and body.funnel:
+        try:
+            found = await tailscale.status(settings)
+        except tailscale.TailscaleError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        if not found.funnel_allowed:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The tailnet doesn't allow Funnel for this machine yet: add the funnel attribute "
+                "in the Tailscale admin console (Access controls), then try again.",
+            )
+    try:
+        await tailscale.write_serve(settings, serve=body.serve, funnel=body.funnel)
+    except tailscale.TailscaleError as exc:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc)) from exc
+    return await get_tailscale(db, admin, settings)

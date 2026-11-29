@@ -3252,3 +3252,20 @@ class BandMembersOut(BaseModel):
         description="none: not a band, or not on MusicBrainz; looking: the worker is on it."
     )
     members: list[BandMemberOut] = Field(description="Current members first.")
+
+
+class TailscaleOut(BaseModel):
+    available: bool = Field(description="Tailscale's container is there (the compose profile).")
+    state: str | None = Field(description="NeedsLogin, Running, Stopped...")
+    url: str | None = Field(description="Plekstender's address on the tailnet.")
+    login_url: str | None = Field(description="Where to sign the container in to Tailscale.")
+    https: bool = Field(description="The tailnet gives it HTTPS certificates.")
+    funnel_allowed: bool = Field(description="The tailnet's policy lets it use Funnel.")
+    serve: bool = Field(description="Plekstender is served on the tailnet (HTTPS).")
+    funnel: bool = Field(description="...and on the internet (Funnel).")
+    error: str | None = None
+
+
+class TailscaleIn(BaseModel):
+    serve: bool
+    funnel: bool = False

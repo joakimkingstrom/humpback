@@ -4996,6 +4996,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tailscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tailscale
+         * @description Tailscale's container (the compose profile): how it is, and whether Plekstender is
+         *     served on the tailnet and (Funnel) the internet. Its address is let through from now on.
+         */
+        get: operations["get_tailscale_api_admin_tailscale_get"];
+        /**
+         * Put Tailscale
+         * @description Turn Serve (the tailnet) and Funnel (the internet) on or off.
+         */
+        put: operations["put_tailscale_api_admin_tailscale_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discover-art/{mbid}/{kind}": {
         parameters: {
             query?: never;
@@ -11992,6 +12017,61 @@ export interface components {
              * @description Undo all of an edit (any size).
              */
             set_id?: number | null;
+        };
+        /** TailscaleIn */
+        TailscaleIn: {
+            /** Serve */
+            serve: boolean;
+            /**
+             * Funnel
+             * @default false
+             */
+            funnel: boolean;
+        };
+        /** TailscaleOut */
+        TailscaleOut: {
+            /**
+             * Available
+             * @description Tailscale's container is there (the compose profile).
+             */
+            available: boolean;
+            /**
+             * State
+             * @description NeedsLogin, Running, Stopped...
+             */
+            state: string | null;
+            /**
+             * Url
+             * @description Plekstender's address on the tailnet.
+             */
+            url: string | null;
+            /**
+             * Login Url
+             * @description Where to sign the container in to Tailscale.
+             */
+            login_url: string | null;
+            /**
+             * Https
+             * @description The tailnet gives it HTTPS certificates.
+             */
+            https: boolean;
+            /**
+             * Funnel Allowed
+             * @description The tailnet's policy lets it use Funnel.
+             */
+            funnel_allowed: boolean;
+            /**
+             * Serve
+             * @description Plekstender is served on the tailnet (HTTPS).
+             */
+            serve: boolean;
+            /**
+             * Funnel
+             * @description ...and on the internet (Funnel).
+             */
+            funnel: boolean;
+            /** Error */
+            error?: string | null;
         };
         /** TasteOut */
         TasteOut: {
@@ -21457,6 +21537,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FontGroup"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tailscale_api_admin_tailscale_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
+                };
+            };
+        };
+    };
+    put_tailscale_api_admin_tailscale_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailscaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
                 };
             };
             /** @description Validation Error */

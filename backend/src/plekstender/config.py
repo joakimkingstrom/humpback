@@ -126,6 +126,16 @@ class Settings(BaseSettings):
     # City search for the Live tab (Open-Meteo's free geocoding, no key).
     geocoding_api_url: str = "https://geocoding-api.open-meteo.com/v1"
 
+    # Other addresses Plekstender is opened at (comma-separated URLs), e.g. a Tailscale
+    # https://plekstender.example.ts.net: requests from them are let through, and sign-in
+    # comes back to them. The Tailscale address is added by itself once it's known.
+    extra_origins: str = ""
+    # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
+    # serve config is in (both shared with the web app), and what Serve passes requests to.
+    tailscale_socket: Path = Path("/var/run/tailscale/tailscaled.sock")
+    tailscale_config_dir: Path = Path("/tailscale-config")
+    tailscale_proxy: str = "http://frontend:8080"
+
     @field_validator("app_url")
     @classmethod
     def _strip_trailing_slash(cls, v: str) -> str:
@@ -164,6 +174,16 @@ class Settings(BaseSettings):
     def app_origin(self) -> str:
         parts = urlsplit(self.app_url)
         return f"{parts.scheme}://{parts.netloc}"
+
+    @property
+    def extra_origin_list(self) -> list[str]:
+        """EXTRA_ORIGINS as origins (scheme and host), the ones that are http(s) URLs."""
+        found = []
+        for url in self.extra_origins.split(","):
+            parts = urlsplit(url.strip())
+            if parts.scheme in {"http", "https"} and parts.netloc:
+                found.append(f"{parts.scheme}://{parts.netloc}".lower())
+        return found
 
     def derive_key(self, purpose: str) -> bytes:
         """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY."""

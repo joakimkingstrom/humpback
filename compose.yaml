@@ -65,6 +65,13 @@ services:
     networks:
       - db
       - default
+    # Its own list replaces the shared one: the data volume again, and what it shares with
+    # Tailscale's container (the `tailscale` profile; empty and unused without it): Tailscale's
+    # socket (read only: how it is) and the folder of its serve config (written here).
+    volumes:
+      - data:/data
+      - tailscale-socket:/var/run/tailscale
+      - tailscale-config:/tailscale-config
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -128,6 +135,36 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Optional: Plekstender on your tailnet, over HTTPS (https://<name>.<tailnet>.ts.net), and on
+  # the internet too if you turn on Funnel (Settings -> Admin -> Tailscale):
+  # `docker compose --profile tailscale up -d`. Sign it in with the link on that page, or set
+  # TAILSCALE_AUTHKEY in .env. Needs MagicDNS and HTTPS certificates on in the tailnet's admin
+  # console. Userspace networking: no extra capabilities or /dev/net/tun.
+  tailscale:
+    image: tailscale/tailscale:stable
+    profiles: ["tailscale"]
+    restart: unless-stopped
+    hostname: ${TAILSCALE_HOSTNAME:-plekstender}
+    environment:
+      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-plekstender}
+      TS_AUTHKEY: ${TAILSCALE_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SOCKET: /var/run/tailscale/tailscaled.sock
+      # Written by Plekstender's web app (Serve, Funnel), picked up when it changes.
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - tailscale-socket:/var/run/tailscale
+      - tailscale-config:/config
+    networks:
+      - default
+    # After the web app: its mounts make the shared volumes, owned by the app's user.
+    depends_on:
+      - frontend
+    security_opt:
+      - no-new-privileges:true
+
   # Optional reverse proxy with Let's Encrypt, for setups without one:
   # `docker compose --profile traefik up -d` (and set PLEKSTENDER_HOST, TRAEFIK_ACME_EMAIL).
   # It only serves Plekstender, so it's told the route in a file (traefik-routes, below)
@@ -185,6 +222,10 @@ networks:
 volumes:
   db:
   data:
+  # Tailscale (the `tailscale` profile): its state, its socket, and its serve config.
+  tailscale-state:
+  tailscale-socket:
+  tailscale-config:
   # Stands in for the music folder when MUSIC_MOUNT isn't set (see the worker).
   no-music:
   letsencrypt:

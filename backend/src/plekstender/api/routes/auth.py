@@ -9,6 +9,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import func, select, text
 
+from plekstender import origins
 from plekstender.api.deps import (
     CipherDep,
     DbDep,
@@ -84,6 +85,7 @@ async def setup_state(db: DbDep) -> SetupOut:
 
 @router.post("/plex/pin", response_model=PinStartOut, dependencies=[rate_limit("pin", 10, 60)])
 async def start_plex_pin(
+    request: Request,
     response: Response,
     db: DbDep,
     plex: PlexTvDep,
@@ -122,7 +124,9 @@ async def start_plex_pin(
         samesite="lax",
         path="/api/auth",
     )
-    return PinStartOut(auth_url=plex.auth_url(pin, f"{settings.app_url}/login/callback"))
+    # Back to the address they're on (APP_URL, or another it's opened at: Tailscale).
+    back = origins.base_url(request, settings)
+    return PinStartOut(auth_url=plex.auth_url(pin, f"{back}/login/callback"))
 
 
 @router.post(
