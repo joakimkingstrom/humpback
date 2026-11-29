@@ -83,52 +83,55 @@ function Presets({ serverId }: { serverId: number }) {
         click (the word cloud, covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
-      <div className="grid gap-5 xl:grid-cols-[14rem_minmax(0,1fr)_22rem]">
-        <Card title="Presets">
-          <ul className="space-y-1">
-            {list.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  aria-pressed={p.id === chosen.id}
-                  onClick={() => pick(p)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg border p-1.5 text-left ${
-                    p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
-                  }`}
-                >
-                  <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={120} className="size-11 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{p.name}</span>
-                    <span className="flex flex-wrap gap-1">
-                      {p.is_default && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>}
-                      {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
-                    </span>
+      {/* The presets across the top; the chosen one's settings and its preview below. */}
+      <Card title="Presets">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {list.map((p) => (
+            <li key={p.id} className="min-w-0">
+              <button
+                type="button"
+                aria-pressed={p.id === chosen.id}
+                onClick={() => pick(p)}
+                className={`flex w-full items-center gap-2.5 rounded-lg border p-1.5 text-left ${
+                  p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
+                }`}
+              >
+                <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={160} className="size-14 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  <span className="flex flex-wrap gap-1">
+                    {p.is_default && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>}
+                    {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
                   </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3 w-full border border-dashed border-border"
-            busy={edit.add.isPending}
-            onClick={() =>
-              edit.add.mutate(
-                { name: `${current.name} (copy)`, style: current.style },
-                {
-                  onSuccess: (made) => {
-                    setChosenId(made.id)
-                    setDraft(null)
+                </span>
+              </button>
+            </li>
+          ))}
+          <li className="min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-full min-h-[4.25rem] w-full border border-dashed border-border"
+              busy={edit.add.isPending}
+              onClick={() =>
+                edit.add.mutate(
+                  { name: `${current.name} (copy)`, style: current.style },
+                  {
+                    onSuccess: (made) => {
+                      setChosenId(made.id)
+                      setDraft(null)
+                    },
                   },
-                },
-              )
-            }
-          >
-            + New preset
-          </Button>
-        </Card>
+                )
+              }
+            >
+              + New preset
+            </Button>
+          </li>
+        </ul>
+      </Card>
 
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <Card title={current.name || 'Preset'}>
           <div className="space-y-5">
             <label className="block space-y-1.5">
