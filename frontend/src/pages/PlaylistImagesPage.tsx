@@ -83,35 +83,14 @@ function Presets({ serverId }: { serverId: number }) {
         click (the word cloud, covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
-      {/* The presets across the top; the chosen one's settings and its preview below. */}
+      {/* The presets across the top (a new one first); the chosen one's settings and its preview below. */}
       <Card title="Presets">
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-          {list.map((p) => (
-            <li key={p.id} className="min-w-0">
-              <button
-                type="button"
-                aria-pressed={p.id === chosen.id}
-                onClick={() => pick(p)}
-                className={`flex w-full items-center gap-2.5 rounded-lg border p-1.5 text-left ${
-                  p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
-                }`}
-              >
-                <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={160} className="size-14 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{p.name}</span>
-                  <span className="flex flex-wrap gap-1">
-                    {p.is_default && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>}
-                    {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
           <li className="min-w-0">
             <Button
               variant="ghost"
               size="sm"
-              className="h-full min-h-[4.25rem] w-full border border-dashed border-border"
+              className="aspect-square h-full w-full border border-dashed border-border"
               busy={edit.add.isPending}
               onClick={() =>
                 edit.add.mutate(
@@ -128,6 +107,29 @@ function Presets({ serverId }: { serverId: number }) {
               + New preset
             </Button>
           </li>
+          {list.map((p) => (
+            <li key={p.id} className="min-w-0">
+              <button
+                type="button"
+                aria-pressed={p.id === chosen.id}
+                onClick={() => pick(p)}
+                className={`flex w-full flex-col gap-1.5 rounded-lg border p-1.5 text-left ${
+                  p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
+                }`}
+              >
+                <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={320} className="aspect-square w-full" />
+                <span className="min-w-0 space-y-0.5 px-0.5">
+                  <span className="block truncate text-sm font-medium" title={p.name}>
+                    {p.name}
+                  </span>
+                  <span className="flex flex-wrap gap-1">
+                    {p.is_default && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>}
+                    {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       </Card>
 
