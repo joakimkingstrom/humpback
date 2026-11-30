@@ -623,7 +623,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
 
 ## Polish, third round (28 Nov)
 - **The light/dark button** in the header is a moon or a sun drawn like the bell and the sign-out icon beside it, at the same size (it was a small text character).
-- **Album pages**: *Tags in the files*, *Artwork in the files* and *Tag history* start closed; the title opens them (`Card`'s `collapsible`), and each card stays as it was left, in this browser. Closed, *Tags in the files* still says whether the files differ from Plex (in orange when they do), and *Tag history* how many edits there are.
+- **Album pages**: *Tags in the files*, *Artwork in the files* and *Tag history* start closed; a click anywhere on a closed card opens it, and anywhere on an open one's header closes it (30 Nov; the title stays the button, for the keyboard, and links and buttons in the card keep their own clicks; `Card`'s `collapsible`; Explore → Missing's artists open and close the same way, from anywhere on their row), and each card stays as it was left, in this browser. Closed, *Tags in the files* still says whether the files differ from Plex (in orange when they do), and *Tag history* how many edits there are.
 - **Gigs you have a ticket for**: their ticket link says *Details* instead of *Tickets* (the same page, now for the gig's details), with the tooltip "The gig on Ticketmaster".
 - **Library → Stats**, under the artist, album and song counts: the library over time, types of file, where artists are from, seen live, music by decade, words in names, cover colours.
 - **Library → Playlists**: importing a playlist is above the playlists, not below them.
