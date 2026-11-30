@@ -157,14 +157,11 @@ export function sleeveBack({
   return o.toDataURL('image/jpeg', 0.85)
 }
 
-/** Wear from 0 (new) to 1 (well loved): by plays on a log scale (the first plays show, the
- * hundredth adds little; worn out at WORN_OUT plays), or by age (45 years from new to worn). */
+/** Wear from 0 (new) to 1 (well loved), by plays on a log scale: the first plays show, the
+ * hundredth adds little, and it's worn out at WORN_OUT plays. */
 export const WORN_OUT = 150
-export type WearMode = 'plays' | 'age' | 'none'
-export function wearLevel(mode: WearMode, plays: number | null | undefined, year: number | null | undefined, now = new Date().getFullYear()): number {
-  if (mode === 'none') return 0
-  if (mode === 'age') return year ? Math.min(1, Math.max(0, (now - year) / 45)) : 0
-  return Math.min(1, Math.log1p(plays ?? 0) / Math.log1p(WORN_OUT))
+export function wearLevel(plays: number | null | undefined): number {
+  return Math.min(1, Math.log1p(Math.max(0, plays ?? 0)) / Math.log1p(WORN_OUT))
 }
 
 /** The filter that fades a worn cover's colours. */

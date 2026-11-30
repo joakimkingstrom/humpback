@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
   Mockup of the album views (Library → Albums and the artist page): the Stage and the crate
-  (with wear and tear), in dark and light. Open this file in a browser. Made-up albums;
-  covers, backs and wear are drawn on canvases. "Tune the look" has sliders for every number
-  the app uses (the defaults here are the chosen ones, 30 Nov 2026, and match LOOK in
+  (with wear and tear by plays), in dark and light. Open this file in a browser. Made-up
+  albums; covers, backs and wear are drawn on canvases. "Tune the look" has sliders for every
+  number the app uses (the defaults here are the chosen ones, 30 Nov 2026, and match LOOK in
   frontend/src/components/AlbumFlow.tsx); "Copy settings" gives them as JSON.
 -->
 <title>Album browser mockup</title>
@@ -168,12 +168,6 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       <button type="button" data-theme-choice="dark">Dark</button>
       <button type="button" data-theme-choice="light">Light</button>
     </div>
-    <div class="seg" role="group" aria-label="Wear and tear">
-      <span class="label">Wear</span>
-      <button type="button" data-wear="plays">By plays</button>
-      <button type="button" data-wear="age">By age</button>
-      <button type="button" data-wear="none">None</button>
-    </div>
     <div class="seg" role="group" aria-label="Show the albums as">
       <button type="button" data-view="grid" aria-label="Grid" title="Grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
       <button type="button" data-view="flow" aria-label="Stage" title="Stage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16"/></svg>Stage</button>
@@ -298,11 +292,10 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   }
 
   // ---------- wear and tear ----------
-  // 0 = new, 1 = well loved. By plays: a log scale, so the first plays show and the 300th
+  // 0 = new, 1 = well loved, always by plays (the age and none options were dropped): a log scale, so the first plays show and the 300th
   // adds little (in the app, against the person's own most played album). By age: 45 years
   // from new to worn.
   let wearMode = 'plays'
-  try { wearMode = localStorage.getItem('album-browser-wear') || 'plays' } catch {}
   const MOST = Math.max(...ALBUMS.map((a) => a.plays))
   function wearOf(a) {
     if (wearMode === 'none') return 0
@@ -643,7 +636,6 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     for (const b of seg) b.setAttribute('aria-pressed', String(b.dataset.view === v))
     $('browse').hidden = v === 'grid'; $('gridview').hidden = v !== 'grid'
     stage.classList.toggle('crate', v === 'crate')
-    document.querySelector('[aria-label="Wear and tear"]').hidden = v !== 'crate'
     show()
     stage.setAttribute('aria-label', v === 'flow' ? 'Albums, on a stage' : 'Albums, as a crate of records')
     if (v !== 'grid') { measure(); pos = target; render() }

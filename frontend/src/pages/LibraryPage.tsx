@@ -11,9 +11,8 @@ import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { WearMode } from '../albumArt'
-import { AlbumFlow, AlbumViewSwitch, WearSwitch } from '../components/AlbumFlow'
-import { ALBUM_VIEWS, useWearMode, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
+import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { ALBUM_VIEWS, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -174,7 +173,6 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
   const [view, setView] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
-  const [wear, setWear] = useWearMode()
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -234,13 +232,12 @@ function AlbumsView({ serverId }: { serverId: number }) {
             },
           )}
         </div>
-        {view === 'crate' && <WearSwitch value={wear} onChange={setWear} />}
       </div>
       {view === 'grid' ? (
         <AlbumGrid serverId={serverId} albums={albums} size={size} />
       ) : (
         // Back to the first album when what's shown changes.
-        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} wear={wear} />
+        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} />
       )}
     </>
   )
@@ -250,12 +247,10 @@ function AlbumFlowView({
   serverId,
   albums,
   mode,
-  wear,
 }: {
   serverId: number
   albums: ReturnType<typeof useLibraryAlbums>
   mode: FlowMode
-  wear: WearMode
 }) {
   const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
   const loadMore = useCallback(() => {
@@ -270,7 +265,6 @@ function AlbumFlowView({
       albums={items}
       total={albums.data.pages[0]?.total ?? 0}
       mode={mode}
-      wear={wear}
       hasMore={Boolean(hasNextPage)}
       loadMore={loadMore}
     />
@@ -771,7 +765,6 @@ function Releases({
 }) {
   const lyricsIcons = useLyricsIcons()
   const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ALBUM_VIEWS, 'grid')
-  const [wear, setWear] = useWearMode()
   const ordered = releaseGroups(albums)
   const strip = useMemo(
     () => releaseGroups(albums).flatMap(([, items]) => items.map((al) => ({ ...al, artist_title: artist }))),
@@ -782,13 +775,10 @@ function Releases({
       <Card
         title={ordered.length > 1 ? 'Releases' : 'Albums'}
         action={
-          <div className="flex flex-wrap justify-end gap-2">
-            {view === 'crate' && <WearSwitch value={wear} onChange={setWear} />}
-            <AlbumViewSwitch value={view} onChange={setView} />
-          </div>
+          <AlbumViewSwitch value={view} onChange={setView} />
         }
       >
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} wear={wear} showArtist={false} />
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} />
       </Card>
     )
   return (

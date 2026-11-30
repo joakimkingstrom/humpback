@@ -11,12 +11,11 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay, wornFilter, type Rgb, type WearMode } from '../albumArt'
+import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import type { AlbumView, FlowMode } from '../albumViews'
 import { RateStars } from './RateStars'
-import { Segmented } from './Segmented'
 import { Tooltip } from './Tooltip'
 
 /** What the views need of an album (as Library → Albums and the artist page list them). */
@@ -74,7 +73,6 @@ export function AlbumFlow({
   albums,
   total,
   mode,
-  wear = 'none',
   hasMore = false,
   loadMore,
   showArtist = true,
@@ -83,7 +81,6 @@ export function AlbumFlow({
   albums: FlowAlbum[]
   total: number
   mode: FlowMode
-  wear?: WearMode
   hasMore?: boolean
   loadMore?: () => void
   /** Off on an artist's own page. */
@@ -464,7 +461,7 @@ export function AlbumFlow({
   const shown: number[] = []
   for (let i = range[0]; i <= Math.min(range[1], last); i++) shown.push(i)
   const plays = album.plays ?? 0
-  const level = wearLevel(wear, album.plays, album.year)
+  const level = wearLevel(album.plays)
 
   return (
     <div className="space-y-4">
@@ -487,7 +484,7 @@ export function AlbumFlow({
               serverId={serverId}
               album={albums[i]}
               mode={mode}
-              wear={mode === 'crate' ? wearLevel(wear, albums[i].plays, albums[i].year) : 0}
+              wear={mode === 'crate' ? wearLevel(albums[i].plays) : 0}
               colour={colours.get(albums[i].rating_key) ?? null}
               back={mode === 'crate' ? backOf(albums[i]) : null}
               register={register}
@@ -523,7 +520,7 @@ export function AlbumFlow({
               .filter(Boolean)
               .join(' · ')}
           </span>
-          {mode === 'crate' && wear !== 'none' && (
+          {mode === 'crate' && (
             <Tooltip content={`Wear: ${Math.round(level * 100)} %`}>
               <span className="ml-1 inline-block h-1 w-12 overflow-hidden rounded-full bg-border align-middle">
                 <span className="block h-full bg-accent" style={{ width: `${Math.round(level * 100)}%` }} />
@@ -676,22 +673,5 @@ export function AlbumViewSwitch({ value, onChange }: { value: AlbumView; onChang
         </Tooltip>
       ))}
     </div>
-  )
-}
-
-/** By plays, by age, or none: the crate's wear and tear. */
-export function WearSwitch({ value, onChange }: { value: WearMode; onChange: (mode: WearMode) => void }) {
-  return (
-    <Segmented
-      label="Wear and tear"
-      prefix="Wear"
-      value={value}
-      onChange={onChange}
-      options={[
-        ['plays', 'By plays'],
-        ['age', 'By age'],
-        ['none', 'None'],
-      ]}
-    />
   )
 }

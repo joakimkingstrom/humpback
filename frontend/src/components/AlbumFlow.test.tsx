@@ -41,7 +41,7 @@ function renderFlow(mode: FlowMode = 'stage', loadMore = vi.fn()) {
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={albums} total={120} mode={mode} wear="plays" hasMore loadMore={loadMore} />} />
+          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={albums} total={120} mode={mode} hasMore loadMore={loadMore} />} />
           <Route path="/library/albums/:key" element={<p>the album page</p>} />
         </Routes>
       </MemoryRouter>

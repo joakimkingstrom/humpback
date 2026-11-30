@@ -139,7 +139,7 @@ describe('Artist page', () => {
     expect(localStorage.getItem('artist-cover-size')).toBe('large')
   })
 
-  it('shows the releases on a stage or as a crate, with the wear switch in the crate', async () => {
+  it('shows the releases on a stage or as a crate', async () => {
     renderArtist()
     await screen.findByRole('link', { name: /OK Computer/ })
     fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Stage' }))
@@ -150,7 +150,8 @@ describe('Artist page', () => {
     expect(screen.queryByRole('link', { name: 'Radiohead' })).toBeNull()
     fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Crate' }))
     expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Wear and tear' })).toBeInTheDocument()
+    // Wear always follows plays: nothing to choose.
+    expect(screen.queryByRole('group', { name: 'Wear and tear' })).toBeNull()
     expect(localStorage.getItem('artist-albums-view')).toBe('crate')
     localStorage.clear()
   })
