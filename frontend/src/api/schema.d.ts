@@ -2229,7 +2229,8 @@ export interface paths {
         };
         /**
          * Suggestions
-         * @description Starred (or ticketed) Live gigs that have happened: did the user go?
+         * @description Starred (or ticketed) Live gigs that have happened, from the day after: did the
+         *     user go?
          */
         get: operations["suggestions_api_gigs_suggestions_get"];
         put?: never;
@@ -17114,7 +17115,9 @@ export interface operations {
     };
     suggestions_api_gigs_suggestions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                tz?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17130,11 +17133,22 @@ export interface operations {
                     "application/json": components["schemas"]["LiveShowOut"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     from_live_api_gigs_from_live_post: {
         parameters: {
-            query?: never;
+            query?: {
+                tz?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;

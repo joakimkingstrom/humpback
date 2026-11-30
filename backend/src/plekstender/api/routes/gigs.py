@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import Counter
-from typing import Annotated
+from typing import Annotated, Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
@@ -316,15 +318,27 @@ async def delete_gig(gig_id: int, db: DbDep, user: UserDep) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-async def _past_live(db: DbDep, user_id: int) -> list[list[LiveShow]]:
-    """Live gigs that have happened, starred or with a ticket, not yet in the history."""
-    today = dt.datetime.now(dt.UTC).date()
+def user_today(preferences: dict[str, Any] | None, tz: str | None = None) -> dt.date:
+    """Today where the person is: the browser's time zone if it's given (and known), else
+    the one it last reported (kept on the account), else UTC."""
+    for name in (tz, (preferences or {}).get("time_zone")):
+        if isinstance(name, str) and name:
+            try:
+                return dt.datetime.now(ZoneInfo(name)).date()
+            except ZoneInfoNotFoundError, ValueError:
+                continue
+    return dt.datetime.now(dt.UTC).date()
+
+
+async def _past_live(db: AsyncSession, user_id: int, today: dt.date) -> list[list[LiveShow]]:
+    """Live gigs that have happened (the day after, so not while they're on), starred or
+    with a ticket, not yet in the history: "Did you go?"."""
     rows = list(
         await db.scalars(
             select(LiveShow)
             .where(
                 LiveShow.user_id == user_id,
-                LiveShow.start_date <= today,
+                LiveShow.start_date < today,
                 (LiveShow.starred_at.is_not(None)) | (LiveShow.ticket_at.is_not(None)),
             )
             .order_by(LiveShow.start_date.desc(), LiveShow.id)
@@ -376,18 +390,33 @@ async def check_gig_playlists(user: UserDep) -> None:
 
 
 @router.get("/suggestions", response_model=list[LiveShowOut])
-async def suggestions(db: DbDep, user: UserDep) -> list[LiveShowOut]:
-    """Starred (or ticketed) Live gigs that have happened: did the user go?"""
-    return [_show(group) for group in await _past_live(db, user.id)]
+async def suggestions(
+    db: DbDep, user: UserDep, tz: Annotated[str | None, Query(max_length=64)] = None
+) -> list[LiveShowOut]:
+    """Starred (or ticketed) Live gigs that have happened, from the day after: did the
+    user go?"""
+    return [
+        _show(group) for group in await _past_live(db, user.id, user_today(user.preferences, tz))
+    ]
 
 
 @router.post("/from-live", response_model=GigOut, status_code=status.HTTP_201_CREATED)
-async def from_live(body: GigFromLiveIn, db: DbDep, user: UserDep) -> GigOut:
+async def from_live(
+    body: GigFromLiveIn,
+    db: DbDep,
+    user: UserDep,
+    tz: Annotated[str | None, Query(max_length=64)] = None,
+) -> GigOut:
     """Record a Live gig as one the user went to."""
-    for group in await _past_live(db, user.id):
+    for group in await _past_live(db, user.id, user_today(user.preferences, tz)):
         if {r.id for r in group} & set(body.ids):
             gig = gig_from_live(group, user.id)
             db.add(gig)
+            await db.flush()
+            # "I went": no more "Did you go?" for it.
+            from plekstender.notifications import ask_did_you_go
+
+            await ask_did_you_go(db, user.id, dt.datetime.now(dt.UTC))
             await db.commit()
             await db.refresh(gig)
             return gig_out(gig)

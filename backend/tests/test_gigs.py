@@ -10,7 +10,8 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import LiveShow, User
+from plekstender.db.models import LiveShow, Notification, User
+from plekstender.notifications import ask_did_you_go
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -107,8 +108,9 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
                      latitude=51.503, longitude=0.003, starred_at=now, ticket_url="https://t/1"),
             LiveShow(**base, source="ticketmaster", source_id="ticketmaster:A", start_date=TODAY - dt.timedelta(days=3),
                      starred_at=now),
-            # Not starred, or still to come: not suggested.
+            # Not starred, still to come, or on today (asked from the day after): not suggested.
             LiveShow(**base, source="jambase", source_id="jambase:2", start_date=TODAY - dt.timedelta(days=5)),
+            LiveShow(**base, source="jambase", source_id="jambase:4", start_date=TODAY, starred_at=now),
             LiveShow(**base, source="jambase", source_id="jambase:3", start_date=TODAY + dt.timedelta(days=5),
                      starred_at=now),
         ])  # fmt: skip
@@ -118,6 +120,18 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
     assert [(s["venue"], s["sources"]) for s in suggestions] == [
         ("The O2", ["jambase", "ticketmaster"])
     ]
+    # Also asked in a notification (by the worker's check), one a gig.
+    async with get_sessionmaker()() as db:
+        await ask_did_you_go(db, user_id, now)
+        await db.commit()
+        asked = list(await db.scalars(select(Notification).where(Notification.user_id == user_id)))
+    assert [(n.title, n.link, n.level) for n in asked] == [
+        ("Did you go to Radiohead?", "/gigs/been-to", "info")
+    ]
+    assert (
+        asked[0].detail
+        == f"{(TODAY - dt.timedelta(days=3)).strftime('%a %-d %b %Y')} · The O2, London"
+    )
     recorded = await owner.post(
         "/api/gigs/from-live", json={"ids": suggestions[0]["ids"]}, headers=CSRF
     )
@@ -129,6 +143,11 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
     assert [a["name"] for a in gig["artists"]] == ["Radiohead", "Support Act"]
     assert gig["artists"][0]["rating_key"] == 100
     assert (await owner.get("/api/gigs/suggestions")).json() == []
+    # Answered: the notification is gone.
+    async with get_sessionmaker()() as db:
+        assert not list(
+            await db.scalars(select(Notification).where(Notification.user_id == user_id))
+        )
     again = await owner.post(
         "/api/gigs/from-live", json={"ids": suggestions[0]["ids"]}, headers=CSRF
     )

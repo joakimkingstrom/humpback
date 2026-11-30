@@ -452,6 +452,10 @@ async def star(body: LiveStarIn, db: DbDep, user: UserDep) -> Response:
     else:
         rows = rows.values(starred_at=None, ticket_at=None)
     await db.execute(rows)
+    if not body.starred:  # "Didn't go": no more "Did you go?" for it
+        from plekstender.notifications import ask_did_you_go
+
+        await ask_did_you_go(db, user.id, dt.datetime.now(dt.UTC))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
