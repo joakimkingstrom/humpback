@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from plekstender.config import AccessMode
 from plekstender.playlists.definition import Definition
+from plekstender.playlists.images import PlaylistArt
 
 
 class GameSettings(BaseModel):
@@ -161,6 +162,10 @@ class Preferences(BaseModel):
     lyrics_icons: bool = Field(
         default=False,
         description="Small icons on song and album rows: what lyrics their files have.",
+    )
+    track_previews: bool = Field(
+        default=False,
+        description="A play button on song rows (album and artist pages): a 40-second preview.",
     )
     instance_notifications: bool = Field(
         default=True, description="Admins: notifications about this Plekstender's services."
@@ -448,6 +453,21 @@ class AlbumSummary(BaseModel):
 class TagAlbum(AlbumSummary):
     artist_rating_key: int | None
     artist_title: str | None
+
+
+class AppearsOnSong(BaseModel):
+    rating_key: int
+    title: str
+
+
+class AppearsOnAlbum(TagAlbum):
+    """An album by someone else that the artist is on."""
+
+    songs: list[AppearsOnSong] = Field(description="The artist's songs on it, in album order.")
+
+
+class AppearsOnOut(BaseModel):
+    albums: list[AppearsOnAlbum] = Field(description="Newest first.")
 
 
 class AlbumListPage(BaseModel):
@@ -1126,6 +1146,10 @@ class AcoustIdKeyIn(BaseModel):
     api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,64}$")
 
 
+class UnsplashKeyIn(BaseModel):
+    api_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{20,100}$")
+
+
 class ArtworkJobOut(BaseModel):
     id: int
     kind: Literal["fanart", "text", "export", "import", "covers"]
@@ -1450,6 +1474,14 @@ class PlaylistSong(BaseModel):
     thumb: str | None
     duration_ms: int | None
     rating: float | None
+    album_key: int | None = None
+
+
+class PlaylistSongsOut(BaseModel):
+    """A saved playlist's songs, as last built into Plex, in its order."""
+
+    songs: list[PlaylistSong]
+    built: bool = Field(description="False until it's been built once.")
 
 
 class PlaylistPreviewOut(BaseModel):
@@ -1467,6 +1499,10 @@ class PlaylistIn(BaseModel):
     definition: Definition
     display: dict[str, Any] = Field(default_factory=dict)
     schedule: Schedule = "manual"
+    art: PlaylistArt = Field(
+        default_factory=lambda: PlaylistArt(kind="preset"),
+        description="Its image in Plex: the server's default preset unless said otherwise.",
+    )
 
 
 class PlaylistOut(BaseModel):
@@ -1484,6 +1520,7 @@ class PlaylistOut(BaseModel):
     next_run_at: dt.datetime | None
     created_at: dt.datetime
     exportable: bool = Field(description="Built at least once, so it can be exported as M3U.")
+    art: PlaylistArt = Field(default_factory=PlaylistArt)
 
 
 class PlaylistDetail(PlaylistOut):
@@ -3201,3 +3238,63 @@ class NewMusicOut(NewMusicIn):
     fanart_ready: bool = Field(description="fanart.tv has an API key (logos need one).")
     folder_ready: bool = Field(description="The music folder is set up (lyrics need it).")
     tag_editing: bool = Field(description="Tag editing is on (writing lyrics needs it).")
+
+
+class BandMemberOut(BaseModel):
+    mbid: str
+    name: str
+    instruments: list[str] = Field(description="What they play, as MusicBrainz says.")
+    begin: str | None = Field(description="When they joined: a year, or a date.")
+    end: str | None = Field(description="When they left; None while they're in the band.")
+    current: bool
+    founder: bool
+    rating_key: int | None = Field(description="Their own artist page in the library, if any.")
+    bio: str | None = Field(description="The start of their English Wikipedia article.")
+    page_url: str | None = Field(description="That article.")
+    photo: str | None = Field(description="Their photo (from Wikimedia Commons): an API path.")
+    photo_page: str | None = Field(description="The photo's page on Wikimedia Commons (credit).")
+
+
+class BandMembersOut(BaseModel):
+    status: Literal["none", "looking", "done"] = Field(
+        description="none: not a band, or not on MusicBrainz; looking: the worker is on it."
+    )
+    members: list[BandMemberOut] = Field(description="Current members first.")
+
+
+class TailscaleOut(BaseModel):
+    available: bool = Field(description="Tailscale's container is there (the compose profile).")
+    state: str | None = Field(description="NeedsLogin, Running, Stopped...")
+    url: str | None = Field(description="Plekstender's address on the tailnet.")
+    login_url: str | None = Field(description="Where to sign the container in to Tailscale.")
+    https: bool = Field(description="The tailnet gives it HTTPS certificates.")
+    funnel_allowed: bool = Field(description="The tailnet's policy lets it use Funnel.")
+    serve: bool = Field(description="Plekstender is served on the tailnet (HTTPS).")
+    funnel: bool = Field(description="...and on the internet (Funnel).")
+    disconnected: bool = Field(
+        default=False, description="An admin disconnected it (still signed in; kept so)."
+    )
+    error: str | None = None
+
+
+class TailscaleIn(BaseModel):
+    serve: bool
+    funnel: bool = False
+
+
+class TracklistTrack(BaseModel):
+    title: str
+    duration_ms: int | None
+    disc: int | None
+    number: int | None
+
+
+class AlbumTracklist(BaseModel):
+    rating_key: int
+    tracks: list[TracklistTrack]
+
+
+class TracklistsOut(BaseModel):
+    """Albums' track lists, for the backs of the sleeves in the crate."""
+
+    albums: list[AlbumTracklist]

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlaylistEditorPage, PlaylistsPage } from './PlaylistsPage'
+import { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } from './PlaylistsPage'
 
 const radiohead = { rating_key: 100, title: 'Radiohead', thumb: null }
 const portishead = { rating_key: 101, title: 'Portishead', thumb: null }
@@ -58,6 +58,8 @@ beforeEach(() => {
       const body = await input.clone().json()
       return json({ id: 7, ...body, status: 'queued' }, 201)
     }
+    if (path === '/api/servers/1/playlists/1/songs')
+      return json({ built: true, songs: [{ ...song(301, 'Karma Police'), album_key: 200 }, { ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101, album: 'Dummy', album_key: 202 }] })
     if (path === '/api/servers/1/playlists') return json(playlists)
     return json({ detail: 'Not found' }, 404)
   })
@@ -76,6 +78,8 @@ function renderAt(path: string) {
         <Routes>
           <Route path="/playlists" element={<PlaylistsPage />} />
           <Route path="/playlists/:id" element={<PlaylistEditorPage />} />
+          <Route path="/library/playlists/:id/songs" element={<PlaylistSongsPage />} />
+          <Route path="/library/playlists" element={<p>the playlists</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -98,7 +102,7 @@ describe('Playlists', () => {
     playlists = [
       {
         id: 7,
-        name: 'Before the gig: Radiohead, 7 Dec 2026',
+        name: 'Radiohead pre-gig playlist',
         description: null,
         definition: { tracks: [303, 300, 301], order: 'listed' },
         display: {
@@ -122,10 +126,59 @@ describe('Playlists', () => {
       },
     ]
     renderAt('/playlists')
+    // On the cover's details.
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Radiohead pre-gig playlist' }))
     const summary = await screen.findByText("2 of the setlists' 5 songs aren't in your library")
     fireEvent.click(summary)
     expect(screen.getByText('Creep')).toBeInTheDocument()
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
+  })
+
+  it('shows the playlists as covers or with details, and the rest in a popup', async () => {
+    localStorage.removeItem('playlists-view')
+    const base = {
+      description: 'The best of them.', definition: { artists: [100] }, display: {}, schedule: 'weekly', plex_playlist_key: 9,
+      status: 'ok', error: null, last_built_at: '2026-11-28T10:00:00Z', exportable: true, created_at: '2026-11-28T10:00:00Z',
+      last_result: { count: 42, duration_ms: 10_260_000, artists: 12, top_artists: ['Radiohead', 'Portishead'], covers: [] },
+    }
+    playlists = [
+      { ...base, id: 1, name: 'With its own image', art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true, applied: 'abc' } },
+      { ...base, id: 2, name: 'Plex’s own', art: { kind: 'none', gigs: false, seed: 0, name_on_upload: true } },
+    ]
+    renderAt('/playlists')
+    const list = await screen.findByRole('list', { name: 'Playlists' })
+    // Covers: the image is the card; its name isn't laid over an image that shows it.
+    expect(within(list).getByRole('heading', { name: 'With its own image' })).toHaveClass('sr-only')
+    expect(within(list).getByRole('heading', { name: 'Plex’s own' })).not.toHaveClass('sr-only')
+    expect(list.querySelector('img')).toHaveAttribute('src', '/api/servers/1/playlists/1/image?v=abc')
+    expect(within(list).getAllByText('42 songs · 2 h 51 m')).toHaveLength(2)
+    // The rest is in the details popup.
+    fireEvent.click(within(list).getByRole('button', { name: 'Details of With its own image' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: "Plex's file paths" })).toHaveAttribute('href', '/api/servers/1/playlists/1/export.m3u8')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
+    // Details: the image beside them, remembered.
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    expect(await screen.findAllByText('12 artists')).toHaveLength(2)
+    expect(localStorage.getItem('playlists-view')).toBe('details')
+    // Clicking a playlist's image opens it, with every song.
+    fireEvent.click(screen.getAllByRole('link', { name: 'Open With its own image' })[0])
+    const songs = await screen.findByRole('list', { name: 'Songs' })
+    expect(screen.getByRole('heading', { name: 'With its own image' })).toBeInTheDocument()
+    // (Each cover's placeholder letter first: there's no cover.)
+    expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1OKarma PoliceRadiohead · OK Computer4:00',
+      '2DGlory BoxPortishead · Dummy4:00',
+    ])
+    expect(within(songs).getByRole('link', { name: 'Dummy' })).toHaveAttribute('href', '/library/albums/202')
+    expect(within(songs).getByRole('link', { name: 'Portishead' })).toHaveAttribute('href', '/library/artists/101')
+  })
+
+  it('sends a playlist that isn’t one of yours back to the playlists', async () => {
+    renderAt('/library/playlists/99/songs')
+    expect(await screen.findByText('the playlists')).toBeInTheDocument()
   })
 
   it('builds a playlist from search and suggestions, previews it and saves it', async () => {
@@ -159,11 +212,15 @@ describe('Playlists', () => {
             new_albums: null,
             title_words: [],
             all_covers: false,
+            whole_library: false,
+            dials: { popularity: 0, rating: 0, energy: 0 },
             rules: { min_rating: null, include_unrated: true, top_percent: null, op: 'AND', tags: [], covers: 'any', lyrics: 'any' },
             limit: 100,
             order: 'random',
           },
           display: { genres: [], tags: [] },
+          // The server's default preset, unless another is chosen.
+          art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
         },
       ]),
     )
@@ -239,5 +296,31 @@ describe('Playlists', () => {
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
+  })
+
+  it('mixes the whole library, leaning the way the DJ dials say', async () => {
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Your whole library/ }))
+    expect(screen.getByDisplayValue('Library mix')).toBeInTheDocument()
+    const dials = screen.getByRole('region', { name: 'DJ dials' })
+    fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })
+    fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
+    expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    await vi.waitFor(async () =>
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ whole_library: true, dials: { energy: 2, popularity: -1, rating: 0 } }),
+    )
+    // Only a shuffled pick leans.
+    const sort = screen.getByRole('group', { name: 'Sort' })
+    fireEvent.click(within(sort).getByRole('button', { name: 'Popularity' }))
+    expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeDisabled()
+    // Default (as the songs were added) first.
+    expect(within(sort).getAllByRole('button').map((b) => b.textContent)).toEqual(['Default', 'Shuffle', 'Popularity'])
+    fireEvent.click(within(sort).getByRole('button', { name: 'Shuffle' }))
+    fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
+    expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/servers/1/playlists')
+    expect(saved).toMatchObject({ name: 'Library mix', definition: { whole_library: true, order: 'random', limit: 100 } })
   })
 })

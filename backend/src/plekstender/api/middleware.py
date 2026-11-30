@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from plekstender import origins
+from plekstender.config import Settings
+
 log = logging.getLogger(__name__)
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -40,9 +43,10 @@ class CSRFMiddleware:
     defence in depth. Session cookies are also SameSite=Lax.
     """
 
-    def __init__(self, app: ASGIApp, *, allowed_origin: str) -> None:
+    def __init__(self, app: ASGIApp, *, settings: Settings) -> None:
         self.app = app
-        self.allowed_origin = allowed_origin
+        self.settings = settings
+        self.allowed_origin = settings.app_origin
         self._warned: set[str] = set()
 
     def _wrong_scheme(self, origin: str) -> bool:
@@ -71,7 +75,8 @@ class CSRFMiddleware:
                 await _reject(send, 403, "Missing CSRF header")
                 return
             origin = headers.get("origin")
-            if origin is not None and origin != self.allowed_origin:
+            # APP_URL's address, EXTRA_ORIGINS, or the Tailscale one (plekstender.origins).
+            if origin is not None and origin.lower() not in origins.allowed(self.settings):
                 if self._wrong_scheme(origin):
                     await _reject(
                         send,
@@ -90,7 +95,7 @@ CSP = "; ".join(
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https://plex.tv https://*.plex.tv",
+        "img-src 'self' data: blob: https://plex.tv https://*.plex.tv https://images.unsplash.com",
         "font-src 'self'",
         # Map tiles and fonts for the gig map; MapLibre runs its workers from blobs.
         "connect-src 'self' https://tiles.openfreemap.org",

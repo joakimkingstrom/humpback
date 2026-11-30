@@ -22,9 +22,11 @@ const version = (key: number, title: string, album: number, album_title: string,
 })
 
 let owner = false
+let previews = false
 
 beforeEach(() => {
   owner = false
+  previews = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request | string) => {
@@ -70,7 +72,7 @@ beforeEach(() => {
       if (url.pathname === '/api/servers/1/library/artists/100')
         return json({ ...summary(100, 'Radiohead', 0), album_count: 3, summary: null, art: null, country: null, tags: [], similar: [], albums, top_tracks: [], your_listens: listens })
       if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: owner, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: owner, preferences: { cover_source: 'deezer' } })
+      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: owner, preferences: { cover_source: 'deezer', track_previews: previews } })
       // Its files aren't part of this.
       if (url.pathname.includes('/files')) return new Response('{}', { status: 403, headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/servers/1/artwork/albums/sources') return json({ sources: ['deezer'] })
@@ -117,6 +119,16 @@ it('steps through the artist’s releases in the order their page shows them', a
   expect(await screen.findByRole('heading', { name: 'Drill' })).toBeInTheDocument()
   expect(await screen.findByRole('link', { name: 'Previous album: The Bends' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /^Next album/ })).not.toBeInTheDocument() // the last one
+})
+
+it('puts a preview button on each song for those who want one (their profile)', async () => {
+  renderAlbum(201)
+  expect(await screen.findByRole('button', { name: 'High and Dry' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Play a preview of High and Dry' })).not.toBeInTheDocument()
+  cleanup()
+  previews = true
+  renderAlbum(201)
+  expect(await screen.findByRole('button', { name: 'Play a preview of High and Dry' })).toBeInTheDocument()
 })
 
 it('lists every version of a song when its title is clicked', async () => {

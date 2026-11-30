@@ -8,18 +8,22 @@ import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
-import { useLyricsIcons } from '../api/hooks'
-import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
+import { PlayButton } from '../components/PlayButton'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import {
   imageUrl,
   useAlbum,
   useArtist,
+  useArtistAppearsOn,
   useArtistNeighbours,
   useArtists,
   useLibraryAlbums,
@@ -30,6 +34,7 @@ import {
 } from '../api/library'
 import { ColumnChart } from '../components/charts'
 import { Artwork } from '../components/library'
+import { BandMembers } from '../components/BandMembers'
 import { RateStars } from '../components/RateStars'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { AlbumFiles, ArtistFiles } from '../components/MusicFiles'
@@ -38,9 +43,10 @@ import { TagHistory } from '../components/TagEditor'
 import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
-import { formatCompact, formatCount, formatDate, formatDuration, formatRelative } from '../format'
+import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
 import { countryFlag, countryName } from '../places'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
+import { useStoredChoice } from '../storedChoice'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 
 const SORTS: { value: ArtistSort; label: string }[] = [
@@ -50,6 +56,7 @@ const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'rating', label: 'Your rating' },
   { value: 'added', label: 'Recently added' },
 ]
+const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
 
 export function ServerPicker({
   servers,
@@ -66,85 +73,46 @@ export function ServerPicker({
   )
 }
 
-type View = 'artists' | 'albums'
-const VIEWS: [View, string][] = [
-  ['artists', 'Artists'],
-  ['albums', 'Albums'],
-]
-
-/** Library: its artists, or its albums (?view=albums), each searchable and filterable. */
+/** Library → Artists or Albums: the old address (/library, ?view=albums) goes to the page. */
 export function LibraryPage() {
+  const [params] = useSearchParams()
+  return <Navigate to={params.get('view') === 'albums' ? '/library/albums' : '/library/artists'} replace />
+}
+
+/** Library → Artists: searchable, and filtered by genre, style, or mood. */
+export function LibraryArtistsPage() {
   const { active, blocker } = useLibraryServer()
-  const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'albums' ? 'albums' : 'artists'
-  const viewSwitch = (
-    <Segmented
-      label="Show"
-      prefix="Show"
-      value={view}
-      options={VIEWS}
-      className={SWITCH_WIDTH}
-      onChange={(v) => setParams(v === 'albums' ? { view: v } : {}, { replace: true })}
-    />
-  )
-
-  return (
-    <>
-      {blocker ?? (
-        <>
-          {view === 'albums' ? (
-            <AlbumsView serverId={active!.id} viewSwitch={viewSwitch} />
-          ) : (
-            <ArtistsView serverId={active!.id} viewSwitch={viewSwitch} />
-          )}
-        </>
-      )}
-    </>
-  )
+  return blocker ?? <ArtistsView serverId={active!.id} />
 }
 
-/** The first row: what's shown ("Show: Artists | Albums") on the left, then the search. On
- * narrow windows just the search: the switch is at the start of the row below (TagFilter). */
-function Toolbar({ left, search }: { left: ReactNode; search: ReactNode }) {
-  return (
-    <div className="mb-3 flex items-center gap-2">
-      <div className="shrink-0 max-sm:hidden">{left}</div>
-      <div className="min-w-0 flex-1">{search}</div>
-    </div>
-  )
+/** Library → Albums: searchable by album or artist, filtered by tag and release type. */
+export function LibraryAlbumsPage() {
+  const { active, blocker } = useLibraryServer()
+  return blocker ?? <AlbumsView serverId={active!.id} />
 }
-
-/** "Show Artists | Albums" and "Genres | Styles | Moods" are one above the other: the same
- * width (on windows wide enough for both; their buttons share it). */
-const SWITCH_WIDTH = 'sm:w-56'
 
 /** Genres, styles, or moods: which the chips under the search row are. */
 function TagKindSwitch({ value, onChange }: { value: TagKind; onChange: (kind: TagKind) => void }) {
   // Not on narrow windows, like the chips: too little room for them to be of use.
-  return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className={`max-sm:hidden ${SWITCH_WIDTH}`} />
+  return <Segmented label="Filter by" value={value} options={FILTER_KINDS} onChange={onChange} className="max-sm:hidden" />
 }
 
-function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
+function ArtistsView({ serverId }: { serverId: number }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<ArtistSort>('title')
+  const [sort, setSort] = useStoredChoice<ArtistSort>('library-artists-sort', ARTIST_SORT_KEYS, 'title')
   const [tag, setTag] = useState<number | null>(null)
-  const [kind, setKind] = useState<TagKind>('genre')
+  const [kind, setKind] = useStoredChoice<TagKind>('library-artists-tag-kind', TAG_KIND_KEYS, 'genre')
   const [size, setSize] = useCoverSize('library-cover-size')
   const deferredQuery = useDeferredValue(query.trim())
   return (
     <>
-      <Toolbar
-        left={viewSwitch}
-        search={
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search artists"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
-            aria-label="Search artists"
-          />
-        }
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search artists"
+        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        aria-label="Search artists"
       />
       <TagFilter
         serverId={serverId}
@@ -152,18 +120,13 @@ function ArtistsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: R
         selected={tag}
         onSelect={setTag}
         start={
-          <>
-            {/* Narrow windows: the view switch here, under the search (hidden from both the
-                eye and screen readers at the other width). */}
-            <div className="sm:hidden">{viewSwitch}</div>
-            <TagKindSwitch
-              value={kind}
-              onChange={(k) => {
-                setKind(k)
-                setTag(null)
-              }}
-            />
-          </>
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
         }
         end={
           <>
@@ -187,6 +150,7 @@ const ALBUM_SORTS: { value: AlbumSort; label: string }[] = [
   { value: 'plays', label: 'Most played' },
   { value: 'popularity', label: 'Popularity' },
 ]
+const ALBUM_SORT_KEYS = ALBUM_SORTS.map((s) => s.value)
 
 /** Release types as the type filter names them (others as Plex has them). */
 const TYPE_NAMES: Record<string, string> = {
@@ -201,13 +165,15 @@ const TYPE_NAMES: Record<string, string> = {
   Mixtape: 'Mixtapes',
 }
 
-function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: ReactNode }) {
+function AlbumsView({ serverId }: { serverId: number }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<AlbumSort>('artist')
+  const [sort, setSort] = useStoredChoice<AlbumSort>('library-albums-sort', ALBUM_SORT_KEYS, 'artist')
   const [tag, setTag] = useState<number | null>(null)
-  const [kind, setKind] = useState<TagKind>('genre')
+  const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  const [wide, setWide] = useStageWide()
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -215,18 +181,13 @@ function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: Re
   const all = types.reduce((n, [, c]) => n + c, 0)
   return (
     <>
-      <Toolbar
-        left={viewSwitch}
-        search={
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search albums or artists"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
-            aria-label="Search albums or artists"
-          />
-        }
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search albums or artists"
+        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        aria-label="Search albums or artists"
       />
       <TagFilter
         serverId={serverId}
@@ -235,22 +196,18 @@ function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: Re
         onSelect={setTag}
         className="mb-3"
         start={
-          <>
-            {/* Narrow windows: the view switch here, under the search (hidden from both the
-                eye and screen readers at the other width). */}
-            <div className="sm:hidden">{viewSwitch}</div>
-            <TagKindSwitch
-              value={kind}
-              onChange={(k) => {
-                setKind(k)
-                setTag(null)
-              }}
-            />
-          </>
+          <TagKindSwitch
+            value={kind}
+            onChange={(k) => {
+              setKind(k)
+              setTag(null)
+            }}
+          />
         }
         end={
           <>
-            <CoverSizeSwitch value={size} onChange={setSize} />
+            <AlbumViewSwitch value={view} onChange={setView} />
+            {view === 'grid' && <CoverSizeSwitch value={size} onChange={setSize} />}
             <Select label="Sort by" value={sort} onChange={setSort} options={ALBUM_SORTS} />
           </>
         }
@@ -277,8 +234,59 @@ function AlbumsView({ serverId, viewSwitch }: { serverId: number; viewSwitch: Re
           )}
         </div>
       </div>
-      <AlbumGrid serverId={serverId} albums={albums} size={size} />
+      {view === 'grid' ? (
+        <AlbumGrid serverId={serverId} albums={albums} size={size} />
+      ) : (
+        // Back to the first album when what's shown changes.
+        <AlbumFlowView
+          key={`${q}|${sort}|${tag}|${type}`}
+          remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
+          serverId={serverId}
+          albums={albums}
+          mode={view}
+          wide={wide}
+          onWide={setWide}
+        />
+      )}
     </>
+  )
+}
+
+function AlbumFlowView({
+  serverId,
+  albums,
+  mode,
+  wide,
+  onWide,
+  remember,
+}: {
+  serverId: number
+  albums: ReturnType<typeof useLibraryAlbums>
+  mode: FlowMode
+  wide: boolean
+  onWide: (wide: boolean) => void
+  /** The list's name, to come back to the album it was on. */
+  remember: string
+}) {
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
+  const loadMore = useCallback(() => {
+    if (!isFetchingNextPage) void fetchNextPage()
+  }, [isFetchingNextPage, fetchNextPage])
+  const items = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
+  if (albums.isPending) return <Spinner />
+  if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
+  return (
+    <AlbumFlow
+      serverId={serverId}
+      albums={items}
+      total={albums.data.pages[0]?.total ?? 0}
+      mode={mode}
+      wide={wide}
+      onWide={onWide}
+      remember={remember}
+      hasMore={Boolean(hasNextPage)}
+      loadMore={loadMore}
+    />
   )
 }
 
@@ -355,6 +363,7 @@ const FILTER_KINDS: [TagKind, string][] = [
   ['style', 'Styles'],
   ['mood', 'Moods'],
 ]
+const TAG_KIND_KEYS = FILTER_KINDS.map(([k]) => k)
 
 /** Under the search: genres, styles, or moods (`start`, the switch for `kind`), the ones to
  * filter by as chips, and the cover size and sort on the right (`end`). The switch and the chips
@@ -413,7 +422,7 @@ function TagFilter({
           {chosen.name} page →
         </Link>
       )}
-      {end && <div className="ml-auto flex shrink-0 gap-2">{end}</div>}
+      {end && <div className="ml-auto flex shrink-0 gap-2 max-sm:shrink max-sm:flex-wrap max-sm:justify-end">{end}</div>}
     </div>
   )
 }
@@ -520,6 +529,7 @@ function TrackList({
   showListens?: boolean
 }) {
   const lyricsIcons = useLyricsIcons()
+  const previews = useTrackPreviews()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   return (
     <>
@@ -532,6 +542,7 @@ function TrackList({
           <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">
             {showAlbum ? i + 1 : (t.number ?? '')}
           </span>
+          {previews && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this song">
@@ -756,18 +767,55 @@ function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['Alb
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 }
 
-/** An artist's releases, grouped by type (albums, EPs, singles, live, compilations…). */
-function Releases({ serverId, albums }: { serverId: number; albums: Schemas['AlbumSummary'][] }) {
-  const [size, setSize] = useCoverSize('artist-cover-size')
+/** An artist's releases: grouped by type (albums, EPs, singles, live, compilations…), or
+ * all in one Stage or crate, in the same order. */
+function Releases({
+  serverId,
+  remember,
+  artist,
+  albums,
+  size,
+  setSize,
+  view,
+  setView,
+}: {
+  serverId: number
+  /** The artist's list's name, to come back to the album it was on. */
+  remember: string
+  artist: string
+  albums: Schemas['AlbumSummary'][]
+  size: CoverSize
+  setSize: (size: CoverSize) => void
+  view: AlbumsShownAs
+  setView: (view: AlbumsShownAs) => void
+}) {
   const lyricsIcons = useLyricsIcons()
   const ordered = releaseGroups(albums)
+  const strip = useMemo(
+    () => releaseGroups(albums).flatMap(([, items]) => items.map((al) => ({ ...al, artist_title: artist }))),
+    [albums, artist],
+  )
+  const title = ordered.length > 1 ? 'Releases' : 'Albums'
+  if (view === 'crate' && albums.length > 0)
+    return (
+      <Card title={title} action={<AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />}>
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode="crate" showArtist={false} remember={remember} />
+      </Card>
+    )
   return (
     <>
       {ordered.map(([type, items]) => (
         <Card
           key={type}
           title={ordered.length > 1 ? (RELEASE_HEADINGS[type] ?? type) : 'Albums'}
-          action={type === ordered[0][0] ? <CoverSizeSwitch value={size} onChange={setSize} /> : undefined}
+          action={
+            type === ordered[0][0] ? (
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />
+                <CoverSizeSwitch value={size} onChange={setSize} />
+              </div>
+            ) : undefined
+          }
         >
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
@@ -791,6 +839,44 @@ function Releases({ serverId, albums }: { serverId: number; albums: Schemas['Alb
         </Card>
       ))}
     </>
+  )
+}
+
+/** Others' albums the artist is on (compilations, guest spots), with their songs on each. */
+function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey: number; size: CoverSize }) {
+  const appears = useArtistAppearsOn(serverId, artistKey)
+  if (!appears.data || appears.data.albums.length === 0) return null
+  return (
+    <Card title="Appears on">
+      <ul className={ALBUM_GRIDS[size]}>
+        {appears.data.albums.map((al) => {
+          const songs = al.songs.map((s) => s.title)
+          return (
+            <li key={al.rating_key}>
+              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+                <VideoCover video={al.video}>
+                  <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
+                </VideoCover>
+                <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+              </Link>
+              <div className="truncate text-xs text-muted">
+                {al.artist_rating_key ? (
+                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                    {al.artist_title}
+                  </Link>
+                ) : (
+                  al.artist_title
+                )}
+                {al.year ? ` · ${al.year}` : ''}
+              </div>
+              <Tooltip content={songs.join(', ')}>
+                <div className="truncate text-xs text-muted">{formatList(songs)}</div>
+              </Tooltip>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
   )
 }
 
@@ -904,14 +990,30 @@ function usePageMargins(): { left: number; right: number } | null {
 
 function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: number }) {
   const artist = useArtist(serverId, artistKey)
+  // The releases' cover size, for "Appears on" too.
+  const [size, setSize] = useCoverSize('artist-cover-size')
+  // How the releases are shown: a grid or a crate (no Stage here).
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
   const gigs = useArtistGigs(serverId, artistKey)
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
+  const releases = (
+    <Releases
+      serverId={serverId}
+      remember={`artist:${serverId}:${artistKey}`}
+      artist={a.title}
+      albums={a.albums}
+      size={size}
+      setSize={setSize}
+      view={view}
+      setView={setView}
+    />
+  )
 
   return (
     <>
-      <BackLink to="/library" label="Library" />
+      <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
         <div className="relative w-40 shrink-0 self-center sm:self-start">
@@ -965,10 +1067,12 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}
-          <Releases serverId={serverId} albums={a.albums} />
+          {releases}
+          <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
         </div>
         <div className="space-y-6">
         <YourListens listens={a.your_listens} showSongs name={a.title} />
+        <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
           <Card title="Similar artists">
@@ -1029,7 +1133,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
           <AlbumSteps serverId={serverId} albumKey={al.rating_key} artistKey={al.artist_rating_key} />
         </>
       ) : (
-        <BackLink to="/library" label="Library" />
+        <BackLink to="/library/albums" label="Library" />
       )}
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
         <AlbumCoverView serverId={serverId} album={al} className="w-56 shrink-0 self-center sm:self-start">

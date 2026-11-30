@@ -76,9 +76,9 @@ describe('Tag editing', () => {
   it('lists albums that need a look and accepts clear MusicBrainz matches', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/library/tag-editing']}>
+        <MemoryRouter initialEntries={['/library/edit/tags']}>
           <Routes>
-            <Route path="/library/tag-editing" element={<TagEditingPage />} />
+            <Route path="/library/edit/tags" element={<TagEditingPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -119,9 +119,9 @@ describe('Tag editing', () => {
   it('skips the rest of a batch, hides skipped albums for a while, and takes a skip back', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/library/tag-editing']}>
+        <MemoryRouter initialEntries={['/library/edit/tags']}>
           <Routes>
-            <Route path="/library/tag-editing" element={<TagEditingPage />} />
+            <Route path="/library/edit/tags" element={<TagEditingPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,

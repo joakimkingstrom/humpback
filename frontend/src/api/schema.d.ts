@@ -656,6 +656,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/appears-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Artist Appears On
+         * @description Others' albums the artist is on: compilations of several artists, and songs that credit
+         *     them as a guest (in the track artist, or in the title: "Song (feat. Them)").
+         */
+        get: operations["get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/covers": {
         parameters: {
             query?: never;
@@ -677,6 +698,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Artist Members
+         * @description A band's members, current ones first, with a short Wikipedia summary and photo each.
+         *     Looked up by the worker the first time (and once a month): "looking" until then.
+         */
+        get: operations["get_artist_members_api_servers__server_id__library_artists__rating_key__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}": {
         parameters: {
             query?: never;
@@ -686,6 +728,27 @@ export interface paths {
         };
         /** Get Artist */
         get: operations["get_artist_api_servers__server_id__library_artists__rating_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tracklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tracklists
+         * @description The track lists of these albums (titles, lengths, disc and number), in album order:
+         *     the backs of the sleeves in Library → Albums' and the artist page's crate.
+         */
+        get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1525,6 +1588,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlists/{playlist_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Playlist Image
+         * @description The image last uploaded to Plex for the playlist (by Plekstender).
+         */
+        get: operations["playlist_image_api_servers__server_id__playlists__playlist_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlists/{playlist_id}/songs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Playlist Songs
+         * @description The songs of the last build, in the playlist's order (only those the person can see).
+         */
+        get: operations["playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/playlists/{playlist_id}": {
         parameters: {
             query?: never;
@@ -1663,6 +1766,185 @@ export interface paths {
          * @description Make the imported playlist in Plex (under the user's own account), songs in order.
          */
         post: operations["create_import_api_servers__server_id__playlists_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Presets
+         * @description The server's looks for playlist images (a starter set until its owner changes them).
+         */
+        get: operations["list_presets_api_servers__server_id__playlist_art_presets_get"];
+        put?: never;
+        /** Add Preset */
+        post: operations["add_preset_api_servers__server_id__playlist_art_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Preset */
+        put: operations["update_preset_api_servers__server_id__playlist_art_presets__preset_id__put"];
+        post?: never;
+        /** Delete Preset */
+        delete: operations["delete_preset_api_servers__server_id__playlist_art_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/presets/{preset_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Role
+         * @description Make a preset the default for one-click playlists, or the one for gig playlists.
+         */
+        put: operations["set_role_api_servers__server_id__playlist_art_presets__preset_id__role_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description An image in a style, for a name: what it looks like, and whether the name fits.
+         */
+        post: operations["preview_api_servers__server_id__playlist_art_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description Upload an image for a playlist (the raw bytes as the request body): cropped to a square.
+         */
+        post: operations["upload_api_servers__server_id__playlist_art_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/artist-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Photos
+         * @description An artist's photos on fanart.tv, to choose one for a playlist's image.
+         */
+        get: operations["artist_photos_api_servers__server_id__playlist_art_artist_photos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/artist-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Photo
+         * @description A small version of a fanart.tv photo (fanart.tv's own preview), for choosing one.
+         */
+        get: operations["artist_photo_api_servers__server_id__playlist_art_artist_photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/unsplash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Unsplash
+         * @description Photos on Unsplash for a playlist's image.
+         */
+        get: operations["search_unsplash_api_servers__server_id__playlist_art_unsplash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlist-art/unsplash/chosen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsplash Chosen
+         * @description Tell Unsplash a photo was chosen (it counts downloads), as its guidelines ask.
+         */
+        post: operations["unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1947,7 +2229,8 @@ export interface paths {
         };
         /**
          * Suggestions
-         * @description Starred (or ticketed) Live gigs that have happened: did the user go?
+         * @description Starred (or ticketed) Live gigs that have happened, from the day after: did the
+         *     user go?
          */
         get: operations["suggestions_api_gigs_suggestions_get"];
         put?: never;
@@ -4530,6 +4813,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/unsplash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Unsplash
+         * @description Whether there's an Unsplash access key (photos for playlist images), and from where.
+         */
+        get: operations["get_unsplash_api_admin_unsplash_get"];
+        /**
+         * Put Unsplash
+         * @description Set (after checking it with Unsplash) or clear the Unsplash access key.
+         */
+        put: operations["put_unsplash_api_admin_unsplash_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/jambase": {
         parameters: {
             query?: never;
@@ -4731,6 +5038,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tailscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tailscale
+         * @description Tailscale's container (the compose profile): how it is, and whether Plekstender is
+         *     served on the tailnet and (Funnel) the internet. Its address is let through from now on.
+         */
+        get: operations["get_tailscale_api_admin_tailscale_get"];
+        /**
+         * Put Tailscale
+         * @description Turn Serve (the tailnet) and Funnel (the internet) on or off.
+         */
+        put: operations["put_tailscale_api_admin_tailscale_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tailscale/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tailscale Action
+         * @description Disconnect (off the tailnet, still signed in: connecting again needs no new sign-in
+         *     while its key is valid), connect again, or sign out (off the tailnet for good: its key is
+         *     expired, and it can be deleted on the tailnet's Machines page).
+         */
+        post: operations["tailscale_action_api_admin_tailscale__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discover-art/{mbid}/{kind}": {
         parameters: {
             query?: never;
@@ -4743,6 +5097,201 @@ export interface paths {
          * @description A suggested artist's fanart.tv background, banner or logo, as kept by Plekstender.
          */
         get: operations["discover_artwork_api_discover_art__mbid___kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Requests
+         * @description What you may do, what you've added this week or month, and your requests.
+         */
+        get: operations["my_requests_api_requests_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Requests
+         * @description Admins: the requests waiting (oldest first), or those decided and added (newest first).
+         */
+        get: operations["all_requests_api_requests_get"];
+        put?: never;
+        /**
+         * Ask
+         * @description Ask for an album or artist; added straight away for someone who may add it.
+         */
+        post: operations["ask_api_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel
+         * @description Take back a request still waiting.
+         */
+        delete: operations["cancel_api_requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Albums and artists to ask for: Lidarr's metadata search, or MusicBrainz without it.
+         */
+        get: operations["search_api_requests_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Send it to Lidarr (an artist: with the albums chosen), or mark it done without Lidarr.
+         */
+        post: operations["approve_api_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline */
+        post: operations["decline_api_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions
+         * @description What people may do with music requests: the default, and each person's own.
+         */
+        get: operations["permissions_api_admin_music_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Default */
+        put: operations["set_default_api_admin_music_permissions_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/music-permissions/people/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Own */
+        put: operations["set_own_api_admin_music_permissions_people__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/band-member-photos/{mbid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Band Member Photo
+         * @description A band member's photo, as Plekstender keeps it (from Wikimedia Commons).
+         */
+        get: operations["band_member_photo_api_band_member_photos__mbid__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4902,7 +5451,8 @@ export interface paths {
         };
         /**
          * Lidarr Status
-         * @description Whether Lidarr's buttons show for you (connected, and admins let you).
+         * @description Whether Lidarr's own buttons show for you (connected, and you're an admin; others
+         *     request or add music through plekstender.music_requests, within their limits).
          */
         get: operations["lidarr_status_api_lidarr_get"];
         put?: never;
@@ -5568,6 +6118,13 @@ export interface components {
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
         };
+        /** AlbumTracklist */
+        AlbumTracklist: {
+            /** Rating Key */
+            rating_key: number;
+            /** Tracks */
+            tracks: components["schemas"]["TracklistTrack"][];
+        };
         /** AppTimeIn */
         AppTimeIn: {
             /**
@@ -5575,6 +6132,218 @@ export interface components {
              * @description Time in use since the last report.
              */
             seconds: number;
+        };
+        /**
+         * AppearsOnAlbum
+         * @description An album by someone else that the artist is on.
+         */
+        AppearsOnAlbum: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Popularity */
+            popularity: number | null;
+            /** Critic Rating */
+            critic_rating: number | null;
+            /** Track Count */
+            track_count: number | null;
+            /** User Rating */
+            user_rating: number | null;
+            /** Plays */
+            plays: number;
+            /**
+             * Release Type
+             * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
+             * @default Album
+             */
+            release_type: string;
+            /**
+             * Video
+             * @description Its video cover (cover.mp4 in its folder), to play: an API path.
+             */
+            video?: string | null;
+            /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
+            lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
+            /** Artist Rating Key */
+            artist_rating_key: number | null;
+            /** Artist Title */
+            artist_title: string | null;
+            /**
+             * Songs
+             * @description The artist's songs on it, in album order.
+             */
+            songs: components["schemas"]["AppearsOnSong"][];
+        };
+        /** AppearsOnOut */
+        AppearsOnOut: {
+            /**
+             * Albums
+             * @description Newest first.
+             */
+            albums: components["schemas"]["AppearsOnAlbum"][];
+        };
+        /** AppearsOnSong */
+        AppearsOnSong: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Monitor
+             * @description An artist: which of their albums Lidarr gets.
+             * @default future
+             * @enum {string}
+             */
+            monitor: "none" | "future" | "latest" | "all";
+        };
+        /** ArtPreviewIn */
+        ArtPreviewIn: {
+            style: components["schemas"]["ArtStyle"];
+            /** Title */
+            title: string;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Size
+             * @default 500
+             */
+            size: number;
+            /**
+             * Artist Key
+             * @description Whose photo, for an artist photo (else the top artist).
+             */
+            artist_key?: number | null;
+            /**
+             * Photo
+             * @description A chosen fanart.tv photo (else one at random, by the seed).
+             */
+            photo?: string | null;
+            /**
+             * Upload
+             * @description An uploaded image instead.
+             */
+            upload?: string | null;
+            /**
+             * Unsplash Url
+             * @description An Unsplash photo instead.
+             */
+            unsplash_url?: string | null;
+            /**
+             * Name On Image
+             * @description False: the image alone.
+             * @default true
+             */
+            name_on_image: boolean;
+        };
+        /** ArtPreviewOut */
+        ArtPreviewOut: {
+            /**
+             * Image
+             * @description The image, as a data: URL (JPEG).
+             */
+            image: string;
+            /**
+             * Fits
+             * @description False: the name is too long to read, and was cut.
+             */
+            fits: boolean;
+            /**
+             * Shown
+             * @description The name as the image shows it.
+             */
+            shown: string;
+            /** Rows */
+            rows: number;
+            /**
+             * Font Px
+             * @description How tall the letters are, at 1000 px.
+             */
+            font_px: number;
+            /**
+             * Photos
+             * @description How many photos the artist has on fanart.tv.
+             */
+            photos: number;
+        };
+        /**
+         * ArtStyle
+         * @description How a playlist image looks (a preset's settings).
+         */
+        ArtStyle: {
+            /**
+             * Background
+             * @default gradient
+             * @enum {string}
+             */
+            background: "solid" | "gradient" | "radial" | "pattern" | "covers" | "artist";
+            /**
+             * Pattern
+             * @default stripes
+             * @enum {string}
+             */
+            pattern: "stripes" | "dots" | "grid" | "rings";
+            /** Colors */
+            colors?: string[];
+            /**
+             * Font
+             * @default Anton
+             */
+            font: string;
+            /**
+             * Text Color
+             * @default #ffffff
+             */
+            text_color: string;
+            /**
+             * Text Size
+             * @default normal
+             * @enum {string}
+             */
+            text_size: "smaller" | "normal" | "larger";
+            /**
+             * Text Case
+             * @default upper
+             * @enum {string}
+             */
+            text_case: "none" | "upper" | "lower";
+            /**
+             * Position
+             * @default bottomleft
+             * @enum {string}
+             */
+            position: "center" | "bottomleft" | "topleft";
+            /**
+             * Shadow
+             * @default true
+             */
+            shadow: boolean;
+            /**
+             * Panel
+             * @default false
+             */
+            panel: boolean;
+            /**
+             * Tag
+             * @description A small line above the name.
+             * @default
+             */
+            tag: string;
+        };
+        /** ArtUploadOut */
+        ArtUploadOut: {
+            /** Upload Id */
+            upload_id: string;
         };
         /** ArtistCountriesOut */
         ArtistCountriesOut: {
@@ -5681,6 +6450,19 @@ export interface components {
             offset: number;
             /** Limit */
             limit: number;
+        };
+        /** ArtistPhotoOut */
+        ArtistPhotoOut: {
+            /**
+             * Url
+             * @description The photo on fanart.tv (to choose it).
+             */
+            url: string;
+            /**
+             * Thumb
+             * @description A small version, through Plekstender: an API path.
+             */
+            thumb: string;
         };
         /** ArtistSuggestionOut */
         ArtistSuggestionOut: {
@@ -5951,6 +6733,71 @@ export interface components {
              * @default 0
              */
             blur: number;
+        };
+        /** BandMemberOut */
+        BandMemberOut: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /**
+             * Instruments
+             * @description What they play, as MusicBrainz says.
+             */
+            instruments: string[];
+            /**
+             * Begin
+             * @description When they joined: a year, or a date.
+             */
+            begin: string | null;
+            /**
+             * End
+             * @description When they left; None while they're in the band.
+             */
+            end: string | null;
+            /** Current */
+            current: boolean;
+            /** Founder */
+            founder: boolean;
+            /**
+             * Rating Key
+             * @description Their own artist page in the library, if any.
+             */
+            rating_key: number | null;
+            /**
+             * Bio
+             * @description The start of their English Wikipedia article.
+             */
+            bio: string | null;
+            /**
+             * Page Url
+             * @description That article.
+             */
+            page_url: string | null;
+            /**
+             * Photo
+             * @description Their photo (from Wikimedia Commons): an API path.
+             */
+            photo: string | null;
+            /**
+             * Photo Page
+             * @description The photo's page on Wikimedia Commons (credit).
+             */
+            photo_page: string | null;
+        };
+        /** BandMembersOut */
+        BandMembersOut: {
+            /**
+             * Status
+             * @description none: not a band, or not on MusicBrainz; looking: the worker is on it.
+             * @enum {string}
+             */
+            status: "none" | "looking" | "done";
+            /**
+             * Members
+             * @description Current members first.
+             */
+            members: components["schemas"]["BandMemberOut"][];
         };
         /** BestCoversJobIn */
         BestCoversJobIn: {
@@ -6519,6 +7366,11 @@ export interface components {
             /** Albums */
             albums: number;
         };
+        /** DeclineIn */
+        DeclineIn: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** Definition */
         Definition: {
             /** Artists */
@@ -6547,6 +7399,14 @@ export interface components {
              * @default false
              */
             all_covers: boolean;
+            /**
+             * Whole Library
+             * @description Every song in the library, like Plex's Library Radio (best with the dials and a size; the rules still apply).
+             * @default false
+             */
+            whole_library: boolean;
+            /** @description How a shuffled pick leans (not the other orders). */
+            dials?: components["schemas"]["Dials"];
             rules?: components["schemas"]["Rules"];
             /**
              * Limit
@@ -6564,6 +7424,32 @@ export interface components {
         DeletedOut: {
             /** Deleted */
             deleted: number;
+        };
+        /**
+         * Dials
+         * @description How a shuffled pick leans, like a DJ: each from -2 to 2 (0 = no lean). They change how
+         *     likely each song is to be picked, so the far ends still mix in a few others, except the
+         *     far ends of energy, which leave out songs clearly the other way.
+         */
+        Dials: {
+            /**
+             * Popularity
+             * @description -2 deep cuts ... 2 the hits.
+             * @default 0
+             */
+            popularity: number;
+            /**
+             * Rating
+             * @description -2 your lower-rated ... 2 your favourites.
+             * @default 0
+             */
+            rating: number;
+            /**
+             * Energy
+             * @description -2 very calm ... 2 fast and loud (from the moods, styles and genres of the song, its album and its artist).
+             * @default 0
+             */
+            energy: number;
         };
         /** DupeFileOut */
         DupeFileOut: {
@@ -8165,6 +9051,26 @@ export interface components {
              */
             available: boolean;
         };
+        /**
+         * Limits
+         * @description How much someone may add themselves; None: no limit.
+         */
+        Limits: {
+            /**
+             * Period
+             * @default month
+             * @enum {string}
+             */
+            period: "week" | "month";
+            /** Albums */
+            albums?: number | null;
+            /** Tracks */
+            tracks?: number | null;
+            /** Gigabytes */
+            gigabytes?: number | null;
+            /** Kinds */
+            kinds?: ("album" | "ep" | "single" | "live" | "compilation" | "soundtrack" | "other")[];
+        };
         /** ListenBrainzImportIn */
         ListenBrainzImportIn: {
             /** Username */
@@ -9001,6 +9907,36 @@ export interface components {
             /** Source */
             source: ("settings" | "environment") | null;
         };
+        /** MusicPermission */
+        MusicPermission: {
+            /**
+             * Permission
+             * @default request
+             * @enum {string}
+             */
+            permission: "none" | "request" | "add";
+            limits?: components["schemas"]["Limits"];
+        };
+        /** MusicPermissionsOut */
+        MusicPermissionsOut: {
+            default: components["schemas"]["MusicPermission"];
+            /** People */
+            people: components["schemas"]["PersonPermissionOut"][];
+        };
+        /** MyRequestsOut */
+        MyRequestsOut: {
+            permission: components["schemas"]["MusicPermission"];
+            usage: components["schemas"]["UsageOut"];
+            /**
+             * Lidarr
+             * @description Lidarr is connected (else requests are done by hand).
+             */
+            lidarr: boolean;
+            /** Admin */
+            admin: boolean;
+            /** Requests */
+            requests: components["schemas"]["RequestOut"][];
+        };
         /**
          * NewAlbums
          * @description The best songs of albums added to the library lately ("Fresh picks").
@@ -9263,6 +10199,23 @@ export interface components {
              */
             years: components["schemas"]["DayYearOut"][];
         };
+        /** OwnPermissionIn */
+        OwnPermissionIn: {
+            own: components["schemas"]["MusicPermission"] | null;
+        };
+        /** PersonPermissionOut */
+        PersonPermissionOut: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Is Admin */
+            is_admin: boolean;
+            /** @description Their own; None: the default. */
+            own: components["schemas"]["MusicPermission"] | null;
+        };
         /** PinCheckOut */
         PinCheckOut: {
             /**
@@ -9331,6 +10284,94 @@ export interface components {
             /** Attribution */
             attribution: string;
         };
+        /**
+         * PlaylistArt
+         * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
+         *     chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
+         *     new image), or none (Plex's own mosaic of album covers).
+         */
+        PlaylistArt: {
+            /**
+             * Kind
+             * @default none
+             * @enum {string}
+             */
+            kind: "preset" | "upload" | "photo" | "none";
+            /**
+             * Preset Id
+             * @description None: the server's default.
+             */
+            preset_id?: number | null;
+            /**
+             * Gigs
+             * @description Without a preset: the gig playlists' one.
+             * @default false
+             */
+            gigs: boolean;
+            /**
+             * Seed
+             * @description Another take on the same preset.
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Colors
+             * @description This playlist's own colours.
+             */
+            colors?: string[] | null;
+            /**
+             * Artist Key
+             * @description Whose photo (an artist photo); None: who's in it most.
+             */
+            artist_key?: number | null;
+            /**
+             * Photo
+             * @description A chosen fanart.tv photo; None: one at random (the seed).
+             */
+            photo?: string | null;
+            /**
+             * Upload
+             * @description An uploaded image's id.
+             */
+            upload?: string | null;
+            /**
+             * Name On Upload
+             * @description The name on the uploaded image.
+             * @default true
+             */
+            name_on_upload: boolean;
+            /** @description A photo from Unsplash. */
+            unsplash?: components["schemas"]["UnsplashChoice"] | null;
+            /**
+             * Applied
+             * @description What's in Plex (a digest).
+             */
+            applied?: string | null;
+        };
+        /** PlaylistArtPresetIn */
+        PlaylistArtPresetIn: {
+            /** Name */
+            name: string;
+            style: components["schemas"]["ArtStyle"];
+        };
+        /** PlaylistArtPresetOut */
+        PlaylistArtPresetOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            style: components["schemas"]["ArtStyle"];
+            /**
+             * Is Default
+             * @description Used for playlists made in one click.
+             */
+            is_default: boolean;
+            /**
+             * For Gigs
+             * @description Used for pre- and post-gig playlists.
+             */
+            for_gigs: boolean;
+        };
         /** PlaylistDetail */
         PlaylistDetail: {
             /** Id */
@@ -9379,6 +10420,7 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            art?: components["schemas"]["PlaylistArt"];
             /** Seed Artists */
             seed_artists: components["schemas"]["SeedArtist"][];
             /** Seed Tracks */
@@ -9459,6 +10501,8 @@ export interface components {
              * @enum {string}
              */
             schedule: "manual" | "daily" | "weekly" | "monthly";
+            /** @description Its image in Plex: the server's default preset unless said otherwise. */
+            art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistOut */
         PlaylistOut: {
@@ -9508,6 +10552,7 @@ export interface components {
              * @description Built at least once, so it can be exported as M3U.
              */
             exportable: boolean;
+            art?: components["schemas"]["PlaylistArt"];
         };
         /** PlaylistPreviewOut */
         PlaylistPreviewOut: {
@@ -9555,6 +10600,21 @@ export interface components {
             duration_ms: number | null;
             /** Rating */
             rating: number | null;
+            /** Album Key */
+            album_key?: number | null;
+        };
+        /**
+         * PlaylistSongsOut
+         * @description A saved playlist's songs, as last built into Plex, in its order.
+         */
+        PlaylistSongsOut: {
+            /** Songs */
+            songs: components["schemas"]["PlaylistSong"][];
+            /**
+             * Built
+             * @description False until it's been built once.
+             */
+            built: boolean;
         };
         /** PlaylistSuggestionsOut */
         PlaylistSuggestionsOut: {
@@ -9709,6 +10769,12 @@ export interface components {
              */
             lyrics_icons: boolean;
             /**
+             * Track Previews
+             * @description A play button on song rows (album and artist pages): a 40-second preview.
+             * @default false
+             */
+            track_previews: boolean;
+            /**
              * Instance Notifications
              * @description Admins: notifications about this Plekstender's services.
              * @default true
@@ -9737,6 +10803,14 @@ export interface components {
              * @default false
              */
             square_covers: boolean;
+        };
+        /** PresetRoleIn */
+        PresetRoleIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "default" | "gigs";
         };
         /** PreviewOut */
         PreviewOut: {
@@ -10219,6 +11293,74 @@ export interface components {
              */
             transform: components["schemas"]["Transform"];
         };
+        /** RequestIn */
+        RequestIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist?: string | null;
+            /** Release Kind */
+            release_kind?: ("album" | "ep" | "single" | "live" | "compilation" | "soundtrack" | "other") | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Release Kind */
+            release_kind: string | null;
+            /** Tracks */
+            tracks: number | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "approved" | "downloaded" | "declined" | "failed" | "done";
+            /** Reply */
+            reply: string | null;
+            /**
+             * Direct
+             * @description Added by them, within their limits (not asked for).
+             */
+            direct: boolean;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * User
+             * @description Who asked (admins' lists).
+             */
+            user?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+        };
         /** RewindGame */
         RewindGame: {
             /** Rounds */
@@ -10531,6 +11673,29 @@ export interface components {
              * @description Songs: their album.
              */
             album_rating_key?: number | null;
+        };
+        /** SearchResultOut */
+        SearchResultOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Mbid */
+            mbid: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Year */
+            year: number | null;
+            /** Release Kind */
+            release_kind: string | null;
+            /**
+             * Detail
+             * @description An artist's disambiguation, or type.
+             */
+            detail: string | null;
         };
         /** SectionOut */
         SectionOut: {
@@ -11322,6 +12487,67 @@ export interface components {
              */
             set_id?: number | null;
         };
+        /** TailscaleIn */
+        TailscaleIn: {
+            /** Serve */
+            serve: boolean;
+            /**
+             * Funnel
+             * @default false
+             */
+            funnel: boolean;
+        };
+        /** TailscaleOut */
+        TailscaleOut: {
+            /**
+             * Available
+             * @description Tailscale's container is there (the compose profile).
+             */
+            available: boolean;
+            /**
+             * State
+             * @description NeedsLogin, Running, Stopped...
+             */
+            state: string | null;
+            /**
+             * Url
+             * @description Plekstender's address on the tailnet.
+             */
+            url: string | null;
+            /**
+             * Login Url
+             * @description Where to sign the container in to Tailscale.
+             */
+            login_url: string | null;
+            /**
+             * Https
+             * @description The tailnet gives it HTTPS certificates.
+             */
+            https: boolean;
+            /**
+             * Funnel Allowed
+             * @description The tailnet's policy lets it use Funnel.
+             */
+            funnel_allowed: boolean;
+            /**
+             * Serve
+             * @description Plekstender is served on the tailnet (HTTPS).
+             */
+            serve: boolean;
+            /**
+             * Funnel
+             * @description ...and on the internet (Funnel).
+             */
+            funnel: boolean;
+            /**
+             * Disconnected
+             * @description An admin disconnected it (still signed in; kept so).
+             * @default false
+             */
+            disconnected: boolean;
+            /** Error */
+            error?: string | null;
+        };
         /** TasteOut */
         TasteOut: {
             /** Years */
@@ -11570,6 +12796,25 @@ export interface components {
              */
             lyrics?: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
         };
+        /** TracklistTrack */
+        TracklistTrack: {
+            /** Title */
+            title: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Disc */
+            disc: number | null;
+            /** Number */
+            number: number | null;
+        };
+        /**
+         * TracklistsOut
+         * @description Albums' track lists, for the backs of the sleeves in the crate.
+         */
+        TracklistsOut: {
+            /** Albums */
+            albums: components["schemas"]["AlbumTracklist"][];
+        };
         /**
          * Transform
          * @description How a source image becomes an artist poster.
@@ -11670,10 +12915,93 @@ export interface components {
             /** Files */
             files: number;
         };
+        /**
+         * UnsplashChoice
+         * @description A photo chosen on Unsplash, with its credit (shown in Plekstender, as Unsplash asks).
+         */
+        UnsplashChoice: {
+            /** Id */
+            id: string;
+            /**
+             * Url
+             * @description The photo (images.unsplash.com).
+             */
+            url: string;
+            /** Photographer */
+            photographer: string;
+            /** Photographer Url */
+            photographer_url: string;
+            /** Page Url */
+            page_url: string;
+        };
+        /** UnsplashChosenIn */
+        UnsplashChosenIn: {
+            /** Download Location */
+            download_location: string;
+        };
+        /** UnsplashKeyIn */
+        UnsplashKeyIn: {
+            /** Api Key */
+            api_key?: string | null;
+        };
+        /** UnsplashPhotoOut */
+        UnsplashPhotoOut: {
+            /** Id */
+            id: string;
+            /**
+             * Thumb
+             * @description A small version, on Unsplash (shown from there).
+             */
+            thumb: string;
+            /**
+             * Url
+             * @description The photo, to make the playlist's image from.
+             */
+            url: string;
+            /** Description */
+            description: string;
+            /** Photographer */
+            photographer: string;
+            /** Photographer Url */
+            photographer_url: string;
+            /** Page Url */
+            page_url: string;
+            /**
+             * Download Location
+             * @description To tell Unsplash when it's chosen.
+             */
+            download_location: string;
+        };
+        /** UnsplashSearchOut */
+        UnsplashSearchOut: {
+            /**
+             * Configured
+             * @description False: no Unsplash key (Settings → Services).
+             */
+            configured: boolean;
+            /** Results */
+            results: components["schemas"]["UnsplashPhotoOut"][];
+            /** Pages */
+            pages: number;
+        };
         /** UploadOut */
         UploadOut: {
             /** Upload Id */
             upload_id: string;
+        };
+        /** UsageOut */
+        UsageOut: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "week" | "month";
+            /** Albums */
+            albums: number;
+            /** Tracks */
+            tracks: number;
+            /** Gigabytes */
+            gigabytes: number;
         };
         /** UserOut */
         UserOut: {
@@ -12812,6 +14140,38 @@ export interface operations {
             };
         };
     };
+    get_artist_appears_on_api_servers__server_id__library_artists__rating_key__appears_on_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppearsOnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_artist_covers_api_servers__server_id__library_artists__rating_key__covers_get: {
         parameters: {
             query?: never;
@@ -12831,6 +14191,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistCoversOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_artist_members_api_servers__server_id__library_artists__rating_key__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandMembersOut"];
                 };
             };
             /** @description Validation Error */
@@ -12866,6 +14258,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tracklists_api_servers__server_id__library_tracklists_get: {
+        parameters: {
+            query: {
+                albums: number[];
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracklistsOut"];
                 };
             };
             /** @description Validation Error */
@@ -14463,6 +15888,77 @@ export interface operations {
             };
         };
     };
+    playlist_image_api_servers__server_id__playlists__playlist_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                playlist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                playlist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSongsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_playlist_api_servers__server_id__playlists__playlist_id__get: {
         parameters: {
             query?: never;
@@ -14760,6 +16256,377 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlaylistImportOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_presets_api_servers__server_id__playlist_art_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistArtPresetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_preset_api_servers__server_id__playlist_art_presets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistArtPresetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistArtPresetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_preset_api_servers__server_id__playlist_art_presets__preset_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                preset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistArtPresetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistArtPresetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_preset_api_servers__server_id__playlist_art_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                preset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_role_api_servers__server_id__playlist_art_presets__preset_id__role_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                preset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetRoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistArtPresetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_servers__server_id__playlist_art_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_servers__server_id__playlist_art_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtUploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_photos_api_servers__server_id__playlist_art_artist_photos_get: {
+        parameters: {
+            query: {
+                artist_key: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistPhotoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_photo_api_servers__server_id__playlist_art_artist_photo_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_unsplash_api_servers__server_id__playlist_art_unsplash_get: {
+        parameters: {
+            query: {
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsplashSearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsplash_chosen_api_servers__server_id__playlist_art_unsplash_chosen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsplashChosenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -15248,7 +17115,9 @@ export interface operations {
     };
     suggestions_api_gigs_suggestions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                tz?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -15264,11 +17133,22 @@ export interface operations {
                     "application/json": components["schemas"]["LiveShowOut"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     from_live_api_gigs_from_live_post: {
         parameters: {
-            query?: never;
+            query?: {
+                tz?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -19736,6 +21616,59 @@ export interface operations {
             };
         };
     };
+    get_unsplash_api_admin_unsplash_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+        };
+    };
+    put_unsplash_api_admin_unsplash_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsplashKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcoustIdKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_jambase_api_admin_jambase_get: {
         parameters: {
             query?: {
@@ -20203,6 +22136,90 @@ export interface operations {
             };
         };
     };
+    get_tailscale_api_admin_tailscale_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
+                };
+            };
+        };
+    };
+    put_tailscale_api_admin_tailscale_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailscaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tailscale_action_api_admin_tailscale__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: "disconnect" | "connect" | "sign-out";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     discover_artwork_api_discover_art__mbid___kind__get: {
         parameters: {
             query?: never;
@@ -20210,6 +22227,347 @@ export interface operations {
             path: {
                 mbid: string;
                 kind: "background" | "banner" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_requests_api_requests_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRequestsOut"];
+                };
+            };
+        };
+    };
+    all_requests_api_requests_get: {
+        parameters: {
+            query?: {
+                which?: "waiting" | "decided";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_requests_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_api_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permissions_api_admin_music_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
+            };
+        };
+    };
+    set_default_api_admin_music_permissions_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicPermission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_own_api_admin_music_permissions_people__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPermissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicPermissionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    band_member_photo_api_band_member_photos__mbid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mbid: string;
             };
             cookie?: never;
         };

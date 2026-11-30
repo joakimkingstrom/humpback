@@ -15,15 +15,18 @@ import { UsersPage } from './pages/AdminPage'
 import { ExportPage } from './pages/ExportPage'
 import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
-import { AlbumPage, ArtistPage, LibraryPage } from './pages/LibraryPage'
+import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
+import { RequestsPage } from './pages/RequestsPage'
+import { TailscalePage } from './pages/TailscalePage'
 import { LyricsPage } from './pages/LyricsPage'
 import { ListeningSettingsPage } from './pages/ListeningSettingsPage'
 import { LivePage } from './pages/LivePage'
 import { GameSettingsPage } from './pages/GameSettingsPage'
 import { GigsPage } from './pages/GigsPage'
 import { MapPage } from './pages/MapPage'
-import { PlaylistEditorPage, PlaylistsPage } from './pages/PlaylistsPage'
+import { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } from './pages/PlaylistsPage'
+import { PlaylistImagesPage } from './pages/PlaylistImagesPage'
 import { RatePage } from './pages/RatePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RatingsPage } from './pages/RatingsPage'
@@ -65,18 +68,32 @@ const router = createBrowserRouter([
         path: 'library',
         element: <LibraryLayout />,
         children: [
+          // Library
           { index: true, element: <LibraryPage /> },
-          { path: 'stats', element: <LibraryStatsPage /> },
+          { path: 'artists', element: <LibraryArtistsPage /> },
+          { path: 'albums', element: <LibraryAlbumsPage /> },
           { path: 'playlists', element: <PlaylistsPage /> },
           { path: 'playlists/new', element: <PlaylistEditorPage /> },
           { path: 'playlists/:id', element: <PlaylistEditorPage /> },
+          { path: 'playlists/:id/songs', element: <PlaylistSongsPage /> },
+          { path: 'stats', element: <LibraryStatsPage /> },
           { path: 'rate', element: <RatePage /> },
-          { path: 'releases', element: <ReleasesPage /> },
+          // Edit
+          { path: 'edit/artist-pics', element: <ArtworkPage /> },
+          { path: 'edit/album-covers', element: <ArtworkPage /> },
+          { path: 'edit/tags', element: <TagEditingPage /> },
+          { path: 'edit/lyrics', element: <LyricsPage /> },
+          // Explore
+          { path: 'releases', element: <ReleasesPage part="new" /> },
+          { path: 'releases/upcoming', element: <ReleasesPage part="upcoming" /> },
+          { path: 'releases/missing', element: <ReleasesPage part="missing" /> },
           { path: 'discover', element: <DiscoverPage /> },
-          { path: 'artwork', element: <ArtworkPage /> },
-          { path: 'artwork/albums', element: <ArtworkPage /> },
-          { path: 'tag-editing', element: <TagEditingPage /> },
-          { path: 'lyrics', element: <LyricsPage /> },
+          { path: 'requests', element: <RequestsPage /> },
+          // Old addresses (bookmarks).
+          { path: 'artwork', element: <Navigate to="/library/edit/artist-pics" replace /> },
+          { path: 'artwork/albums', element: <Navigate to="/library/edit/album-covers" replace /> },
+          { path: 'tag-editing', element: <Navigate to="/library/edit/tags" replace /> },
+          { path: 'lyrics', element: <Navigate to="/library/edit/lyrics" replace /> },
         ],
       },
       { path: 'library/artists/:key', element: <ArtistPage /> },
@@ -108,7 +125,7 @@ const router = createBrowserRouter([
       },
       // Old addresses (bookmarks, an installed app's start page).
       { path: 'rate', element: <Navigate to="/library/rate" replace /> },
-      { path: 'artwork', element: <Navigate to="/library/artwork" replace /> },
+      { path: 'artwork', element: <Navigate to="/library/edit/artist-pics" replace /> },
       { path: 'playlists', element: <PlaylistRedirect /> },
       { path: 'playlists/new', element: <Navigate to="/library/playlists/new" replace /> },
       { path: 'playlists/:id', element: <PlaylistRedirect /> },
@@ -133,9 +150,11 @@ const router = createBrowserRouter([
           { path: 'files', element: <FilesSettingsPage /> },
           { path: 'files/:part', element: <FilesSettingsPage /> },
           { path: 'new-music', element: <NewMusicSettingsPage /> },
+          { path: 'playlist-images', element: <PlaylistImagesPage /> },
           { path: 'game', element: <GameSettingsPage /> },
           { path: 'jobs', element: <JobsPage /> },
           { path: 'library', element: <LibrarySettingsPage /> },
+          { path: 'tailscale', element: <TailscalePage /> },
           { path: 'admin', element: <Navigate to="/settings" replace /> },
         ],
       },

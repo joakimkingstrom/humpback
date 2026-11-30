@@ -70,13 +70,13 @@ function Stats({ serverId }: { serverId: number }) {
           </div>
         ))}
       </div>
-      <SeenLive serverId={serverId} />
+      <Growth growth={s.growth} />
       <FileTypes serverId={serverId} />
       <Countries serverId={serverId} />
-      <Growth growth={s.growth} />
+      <SeenLive serverId={serverId} />
       <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
-      <Colours serverId={serverId} />
       <Words serverId={serverId} />
+      <Colours serverId={serverId} />
     </div>
   )
 }
@@ -537,7 +537,7 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
                   name,
                   description: `Every song with “${word}” in the title. Made by Plekstender.`,
                   schedule: 'weekly',
-                  definition: { title_words: [word], forgotten: false, all_covers: false, order: 'random', limit: null },
+                  definition: { title_words: [word], forgotten: false, all_covers: false, whole_library: false, order: 'random', limit: null },
                   display: {},
                 },
                 { onSuccess: () => navigate('/library/playlists') },

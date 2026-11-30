@@ -91,6 +91,9 @@ class FakeLidarr:
             return httpx.Response(
                 200, json=[a for a in self.albums.values() if a["foreignAlbumId"] == mbid]
             )
+        if path.startswith("/album/") and path.removeprefix("/album/").isdigit():
+            album = self.albums.get(int(path.removeprefix("/album/")))
+            return httpx.Response(200, json=album) if album else httpx.Response(404)
         if path == "/album/lookup":
             mbid = params["term"].removeprefix("lidarr:")
             return httpx.Response(200, json=[METADATA[mbid]] if mbid in METADATA else [])
@@ -199,12 +202,15 @@ async def test_connecting_lidarr(app: FastAPI, plex: FakePlex, fake_lidarr: Fake
     }  # fmt: skip
     assert API_KEY not in json.dumps(saved)
 
-    # Admins only, until everyone may use it (changed without giving the key again).
+    # Lidarr's own buttons are admins'; others request music (or add it themselves, as the
+    # old "everyone" said: plekstender.music_requests). Changed without giving the key again.
     assert (await owner.get("/api/lidarr")).json() == {"available": True}
     assert (await friend.get("/api/lidarr")).json() == {"available": False}
+    assert (await friend.get("/api/requests/me")).json()["permission"]["permission"] == "request"
     everyone = {k: v for k, v in SETUP.items() if k != "api_key"} | {"access": "everyone"}
     assert (await owner.put("/api/admin/lidarr", json=everyone, headers=CSRF)).status_code == 200
-    assert (await friend.get("/api/lidarr")).json() == {"available": True}
+    assert (await friend.get("/api/lidarr")).json() == {"available": False}
+    assert (await friend.get("/api/requests/me")).json()["permission"]["permission"] == "add"
 
     assert (await owner.delete("/api/admin/lidarr", headers=CSRF)).status_code == 204
     assert (await friend.get("/api/lidarr")).json() == {"available": False}
@@ -280,9 +286,9 @@ async def test_downloading_an_album(app: FastAPI, plex: FakePlex, fake_lidarr: F
 async def test_monitoring_an_album_coming_up(
     app: FastAPI, plex: FakePlex, fake_lidarr: FakeLidarr
 ) -> None:
-    owner, friend = await connected(app, plex, access="everyone")
-    # Anyone may (as set up): added monitored, not searched (it isn't out yet).
-    added = await friend.post("/api/lidarr/albums", json={"mbid": NEW_ALBUM}, headers=CSRF)
+    owner, _ = await connected(app, plex)
+    # Monitored, not searched (it isn't out yet).
+    added = await owner.post("/api/lidarr/albums", json={"mbid": NEW_ALBUM}, headers=CSRF)
     assert added.json() == {"id": 1, "title": "Coming Soon", "state": "monitored"}
     assert fake_lidarr.added[0]["addOptions"] == {"searchForNewAlbum": False}
     assert fake_lidarr.commands == []

@@ -9,10 +9,11 @@ import logging
 from typing import cast
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
+from plekstender import origins
 from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.schemas import (
@@ -178,13 +179,16 @@ def _back(**params: str) -> RedirectResponse:
 
 
 @router.get("/lastfm/connect", response_class=RedirectResponse, status_code=303)
-async def lastfm_connect(db: DbDep, settings: SettingsDep, user: UserDep) -> RedirectResponse:
+async def lastfm_connect(
+    request: Request, db: DbDep, settings: SettingsDep, user: UserDep
+) -> RedirectResponse:
     """Off to last.fm to approve Plekstender; it comes back to the callback below."""
     keys = await _lastfm_keys(db, settings)
     if keys is None:
         return _back(lastfm="unavailable")
     state = scrobblers.connect_state(settings, user.id)
-    callback = f"{settings.app_url}/api/scrobblers/lastfm/callback?{urlencode({'state': state})}"
+    back = origins.base_url(request, settings)  # the address they're on, if it's allowed
+    callback = f"{back}/api/scrobblers/lastfm/callback?{urlencode({'state': state})}"
     return RedirectResponse(
         scrobblers.lastfm_auth_url(keys[0], callback), status_code=status.HTTP_303_SEE_OTHER
     )

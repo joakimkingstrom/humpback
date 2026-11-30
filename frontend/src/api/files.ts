@@ -448,7 +448,7 @@ export function useShrinkCovers(serverId: number) {
   )
 }
 
-// --- Library → Tag editing: albums that need a look, fixed several at a time ---------------------
+// --- Library → Edit → Tags: albums that need a look, fixed several at a time ---------------------
 
 export type AlbumIssue = 'any' | 'differs' | 'no_mbid' | 'missing' | 'errors' | 'all'
 export type AlbumIssues = Schemas['AlbumIssues']

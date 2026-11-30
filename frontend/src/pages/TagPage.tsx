@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useTag, type TagSort } from '../api/library'
@@ -10,6 +9,7 @@ import { KIND_LABELS } from '../tagKinds'
 import { Card, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount } from '../format'
+import { useStoredChoice } from '../storedChoice'
 
 const SORTS: { value: TagSort; label: string }[] = [
   { value: 'plays', label: 'Your plays' },
@@ -17,6 +17,7 @@ const SORTS: { value: TagSort; label: string }[] = [
   { value: 'year', label: 'Year' },
   { value: 'name', label: 'Name' },
 ]
+const SORT_KEYS = SORTS.map((s) => s.value)
 
 function plural(n: number, one: string, many: string) {
   return `${formatCount(n)} ${n === 1 ? one : many}`
@@ -31,7 +32,7 @@ export function TagPage() {
 }
 
 function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
-  const [sort, setSort] = useState<TagSort>('plays')
+  const [sort, setSort] = useStoredChoice<TagSort>('tag-page-sort', SORT_KEYS, 'plays')
   const tag = useTag(serverId, tagId, sort)
   if (tag.isPending) return <Spinner />
   if (tag.isError) return <Notice tone="error">{errorMessage(tag.error)}</Notice>
@@ -40,7 +41,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
 
   return (
     <>
-      <Link to="/library" className="mb-4 inline-block text-sm text-muted hover:text-text">
+      <Link to="/library/artists" className="mb-4 inline-block text-sm text-muted hover:text-text">
         ← Library
       </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

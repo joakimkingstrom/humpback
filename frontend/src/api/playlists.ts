@@ -44,6 +44,19 @@ export function usePlaylist(serverId: number, id: number | null) {
   })
 }
 
+/** A playlist's songs as last built (asked again after each build). */
+export function usePlaylistSongs(serverId: number, id: number, builtAt: string | null | undefined) {
+  return useQuery({
+    queryKey: [...playlistKeys.one(serverId, id), 'songs', builtAt ?? null] as const,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
+          params: { path: { server_id: serverId, playlist_id: id } },
+        }),
+      ),
+  })
+}
+
 export function usePlaylistSearch(serverId: number, q: string) {
   return useQuery({
     queryKey: playlistKeys.search(serverId, q),

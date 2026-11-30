@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { Mark } from "./Mark";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -47,28 +47,99 @@ export function Button({
   );
 }
 
+/** Whether a card is open, remembered in this browser under `key` (closed at first). */
+function useCardOpen(key: string | undefined): [boolean, () => void] {
+  const storageKey = `card-open:${key}`;
+  const [open, setOpen] = useState(() => {
+    if (!key) return true;
+    try {
+      return localStorage.getItem(storageKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setOpen((was) => {
+      try {
+        localStorage.setItem(storageKey, was ? "0" : "1");
+      } catch {
+        // private browsing: just for now
+      }
+      return !was;
+    });
+  return [open, toggle];
+}
+
 export function Card({
   title,
   action,
   children,
   className = "",
+  collapsible,
+  summary,
 }: {
   title?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Closed until opened (its title becomes the button), each card remembered in this
+   * browser under this name. */
+  collapsible?: string;
+  /** Shown in the header instead of `action` while the card is closed. */
+  summary?: ReactNode;
 }) {
+  const [open, toggle] = useCardOpen(collapsible);
+  // A closed card opens on a click anywhere on it, and an open one closes on a click anywhere
+  // on its header (the title stays the button, for the keyboard). Links, buttons and fields
+  // in it keep their own clicks.
+  const clicked = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("a, button, input, select, textarea, label, summary, [role='button']")) return;
+    toggle();
+  };
+  const closedCard = Boolean(collapsible) && !open;
   return (
     <section
-      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${className}`}
+      onClick={closedCard ? clicked : undefined}
+      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? "group cursor-pointer" : ""} ${className}`}
     >
-      {(title || action) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
-          {action}
+      {(title || action || summary) && (
+        <header
+          onClick={collapsible && open ? clicked : undefined}
+          className={`flex items-center justify-between gap-3 ${open ? "mb-4" : ""} ${collapsible && open ? "group cursor-pointer" : ""}`}
+        >
+          {title && (
+            <h2 className="text-base font-semibold">
+              {collapsible ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={toggle}
+                  className="flex items-center gap-2 text-left group-hover:text-accent hover:text-accent"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    className={`size-3.5 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M6 4l4 4-4 4" />
+                  </svg>
+                  {title}
+                </button>
+              ) : (
+                title
+              )}
+            </h2>
+          )}
+          {open ? action : summary}
         </header>
       )}
-      {children}
+      {open && children}
     </section>
   );
 }

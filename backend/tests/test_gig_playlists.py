@@ -128,9 +128,9 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
 
     made = (await owner.get("/api/gigs/playlists")).json()["items"]
     assert [(p["kind"], p["name"], p["songs"]) for p in made] == [
-        ("before", f"Before the gig: Radiohead, {gig_playlists.nice_date(TODAY + dt.timedelta(days=10))}", 3),
-        ("after", f"Portishead live, Royal Albert Hall, {gig_playlists.nice_date(TODAY - dt.timedelta(days=2))}", 1),
-    ]  # fmt: skip
+        ("before", "Radiohead pre-gig playlist", 3),
+        ("after", "Portishead post-gig playlist", 1),
+    ]
     async with get_sessionmaker()() as db:
         before = await db.get(Playlist, made[0]["playlist_id"])
         after = await db.get(Playlist, made[1]["playlist_id"])
@@ -313,3 +313,9 @@ async def test_deleting_old_gig_playlists(
     await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
     await make_gig_playlists_now.func(user_id=user_id)
     assert len(asked) == 1  # Portishead, that day
+
+
+def test_bill_names() -> None:
+    assert gig_playlists.bill_names(["1000mods"]) == "1000mods"
+    assert gig_playlists.bill_names(["Radiohead", "Portishead"]) == "Radiohead and Portishead"
+    assert gig_playlists.bill_names(["A", "B", "C"]) == "A, B, and C"

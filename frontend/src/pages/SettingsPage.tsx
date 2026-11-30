@@ -21,15 +21,36 @@ import { useFilesSummary } from '../api/files'
 import { Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCompact } from '../format'
 
-type Section = { to: string; label: string; end?: boolean; children?: Section[] }
+/** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
+ * the words people would look for). */
+type Section = { to: string; label: string; end?: boolean; keywords?: string; children?: Section[] }
 
 /** Settings → Music files, a page each ('' is the main one). */
 const FILES_PARTS = [
-  { slug: '', title: 'Folder and tools' },
-  { slug: 'scan', title: 'Folder scan' },
-  { slug: 'unknown', title: 'Unknown files' },
-  { slug: 'history', title: 'Tag history' },
+  { slug: '', title: 'Folder and tools', keywords: "music folder path mount artist.jpg Plex's metadata into the files cover songs into the files artwork in the files embed covers shrink" },
+  { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
+  { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
+  { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
 ] as const
+
+/** Search words for Settings → Services, page by page. */
+const SERVICE_KEYWORDS: Record<string, string> = {
+  gigs: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
+  playlists: 'Spotify Tidal import app client Unsplash photos',
+  artwork: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG',
+  lidarr: 'Lidarr download monitor',
+  covers: 'SecondHandSongs originals versions requests',
+  files: 'AcoustID fingerprint Chromaprint fpcalc identify',
+  musicbrainz: 'contact email User-Agent',
+}
+
+/** Search words for Settings → Export & import, page by page. */
+const EXPORT_KEYWORDS: Record<string, string> = {
+  history: 'Last.fm ListenBrainz plays scrobbles JSONL download',
+  library: 'ratings plays CSV JSON download',
+  gigs: 'setlist.fm spreadsheet CSV calendar ICS',
+  logos: 'logo packs share',
+}
 type Group = { name: string; sections: Section[] }
 
 /** The Settings sections, in groups: yours, your server's library (owners), and the admin's. */
@@ -38,16 +59,21 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     {
       name: 'You',
       sections: [
-        { to: '/settings', label: 'Servers', end: true },
-        { to: '/settings/scrobbling', label: 'Scrobbling' },
-        { to: '/settings/listening', label: 'Listening history' },
-        { to: '/settings/game', label: 'Guess the intro' },
+        { to: '/settings', label: 'Servers', end: true, keywords: 'Plex server connect reconnect disconnect music library' },
+        { to: '/settings/scrobbling', label: 'Scrobbling', keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays' },
+        { to: '/settings/listening', label: 'Listening history', keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete' },
+        { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
         {
           to: '/settings/export',
           label: 'Export & import',
-          children: EXPORT_PARTS.filter((p) => !p.owners || owner).map((p) => ({ to: `/settings/export/${p.slug}`, label: p.title })),
+          keywords: 'download backup',
+          children: EXPORT_PARTS.filter((p) => !p.owners || owner).map((p) => ({
+            to: `/settings/export/${p.slug}`,
+            label: p.title,
+            keywords: `${p.about} ${EXPORT_KEYWORDS[p.slug] ?? ''}`,
+          })),
         },
-        { to: '/settings/jobs', label: 'Jobs' },
+        { to: '/settings/jobs', label: 'Jobs', keywords: 'running waiting finished queue stop worker' },
       ],
     },
   ]
@@ -58,33 +84,90 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
         {
           to: '/settings/files',
           label: 'Music files',
-          children: FILES_PARTS.map((p) => ({ to: p.slug ? `/settings/files/${p.slug}` : '/settings/files', label: p.title, end: !p.slug })),
+          children: FILES_PARTS.map((p) => ({
+            to: p.slug ? `/settings/files/${p.slug}` : '/settings/files',
+            label: p.title,
+            end: !p.slug,
+            keywords: p.keywords,
+          })),
         },
-        { to: '/settings/new-music', label: 'New music' },
+        { to: '/settings/new-music', label: 'New music', keywords: 'new releases albums added automatic actions playlist' },
+        {
+          to: '/settings/playlist-images',
+          label: 'Playlist images',
+          keywords: 'playlist cover image artwork preset font colours gradient pattern artist photo fanart.tv gigs',
+        },
       ],
     })
   if (admin)
     groups.push({
       name: 'Admin',
       sections: [
-        { to: '/settings/users', label: 'Users & access' },
-        { to: '/settings/library', label: 'Library tuning' },
+        { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr' },
+        { to: '/settings/library', label: 'Library tuning', keywords: 'popularity Last.fm listeners top songs sync schedule' },
+        { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
         {
           to: '/settings/fonts',
           label: 'Text logo fonts',
+          keywords: 'fonts artist logos',
           children: [
-            { to: '/settings/fonts/offered', label: 'Offered' },
-            { to: '/settings/fonts/add', label: 'Add from Google Fonts' },
+            { to: '/settings/fonts/offered', label: 'Offered', keywords: 'fonts list remove' },
+            { to: '/settings/fonts/add', label: 'Add from Google Fonts', keywords: 'fonts Google' },
           ],
         },
         {
           to: '/settings/services',
           label: 'Services',
-          children: SERVICE_KINDS.map((k) => ({ to: `/settings/services/${k.slug}`, label: k.title })),
+          keywords: 'API keys status',
+          children: SERVICE_KINDS.map((k) => ({
+            to: `/settings/services/${k.slug}`,
+            label: k.title,
+            keywords: `${k.about} ${SERVICE_KEYWORDS[k.slug] ?? ''}`,
+          })),
         },
       ],
     })
   return groups
+}
+
+/** Only in search results: what's on the profile page, so "theme" finds it from here. */
+const ELSEWHERE: Group = {
+  name: 'Elsewhere',
+  sections: [
+    {
+      to: '/profile',
+      label: 'Your profile',
+      keywords: 'theme light dark appearance background album covers blur accent colour lyrics icons song previews play button achievements phone start page',
+    },
+  ],
+}
+
+/** Lower case, without accents ("Sigur Rós" finds "ros"). */
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}
+
+/** The groups narrowed to what matches every word of `query`, like the macOS settings: a page
+ * matches by its name or its keywords; a page with parts keeps the parts that match (all of
+ * them when the page's own name matches). */
+function searchGroups(groups: Group[], query: string): Group[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return groups
+  const hit = (...texts: (string | undefined)[]) => {
+    const haystack = fold(texts.filter(Boolean).join(' '))
+    return words.every((w) => haystack.includes(w))
+  }
+  return groups
+    .map((g) => ({
+      ...g,
+      sections: g.sections.flatMap((s): Section[] => {
+        if (!s.children) return hit(s.label, s.keywords) ? [s] : []
+        if (hit(s.label, s.keywords)) return [s]
+        const children = s.children.filter((c) => hit(s.label, c.label, c.keywords))
+        return children.length ? [{ ...s, children }] : []
+      }),
+    }))
+    .filter((g) => g.sections.length > 0)
 }
 
 /** Settings shell: a grouped sidebar (a section picker on phones) beside the section. */
@@ -95,6 +178,11 @@ export function SettingsLayout() {
   const navigate = useNavigate()
   const groups = settingsGroups(Boolean(active?.is_owner), Boolean(me?.is_admin))
   const sections = groups.flatMap((g) => g.sections.flatMap((s) => [s, ...(s.children ?? [])]))
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const found = searching ? searchGroups([...groups, ELSEWHERE], query) : groups
+  // The pages the search leaves, in order: Enter opens the first.
+  const foundPages = found.flatMap((g) => g.sections.flatMap((s) => s.children ?? [s]))
   const matches = (s: Section) => (s.end ? pathname === s.to || pathname === `${s.to}/` : pathname.startsWith(s.to))
   // The most specific section the address is in (Services → Gigs rather than Services).
   const current = sections.filter(matches).sort((a, b) => b.to.length - a.to.length)[0] ?? sections[0]
@@ -108,7 +196,14 @@ export function SettingsLayout() {
       <PageTitle>Settings</PageTitle>
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label="Settings" className="hidden lg:block">
-          {groups.map((g) => (
+          <SettingsSearch
+            query={query}
+            onChange={setQuery}
+            onOpen={() => foundPages[0] && navigate(foundPages[0].to)}
+            className="mb-4"
+          />
+          {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
+          {found.map((g) => (
             <div key={g.name} className="mb-5">
               <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>
               {g.sections.map((s) => (
@@ -116,7 +211,7 @@ export function SettingsLayout() {
                   <NavLink to={s.children ? s.children[0].to : s.to} end={s.end} className={link}>
                     {s.label}
                   </NavLink>
-                  {s.children && matches(s) && (
+                  {s.children && (matches(s) || searching) && (
                     <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
                       {s.children.map((c) => (
                         <NavLink key={c.to} to={c.to} end={c.end} className={subLink}>
@@ -131,11 +226,13 @@ export function SettingsLayout() {
           ))}
         </nav>
         <div className="min-w-0">
-          <div className="mb-4 lg:hidden">
+          <div className="mb-4 space-y-2 lg:hidden">
+            <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} />
+            {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
             <Select
               label="Settings section"
               value={current.to}
-              options={groups.flatMap((g) =>
+              options={(searching && found.length ? found : groups).flatMap((g) =>
                 g.sections.flatMap((s) =>
                   s.children
                     ? s.children.map((c) => ({ value: c.to, label: `${s.label}: ${c.label}`, group: g.name }))
@@ -153,6 +250,41 @@ export function SettingsLayout() {
         </div>
       </div>
     </>
+  )
+}
+
+/** The search field above the settings' list: it narrows the list as you type; Enter opens
+ * the first page left, Esc clears it. */
+function SettingsSearch({
+  query,
+  onChange,
+  onOpen,
+  className = '',
+}: {
+  query: string
+  onChange: (query: string) => void
+  onOpen: () => void
+  className?: string
+}) {
+  return (
+    <label className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}>
+      <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M16 16l4.5 4.5" />
+      </svg>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onOpen()
+          if (e.key === 'Escape') onChange('')
+        }}
+        placeholder="Search settings"
+        aria-label="Search settings"
+        className="focus-in-box w-full bg-transparent py-1.5 text-sm text-text placeholder:text-muted"
+      />
+    </label>
   )
 }
 

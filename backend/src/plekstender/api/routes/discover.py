@@ -1,4 +1,4 @@
-"""Library → Discover: artists to add (see plekstender.artist_suggestions)."""
+"""Library → Explore → Discover: artists to add (see plekstender.artist_suggestions)."""
 
 from __future__ import annotations
 

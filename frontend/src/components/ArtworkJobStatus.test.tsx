@@ -66,7 +66,7 @@ describe('An artwork job in the bell', () => {
     expect(screen.getByText('Applying best album covers…')).toBeInTheDocument()
     expect(screen.getByText('3 / 10')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Applying best album covers' })).toHaveAttribute('aria-valuenow', '3')
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/library/artwork/albums')
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/library/edit/album-covers')
     fireEvent.click(bell) // closed
 
     // Done: one new in the bell until it's opened.
@@ -124,7 +124,7 @@ describe('A lyrics lookup in the bell', () => {
     expect(screen.getByText('Looking up lyrics…')).toBeInTheDocument()
     expect(screen.getByText('400 / 98,840')).toBeInTheDocument()
     expect(screen.getByText('250 files written so far')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/library/lyrics')
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/library/edit/lyrics')
     fireEvent.click(bell)
 
     lyrics = lookup('failed', { done: 500, total: 98840 }, 'Stopped. What it found is kept, and what it wrote stays written.')

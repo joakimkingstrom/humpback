@@ -9,6 +9,9 @@ A self-hosted helper app for Plex & Plexamp music libraries: rate songs, albums 
 
 Plekstender isn't affiliated with or endorsed by Plex.
 
+> [!WARNING]
+> Plekstender is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/plekstender/releases), and take regular [backups](#backups).
+
 ![artist page](screenshots/SCR-20261122-bucl.png)
 
 ## What it does
@@ -56,6 +59,7 @@ Services:
 | `worker` | Background jobs |
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
+| `tailscale` | Optional (`--profile tailscale`): Plekstender on your tailnet over HTTPS, and on the internet with Funnel |
 
 Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
 
@@ -77,15 +81,36 @@ Open your Plekstender address in Safari and choose **Share → Add to Home Scree
 - **fanart.tv:** artist logos need a free API key (Settings → Services, or `FANART_API_KEY`).
 - **Album covers:** Deezer, iTunes and the Cover Art Archive need nothing; Tidal needs a free app's client ID and secret from [developer.tidal.com](https://developer.tidal.com) (Settings → Services → Artwork or Playlists). The same app reads public Tidal playlists for importing.
 - **Last.fm import and scrobbling:** import needs an API key, scrobbling to Last.fm needs its shared secret too (Settings → Scrobbling, or `LASTFM_API_KEY` and `LASTFM_SHARED_SECRET`). From 1 December 2026, importing only works with a key whose owner has Last.fm Pro; scrobbling works with any key.
-- **Lidarr:** connect it (Settings → Services → Lidarr: its address and API key) to download albums from Library → Releases, have it monitor ones coming up, and add artists from Discover. Admins choose whether everyone may use it or only admins.
+- **Lidarr:** connect it (Settings → Services → Lidarr: its address and API key) to download albums from Library → Explore → New releases, have it monitor ones on Upcoming releases, and add artists from Discover. Others **request music** (Library → Explore → Requests), which admins approve or decline, or add it themselves within limits an admin sets (albums, tracks, gigabytes and kinds of release, per week or month; Settings → Users & access). Requests work without Lidarr too: admins then add the music by hand.
 - **Identifying files by sound:** needs a free AcoustID application key (register one at [acoustid.org/new-application](https://acoustid.org/new-application); Settings → Services, or `ACOUSTID_API_KEY`). The Docker image includes Chromaprint's `fpcalc`; elsewhere, install it or set `FPCALC_PATH`.
+- **Tailscale:** `docker compose --profile tailscale up -d` puts Plekstender on your tailnet at `https://plekstender.<tailnet>.ts.net`, with a certificate Tailscale gets and renews (no reverse proxy needed; turn on MagicDNS and HTTPS certificates in the tailnet's admin console first). Sign it in, turn Serve and Funnel (the internet) on or off, disconnect it (and connect again without signing in), or remove it from your tailnet on Settings → Admin → Tailscale. Plekstender lets requests from that address through by itself; for other addresses it's opened at, set `EXTRA_ORIGINS`.
 - **Gigs (upcoming):** needs a JamBase Data API key (the free Developer plan at [data.jambase.com](https://data.jambase.com) is for non-commercial use; Settings → Services, or `JAMBASE_API_KEY`). It has 1,000 requests a month and bills requests past that, so Plekstender stops at `JAMBASE_MONTHLY_CAP` (default 900) and spreads each person's daily refresh over the month. Places are searched with Open-Meteo's free geocoding (only the typed text is sent).
 - **Gigs, UK listings:** Data Thistle (a free account at [api.datathistle.com](https://api.datathistle.com)): paste its access and refresh tokens in Settings → Services; Plekstender renews them itself. 1,000 requests a month (`DATATHISTLE_DAILY_CAP`, default 30 a day); listings are looked up when someone opens Live and kept a day at most, as its terms ask.
 - **More scrobble services:** besides ListenBrainz, each person can send their Plex plays to Last.fm, Maloja, Koito, Multi-Scrobbler (or any ListenBrainz-compatible server) and Libre.fm, under Settings → Scrobbling. Last.fm is connected by signing in on last.fm.
 - **Gigs from setlist.fm:** Gigs → Been to can import the concerts people marked as attended on setlist.fm with an admin's free, non-commercial API key (Settings → Services, or `SETLISTFM_API_KEY`). Venues are placed on the gig map with OpenStreetMap's Nominatim (one request a second, results shared).
 - **Gigs, second source:** a free Ticketmaster Discovery API key (an app at [developer.ticketmaster.com](https://developer.ticketmaster.com); Settings → Services, or `TICKETMASTER_API_KEY`) adds Ticketmaster's shows; shows both sources find are listed once. Starred shows are in a private calendar feed (Gigs → Upcoming → Your calendar) that calendar apps fetch without signing in, so `APP_URL` must be reachable from them.
+- **Playlist images:** each playlist gets an image with its name on it, in a look the server's owner sets up (Settings → Library → Playlist images). Artist photos come from fanart.tv (the same key as artist logos). Photos from Unsplash need an Unsplash app's access key (Settings → Services → Playlists, or `UNSPLASH_ACCESS_KEY`); its demo mode's 50 searches an hour are plenty.
 - **Image search:** start with `--profile search` to run SearXNG next to Plekstender, or point `SEARXNG_URL` at your own.
-- **Artist folders:** to save `artist.jpg` next to your music, mount the music folder read-write into the **worker** container only (see `compose.override.example.yaml`; the web app never touches music files) and set it up in Settings → Music files.
+- **Music files and artist folders:** to read and edit your files' tags, find lyrics, or save `artist.jpg` next to your music, set `MUSIC_MOUNT` in `.env` to your music folder. `compose.yaml` mounts it read-write at `/music` in the **worker** container only (the web app never touches music files). Then set it up in Settings → Music files.
+
+### Backups
+
+Back up regularly, and before every update:
+
+- **The database** (ratings, history, playlists, settings): with the stack running,
+
+  ```bash
+  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > plekstender.dump
+  ```
+
+  To restore it, stop the app (`docker compose stop frontend worker`), then run `docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < plekstender.dump` and start it again.
+- **The `data` volume** (fonts, uploads, logo packs, previews, video covers), for example:
+
+  ```bash
+  docker run --rm -v plekstender_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/plekstender-data.tgz -C /data .
+  ```
+
+- **Your music files**, if you've allowed Plekstender to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
 
 ### Who can sign in
 

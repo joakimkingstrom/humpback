@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlbumArtworkCard } from './FileArtwork'
 
 afterEach(() => {
@@ -32,6 +32,12 @@ function setup(folderImages: unknown[]) {
 }
 
 describe('Album artwork in the files', () => {
+  // The album page's file cards start closed; these tests are about what's inside them.
+  beforeEach(() => {
+    for (const card of ['album-tags', 'album-artwork', 'album-tag-history']) localStorage.setItem(`card-open:${card}`, '1')
+  })
+  afterEach(() => localStorage.clear())
+
   it('embeds the folder cover in every song, player-sized', async () => {
     const fetch = setup([{ path: 'Radiohead/OK Computer/cover.jpg', kind: 'cover', sha1: 'c'.repeat(40), width: 1200, height: 1200, size: 300_000, error: null }])
     expect(await screen.findByText('10 of 12 songs · 3000×3000 · 2.4 MB')).toBeInTheDocument()

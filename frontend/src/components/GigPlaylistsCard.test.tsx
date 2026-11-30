@@ -24,7 +24,7 @@ beforeEach(() => {
       return json({
         setlistfm: true,
         items: [
-          { kind: 'before', gig_date: '2026-12-05', songs: 14, playlist_id: 7, name: 'Before the gig: Radiohead, 5 Dec 2026', server_id: 1, status: 'ok' },
+          { kind: 'before', gig_date: '2026-12-05', songs: 14, playlist_id: 7, name: 'Radiohead pre-gig playlist', server_id: 1, status: 'ok' },
           { kind: 'after', gig_date: '2026-11-20', songs: 0, playlist_id: null, name: null, server_id: null, status: null },
         ],
       })
@@ -48,7 +48,7 @@ it('turns gig playlists on and off, and lists the ones made', async () => {
   const before = await screen.findByRole('checkbox', { name: /Before a gig/ })
   expect(await screen.findByRole('checkbox', { name: /After a gig/ })).toBeChecked()
   expect(before).not.toBeChecked()
-  expect(await screen.findByRole('link', { name: 'Before the gig: Radiohead, 5 Dec 2026' })).toHaveAttribute('href', '/library/playlists/7')
+  expect(await screen.findByRole('link', { name: 'Radiohead pre-gig playlist' })).toHaveAttribute('href', '/library/playlists/7')
   expect(screen.getByText(/none of its songs are in your library/)).toBeInTheDocument()
 
   // Turning one on saves it, and asks for the playlists now rather than within the hour.

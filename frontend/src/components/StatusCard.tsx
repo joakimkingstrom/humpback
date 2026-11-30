@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useConnections, useHealth, type ConnectionStatus } from '../api/hooks'
+import { useConnections, useHealth, useMe, type ConnectionStatus } from '../api/hooks'
 import { Card, Spinner } from './ui'
 import { SOURCE_URL } from '../version'
 
@@ -16,6 +16,7 @@ const WORD: Record<State, string> = { ok: 'working', warning: 'needs a look', er
 export function StatusCard() {
   const health = useHealth()
   const connections = useConnections()
+  const admin = Boolean(useMe().data?.is_admin)
   if (!health.data)
     return (
       <Card title="Status">
@@ -33,7 +34,7 @@ export function StatusCard() {
   const all = connections.data ?? []
   const yours = all.filter((c) => c.group === 'yours')
   const services = all.filter((c) => c.group === 'instance' && c.state !== 'off')
-  const off = all.filter((c) => c.group === 'instance' && c.state === 'off')
+  const anyOff = all.some((c) => c.group === 'instance' && c.state === 'off')
   const shown = [...system, ...yours, ...services]
   const errors = shown.filter((c) => c.state === 'error').length
   const warnings = shown.filter((c) => c.state === 'warning').length
@@ -59,7 +60,21 @@ export function StatusCard() {
         <Group title="Yours" items={yours} />
         <Group title="Services on this Plekstender" items={services} />
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted">
-          <span>{off.length > 0 && `Not set up: ${off.map((c) => c.name).join(', ')}`}</span>
+          {/* Not each service that isn't set up: just that there are more (while there are). */}
+          <span>
+            {anyOff &&
+              (admin ? (
+                <>
+                  More services can be set up in{' '}
+                  <Link to="/settings/services" className="text-accent hover:underline">
+                    Settings
+                  </Link>
+                  .
+                </>
+              ) : (
+                'An admin can set up more services in Settings.'
+              ))}
+          </span>
           <span className="tabular-nums">
             Plekstender {health.data.version}
             {health.data.commit && (

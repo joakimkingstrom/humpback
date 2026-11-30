@@ -32,7 +32,6 @@ import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { TabNav } from '../components/TabNav'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatRelative } from '../format'
@@ -70,20 +69,13 @@ const DEFAULT_TRANSFORM: Transform = {
   background: '#000000',
 }
 
-/** Library → Artwork: artist images and album covers, each its own sub-tab. */
+/** Library → Edit → Artist pics and Album covers, a page each. */
 export function ArtworkPage() {
   const { active, blocker } = useLibraryServer()
   const me = useMe()
-  const albums = useLocation().pathname.replace(/\/$/, '').endsWith('/artwork/albums')
+  const albums = useLocation().pathname.replace(/\/$/, '').endsWith('/album-covers')
   return (
     <>
-      <TabNav
-        label="Artwork"
-        tabs={[
-          { to: '/library/artwork', label: 'Artist images', end: true },
-          { to: '/library/artwork/albums', label: 'Album covers' },
-        ]}
-      />
       <p className="mb-4 text-sm text-muted">
         {albums
           ? 'Find albums without a cover or with a blurry one, and replace them from Deezer, iTunes, the Cover Art Archive, Tidal, fanart.tv or the web. '
@@ -93,7 +85,7 @@ export function ArtworkPage() {
       {blocker ??
         (!active!.is_owner ? (
           <Notice>
-            Only the owner of {active!.name} can change {albums ? 'album covers' : 'artist images'}.
+            Only the owner of {active!.name} can change {albums ? 'album covers' : 'artist pictures'}.
           </Notice>
         ) : albums ? (
           <AlbumCovers serverId={active!.id} />

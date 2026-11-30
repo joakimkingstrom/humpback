@@ -108,7 +108,10 @@ export function useStarShow() {
   return useMutation({
     mutationFn: ({ ids, starred }: { ids: number[]; starred: boolean }) =>
       unwrap(api.PUT('/api/live/stars', { body: { ids, starred } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] })
+      qc.invalidateQueries({ queryKey: ['notifications'] }) // unstarred: no "Did you go?"
+    },
   })
 }
 

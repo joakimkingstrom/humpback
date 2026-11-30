@@ -62,3 +62,23 @@ async def test_library_albums(app: FastAPI, plex: FakePlex) -> None:
     # Paged.
     page = await albums(offset=2, limit=1)
     assert ([a["title"] for a in page["items"]], page["total"]) == (["OK Computer OKNOTOK"], 4)
+
+
+async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
+    """Albums' track lists, in the order asked, each in album order; albums someone can't
+    see (or that don't exist) are left out."""
+    owner, sid = await owner_with_library(app, plex)
+    every = (await owner.get(f"/api/servers/{sid}/library/albums")).json()["items"]
+    keys = {a["title"]: a["rating_key"] for a in every}
+    asked = [keys["OK Computer"], keys["Dummy"], 999_999]
+    resp = await owner.get(f"/api/servers/{sid}/library/tracklists", params={"albums": asked})
+    assert resp.status_code == 200, resp.text
+    found = resp.json()["albums"]
+    assert [a["rating_key"] for a in found] == asked[:2]
+    album = (await owner.get(f"/api/servers/{sid}/library/albums/{keys['OK Computer']}")).json()
+    assert [t["title"] for t in found[0]["tracks"]] == [t["title"] for t in album["tracks"]]
+    assert set(found[0]["tracks"][0]) == {"title", "duration_ms", "disc", "number"}
+    too_many = {"albums": list(range(61))}
+    assert (
+        await owner.get(f"/api/servers/{sid}/library/tracklists", params=too_many)
+    ).status_code == 422

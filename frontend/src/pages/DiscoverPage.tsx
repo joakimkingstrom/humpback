@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useArtistSuggestions, useHideSuggestion, type ArtistSuggestion } from '../api/discover'
 import { useLidarrAvailable } from '../api/lidarr'
+import { useMyRequests } from '../api/requests'
 import { HideToggle } from '../components/HideToggle'
 import { LidarrArtistDialog } from '../components/LidarrArtist'
 import { LidarrAddIcon } from '../components/LidarrDownload'
@@ -16,7 +17,7 @@ const PAGE = 50
 const TOP = 3 // big cards
 const BANNERS = 10 // rows with the artist's banner, after the cards
 
-/** Library → Discover: artists to add to the library. */
+/** Library → Explore → Discover: artists to add to the library. */
 export function DiscoverPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
@@ -164,6 +165,8 @@ function Sources({ artist, linkClass = 'text-text' }: { artist: ArtistSuggestion
 /** Last.fm, add to Lidarr, hide: `onArt`, round and dark, to sit on a picture. */
 function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<SuggestionProps, 'artist' | 'hidden' | 'busy' | 'onToggle'> & { onArt?: boolean }) {
   const lidarr = useLidarrAvailable()
+  const me = useMyRequests()
+  const canRequest = Boolean(me.data?.permission && me.data.permission.permission !== 'none')
   const [adding, setAdding] = useState(false)
   return (
     <div
@@ -189,6 +192,21 @@ function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<Suggest
           <Button variant="ghost" size="xs" onClick={() => setAdding(true)} aria-label={`Add ${artist.name} to Lidarr`}>
             <LidarrAddIcon />
           </Button>
+        </Tooltip>
+      )}
+      {!lidarr && canRequest && (
+        // Others ask for them: the Requests page, searching for them (to pick the right one).
+        <Tooltip content="Request them">
+          <Link
+            to={`/library/requests?q=${encodeURIComponent(artist.name)}`}
+            aria-label={`Request ${artist.name}`}
+            className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 5h16v11H8l-4 4z" />
+              <path d="M12 8v5M9.5 10.5h5" />
+            </svg>
+          </Link>
         </Tooltip>
       )}
       <HideToggle hidden={hidden} name={artist.name} busy={busy} onToggle={onToggle} />

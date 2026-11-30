@@ -42,6 +42,26 @@ class NewAlbums(BaseModel):
     per_album: int = Field(default=3, ge=1, le=20, description="Each album's N most popular songs.")
 
 
+Dial = Annotated[int, Field(ge=-2, le=2)]
+
+
+class Dials(BaseModel):
+    """How a shuffled pick leans, like a DJ: each from -2 to 2 (0 = no lean). They change how
+    likely each song is to be picked, so the far ends still mix in a few others, except the
+    far ends of energy, which leave out songs clearly the other way."""
+
+    popularity: Dial = Field(default=0, description="-2 deep cuts ... 2 the hits.")
+    rating: Dial = Field(default=0, description="-2 your lower-rated ... 2 your favourites.")
+    energy: Dial = Field(
+        default=0,
+        description="-2 very calm ... 2 fast and loud (from the moods, styles and genres of "
+        "the song, its album and its artist).",
+    )
+
+    def any(self) -> bool:
+        return bool(self.popularity or self.rating or self.energy)
+
+
 TitleWord = Annotated[str, StringConstraints(min_length=2, max_length=40, pattern=r"^[^\s%_\\]+$")]
 
 
@@ -72,9 +92,18 @@ class Definition(BaseModel):
         description="Also every cover song in the library (found by Cover songs, again at each "
         "refresh; the rules still apply).",
     )
+    whole_library: bool = Field(
+        default=False,
+        description="Every song in the library, like Plex's Library Radio (best with the dials "
+        "and a size; the rules still apply).",
+    )
+    dials: Dials = Field(
+        default_factory=Dials, description="How a shuffled pick leans (not the other orders)."
+    )
     rules: Rules = Field(default_factory=Rules)
     limit: int | None = Field(default=500, ge=1, le=5000)
-    # random | most popular first | as listed in `tracks` (gig playlists: setlist order).
+    # random | most popular first | as listed in `tracks` (gig playlists: setlist order; the
+    # builder calls it "Default").
     order: Literal["random", "popular", "listed"] = "random"
 
     @model_validator(mode="after")
@@ -86,9 +115,10 @@ class Definition(BaseModel):
             or self.new_albums
             or self.title_words
             or self.all_covers
+            or self.whole_library
         ):
             raise ValueError(
                 "choose at least one artist or song, a word, your forgotten favourites, new "
-                "albums, or every cover song"
+                "albums, every cover song, or the whole library"
             )
         return self

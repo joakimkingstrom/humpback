@@ -66,6 +66,18 @@ beforeEach(() => {
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
       if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
+      if (/^\/api\/servers\/1\/library\/artists\/(99|101)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
+      if (url.pathname === '/api/servers/1/library/artists/100/appears-on')
+        return json({
+          albums: [
+            {
+              rating_key: 400, title: 'Trip-Hop Classics', year: 2005, thumb: null, popularity: null, critic_rating: null,
+              track_count: 12, user_rating: null, plays: 0, release_type: 'Compilation', video: null, lyrics: null,
+              artist_rating_key: 104, artist_title: 'Various Artists',
+              songs: [{ rating_key: 4001, title: 'Lucky' }, { rating_key: 4005, title: 'Airbag' }, { rating_key: 4009, title: 'Creep' }],
+            },
+          ],
+        })
       if (url.pathname.startsWith('/api/servers/1/library/tracks/303/original')) {
         if ((input as Request).method === 'PUT') {
           const body = await (input as Request).clone().json()
@@ -79,6 +91,7 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/servers/1/library/tracks/301/versions') return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
       if (m) return json(artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'))
+      if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
       if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 2, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
       return json([], 200)
@@ -124,6 +137,33 @@ describe('Artist page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'L' }))
     expect(await cover()).toContain('size=512')
     expect(localStorage.getItem('artist-cover-size')).toBe('large')
+  })
+
+  it('shows the releases as a grid or a crate (no Stage here)', async () => {
+    // A Stage chosen here before falls back to the grid.
+    localStorage.setItem('artist-albums-view', 'stage')
+    renderArtist()
+    await screen.findByRole('link', { name: /OK Computer/ })
+    const views = screen.getByRole('group', { name: 'Show the albums as' })
+    expect(within(views).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Grid', 'Crate'])
+    expect(within(views).getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(views).getByRole('button', { name: 'Crate' }))
+    expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Cover size' })).toBeNull()
+    // The artist's own page: no artist under each album; no widening (that's the Stage's).
+    expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
+    expect(screen.queryByRole('link', { name: 'Radiohead' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Wider/ })).toBeNull()
+    expect(localStorage.getItem('artist-albums-view')).toBe('crate')
+    localStorage.clear()
+  })
+
+  it('lists the albums by others they appear on, with their songs there', async () => {
+    renderArtist()
+    const card = (await screen.findByRole('heading', { name: 'Appears on' })).closest('section')!
+    expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
+    expect(within(card).getByRole('link', { name: 'Various Artists' })).toHaveAttribute('href', '/library/artists/104')
+    expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
   })
 
   it('says whose song a cover is, artist first, linking to them in the library', async () => {

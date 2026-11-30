@@ -21,7 +21,7 @@ function defaults(groups: Group[]): (number | null)[] {
   return groups.map((g) => (g.confirmed ? (g.files.find((f) => f.keep)?.file_id ?? null) : null))
 }
 
-/** Library → Tag editing → Duplicate files: the same recording kept more than once. */
+/** Library → Edit → Tags → Duplicate files: the same recording kept more than once. */
 export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: number; canWrite: boolean; onClose: () => void }) {
   const found = useDuplicates(serverId)
   const qc = useQueryClient()

@@ -383,6 +383,21 @@ async def enqueue_listenbrainz(user_ids: list[int] | None = None) -> int:
     return len(linked)
 
 
+@app.periodic(cron="7-59/15 * * * *", periodic_id="music-request-downloads")
+@app.task(queue="maintenance", queueing_lock="music-request-downloads")
+async def check_music_request_downloads(timestamp: int | None = None) -> None:
+    """Every 15 minutes: approved albums Lidarr has downloaded (see
+    plekstender.music_requests.check_downloads)."""
+    from plekstender import music_requests
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        done = await music_requests.check_downloads(
+            db, http, get_settings(), dt.datetime.now(dt.UTC)
+        )
+    if done:
+        log.info("%d requested albums downloaded", done)
+
+
 @app.periodic(cron="*/15 * * * *", periodic_id="retry-listenbrainz")
 @app.task(queue="maintenance", queueing_lock="retry-listenbrainz")
 async def retry_listenbrainz(timestamp: int) -> None:
@@ -837,6 +852,27 @@ async def enqueue_discover_art() -> None:
         pass
 
 
+@app.task(queue="maintenance")
+async def look_up_band_members(mbid: str) -> None:
+    """When an artist page asks: the band's members, on MusicBrainz and Wikipedia (see
+    plekstender.band_members)."""
+    from plekstender import band_members
+
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        row = await band_members.look_up(db, http, get_settings(), mbid)
+    log.info("Looked up the members of %s: %d", mbid, len(row.members))
+
+
+async def enqueue_band_members(mbid: str) -> None:
+    """Look a band's members up, once at a time per band."""
+    try:
+        await look_up_band_members.configure(queueing_lock=f"band-members:{mbid}").defer_async(
+            mbid=mbid
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 @app.periodic(cron="*/10 * * * *", periodic_id="cover-songs")
 @app.task(queue="maintenance", queueing_lock="cover-songs", lock="cover-songs")
 async def find_cover_songs(timestamp: int | None = None) -> None:
@@ -870,7 +906,7 @@ async def find_cover_colours(timestamp: int) -> None:
 
 @app.task(queue="maintenance", queueing_lock="cover-sizes")
 async def measure_cover_sizes() -> None:
-    """Measure album covers not measured yet, or changed (Library → Artwork → Album covers).
+    """Measure album covers not measured yet, or changed (Library → Edit → Album covers).
     Only the start of each image is read."""
     from plekstender.artwork.covers import measure_covers  # (import cycle)
 

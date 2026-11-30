@@ -52,5 +52,5 @@ it('shows how much of the library has which kind of lyrics, and offers to get mo
   ])
   expect(within(card).getByText(/80 songs haven't been looked at/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Look up lyrics' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Tag editing' })).toHaveAttribute('href', '/library/tag-editing')
+  expect(screen.getByRole('link', { name: 'Tag editing' })).toHaveAttribute('href', '/library/edit/tags')
 })

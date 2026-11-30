@@ -47,8 +47,11 @@ RUN --mount=from=fpcalc,source=/fpcalc.tar.gz,target=/tmp/fpcalc.tar.gz \
 
 COPY --from=web /web/dist /app/static
 
+# The folders shared with Tailscale's container (compose's `tailscale` profile) are made here,
+# owned by the app, so the volumes mounted on them start out writable for it.
 RUN useradd --system --uid 1000 --no-create-home --home-dir /app plekstender \
-    && mkdir -p /data && chown plekstender /data
+    && mkdir -p /data /tailscale-config /var/run/tailscale \
+    && chown plekstender /data /tailscale-config /var/run/tailscale
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from plekstender import acoustid, cover_songs, musicbrainz, tidal
+from plekstender import acoustid, cover_songs, musicbrainz, tidal, unsplash
 from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
@@ -43,10 +43,13 @@ from plekstender.api.schemas import (
     SetlistFmKeyOut,
     SpotifyAppIn,
     SpotifyAppOut,
+    TailscaleIn,
+    TailscaleOut,
     TicketmasterKeyIn,
     TicketmasterKeyOut,
     TidalIn,
     TidalOut,
+    UnsplashKeyIn,
 )
 from plekstender.artwork.catalogue import catalogue, find
 from plekstender.artwork.sources import SourceError, fanart_logos
@@ -73,9 +76,11 @@ from plekstender.db.instance import (
     get_musicbrainz_contact,
     get_setlistfm_api_key,
     get_spotify_app,
+    get_tailscale_url,
     get_ticketmaster_api_key,
     get_ticketmaster_usage,
     get_tidal_client,
+    get_unsplash_access_key,
     save_datathistle_quota,
     save_jambase_quota,
     set_access_settings,
@@ -91,8 +96,10 @@ from plekstender.db.instance import (
     set_musicbrainz_contact,
     set_setlistfm_api_key,
     set_spotify_app,
+    set_tailscale_url,
     set_ticketmaster_api_key,
     set_tidal_client,
+    set_unsplash_access_key,
 )
 from plekstender.db.models import PlexServer, User, UserServer
 from plekstender.history import scrobblers
@@ -104,6 +111,7 @@ from plekstender.history.lastfm import (
 )
 from plekstender.history.listenbrainz import ScrobbleServiceError
 from plekstender.live import datathistle, jambase, ticketmaster
+from plekstender.origins import add as allow_origin
 from plekstender.sync.popularity import preview_artist_ranking
 from plekstender.worker import enqueue_popularity_recompute
 
@@ -429,6 +437,28 @@ async def put_acoustid(
     await set_acoustid_api_key(db, settings, body.api_key)
     await db.commit()
     return await get_acoustid(db, admin, settings)
+
+
+@router.get("/unsplash", response_model=AcoustIdKeyOut)
+async def get_unsplash(db: DbDep, _: AdminDep, settings: SettingsDep) -> AcoustIdKeyOut:
+    """Whether there's an Unsplash access key (photos for playlist images), and from where."""
+    key, source = await get_unsplash_access_key(db, settings)
+    return AcoustIdKeyOut(configured=key is not None, source=source)
+
+
+@router.put("/unsplash", response_model=AcoustIdKeyOut)
+async def put_unsplash(
+    body: UnsplashKeyIn, db: DbDep, admin: AdminDep, settings: SettingsDep, http: HttpDep
+) -> AcoustIdKeyOut:
+    """Set (after checking it with Unsplash) or clear the Unsplash access key."""
+    if body.api_key:
+        try:
+            await unsplash.check_key(http, settings.unsplash_api_url, body.api_key)
+        except unsplash.UnsplashError as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    await set_unsplash_access_key(db, settings, body.api_key)
+    await db.commit()
+    return await get_unsplash(db, admin, settings)
 
 
 @router.get("/jambase", response_model=JamBaseKeyOut)
@@ -779,3 +809,89 @@ async def reset_fonts(db: DbDep, _: AdminDep) -> list[FontGroup]:
     await set_fonts(db, None)
     await db.commit()
     return await _font_groups(db)
+
+
+@router.get("/tailscale", response_model=TailscaleOut)
+async def get_tailscale(db: DbDep, _: AdminDep, settings: SettingsDep) -> TailscaleOut:
+    """Tailscale's container (the compose profile): how it is, and whether Plekstender is
+    served on the tailnet and (Funnel) the internet. Its address is let through from now on."""
+    from plekstender import tailscale
+
+    serve, funnel = tailscale.read_serve(settings)
+    out = TailscaleOut(
+        available=tailscale.available(settings), state=None, url=None, login_url=None,
+        https=False, funnel_allowed=False, serve=serve, funnel=funnel,
+        disconnected=tailscale.disconnected(settings),
+    )  # fmt: skip
+    if not out.available:
+        return out
+    try:
+        found = await tailscale.keep_down(settings, await tailscale.status(settings))
+    except tailscale.TailscaleError as exc:
+        return out.model_copy(update={"error": str(exc)})
+    if found.url:
+        allow_origin(found.url)
+        if await get_tailscale_url(db) != found.url:
+            await set_tailscale_url(db, found.url)
+            await db.commit()
+    return out.model_copy(
+        update={
+            "state": found.state, "url": found.url, "login_url": found.login_url,
+            "https": found.https, "funnel_allowed": found.funnel_allowed,
+        }
+    )  # fmt: skip
+
+
+@router.put("/tailscale", response_model=TailscaleOut)
+async def put_tailscale(
+    body: TailscaleIn, db: DbDep, admin: AdminDep, settings: SettingsDep
+) -> TailscaleOut:
+    """Turn Serve (the tailnet) and Funnel (the internet) on or off."""
+    from plekstender import tailscale
+
+    if not tailscale.available(settings):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")
+    if body.serve and body.funnel:
+        try:
+            found = await tailscale.status(settings)
+        except tailscale.TailscaleError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+        if not found.funnel_allowed:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The tailnet doesn't allow Funnel for this machine yet: add the funnel attribute "
+                "in the Tailscale admin console (Access controls), then try again.",
+            )
+    try:
+        await tailscale.write_serve(settings, serve=body.serve, funnel=body.funnel)
+    except tailscale.TailscaleError as exc:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc)) from exc
+    return await get_tailscale(db, admin, settings)
+
+
+@router.post("/tailscale/{action}", response_model=TailscaleOut)
+async def tailscale_action(
+    action: Literal["disconnect", "connect", "sign-out"],
+    db: DbDep,
+    admin: AdminDep,
+    settings: SettingsDep,
+) -> TailscaleOut:
+    """Disconnect (off the tailnet, still signed in: connecting again needs no new sign-in
+    while its key is valid), connect again, or sign out (off the tailnet for good: its key is
+    expired, and it can be deleted on the tailnet's Machines page)."""
+    from plekstender import tailscale
+
+    if not tailscale.available(settings):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")
+    do = {
+        "disconnect": tailscale.disconnect,
+        "connect": tailscale.connect,
+        "sign-out": tailscale.sign_out,
+    }[action]
+    try:
+        await do(settings)
+    except tailscale.TailscaleError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    # Its container may be restarting (it exits on leaving the running state): back first.
+    await tailscale.back_up(settings)
+    return await get_tailscale(db, admin, settings)

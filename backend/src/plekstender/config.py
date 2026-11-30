@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     # User-Agent. MusicBrainz asks apps for one and may slow down those without; it's only
     # sent to MusicBrainz. None: no contact.
     musicbrainz_contact: str | None = None
-    # Album covers (Library → Artwork → Album covers): open APIs, no keys (Tidal's is set on
+    # Album covers (Library → Edit → Album covers): open APIs, no keys (Tidal's is set on
     # Settings by an admin).
     coverartarchive_url: str = "https://coverartarchive.org"
     lrclib_url: str = "https://lrclib.net"
@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     fpcalc_path: str = "fpcalc"
     acoustid_api_key: SecretStr | None = None
     acoustid_api_url: str = "https://api.acoustid.org/v2"
+    # Photos for playlist images (an Unsplash app's access key; also on Settings → Services).
+    unsplash_access_key: SecretStr | None = None
+    unsplash_api_url: str = "https://api.unsplash.com"
     # Live: upcoming shows from JamBase (an admin's Developer key, or set on Settings →
     # Connections; that wins). Plekstender stops at its own monthly cap, well under the
     # plan's 1,000 requests, because requests past the quota are billed.
@@ -122,6 +125,16 @@ class Settings(BaseSettings):
     nominatim_url: str = "https://nominatim.openstreetmap.org"
     # City search for the Live tab (Open-Meteo's free geocoding, no key).
     geocoding_api_url: str = "https://geocoding-api.open-meteo.com/v1"
+
+    # Other addresses Plekstender is opened at (comma-separated URLs), e.g. a Tailscale
+    # https://plekstender.example.ts.net: requests from them are let through, and sign-in
+    # comes back to them. The Tailscale address is added by itself once it's known.
+    extra_origins: str = ""
+    # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
+    # serve config is in (both shared with the web app), and what Serve passes requests to.
+    tailscale_socket: Path = Path("/var/run/tailscale/tailscaled.sock")
+    tailscale_config_dir: Path = Path("/tailscale-config")
+    tailscale_proxy: str = "http://frontend:8080"
 
     @field_validator("app_url")
     @classmethod
@@ -161,6 +174,16 @@ class Settings(BaseSettings):
     def app_origin(self) -> str:
         parts = urlsplit(self.app_url)
         return f"{parts.scheme}://{parts.netloc}"
+
+    @property
+    def extra_origin_list(self) -> list[str]:
+        """EXTRA_ORIGINS as origins (scheme and host), the ones that are http(s) URLs."""
+        found = []
+        for url in self.extra_origins.split(","):
+            parts = urlsplit(url.strip())
+            if parts.scheme in {"http", "https"} and parts.netloc:
+                found.append(f"{parts.scheme}://{parts.netloc}".lower())
+        return found
 
     def derive_key(self, purpose: str) -> bytes:
         """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY."""

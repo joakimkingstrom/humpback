@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsLayout } from './SettingsPage'
@@ -42,6 +42,32 @@ function renderAt(path: string) {
 }
 
 describe('Settings', () => {
+  it('narrows the list to the pages that match a search, like the macOS settings', async () => {
+    renderAt('/settings')
+    const nav = screen.getByRole('navigation', { name: 'Settings' })
+    const search = within(nav).getByRole('searchbox', { name: 'Search settings' })
+    await within(nav).findByRole('link', { name: 'Services' })
+    // By what's on a page: Ticketmaster's key is on Services → Gigs.
+    fireEvent.change(search, { target: { value: 'ticketm' } })
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Services', 'Gigs'])
+    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Admin'])
+    // Enter opens the first page left.
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(await screen.findByRole('heading', { name: /^Services\s*·\s*Gigs$/ })).toBeInTheDocument()
+    // Every word has to match, accents or not; the page's own name keeps all its parts.
+    fireEvent.change(search, { target: { value: 'músic   FILES' } })
+    expect(within(nav).getByRole('link', { name: 'Folder scan' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Tag history' })).toBeInTheDocument()
+    // What's on the profile is found from here too.
+    fireEvent.change(search, { target: { value: 'theme' } })
+    expect(within(nav).getByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile')
+    fireEvent.change(search, { target: { value: 'nothing like this' } })
+    expect(within(nav).getByText('No settings match.')).toBeInTheDocument()
+    // Esc clears it: the whole list again.
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['You', 'Library', 'Admin'])
+  })
+
   it('groups the sections: yours, the library’s (owners) and the admin’s', async () => {
     renderAt('/settings/services/gigs')
     const nav = screen.getByRole('navigation', { name: 'Settings' })

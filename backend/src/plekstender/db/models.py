@@ -67,6 +67,9 @@ class User(TimestampMixin, Base):
     last_login_at: Mapped[dt.datetime | None]
     # Per-user settings (see api.schemas.Preferences), e.g. the accent colour.
     preferences: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # What they may do with music requests, where it differs from the default (see
+    # plekstender.music_requests); None: the default.
+    music_permission: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     sessions: Mapped[list[Session]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
@@ -288,6 +291,23 @@ class ArtistArea(Base):
     checked_at: Mapped[dt.datetime]
 
 
+class BandMembers(Base):
+    """A band's members, as MusicBrainz lists them (its "member of band" relations), with a
+    short Wikipedia summary and photo of each where Wikidata links one (artist pages). Shared by
+    every server, by the band's MusicBrainz ID. A solo artist is kept as `is_group` False, so
+    it isn't looked up again soon (see plekstender.band_members)."""
+
+    __tablename__ = "band_members"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    is_group: Mapped[bool] = mapped_column(default=False)
+    # [{mbid, name, instruments, begin, end, current, founder, bio, page_url, photo,
+    #   photo_page}], current members first.
+    members: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class AlbumColour(Base):
     """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
     was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""
@@ -310,7 +330,7 @@ class AlbumColour(Base):
 
 
 class AlbumCover(Base):
-    """An album cover's size in Plex (measured by the worker, for Library → Artwork →
+    """An album cover's size in Plex (measured by the worker, for Library → Edit →
     Album covers), and what's been done about it."""
 
     __tablename__ = "album_covers"
@@ -641,6 +661,24 @@ class PlaySession(Base):
     continent_code: Mapped[str | None] = mapped_column(String(2))
 
 
+class PlaylistArtPreset(Base):
+    """A look for playlist images on a server, made by its owner (Settings → Library → Playlist
+    images): the style (see plekstender.playlists.artwork.ArtStyle). One is the default for
+    playlists made in one click; one is used for gig playlists."""
+
+    __tablename__ = "playlist_art_presets"
+    __table_args__ = (Index("ix_playlist_art_presets_server", "server_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    style: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    position: Mapped[int] = mapped_column(default=0)
+    is_default: Mapped[bool] = mapped_column(default=False)
+    for_gigs: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class Playlist(Base):
     """A smart playlist: a definition (see plekstender.playlists.definition) that the worker
     turns into a regular Plex playlist under the user's own account, and can rebuild."""
@@ -669,6 +707,9 @@ class Playlist(Base):
     song_keys: Mapped[list[int]] = mapped_column(JSONB, default=list, server_default="[]")
     last_built_at: Mapped[dt.datetime | None]
     next_run_at: Mapped[dt.datetime | None]
+    # Its image in Plex (see plekstender.playlists.images): {kind: preset|upload|photo|none,
+    # preset_id, seed, colors, ...}; empty: the server's default preset.
+    art: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
@@ -684,6 +725,36 @@ class TrackIntro(Base):
     # Silence before the music starts (ms, below -40 dB).
     leading_silence_ms: Mapped[int]
     analysed_at: Mapped[dt.datetime]
+
+
+class MusicRequest(Base):
+    """An album or artist someone asked for (status "waiting" until an admin decides), or
+    added themselves within their limits (`direct`). See plekstender.music_requests."""
+
+    __tablename__ = "music_requests"
+    __table_args__ = (
+        Index("ix_music_requests_user", "user_id", "created_at"),
+        Index("ix_music_requests_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # album | artist
+    mbid: Mapped[str] = mapped_column(String(36))  # the release group's, or the artist's
+    title: Mapped[str] = mapped_column(String(500))
+    artist: Mapped[str | None] = mapped_column(String(500))
+    release_kind: Mapped[str | None] = mapped_column(String(16))  # album, ep, live...
+    tracks: Mapped[int | None]
+    note: Mapped[str | None] = mapped_column(Text)  # from the person asking
+    # waiting | approved | downloaded | declined | failed | done (by hand, without Lidarr)
+    status: Mapped[str] = mapped_column(String(12))
+    reply: Mapped[str | None] = mapped_column(Text)  # why declined, or what went wrong
+    direct: Mapped[bool] = mapped_column(default=False)  # added by them, within limits
+    lidarr_id: Mapped[int | None]
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)  # once downloaded
+    created_at: Mapped[dt.datetime]
+    decided_at: Mapped[dt.datetime | None]
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Notification(Base):
@@ -780,7 +851,7 @@ class SongCover(Base):
 
 
 class DiscoverArt(Base):
-    """fanart.tv artwork of an artist suggested on Library → Discover (the top few): the
+    """fanart.tv artwork of an artist suggested on Library → Explore → Discover (the top few): the
     artist found on MusicBrainz by name, and which of its images are saved under
     DATA_DIR/discover-art (see plekstender.discover_art)."""
 

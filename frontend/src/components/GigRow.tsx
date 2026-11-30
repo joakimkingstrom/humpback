@@ -190,9 +190,10 @@ export function GigRow({
             target="_blank"
             rel="nofollow noopener noreferrer"
             className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-medium hover:text-accent"
-            title={first.seller ? `Tickets from ${first.seller}` : undefined}
+            title={first.seller ? `${gotTicket ? 'The gig' : 'Tickets'} on ${first.seller}` : undefined}
           >
-            {first.is_ticket ? 'Tickets' : 'Details'}
+            {/* Already got a ticket: the same page, for the gig's details. */}
+            {first.is_ticket && !gotTicket ? 'Tickets' : 'Details'}
           </a>
         )}
         <button

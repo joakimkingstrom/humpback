@@ -11,7 +11,7 @@ function songs(n: number) {
   return `${formatCount(n)} ${n === 1 ? 'song' : 'songs'}`
 }
 
-/** Library → Lyrics (server owners): how much of the library has lyrics, and getting more. */
+/** Library → Edit → Lyrics (server owners): how much of the library has lyrics, and getting more. */
 export function LyricsPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
@@ -41,7 +41,7 @@ function Lyrics({ serverId }: { serverId: number }) {
         <p className="mb-4 text-sm text-muted">
           From LRCLIB, a free and open collection of lyrics, for every song in the library. Nothing is written until you
           say so, and the edit can be undone. For a few albums, pick them on{' '}
-          <Link to="/library/tag-editing" className="text-accent hover:underline">
+          <Link to="/library/edit/tags" className="text-accent hover:underline">
             Tag editing
           </Link>
           .

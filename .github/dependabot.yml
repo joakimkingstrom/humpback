@@ -1,9 +1,11 @@
 # Weekly update proposals for everything Plekstender depends on. Actions and images are
 # pinned to exact versions (actions to commits), so updates only arrive through these.
+# They go into staging, like every other change, and reach main from there.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: staging
     schedule:
       interval: weekly
     groups:
@@ -12,16 +14,24 @@ updates:
 
   - package-ecosystem: docker
     directory: /
+    target-branch: staging
     schedule:
       interval: weekly
 
   - package-ecosystem: docker-compose
     directory: /
+    target-branch: staging
     schedule:
       interval: weekly
+    ignore:
+      # A new major Postgres version can't read the old one's data: the database container
+      # wouldn't start on an existing volume. Moving to one is a planned step (dump, restore).
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: uv
     directory: /backend
+    target-branch: staging
     schedule:
       interval: weekly
     groups:
@@ -30,6 +40,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /frontend
+    target-branch: staging
     schedule:
       interval: weekly
     groups:
