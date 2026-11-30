@@ -71,8 +71,11 @@ function Stats({ serverId }: { serverId: number }) {
           </div>
         ))}
       </div>
-      <Growth growth={s.growth} />
-      <FileTypes serverId={serverId} />
+      {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />
+        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
+      </div>
       <Countries serverId={serverId} />
       <SeenLive serverId={serverId} />
       <CoverStats serverId={serverId} />
@@ -92,7 +95,7 @@ function songs(n: number) {
 /** The library's songs by type of file: the four most common each their own colour, the
  * rest together as "Other" (named in the legend), with how much room each takes, and how
  * many files in all in the middle. */
-function FileTypes({ serverId }: { serverId: number }) {
+function FileTypes({ serverId, className }: { serverId: number; className?: string }) {
   const types = useFileTypes(serverId)
   if (!types.data?.length) return null
   const name = (format: string) => (format ? format.toUpperCase() : 'Unknown')
@@ -123,11 +126,11 @@ function FileTypes({ serverId }: { serverId: number }) {
   const files = types.data.reduce((n, t) => n + t.tracks, 0)
   const partly = types.data.some((t) => t.sized < t.tracks)
   return (
-    <Card title="Types of file">
+    <Card title="File types" className={className}>
       {/* How many files in the middle; how much room each type takes is in the list. */}
       <Donut
         slices={slices}
-        caption="Songs by type of file"
+        caption="Songs by file type"
         unit={songs}
         center={{ value: formatCount(files), label: files === 1 ? 'file' : 'files' }}
       />
@@ -370,7 +373,7 @@ function Countries({ serverId }: { serverId: number }) {
   )
 }
 
-function Growth({ growth }: { growth: Schemas['GrowthPoint'][] }) {
+function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; className?: string }) {
   const [measure, setMeasure] = useState<Measure>('tracks')
   const label = MEASURES.find(([m]) => m === measure)![1].toLowerCase()
   const points = growth.map((g) => {
@@ -378,7 +381,7 @@ function Growth({ growth }: { growth: Schemas['GrowthPoint'][] }) {
     return { label: `${monthName(month, 'long')} ${year}`, axis: String(year), value: g[measure] }
   })
   return (
-    <Card title="The library over time" action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}>
+    <Card title="The library over time" className={className} action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}>
       {points.length < 2 ? (
         <p className="text-sm text-muted">Everything was added to Plex in the same month.</p>
       ) : (
