@@ -155,8 +155,18 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
 .note { color: var(--muted); font-size: 0.78rem; margin: 0; }
 .item.flipped .reflect { display: none; }
 /* A new record's see-through plastic sleeve (unplayed albums, crate only). */
-.sleeve .plastic { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plastic { position: absolute; pointer-events: none; overflow: hidden; display: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.plastic.on { display: block; }
+.plastic.clipped { filter: none; }
 .stage:not(.crate) .plastic { display: none; }
+.plastic .pl-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The reflections on it: slid along as the sleeve moves (--gp, 0 to 1), so they follow the light. */
+.plastic .glare { position: absolute; inset: 0; }
+.minip { position: relative; width: 132px; height: 132px; margin: 18px 22px 22px; }
+.minip.s { width: 120px; height: 120px; margin: 8px 8px 14px; }
+.minip.s .mini { width: 100%; height: 100%; }
+.labrow figure.tight { width: 136px; }
+.minip .plastic { display: block; }
 /* The record that slides out of the flipped album. */
 .lp { position: absolute; left: 50%; top: 0; pointer-events: none; will-change: transform; }
 .lp .disc, .rec .disc, .rc .disc { position: absolute; inset: 3%; border-radius: 9999px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
@@ -173,6 +183,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
 .lab p { color: var(--muted); font-size: .78rem; margin: 0 0 12px; max-width: 70ch; }
 .labrow { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .labrow figure { margin: 0; width: 132px; }
+.labrow figure.wide { width: 176px; }
 .labrow figcaption { font-size: .75rem; margin-top: 8px; color: var(--muted); }
 .labrow figcaption b { display: block; color: var(--text); font-weight: 500; }
 .mini { position: relative; width: 132px; height: 132px; border-radius: 3px; overflow: hidden; box-shadow: var(--sleeve-shadow); background: #2a2d33; }
@@ -244,6 +255,12 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     <h3>Wear</h3>
     <p>By where an album stands among the albums you have played (not by a number of plays): the lower half is as new, from the middle it builds, the top 10 % are heavily worn and the top 5 % the worst, with the record's ring showing through. An album with no plays comes in a clear plastic sleeve.</p>
     <div class="labrow" id="wearrow"></div>
+  </section>
+  <section class="lab" id="plasticlab">
+    <h3>Plastic sleeves</h3>
+    <p>An unplayed album comes sealed in clear plastic, a little bigger than the album: a rigid pocket with a rolled edge, a frosty bag with a heat-sealed edge, a flap sleeve (taller, with a fold and cut corners), and tight shrink-wrap with tucked corners. Move the pointer over them: the reflections follow it. Below, the five kinds of reflection on one sleeve.</p>
+    <div class="labrow" id="plrow"></div>
+    <div class="labrow" id="glrow" style="margin-top:6px"></div>
   </section>
   <section class="lab" id="recordlab">
     <h3>Records</h3>
@@ -405,32 +422,132 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   const scaleOf = (a) => inchesOf(a) / 12
   function canvas400() { const c = document.createElement('canvas'); c.width = c.height = 400; return [c, c.getContext('2d')] }
 
+  // The four kinds of plastic sleeve, each a little bigger than the album (as a fraction of the cover):
+  // the extra at the left, right, top and bottom.
+  const SLEEVES = {
+    rigid: { name: 'Rigid pocket', pad: { l: 0.035, r: 0.035, t: 0.02, b: 0.04 } },
+    bag: { name: 'Frosty bag', pad: { l: 0.03, r: 0.05, t: 0.025, b: 0.05 } },
+    flap: { name: 'Flap sleeve', pad: { l: 0.03, r: 0.03, t: 0.15, b: 0.035 } },
+    wrap: { name: 'Shrink-wrap', pad: { l: 0.016, r: 0.016, t: 0.016, b: 0.016 } },
+  }
+  const SLEEVE_TYPES = Object.keys(SLEEVES)
+  const FLAP_CUT = 0.06
   const sleeveCache = new Map()
-  /** The clear plastic sleeve a new record comes in: a sheen, a lighter edge, the seam, creases and glints. */
-  function plasticSleeve(seed) {
-    if (sleeveCache.has(seed)) return sleeveCache.get(seed)
-    const [c, g] = canvas400(); const r = seeded(seed * 7919 + 3)
-    const tilt = (r() - 0.5) * 120
-    const sheen = g.createLinearGradient(tilt, 0, 400 - tilt, 400)
-    sheen.addColorStop(0, 'rgba(255,255,255,.22)'); sheen.addColorStop(0.3, 'rgba(255,255,255,.03)')
-    sheen.addColorStop(0.46, 'rgba(255,255,255,.2)'); sheen.addColorStop(0.58, 'rgba(255,255,255,.02)'); sheen.addColorStop(1, 'rgba(255,255,255,.12)')
-    g.fillStyle = sheen; g.fillRect(0, 0, 400, 400)
-    g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.4)'; g.strokeRect(2, 2, 396, 396)
-    g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.18)'; g.strokeRect(5, 5, 390, 390)
-    const seam = 10 + r() * 6
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, seam, 400, 1.5)
-    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, seam + 1.5, 400, 2)
-    for (let k = 0; k < 7; k++) {
-      const x = r() * 400, y = 30 + r() * 360, len = 30 + r() * 110, a = (r() - 0.5) * 0.9
-      g.strokeStyle = `rgba(255,255,255,${0.1 + r() * 0.16})`; g.lineWidth = 0.6 + r() * 0.9
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
+  /** Draws one: the milky margin where it overhangs, the edges (the thing that tells it's plastic), seams,
+   * creases and corners. Returns the picture and the shape to clip the reflections to. */
+  function sleeveArt(type, seed) {
+    const key = type + ':' + seed
+    if (sleeveCache.has(key)) return sleeveCache.get(key)
+    const u = 480, { pad } = SLEEVES[type]
+    const W = Math.round(u * (1 + pad.l + pad.r)), H = Math.round(u * (1 + pad.t + pad.b))
+    const ax = pad.l * u, ay = pad.t * u // where the album is in it
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    const g = c.getContext('2d'); const r = mixed(seed * 13 + 5)
+    g.lineJoin = 'round'; g.lineCap = 'round'
+    const rr = (x, y, w, h, k) => { g.beginPath(); g.moveTo(x + k, y); g.arcTo(x + w, y, x + w, y + h, k); g.arcTo(x + w, y + h, x, y + h, k); g.arcTo(x, y + h, x, y, k); g.arcTo(x, y, x + w, y, k); g.closePath() }
+    /** The margin where the plastic overhangs the album: the shape minus the album. */
+    const margin = (shape, fill) => { shape(); g.rect(ax, ay, u, u); g.fillStyle = fill; g.fill('evenodd') }
+    const line = (x1, y1, x2, y2, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke() }
+    /** Soft folds across the plastic: a pale band with a bright and a dark edge. */
+    const wrinkles = (n, strength) => {
+      for (let k = 0; k < n; k++) {
+        const x = r() * W, y = r() * H, a = 0.5 + (r() - 0.5) * 1.5, len = 90 + r() * 230, w = 5 + r() * 16
+        const dx = Math.cos(a) * len, dy = Math.sin(a) * len, nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2
+        line(x, y, x + dx, y + dy, `rgba(255,255,255,${0.04 * strength})`, w)
+        line(x + nx, y + ny, x + dx + nx, y + dy + ny, `rgba(255,255,255,${(0.1 + r() * 0.12) * strength})`, 1.2)
+        line(x - nx, y - ny, x + dx - nx, y + dy - ny, `rgba(0,0,0,${0.08 * strength})`, 1.2)
+      }
     }
-    for (const [cx, cy] of [[0, 0], [400, 400]]) {
-      const glint = g.createRadialGradient(cx, cy, 0, cx, cy, 70)
-      glint.addColorStop(0, 'rgba(255,255,255,.35)'); glint.addColorStop(1, 'rgba(255,255,255,0)')
-      g.fillStyle = glint; g.fillRect(cx - 80, cy - 80, 160, 160)
+    let clip = null
+    if (type === 'rigid') {
+      const outer = () => rr(1, 1, W - 2, H - 2, 18)
+      outer(); g.fillStyle = 'rgba(255,255,255,.04)'; g.fill()
+      margin(outer, 'rgba(232,240,248,.14)')
+      // The rolled edge: left, bottom and right are sealed; the top is open.
+      const sides = (k, rad) => { g.beginPath(); g.moveTo(k, k + 4); g.lineTo(k, H - k - rad); g.arcTo(k, H - k, k + rad, H - k, rad); g.lineTo(W - k - rad, H - k); g.arcTo(W - k, H - k, W - k, H - k - rad, rad); g.lineTo(W - k, k + 4) }
+      sides(0.8, 18); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.4; g.stroke()                      // where it meets the dark
+      sides(3.5, 16); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 6; g.stroke()                   // the bright rolled rim
+      sides(8, 14); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = 2; g.stroke()                          // its shadow just inside
+      sides(12, 12); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.2; g.stroke()
+      sides(19, 10); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 6; g.stroke()                   // the weld, a paler band
+      line(4, 3.5, W - 4, 3.5, 'rgba(255,255,255,.5)', 3); line(4, 6.5, W - 4, 6.5, 'rgba(0,0,0,.22)', 1.6) // the open top, thinner
+      for (const [cx, cy] of [[14, H - 14], [W - 14, H - 14]]) {
+        const gl = g.createRadialGradient(cx, cy, 0, cx, cy, 26); gl.addColorStop(0, 'rgba(255,255,255,.6)'); gl.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = gl; g.fillRect(cx - 30, cy - 30, 60, 60)
+      }
+      wrinkles(2, 0.5)
+    } else if (type === 'bag') {
+      const outer = () => rr(1, 1, W - 2, H - 2, 8)
+      outer(); g.fillStyle = 'rgba(238,243,248,.1)'; g.fill()
+      margin(outer, 'rgba(238,243,248,.1)')
+      wrinkles(9, 1)
+      // Heat-sealed on the right and along the bottom: a flat paler band with a bead along its inside.
+      g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(W - 24, 2, 22, H - 4); g.fillRect(2, H - 24, W - 4, 22)
+      line(W - 24, 6, W - 24, H - 6, 'rgba(255,255,255,.42)', 1.6); line(W - 22.4, 6, W - 22.4, H - 6, 'rgba(0,0,0,.14)', 1.2)
+      line(6, H - 24, W - 6, H - 24, 'rgba(255,255,255,.42)', 1.6); line(6, H - 22.4, W - 6, H - 22.4, 'rgba(0,0,0,.14)', 1.2)
+      g.setLineDash([3, 3]); line(W - 12, 8, W - 12, H - 8, 'rgba(255,255,255,.3)', 1); line(8, H - 12, W - 8, H - 12, 'rgba(255,255,255,.3)', 1); g.setLineDash([])
+      outer(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3.4; g.stroke()
+      rr(0.5, 0.5, W - 1, H - 1, 8); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = 1; g.stroke()
+      for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.06})`; g.fillRect(r() * W, r() * H, 1.4, 1.4) } // frosted
+    } else if (type === 'flap') {
+      const fy = ay - 8, cut = FLAP_CUT * u
+      const outer = () => { g.beginPath(); g.moveTo(1, fy); g.lineTo(cut, 1); g.lineTo(W - cut, 1); g.lineTo(W - 1, fy); g.lineTo(W - 1, H - 1); g.lineTo(1, H - 1); g.closePath() }
+      outer(); g.fillStyle = 'rgba(238,243,248,.07)'; g.fill()
+      margin(outer, 'rgba(238,243,248,.09)')
+      // The flap folds over: two layers, a little frostier, with the fold along its foot.
+      g.beginPath(); g.moveTo(1, fy); g.lineTo(cut, 1); g.lineTo(W - cut, 1); g.lineTo(W - 1, fy); g.closePath(); g.fillStyle = 'rgba(238,243,248,.1)'; g.fill()
+      const fold = g.createLinearGradient(0, fy - 5, 0, fy + 9); fold.addColorStop(0, 'rgba(255,255,255,0)'); fold.addColorStop(0.4, 'rgba(255,255,255,.4)'); fold.addColorStop(0.6, 'rgba(0,0,0,.2)'); fold.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = fold; g.fillRect(2, fy - 5, W - 4, 14)
+      line(4, fy, W - 4, fy, 'rgba(255,255,255,.5)', 1.6)
+      wrinkles(6, 1.1)
+      outer(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3.6; g.stroke()
+      outer(); g.strokeStyle = 'rgba(0,0,0,.34)'; g.lineWidth = 1; g.stroke()
+      line(8, fy + 3, 8, H - 8, 'rgba(255,255,255,.2)', 2); line(W - 8, fy + 3, W - 8, H - 8, 'rgba(255,255,255,.2)', 2) // the side seams
+      for (const [cx, cy, a] of [[cut * 0.55, fy * 0.5, -0.9], [W - cut * 0.55, fy * 0.5, 0.9]]) { // cut corners catch the light
+        const gl = g.createRadialGradient(cx, cy, 0, cx, cy, 22); gl.addColorStop(0, 'rgba(255,255,255,.45)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(cx - 24, cy - 24, 48, 48)
+      }
+      const pc = (v, total) => (v / total * 100).toFixed(2) + '%'
+      clip = `polygon(0% ${pc(fy, H)}, ${pc(cut, W)} 0%, ${pc(W - cut, W)} 0%, 100% ${pc(fy, H)}, 100% 100%, 0% 100%)`
+    } else {
+      const outer = () => rr(1, 1, W - 2, H - 2, 5)
+      outer(); g.fillStyle = 'rgba(255,255,255,.035)'; g.fill()
+      // Tight: a seal across the top and bottom, a seam down the front, and the corners tucked in.
+      g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(2, 2, W - 4, 11); g.fillRect(2, H - 13, W - 4, 11)
+      line(3, 13, W - 3, 13, 'rgba(255,255,255,.4)', 1.4); line(3, H - 13, W - 3, H - 13, 'rgba(255,255,255,.4)', 1.4)
+      line(3, 14.5, W - 3, 14.5, 'rgba(0,0,0,.14)', 1); line(3, H - 11.5, W - 3, H - 11.5, 'rgba(0,0,0,.14)', 1)
+      const sx = ax + u * 0.05
+      line(sx, 14, sx, H - 14, 'rgba(255,255,255,.34)', 1.6); line(sx + 1.8, 14, sx + 1.8, H - 14, 'rgba(0,0,0,.14)', 1.2)
+      for (const [cx, cy, dx, dy] of [[1, 1, 1, 1], [W - 1, 1, -1, 1], [1, H - 1, 1, -1], [W - 1, H - 1, -1, -1]]) {
+        const t = 24 + r() * 8
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + dx * t, cy); g.lineTo(cx, cy + dy * t); g.closePath()
+        g.fillStyle = 'rgba(255,255,255,.4)'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1; g.stroke()
+        g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(cx + dx * t, cy); g.lineTo(cx, cy + dy * t); g.stroke()
+      }
+      wrinkles(3, 0.7)
+      outer(); g.strokeStyle = 'rgba(255,255,255,.68)'; g.lineWidth = 3.4; g.stroke()
+      rr(0.5, 0.5, W - 1, H - 1, 5); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; g.stroke()
     }
-    const url = c.toDataURL('image/png'); sleeveCache.set(seed, url); return url
+    const made = { url: c.toDataURL('image/png'), pad, clip, round: type === 'rigid' ? '3.6% / 3.2%' : type === 'bag' ? '1.6%' : type === 'wrap' ? '1%' : '' }
+    sleeveCache.set(key, made); return made
+  }
+  /** The five kinds of reflection (a CSS background that slides sideways as the sleeve moves). */
+  const GLARES = [
+    { name: 'Band and streak', bg: 'linear-gradient(100deg, transparent 38%, rgba(255,255,255,.36) 44%, rgba(255,255,255,.1) 50%, transparent 52.5%, transparent 60%, rgba(255,255,255,.26) 61.2%, transparent 63.5%)' },
+    { name: 'Two columns', bg: 'linear-gradient(90deg, transparent 30%, rgba(255,255,255,.3) 36%, transparent 43%, transparent 62%, rgba(255,255,255,.26) 68%, transparent 76%), repeating-linear-gradient(180deg, transparent 0 13px, rgba(255,255,255,.035) 13px 17px, transparent 17px 31px, rgba(255,255,255,.025) 31px 33px)', size: '240% 100%, 100% 100%', pos: [1, 0] },
+    { name: 'Window', bg: 'radial-gradient(ellipse 14% 11% at 30% 26%, rgba(255,255,255,.5), rgba(255,255,255,.12) 55%, transparent 100%), linear-gradient(112deg, transparent 20%, rgba(255,255,255,.12) 28%, transparent 36%)', size: '190% 100%, 190% 100%' },
+    { name: 'Haze', bg: 'linear-gradient(115deg, rgba(255,255,255,.26), transparent 30%, transparent 52%, rgba(255,255,255,.2) 84%, rgba(255,255,255,.05))' },
+    { name: 'Matte', bg: 'linear-gradient(120deg, rgba(255,255,255,.1), transparent 48%, rgba(255,255,255,.05))' },
+  ]
+  /** Fills a plastic layer (a box laid over an album's square) with a sleeve and a reflection. */
+  function fillPlastic(el, type, glare, seed) {
+    const made = sleeveArt(type, seed), { l, r, t, b } = made.pad, G = GLARES[glare]
+    el.className = 'plastic on' + (made.clip ? ' clipped' : '')
+    el.style.left = -l * 100 + '%'; el.style.top = -t * 100 + '%'
+    el.style.width = (1 + l + r) * 100 + '%'; el.style.height = (1 + t + b) * 100 + '%'
+    el.style.clipPath = made.clip || ''; el.style.borderRadius = made.round
+    const pos = G.pos || [1]
+    el.innerHTML = `<img class="pl-art" alt="" src="${made.url}"><div class="glare" style="background:${G.bg};background-size:${G.size || '240% 100%'};background-position:${pos.map((m) => `calc(var(--gp, .5) * 100% * ${m}) 0`).join(',')}"></div>`
+    el.style.setProperty('--gp', '.5')
   }
 
   const wearCache = new Map()
@@ -603,9 +720,12 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   function applyWear() {
     ALBUMS.forEach((a, i) => {
       const w = wearOf(a), el = items[i].el
-      const over = wearOverlay(a.key, w), wr = el.querySelector('.wear'), pl = el.querySelector('.plastic')
+      const over = wearOverlay(a.key, w), wr = el.querySelector('.wear'), pl = items[i].plastic
       if (over) { wr.src = over; wr.style.display = '' } else { wr.removeAttribute('src'); wr.style.display = 'none' }
-      if (a.plays === 0) { pl.src = plasticSleeve(a.key); pl.style.display = '' } else { pl.removeAttribute('src'); pl.style.display = 'none' }
+      if (a.plays === 0) { // sealed: each unplayed album gets its own kind of sleeve and reflection
+        const n = ALBUMS.filter((x, k) => k < i && x.plays === 0).length
+        fillPlastic(pl, SLEEVE_TYPES[n % 4], (n * 2 + 1) % 5, a.key); items[i].sealed = true
+      } else { pl.className = 'plastic'; pl.innerHTML = ''; items[i].sealed = false }
       el.querySelector('.sleeve img.front').style.filter = wornFilter(w)
     })
     grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.full}<span>${a.year} · ${a.kind} · ${a.plays} plays</span></figcaption></figure>`).join('')
@@ -671,7 +791,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   const items = ALBUMS.map((a, i) => {
     const made = cover(i, a.title); a.src = made.src; a.rgb = made.rgb
     const el = document.createElement('div'); el.className = 'item'; el.dataset.index = i
-    el.innerHTML = `<div class="sleeve"><img class="front" alt="" src="${a.src}"><img class="back" alt="" src="${back(i, a)}"><img class="wear" alt=""><img class="plastic" alt=""></div><div class="shade"></div><div class="reflect"><img alt="" src="${a.src}"></div>`
+    el.innerHTML = `<div class="sleeve"><img class="front" alt="" src="${a.src}"><img class="back" alt="" src="${back(i, a)}"><img class="wear" alt=""></div><div class="plastic"></div><div class="shade"></div><div class="reflect"><img alt="" src="${a.src}"></div>`
     const [R, G, B] = a.rgb
     el.querySelector('.sleeve').style.background = `rgb(${R * 0.6} ${G * 0.6} ${B * 0.6})`
     const edge = document.createElement('div'); edge.className = 'edge'
@@ -679,7 +799,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     scene.appendChild(el); scene.appendChild(edge)
     const r = rand(i * 31 + 5), u = () => (r() - 0.5) * 2
     return {
-      el, edge, shade: el.querySelector('.shade'), front: el.querySelector('.front'), back: el.querySelector('.back'),
+      el, edge, plastic: el.querySelector('.plastic'), shade: el.querySelector('.shade'), front: el.querySelector('.front'), back: el.querySelector('.back'),
       // Not perfectly in line: standing a little to one side, twisted and leaning; lying
       // further off, so the ones below show.
       jit: { x: u(), r: u(), l: u(), fx: u(), fy: u(), fr: u() },
@@ -837,6 +957,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
       edge.style.transform = `${place} translateY(${-side}px) rotateX(-90deg)`
       edge.style.zIndex = String(layer + 1)
       if (up) edge.style.visibility = 'hidden'
+      if (items[i].sealed) items[i].plastic.style.setProperty('--gp', Math.max(0, Math.min(1, 0.5 - d * 0.09 + (angle / 90) * 0.25 + up * 0.5)).toFixed(3))
       const flipped = up > 0.5 || showsBack(angle, z, P, eyeY - base)
       front.style.visibility = flipped ? 'hidden' : ''
       back.style.visibility = flipped ? '' : 'hidden'
@@ -1075,8 +1196,14 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     $('wearrow').innerHTML = cases.map(([rank, note], k) => {
       const a = ALBUMS[[1, 4, 9, 7, 13, 2, 3][k]], sealed = rank === null
       const w = sealed ? 0 : wearLevel(5, rank), over = wearOverlay(900 + k, w)
-      return `<figure><div class="mini"><img alt="" src="${a.src}" style="filter:${wornFilter(w)}">${over ? `<img alt="" src="${over}">` : ''}${sealed ? `<img alt="" src="${plasticSleeve(900 + k)}">` : ''}</div><figcaption><b>${wearName(w, sealed)}</b>${sealed ? 'no plays: still sealed' : `rank ${Math.round(rank * 100)} % · ${Math.round(w * 100)} % worn`}${note ? `<br>${note}` : ''}</figcaption></figure>`
+      return `<figure class="tight"><div class="minip s"><div class="mini"><img alt="" src="${a.src}" style="filter:${wornFilter(w)}">${over ? `<img alt="" src="${over}">` : ''}</div>${sealed ? '<div class="plastic" data-seal="1"></div>' : ''}</div><figcaption><b>${wearName(w, sealed)}</b>${sealed ? 'no plays: still sealed' : `rank ${Math.round(rank * 100)} % · ${Math.round(w * 100)} % worn`}${note ? `<br>${note}` : ''}</figcaption></figure>`
     }).join('')
+    for (const el of document.querySelectorAll('#wearrow [data-seal]')) fillPlastic(el, 'rigid', 0, 900)
+    // Plastic sleeves: the four kinds, then the five reflections on one of them.
+    const plastic = (type, gl, a, caption) => `<figure class="wide"><div class="minip"><div class="mini"><img alt="" src="${a.src}"></div><div class="plastic" data-type="${type}" data-gl="${gl}" data-seed="${a.key}"></div></div><figcaption><b>${caption[0]}</b>${caption[1]}</figcaption></figure>`
+    $('plrow').innerHTML = SLEEVE_TYPES.map((t, k) => plastic(t, [0, 1, 2, 3][k], ALBUMS[[3, 6, 15, 21][k]], [SLEEVES[t].name, 'reflection: ' + GLARES[[0, 1, 2, 3][k]].name])).join('')
+    $('glrow').innerHTML = GLARES.map((G, k) => plastic('rigid', k, ALBUMS[[3, 6, 15, 21, 12][k]], ['Reflection: ' + G.name, ''])).join('')
+    for (const el of document.querySelectorAll('#plrow .plastic, #glrow .plastic')) fillPlastic(el, el.dataset.type, Number(el.dataset.gl), Number(el.dataset.seed))
     // Records: black, then special editions in colour.
     $('recrow').innerHTML = Array.from({ length: 12 }, (_, k) => {
       const special = k > 0, seed = 7 + shuffle * 12 + k
@@ -1093,6 +1220,12 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
       return `<figure><div class="pair" style="width:${sz * 1.5}px;height:${sz}px"><div class="sl" style="width:${sz}px;height:${sz}px"><img alt="" src="${a.src}"></div><div class="rc" style="width:${sz * 0.94}px;height:${sz * 0.94}px;left:${sz * 0.5}px;bottom:${sz * 0.03}px">${discHtml(vinylLook(a.key, a.special), a.rgb)}</div></div>${inch}″ · ${a.kind === 'Single' ? 'single' : a.kind === 'EP' ? 'EP' : 'album'} · ${Math.round(f * 100)} %</figure>`
     }).join('')
   }
+  // The reflections follow the pointer over a sleeve.
+  for (const id of ['wearrow', 'plrow', 'glrow']) $(id).addEventListener('pointermove', (e) => {
+    const f = e.target.closest('figure'); if (!f) return
+    const box = f.getBoundingClientRect(), gp = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width))
+    for (const el of f.querySelectorAll('.plastic')) el.style.setProperty('--gp', gp.toFixed(3))
+  })
   $('shuffle').onclick = () => { shuffle++; drawLabs() }
   applyWear()
   // A link can open a state, for a screenshot.
