@@ -148,7 +148,15 @@ describe('Artist page', () => {
     // The artist's own page: no artist under each album.
     expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
     expect(screen.queryByRole('link', { name: 'Radiohead' })).toBeNull()
+    // Wider: the window's width, out of the page's columns (remembered).
+    fireEvent.click(screen.getByRole('button', { name: 'Wider: the window’s width' }))
+    expect(localStorage.getItem('album-stage-wide')).toBe('wide')
+    expect(screen.getByRole('region', { name: 'Albums, on a stage' }).closest('.lg\\:grid-cols-\\[minmax\\(0\\,2fr\\)_minmax\\(0\\,1fr\\)\\]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the page’s width' }))
+    expect(localStorage.getItem('album-stage-wide')).toBe('fit')
     fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Crate' }))
+    // No widening in the crate.
+    expect(screen.queryByRole('button', { name: /Wider/ })).toBeNull()
     expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
     // Wear always follows plays: nothing to choose.
     expect(screen.queryByRole('group', { name: 'Wear and tear' })).toBeNull()

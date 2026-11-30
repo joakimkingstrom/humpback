@@ -42,6 +42,10 @@ const LOOK = {
 
 /** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
 const AROUND: Record<FlowMode, [number, number]> = { stage: [8, 8], crate: [7, LOOK.crateBehind] }
+/** A wide Stage: the window's width, less a margin either side, up to this (so it stays a
+ * stage on the widest monitors). */
+const WIDE_MAX = 2000
+const WIDE_MARGIN = 16
 /** Load the next page when this close to the end of what's loaded. */
 const NEAR_END = 20
 /** Albums asked for at once for the backs' track lists. */
@@ -76,6 +80,8 @@ export function AlbumFlow({
   hasMore = false,
   loadMore,
   showArtist = true,
+  wide = false,
+  onWide,
 }: {
   serverId: number
   albums: FlowAlbum[]
@@ -85,11 +91,17 @@ export function AlbumFlow({
   loadMore?: () => void
   /** Off on an artist's own page. */
   showArtist?: boolean
+  /** The Stage at the window's width (with a button to switch, given onWide). */
+  wide?: boolean
+  onWide?: (wide: boolean) => void
 }) {
   const navigate = useNavigate()
   const reduced = useReducedMotion()
+  const outerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
+  // Albums drawn either side on the Stage: more when it's wider.
+  const around = useRef(AROUND.stage[0])
   const parts = useRef(new Map<number, Parts>())
   const last = albums.length - 1
 
@@ -112,15 +124,29 @@ export function AlbumFlow({
   const measure = useCallback(() => {
     const stage = stageRef.current
     if (!stage) return
+    // Wide: out of the page's column to the window's width (centred in the window).
+    const outer = outerRef.current
+    if (mode === 'stage' && wide && outer) {
+      const page = document.documentElement.clientWidth
+      const width = Math.max(outer.clientWidth, Math.min(WIDE_MAX, page - 2 * WIDE_MARGIN))
+      stage.style.width = `${width}px`
+      stage.style.marginLeft = `${(page - width) / 2 - outer.getBoundingClientRect().left}px`
+    } else {
+      stage.style.width = ''
+      stage.style.marginLeft = ''
+    }
     const w = stage.clientWidth || 800
     const side =
-      mode === 'stage' ? Math.round(Math.min(320, Math.max(150, w * 0.34))) : Math.round(Math.min(320, Math.max(180, w * 0.6)))
+      mode === 'stage'
+        ? Math.round(Math.min(wide ? 380 : 320, Math.max(150, w * 0.34)))
+        : Math.round(Math.min(320, Math.max(180, w * 0.6)))
+    around.current = Math.min(30, Math.max(AROUND.stage[0], Math.ceil((w / 2 - side * LOOK.stageSpread) / (side * LOOK.stageGap)) + 2))
     const height = Math.round(side * (mode === 'stage' ? 1.62 : 2.15))
     const shading = Number(getComputedStyle(document.documentElement).getPropertyValue('--flow-shading')) || 1
     size.current = { side, height, shading }
     stage.style.height = `${height}px`
     sceneRef.current?.style.setProperty('--side', `${side}px`)
-  }, [mode])
+  }, [mode, wide])
 
   /** Places every drawn album for where it is now. */
   const place = useCallback(() => {
@@ -135,7 +161,7 @@ export function AlbumFlow({
       for (const [i, { el, shade, front, back }] of parts.current) {
         const d = i - p
         const ad = Math.abs(d)
-        el.style.visibility = ad > AROUND.stage[0] + 0.5 ? 'hidden' : ''
+        el.style.visibility = ad > around.current + 0.5 ? 'hidden' : ''
         delete el.dataset.plain
         if (front) front.style.visibility = ''
         if (back) back.style.visibility = 'hidden'
@@ -235,7 +261,7 @@ export function AlbumFlow({
   /** Which albums are drawn, for where it is now. */
   const rangeFor = useCallback(
     (p: number): [number, number] => {
-      const [before, after] = AROUND[mode]
+      const [before, after] = mode === 'stage' ? [around.current, around.current] : AROUND.crate
       return [Math.max(0, Math.floor(p) - before), Math.max(0, Math.min(last, Math.ceil(p) + after))]
     },
     [mode, last],
@@ -271,30 +297,39 @@ export function AlbumFlow({
       const next = Math.max(0, Math.min(last, Math.round(to)))
       goal.current = next
       setTarget(next)
-      kick()
+      if (reduced && !dragging.current) {
+        // Nothing to animate: there at once (not waiting for a frame).
+        pos.current = next
+        place()
+        const [lo, hi] = rangeFor(next)
+        setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
+      } else kick()
     },
-    [last, kick],
+    [last, kick, reduced, place, rangeFor],
   )
 
   // Size: now, on resizing, and on changing view or theme.
   useLayoutEffect(() => {
-    measure()
-    place()
-    const stage = stageRef.current
-    if (!stage || typeof ResizeObserver === 'undefined') return
     const again = () => {
       measure()
       place()
+      const [lo, hi] = rangeFor(pos.current)
+      setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
     }
+    again()
+    const outer = outerRef.current
+    if (!outer || typeof ResizeObserver === 'undefined') return
     const resized = new ResizeObserver(again)
-    resized.observe(stage)
+    resized.observe(outer)
+    window.addEventListener('resize', again)
     const themed = new MutationObserver(again)
     themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => {
       resized.disconnect()
+      window.removeEventListener('resize', again)
       themed.disconnect()
     }
-  }, [measure, place])
+  }, [measure, place, rangeFor])
   // Albums newly drawn (or their backs): placed before they're seen.
   useLayoutEffect(() => {
     place()
@@ -464,7 +499,7 @@ export function AlbumFlow({
   const level = wearLevel(album.plays)
 
   return (
-    <div className="space-y-4">
+    <div ref={outerRef} className="space-y-4">
       <div
         ref={stageRef}
         role="region"
@@ -492,6 +527,21 @@ export function AlbumFlow({
             />
           ))}
         </div>
+        {mode === 'stage' && onWide && (
+          <Tooltip content={wide ? 'Back to the page’s width' : 'Wider: the window’s width'} className="absolute bottom-3 right-3 z-[5000]">
+            <button
+              type="button"
+              aria-pressed={wide}
+              aria-label={wide ? 'Back to the page’s width' : 'Wider: the window’s width'}
+              onClick={() => onWide(!wide)}
+              className="flex size-8 items-center justify-center rounded-full bg-black/45 text-white/80 backdrop-blur hover:bg-black/60 hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={wide ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+              </svg>
+            </button>
+          </Tooltip>
+        )}
         <p className="sr-only" aria-live="polite">
           {album.title}
           {album.artist_title && showArtist ? ` by ${album.artist_title}` : ''}, {current + 1} of {total}
