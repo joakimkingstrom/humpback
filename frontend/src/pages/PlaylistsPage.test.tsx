@@ -134,6 +134,31 @@ describe('Playlists', () => {
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
   })
 
+  it("links a post-gig playlist to its setlist on setlist.fm", async () => {
+    playlists = [
+      {
+        id: 8,
+        name: 'Portishead post-gig playlist',
+        description: null,
+        definition: { tracks: [304], order: 'listed' },
+        display: {
+          gig: { kind: 'after', date: '2026-11-20' },
+          setlist: { songs: 2, missing: [], missing_count: 0, links: [{ artist: 'Portishead', url: 'https://www.setlist.fm/setlist/portishead/2026/x-1.html' }] },
+        },
+        schedule: 'manual',
+        plex_playlist_key: 9,
+        status: 'ok',
+        error: null,
+        last_result: { count: 2, duration_ms: 400_000 },
+        last_built_at: null,
+        exportable: false,
+      },
+    ]
+    renderAt('/playlists')
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Portishead post-gig playlist' }))
+    expect(await screen.findByRole('link', { name: 'The setlist on setlist.fm' })).toHaveAttribute('href', 'https://www.setlist.fm/setlist/portishead/2026/x-1.html')
+  })
+
   it('shows the playlists as covers or with details, and the rest in a popup', async () => {
     localStorage.removeItem('playlists-view')
     const base = {
