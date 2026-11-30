@@ -1,11 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Link, useNavigate } from 'react-router'
+import { imageUrl, useTracklists } from '../api/library'
+import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay, wornFilter, type Rgb, type WearMode } from '../albumArt'
+import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
-import { Artwork } from './library'
+import type { AlbumView, FlowMode } from '../albumViews'
 import { RateStars } from './RateStars'
+import { Segmented } from './Segmented'
 import { Tooltip } from './Tooltip'
 
-/** What the browser needs of an album (as the library lists them). */
+/** What the views need of an album (as Library → Albums and the artist page list them). */
 export type FlowAlbum = {
   rating_key: number
   title: string
@@ -13,198 +27,444 @@ export type FlowAlbum = {
   year?: number | null
   release_type?: string | null
   user_rating?: number | null
+  plays?: number | null
   artist_rating_key?: number | null
   artist_title?: string | null
 }
 
-export type FlowMode = 'flow' | 'crate'
+/** The look, as chosen in docs/mockups/album-browser.html ("Tune the look"; sizes are in
+ * covers, angles in degrees, times in milliseconds). */
+const LOOK = {
+  stageAngle: 66, stageSpread: 0.85, stageGap: 0.11, stageDepth: 0.45, stagePersp: 2,
+  crateLean: 0, crateFall: 90, crateGap: 0.025, crateEye: 1.05, cratePersp: 4.6, crateBehind: 28,
+  crateStand: 2.8, crateJitter: 0.9, crateEdge: 0.014, crateAway: 0, cratePile: 0.2,
+  wheelStep: 400, wheelGap: 400, ease: 160,
+} // prettier-ignore
 
-/** How many covers either side of the current one are drawn (the rest aren't, so a big
- * library stays fast). */
-const AROUND: Record<FlowMode, [number, number]> = { flow: [8, 8], crate: [2, 11] }
-/** Wheel or trackpad travel, in pixels, to move one album. */
-const WHEEL_STEP = 50
+/** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
+const AROUND: Record<FlowMode, [number, number]> = { stage: [8, 8], crate: [7, LOOK.crateBehind] }
 /** Load the next page when this close to the end of what's loaded. */
 const NEAR_END = 20
-const EASE = 'cubic-bezier(0.22, 0.8, 0.25, 1)'
+/** Albums asked for at once for the backs' track lists. */
+const BATCH = 30
 
-/** The cover size for the room there is: the stage's width, kept between 160 and 340 px. */
-function useCoverSide(mode: FlowMode, shown: boolean) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [side, setSide] = useState(260)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () => {
-      const w = el.clientWidth || 800
-      setSide(Math.round(Math.min(340, Math.max(160, w * (mode === 'flow' ? 0.32 : 0.42)))))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [mode, shown])
-  return [ref, side] as const
+/** Backs drawn so far, by server and album (kept for the session). */
+const backCache = new Map<string, string>()
+
+const raf = (cb: FrameRequestCallback) =>
+  typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : window.setTimeout(() => cb(performance.now()), 16)
+const cancelRaf = (id: number) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : window.clearTimeout(id))
+
+type Parts = { el: HTMLElement; edge?: HTMLElement; shade?: HTMLElement; front?: HTMLElement; back?: HTMLElement }
+type Jitter = { x: number; r: number; l: number; fx: number; fy: number; fr: number }
+
+/** How each album sits a little out of line (the same every time). */
+function jitterOf(key: number): Jitter {
+  const r = seeded(key * 31 + 5)
+  const u = () => (r() - 0.5) * 2
+  return { x: u(), r: u(), l: u(), fx: u(), fy: u(), fr: u() }
 }
 
-/** Cover Flow: the current album faces you; the others stand turned either side of it, on
- * a glossy floor. `d` is how far an album is from the current one (fractional while
- * dragging). */
-function flowStyle(d: number, side: number): CSSProperties {
-  const a = Math.min(1, Math.abs(d))
-  const sign = Math.sign(d)
-  const x = sign * (Math.abs(d) <= 1 ? a * side * 0.62 : side * 0.62 + (Math.abs(d) - 1) * side * 0.2)
-  return {
-    transform: `translateX(${x}px) translateZ(${-a * side * 0.55}px) rotateY(${-sign * a * 62}deg)`,
-    zIndex: 1000 - Math.round(Math.abs(d) * 10),
-  }
-}
-
-/** The crate: records standing in a box, the ones still to come leaning back behind the
- * current one, which is pulled up out of the box; the ones flipped past lie forward,
- * showing their backs. */
-function crateStyle(d: number, side: number): CSSProperties {
-  const gap = side * 0.07
-  let angle: number
-  let z: number
-  let lift: number
-  if (d >= 0) {
-    // Leaning back against the ones behind, all at one angle (so they never cross); the
-    // current one lifted a little.
-    const t = Math.min(1, d)
-    angle = 14
-    z = -d * gap
-    lift = (1 - t) * side * 0.06
-  } else {
-    // Flipped forward: falling towards you, into the box (below its front).
-    const t = Math.min(1, -d)
-    angle = 14 - t * 100
-    z = t * gap
-    lift = (1 - t) * side * 0.06
-  }
-  return {
-    transform: `translateZ(${z}px) translateY(${-lift}px) rotateX(${angle}deg)`,
-    zIndex: 1000 - Math.round(d * 10),
-    opacity: d < -1 ? 0 : 1,
-  }
-}
-
-/** Library → Albums as Cover Flow, or as a crate of records to flip through. Arrow keys,
- * the wheel or trackpad, dragging or swiping, or clicking an album move through them;
- * the current one opens with Enter or a click. */
+/** Library → Albums and the artist page as a Stage or a crate. Arrow keys (anywhere on the
+ * page while it's in view), the wheel or trackpad, dragging or swiping, the buttons and the
+ * slider move through the albums; clicking one brings it to the front, and clicking the
+ * front one (or Enter) opens it. */
 export function AlbumFlow({
   serverId,
   albums,
   total,
   mode,
-  hasMore,
+  wear = 'none',
+  hasMore = false,
   loadMore,
+  showArtist = true,
 }: {
   serverId: number
   albums: FlowAlbum[]
   total: number
   mode: FlowMode
-  hasMore: boolean
-  loadMore: () => void
+  wear?: WearMode
+  hasMore?: boolean
+  loadMore?: () => void
+  /** Off on an artist's own page. */
+  showArtist?: boolean
 }) {
   const navigate = useNavigate()
   const reduced = useReducedMotion()
-  const any = albums.length > 0
-  const [stageRef, side] = useCoverSide(mode, any)
-  const [index, setIndex] = useState(0)
-  const [drag, setDrag] = useState<number | null>(null) // albums moved by the drag so far
+  const stageRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<HTMLDivElement>(null)
+  const parts = useRef(new Map<number, Parts>())
   const last = albums.length - 1
-  const current = Math.min(index, Math.max(0, last))
-  const pos = Math.max(-0.4, Math.min(last + 0.4, current - (drag ?? 0)))
+
+  // Where it is: a fractional index easing towards the goal. State only for what's shown
+  // under it, and which albums are drawn.
+  const [target, setTarget] = useState(0)
+  const pos = useRef(0)
+  const goal = useRef(0)
+  const dragging = useRef(false)
+  const frame = useRef(0)
+  const lastTime = useRef(0)
+  const size = useRef({ side: 260, height: 420, shading: 1 })
+  const [range, setRange] = useState<[number, number]>(() => [0, Math.max(0, Math.min(last, AROUND[mode][1]))])
+  const current = Math.min(target, Math.max(0, last))
   const album = albums[current]
 
-  const clamp = (to: number) => Math.max(0, Math.min(last, Math.round(to)))
-  const go = (to: number) => setIndex(clamp(to))
-  /** Moves from wherever it is by then (quick key presses or wheel turns all count). */
-  const step = (by: number) => setIndex((i) => clamp(Math.min(i, last) + by))
-  const stepRef = useRef(step)
+  // Main colours, from each cover as it loads.
+  const [colours, setColours] = useState<ReadonlyMap<number, Rgb>>(() => new Map())
+
+  const measure = useCallback(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const w = stage.clientWidth || 800
+    const side =
+      mode === 'stage' ? Math.round(Math.min(320, Math.max(150, w * 0.34))) : Math.round(Math.min(320, Math.max(180, w * 0.6)))
+    const height = Math.round(side * (mode === 'stage' ? 1.62 : 2.15))
+    const shading = Number(getComputedStyle(document.documentElement).getPropertyValue('--flow-shading')) || 1
+    size.current = { side, height, shading }
+    stage.style.height = `${height}px`
+    sceneRef.current?.style.setProperty('--side', `${side}px`)
+  }, [mode])
+
+  /** Places every drawn album for where it is now. */
+  const place = useCallback(() => {
+    const { side, height, shading } = size.current
+    const scene = sceneRef.current
+    if (!scene) return
+    const p = pos.current
+    if (mode === 'stage') {
+      const top = side * 0.16
+      scene.style.perspective = `${side * LOOK.stagePersp}px`
+      scene.style.perspectiveOrigin = `50% ${top + side / 2}px`
+      for (const [i, { el, shade, front, back }] of parts.current) {
+        const d = i - p
+        const ad = Math.abs(d)
+        el.style.visibility = ad > AROUND.stage[0] + 0.5 ? 'hidden' : ''
+        delete el.dataset.plain
+        if (front) front.style.visibility = ''
+        if (back) back.style.visibility = 'hidden'
+        const a = Math.min(1, ad)
+        const sg = Math.sign(d)
+        const x = sg * (a * side * LOOK.stageSpread + Math.max(0, ad - 1) * side * LOOK.stageGap)
+        el.style.top = `${top}px`
+        el.style.transformOrigin = '50% 50%'
+        el.style.transform = `translate3d(${x}px,0,${-a * side * LOOK.stageDepth}px) rotateY(${-sg * a * LOOK.stageAngle}deg)`
+        el.style.zIndex = String(1000 - Math.round(ad * 100))
+        if (shade) {
+          // The far edge of a turned cover in shadow.
+          shade.style.background = `linear-gradient(${sg > 0 ? 'to right' : 'to left'}, rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.75))`
+          shade.style.opacity = String(a * 0.85 * shading)
+        }
+      }
+      return
+    }
+    const base = height - side * 0.72 // where the records stand
+    const top = base - side
+    const gap = side * LOOK.crateGap
+    const P = side * LOOK.cratePersp
+    const eye = top - side * LOOK.crateEye
+    const thick = Math.max(2, side * LOOK.crateEdge)
+    scene.style.perspective = `${P}px`
+    scene.style.perspectiveOrigin = `50% ${eye}px`
+    // Whether a record at `angle` (its foot `z` towards you) shows its back: its top drawn
+    // below its foot, as seen from the eye.
+    const showsBack = (angle: number, z: number) => {
+      const a = (angle * Math.PI) / 180
+      const e = eye - base
+      const project = (y: number, zz: number) => e + ((y - e) * P) / (P - zz)
+      return project(-side * Math.cos(a), z - side * Math.sin(a)) > project(0, z)
+    }
+    for (const [i, { el, edge, shade, front, back }] of parts.current) {
+      const d = i - p
+      const hide = d > LOOK.crateBehind || d < -6.5
+      el.style.visibility = hide ? 'hidden' : ''
+      if (edge) edge.style.visibility = hide ? 'hidden' : ''
+      if (hide) continue
+      const jit = jitterOf(Number(el.dataset.key))
+      el.style.top = `${top}px`
+      el.style.transformOrigin = '50% 100%'
+      // Twisted about the upright, so the bottom edge stays on the floor (the line each
+      // record pivots on).
+      const x = jit.x * side * 0.018 * LOOK.crateStand
+      const twist = jit.r * 1.2 * LOOK.crateStand
+      const lean = LOOK.crateLean + jit.l * 1.6 * LOOK.crateStand
+      let transform: string
+      let angle: number
+      let z: number
+      let layer: number
+      if (d >= 0) {
+        // Standing, leaning back against the ones behind.
+        angle = lean
+        z = -d * gap
+        transform = `translate3d(${x}px,0,${z}px) rotateY(${twist}deg) rotateX(${angle}deg)`
+        layer = 4000 - Math.round(d * 20)
+        if (d > 5) el.dataset.plain = ''
+        else delete el.dataset.plain
+        if (shade) {
+          shade.style.background = '#000'
+          shade.style.opacity = String(Math.min(0.75, d * 0.16) * shading)
+        }
+      } else {
+        // Flipped: falling towards you onto the ones already down (each a little less
+        // flat), sliding along the floor, a little askew.
+        const t = Math.min(1, -d)
+        const ease = t * t * (3 - 2 * t)
+        const J = LOOK.crateJitter
+        const resting = LOOK.crateFall - Math.min(8, i * LOOK.cratePile)
+        angle = lean - t * (lean + resting)
+        z = ease * (gap + side * LOOK.crateAway) + ease * jit.fy * side * 0.04 * J
+        transform = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)`
+        layer = 8000 + Math.round(d * 20)
+        delete el.dataset.plain
+        if (shade) {
+          shade.style.background = 'linear-gradient(to top, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.65))'
+          shade.style.opacity = String(Math.min(0.9, t * 0.55 + Math.max(0, -d - 1) * 0.12) * shading)
+        }
+      }
+      el.style.transform = transform
+      el.style.zIndex = String(layer)
+      if (edge) {
+        edge.style.top = `${base}px`
+        edge.style.height = `${thick}px`
+        edge.style.transformOrigin = '50% 0'
+        edge.style.transform = `${transform} translateY(${-side}px) rotateX(-90deg)`
+        edge.style.zIndex = String(layer + 1)
+      }
+      const flipped = showsBack(angle, z)
+      if (front) front.style.visibility = flipped ? 'hidden' : ''
+      if (back) back.style.visibility = flipped ? '' : 'hidden'
+    }
+  }, [mode])
+
+  /** Which albums are drawn, for where it is now. */
+  const rangeFor = useCallback(
+    (p: number): [number, number] => {
+      const [before, after] = AROUND[mode]
+      return [Math.max(0, Math.floor(p) - before), Math.max(0, Math.min(last, Math.ceil(p) + after))]
+    },
+    [mode, last],
+  )
+
+  const tickRef = useRef<FrameRequestCallback>(() => {})
   useEffect(() => {
-    stepRef.current = step
-  })
+    tickRef.current = (now: number) => {
+      const dt = Math.min(64, now - (lastTime.current || now))
+      lastTime.current = now
+      if (!dragging.current) {
+        const k = reduced ? 1 : 1 - Math.exp(-dt / LOOK.ease)
+        pos.current += (goal.current - pos.current) * k
+        if (Math.abs(goal.current - pos.current) < 0.0005) pos.current = goal.current
+      }
+      place()
+      const [lo, hi] = rangeFor(pos.current)
+      setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
+      if (pos.current !== goal.current || dragging.current) frame.current = raf((t) => tickRef.current(t))
+      else {
+        frame.current = 0
+        lastTime.current = 0
+      }
+    }
+  }, [place, rangeFor, reduced])
+  const kick = useCallback(() => {
+    if (!frame.current) frame.current = raf((t) => tickRef.current(t))
+  }, [])
+  useEffect(() => () => cancelRaf(frame.current), [])
+
+  const go = useCallback(
+    (to: number) => {
+      const next = Math.max(0, Math.min(last, Math.round(to)))
+      goal.current = next
+      setTarget(next)
+      kick()
+    },
+    [last, kick],
+  )
+
+  // Size: now, on resizing, and on changing view or theme.
+  useLayoutEffect(() => {
+    measure()
+    place()
+    const stage = stageRef.current
+    if (!stage || typeof ResizeObserver === 'undefined') return
+    const again = () => {
+      measure()
+      place()
+    }
+    const resized = new ResizeObserver(again)
+    resized.observe(stage)
+    const themed = new MutationObserver(again)
+    themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => {
+      resized.disconnect()
+      themed.disconnect()
+    }
+  }, [measure, place])
+  // Albums newly drawn (or their backs): placed before they're seen.
+  useLayoutEffect(() => {
+    place()
+  }, [range, colours, place])
 
   // More of the library, before the end of what's loaded comes into view.
   useEffect(() => {
-    if (hasMore && current >= albums.length - NEAR_END) loadMore()
+    if (hasMore && loadMore && current >= albums.length - NEAR_END) loadMore()
   }, [current, albums.length, hasMore, loadMore])
 
-  // The wheel moves through the albums (not the page) while over them.
+  // The backs' track lists: the drawn albums, in batches (the crate only).
+  const batches = useMemo(() => {
+    if (mode !== 'crate' || albums.length === 0) return []
+    const out: number[][] = []
+    for (let b = Math.floor(range[0] / BATCH); b <= Math.floor(range[1] / BATCH); b++)
+      out.push(albums.slice(b * BATCH, b * BATCH + BATCH).map((a) => a.rating_key))
+    return out
+  }, [mode, albums, range])
+  const lists = useTracklists(serverId, batches)
+  const listsSettled = lists.every((q) => !q.isPending)
+  const tracks = new Map<number, { title: string; duration_ms?: number | null }[]>()
+  for (const q of lists) for (const a of q.data?.albums ?? []) tracks.set(a.rating_key, a.tracks)
+  /** An album's back, once its colour and track list are known (drawn once, then kept). */
+  const backOf = (a: FlowAlbum): string | null => {
+    const key = `${serverId}:${a.rating_key}`
+    if (backCache.has(key)) return backCache.get(key)!
+    const colour = colours.get(a.rating_key)
+    if (!colour || !listsSettled) return null
+    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null })
+    if (url) backCache.set(key, url)
+    return url
+  }
+
+  // The wheel moves through the albums (not the page) while over them: one album for so
+  // much travel, and no faster than one in so long, so a big swipe moves a few.
   useEffect(() => {
     const el = stageRef.current
     if (!el) return
     let travel = 0
-    let quietTimer: number | undefined
+    let quiet: number | undefined
+    let lastStep = 0
     const onWheel = (e: WheelEvent) => {
-      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      const across = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      // In the crate, scrolling down (the content moving down) makes a record fall.
+      const delta = across ? e.deltaX : mode === 'crate' ? -e.deltaY : e.deltaY
       if (!delta) return
       e.preventDefault()
       travel += e.deltaMode === 1 ? delta * 40 : delta
-      const steps = Math.trunc(travel / WHEEL_STEP)
-      if (steps) {
-        travel -= steps * WHEEL_STEP
-        stepRef.current(steps)
+      const now = performance.now()
+      if (Math.abs(travel) >= LOOK.wheelStep && now - lastStep >= LOOK.wheelGap) {
+        const step = Math.sign(travel)
+        go(goal.current + step)
+        lastStep = now
+        travel = Math.max(-LOOK.wheelStep, Math.min(LOOK.wheelStep, travel - step * LOOK.wheelStep)) * 0.5
       }
-      window.clearTimeout(quietTimer)
-      quietTimer = window.setTimeout(() => (travel = 0), 200)
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(() => (travel = 0), 200)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       el.removeEventListener('wheel', onWheel)
-      window.clearTimeout(quietTimer)
+      window.clearTimeout(quiet)
     }
-  }, [stageRef, any])
+  }, [mode, go])
 
-  // Dragging or swiping: the albums follow the finger, and settle on the nearest one.
-  const start = useRef<{ x: number; y: number; id: number; on: number | null; moved: boolean } | null>(null)
-  const spacing = mode === 'flow' ? side * 0.28 : side * 0.22
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+  // The keys work anywhere on the page while the albums are in view (no need to click them
+  // first), except while typing in a field, using a slider, or in a dialog.
+  const inView = useRef(true)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => (inView.current = entry.isIntersecting))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const openRef = useRef<number | null>(null)
+  useEffect(() => {
+    openRef.current = album?.rating_key ?? null
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!inView.current || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select, [role="dialog"]'))) return
+      if (e.key === 'Enter' && t instanceof HTMLElement && t.closest('button, a, summary')) return
+      const back = e.key === 'ArrowLeft' || (mode === 'crate' && e.key === 'ArrowUp')
+      const on = e.key === 'ArrowRight' || (mode === 'crate' && e.key === 'ArrowDown')
+      if (back || on) go(goal.current + (on ? 1 : -1))
+      else if (e.key === 'Home') go(0)
+      else if (e.key === 'End') go(Number.MAX_SAFE_INTEGER)
+      else if (e.key === 'PageDown') go(goal.current + 10)
+      else if (e.key === 'PageUp') go(goal.current - 10)
+      else if (e.key === 'Enter' && openRef.current !== null) navigate(`/library/albums/${openRef.current}`)
+      else return
+      e.preventDefault()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mode, go, navigate])
+
+  // Dragging or swiping: the albums follow the finger, then settle (a flick carries on).
+  const drag = useRef<{ x: number; y: number; id: number; from: number; on: number | null; moved: boolean; t: number; v: number; along: number } | null>(null)
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const on = (e.target as HTMLElement).closest<HTMLElement>('[data-index]')
-    start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, on: on ? Number(on.dataset.index) : null, moved: false }
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, from: pos.current, on: on ? Number(on.dataset.index) : null, moved: false, t: performance.now(), v: 0, along: 0 }
   }
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const s = start.current
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = drag.current
     if (!s || s.id !== e.pointerId) return
-    // Across for Cover Flow; up and down too in the crate (flipping towards you).
     const dx = e.clientX - s.x
     const dy = e.clientY - s.y
-    const along = mode === 'crate' && Math.abs(dy) > Math.abs(dx) ? dy : dx
+    const along = mode === 'stage' || Math.abs(dx) > Math.abs(dy) ? -dx : dy
     if (!s.moved && Math.abs(along) < 6) return
     if (!s.moved) {
       s.moved = true
-      e.currentTarget.setPointerCapture(e.pointerId)
+      dragging.current = true
+      e.currentTarget.setPointerCapture?.(e.pointerId)
     }
-    setDrag(along / spacing)
+    const { side } = size.current
+    const spacing = mode === 'stage' ? side * Math.max(LOOK.stageGap, 0.2) * 1.3 : side * 0.28
+    const now = performance.now()
+    s.v = (along - s.along) / Math.max(1, now - s.t) / spacing
+    s.t = now
+    s.along = along
+    pos.current = Math.max(-0.45, Math.min(last + 0.45, s.from + along / spacing))
+    kick()
   }
-  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    const s = start.current
-    start.current = null
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = drag.current
+    drag.current = null
     if (!s || s.id !== e.pointerId) return
     if (s.moved) {
-      go(current - (drag ?? 0))
-      setDrag(null)
+      dragging.current = false
+      go(pos.current + s.v * 140)
     } else if (s.on !== null) {
-      if (s.on === current) navigate(`/library/albums/${albums[s.on].rating_key}`)
+      if (s.on === goal.current) navigate(`/library/albums/${albums[s.on].rating_key}`)
       else go(s.on)
     }
   }
   const onPointerCancel = () => {
-    start.current = null
-    setDrag(null)
+    drag.current = null
+    dragging.current = false
+    go(pos.current)
   }
+
+  const register = useCallback((i: number, part: keyof Parts, node: HTMLElement | null) => {
+    if (part === 'el') {
+      if (node) parts.current.set(i, { ...parts.current.get(i), el: node })
+      else parts.current.delete(i)
+      return
+    }
+    const found = parts.current.get(i)
+    if (found) found[part] = node ?? undefined
+    else if (node) parts.current.set(i, { [part]: node } as unknown as Parts)
+  }, [])
+
+  const onColour = useCallback((key: number, colour: Rgb) => {
+    setColours((found) => (found.has(key) ? found : new Map(found).set(key, colour)))
+  }, [])
 
   if (!album) return <p className="text-sm text-muted">No albums match.</p>
 
-  const [before, after] = AROUND[mode]
   const shown: number[] = []
-  for (let i = Math.max(0, Math.floor(pos) - before); i <= Math.min(last, Math.ceil(pos) + after); i++) shown.push(i)
-  const transition = drag !== null || reduced ? 'none' : `transform 480ms ${EASE}`
-  const height = mode === 'flow' ? side * 1.6 : side * 1.75
+  for (let i = range[0]; i <= Math.min(range[1], last); i++) shown.push(i)
+  const plays = album.plays ?? 0
+  const level = wearLevel(wear, album.plays, album.year)
 
   return (
     <div className="space-y-4">
@@ -212,189 +472,161 @@ export function AlbumFlow({
         ref={stageRef}
         role="region"
         aria-roledescription="carousel"
-        aria-label={mode === 'flow' ? 'Albums, as Cover Flow' : 'Albums, as a crate of records'}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          const back = e.key === 'ArrowLeft' || (mode === 'crate' && e.key === 'ArrowUp')
-          const on = e.key === 'ArrowRight' || (mode === 'crate' && e.key === 'ArrowDown')
-          if (back || on) step(on ? 1 : -1)
-          else if (e.key === 'Home') go(0)
-          else if (e.key === 'End') go(last)
-          else if (e.key === 'PageDown') step(10)
-          else if (e.key === 'PageUp') step(-10)
-          else if (e.key === 'Enter') navigate(`/library/albums/${album.rating_key}`)
-          else return
-          e.preventDefault()
-        }}
+        aria-label={mode === 'stage' ? 'Albums, on a stage' : 'Albums, as a crate of records'}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        className={`focus-in-box relative touch-none select-none overflow-hidden rounded-2xl outline-none ${
-          mode === 'flow' ? 'bg-gradient-to-b from-black/0 via-black/25 to-black/60' : 'bg-gradient-to-b from-black/0 to-black/40'
-        }`}
-        style={{ height, perspective: mode === 'flow' ? side * 3.2 : side * 4.5, perspectiveOrigin: mode === 'flow' ? '50% 45%' : '50% -110%' }}
+        className="flow-stage"
       >
-        <div
-          className="absolute left-1/2 [transform-style:preserve-3d]"
-          style={{ width: side, height: side, marginLeft: -side / 2, top: mode === 'flow' ? side * 0.2 : side * 0.55 }}
-        >
-          {shown.map((i) => {
-            const d = i - pos
-            const a = albums[i]
-            const style = mode === 'flow' ? flowStyle(d, side) : crateStyle(d, side)
-            return (
-              <div
-                key={a.rating_key}
-                data-index={i}
-                aria-hidden={i !== current}
-                className="absolute inset-0 cursor-pointer [transform-style:preserve-3d]"
-                style={{ ...style, transition, transformOrigin: mode === 'crate' ? '50% 100%' : '50% 50%' }}
-              >
-                {mode === 'flow' ? (
-                  <FlowCover serverId={serverId} album={a} shade={Math.min(1, Math.abs(d))} />
-                ) : (
-                  <Record serverId={serverId} album={a} shade={d > 0 ? Math.min(0.65, d * 0.12) : 0} />
-                )}
-              </div>
-            )
-          })}
-          {mode === 'crate' && <CrateSides side={side} />}
+        <div ref={sceneRef} className="flow-scene">
+          {shown.map((i) => (
+            <Sleeve
+              key={albums[i].rating_key}
+              index={i}
+              serverId={serverId}
+              album={albums[i]}
+              mode={mode}
+              wear={mode === 'crate' ? wearLevel(wear, albums[i].plays, albums[i].year) : 0}
+              colour={colours.get(albums[i].rating_key) ?? null}
+              back={mode === 'crate' ? backOf(albums[i]) : null}
+              register={register}
+              onColour={onColour}
+            />
+          ))}
         </div>
-        {mode === 'crate' && <CrateFront side={side} />}
         <p className="sr-only" aria-live="polite">
           {album.title}
-          {album.artist_title ? ` by ${album.artist_title}` : ''}, {current + 1} of {total}
+          {album.artist_title && showArtist ? ` by ${album.artist_title}` : ''}, {current + 1} of {total}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex gap-1">
-          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(current - 1)} back />
-          <StepButton label="Next album" disabled={current === last} onClick={() => go(current + 1)} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <Link to={`/library/albums/${album.rating_key}`} className="block truncate font-display text-lg font-semibold hover:underline">
-            {album.title}
-          </Link>
-          <p className="truncate text-sm text-muted">
-            {album.artist_rating_key ? (
-              <Link to={`/library/artists/${album.artist_rating_key}`} className="hover:text-text hover:underline">
-                {album.artist_title}
-              </Link>
-            ) : (
-              album.artist_title
-            )}
-            {[album.year, album.release_type && album.release_type !== 'Album' ? album.release_type : null]
+      <div className="grid justify-items-center gap-1.5 text-center">
+        <Link to={`/library/albums/${album.rating_key}`} className="max-w-full truncate font-display text-lg font-semibold hover:underline">
+          {album.title}
+        </Link>
+        <p className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted">
+          {showArtist && album.artist_title && (
+            <>
+              {album.artist_rating_key ? (
+                <Link to={`/library/artists/${album.artist_rating_key}`} className="hover:text-text hover:underline">
+                  {album.artist_title}
+                </Link>
+              ) : (
+                <span>{album.artist_title}</span>
+              )}
+              <span aria-hidden>·</span>
+            </>
+          )}
+          <span>
+            {[album.year, album.release_type && album.release_type !== 'Album' ? album.release_type : null, `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`]
               .filter(Boolean)
-              .map((p) => ` · ${p}`)
-              .join('')}
-          </p>
-        </div>
+              .join(' · ')}
+          </span>
+          {mode === 'crate' && wear !== 'none' && (
+            <Tooltip content={`Wear: ${Math.round(level * 100)} %`}>
+              <span className="ml-1 inline-block h-1 w-12 overflow-hidden rounded-full bg-border align-middle">
+                <span className="block h-full bg-accent" style={{ width: `${Math.round(level * 100)}%` }} />
+              </span>
+            </Tooltip>
+          )}
+        </p>
         <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />
+        <div className="mt-1 flex w-full max-w-xl items-center gap-3">
+          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, last)}
+            value={current}
+            onChange={(e) => go(Number(e.target.value))}
+            aria-label="Move through the albums"
+            className="min-w-0 flex-1"
+            style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
+          />
+          <StepButton label="Next album" disabled={current === last} onClick={() => go(goal.current + 1)} />
+          <span className="whitespace-nowrap text-xs text-muted tabular-nums">
+            {formatCount(current + 1)} of {formatCount(total)}
+          </span>
+        </div>
       </div>
-      <label className="flex items-center gap-3 text-xs text-muted">
-        <input
-          type="range"
-          min={0}
-          max={Math.max(0, last)}
-          value={current}
-          onChange={(e) => go(Number(e.target.value))}
-          aria-label="Move through the albums"
-          className="flex-1"
-          style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
-        />
-        <span className="tabular-nums">
-          {current + 1} of {total}
-        </span>
-      </label>
     </div>
   )
 }
 
-function FlowCover({ serverId, album, shade }: { serverId: number; album: FlowAlbum; shade: number }) {
+/** One album: the sleeve (cover, back, wear), its shading and reflection, and in the crate
+ * its top edge. */
+const Sleeve = memo(function Sleeve({
+  index,
+  serverId,
+  album,
+  mode,
+  wear,
+  colour,
+  back,
+  register,
+  onColour,
+}: {
+  index: number
+  serverId: number
+  album: FlowAlbum
+  mode: FlowMode
+  wear: number
+  colour: Rgb | null
+  back: string | null
+  register: (i: number, part: keyof Parts, node: HTMLElement | null) => void
+  onColour: (key: number, colour: Rgb) => void
+}) {
+  const src = imageUrl(serverId, album.thumb, 512)
+  const tone = colour ?? NO_COLOUR
+  const overlay = wear ? wearOverlay(album.rating_key, wear) : null
   return (
     <>
-      <Artwork serverId={serverId} path={album.thumb} title={album.title} size={512} className="pointer-events-none absolute inset-0 size-full rounded-sm! shadow-2xl" />
-      {/* The glossy floor: the cover again, upside down and fading. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-full mt-1 h-full opacity-30 [mask-image:linear-gradient(to_top,black,transparent_45%)]"
-        style={{ transform: 'scaleY(-1)' }}
-      >
-        <Artwork serverId={serverId} path={album.thumb} title={album.title} size={512} className="size-full rounded-sm!" />
+      <div ref={(n) => register(index, 'el', n)} data-index={index} data-key={album.rating_key} aria-hidden className="flow-item">
+        <div className="flow-sleeve" style={{ background: rgb(tone, 0.6) }}>
+          {src ? (
+            <img
+              ref={(n) => register(index, 'front', n)}
+              src={src}
+              alt=""
+              decoding="async"
+              draggable={false}
+              onLoad={(e) => {
+                const found = mainColour(e.currentTarget)
+                if (found) onColour(album.rating_key, found)
+              }}
+              style={{ filter: mode === 'crate' ? wornFilter(wear) : undefined }}
+            />
+          ) : (
+            <span
+              ref={(n) => register(index, 'front', n)}
+              className="absolute inset-0 flex items-center justify-center font-display text-5xl font-bold text-white/60"
+            >
+              {album.title.slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          {mode === 'crate' && back && (
+            <img ref={(n) => register(index, 'back', n)} src={back} alt="" draggable={false} style={{ visibility: 'hidden' }} />
+          )}
+          {overlay && <img src={overlay} alt="" draggable={false} />}
+        </div>
+        <div ref={(n) => register(index, 'shade', n)} className="flow-shade" />
+        {mode === 'stage' && src && (
+          <div className="flow-reflect">
+            <img src={src} alt="" draggable={false} />
+          </div>
+        )}
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-sm bg-black transition-opacity" style={{ opacity: shade * 0.45 }} />
-    </>
-  )
-}
-
-/** A record in its sleeve: the cover on the front, plain card on the back. */
-function Record({ serverId, album, shade }: { serverId: number; album: FlowAlbum; shade: number }) {
-  return (
-    <>
-      <div className="absolute inset-0 [backface-visibility:hidden]">
-        <Artwork serverId={serverId} path={album.thumb} title={album.title} size={512} className="pointer-events-none size-full rounded-[3px]! shadow-[0_-6px_18px_rgba(0,0,0,0.45)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[3px] bg-black" style={{ opacity: shade }} />
-        {/* The sleeve's top edge, catching the light. */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/35" />
-      </div>
-      <div
-        aria-hidden
-        className="absolute inset-0 rounded-[3px] bg-[linear-gradient(160deg,#cdbb9c,#a8946f)] shadow-inner [backface-visibility:hidden]"
-        style={{ transform: 'rotateY(180deg)' }}
-      >
-        <div className="absolute inset-[18%] rounded-full border border-black/10" />
-      </div>
-    </>
-  )
-}
-
-/** The box's two sides, in the same 3D space as the records (so they stand around them). */
-function CrateSides({ side }: { side: number }) {
-  const depth = side * 1.05
-  const height = side * 0.4
-  return (
-    <>
-      {[-1, 1].map((sign) => (
+      {mode === 'crate' && (
         <div
-          key={sign}
-          aria-hidden
-          className="pointer-events-none absolute"
-          style={{
-            width: depth,
-            height,
-            left: side / 2 - depth / 2,
-            top: side - height,
-            transform: `translateX(${sign * side * 0.64}px) translateZ(${-depth / 2 + side * 0.08}px) rotateY(90deg)`,
-            background: 'linear-gradient(180deg, #8a5a31, #5a3518)',
-            boxShadow: 'inset 0 3px 0 #b98250',
-          }}
+          ref={(n) => register(index, 'edge', n)}
+          className="flow-edge"
+          style={{ background: `linear-gradient(to bottom, rgb(255 255 255 / 0.4), ${rgb(tone, 0.7)} 35%, ${rgb(tone, 0.35)})` }}
         />
-      ))}
+      )}
     </>
   )
-}
-
-/** The front of the wooden box the records stand in, with a hand hole. */
-function CrateFront({ side }: { side: number }) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute left-1/2 bottom-0 z-[2000] rounded-t-md shadow-[0_-10px_30px_rgba(0,0,0,0.5)]"
-      style={{
-        width: side * 1.3,
-        marginLeft: -side * 0.65,
-        height: side * 0.42,
-        background:
-          'repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 38px, rgba(0,0,0,0.06) 38px 40px), linear-gradient(180deg, #a06a3c, #7b4b26 55%, #5e3819)',
-      }}
-    >
-      <div className="absolute inset-x-0 top-0 h-2 rounded-t-md bg-[#b98250]" />
-      <div className="absolute left-1/2 top-[22%] h-[14%] w-[26%] -translate-x-1/2 rounded-full bg-black/55 shadow-[inset_0_3px_6px_rgba(0,0,0,0.7)]" />
-    </div>
-  )
-}
+})
 
 function StepButton({ label, onClick, disabled, back = false }: { label: string; onClick: () => void; disabled: boolean; back?: boolean }) {
   return (
@@ -404,7 +636,7 @@ function StepButton({ label, onClick, disabled, back = false }: { label: string;
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-9 items-center justify-center rounded-full border border-border text-muted hover:text-text disabled:opacity-40"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-muted hover:text-text disabled:opacity-40"
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={back ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
@@ -413,20 +645,18 @@ function StepButton({ label, onClick, disabled, back = false }: { label: string;
   )
 }
 
-export type AlbumView = 'grid' | FlowMode
-
 const VIEW_ICONS: Record<AlbumView, string> = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  flow: 'M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16',
-  crate: 'M6 12l2-8h9l1 8M8.5 12l1.5-5h5l1 5M3.5 12h17v8h-17zM10 16h4',
+  stage: 'M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16',
+  crate: 'M5 9h14M5.5 6.5h13M6 4h12M4 11.5h16v8.5H4z',
 }
 const VIEW_NAMES: [AlbumView, string][] = [
   ['grid', 'Grid'],
-  ['flow', 'Cover Flow'],
+  ['stage', 'Stage'],
   ['crate', 'Crate'],
 ]
 
-/** Grid, Cover Flow or crate: icons (named in tooltips), to leave the row room. */
+/** Grid, Stage or Crate: icons (named in tooltips), to leave the row room. */
 export function AlbumViewSwitch({ value, onChange }: { value: AlbumView; onChange: (view: AlbumView) => void }) {
   return (
     <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
@@ -446,5 +676,22 @@ export function AlbumViewSwitch({ value, onChange }: { value: AlbumView; onChang
         </Tooltip>
       ))}
     </div>
+  )
+}
+
+/** By plays, by age, or none: the crate's wear and tear. */
+export function WearSwitch({ value, onChange }: { value: WearMode; onChange: (mode: WearMode) => void }) {
+  return (
+    <Segmented
+      label="Wear and tear"
+      prefix="Wear"
+      value={value}
+      onChange={onChange}
+      options={[
+        ['plays', 'By plays'],
+        ['age', 'By age'],
+        ['none', 'None'],
+      ]}
+    />
   )
 }

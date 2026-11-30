@@ -10,8 +10,10 @@ import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { AlbumFlow, AlbumViewSwitch, type AlbumView, type FlowMode } from '../components/AlbumFlow'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { WearMode } from '../albumArt'
+import { AlbumFlow, AlbumViewSwitch, WearSwitch } from '../components/AlbumFlow'
+import { ALBUM_VIEWS, useWearMode, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -171,7 +173,8 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
-  const [view, setView] = useStoredChoice<AlbumView>('library-albums-view', ['grid', 'flow', 'crate'], 'grid')
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  const [wear, setWear] = useWearMode()
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -231,30 +234,43 @@ function AlbumsView({ serverId }: { serverId: number }) {
             },
           )}
         </div>
+        {view === 'crate' && <WearSwitch value={wear} onChange={setWear} />}
       </div>
       {view === 'grid' ? (
         <AlbumGrid serverId={serverId} albums={albums} size={size} />
       ) : (
         // Back to the first album when what's shown changes.
-        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} />
+        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} wear={wear} />
       )}
     </>
   )
 }
 
-function AlbumFlowView({ serverId, albums, mode }: { serverId: number; albums: ReturnType<typeof useLibraryAlbums>; mode: FlowMode }) {
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = albums
+function AlbumFlowView({
+  serverId,
+  albums,
+  mode,
+  wear,
+}: {
+  serverId: number
+  albums: ReturnType<typeof useLibraryAlbums>
+  mode: FlowMode
+  wear: WearMode
+}) {
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
   const loadMore = useCallback(() => {
     if (!isFetchingNextPage) void fetchNextPage()
   }, [isFetchingNextPage, fetchNextPage])
+  const items = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   if (albums.isPending) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   return (
     <AlbumFlow
       serverId={serverId}
-      albums={albums.data.pages.flatMap((p) => p.items)}
+      albums={items}
       total={albums.data.pages[0]?.total ?? 0}
       mode={mode}
+      wear={wear}
       hasMore={Boolean(hasNextPage)}
       loadMore={loadMore}
     />
@@ -738,27 +754,57 @@ function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['Alb
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 }
 
-/** An artist's releases, grouped by type (albums, EPs, singles, live, compilations…). */
+/** An artist's releases: grouped by type (albums, EPs, singles, live, compilations…), or
+ * all in one Stage or crate, in the same order. */
 function Releases({
   serverId,
+  artist,
   albums,
   size,
   setSize,
 }: {
   serverId: number
+  artist: string
   albums: Schemas['AlbumSummary'][]
   size: CoverSize
   setSize: (size: CoverSize) => void
 }) {
   const lyricsIcons = useLyricsIcons()
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ALBUM_VIEWS, 'grid')
+  const [wear, setWear] = useWearMode()
   const ordered = releaseGroups(albums)
+  const strip = useMemo(
+    () => releaseGroups(albums).flatMap(([, items]) => items.map((al) => ({ ...al, artist_title: artist }))),
+    [albums, artist],
+  )
+  if (view !== 'grid' && albums.length > 0)
+    return (
+      <Card
+        title={ordered.length > 1 ? 'Releases' : 'Albums'}
+        action={
+          <div className="flex flex-wrap justify-end gap-2">
+            {view === 'crate' && <WearSwitch value={wear} onChange={setWear} />}
+            <AlbumViewSwitch value={view} onChange={setView} />
+          </div>
+        }
+      >
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} wear={wear} showArtist={false} />
+      </Card>
+    )
   return (
     <>
       {ordered.map(([type, items]) => (
         <Card
           key={type}
           title={ordered.length > 1 ? (RELEASE_HEADINGS[type] ?? type) : 'Albums'}
-          action={type === ordered[0][0] ? <CoverSizeSwitch value={size} onChange={setSize} /> : undefined}
+          action={
+            type === ordered[0][0] ? (
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlbumViewSwitch value={view} onChange={setView} />
+                <CoverSizeSwitch value={size} onChange={setSize} />
+              </div>
+            ) : undefined
+          }
         >
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
@@ -996,7 +1042,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}
-          <Releases serverId={serverId} albums={a.albums} size={size} setSize={setSize} />
+          <Releases serverId={serverId} artist={a.title} albums={a.albums} size={size} setSize={setSize} />
           <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
         </div>
         <div className="space-y-6">

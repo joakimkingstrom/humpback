@@ -92,16 +92,16 @@ it('finds an artist’s albums by the artist’s name too', async () => {
   await vi.waitFor(() => expect(asked.at(-1)?.searchParams.get('q')).toBe('radiohead'))
 })
 
-it('shows the albums as Cover Flow or a crate, remembered in this browser', async () => {
+it('shows the albums on a stage or as a crate, remembered in this browser', async () => {
   renderLibrary('/library/albums')
   const views = await screen.findByRole('group', { name: 'Show the albums as' })
-  fireEvent.click(within(views).getByRole('button', { name: 'Cover Flow' }))
-  expect(await screen.findByRole('region', { name: 'Albums, as Cover Flow' })).toBeInTheDocument()
+  fireEvent.click(within(views).getByRole('button', { name: 'Stage' }))
+  expect(await screen.findByRole('region', { name: 'Albums, on a stage' })).toBeInTheDocument()
   // No cover sizes there.
   expect(screen.queryByRole('group', { name: 'Cover size' })).toBeNull()
-  expect(localStorage.getItem('library-albums-view')).toBe('flow')
+  expect(localStorage.getItem('library-albums-view')).toBe('stage')
   cleanup()
   renderLibrary('/library/albums')
-  expect(await screen.findByRole('region', { name: 'Albums, as Cover Flow' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Albums, on a stage' })).toBeInTheDocument()
   localStorage.clear()
 })
