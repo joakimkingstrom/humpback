@@ -422,6 +422,56 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
     assert missing.status_code == 404
 
 
+async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
+    """The artists with the most covers, the artists others cover most, and the songs with
+    the most covers, from what's been looked up."""
+    owner, sid = await owner_with_library(app, plex)
+    now = dt.datetime.now(dt.UTC)
+    karma = "https://secondhandsongs.com/performance/1"
+    async with get_sessionmaker()() as db:
+        for artist_key, title_norm, status, artist, title, url in (
+            # Two covers of Radiohead's Karma Police, and one of someone else's song.
+            ("portishead", "glory box", "cover", "Radiohead", "Karma Police", karma),
+            ("secret band", "secret song", "cover", "The Radiohead", "Karma Police", karma),
+            ("radiohead", "lucky", "cover", "The Unknowns", "Lucky Day", "https://x/2"),
+            ("radiohead", "paranoid android", "original", None, None, None),
+        ):
+            db.add(
+                SongCover(
+                    artist_key=artist_key, title_norm=title_norm, status=status,
+                    original_artist=artist, original_title=title, original_url=url,
+                    source="secondhandsongs", tried="secondhandsongs", requests=0, checked_at=now,
+                )
+            )  # fmt: skip
+        await db.commit()
+
+    stats = (await owner.get(f"/api/servers/{sid}/library/stats/covers")).json()
+    assert (stats["covers"], stats["checked"]) == (3, 4)
+    assert stats["songs"] >= 5
+    assert [(a["name"], a["songs"]) for a in stats["most_covers"]] == [
+        ("Portishead", 1),
+        ("Radiohead", 1),
+        ("Secret Band", 1),
+    ]
+    # Radiohead, covered twice by two artists (named in the library, as "The Radiohead" too).
+    assert [
+        (a["name"], a["rating_key"], a["songs"], a["artists"]) for a in stats["most_covered"]
+    ] == [
+        ("Radiohead", 100, 2, 2),
+        ("The Unknowns", None, 1, 1),
+    ]
+    # One cover isn't "most versions".
+    assert stats["most_versions"] == [
+        {
+            "title": "Karma Police",
+            "artist": "Radiohead",
+            "artist_rating_key": 100,
+            "versions": 2,
+            "artists": 2,
+        }
+    ]
+
+
 async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     """A cover with no original artist (MusicBrainz's): the library's songs of its title by
     other artists, oldest first, one of which an admin can choose as the original."""

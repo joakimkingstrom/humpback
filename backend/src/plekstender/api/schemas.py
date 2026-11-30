@@ -387,6 +387,35 @@ class ArtistSummary(BaseModel):
     album_count: int
 
 
+class CoverStatArtist(BaseModel):
+    name: str
+    rating_key: int | None = Field(description="Their page, when they're in the library.")
+    thumb: str | None
+    songs: int = Field(
+        description="Covers: how many songs of theirs are covers / of theirs covered."
+    )
+    artists: int = Field(
+        description="For the most covered: how many different artists covered them (else 0)."
+    )
+
+
+class CoverStatSong(BaseModel):
+    title: str
+    artist: str | None = Field(description="Whose song it is.")
+    artist_rating_key: int | None
+    versions: int = Field(description="Covers of it in the library.")
+    artists: int = Field(description="By how many different artists.")
+
+
+class CoverStatsOut(BaseModel):
+    songs: int = Field(description="Different songs in the library.")
+    checked: int = Field(description="Of those, looked up (Cover songs).")
+    covers: int = Field(description="Of those, covers.")
+    most_covers: list[CoverStatArtist] = Field(description="Artists with the most covers.")
+    most_covered: list[CoverStatArtist] = Field(description="Artists covered most by others.")
+    most_versions: list[CoverStatSong] = Field(description="Songs with the most covers.")
+
+
 class SeenLiveArtist(BaseModel):
     rating_key: int
     title: str
