@@ -5,6 +5,8 @@ import { useStoredChoice } from './storedChoice'
 export type FlowMode = 'stage' | 'crate'
 export type AlbumView = 'grid' | FlowMode
 export const ALBUM_VIEWS: AlbumView[] = ['grid', 'stage', 'crate']
+/** The artist page: no Stage (it didn't sit well in a card in the page's column). */
+export const ARTIST_VIEWS: AlbumView[] = ['grid', 'crate']
 
 /** Whether the Stage spreads to the window's width (remembered in this browser). */
 export function useStageWide(): [boolean, (wide: boolean) => void] {
