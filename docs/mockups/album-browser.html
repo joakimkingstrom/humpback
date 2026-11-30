@@ -247,7 +247,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   </section>
   <section class="lab" id="recordlab">
     <h3>Records</h3>
-    <p>Most are black. A special edition (remaster, deluxe, anniversary, reissue, picture disc…) is pressed on colour vinyl: one colour, splattered, or swirled; always the same for the same album. The numbers are albums' seeds, so shuffle to see more.</p>
+    <p>Most are black. A special edition (remaster, deluxe, anniversary, reissue, picture disc…) is pressed on colour vinyl: one colour, splattered, or a pinwheel of distinct colours; always the same for the same album. The numbers are albums' seeds, so shuffle to see more.</p>
     <div class="labrow" id="recrow"></div>
     <p style="margin:14px 0 8px">Splatter only: the colour bursts out from the label, on a solid, a clear or a dark base.</p>
     <div class="labrow" id="splatrow"></div>
@@ -552,7 +552,40 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     }
     const url = c.toDataURL('image/png'); splatCache.set(seed, url); return url
   }
-  /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or swirled. */
+  const pinCache = new Map()
+  function hslRgb(h, sat, l) {
+    const a = sat * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)) }
+    return [f(0), f(8), f(4)].map((v) => Math.round(v * 255))
+  }
+  /** A pinwheel, as pressed: two to four wedges of distinct colour (often with white or clear between), curving
+   * out from the label, with only a thin soft edge where they meet. */
+  function pinwheel(seed) {
+    if (pinCache.has(seed)) return pinCache.get(seed)
+    const S = 360, R = S / 2
+    const r = mixed(seed * 5 + 3)
+    const hue = Math.floor(r() * 360), WHITE = [236, 238, 236]
+    const pick = (k) => hslRgb((hue + k * (80 + Math.floor(r() * 100))) % 360, 0.78, 0.5)
+    const kind = Math.floor(r() * 3)
+    const c1 = pick(0), c2 = pick(1), c3 = pick(2)
+    const wedges = kind === 0 ? [c1, WHITE, c2, WHITE] : kind === 1 ? [c1, c2, c3] : [c1, c2]
+    const n = wedges.length, twist = (0.35 + r() * 0.5) * (r() < 0.5 ? 1 : -1), turn = r()
+    const c = document.createElement('canvas'); c.width = c.height = S
+    const g = c.getContext('2d'); const img = g.createImageData(S, S)
+    const edge = 0.05 // how soft a wedge's edge is, of a wedge
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = x - R + 0.5, dy = y - R + 0.5, rad = Math.hypot(dx, dy) / R
+      let t = (Math.atan2(dy, dx) / (Math.PI * 2) + 1 + turn - twist * rad * 0.5) % 1
+      t *= n
+      const i = Math.floor(t), f = t - i
+      const a = wedges[i % n], b = wedges[(i + 1) % n]
+      const m = f < 1 - edge ? 0 : (f - (1 - edge)) / edge // blend only in the last bit of a wedge
+      const k = m * m * (3 - 2 * m), o = (y * S + x) * 4
+      img.data[o] = a[0] + (b[0] - a[0]) * k; img.data[o + 1] = a[1] + (b[1] - a[1]) * k; img.data[o + 2] = a[2] + (b[2] - a[2]) * k; img.data[o + 3] = 255
+    }
+    g.putImageData(img, 0, 0)
+    const url = c.toDataURL('image/png'); pinCache.set(seed, url); return url
+  }
+  /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or a pinwheel. */
   function vinylLook(seed, special, force) {
     if (!special) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, #0e0e0e 0 1.5px, #1d1d1d 1.5px 3px)'].join(', ')
     const r = mixed(seed * 2654435 + 11)
@@ -562,8 +595,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     if (kind === 0) return [...layers, base].join(', ')
     // (finer grooves than on a solid colour: the base can be white)
     if (kind === 1) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .08) 0 1px, transparent 1px 3px)', `url(${splatter(seed)}) center / cover`].join(', ')
-    const a = Math.floor(r() * 360)
-    return [...layers, `conic-gradient(from ${a}deg, ${base}, hsl(${(hue + 70) % 360} 78% 55%), hsl(${(hue + 190) % 360} 70% 50%), ${base})`].join(', ')
+    return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .1) 0 1px, transparent 1px 3px)', `url(${pinwheel(seed)}) center / cover`].join(', ')
   }
   const rgbOf = ([r, g, b], k = 1) => `rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`
   const discHtml = (look, rgb) => `<div class="disc" style="background:${look}"><div class="label" style="background:${rgbOf(rgb)}"><i></i></div></div>`
