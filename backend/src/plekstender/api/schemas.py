@@ -435,6 +435,11 @@ class AlbumSummary(BaseModel):
     track_count: int | None
     user_rating: float | None
     plays: int
+    play_rank: float | None = Field(
+        default=None,
+        description="Where it stands among the albums played: 0 the least, 1 the most. None"
+        " when it has no plays.",
+    )
     release_type: str = Field(
         default="Album",
         description="Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).",

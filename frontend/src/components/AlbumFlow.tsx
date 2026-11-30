@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay, wornFilter, type Rgb } from '../albumArt'
+import { mainColour, NO_COLOUR, plasticSleeve, rgb, seeded, sleeveBack, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -29,6 +29,8 @@ export type FlowAlbum = {
   release_type?: string | null
   user_rating?: number | null
   plays?: number | null
+  /** Where it stands among the albums played, 0 the least to 1 the most (none: not played). */
+  play_rank?: number | null
   artist_rating_key?: number | null
   artist_title?: string | null
 }
@@ -516,7 +518,9 @@ export function AlbumFlow({
   const shown: number[] = []
   for (let i = range[0]; i <= Math.min(range[1], last); i++) shown.push(i)
   const plays = album.plays ?? 0
-  const level = wearLevel(album.plays)
+  const level = wearLevel(album.plays, album.play_rank)
+  const sealed = !plays
+  const rank = wearRank(album.play_rank)
 
   return (
     <div ref={outerRef} className="space-y-4">
@@ -541,7 +545,8 @@ export function AlbumFlow({
                 serverId={serverId}
                 album={a}
                 mode={mode}
-                wear={mode === 'crate' ? wearLevel(a.plays) : 0}
+                wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
+                sealed={mode === 'crate' && Boolean(albums[i]) && !a.plays}
                 colour={colours.get(a.rating_key) ?? null}
                 back={mode === 'crate' && albums[i] ? backOf(a) : null}
                 register={register}
@@ -600,7 +605,7 @@ export function AlbumFlow({
             </span>
           )}
           {mode === 'crate' && loaded && (
-            <Tooltip content={`Wear: ${Math.round(level * 100)} %`}>
+            <Tooltip content={`${wearName(level, sealed)}${rank ? `, ${rank}` : ''}`}>
               <span className="ml-1 inline-block h-1 w-12 overflow-hidden rounded-full bg-border align-middle">
                 <span className="block h-full bg-accent" style={{ width: `${Math.round(level * 100)}%` }} />
               </span>
@@ -639,6 +644,7 @@ const Sleeve = memo(function Sleeve({
   album,
   mode,
   wear,
+  sealed,
   colour,
   back,
   register,
@@ -649,6 +655,8 @@ const Sleeve = memo(function Sleeve({
   album: FlowAlbum
   mode: FlowMode
   wear: number
+  /** Not played yet: in its plastic sleeve. */
+  sealed: boolean
   colour: Rgb | null
   back: string | null
   register: (i: number, part: keyof Parts, node: HTMLElement | null) => void
@@ -656,7 +664,7 @@ const Sleeve = memo(function Sleeve({
 }) {
   const src = imageUrl(serverId, album.thumb, 512)
   const tone = colour ?? NO_COLOUR
-  const overlay = wear ? wearOverlay(album.rating_key, wear) : null
+  const overlay = sealed ? plasticSleeve(album.rating_key) : wear ? wearOverlay(album.rating_key, wear) : null
   return (
     <>
       <div ref={(n) => register(index, 'el', n)} data-index={index} data-key={album.rating_key} aria-hidden className="flow-item">

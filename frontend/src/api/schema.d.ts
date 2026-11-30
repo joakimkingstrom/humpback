@@ -5939,6 +5939,11 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
+            /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
              * @default Album
@@ -6145,6 +6150,11 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
+            /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
              * @default Album
@@ -6196,6 +6206,11 @@ export interface components {
             user_rating: number | null;
             /** Plays */
             plays: number;
+            /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
             /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
@@ -12345,6 +12360,11 @@ export interface components {
             user_rating: number | null;
             /** Plays */
             plays: number;
+            /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
             /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).

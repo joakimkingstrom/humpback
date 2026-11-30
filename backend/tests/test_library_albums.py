@@ -104,3 +104,31 @@ async def test_where_each_letter_starts(app: FastAPI, plex: FakePlex) -> None:
     assert await index(sort="newest") == [("2020s", 0, 1), ("2010s", 1, 1), ("1990s", 2, 2)]
     # The other sorts have no such order.
     assert await index(sort="plays") == []
+
+
+async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePlex) -> None:
+    """`play_rank`: 0 for the least played album to 1 for the most, among the played ones
+    (albums with no plays have none, and don't count)."""
+    from sqlalchemy import update
+
+    from plekstender.db import get_sessionmaker
+    from plekstender.db.models import UserItemState
+
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/library/albums"
+    async with get_sessionmaker()() as db:
+        for key, plays in ((200, 10), (201, 3), (202, 1)):  # the fourth, Secret Album, isn't played
+            await db.execute(
+                update(UserItemState)
+                .where(UserItemState.item_type == "album", UserItemState.rating_key == key)
+                .values(view_count=plays, listens=0)
+            )
+        await db.commit()
+    items = (await owner.get(base, params={"sort": "title"})).json()["items"]
+    ranks = {a["title"]: (a["plays"], a["play_rank"]) for a in items}
+    assert ranks == {
+        "Dummy": (1, 0.0),  # least played of the three
+        "OK Computer": (10, 1.0),
+        "OK Computer OKNOTOK": (3, 0.5),
+        "Secret Album": (0, None),
+    }

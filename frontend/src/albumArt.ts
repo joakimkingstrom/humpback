@@ -157,11 +157,88 @@ export function sleeveBack({
   return o.toDataURL('image/jpeg', 0.85)
 }
 
-/** Wear from 0 (new) to 1 (well loved), by plays on a log scale: the first plays show, the
- * hundredth adds little, and it's worn out at WORN_OUT plays. */
-export const WORN_OUT = 150
-export function wearLevel(plays: number | null | undefined): number {
-  return Math.min(1, Math.log1p(Math.max(0, plays ?? 0)) / Math.log1p(WORN_OUT))
+/** Where wear starts and gets heavy, as how far up the albums played an album is (0 the least
+ * played, 1 the most): the lower half show none; from the middle it builds; the top tenth are
+ * heavily worn, and the top twentieth the worst, with the outline of the record itself showing
+ * through the sleeve. */
+export const WEAR = { from: 0.5, heavy: 0.9, worst: 0.95 } as const
+
+/** Wear from 0 (none) to 1 (the worst), by where the album stands among those played (`rank`,
+ * 0 to 1, from the server), not by a number of plays: the same few albums wear whatever
+ * the library's listening adds up to. An album with no plays has none. */
+export function wearLevel(plays: number | null | undefined, rank: number | null | undefined): number {
+  if (!plays || plays <= 0 || rank == null || rank < WEAR.from) return 0
+  if (rank < WEAR.heavy) return (0.55 * (rank - WEAR.from)) / (WEAR.heavy - WEAR.from)
+  if (rank < WEAR.worst) return 0.55 + (0.3 * (rank - WEAR.heavy)) / (WEAR.worst - WEAR.heavy)
+  return 0.85 + (0.15 * (rank - WEAR.worst)) / (1 - WEAR.worst)
+}
+
+/** What the wear is called, from the album's mint sleeve to a well-worn one. */
+export function wearName(level: number, sealed: boolean): string {
+  if (sealed) return 'Sealed'
+  if (level <= 0) return 'Mint'
+  if (level < 0.3) return 'Very good'
+  if (level < 0.6) return 'Good'
+  if (level < 0.85) return 'Well loved'
+  return 'Worn out'
+}
+
+/** "In your top 5 %" of the albums played, for the ones that stand high enough to wear. */
+export function wearRank(rank: number | null | undefined): string | null {
+  if (rank == null || rank < WEAR.from) return null
+  return `in your top ${Math.max(1, Math.round((1 - rank) * 100))} % of played albums`
+}
+
+const sleeveCache = new Map<number, string | null>()
+
+/** The clear plastic sleeve a new record comes in, over the cover: a glossy sheen across it, a
+ * lighter edge, the seam along the top, a few creases and glints in the corners. Kept per
+ * album (each a little different). */
+export function plasticSleeve(seed: number): string | null {
+  if (sleeveCache.has(seed)) return sleeveCache.get(seed)!
+  const made = canvas()
+  if (!made) return null
+  const [c, g] = made
+  const r = seeded(seed * 7919 + 3)
+  const tilt = (r() - 0.5) * 120
+  const sheen = g.createLinearGradient(tilt, 0, 400 - tilt, 400)
+  sheen.addColorStop(0, 'rgba(255,255,255,.22)')
+  sheen.addColorStop(0.3, 'rgba(255,255,255,.03)')
+  sheen.addColorStop(0.46, 'rgba(255,255,255,.2)')
+  sheen.addColorStop(0.58, 'rgba(255,255,255,.02)')
+  sheen.addColorStop(1, 'rgba(255,255,255,.12)')
+  g.fillStyle = sheen
+  g.fillRect(0, 0, 400, 400)
+  g.lineWidth = 4
+  g.strokeStyle = 'rgba(255,255,255,.4)'
+  g.strokeRect(2, 2, 396, 396)
+  g.lineWidth = 1.5
+  g.strokeStyle = 'rgba(0,0,0,.18)'
+  g.strokeRect(5, 5, 390, 390)
+  const seam = 10 + r() * 6
+  g.fillStyle = 'rgba(255,255,255,.55)'
+  g.fillRect(0, seam, 400, 1.5)
+  g.fillStyle = 'rgba(0,0,0,.16)'
+  g.fillRect(0, seam + 1.5, 400, 2)
+  for (let k = 0; k < 7; k++) {
+    const x = r() * 400, y = 30 + r() * 360, len = 30 + r() * 110, a = (r() - 0.5) * 0.9
+    g.strokeStyle = `rgba(255,255,255,${0.1 + r() * 0.16})`
+    g.lineWidth = 0.6 + r() * 0.9
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len)
+    g.stroke()
+  }
+  for (const [cx, cy] of [[0, 0], [400, 400]]) {
+    const glint = g.createRadialGradient(cx, cy, 0, cx, cy, 70)
+    glint.addColorStop(0, 'rgba(255,255,255,.35)')
+    glint.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = glint
+    g.fillRect(cx - 80, cy - 80, 160, 160)
+  }
+  const url = c.toDataURL('image/png')
+  sleeveCache.set(seed, url)
+  return url
 }
 
 /** The filter that fades a worn cover's colours. */
@@ -227,6 +304,22 @@ export function wearOverlay(seed: number, wear: number): string | null {
     g.beginPath(); g.moveTo(cx + sx * (s + 2), cy); g.lineTo(cx, cy + sy * (s * 0.9 + 2)); g.stroke()
   }
   if (level >= 0.85) {
+    // The worst: the record's own outline rubbed through the cardboard, a pale ring with a
+    // darker edge just inside it.
+    const strength = Math.min(1, (level - 0.7) / 0.3)
+    g.save()
+    g.translate(200, 200)
+    g.lineWidth = 7
+    g.strokeStyle = `rgba(250,246,236,${0.34 * strength})`
+    g.beginPath()
+    g.arc(0, 0, 176, 0, Math.PI * 2)
+    g.stroke()
+    g.lineWidth = 2
+    g.strokeStyle = `rgba(0,0,0,${0.2 * strength})`
+    g.beginPath()
+    g.arc(0, 0, 172, 0, Math.PI * 2)
+    g.stroke()
+    g.restore()
     const x0 = 60 + r() * 160, len = 50 + r() * 90
     g.fillStyle = 'rgba(245,240,228,.85)'
     g.fillRect(x0, 0, len, 3)

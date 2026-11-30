@@ -737,6 +737,27 @@ async def album_videos(db: DbDep, server_id: int, album_keys: list[int]) -> dict
     return found
 
 
+async def play_ranks(db: DbDep, user_id: int, us: UserServer, keys: list[int]) -> dict[int, float]:
+    """Where each of these albums stands among the albums the person has played: 0 for the
+    least played to 1 for the most (the same plays share a rank, so the many albums played
+    once all come first). Albums with no plays aren't ranked."""
+    if not keys:
+        return {}
+    state, cond, where = visible(Album, user_id, us)
+    ranked = (
+        select(
+            Album.rating_key.label("key"),
+            func.percent_rank().over(order_by=plays_of(state)).label("rank"),
+        )
+        .select_from(Album)
+        .join(state, cond)
+        .where(*where, plays_of(state) > 0)
+        .subquery()
+    )
+    rows = await db.execute(select(ranked.c.key, ranked.c.rank).where(ranked.c.key.in_(keys)))
+    return {key: float(rank) for key, rank in rows.all()}
+
+
 async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> list[AlbumSummary]:
     state, cond, where = visible(Album, user_id, us)
     rows = await db.execute(
@@ -748,6 +769,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
     found = rows.all()
     types = await _release_types(db, us.server_id, [a.rating_key for a, _, _ in found])
     videos = await album_videos(db, us.server_id, [a.rating_key for a, _, _ in found])
+    ranks = await play_ranks(db, user_id, us, [a.rating_key for a, _, _ in found])
     return [
         AlbumSummary(
             rating_key=a.rating_key,
@@ -759,6 +781,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
             track_count=a.track_count,
             user_rating=rating,
             plays=plays,
+            play_rank=ranks.get(a.rating_key),
             release_type=types.get(a.rating_key, "Album"),
             video=(
                 f"/api/servers/{us.id}/library/albums/{a.rating_key}/video"
