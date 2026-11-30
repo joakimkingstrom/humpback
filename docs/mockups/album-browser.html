@@ -607,9 +607,10 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
 
   const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
-  // The smooth band by the label on some black pressings: no grooves there (the side is shorter than the usual 18-20 minutes), so it's a flat
-  // band that hides the grooves, ending at the first groove in a crisp edge. It sits over the grooves and under the highlight.
-  const RUN_OUT = 'radial-gradient(circle closest-side, transparent 0 30%, #161616 30% 39.3%, #070707 39.3% 40.3%, transparent 40.3%)'
+  // The smooth band by the label on some black pressings: no grooves there (a shorter side), so it's a flat band that hides the
+  // grooves, ending at the first groove in a crisp edge. It sits over the grooves and under the highlight. The label is the same
+  // size on every record, so on a smaller one it and the band are a bigger part of it: `k` is 12 / the record's inches.
+  const runOut = (k) => `radial-gradient(circle closest-side, transparent 0 ${30 * k}%, #161616 ${30 * k}% ${39.3 * k}%, #070707 ${39.3 * k}% ${40.3 * k}%, transparent ${40.3 * k}%)`
   const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
   const splatCache = new Map()
   /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
@@ -706,9 +707,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     const url = c.toDataURL('image/png'); pinCache.set(seed, url); return url
   }
   /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or a pinwheel. */
-  function vinylLook(seed, special, force) {
+  function vinylLook(seed, special, force, inches = 12) {
     // Black: the darker bit by the label is only on some pressings; coloured vinyl has none.
-    if (!special) return [LIGHT, ...(force === 'ring' || (force === undefined && mixed(seed * 17 + 3)() < 0.3) ? [RUN_OUT] : []), 'repeating-radial-gradient(circle, #111 0 1.5px, #181818 1.5px 3px)'].join(', ')
+    if (!special) return [LIGHT, ...(force === 'ring' || (force === undefined && mixed(seed * 17 + 3)() < 0.3) ? [runOut(12 / inches)] : []), 'repeating-radial-gradient(circle, #111 0 1.5px, #181818 1.5px 3px)'].join(', ')
     const r = mixed(seed * 2654435 + 11)
     const hue = Math.floor(r() * 360), base = `hsl(${hue} 72% 46%)`
     const kind = typeof force === 'number' ? force : Math.floor(r() * 3)
@@ -719,7 +720,8 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     return [LIGHT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .06) 0 1px, transparent 1px 3px)', `url(${pinwheel(seed)}) center / cover`].join(', ')
   }
   const rgbOf = ([r, g, b], k = 1) => `rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`
-  const discHtml = (look, rgb) => `<div class="disc" style="background:${look}"><div class="label" style="background:${rgbOf(rgb)}"><i></i></div></div>`
+  // The label (and the hole in it) are the same real size on a 7, 10 and 12 inch record, so a smaller record has a bigger share of label: 32 % of a 12 inch's width.
+  const discHtml = (look, rgb, inches = 12) => `<div class="disc" style="background:${look}"><div class="label" style="background:${rgbOf(rgb)};inset:${(100 - (32 * 12) / inches) / 2}%"><i></i></div></div>`
 
   function applyWear() {
     ALBUMS.forEach((a, i) => {
@@ -862,7 +864,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     flipAt = target
     // Still in its plastic (no plays): the album turns over but the record stays inside.
     flipTo = a.plays === 0 ? TURN : 1
-    lp.innerHTML = discHtml(vinylLook(a.key, a.special), a.rgb)
+    lp.innerHTML = discHtml(vinylLook(a.key, a.special, undefined, inchesOf(a)), a.rgb, inchesOf(a))
     if (reduced.matches) flipAmt = flipTo
     kick()
   }
@@ -1240,7 +1242,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     const BASE = 170
     $('sizesrow').innerHTML = [[12, 0], [10, 1], [7, 3]].map(([inch, k]) => {
       const f = inch / 12, sz = Math.round(BASE * f), a = ALBUMS[[0, 1, 3][k > 2 ? 2 : k]]
-      return `<figure><div class="pair" style="width:${sz * 1.5}px;height:${sz}px"><div class="sl" style="width:${sz}px;height:${sz}px"><img alt="" src="${a.src}"></div><div class="rc" style="width:${sz * 0.94}px;height:${sz * 0.94}px;left:${sz * 0.5}px;bottom:${sz * 0.03}px">${discHtml(vinylLook(a.key, a.special), a.rgb)}</div></div>${inch}″ · ${a.kind === 'Single' ? 'single' : a.kind === 'EP' ? 'EP' : 'album'} · ${Math.round(f * 100)} %</figure>`
+      return `<figure><div class="pair" style="width:${sz * 1.5}px;height:${sz}px"><div class="sl" style="width:${sz}px;height:${sz}px"><img alt="" src="${a.src}"></div><div class="rc" style="width:${sz * 0.94}px;height:${sz * 0.94}px;left:${sz * 0.5}px;bottom:${sz * 0.03}px">${discHtml(vinylLook(a.key, a.special, undefined, inch), a.rgb, inch)}</div></div>${inch}″ · ${a.kind === 'Single' ? 'single' : a.kind === 'EP' ? 'EP' : 'album'} · ${Math.round(f * 100)} %</figure>`
     }).join('')
   }
   // The reflections follow the pointer over a sleeve.
