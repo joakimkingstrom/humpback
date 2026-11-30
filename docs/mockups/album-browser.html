@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
-  Mockup of the album views (Library → Albums and the artist page): Cover Flow and the crate
+  Mockup of the album views (Library → Albums and the artist page): the Stage and the crate
   (with wear and tear), in dark and light. Open this file in a browser. Made-up albums;
   covers, backs and wear are drawn on canvases. "Tune the look" has sliders for every number
-  the app uses (the defaults here are the chosen ones, 30 Nov 2026); "Copy settings" gives
-  them as JSON.
+  the app uses (the defaults here are the chosen ones, 30 Nov 2026, and match LOOK in
+  frontend/src/components/AlbumFlow.tsx); "Copy settings" gives them as JSON.
 -->
 <title>Album browser mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -176,7 +176,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     </div>
     <div class="seg" role="group" aria-label="Show the albums as">
       <button type="button" data-view="grid" aria-label="Grid" title="Grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
-      <button type="button" data-view="flow" aria-label="Cover Flow" title="Cover Flow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16"/></svg>Cover Flow</button>
+      <button type="button" data-view="flow" aria-label="Stage" title="Stage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16"/></svg>Stage</button>
       <button type="button" data-view="crate" aria-label="Crate" title="Crate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h14M5.5 6.5h13M6 4h12M4 11.5h16v8.5H4z"/></svg>Crate</button>
     </div>
     </div>
@@ -212,7 +212,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       <textarea id="out" rows="3" readonly hidden></textarea>
     </div>
   </details>
-  <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Cover Flow; down or across in the crate. Click an album to bring it to the front; click the front one to open it.</p>
+  <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Stage; down or across in the crate. Click an album to bring it to the front; click the front one to open it.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -381,11 +381,11 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     wheelStep: 400, wheelGap: 400, ease: 160,
   }
   const KNOBS = [
-    ['flowAngle', 'Cover Flow · side angle', 30, 85, 1, '°'],
-    ['flowSpread', 'Cover Flow · gap beside the front', 0.3, 0.9, 0.01, '× cover'],
-    ['flowGap', 'Cover Flow · gap between side covers', 0.08, 0.45, 0.01, '× cover'],
-    ['flowDepth', 'Cover Flow · side covers pushed back', 0, 1.2, 0.05, '× cover'],
-    ['flowPersp', 'Cover Flow · perspective (lower = stronger)', 1.2, 6, 0.1, '× cover'],
+    ['flowAngle', 'Stage · side angle', 30, 85, 1, '°'],
+    ['flowSpread', 'Stage · gap beside the front', 0.3, 0.9, 0.01, '× cover'],
+    ['flowGap', 'Stage · gap between side covers', 0.08, 0.45, 0.01, '× cover'],
+    ['flowDepth', 'Stage · side covers pushed back', 0, 1.2, 0.05, '× cover'],
+    ['flowPersp', 'Stage · perspective (lower = stronger)', 1.2, 6, 0.1, '× cover'],
     ['crateLean', 'Crate · records lean back', 0, 20, 1, '°'],
     ['crateFall', 'Crate · how far a record falls', 60, 110, 1, '°'],
     ['crateGap', 'Crate · space between records', 0.01, 0.1, 0.005, '× cover'],
@@ -645,7 +645,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     stage.classList.toggle('crate', v === 'crate')
     document.querySelector('[aria-label="Wear and tear"]').hidden = v !== 'crate'
     show()
-    stage.setAttribute('aria-label', v === 'flow' ? 'Albums, as Cover Flow' : 'Albums, as a crate of records')
+    stage.setAttribute('aria-label', v === 'flow' ? 'Albums, on a stage' : 'Albums, as a crate of records')
     if (v !== 'grid') { measure(); pos = target; render() }
   }
   for (const b of seg) b.onclick = () => setView(b.dataset.view)
