@@ -231,7 +231,10 @@ it("shows your listening, top artists and albums, recent albums, gigs and rating
   const day = screen.getByRole("heading", { name: "On this day" }).closest("section")!;
   expect(day.textContent).toMatch(/A year ago · 2025 · 34 listens/);
   expect(day.textContent).toMatch(/5 years ago · 2021 · 1 listen(?!s)/);
-  expect(day.textContent).toMatch(/Most played: Airbag by Radiohead \(5×\)/);
+  // The day's most played artist (linked when it's in the library), then the rest of its top 3.
+  expect(day.textContent).toMatch(/Most played: Radiohead \(20×\)Also Unknown Band/);
+  expect(within(day).getAllByRole("link", { name: "Radiohead" })[0]).toHaveAttribute("href", "/library/artists/100");
+  expect(day.textContent).toMatch(/Most played: Portishead(?! \()/);
   // A gig on this day, in a year with no plays: the bill, the place, and its setlist.
   expect(day.textContent).toMatch(/7 years ago · 2019Radiohead, Caribou · The O2, London/);
   expect(within(day).getByRole("link", { name: "The setlist on setlist.fm (Radiohead)" })).toHaveAttribute("href", "https://www.setlist.fm/x.html");
