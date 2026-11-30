@@ -436,7 +436,14 @@ function MissingArtistCard({
   const lidarr = useLidarrStates(open ? artist.releases.map((r) => r.mbid) : [], lidarrOn)
   return (
     <section className="rounded-2xl border border-border bg-surface">
-      <div className="flex items-center gap-3 p-4 sm:px-5">
+      {/* A click anywhere on the row opens or closes it (the button stays, for the keyboard;
+          the artist's link keeps its own click). */}
+      <div
+        className="group flex cursor-pointer items-center gap-3 p-4 sm:px-5"
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('a, button, input, select, textarea, label')) onToggle()
+        }}
+      >
         <Link to={`/library/artists/${artist.rating_key}`} className="flex min-w-0 items-center gap-2 font-semibold hover:underline">
           <Artwork serverId={serverId} path={artist.thumb} title={artist.name} size={64} round className="size-8 shrink-0" />
           <span className="truncate">{artist.name}</span>
@@ -447,7 +454,7 @@ function MissingArtistCard({
           aria-controls={panel}
           aria-label={`${open ? 'Hide' : 'Show'} the ${formatCount(artist.releases.length)} missing from ${artist.name}`}
           onClick={onToggle}
-          className="ml-auto flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-right text-xs text-muted hover:bg-surface-2 hover:text-text"
+          className="ml-auto flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-right text-xs text-muted group-hover:bg-surface-2 group-hover:text-text hover:bg-surface-2 hover:text-text"
         >
           <span className="truncate">
             {formatCount(artist.releases.length)} missing

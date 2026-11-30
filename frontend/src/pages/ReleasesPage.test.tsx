@@ -206,6 +206,11 @@ it('lists what is missing by artist, with how far the MusicBrainz lookups are', 
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(toggle).toHaveTextContent('2 missing · 2 albums')
   expect(within(artist).queryByText('Album · 2001')).not.toBeInTheDocument()
+  // A click anywhere on the row opens it (and again closes it); the button too, once.
+  fireEvent.click(toggle.parentElement!)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(toggle.parentElement!)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
   expect(within(artist).getByText('Album · 2001')).toBeInTheDocument()
