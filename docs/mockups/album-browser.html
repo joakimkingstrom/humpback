@@ -249,6 +249,8 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     <h3>Records</h3>
     <p>Most are black. A special edition (remaster, deluxe, anniversary, reissue, picture disc…) is pressed on colour vinyl: one colour, splattered, or swirled; always the same for the same album. The numbers are albums' seeds, so shuffle to see more.</p>
     <div class="labrow" id="recrow"></div>
+    <p style="margin:14px 0 8px">Splatter only: the colour bursts out from the label, on a solid, a clear or a dark base.</p>
+    <div class="labrow" id="splatrow"></div>
     <div class="foot" style="padding:12px 0 0"><button class="btn" type="button" id="shuffle">Shuffle the colours</button></div>
   </section>
   <section class="lab" id="sizelab">
@@ -489,21 +491,77 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .22) 0 1.5px, rgb(255 255 255 / .05) 1.5px 3px)'
   const RUN_OUT = 'radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .55) 31% 34%, transparent 34%)'
   const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
+  const splatCache = new Map()
+  /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
+  function mixed(seed) {
+    let h = Math.floor(seed) | 0
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16
+    return seeded((h >>> 0) % 2147483646)
+  }
+  /** Colour vinyl splatter, as pressed: the colour bursts out from the label in drops and streaks,
+   * clumped and uneven, densest near the middle, on a solid, a clear, a white or a dark base. */
+  function splatter(seed) {
+    if (splatCache.has(seed)) return splatCache.get(seed)
+    const S = 480, R = S / 2
+    const c = document.createElement('canvas'); c.width = c.height = S
+    const g = c.getContext('2d'); const r = mixed(seed * 3 + 1)
+    const hue = Math.floor(r() * 360)
+    const style = Math.floor(r() * 4) // 0 solid, dark streaks · 1 clear, bright drops · 2 dark, a bright burst · 3 white, grey-blue burst
+    const CLEAR = ['#e5322d', '#f6c90e', '#1f7ae0', '#2fb457', '#f28a1c']
+    let base, colours, glow = null
+    if (style === 0) { base = `hsl(${hue} 88% 50%)`; colours = ['#101010', '#101010', '#101010', `hsl(${(hue + 35) % 360} 90% 58%)`, `hsl(${(hue + 320) % 360} 80% 38%)`] }
+    else if (style === 1) { base = 'rgb(228 231 229)'; colours = Array.from({ length: 4 }, () => CLEAR[Math.floor(r() * CLEAR.length)]).concat('#161616') }
+    else if (style === 2) { base = `hsl(${(hue + 300) % 360} 55% 13%)`; glow = `hsl(${hue} 80% 62%)`; colours = [`hsl(${hue} 80% 62%)`, `hsl(${hue} 85% 72%)`, `hsl(${(hue + 40) % 360} 100% 58%)`, `hsl(${(hue + 55) % 360} 100% 62%)`] }
+    else { base = '#eceff1'; colours = ['#8fa6bd', '#a9bccd', '#6f879f', '#1c2127', '#1c2127', '#2c3a47'] }
+    g.fillStyle = base; g.fillRect(0, 0, S, S)
+    g.translate(R, R)
+    if (glow) { // the colour pooled round the label
+      const grd = g.createRadialGradient(0, 0, R * 0.15, 0, 0, R * 0.6)
+      grd.addColorStop(0, glow); grd.addColorStop(1, 'rgba(0,0,0,0)')
+      g.globalAlpha = 0.7; g.fillStyle = grd; g.beginPath(); g.arc(0, 0, R * 0.6, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1
+    }
+    try { g.filter = 'blur(0.8px)' } catch { /* (not everywhere: just sharper) */ }
+    const streak = (a, r0, r1, w, col, alpha) => {
+      g.save(); g.rotate(a); g.globalAlpha = alpha; g.fillStyle = col
+      // A thin tail and a round head at the outer end, like a drop thrown outwards.
+      g.beginPath(); g.moveTo(r0, -w * 0.18); g.lineTo(r1, -w * 0.62); g.lineTo(r1, w * 0.62); g.lineTo(r0, w * 0.18); g.closePath(); g.fill()
+      g.beginPath(); g.ellipse(r1, 0, w * 1.25, w, 0, 0, Math.PI * 2); g.fill()
+      g.restore()
+    }
+    // The drops fall in clumps: some directions get more than others.
+    const lobes = 2 + Math.floor(r() * 4), phase = r() * Math.PI * 2, evenness = 0.25 + r() * 0.35
+    const dense = () => { for (;;) { const a = r() * Math.PI * 2; if (r() < evenness + (1 - evenness) * (0.5 + 0.5 * Math.sin(lobes * a + phase))) return a } }
+    const n = (style === 1 ? 110 : 85) + Math.floor(r() * 60)
+    for (let k = 0; k < n; k++) {
+      const a = dense()
+      const reach = 0.2 + 0.8 * Math.pow(r(), style === 1 ? 1.1 : 1.6)
+      const blob = r() < 0.22 // a round drop with no tail
+      const r1 = R * reach
+      const r0 = blob ? r1 - 2 : R * (0.14 + r() * 0.2) + r() * (r1 - R * 0.2) * 0.5
+      if (r1 - r0 < 3) continue
+      const w = (style === 1 ? 4 + r() * 8 : 3 + r() * 7) * (0.75 + reach * 0.5) * (blob ? 1.1 : 1)
+      const col = colours[Math.floor(r() * colours.length)]
+      streak(a + (r() - 0.5) * 0.08, r0, r1, w * 1.8, col, 0.2) // a soft edge
+      streak(a + (r() - 0.5) * 0.08, r0, r1, w, col, 0.93)
+    }
+    // fine spatter beyond
+    for (let k = 0; k < 70; k++) {
+      const a = dense(), d = R * (0.3 + r() * 0.68), rad = 0.7 + r() * 2.4
+      g.globalAlpha = 0.85; g.fillStyle = colours[Math.floor(r() * colours.length)]
+      g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, rad, 0, Math.PI * 2); g.fill()
+    }
+    const url = c.toDataURL('image/png'); splatCache.set(seed, url); return url
+  }
   /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or swirled. */
-  function vinylLook(seed, special) {
+  function vinylLook(seed, special, force) {
     if (!special) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, #0e0e0e 0 1.5px, #1d1d1d 1.5px 3px)'].join(', ')
-    const r = seeded(seed * 2654435 + 11)
-    const hue = Math.floor(r() * 360), base = `hsl(${hue} 72% 46%)`, kind = Math.floor(r() * 3)
+    const r = mixed(seed * 2654435 + 11)
+    const hue = Math.floor(r() * 360), base = `hsl(${hue} 72% 46%)`
+    const kind = force ?? Math.floor(r() * 3)
     const layers = [LIGHT, RUN_OUT, GROOVES]
     if (kind === 0) return [...layers, base].join(', ')
-    if (kind === 1) {
-      const other = [hue + 140, hue + 200, hue + 60]
-      for (let k = 0; k < 9; k++) {
-        const x = Math.round(r() * 100), y = Math.round(r() * 100), size = 3 + r() * 9
-        layers.push(`radial-gradient(circle at ${x}% ${y}%, hsl(${other[k % 3] % 360} 80% 58%) 0 ${size.toFixed(1)}%, transparent ${(size + 0.8).toFixed(1)}%)`)
-      }
-      return [...layers, base].join(', ')
-    }
+    // (finer grooves than on a solid colour: the base can be white)
+    if (kind === 1) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .08) 0 1px, transparent 1px 3px)', `url(${splatter(seed)}) center / cover`].join(', ')
     const a = Math.floor(r() * 360)
     return [...layers, `conic-gradient(from ${a}deg, ${base}, hsl(${(hue + 70) % 360} 78% 55%), hsl(${(hue + 190) % 360} 70% 50%), ${base})`].join(', ')
   }
@@ -988,6 +1046,10 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     $('recrow').innerHTML = Array.from({ length: 12 }, (_, k) => {
       const special = k > 0, seed = 7 + shuffle * 12 + k
       return `<figure><div class="rec">${discHtml(vinylLook(seed, special), special ? [70, 90, 110] : [150, 60, 60])}</div><figcaption><b>${special ? 'Special edition' : 'Standard'}</b>${special ? 'seed ' + seed : 'black'}</figcaption></figure>`
+    }).join('')
+    $('splatrow').innerHTML = Array.from({ length: 12 }, (_, k) => {
+      const seed = 101 + shuffle * 12 + k
+      return `<figure><div class="rec">${discHtml(vinylLook(seed, true, 1), [70, 90, 110])}</div><figcaption>seed ${seed}</figcaption></figure>`
     }).join('')
     // Sizes: 12, 10 and 7 inch, each with its record half out, on one floor.
     const BASE = 170
