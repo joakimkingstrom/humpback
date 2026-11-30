@@ -1222,13 +1222,31 @@ function SuggestionRow({ title, children }: { title: string; children: ReactNode
   )
 }
 
+/** A rule: its name, then its control. On phones the control sits on the right, under the
+ * name when there's no room beside it. */
+function RuleRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="font-medium sm:w-40">{label}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:ml-auto max-sm:justify-end">{children}</div>
+    </div>
+  )
+}
+
 function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Draft>) => void; serverId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
+  // "As listed" (the chosen songs in the order they were added: gig playlists' setlist
+  // order) only means something with songs chosen.
+  const sorts: [Order, string][] = [
+    ['random', 'Shuffle'],
+    ['popular', 'Popularity'],
+    ['az', 'A–Z'],
+    ...(draft.tracks.length > 0 || draft.order === 'listed' ? [['listed', 'As listed'] as [Order, string]] : []),
+  ]
   return (
     <div className="space-y-4 text-sm">
       <TagRule serverId={serverId} tags={draft.tags} onChange={(tags) => set({ tags })} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="w-40 font-medium">Your rating at least</span>
+      <RuleRow label="Your rating at least">
         <StarRating value={draft.minRating} onChange={(minRating) => set({ minRating })} label="Minimum rating" />
         {draft.minRating === null ? (
           <span className="text-xs text-muted">Any (click a star to set)</span>
@@ -1242,9 +1260,8 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
             Include unrated songs
           </label>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="w-40 font-medium">Popularity</span>
+      </RuleRow>
+      <RuleRow label="Popularity">
         <Select
           label="Popularity"
           value={draft.topPercent}
@@ -1254,22 +1271,19 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
             label: p === 0 ? 'All songs' : `Each artist's top ${p}%`,
           }))}
         />
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="w-40 font-medium">Covers</span>
+      </RuleRow>
+      <RuleRow label="Covers">
         <Select label="Covers" value={draft.covers} onChange={(covers) => set({ covers })} options={COVERS} />
         {draft.covers !== 'any' && (
           <span className="text-xs text-muted">Songs found to be covers (Settings → Services → Cover songs).</span>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="w-40 font-medium">Lyrics</span>
+      </RuleRow>
+      <RuleRow label="Lyrics">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
         {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the songs’ files (or next to them).</span>}
-      </div>
+      </RuleRow>
       {both && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="w-40 font-medium">Combine</span>
+        <RuleRow label="Combine">
           <Segmented
             label="Combine rules"
             value={draft.op}
@@ -1279,30 +1293,28 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
               ['OR', 'Either rule'],
             ]}
           />
-        </div>
+        </RuleRow>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="w-40 font-medium">Size</span>
+      <RuleRow label="Size">
         <Select
           label="Size"
           value={draft.limit}
           onChange={(limit) => set({ limit })}
           options={LIMITS.map((n) => ({ value: n, label: n === 0 ? 'Every matching song' : `Up to ${n} songs` }))}
         />
-        <Segmented
-          label="Order"
-          value={draft.order}
-          onChange={(order) => set({ order })}
-          options={[
-            ['random', 'Shuffled'],
-            ['popular', 'Most popular'],
-            ['listed', 'As listed'],
-          ]}
-        />
-      </div>
-      <DjDials value={draft.dials} onChange={(dials) => set({ dials })} shuffled={draft.order === 'random'} limited={draft.limit > 0} />
+      </RuleRow>
+      <RuleRow label="Sort">
+        <Segmented label="Sort" value={draft.order} onChange={(order) => set({ order })} options={sorts} />
+      </RuleRow>
+      <DjDials
+        value={draft.dials}
+        onChange={(dials) => set({ dials })}
+        shuffled={draft.order === 'random' || draft.order === 'az'}
+        limited={draft.limit > 0}
+      />
       <p className="text-xs text-muted">
-        Songs released more than once (remasters, compilations) count once. Chosen songs are always kept.
+        Songs released more than once (remasters, compilations) count once. Chosen songs are always kept. A–Z: by artist,
+        then song.
       </p>
     </div>
   )
@@ -1321,8 +1333,7 @@ function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag
   ]
   const all = groups.flatMap(([group, list]) => (list ?? []).filter((t) => !have.has(t.id)).map((t) => ({ ...t, group })))
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="w-40 font-medium">Only with</span>
+    <RuleRow label="Only with">
       {tags.map((t) => (
         <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-2.5 pr-1 text-xs font-medium text-accent">
           {t.name}
@@ -1349,7 +1360,7 @@ function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag
           ...all.map((t) => ({ value: t.id, label: t.name, group: t.group })),
         ]}
       />
-    </div>
+    </RuleRow>
   )
 }
 

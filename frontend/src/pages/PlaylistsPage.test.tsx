@@ -290,9 +290,15 @@ describe('Playlists', () => {
       expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ whole_library: true, dials: { energy: 2, popularity: -1, rating: 0 } }),
     )
     // Only a shuffled pick leans.
-    fireEvent.click(screen.getByRole('button', { name: 'Most popular' }))
+    const sort = screen.getByRole('group', { name: 'Sort' })
+    fireEvent.click(within(sort).getByRole('button', { name: 'Popularity' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Shuffled' }))
+    // A–Z picks like a shuffle, so the dials still lean it.
+    fireEvent.click(within(sort).getByRole('button', { name: 'A–Z' }))
+    expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeEnabled()
+    // No songs chosen: nothing to keep "as listed".
+    expect(within(sort).queryByRole('button', { name: 'As listed' })).toBeNull()
+    fireEvent.click(within(sort).getByRole('button', { name: 'Shuffle' }))
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
