@@ -170,7 +170,10 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
 /* The record that slides out of the flipped album. */
 .lp { position: absolute; left: 50%; top: 0; pointer-events: none; will-change: transform; }
 .lp .disc, .rec .disc, .rc .disc { position: absolute; inset: 3%; border-radius: 9999px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
-.disc .label { position: absolute; inset: 34%; border-radius: 9999px; box-shadow: inset 0 0 6px rgba(0,0,0,.4); }
+.disc .label { position: absolute; inset: 34%; border-radius: 9999px; }
+/* The label sits a hair above the vinyl: it casts a small shadow onto it (not the other way round), with a lit edge. */
+.disc .label { box-shadow: 0 0 2px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 .6px rgba(255,255,255,.18); }
+.disc .label::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,0) 45%, rgba(0,0,0,.1)); }
 .disc .label i { position: absolute; inset: 44%; border-radius: 9999px; background: rgba(0,0,0,.85); }
 dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; max-width: 420px; font-size: .9rem; line-height: 1.45; }
 dialog::backdrop { background: rgba(0,0,0,.5); }
