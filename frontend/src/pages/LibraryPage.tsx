@@ -12,7 +12,7 @@ import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
-import { ALBUM_VIEWS, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
+import { ALBUM_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -173,6 +173,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
   const [view, setView] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  const [wide, setWide] = useStageWide()
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -237,7 +238,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         <AlbumGrid serverId={serverId} albums={albums} size={size} />
       ) : (
         // Back to the first album when what's shown changes.
-        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} />
+        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} wide={wide} onWide={setWide} />
       )}
     </>
   )
@@ -247,10 +248,14 @@ function AlbumFlowView({
   serverId,
   albums,
   mode,
+  wide,
+  onWide,
 }: {
   serverId: number
   albums: ReturnType<typeof useLibraryAlbums>
   mode: FlowMode
+  wide: boolean
+  onWide: (wide: boolean) => void
 }) {
   const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
   const loadMore = useCallback(() => {
@@ -265,6 +270,8 @@ function AlbumFlowView({
       albums={items}
       total={albums.data.pages[0]?.total ?? 0}
       mode={mode}
+      wide={wide}
+      onWide={onWide}
       hasMore={Boolean(hasNextPage)}
       loadMore={loadMore}
     />
@@ -756,29 +763,48 @@ function Releases({
   albums,
   size,
   setSize,
+  view,
+  setView,
+  wide,
+  setWide,
 }: {
   serverId: number
   artist: string
   albums: Schemas['AlbumSummary'][]
   size: CoverSize
   setSize: (size: CoverSize) => void
+  view: AlbumsShownAs
+  setView: (view: AlbumsShownAs) => void
+  wide: boolean
+  setWide: (wide: boolean) => void
 }) {
   const lyricsIcons = useLyricsIcons()
-  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ALBUM_VIEWS, 'grid')
   const ordered = releaseGroups(albums)
   const strip = useMemo(
     () => releaseGroups(albums).flatMap(([, items]) => items.map((al) => ({ ...al, artist_title: artist }))),
     [albums, artist],
   )
+  const title = ordered.length > 1 ? 'Releases' : 'Albums'
+  // A wide Stage: out of the page's columns (the page puts it above them), without a card.
+  if (view === 'stage' && wide && albums.length > 0)
+    return (
+      <section aria-label={title} className="space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{title}</h2>
+          <AlbumViewSwitch value={view} onChange={setView} />
+        </header>
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide onWide={setWide} />
+      </section>
+    )
   if (view !== 'grid' && albums.length > 0)
     return (
       <Card
-        title={ordered.length > 1 ? 'Releases' : 'Albums'}
+        title={title}
         action={
           <AlbumViewSwitch value={view} onChange={setView} />
         }
       >
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} />
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide={false} onWide={setWide} />
       </Card>
     )
   return (
@@ -971,10 +997,26 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const artist = useArtist(serverId, artistKey)
   // The releases' cover size, for "Appears on" too.
   const [size, setSize] = useCoverSize('artist-cover-size')
+  // How the releases are shown; a wide Stage goes above the page's columns.
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ALBUM_VIEWS, 'grid')
+  const [wide, setWide] = useStageWide()
   const gigs = useArtistGigs(serverId, artistKey)
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
+  const releases = (
+    <Releases
+      serverId={serverId}
+      artist={a.title}
+      albums={a.albums}
+      size={size}
+      setSize={setSize}
+      view={view}
+      setView={setView}
+      wide={wide}
+      setWide={setWide}
+    />
+  )
 
   return (
     <>
@@ -1008,6 +1050,11 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         </div>
       </div>
 
+      {view === 'stage' && wide && (
+        <div className="mb-6">
+          {releases}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {gigs.data && gigs.data.length > 0 && (
@@ -1032,7 +1079,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}
-          <Releases serverId={serverId} artist={a.title} albums={a.albums} size={size} setSize={setSize} />
+          {!(view === 'stage' && wide) && releases}
           <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
         </div>
         <div className="space-y-6">
