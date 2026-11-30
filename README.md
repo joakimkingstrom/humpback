@@ -5,7 +5,9 @@
   </picture>
 </h1>
 
-A self-hosted helper app for Plex & Plexamp music libraries: rate songs, albums and artists quickly, keep a listening history with stats, replace artist photos with logos, and build playlists that are smarter than "artist title contains…" filters. Several people can use one instance, each with their own Plex account.
+A self-hosted helper app for Plex music libraries which allows you to perfect and manage your music library. Plekstender allows you to rate songs, albums and artists quickly, keep a listening history with stats, replace artist photos with logos and update album covers, either manually or automatically. You can also edit tags, individually or in bulk, discover new music, keep on top of upcoming gigs & keep a record of gigs you've attended in the past, download lyrics, see who's covered who, build playlists with custom images that are smarter than the built-in Plex playlist tools, and much, much more. 
+
+Several people can use one instance, each with their own Plex account.
 
 Plekstender isn't affiliated with or endorsed by Plex.
 
