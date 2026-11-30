@@ -2594,6 +2594,15 @@ class CoverSongsOut(BaseModel):
     requests_left: int = Field(
         description="About how many SecondHandSongs requests looking up the rest takes."
     )
+    requests_left_played: int = Field(
+        default=0,
+        description="Of those, for the songs people have played or rated (those come first).",
+    )
+    requests_per_artist: float | None = Field(
+        default=None,
+        description="What an artist has cost so far (their covers' originals included), once"
+        " enough are done to tell: what requests_left is based on.",
+    )
 
 
 class SetlistFmKeyIn(BaseModel):

@@ -121,6 +121,8 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
         "covers": 0,
         "by_versions": 0,
         "requests_left": 6,  # three artists, two each (and about 5% covers)
+        "requests_left_played": 2,  # one of them has songs people have played or rated
+        "requests_per_artist": None,
     }
 
     resp = await owner.put("/api/admin/cover-songs", json={"enabled": True}, headers=CSRF)
@@ -207,6 +209,17 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
             await db.commit()
 
     await due_again()
+    # Once enough artists are done, what they cost is the guide to the rest: Radiohead is due
+    # again, and costs what the three done artists did on average (their covers' pages too).
+    status = (await owner.get("/api/admin/cover-songs")).json()
+    assert status["requests_per_artist"] is None  # too few done to tell
+    monkeypatch.setattr(cover_songs, "PER_ARTIST_FROM", 3)
+    status = (await owner.get("/api/admin/cover-songs")).json()
+    spent = sum(c.requests for c in found.values())
+    assert status["requests_per_artist"] == spent / 3
+    assert status["requests_left"] == round(spent / 3)
+    assert status["requests_left_played"] == round(spent / 3)  # Radiohead's songs are played
+    monkeypatch.setattr(cover_songs, "PER_ARTIST_FROM", 50)
     monkeypatch.setattr(
         cover_songs, "WITHOUT_KEY", cover_songs.Limits(per_minute=60_000, per_hour=6, per_day=900)
     )

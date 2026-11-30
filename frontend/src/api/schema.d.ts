@@ -7163,6 +7163,17 @@ export interface components {
              * @description About how many SecondHandSongs requests looking up the rest takes.
              */
             requests_left: number;
+            /**
+             * Requests Left Played
+             * @description Of those, for the songs people have played or rated (those come first).
+             * @default 0
+             */
+            requests_left_played: number;
+            /**
+             * Requests Per Artist
+             * @description What an artist has cost so far (their covers' originals included), once enough are done to tell: what requests_left is based on.
+             */
+            requests_per_artist?: number | null;
         };
         /** CoverSourcesOut */
         CoverSourcesOut: {
