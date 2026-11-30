@@ -36,18 +36,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderFlow(mode: FlowMode = 'stage', loadMore = vi.fn()) {
-  render(
+function renderFlow(mode: FlowMode = 'stage', loadMore = vi.fn(), list = albums, remember?: string) {
+  return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={albums} total={120} mode={mode} hasMore loadMore={loadMore} />} />
+          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} hasMore loadMore={loadMore} remember={remember} />} />
           <Route path="/library/albums/:key" element={<p>the album page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  return loadMore
 }
 
 const stage = (mode = 'on a stage') => screen.getByRole('region', { name: `Albums, ${mode}` })
@@ -79,7 +78,8 @@ it('leaves the keys alone while typing', () => {
 })
 
 it('asks for more of the library before the end of what is loaded', () => {
-  const loadMore = renderFlow()
+  const loadMore = vi.fn()
+  renderFlow('stage', loadMore)
   expect(loadMore).not.toHaveBeenCalled()
   fireEvent.keyDown(document.body, { key: 'PageDown' })
   expect(loadMore).toHaveBeenCalled()
@@ -109,4 +109,43 @@ it('moves with the slider', () => {
   renderFlow()
   fireEvent.change(screen.getByRole('slider', { name: 'Move through the albums' }), { target: { value: '9' } })
   expect(screen.getByRole('link', { name: 'Album 10' })).toBeInTheDocument()
+})
+
+it('comes back to the album it was on, from the album and back', () => {
+  renderFlow('stage', vi.fn(), albums, 'test-list')
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  expect(screen.getByText('12 of 120')).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: 'Enter' })
+  expect(screen.getByText('the album page')).toBeInTheDocument()
+  cleanup()
+  // Back: the same list, in the crate too.
+  renderFlow('crate', vi.fn(), albums, 'test-list')
+  expect(screen.getByText('12 of 120')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Album 12' })).toBeInTheDocument()
+  cleanup()
+  // Another list starts at its first album.
+  renderFlow('stage', vi.fn(), albums, 'another-list')
+  expect(screen.getByText('1 of 120')).toBeInTheDocument()
+})
+
+it('loads more of the list to come back to an album further on', () => {
+  renderFlow('stage', vi.fn(), albums, 'long-list')
+  fireEvent.keyDown(document.body, { key: 'End' })
+  expect(screen.getByText('30 of 120')).toBeInTheDocument()
+  cleanup()
+  // Only the first 20 loaded this time: more is asked for, then it goes there.
+  const loadMore = vi.fn()
+  const { rerender } = renderFlow('stage', loadMore, albums.slice(0, 20), 'long-list')
+  expect(loadMore).toHaveBeenCalled()
+  rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/library/albums']}>
+        <Routes>
+          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={albums} total={120} mode="stage" hasMore loadMore={loadMore} remember="long-list" />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(screen.getByText('30 of 120')).toBeInTheDocument()
 })

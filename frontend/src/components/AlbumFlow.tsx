@@ -54,6 +54,28 @@ const BATCH = 30
 /** Backs drawn so far, by server and album (kept for the session). */
 const backCache = new Map<string, string>()
 
+/** Where each Stage or crate was (its album), by list, for coming back to it from an album:
+ * kept for this browser tab. */
+type Spot = { key: number; index: number }
+const spots = new Map<string, Spot>()
+function savedSpot(list: string): Spot | null {
+  if (spots.has(list)) return spots.get(list)!
+  try {
+    const found = JSON.parse(sessionStorage.getItem(`album-flow:${list}`) ?? 'null') as Spot | null
+    return found && typeof found.key === 'number' && typeof found.index === 'number' ? found : null
+  } catch {
+    return null
+  }
+}
+function saveSpot(list: string, spot: Spot) {
+  spots.set(list, spot)
+  try {
+    sessionStorage.setItem(`album-flow:${list}`, JSON.stringify(spot))
+  } catch {
+    // private browsing: just for now
+  }
+}
+
 const raf = (cb: FrameRequestCallback) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : window.setTimeout(() => cb(performance.now()), 16)
 const cancelRaf = (id: number) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : window.clearTimeout(id))
@@ -80,6 +102,7 @@ export function AlbumFlow({
   hasMore = false,
   loadMore,
   showArtist = true,
+  remember,
   wide = false,
   onWide,
 }: {
@@ -91,6 +114,9 @@ export function AlbumFlow({
   loadMore?: () => void
   /** Off on an artist's own page. */
   showArtist?: boolean
+  /** A name for this list (its page and filters): the album it was on is remembered under
+   * it, so coming back from an album opens there. */
+  remember?: string
   /** The Stage at the window's width (with a button to switch, given onWide). */
   wide?: boolean
   onWide?: (wide: boolean) => void
@@ -107,14 +133,25 @@ export function AlbumFlow({
 
   // Where it is: a fractional index easing towards the goal. State only for what's shown
   // under it, and which albums are drawn.
-  const [target, setTarget] = useState(0)
-  const pos = useRef(0)
-  const goal = useRef(0)
+  // Back where it was, if it was here before (its album, wherever that is in the list now).
+  const [start] = useState(() => {
+    const spot = remember ? savedSpot(remember) : null
+    if (!spot) return { at: 0, pending: null as Spot | null }
+    const found = albums.findIndex((a) => a.rating_key === spot.key)
+    return found >= 0 ? { at: found, pending: null } : { at: 0, pending: spot }
+  })
+  const [target, setTarget] = useState(start.at)
+  const pos = useRef(start.at)
+  const goal = useRef(start.at)
+  const pending = useRef(start.pending)
   const dragging = useRef(false)
   const frame = useRef(0)
   const lastTime = useRef(0)
   const size = useRef({ side: 260, height: 420, shading: 1 })
-  const [range, setRange] = useState<[number, number]>(() => [0, Math.max(0, Math.min(last, AROUND[mode][1]))])
+  const [range, setRange] = useState<[number, number]>(() => [
+    Math.max(0, start.at - AROUND[mode][0]),
+    Math.max(0, Math.min(last, start.at + AROUND[mode][1])),
+  ])
   const current = Math.min(target, Math.max(0, last))
   const album = albums[current]
 
@@ -334,6 +371,29 @@ export function AlbumFlow({
   useLayoutEffect(() => {
     place()
   }, [range, colours, place])
+
+  // Remembered: the album it's on, for coming back.
+  useEffect(() => {
+    if (remember && album && !pending.current) saveSpot(remember, { key: album.rating_key, index: current })
+  }, [remember, album, current])
+
+  // Coming back to an album further on than what's loaded: more of the list until it's
+  // there (or the list ends), then straight to it.
+  useEffect(() => {
+    const spot = pending.current
+    if (!spot) return
+    const found = albums.findIndex((a) => a.rating_key === spot.key)
+    if (found >= 0) {
+      pending.current = null
+      pos.current = found
+      goal.current = found
+      setTarget(found)
+      place()
+      const [lo, hi] = rangeFor(found)
+      setRange([lo, hi])
+    } else if (hasMore && loadMore) loadMore()
+    else pending.current = null
+  }, [albums, hasMore, loadMore, place, rangeFor])
 
   // More of the library, before the end of what's loaded comes into view.
   useEffect(() => {

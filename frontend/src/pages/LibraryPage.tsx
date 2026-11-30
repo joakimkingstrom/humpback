@@ -238,7 +238,15 @@ function AlbumsView({ serverId }: { serverId: number }) {
         <AlbumGrid serverId={serverId} albums={albums} size={size} />
       ) : (
         // Back to the first album when what's shown changes.
-        <AlbumFlowView key={`${q}|${sort}|${tag}|${type}`} serverId={serverId} albums={albums} mode={view} wide={wide} onWide={setWide} />
+        <AlbumFlowView
+          key={`${q}|${sort}|${tag}|${type}`}
+          remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
+          serverId={serverId}
+          albums={albums}
+          mode={view}
+          wide={wide}
+          onWide={setWide}
+        />
       )}
     </>
   )
@@ -250,12 +258,15 @@ function AlbumFlowView({
   mode,
   wide,
   onWide,
+  remember,
 }: {
   serverId: number
   albums: ReturnType<typeof useLibraryAlbums>
   mode: FlowMode
   wide: boolean
   onWide: (wide: boolean) => void
+  /** The list's name, to come back to the album it was on. */
+  remember: string
 }) {
   const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
   const loadMore = useCallback(() => {
@@ -272,6 +283,7 @@ function AlbumFlowView({
       mode={mode}
       wide={wide}
       onWide={onWide}
+      remember={remember}
       hasMore={Boolean(hasNextPage)}
       loadMore={loadMore}
     />
@@ -759,6 +771,7 @@ function releaseGroups(albums: Schemas['AlbumSummary'][]): [string, Schemas['Alb
  * all in one Stage or crate, in the same order. */
 function Releases({
   serverId,
+  remember,
   artist,
   albums,
   size,
@@ -769,6 +782,8 @@ function Releases({
   setWide,
 }: {
   serverId: number
+  /** The artist's list's name, to come back to the album it was on. */
+  remember: string
   artist: string
   albums: Schemas['AlbumSummary'][]
   size: CoverSize
@@ -793,7 +808,7 @@ function Releases({
           <h2 className="text-base font-semibold">{title}</h2>
           <AlbumViewSwitch value={view} onChange={setView} />
         </header>
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide onWide={setWide} />
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide onWide={setWide} remember={remember} />
       </section>
     )
   if (view !== 'grid' && albums.length > 0)
@@ -804,7 +819,7 @@ function Releases({
           <AlbumViewSwitch value={view} onChange={setView} />
         }
       >
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide={false} onWide={setWide} />
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide={false} onWide={setWide} remember={remember} />
       </Card>
     )
   return (
@@ -1007,6 +1022,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const releases = (
     <Releases
       serverId={serverId}
+      remember={`artist:${serverId}:${artistKey}`}
       artist={a.title}
       albums={a.albums}
       size={size}
