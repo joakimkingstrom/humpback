@@ -381,3 +381,30 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
     assert other <= await dialled(-2) and not radiohead & await dialled(-2)
     # Not at the far end: everything, just likelier one way.
     assert await dialled(1) == set(keys(everything))
+
+
+async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
+    """The songs of the last build, in the playlist's order, for its page."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/playlists"
+    body = {"name": "Radiohead", "definition": {"artists": [100], "order": "popular"}}
+    created = (await owner.post(base, json=body, headers=CSRF)).json()
+    before = (await owner.get(f"{base}/{created['id']}/songs")).json()
+    assert before == {"songs": [], "built": False}
+
+    [built] = await run_queued_builds()
+    assert built.status == "ok", built.error
+    songs = (await owner.get(f"{base}/{created['id']}/songs")).json()
+    assert songs["built"] is True
+    assert [s["rating_key"] for s in songs["songs"]] == [301, 300, 303] == built.song_keys
+    first = songs["songs"][0]
+    assert (first["title"], first["artist"], first["artist_key"]) == (
+        "Karma Police",
+        "Radiohead",
+        100,
+    )
+    assert first["album_key"] is not None and first["album"]
+
+    # Someone else's playlist isn't found.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    assert (await friend.get(f"{base}/{created['id']}/songs")).status_code in (403, 404)

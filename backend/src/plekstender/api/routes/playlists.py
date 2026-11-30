@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from plekstender import tidal
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
@@ -29,13 +29,14 @@ from plekstender.api.schemas import (
     PlaylistPreviewOut,
     PlaylistSearchOut,
     PlaylistSong,
+    PlaylistSongsOut,
     PlaylistSuggestionsOut,
     SeedArtist,
     SeedTrack,
     SpotifyImportIn,
 )
 from plekstender.db.instance import get_spotify_app, get_tidal_client
-from plekstender.db.models import Playlist, Track, UserServer
+from plekstender.db.models import Album, Artist, Playlist, Track, UserServer
 from plekstender.playlists import builder, images, imports, spotify
 from plekstender.playlists.definition import Definition
 from plekstender.playlists.service import (
@@ -229,6 +230,53 @@ async def playlist_image(
     return Response(
         body, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
     )
+
+
+@router.get("/{playlist_id}/songs", response_model=PlaylistSongsOut)
+async def playlist_songs(
+    server_id: int, playlist_id: int, db: DbDep, user: UserDep
+) -> PlaylistSongsOut:
+    """The songs of the last build, in the playlist's order (only those the person can see)."""
+    us = await get_user_server(db, user, server_id)
+    playlist = await _get(db, us, playlist_id)
+    keys = [int(k) for k in playlist.song_keys or []]
+    if not keys:
+        return PlaylistSongsOut(songs=[], built=playlist.last_built_at is not None)
+    state, cond, where = visible(Track, user.id, us)
+    rows = await db.execute(
+        select(
+            Track,
+            func.coalesce(Track.original_title, Artist.title),
+            Album.title,
+            Album.thumb,
+            state.user_rating,
+        )
+        .join(state, cond)
+        .outerjoin(
+            Artist,
+            (Artist.server_id == Track.server_id) & (Artist.rating_key == Track.artist_rating_key),
+        )
+        .outerjoin(
+            Album,
+            (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+        )
+        .where(*where, Track.rating_key.in_(keys))
+    )
+    found = {
+        t.rating_key: PlaylistSong(
+            rating_key=t.rating_key,
+            title=t.title,
+            artist=artist,
+            artist_key=t.artist_rating_key,
+            album=album,
+            album_key=t.album_rating_key,
+            thumb=thumb,
+            duration_ms=t.duration_ms,
+            rating=rating,
+        )
+        for t, artist, album, thumb, rating in rows
+    }
+    return PlaylistSongsOut(songs=[found[k] for k in keys if k in found], built=True)
 
 
 @router.get("/{playlist_id}", response_model=PlaylistDetail)

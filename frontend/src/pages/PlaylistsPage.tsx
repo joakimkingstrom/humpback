@@ -2,7 +2,7 @@ import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl, useTags } from '../api/library'
 import {
@@ -11,6 +11,7 @@ import {
   usePlaylist,
   usePlaylists,
   usePlaylistSearch,
+  usePlaylistSongs,
   usePreview,
   useRebuildPlaylist,
   useSavePlaylist,
@@ -25,6 +26,7 @@ import {
 import { Dialog } from '../components/Dialog'
 import { DjDials, NO_DIALS, type DialValues } from '../components/DjDials'
 import { Artwork } from '../components/library'
+import { RateStars } from '../components/RateStars'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
@@ -394,7 +396,9 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
             const building = p.status === 'queued' || p.status === 'running'
             return (
               <li key={p.id} className="group relative overflow-hidden rounded-2xl bg-surface-2">
-                <PlaylistPicture serverId={serverId} playlist={p} className="w-full" />
+                <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="block">
+                  <PlaylistPicture serverId={serverId} playlist={p} className="w-full transition-opacity group-hover:opacity-90" />
+                </Link>
                 <PlaylistActions
                   serverId={serverId}
                   playlist={p}
@@ -404,7 +408,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                   className="absolute right-2 top-2 flex gap-0.5 rounded-lg bg-black/55 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
                   buttonClass="grid size-8 place-items-center rounded-md hover:bg-white/15"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-8 text-white">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-8 text-white">
                   {/* The image shows the name already; one without its name says it here. */}
                   <h2 className={imageHasName(p) ? 'sr-only' : 'truncate text-sm font-semibold'}>{p.name}</h2>
                   <p className="flex items-center gap-2 text-xs text-white/80">
@@ -435,10 +439,16 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
               <li key={p.id}>
                 <Card className="h-full">
                   <div className="flex gap-4">
-                    <PlaylistPicture serverId={serverId} playlist={p} className="w-28 shrink-0 rounded-lg" />
+                    <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="w-28 shrink-0">
+                      <PlaylistPicture serverId={serverId} playlist={p} className="w-full rounded-lg hover:opacity-90" />
+                    </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex items-start justify-between gap-3">
-                        <h2 className="min-w-0 font-semibold leading-snug">{p.name}</h2>
+                        <h2 className="min-w-0 font-semibold leading-snug">
+                          <Link to={`/library/playlists/${p.id}/songs`} className="hover:underline">
+                            {p.name}
+                          </Link>
+                        </h2>
                         <div className="shrink-0 whitespace-nowrap">
                           <StatusBadge playlist={p} />
                         </div>
@@ -519,6 +529,114 @@ function DeleteDialog({ serverId, playlist, onClose }: { serverId: number; playl
 }
 
 // --- builder ---------------------------------------------------------------------------------
+
+/** Library → Playlists → a playlist: its image and details, and every song in it as last
+ * built into Plex, in its order. */
+export function PlaylistSongsPage() {
+  const { active, blocker } = useLibraryServer()
+  const id = Number(useParams().id)
+  return blocker ?? <PlaylistSongs serverId={active!.id} id={id} />
+}
+
+function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
+  const playlists = usePlaylists(serverId)
+  const playlist = playlists.data?.find((p) => p.id === id)
+  const songs = usePlaylistSongs(serverId, id, playlist?.last_built_at)
+  const [info, setInfo] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (playlists.isPending) return <Spinner />
+  if (playlists.isError) return <Notice tone="error">{errorMessage(playlists.error)}</Notice>
+  // Not (or no longer, once deleted) one of this person's playlists.
+  if (!playlist) return <Navigate to="/library/playlists" replace />
+  const result = playlist.last_result as Result
+  const building = playlist.status === 'queued' || playlist.status === 'running'
+  return (
+    <div className="space-y-6">
+      <Link to="/library/playlists" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+        ← Playlists
+      </Link>
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+        <PlaylistPicture serverId={serverId} playlist={playlist} className="w-40 shrink-0 self-center rounded-xl shadow-lg sm:self-auto" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <h1 className="text-3xl font-bold tracking-tight">{playlist.name}</h1>
+          {playlist.description && <p className="text-sm leading-relaxed text-muted">{playlist.description}</p>}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            {building ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner small /> Building in Plex…
+              </span>
+            ) : (
+              <StatusBadge playlist={playlist} />
+            )}
+            {result.count !== undefined && <span>{songsAndLength(result)}</span>}
+            <span>{scheduleText(playlist.schedule)}</span>
+          </p>
+          <PlaylistActions
+            serverId={serverId}
+            playlist={playlist}
+            onInfo={() => setInfo(true)}
+            onDelete={() => setDeleting(true)}
+            onError={setError}
+            className="-ml-1.5 flex gap-0.5"
+            buttonClass="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+          />
+        </div>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Card>
+        {songs.isPending ? (
+          <Spinner />
+        ) : songs.isError ? (
+          <Notice tone="error">{errorMessage(songs.error)}</Notice>
+        ) : songs.data.songs.length === 0 ? (
+          <p className="text-sm text-muted">
+            {songs.data.built ? 'No songs in it: its rules match none right now.' : 'Not built yet: its songs show here once it’s in Plex.'}
+          </p>
+        ) : (
+          <ol className="-my-2 divide-y divide-border" aria-label="Songs">
+            {songs.data.songs.map((s, i) => (
+              <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
+                <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
+                <Artwork serverId={serverId} path={s.thumb} title={s.album ?? s.title} size={96} className="size-10 shrink-0 rounded-md!" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{s.title}</p>
+                  <p className="truncate text-xs text-muted">
+                    {s.artist_key ? (
+                      <Link to={`/library/artists/${s.artist_key}`} className="hover:text-text hover:underline">
+                        {s.artist}
+                      </Link>
+                    ) : (
+                      s.artist
+                    )}
+                    {s.album && (
+                      <>
+                        {' · '}
+                        {s.album_key ? (
+                          <Link to={`/library/albums/${s.album_key}`} className="hover:text-text hover:underline">
+                            {s.album}
+                          </Link>
+                        ) : (
+                          s.album
+                        )}
+                      </>
+                    )}
+                  </p>
+                </div>
+                <span className="max-sm:hidden">
+                  <RateStars serverId={serverId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" />
+                </span>
+                <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{formatDuration(s.duration_ms)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+      {info && <PlaylistInfo serverId={serverId} playlist={playlist} onClose={() => setInfo(false)} />}
+      {deleting && <DeleteDialog serverId={serverId} playlist={playlist} onClose={() => setDeleting(false)} />}
+    </div>
+  )
+}
 
 export function PlaylistEditorPage() {
   const { active, blocker } = useLibraryServer()
