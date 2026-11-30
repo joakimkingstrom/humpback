@@ -6435,6 +6435,11 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
+            /**
+             * Country Code
+             * @description Where they're from (ISO code), when sorted by country.
+             */
+            country_code?: string | null;
             /** Summary */
             summary: string | null;
             /** Art */
@@ -6545,6 +6550,11 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
+            /**
+             * Country Code
+             * @description Where they're from (ISO code), when sorted by country.
+             */
+            country_code?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {
@@ -14051,7 +14061,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 tag?: number | null;
-                sort?: "title" | "popularity" | "plays" | "rating" | "added";
+                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
                 offset?: number;
                 limit?: number;
             };

@@ -67,7 +67,8 @@ from plekstender.api.schemas import (
     YearListens,
 )
 from plekstender.appears_on import credits
-from plekstender.artist_countries import ArtistKey, artist_country
+from plekstender.artist_countries import ArtistKey, artist_country, countries_for
+from plekstender.countries import NAMES as COUNTRY_NAMES
 from plekstender.db.models import (
     Album,
     Artist,
@@ -95,7 +96,7 @@ from plekstender.worker import enqueue_band_members
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
 photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 
-ArtistSort = Literal["title", "popularity", "plays", "rating", "added"]
+ArtistSort = Literal["title", "popularity", "plays", "rating", "added", "country"]
 AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "plays", "popularity"]
 IMAGE_PATH = re.compile(r"^/library/metadata/\d+/(?:thumb|art)(?:/\d+)?$")
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)
@@ -168,6 +169,9 @@ async def list_artists(
     if tag is not None:
         filters.append(artist_has_tag(us.server_id, tag))
 
+    if sort == "country":
+        return await _artists_by_country(db, user.id, us, filters, offset, limit)
+
     orders: dict[str, list[Any]] = {
         "title": [func.lower(func.coalesce(Artist.title_sort, Artist.title))],
         "popularity": [Artist.popularity.desc().nulls_last()],
@@ -194,6 +198,52 @@ async def list_artists(
         offset=offset,
         limit=limit,
     )
+
+
+async def _artists_by_country(
+    db: DbDep,
+    user_id: int,
+    us: UserServer,
+    filters: list[ColumnElement[bool]],
+    offset: int,
+    limit: int,
+) -> ArtistPage:
+    """The artists by country, A to Z by its name (those with no country, not known yet, last),
+    then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
+    worked out for the whole list (names only) and the page cut from it."""
+    state, cond, _ = visible(Artist, user_id, us)
+    name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    everyone = (
+        await db.execute(
+            select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+            .join(state, cond)
+            .where(*filters)
+            .order_by(name_order, Artist.rating_key)
+        )
+    ).all()
+    found, _pending = await countries_for(db, us.server_id, [ArtistKey(*r) for r in everyone])
+    # The name order above is kept within a country (the sort is stable).
+    ordered = sorted(
+        (r[0] for r in everyone),
+        key=lambda k: (
+            k not in found,
+            COUNTRY_NAMES.get(found.get(k, ""), found.get(k, "")).lower(),
+        ),
+    )
+    page = ordered[offset : offset + limit]
+    rows = await db.execute(
+        select(Artist, state.user_rating, plays_of(state), _album_count(user_id, us))
+        .join(state, cond)
+        .where(*filters, Artist.rating_key.in_(page))
+    )
+    by_key = {r[0].rating_key: r for r in rows.all()}
+    items = []
+    for key in page:
+        if key in by_key:
+            item = _artist_summary(by_key[key])
+            item.country_code = found.get(key)
+            items.append(item)
+    return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
 
 
 def _release_type() -> Any:
