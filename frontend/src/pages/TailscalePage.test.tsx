@@ -90,3 +90,13 @@ it('removes Plekstender from the tailnet, once asked, and says where to delete i
   expect(screen.queryByRole('button', { name: /Disconnect|Remove from/ })).toBeNull()
   expect(posted()).toEqual(['/api/admin/tailscale/sign-out'])
 })
+
+it('asks again by itself while Tailscale isn’t answering (its container restarting)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  renderWith({ available: false, state: null, url: null })
+  expect(await screen.findByText('Tailscale isn’t running')).toBeInTheDocument()
+  const asked = fetchMock.mock.calls.length
+  await vi.advanceTimersByTimeAsync(5500)
+  expect(fetchMock.mock.calls.length).toBeGreaterThan(asked)
+  vi.useRealTimers()
+})

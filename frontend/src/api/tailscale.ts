@@ -11,6 +11,8 @@ export function useTailscale() {
     // Asked again until it's running with HTTPS (both are done outside Plekstender).
     refetchInterval: (query) => {
       const t = query.state.data
+      // Not answering (or not there): again until it is, as its container may be restarting.
+      if (t && (!t.available || t.error)) return 5000
       // Not while it's disconnected on purpose: nothing will change by itself.
       return t?.available && !t.disconnected && (t.state !== 'Running' || !t.https) ? 5000 : false
     },

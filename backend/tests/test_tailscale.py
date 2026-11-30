@@ -247,3 +247,25 @@ async def test_the_settings_page_disconnects_and_connects(
     assert (on["state"], on["disconnected"]) == ("Running", False)
     assert (await owner.post("/api/admin/tailscale/reboot", headers=CSRF)).status_code == 422
     origins.forget()
+
+
+async def test_waits_for_its_container_to_come_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disconnect restarts Tailscale's container (it exits on leaving the running state):
+    the answer waits for it, so the page doesn't say it isn't running."""
+    settings = get_settings()
+    looks = {"n": 0}
+
+    def available(_s: Any) -> bool:
+        looks["n"] += 1
+        return looks["n"] > 3  # gone for a few looks, then back
+
+    async def status(_s: Any, _t: Any = None) -> tailscale.Status:
+        return tailscale.parse_status(RUNNING)
+
+    monkeypatch.setattr(tailscale, "available", available)
+    monkeypatch.setattr(tailscale, "status", status)
+    await tailscale.back_up(settings, wait=5, every=0.01)
+    assert looks["n"] == 4
+    # Not back at all: it gives up after a while (the page then asks again by itself).
+    monkeypatch.setattr(tailscale, "available", lambda _s: False)
+    await tailscale.back_up(settings, wait=0.05, every=0.01)
