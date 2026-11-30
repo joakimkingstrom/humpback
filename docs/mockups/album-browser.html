@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--
+  Mockup of the album views (Library → Albums and the artist page): Cover Flow and the crate
+  (with wear and tear), in dark and light. Open this file in a browser. Made-up albums;
+  covers, backs and wear are drawn on canvases. "Tune the look" has sliders for every number
+  the app uses (the defaults here are the chosen ones, 30 Nov 2026); "Copy settings" gives
+  them as JSON.
+-->
+<title>Album browser mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: an artist page's album section — header with the view switch, the stage, the album under it, then the tuning panel. */
+:root {
+  --bg: #121417;
+  --surface: #1b1e23;
+  --surface-2: #23272d;
+  --border: #31363e;
+  --text: #eceef1;
+  --muted: #9aa1ab;
+  --accent: #46b8a6;
+  --on-accent: #08201c;
+  --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The stage: a dark floor that fades into the page; sleeves cast deep shadows. */
+  --stage: radial-gradient(120% 70% at 50% 100%, #000 0%, #0b0c0e 45%, #121417 100%);
+  --sleeve-shadow: 0 10px 30px rgba(0,0,0,.55);
+  --reflect: .28;
+  --shading: 1;
+  color-scheme: dark;
+}
+/* Light: a pale floor, softer shadows, a fainter reflection, gentler shading. */
+:root[data-theme="light"] {
+  --bg: #f5f5f3;
+  --surface: #ffffff;
+  --surface-2: #eceeef;
+  --border: #d9dcdf;
+  --text: #16191d;
+  --muted: #5e6670;
+  --accent: #1d8c7c;
+  --on-accent: #ffffff;
+  --stage: radial-gradient(120% 70% at 50% 100%, #d4d7da 0%, #e6e8ea 45%, #f5f5f3 100%);
+  --sleeve-shadow: 0 8px 22px rgba(30,35,40,.28);
+  --reflect: .2;
+  --shading: .7;
+  color-scheme: light;
+}
+html, body { background: var(--bg); color: var(--text); }
+[hidden] { display: none !important; }
+body {
+  font-family: var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 18px; }
+.artist { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.artist .pic { width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c9a46b, #5b3b2a 70%); flex: none; }
+.artist h1 { font-family: var(--display); font-size: 1.6rem; margin: 0; line-height: 1.1; text-wrap: balance; }
+.artist p { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bar h2 { font-family: var(--display); font-size: 1.05rem; margin: 0; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg .label { padding: 6px 4px 6px 8px; color: var(--muted); font-size: 0.75rem; display: flex; align-items: center; }
+.plays { display: inline-flex; align-items: center; gap: 6px; }
+.meter { width: 54px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 2px; }
+.seg button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg svg { width: 18px; height: 18px; }
+
+.stage {
+  position: relative; overflow: hidden; border-radius: 18px; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: var(--stage);
+  outline: none;
+}
+.scene { position: absolute; inset: 0; }
+.item { position: absolute; left: 50%; top: 0; will-change: transform; cursor: pointer; }
+.sleeve { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; background: #2a2d33; box-shadow: var(--sleeve-shadow); }
+.sleeve img { width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
+/* Card sleeve: a soft gloss, a light top edge, and faint ring wear. */
+.sleeve::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(125deg, rgba(255,255,255,.16), rgba(255,255,255,0) 38%, rgba(0,0,0,0) 70%, rgba(0,0,0,.18));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.sleeve .wear { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.shade { position: absolute; inset: 0; border-radius: 3px; pointer-events: none; opacity: 0; }
+.plain .sleeve img { visibility: hidden; }
+.sleeve img.back { position: absolute; inset: 0; }
+/* A sleeve's top edge: its thickness, seen from above. */
+.edge { position: absolute; left: 50%; will-change: transform; pointer-events: none; border-radius: 1px; }
+.stage:not(.crate) .edge { display: none; }
+/* Wear and tear is for the crate only. */
+.stage:not(.crate) .wear { display: none; }
+.stage:not(.crate) .sleeve img.front { filter: none !important; }
+.reflect { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; overflow: hidden; pointer-events: none; opacity: var(--reflect);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 55%); mask-image: linear-gradient(to bottom, #000, transparent 55%); }
+.reflect img { width: 100%; display: block; transform: scaleY(-1); }
+.crate .reflect { display: none; }
+
+.now { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.now .t { font-family: var(--display); font-size: 1.25rem; font-weight: 700; text-wrap: balance; }
+.now .s { color: var(--muted); font-size: 0.88rem; }
+.ctrl { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 640px; margin-top: 6px; }
+.round { all: unset; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); flex: none; }
+.round:hover { color: var(--text); }
+.round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.round:disabled { opacity: .35; cursor: default; }
+.count { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 20px; flex: 1; min-width: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border) var(--fill, 0%)); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
+.grid figure { margin: 0; }
+.grid img { width: 100%; aspect-ratio: 1; border-radius: 8px; display: block; }
+.grid figcaption { font-size: 0.82rem; margin-top: 6px; }
+.grid figcaption span { display: block; color: var(--muted); font-size: 0.75rem; }
+
+details.tune { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+details.tune summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 0.9rem; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+details.tune summary::-webkit-details-marker { display: none; }
+details.tune summary span { color: var(--muted); font-weight: 400; }
+.knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; padding: 4px 16px 16px; }
+.knob { display: grid; gap: 2px; font-size: 0.8rem; min-width: 0; }
+.knob .row { display: flex; justify-content: space-between; color: var(--muted); }
+.knob .row b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tune .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 16px 16px; }
+.btn { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.8rem; font-weight: 500; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#copied { color: var(--muted); font-size: 0.78rem; }
+#out { width: 100%; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.note { color: var(--muted); font-size: 0.78rem; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="artist">
+    <div class="pic" aria-hidden="true"></div>
+    <div>
+      <h1>The Lowland Static</h1>
+      <p>Artist page · mockup with made-up albums</p>
+    </div>
+  </header>
+
+  <div class="bar">
+    <h2>Albums</h2>
+    <div class="tools">
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="dark">Dark</button>
+      <button type="button" data-theme-choice="light">Light</button>
+    </div>
+    <div class="seg" role="group" aria-label="Wear and tear">
+      <span class="label">Wear</span>
+      <button type="button" data-wear="plays">By plays</button>
+      <button type="button" data-wear="age">By age</button>
+      <button type="button" data-wear="none">None</button>
+    </div>
+    <div class="seg" role="group" aria-label="Show the albums as">
+      <button type="button" data-view="grid" aria-label="Grid" title="Grid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+      <button type="button" data-view="flow" aria-label="Cover Flow" title="Cover Flow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5h7v10h-7zM3 6.5l3-1v9l-3-1zM21 6.5l-3-1v9l3-1zM4 19h16"/></svg>Cover Flow</button>
+      <button type="button" data-view="crate" aria-label="Crate" title="Crate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h14M5.5 6.5h13M6 4h12M4 11.5h16v8.5H4z"/></svg>Crate</button>
+    </div>
+    </div>
+  </div>
+
+  <section id="browse">
+    <div class="stage" id="stage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Albums">
+      <div class="scene" id="scene"></div>
+    </div>
+    <div class="now" style="margin-top:14px">
+      <div class="t" id="title"></div>
+      <div class="s" id="sub"></div>
+      <div class="ctrl">
+        <button class="round" id="prev" type="button" aria-label="Previous album"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <input type="range" id="scrub" min="0" value="0" aria-label="Move through the albums">
+        <button class="round" id="next" type="button" aria-label="Next album"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <span class="count"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg><span id="count"></span></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="gridview" hidden>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <details class="tune" id="tune">
+    <summary>Tune the look <span>drag, then copy the numbers to send</span></summary>
+    <div class="knobs" id="knobs"></div>
+    <div class="foot">
+      <button class="btn primary" type="button" id="copy">Copy settings</button>
+      <button class="btn" type="button" id="reset">Reset</button>
+      <span id="copied" aria-live="polite"></span>
+      <textarea id="out" rows="3" readonly hidden></textarea>
+    </div>
+  </details>
+  <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Cover Flow; down or across in the crate. Click an album to bring it to the front; click the front one to open it.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  // ---------- made-up albums, with covers drawn on a canvas ----------
+  const ALBUMS = [
+    ['Harbour Lights', 2004, 'Album'], ['Paper Weather', 2005, 'EP'], ['Saltmarsh', 2006, 'Album'],
+    ['Signal / Noise', 2007, 'Single'], ['A Field Recording', 2008, 'Album'], ['Night Ferry', 2009, 'Album'],
+    ['Low Tide Sessions', 2010, 'Live'], ['Copper & Rust', 2011, 'Album'], ['Driftwood Radio', 2012, 'Album'],
+    ['The Quiet Coast', 2013, 'EP'], ['Breakwater', 2014, 'Album'], ['Static Bloom', 2015, 'Album'],
+    ['Lanterns', 2016, 'Single'], ['Undertow', 2017, 'Album'], ['Coastal Hymns', 2018, 'Album'],
+    ['Grey Gulls', 2019, 'EP'], ['Somewhere North', 2020, 'Album'], ['Fog Index', 2021, 'Album'],
+    ['Pier at Dusk', 2022, 'Live'], ['Long Exposure', 2023, 'Album'], ['Weathervane', 2024, 'Album'],
+    ['Last Light', 2025, 'Album'],
+  ].map(([title, year, kind], i) => ({ title, year, kind, plays: [212, 3, 96, 0, 41, 380, 0, 27, 150, 8, 64, 520, 1, 19, 88, 0, 240, 12, 5, 33, 2, 0][i] }))
+
+  function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
+  function cover(i, title) {
+    const c = document.createElement('canvas'); c.width = c.height = 400
+    const g = c.getContext('2d'); const r = rand(i * 7919 + 13)
+    const hue = Math.floor(r() * 360), hue2 = (hue + 40 + r() * 140) % 360
+    const bg = g.createLinearGradient(0, 0, 400, 400)
+    bg.addColorStop(0, `hsl(${hue} ${35 + r() * 40}% ${18 + r() * 30}%)`)
+    bg.addColorStop(1, `hsl(${hue2} ${30 + r() * 40}% ${12 + r() * 25}%)`)
+    g.fillStyle = bg; g.fillRect(0, 0, 400, 400)
+    const kind = i % 4
+    g.globalAlpha = .85
+    if (kind === 0) { for (let k = 0; k < 3; k++) { g.beginPath(); g.fillStyle = `hsl(${(hue2 + k * 25) % 360} 70% ${55 + k * 8}%)`; g.arc(80 + r() * 240, 80 + r() * 200, 30 + r() * 90, 0, 7); g.fill() } }
+    if (kind === 1) { g.strokeStyle = `hsl(${hue2} 60% 70%)`; g.lineWidth = 3; for (let y = 60; y < 340; y += 14) { g.beginPath(); for (let x = 0; x <= 400; x += 10) g.lineTo(x, y + Math.sin(x / 30 + y / 20) * 8 * r()); g.stroke() } }
+    if (kind === 2) { g.fillStyle = `hsl(${hue2} 65% 60%)`; g.fillRect(40 + r() * 60, 50, 140 + r() * 120, 200 + r() * 80); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(200, 120, 160, 160) }
+    if (kind === 3) { for (let k = 0; k < 9; k++) { g.strokeStyle = `hsla(${hue2} 70% 70% / ${.2 + k / 14})`; g.lineWidth = 2; g.beginPath(); g.arc(200, 210, 30 + k * 18, 0, 7); g.stroke() } }
+    g.globalAlpha = .12; for (let k = 0; k < 3000; k++) { g.fillStyle = r() > .5 ? '#fff' : '#000'; g.fillRect(r() * 400, r() * 400, 1.2, 1.2) }
+    g.globalAlpha = 1
+    // Its main colour (an average of the artwork), for the back and the edge.
+    const px = g.getImageData(0, 0, 400, 400).data
+    let R = 0, G = 0, B = 0, n = 0
+    for (let k = 0; k < px.length; k += 4 * 97) { R += px[k]; G += px[k + 1]; B += px[k + 2]; n++ }
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.font = '600 15px Inter, system-ui, sans-serif'; g.fillText('THE LOWLAND STATIC', 26, 36)
+    g.font = '700 30px "Space Grotesk", system-ui, sans-serif'; g.fillText(title, 26, 372)
+    return { src: c.toDataURL('image/jpeg', 0.85), rgb: [R / n, G / n, B / n].map(Math.round) }
+  }
+
+  // The back of the sleeve: its main colour, a pattern, the track list, a catalogue number
+  // and a barcode. Seen from behind as the record lies, so it reads upside down, as it would.
+  const WORDS = ['Harbour', 'Signal', 'Night', 'Paper', 'Salt', 'Ferry', 'Copper', 'Static', 'Lantern', 'Tide', 'Drift', 'Echo', 'Fog', 'Gull', 'North', 'Weather', 'Shore', 'Glass', 'Wire', 'Hymn', 'Pier', 'Dusk', 'Radio', 'Bloom', 'Rust', 'Coast', 'Lights', 'Room', 'Winter', 'Signal Box', 'Lighthouse', 'Undertow']
+  function back(i, a) {
+    const c = document.createElement('canvas'); c.width = c.height = 400
+    const g = c.getContext('2d'); const r = rand(i * 2711 + 99)
+    const [R, G, B] = a.rgb.map((v) => Math.round(v * 0.85))
+    g.fillStyle = `rgb(${R} ${G} ${B})`; g.fillRect(0, 0, 400, 400)
+    g.strokeStyle = g.fillStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 2
+    const kind = (i + Math.floor(r() * 3)) % 4
+    if (kind === 0) for (let k = -400; k < 400; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 400, 400); g.stroke() }
+    if (kind === 1) for (let y = 10; y < 400; y += 18) for (let x = 10 + (y % 36 ? 9 : 0); x < 400; x += 18) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill() }
+    if (kind === 2) for (let k = 1; k < 14; k++) { g.beginPath(); g.arc(320, 330, k * 26, 0, 7); g.stroke() }
+    if (kind === 3) for (let y = 20; y < 400; y += 16) { g.beginPath(); for (let x = 0; x <= 400; x += 10) g.lineTo(x, y + Math.sin(x / 22 + y) * 4); g.stroke() }
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(22, 58, 356, 262)
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.font = '700 17px "Space Grotesk", system-ui, sans-serif'
+    g.fillText('THE LOWLAND STATIC', 24, 32); g.font = '500 13px Inter, system-ui, sans-serif'
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(a.title, 24, 49)
+    const count = 8 + Math.floor(r() * 5), half = Math.ceil(count / 2)
+    for (let k = 0; k < count; k++) {
+      const col = k < half ? 0 : 1, row = k < half ? k : k - half
+      const x = 36 + col * 176, y = 98 + row * 33
+      if (row === 0) { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 9px Inter, system-ui, sans-serif'; g.fillText(col ? 'SIDE B' : 'SIDE A', x, y - 16) }
+      const w1 = WORDS[Math.floor(r() * WORDS.length)], w2 = WORDS[Math.floor(r() * WORDS.length)]
+      const name = [w1, `The ${w1}`, `${w1} & ${w2}`, `${w1} ${w2.toLowerCase()}`][Math.floor(r() * 4)]
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '500 11.5px Inter, system-ui, sans-serif'
+      g.fillText(`${k + 1}. ${name}`.slice(0, 24), x, y)
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 10px Inter, system-ui, sans-serif'
+      g.fillText(`${2 + Math.floor(r() * 5)}:${String(Math.floor(r() * 60)).padStart(2, '0')}`, x, y + 13)
+    }
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '400 9.5px Inter, system-ui, sans-serif'
+    g.fillText(`LWS-${String(i + 10).padStart(3, '0')}  ·  ℗ ${a.year} Lowland Records`, 24, 352)
+    g.fillStyle = '#f4f1ea'; g.fillRect(300, 334, 78, 44); g.fillStyle = '#111'
+    for (let x = 304; x < 374; x += 2) if (r() > .4) g.fillRect(x, 337, r() > .7 ? 2 : 1, 32)
+    // Mirrored left to right: seen from behind it's flipped top to bottom as well, which
+    // together is just upside down.
+    const out = document.createElement('canvas'); out.width = out.height = 400
+    const o = out.getContext('2d'); o.translate(400, 0); o.scale(-1, 1); o.drawImage(c, 0, 0)
+    return out.toDataURL('image/jpeg', 0.85)
+  }
+
+  // ---------- wear and tear ----------
+  // 0 = new, 1 = well loved. By plays: a log scale, so the first plays show and the 300th
+  // adds little (in the app, against the person's own most played album). By age: 45 years
+  // from new to worn.
+  let wearMode = 'plays'
+  try { wearMode = localStorage.getItem('album-browser-wear') || 'plays' } catch {}
+  const MOST = Math.max(...ALBUMS.map((a) => a.plays))
+  function wearOf(a) {
+    if (wearMode === 'none') return 0
+    if (wearMode === 'age') return Math.min(1, Math.max(0, (2026 - a.year) / 45))
+    return Math.min(1, Math.log1p(a.plays) / Math.log1p(Math.max(MOST, 50)))
+  }
+  const wearCache = new Map()
+  function wear(i, w) {
+    const level = Math.round(w * 20) / 20
+    const key = i + ':' + level
+    if (wearCache.has(key)) return wearCache.get(key)
+    const c = document.createElement('canvas'); c.width = c.height = 400
+    const g = c.getContext('2d'); const r = rand(i * 104729 + 7)
+    if (level > 0) {
+      // Fading and yellowing of the card.
+      g.fillStyle = `rgba(236, 222, 186, ${0.16 * level})`; g.fillRect(0, 0, 400, 400)
+      // Ring wear: the record pressing through, rubbed lighter.
+      g.save(); g.translate(200 + (r() - .5) * 8, 200 + (r() - .5) * 8)
+      for (let k = 0; k < 160 * level; k++) {
+        const a = r() * Math.PI * 2, rr = 168 + (r() - .5) * 10
+        g.strokeStyle = `rgba(255,255,255,${(0.05 + r() * 0.12) * level})`; g.lineWidth = 1 + r() * 3
+        g.beginPath(); g.arc(0, 0, rr, a, a + r() * 0.5); g.stroke()
+      }
+      g.restore()
+      // Edges and corners rubbed white.
+      const edge = 2 + 9 * level
+      for (let k = 0; k < 900 * level; k++) {
+        const side = Math.floor(r() * 4), along = r() * 400, depth = Math.pow(r(), 2.2) * edge
+        const [x, y] = [[along, depth], [400 - depth, along], [along, 400 - depth], [depth, along]][side]
+        g.fillStyle = `rgba(250,246,236,${0.25 + r() * 0.5})`; g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 2.5)
+      }
+      for (const [cx, cy] of [[0, 0], [400, 0], [0, 400], [400, 400]]) {
+        const grd = g.createRadialGradient(cx, cy, 0, cx, cy, 10 + 26 * level)
+        grd.addColorStop(0, `rgba(250,246,236,${0.75 * level})`); grd.addColorStop(1, 'rgba(250,246,236,0)')
+        g.fillStyle = grd; g.fillRect(cx - 40, cy - 40, 80, 80)
+      }
+      // Scuffs.
+      for (let k = 0; k < 40 * level; k++) {
+        const x = r() * 400, y = r() * 400, len = 8 + r() * 40, a = (r() - .5) * 1.2
+        g.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.16})`; g.lineWidth = .6 + r()
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
+      }
+      // Well loved: a creased corner and a split seam.
+      if (level >= 0.6) {
+        const cx = r() > .5 ? 400 : 0, cy = r() > .5 ? 400 : 0, sx = cx ? -1 : 1, sy = cy ? -1 : 1
+        const s = 40 + 40 * level
+        g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5
+        g.beginPath(); g.moveTo(cx + sx * s, cy); g.lineTo(cx, cy + sy * s * 0.9); g.stroke()
+        g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(cx + sx * (s + 2), cy); g.lineTo(cx, cy + sy * (s * 0.9 + 2)); g.stroke()
+      }
+      if (level >= 0.85) {
+        const x0 = 60 + r() * 160, len = 50 + r() * 90
+        g.fillStyle = 'rgba(245,240,228,.85)'; g.fillRect(x0, 0, len, 3)
+        g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x0, 3, len, 1.5)
+      }
+    }
+    const url = c.toDataURL('image/png')
+    wearCache.set(key, url)
+    return url
+  }
+  function applyWear() {
+    ALBUMS.forEach((a, i) => {
+      const w = wearOf(a)
+      const el = items[i].el
+      el.querySelector('.wear').src = wear(i, w)
+      el.querySelector('.sleeve img.front').style.filter = w ? `saturate(${1 - 0.4 * w}) sepia(${0.22 * w}) contrast(${1 - 0.08 * w})` : ''
+    })
+    grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.title}<span>${a.year} · ${a.kind} · ${a.plays} plays</span></figcaption></figure>`).join('')
+  }
+
+  // ---------- settings (tunable) ----------
+  const DEFAULTS = {
+    flowAngle: 66, flowSpread: 0.85, flowGap: 0.11, flowDepth: 0.45, flowPersp: 2,
+    crateLean: 0, crateFall: 90, crateGap: 0.025, crateEye: 1.05, cratePersp: 4.6, crateBehind: 28,
+    crateStand: 2.8, crateJitter: 0.9, crateEdge: 0.014, crateAway: 0, cratePile: 0.2,
+    wheelStep: 400, wheelGap: 400, ease: 160,
+  }
+  const KNOBS = [
+    ['flowAngle', 'Cover Flow · side angle', 30, 85, 1, '°'],
+    ['flowSpread', 'Cover Flow · gap beside the front', 0.3, 0.9, 0.01, '× cover'],
+    ['flowGap', 'Cover Flow · gap between side covers', 0.08, 0.45, 0.01, '× cover'],
+    ['flowDepth', 'Cover Flow · side covers pushed back', 0, 1.2, 0.05, '× cover'],
+    ['flowPersp', 'Cover Flow · perspective (lower = stronger)', 1.2, 6, 0.1, '× cover'],
+    ['crateLean', 'Crate · records lean back', 0, 20, 1, '°'],
+    ['crateFall', 'Crate · how far a record falls', 60, 110, 1, '°'],
+    ['crateGap', 'Crate · space between records', 0.01, 0.1, 0.005, '× cover'],
+    ['crateEye', 'Crate · eye above the records', 0, 2.5, 0.05, '× cover'],
+    ['cratePersp', 'Crate · perspective (lower = stronger)', 1.5, 7, 0.1, '× cover'],
+    ['crateBehind', 'Crate · records drawn behind', 5, 60, 1, ''],
+    ['crateStand', 'Crate · how uneven the standing records are', 0, 4, 0.1, '×'],
+    ['crateJitter', 'Crate · how askew fallen records lie', 0, 3, 0.1, '×'],
+    ['crateEdge', 'Crate · sleeve thickness', 0.004, 0.04, 0.001, '× cover'],
+    ['crateAway', 'Crate · fallen records land this far forward', 0, 0.8, 0.01, '× cover'],
+    ['cratePile', 'Crate · each fallen record lies higher by', 0, 2, 0.1, '°'],
+    ['wheelStep', 'Scrolling · travel for one album', 30, 400, 10, ' px'],
+    ['wheelGap', 'Scrolling · least time between albums', 0, 600, 10, ' ms'],
+    ['ease', 'Settling time', 40, 300, 5, ' ms'],
+  ]
+  let T = { ...DEFAULTS }
+  try { Object.assign(T, JSON.parse(localStorage.getItem('album-browser-tune') || '{}')) } catch {}
+  const save = () => { try { localStorage.setItem('album-browser-tune', JSON.stringify(T)) } catch {} }
+
+  // ---------- elements ----------
+  const stage = document.getElementById('stage'), scene = document.getElementById('scene')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let view = 'flow'
+  try { view = localStorage.getItem('album-browser-view') || 'flow' } catch {}
+
+  const items = ALBUMS.map((a, i) => {
+    const made = cover(i, a.title); a.src = made.src; a.rgb = made.rgb
+    const el = document.createElement('div'); el.className = 'item'; el.dataset.index = i
+    el.innerHTML = `<div class="sleeve"><img class="front" alt="" src="${a.src}"><img class="back" alt="" src="${back(i, a)}"><img class="wear" alt=""></div><div class="shade"></div><div class="reflect"><img alt="" src="${a.src}"></div>`
+    const [R, G, B] = a.rgb
+    el.querySelector('.sleeve').style.background = `rgb(${R * 0.6} ${G * 0.6} ${B * 0.6})`
+    const edge = document.createElement('div'); edge.className = 'edge'
+    edge.style.background = `linear-gradient(to bottom, rgba(255,255,255,.4), rgb(${R * 0.7} ${G * 0.7} ${B * 0.7}) 35%, rgb(${R * 0.35} ${G * 0.35} ${B * 0.35}))`
+    scene.appendChild(el); scene.appendChild(edge)
+    const r = rand(i * 31 + 5), u = () => (r() - 0.5) * 2
+    return {
+      el, edge, shade: el.querySelector('.shade'), front: el.querySelector('.front'), back: el.querySelector('.back'),
+      // Not perfectly in line: standing a little to one side, twisted and leaning; lying
+      // further off, so the ones below show.
+      jit: { x: u(), r: u(), l: u(), fx: u(), fy: u(), fr: u() },
+    }
+  })
+  // Plain sleeves for the stack behind the albums there are (in the app: the rest of a big list).
+  const grid = document.getElementById('grid')
+  grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.title}<span>${a.year} · ${a.kind}</span></figcaption></figure>`).join('')
+
+  // ---------- position: a fractional album index that eases towards the target ----------
+  let pos = 0, target = 0, side = 260, H = 400, raf = 0, last = 0
+  const lastIndex = ALBUMS.length - 1
+  const clamp = (v) => Math.max(0, Math.min(lastIndex, v))
+
+  function measure() {
+    const w = stage.clientWidth || 800
+    if (view === 'flow') { side = Math.round(Math.min(320, Math.max(150, w * 0.34))); H = Math.round(side * 1.62) }
+    else { side = Math.round(Math.min(340, Math.max(180, w * 0.6))); H = Math.round(side * 2.15) }
+    stage.style.height = H + 'px'
+    for (const { el } of items) { el.style.width = el.style.height = side + 'px'; el.style.marginLeft = -side / 2 + 'px' }
+    for (const r of scene.querySelectorAll('.reflect')) r.style.height = side * 0.55 + 'px'
+  }
+
+  function renderFlow() {
+    const top = side * 0.16
+    scene.style.perspective = side * T.flowPersp + 'px'
+    scene.style.perspectiveOrigin = `50% ${top + side / 2}px`
+    for (let i = 0; i < items.length; i++) {
+      const { el, shade } = items[i]
+      const d = i - pos, ad = Math.abs(d)
+      if (ad > 7.5) { el.style.visibility = 'hidden'; continue }
+      el.style.visibility = ''
+      el.classList.remove('plain')
+      items[i].front.style.visibility = ''; items[i].back.style.visibility = 'hidden'
+      const a = Math.min(1, ad), sg = Math.sign(d)
+      const x = sg * (a * side * T.flowSpread + Math.max(0, ad - 1) * side * T.flowGap)
+      el.style.top = top + 'px'
+      el.style.transformOrigin = '50% 50%'
+      el.style.transform = `translate3d(${x}px,0,${-a * side * T.flowDepth}px) rotateY(${-sg * a * T.flowAngle}deg)`
+      el.style.zIndex = String(1000 - Math.round(ad * 100))
+      // The far edge of a turned cover in shadow.
+      shade.style.background = `linear-gradient(${sg > 0 ? 'to right' : 'to left'}, rgba(0,0,0,.15), rgba(0,0,0,.75))`
+      shade.style.opacity = String(a * 0.85 * shading)
+    }
+  }
+
+  /** Whether a record leaning at `angle` (its foot `z` towards you) shows its back: its top
+   * drawn below its foot, as seen from the eye. */
+  function showsBack(angle, z, P, eye) {
+    const a = (angle * Math.PI) / 180
+    const project = (y, zz) => eye + (y - eye) * P / (P - zz)
+    return project(-side * Math.cos(a), z - side * Math.sin(a)) > project(0, z)
+  }
+
+  function renderCrate() {
+    const base = H - side * 0.72 // where the records stand
+    const top = base - side
+    const gap = side * T.crateGap
+    const P = side * T.cratePersp, eyeY = top - side * T.crateEye
+    const thick = Math.max(2, side * T.crateEdge)
+    const J = T.crateJitter
+    scene.style.perspective = P + 'px'
+    scene.style.perspectiveOrigin = `50% ${eyeY}px`
+    for (let i = 0; i < items.length; i++) {
+      const { el, edge, shade, front, back, jit } = items[i]
+      const d = i - pos
+      if (d > T.crateBehind || d < -6.5) { el.style.visibility = edge.style.visibility = 'hidden'; continue }
+      el.style.visibility = edge.style.visibility = ''
+      el.style.top = top + 'px'
+      el.style.transformOrigin = '50% 100%'
+      edge.style.cssText += `;top:${base}px;width:${side}px;height:${thick}px;margin-left:${-side / 2}px;transform-origin:50% 0`
+      let place, angle, z, layer
+      // Twisted about the upright (not in the sleeve's own plane), so the bottom edge stays on
+      // the floor, which is also the line each record pivots on.
+      const JS = T.crateStand
+      const x = jit.x * side * 0.018 * JS, twist = jit.r * 1.2 * JS, lean = T.crateLean + jit.l * 1.6 * JS
+      if (d >= 0) {
+        // Standing, leaning back against the ones behind.
+        angle = lean; z = -d * gap
+        place = `translate3d(${x}px,0,${z}px) rotateY(${twist}deg) rotateX(${angle}deg)`
+        layer = 4000 - Math.round(d * 20)
+        el.classList.toggle('plain', d > 5)
+        shade.style.background = '#000'
+        shade.style.opacity = String(Math.min(0.75, d * 0.16) * shading)
+      } else {
+        // Flipped: falling towards you, sliding forward along the floor, onto the ones already
+        // down (each later one rests on them, so it lies a little less flat), a little askew.
+        const t = Math.min(1, -d)
+        const ease = t * t * (3 - 2 * t)
+        const resting = T.crateFall - Math.min(8, i * T.cratePile)
+        angle = lean - t * (lean + resting)
+        z = ease * (gap + side * T.crateAway) + ease * jit.fy * side * 0.04 * J
+        place = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)`
+        layer = 8000 + Math.round(d * 20)
+        el.classList.remove('plain')
+        shade.style.background = 'linear-gradient(to top, rgba(0,0,0,.2), rgba(0,0,0,.65))'
+        shade.style.opacity = String(Math.min(0.9, t * 0.55 + Math.max(0, -d - 1) * 0.12) * shading)
+      }
+      el.style.transform = place
+      el.style.zIndex = String(layer)
+      edge.style.transform = `${place} translateY(${-side}px) rotateX(-90deg)`
+      edge.style.zIndex = String(layer + 1)
+      const flipped = showsBack(angle, z, P, eyeY - base)
+      front.style.visibility = flipped ? 'hidden' : ''
+      back.style.visibility = flipped ? '' : 'hidden'
+    }
+  }
+
+  function render() { view === 'flow' ? renderFlow() : renderCrate() }
+
+  function tick(now) {
+    const dt = Math.min(64, now - (last || now)); last = now
+    if (!dragging) {
+      const k = reduced.matches ? 1 : 1 - Math.exp(-dt / T.ease)
+      pos += (target - pos) * k
+      if (Math.abs(target - pos) < 0.0005) pos = target
+    }
+    render()
+    raf = pos !== target || dragging ? requestAnimationFrame(tick) : 0
+    if (!raf) last = 0
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick) }
+
+  // ---------- what's in front ----------
+  const $ = (id) => document.getElementById(id)
+  const scrub = $('scrub'); scrub.max = String(lastIndex)
+  function show() {
+    const a = ALBUMS[target]
+    $('title').textContent = a.title
+    const w = wearOf(a)
+    $('sub').innerHTML = `${a.year}${a.kind !== 'Album' ? ' · ' + a.kind : ''} · <span class="plays">${a.plays === 1 ? '1 play' : a.plays + ' plays'}${wearMode !== 'none' && view === 'crate' ? ` <span class="meter" title="Wear"><i style="width:${Math.round(w * 100)}%"></i></span>` : ''}</span>`
+    $('count').textContent = `${target + 1} of ${ALBUMS.length}`
+    scrub.value = String(target); scrub.style.setProperty('--fill', (target / lastIndex) * 100 + '%')
+    $('prev').disabled = target === 0; $('next').disabled = target === lastIndex
+  }
+  function go(to) { const t = clamp(Math.round(to)); if (t !== target) { target = t; show() } kick() }
+
+  let toastTimer
+  function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400) }
+
+  // ---------- input ----------
+  $('prev').onclick = () => go(target - 1)
+  $('next').onclick = () => go(target + 1)
+  scrub.oninput = () => go(Number(scrub.value))
+  // The keys work anywhere on the page (no need to click the albums first), except while
+  // typing in a field or moving a slider.
+  document.addEventListener('keydown', (e) => {
+    if (view === 'grid' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    const t = e.target
+    if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select'))) return
+    // Enter on a button or link presses that, not the album.
+    if (e.key === 'Enter' && t instanceof HTMLElement && t.closest('button, a, summary')) return
+    const back = e.key === 'ArrowLeft' || (view === 'crate' && e.key === 'ArrowUp')
+    const on = e.key === 'ArrowRight' || (view === 'crate' && e.key === 'ArrowDown')
+    if (back || on) go(target + (on ? 1 : -1))
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(lastIndex)
+    else if (e.key === 'Enter') toast(`Opens “${ALBUMS[target].title}”`)
+    else return
+    e.preventDefault()
+  })
+  // Scrolling: one album per `wheelStep` px of travel, and at most one per `wheelGap` ms, so
+  // a big swipe moves a few albums rather than racing through them.
+  let travel = 0, quiet, lastStep = 0
+  stage.addEventListener('wheel', (e) => {
+    const across = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+    // In the crate, scrolling down (content moving down) makes a record fall towards you.
+    const delta = across ? e.deltaX : view === 'crate' ? -e.deltaY : e.deltaY
+    if (!delta) return
+    e.preventDefault()
+    travel += e.deltaMode === 1 ? delta * 40 : delta
+    const now = performance.now()
+    if (Math.abs(travel) >= T.wheelStep && now - lastStep >= T.wheelGap) {
+      const step = Math.sign(travel)
+      go(target + step); lastStep = now
+      travel -= step * T.wheelStep
+      // What's left of a big swipe counts for less.
+      travel = Math.max(-T.wheelStep, Math.min(T.wheelStep, travel)) * 0.5
+    }
+    clearTimeout(quiet); quiet = setTimeout(() => (travel = 0), 200)
+  }, { passive: false })
+
+  // Dragging: the albums follow the finger, then settle (a flick carries on a little).
+  let dragging = false, start = null
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    const on = e.target.closest('.item')
+    start = { x: e.clientX, y: e.clientY, pos, on: on ? Number(on.dataset.index) : null, moved: false, id: e.pointerId, t: performance.now(), v: 0, lastAlong: 0 }
+  })
+  stage.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return
+    const dx = e.clientX - start.x, dy = e.clientY - start.y
+    const across = view === 'flow' || Math.abs(dx) > Math.abs(dy)
+    const along = across ? -dx : dy
+    if (!start.moved && Math.abs(along) < 6) return
+    if (!start.moved) { start.moved = true; dragging = true; stage.setPointerCapture(e.pointerId) }
+    const spacing = view === 'flow' ? side * Math.max(T.flowGap, 0.2) * 1.3 : side * 0.28
+    const now = performance.now()
+    start.v = (along - start.lastAlong) / Math.max(1, now - start.t) / spacing
+    start.t = now; start.lastAlong = along
+    pos = Math.max(-0.45, Math.min(lastIndex + 0.45, start.pos + along / spacing))
+    kick()
+  })
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return
+    const s = start; start = null
+    if (s.moved) { dragging = false; go(pos + s.v * 140) }
+    else if (s.on !== null) { s.on === target ? toast(`Opens “${ALBUMS[target].title}”`) : go(s.on) }
+  }
+  stage.addEventListener('pointerup', end)
+  stage.addEventListener('pointercancel', (e) => { if (start && e.pointerId === start.id) { start = null; dragging = false; go(pos) } })
+
+  // ---------- views ----------
+  const seg = document.querySelectorAll('.seg button')
+  function setView(v) {
+    view = v
+    try { localStorage.setItem('album-browser-view', v) } catch {}
+    for (const b of seg) b.setAttribute('aria-pressed', String(b.dataset.view === v))
+    $('browse').hidden = v === 'grid'; $('gridview').hidden = v !== 'grid'
+    stage.classList.toggle('crate', v === 'crate')
+    document.querySelector('[aria-label="Wear and tear"]').hidden = v !== 'crate'
+    show()
+    stage.setAttribute('aria-label', v === 'flow' ? 'Albums, as Cover Flow' : 'Albums, as a crate of records')
+    if (v !== 'grid') { measure(); pos = target; render() }
+  }
+  for (const b of seg) b.onclick = () => setView(b.dataset.view)
+  addEventListener('resize', () => { if (view !== 'grid') { measure(); render() } })
+
+  // ---------- tuning ----------
+  const knobs = $('knobs')
+  function drawKnobs() {
+    knobs.innerHTML = KNOBS.map(([k, label, min, max, step, unit]) =>
+      `<label class="knob" for="k-${k}"><span class="row">${label}<b id="v-${k}">${T[k]}${unit}</b></span><input id="k-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${T[k]}"></label>`).join('')
+    for (const [k, , min, max, , unit] of KNOBS) {
+      const input = $('k-' + k)
+      const fill = () => input.style.setProperty('--fill', ((T[k] - min) / (max - min)) * 100 + '%')
+      fill()
+      input.oninput = () => { T[k] = Number(input.value); $('v-' + k).textContent = T[k] + unit; fill(); save(); render() }
+    }
+  }
+  drawKnobs()
+  $('reset').onclick = () => { T = { ...DEFAULTS }; save(); drawKnobs(); render() }
+  $('copy').onclick = () => {
+    const text = JSON.stringify(T)
+    const out = $('out')
+    const fallback = () => { out.hidden = false; out.value = text; out.select(); $('copied').textContent = 'Select and copy the text below.' }
+    try {
+      navigator.clipboard.writeText(text).then(() => { $('copied').textContent = 'Copied. Paste it in the chat.' }, fallback)
+    } catch { fallback() }
+  }
+
+  // ---------- theme (follows the system until chosen) ----------
+  let shading = 1
+  const themeButtons = document.querySelectorAll('[data-theme-choice]')
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t
+    for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === t))
+    shading = Number(getComputedStyle(document.documentElement).getPropertyValue('--shading')) || 1
+    if (view !== 'grid') render()
+  }
+  for (const b of themeButtons) b.onclick = () => { try { localStorage.setItem('album-browser-theme', b.dataset.themeChoice) } catch {} setTheme(b.dataset.themeChoice) }
+  let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  try { theme = localStorage.getItem('album-browser-theme') || theme } catch {}
+
+  const wearButtons = document.querySelectorAll('[data-wear]')
+  function setWear(m) {
+    wearMode = m
+    try { localStorage.setItem('album-browser-wear', m) } catch {}
+    for (const b of wearButtons) b.setAttribute('aria-pressed', String(b.dataset.wear === m))
+    applyWear(); show()
+  }
+  for (const b of wearButtons) b.onclick = () => setWear(b.dataset.wear)
+  setWear(wearMode)
+  setTheme(theme)
+  setView(view)
+  go(6); pos = 6; render(); show()
+})()
+</script>
+
+</body>
+</html>
