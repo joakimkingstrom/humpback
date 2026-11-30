@@ -4,11 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
-  Mockup of the album views (Library → Albums and the artist page): the Stage and the crate
-  (with wear and tear by plays), in dark and light. Open this file in a browser. Made-up
-  albums; covers, backs and wear are drawn on canvases. "Tune the look" has sliders for every
-  number the app uses (the defaults here are the chosen ones, 30 Nov 2026, and match LOOK in
-  frontend/src/components/AlbumFlow.tsx); "Copy settings" gives them as JSON.
+  Mockup of the album views (Library → Albums and the artist page): the Stage and the crate,
+  in dark and light. Open this file in a browser. Made-up albums; covers, backs, wear, plastic
+  sleeves and records are drawn on canvases or in CSS. "Tune the look" has sliders for every
+  number the app uses (the defaults match LOOK in frontend/src/components/AlbumFlow.tsx and
+  the constants in wheelGesture.ts and albumArt.ts); "Copy settings" gives them as JSON.
+  Added 30 Nov 2026 for PRs 5-8 (what they would look and feel like, before they're merged):
+    - the wheel: one swipe = one album, swipes in a row speed up (wheelGesture.ts, ported as
+      it is); "Record" writes the raw events of your trackpad or mouse so they can become tests.
+    - wear by rank among played albums, and a plastic sleeve on unplayed ones (the "Wear" lab)
+    - double click (or F) flips an album and slides the record out; the first click asks
+    - colour vinyl for special editions (the "Records" lab), 12 / 10 / 7 inch sleeves
+  A link can open a state, for a screenshot: #view=crate&theme=light&at=9&flip=1
 -->
 <title>Album browser mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,6 +153,43 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 .note { color: var(--muted); font-size: 0.78rem; margin: 0; }
+.item.flipped .reflect { display: none; }
+/* A new record's see-through plastic sleeve (unplayed albums, crate only). */
+.sleeve .plastic { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage:not(.crate) .plastic { display: none; }
+/* The record that slides out of the flipped album. */
+.lp { position: absolute; left: 50%; top: 0; pointer-events: none; will-change: transform; }
+.lp .disc, .rec .disc, .rc .disc { position: absolute; inset: 3%; border-radius: 9999px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+.disc .label { position: absolute; inset: 34%; border-radius: 9999px; box-shadow: inset 0 0 6px rgba(0,0,0,.4); }
+.disc .label i { position: absolute; inset: 44%; border-radius: 9999px; background: rgba(0,0,0,.85); }
+dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; max-width: 420px; font-size: .9rem; line-height: 1.45; }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog h3 { margin: 0 0 8px; font-family: var(--display); font-size: 1.05rem; }
+dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+dialog label { color: var(--muted); font-size: .8rem; display: flex; gap: 6px; align-items: center; }
+kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font: inherit; font-size: .8em; }
+/* Labs: the same drawing code as the views, laid out to compare. */
+.lab h3 { font-family: var(--display); font-size: .95rem; margin: 0 0 4px; }
+.lab p { color: var(--muted); font-size: .78rem; margin: 0 0 12px; max-width: 70ch; }
+.labrow { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.labrow figure { margin: 0; width: 132px; }
+.labrow figcaption { font-size: .75rem; margin-top: 8px; color: var(--muted); }
+.labrow figcaption b { display: block; color: var(--text); font-weight: 500; }
+.mini { position: relative; width: 132px; height: 132px; border-radius: 3px; overflow: hidden; box-shadow: var(--sleeve-shadow); background: #2a2d33; }
+.mini img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mini::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(125deg, rgba(255,255,255,.16), rgba(255,255,255,0) 38%, rgba(0,0,0,0) 70%, rgba(0,0,0,.18)); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,.06); }
+.rec { position: relative; width: 132px; height: 132px; }
+.sizes { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
+.sizes figure { margin: 0; text-align: center; font-size: .75rem; color: var(--muted); }
+.sizes .pair { position: relative; display: flex; align-items: flex-end; }
+.sizes .sl { position: relative; z-index: 1; border-radius: 2px; overflow: hidden; box-shadow: var(--sleeve-shadow); }
+.sizes .sl img { width: 100%; height: 100%; display: block; }
+.sizes .rc { position: absolute; z-index: 0; border-radius: 9999px; bottom: 0; }
+.wheelbox { display: grid; gap: 8px; padding: 0 16px 14px; font-size: .8rem; color: var(--muted); }
+.wheelbox .chips { display: flex; gap: 4px; flex-wrap: wrap; min-height: 22px; }
+.wheelbox .chips span { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+.wheelbox .chips span.big { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.tune h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
 </head>
@@ -196,23 +240,59 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     <div class="grid" id="grid"></div>
   </section>
 
+  <section class="lab" id="wearlab">
+    <h3>Wear</h3>
+    <p>By where an album stands among the albums you have played (not by a number of plays): the lower half is as new, from the middle it builds, the top 10 % are heavily worn and the top 5 % the worst, with the record's ring showing through. An album with no plays comes in a clear plastic sleeve.</p>
+    <div class="labrow" id="wearrow"></div>
+  </section>
+  <section class="lab" id="recordlab">
+    <h3>Records</h3>
+    <p>Most are black. A special edition (remaster, deluxe, anniversary, reissue, picture disc…) is pressed on colour vinyl: one colour, splattered, or swirled; always the same for the same album. The numbers are albums' seeds, so shuffle to see more.</p>
+    <div class="labrow" id="recrow"></div>
+    <div class="foot" style="padding:12px 0 0"><button class="btn" type="button" id="shuffle">Shuffle the colours</button></div>
+  </section>
+  <section class="lab" id="sizelab">
+    <h3>Sizes</h3>
+    <p>Albums come on 12 inch, EPs and demos on 10 inch, singles on 7 inch: the sleeves are 100 %, 83 % and 58 % of a 12 inch one (and the record that slides out the same), standing on the same floor.</p>
+    <div class="sizes" id="sizesrow"></div>
+  </section>
+
   <details class="tune" id="tune">
     <summary>Tune the look <span>drag, then copy the numbers to send</span></summary>
+    <div class="wheelbox">
+      <div>Scroll over the stage: each box is what one swipe or notch did (a bold one is a swipe that moved more than one album).</div>
+      <div class="chips" id="chips" aria-live="off"></div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <button class="btn" type="button" id="rec">Record the next 5 seconds of scrolling</button>
+        <span id="recstate"></span>
+      </div>
+    </div>
     <div class="knobs" id="knobs"></div>
     <div class="foot">
       <button class="btn primary" type="button" id="copy">Copy settings</button>
       <button class="btn" type="button" id="reset">Reset</button>
+      <button class="btn" type="button" id="askagain">Ask “open or flip?” again</button>
       <span id="copied" aria-live="polite"></span>
       <textarea id="out" rows="3" readonly hidden></textarea>
     </div>
   </details>
-  <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Stage; down or across in the crate. Click an album to bring it to the front; click the front one to open it.</p>
+  <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Stage; down or across in the crate. Click an album to bring it to the front; click the front one to open it, double-click it (or press F) to flip it.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="hint" aria-labelledby="hint-t">
+  <h3 id="hint-t">Open the album, or flip it?</h3>
+  <p style="margin:0">A click opens the album’s page. A <strong>double click</strong> flips the cover round to its back, with the track list, and slides the record out of its sleeve (the <kbd>F</kbd> key does too; <kbd>Esc</kbd> puts it back).</p>
+  <div class="row">
+    <button class="btn primary" type="button" data-ans="open">Open the album</button>
+    <button class="btn" type="button" data-ans="flip">Flip the cover</button>
+    <label><input type="checkbox" id="hint-remember" checked> Don’t ask again</label>
+  </div>
+</dialog>
 
 <script>
 (() => {
   // ---------- made-up albums, with covers drawn on a canvas ----------
+  const EDITIONS = { Saltmarsh: 'Deluxe Edition', 'Night Ferry': 'Remastered', 'Paper Weather': 'Reissue', 'Coastal Hymns': 'Anniversary Edition', 'Last Light': 'Limited Edition' }
   const ALBUMS = [
     ['Harbour Lights', 2004, 'Album'], ['Paper Weather', 2005, 'EP'], ['Saltmarsh', 2006, 'Album'],
     ['Signal / Noise', 2007, 'Single'], ['A Field Recording', 2008, 'Album'], ['Night Ferry', 2009, 'Album'],
@@ -222,7 +302,15 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     ['Grey Gulls', 2019, 'EP'], ['Somewhere North', 2020, 'Album'], ['Fog Index', 2021, 'Album'],
     ['Pier at Dusk', 2022, 'Live'], ['Long Exposure', 2023, 'Album'], ['Weathervane', 2024, 'Album'],
     ['Last Light', 2025, 'Album'],
-  ].map(([title, year, kind], i) => ({ title, year, kind, plays: [212, 3, 96, 0, 41, 380, 0, 27, 150, 8, 64, 520, 1, 19, 88, 0, 240, 12, 5, 33, 2, 0][i] }))
+  ].map(([title, year, kind], i) => ({ title, year, kind, edition: EDITIONS[title] || '', key: 1000 + i * 37, plays: [212, 3, 96, 0, 41, 380, 0, 27, 150, 8, 64, 520, 1, 19, 88, 0, 240, 12, 5, 33, 2, 0][i] }))
+  // As in albumArt.ts: what counts as a special edition (pressed on colour vinyl).
+  const SPECIAL = /remaster|deluxe|anniversary|expanded|limited|special edition|collector|reissue|picture disc|bonus|\bedition\b/i
+  for (const a of ALBUMS) { a.full = a.edition ? `${a.title} (${a.edition})` : a.title; a.special = SPECIAL.test(a.full) }
+  // Where an album stands among those played, 0 to 1 (the server's percent_rank over the played albums).
+  const PLAYED = ALBUMS.filter((a) => a.plays > 0).map((a) => a.plays).sort((x, y) => x - y)
+  for (const a of ALBUMS) a.rank = a.plays > 0 ? PLAYED.filter((n) => n < a.plays).length / Math.max(1, PLAYED.length - 1) : null
+  /** The size of the record a release comes on: albums (and the rest) 12, EPs 10, singles 7. */
+  const inchesOf = (a) => (a.kind === 'Single' ? 7 : a.kind === 'EP' ? 10 : 12)
 
   function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
   function cover(i, title) {
@@ -291,79 +379,146 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     return out.toDataURL('image/jpeg', 0.85)
   }
 
-  // ---------- wear and tear ----------
-  // 0 = new, 1 = well loved, always by plays (the age and none options were dropped): a log scale, so the first plays show and the 300th
-  // adds little (in the app, against the person's own most played album). By age: 45 years
-  // from new to worn.
-  let wearMode = 'plays'
-  const MOST = Math.max(...ALBUMS.map((a) => a.plays))
-  function wearOf(a) {
-    if (wearMode === 'none') return 0
-    if (wearMode === 'age') return Math.min(1, Math.max(0, (2026 - a.year) / 45))
-    return Math.min(1, Math.log1p(a.plays) / Math.log1p(Math.max(MOST, 50)))
+  // ---------- wear and tear, plastic sleeves, records (ported from frontend/src/albumArt.ts) ----------
+  function seeded(seed) { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
+  const smooth = (t) => t * t * (3 - 2 * t)
+  /** Wear 0 to 1 by where the album stands among those played; none for the lower half and for unplayed. */
+  function wearLevel(plays, rank) {
+    if (!plays || plays <= 0 || rank == null || rank < T.wearFrom) return 0
+    if (rank < T.wearHeavy) return (0.55 * (rank - T.wearFrom)) / (T.wearHeavy - T.wearFrom)
+    if (rank < T.wearWorst) return 0.55 + (0.3 * (rank - T.wearHeavy)) / (T.wearWorst - T.wearHeavy)
+    return 0.85 + (0.15 * (rank - T.wearWorst)) / (1 - T.wearWorst)
   }
-  const wearCache = new Map()
-  function wear(i, w) {
-    const level = Math.round(w * 20) / 20
-    const key = i + ':' + level
-    if (wearCache.has(key)) return wearCache.get(key)
-    const c = document.createElement('canvas'); c.width = c.height = 400
-    const g = c.getContext('2d'); const r = rand(i * 104729 + 7)
-    if (level > 0) {
-      // Fading and yellowing of the card.
-      g.fillStyle = `rgba(236, 222, 186, ${0.16 * level})`; g.fillRect(0, 0, 400, 400)
-      // Ring wear: the record pressing through, rubbed lighter.
-      g.save(); g.translate(200 + (r() - .5) * 8, 200 + (r() - .5) * 8)
-      for (let k = 0; k < 160 * level; k++) {
-        const a = r() * Math.PI * 2, rr = 168 + (r() - .5) * 10
-        g.strokeStyle = `rgba(255,255,255,${(0.05 + r() * 0.12) * level})`; g.lineWidth = 1 + r() * 3
-        g.beginPath(); g.arc(0, 0, rr, a, a + r() * 0.5); g.stroke()
-      }
-      g.restore()
-      // Edges and corners rubbed white.
-      const edge = 2 + 9 * level
-      for (let k = 0; k < 900 * level; k++) {
-        const side = Math.floor(r() * 4), along = r() * 400, depth = Math.pow(r(), 2.2) * edge
-        const [x, y] = [[along, depth], [400 - depth, along], [along, 400 - depth], [depth, along]][side]
-        g.fillStyle = `rgba(250,246,236,${0.25 + r() * 0.5})`; g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 2.5)
-      }
-      for (const [cx, cy] of [[0, 0], [400, 0], [0, 400], [400, 400]]) {
-        const grd = g.createRadialGradient(cx, cy, 0, cx, cy, 10 + 26 * level)
-        grd.addColorStop(0, `rgba(250,246,236,${0.75 * level})`); grd.addColorStop(1, 'rgba(250,246,236,0)')
-        g.fillStyle = grd; g.fillRect(cx - 40, cy - 40, 80, 80)
-      }
-      // Scuffs.
-      for (let k = 0; k < 40 * level; k++) {
-        const x = r() * 400, y = r() * 400, len = 8 + r() * 40, a = (r() - .5) * 1.2
-        g.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.16})`; g.lineWidth = .6 + r()
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
-      }
-      // Well loved: a creased corner and a split seam.
-      if (level >= 0.6) {
-        const cx = r() > .5 ? 400 : 0, cy = r() > .5 ? 400 : 0, sx = cx ? -1 : 1, sy = cy ? -1 : 1
-        const s = 40 + 40 * level
-        g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5
-        g.beginPath(); g.moveTo(cx + sx * s, cy); g.lineTo(cx, cy + sy * s * 0.9); g.stroke()
-        g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(cx + sx * (s + 2), cy); g.lineTo(cx, cy + sy * (s * 0.9 + 2)); g.stroke()
-      }
-      if (level >= 0.85) {
-        const x0 = 60 + r() * 160, len = 50 + r() * 90
-        g.fillStyle = 'rgba(245,240,228,.85)'; g.fillRect(x0, 0, len, 3)
-        g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x0, 3, len, 1.5)
-      }
+  function wearName(level, sealed) {
+    if (sealed) return 'Sealed'
+    if (level <= 0) return 'Mint'
+    if (level < 0.3) return 'Very good'
+    if (level < 0.6) return 'Good'
+    if (level < 0.85) return 'Well loved'
+    return 'Worn out'
+  }
+  const wearRank = (rank) => (rank == null || rank < T.wearFrom ? null : `in your top ${Math.max(1, Math.round((1 - rank) * 100))} % of played albums`)
+  const wornFilter = (w) => (w ? `saturate(${1 - 0.4 * w}) sepia(${0.22 * w}) contrast(${1 - 0.08 * w})` : '')
+  const wearOf = (a) => wearLevel(a.plays, a.rank)
+  const scaleOf = (a) => inchesOf(a) / 12
+  function canvas400() { const c = document.createElement('canvas'); c.width = c.height = 400; return [c, c.getContext('2d')] }
+
+  const sleeveCache = new Map()
+  /** The clear plastic sleeve a new record comes in: a sheen, a lighter edge, the seam, creases and glints. */
+  function plasticSleeve(seed) {
+    if (sleeveCache.has(seed)) return sleeveCache.get(seed)
+    const [c, g] = canvas400(); const r = seeded(seed * 7919 + 3)
+    const tilt = (r() - 0.5) * 120
+    const sheen = g.createLinearGradient(tilt, 0, 400 - tilt, 400)
+    sheen.addColorStop(0, 'rgba(255,255,255,.22)'); sheen.addColorStop(0.3, 'rgba(255,255,255,.03)')
+    sheen.addColorStop(0.46, 'rgba(255,255,255,.2)'); sheen.addColorStop(0.58, 'rgba(255,255,255,.02)'); sheen.addColorStop(1, 'rgba(255,255,255,.12)')
+    g.fillStyle = sheen; g.fillRect(0, 0, 400, 400)
+    g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.4)'; g.strokeRect(2, 2, 396, 396)
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.18)'; g.strokeRect(5, 5, 390, 390)
+    const seam = 10 + r() * 6
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, seam, 400, 1.5)
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, seam + 1.5, 400, 2)
+    for (let k = 0; k < 7; k++) {
+      const x = r() * 400, y = 30 + r() * 360, len = 30 + r() * 110, a = (r() - 0.5) * 0.9
+      g.strokeStyle = `rgba(255,255,255,${0.1 + r() * 0.16})`; g.lineWidth = 0.6 + r() * 0.9
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
     }
-    const url = c.toDataURL('image/png')
-    wearCache.set(key, url)
-    return url
+    for (const [cx, cy] of [[0, 0], [400, 400]]) {
+      const glint = g.createRadialGradient(cx, cy, 0, cx, cy, 70)
+      glint.addColorStop(0, 'rgba(255,255,255,.35)'); glint.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = glint; g.fillRect(cx - 80, cy - 80, 160, 160)
+    }
+    const url = c.toDataURL('image/png'); sleeveCache.set(seed, url); return url
   }
+
+  const wearCache = new Map()
+  /** Wear and tear over a sleeve; the worst (85 %+) also shows the record's own ring. */
+  function wearOverlay(seed, wear) {
+    const level = Math.round(wear * 20) / 20
+    if (level <= 0) return null
+    const key = `${seed}:${level}`
+    if (wearCache.has(key)) return wearCache.get(key)
+    const [c, g] = canvas400(); const r = seeded(seed * 104729 + 7)
+    g.fillStyle = `rgba(236, 222, 186, ${0.16 * level})`; g.fillRect(0, 0, 400, 400)
+    g.save(); g.translate(200 + (r() - 0.5) * 8, 200 + (r() - 0.5) * 8)
+    for (let k = 0; k < 160 * level; k++) {
+      const a = r() * Math.PI * 2
+      g.strokeStyle = `rgba(255,255,255,${(0.05 + r() * 0.12) * level})`; g.lineWidth = 1 + r() * 3
+      g.beginPath(); g.arc(0, 0, 168 + (r() - 0.5) * 10, a, a + r() * 0.5); g.stroke()
+    }
+    g.restore()
+    const edge = 2 + 9 * level
+    for (let k = 0; k < 900 * level; k++) {
+      const side = Math.floor(r() * 4), along = r() * 400, depth = Math.pow(r(), 2.2) * edge
+      const [x, y] = [[along, depth], [400 - depth, along], [along, 400 - depth], [depth, along]][side]
+      g.fillStyle = `rgba(250,246,236,${0.25 + r() * 0.5})`; g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 2.5)
+    }
+    for (const [cx, cy] of [[0, 0], [400, 0], [0, 400], [400, 400]]) {
+      const grd = g.createRadialGradient(cx, cy, 0, cx, cy, 10 + 26 * level)
+      grd.addColorStop(0, `rgba(250,246,236,${0.75 * level})`); grd.addColorStop(1, 'rgba(250,246,236,0)')
+      g.fillStyle = grd; g.fillRect(cx - 40, cy - 40, 80, 80)
+    }
+    for (let k = 0; k < 40 * level; k++) {
+      const x = r() * 400, y = r() * 400, len = 8 + r() * 40, a = (r() - 0.5) * 1.2
+      g.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.16})`; g.lineWidth = 0.6 + r()
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke()
+    }
+    if (level >= 0.6) {
+      const cx = r() > 0.5 ? 400 : 0, cy = r() > 0.5 ? 400 : 0, sx = cx ? -1 : 1, sy = cy ? -1 : 1
+      const s = 40 + 40 * level
+      g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.45)'
+      g.beginPath(); g.moveTo(cx + sx * s, cy); g.lineTo(cx, cy + sy * s * 0.9); g.stroke()
+      g.strokeStyle = 'rgba(0,0,0,.35)'
+      g.beginPath(); g.moveTo(cx + sx * (s + 2), cy); g.lineTo(cx, cy + sy * (s * 0.9 + 2)); g.stroke()
+    }
+    if (level >= 0.85) {
+      const strength = Math.min(1, (level - 0.7) / 0.3)
+      g.save(); g.translate(200, 200)
+      g.lineWidth = 7; g.strokeStyle = `rgba(250,246,236,${0.34 * strength})`
+      g.beginPath(); g.arc(0, 0, 176, 0, Math.PI * 2); g.stroke()
+      g.lineWidth = 2; g.strokeStyle = `rgba(0,0,0,${0.2 * strength})`
+      g.beginPath(); g.arc(0, 0, 172, 0, Math.PI * 2); g.stroke()
+      g.restore()
+      const x0 = 60 + r() * 160, len = 50 + r() * 90
+      g.fillStyle = 'rgba(245,240,228,.85)'; g.fillRect(x0, 0, len, 3)
+      g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x0, 3, len, 1.5)
+    }
+    const url = c.toDataURL('image/png'); wearCache.set(key, url); return url
+  }
+
+  const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .22) 0 1.5px, rgb(255 255 255 / .05) 1.5px 3px)'
+  const RUN_OUT = 'radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .55) 31% 34%, transparent 34%)'
+  const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
+  /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or swirled. */
+  function vinylLook(seed, special) {
+    if (!special) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, #0e0e0e 0 1.5px, #1d1d1d 1.5px 3px)'].join(', ')
+    const r = seeded(seed * 2654435 + 11)
+    const hue = Math.floor(r() * 360), base = `hsl(${hue} 72% 46%)`, kind = Math.floor(r() * 3)
+    const layers = [LIGHT, RUN_OUT, GROOVES]
+    if (kind === 0) return [...layers, base].join(', ')
+    if (kind === 1) {
+      const other = [hue + 140, hue + 200, hue + 60]
+      for (let k = 0; k < 9; k++) {
+        const x = Math.round(r() * 100), y = Math.round(r() * 100), size = 3 + r() * 9
+        layers.push(`radial-gradient(circle at ${x}% ${y}%, hsl(${other[k % 3] % 360} 80% 58%) 0 ${size.toFixed(1)}%, transparent ${(size + 0.8).toFixed(1)}%)`)
+      }
+      return [...layers, base].join(', ')
+    }
+    const a = Math.floor(r() * 360)
+    return [...layers, `conic-gradient(from ${a}deg, ${base}, hsl(${(hue + 70) % 360} 78% 55%), hsl(${(hue + 190) % 360} 70% 50%), ${base})`].join(', ')
+  }
+  const rgbOf = ([r, g, b], k = 1) => `rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`
+  const discHtml = (look, rgb) => `<div class="disc" style="background:${look}"><div class="label" style="background:${rgbOf(rgb)}"><i></i></div></div>`
+
   function applyWear() {
     ALBUMS.forEach((a, i) => {
-      const w = wearOf(a)
-      const el = items[i].el
-      el.querySelector('.wear').src = wear(i, w)
-      el.querySelector('.sleeve img.front').style.filter = w ? `saturate(${1 - 0.4 * w}) sepia(${0.22 * w}) contrast(${1 - 0.08 * w})` : ''
+      const w = wearOf(a), el = items[i].el
+      const over = wearOverlay(a.key, w), wr = el.querySelector('.wear'), pl = el.querySelector('.plastic')
+      if (over) { wr.src = over; wr.style.display = '' } else { wr.removeAttribute('src'); wr.style.display = 'none' }
+      if (a.plays === 0) { pl.src = plasticSleeve(a.key); pl.style.display = '' } else { pl.removeAttribute('src'); pl.style.display = 'none' }
+      el.querySelector('.sleeve img.front').style.filter = wornFilter(w)
     })
-    grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.title}<span>${a.year} · ${a.kind} · ${a.plays} plays</span></figcaption></figure>`).join('')
+    grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.full}<span>${a.year} · ${a.kind} · ${a.plays} plays</span></figcaption></figure>`).join('')
   }
 
   // ---------- settings (tunable) ----------
@@ -371,7 +526,10 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     flowAngle: 66, flowSpread: 0.85, flowGap: 0.11, flowDepth: 0.45, flowPersp: 2,
     crateLean: 0, crateFall: 90, crateGap: 0.025, crateEye: 1.05, cratePersp: 4.6, crateBehind: 28,
     crateStand: 2.8, crateJitter: 0.9, crateEdge: 0.014, crateAway: 0, cratePile: 0.2,
-    wheelStep: 400, wheelGap: 400, ease: 160,
+    ease: 160,
+    wheelQuiet: 120, wheelChain: 380, wheelGrow: 1.6, wheelGrowMin: 3, wheelAccel: 1, wheelMax: 8,
+    wearFrom: 0.5, wearHeavy: 0.9, wearWorst: 0.95,
+    flipLift: 0.3, flipLiftCrate: 0.65, flipEase: 110, slideOut: 0.55, lpTurn: 50, doubleClick: 260,
   }
   const KNOBS = [
     ['flowAngle', 'Stage · side angle', 30, 85, 1, '°'],
@@ -390,9 +548,25 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     ['crateEdge', 'Crate · sleeve thickness', 0.004, 0.04, 0.001, '× cover'],
     ['crateAway', 'Crate · fallen records land this far forward', 0, 0.8, 0.01, '× cover'],
     ['cratePile', 'Crate · each fallen record lies higher by', 0, 2, 0.1, '°'],
-    ['wheelStep', 'Scrolling · travel for one album', 30, 400, 10, ' px'],
-    ['wheelGap', 'Scrolling · least time between albums', 0, 600, 10, ' ms'],
     ['ease', 'Settling time', 40, 300, 5, ' ms'],
+    ['#', 'The wheel (one swipe = one album)'],
+    ['wheelQuiet', 'A pause this long ends a swipe', 40, 300, 5, ' ms'],
+    ['wheelChain', 'Swipes this close together build speed', 100, 800, 10, ' ms'],
+    ['wheelGrow', 'Events growing by this much are a new swipe', 1.1, 3, 0.05, '×'],
+    ['wheelGrowMin', '… plus at least', 0, 20, 1, ' px'],
+    ['wheelAccel', 'Albums more each swipe in a run', 0, 3, 0.25, ''],
+    ['wheelMax', 'Most albums one swipe moves', 1, 15, 1, ''],
+    ['#', 'Wear (where an album stands among those played)'],
+    ['wearFrom', 'Wear starts above', 0.3, 0.8, 0.01, ''],
+    ['wearHeavy', 'Heavy wear from', 0.7, 0.98, 0.01, ''],
+    ['wearWorst', 'The worst (the record’s ring shows) from', 0.8, 0.99, 0.01, ''],
+    ['#', 'Flip'],
+    ['flipLift', 'Stage · how far it comes towards you', 0, 1.2, 0.05, '× cover'],
+    ['flipLiftCrate', 'Crate · how far it comes towards you', 0, 1.5, 0.05, '× cover'],
+    ['flipEase', 'Flip speed (lower is quicker)', 30, 400, 10, ' ms'],
+    ['slideOut', 'How far the record slides out', 0, 1, 0.05, '× cover'],
+    ['lpTurn', 'How much the record turns as it comes out', 0, 180, 5, '°'],
+    ['doubleClick', 'Time for a second click', 150, 500, 10, ' ms'],
   ]
   let T = { ...DEFAULTS }
   try { Object.assign(T, JSON.parse(localStorage.getItem('album-browser-tune') || '{}')) } catch {}
@@ -407,7 +581,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   const items = ALBUMS.map((a, i) => {
     const made = cover(i, a.title); a.src = made.src; a.rgb = made.rgb
     const el = document.createElement('div'); el.className = 'item'; el.dataset.index = i
-    el.innerHTML = `<div class="sleeve"><img class="front" alt="" src="${a.src}"><img class="back" alt="" src="${back(i, a)}"><img class="wear" alt=""></div><div class="shade"></div><div class="reflect"><img alt="" src="${a.src}"></div>`
+    el.innerHTML = `<div class="sleeve"><img class="front" alt="" src="${a.src}"><img class="back" alt="" src="${back(i, a)}"><img class="wear" alt=""><img class="plastic" alt=""></div><div class="shade"></div><div class="reflect"><img alt="" src="${a.src}"></div>`
     const [R, G, B] = a.rgb
     el.querySelector('.sleeve').style.background = `rgb(${R * 0.6} ${G * 0.6} ${B * 0.6})`
     const edge = document.createElement('div'); edge.className = 'edge'
@@ -421,6 +595,8 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       jit: { x: u(), r: u(), l: u(), fx: u(), fy: u(), fr: u() },
     }
   })
+  // The record that slides out of a flipped album.
+  const lp = document.createElement('div'); lp.className = 'lp'; lp.style.visibility = 'hidden'; scene.appendChild(lp)
   // Plain sleeves for the stack behind the albums there are (in the app: the rest of a big list).
   const grid = document.getElementById('grid')
   grid.innerHTML = ALBUMS.map((a) => `<figure><img alt="" src="${a.src}"><figcaption>${a.title}<span>${a.year} · ${a.kind}</span></figcaption></figure>`).join('')
@@ -437,9 +613,48 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     stage.style.height = H + 'px'
     for (const { el } of items) { el.style.width = el.style.height = side + 'px'; el.style.marginLeft = -side / 2 + 'px' }
     for (const r of scene.querySelectorAll('.reflect')) r.style.height = side * 0.55 + 'px'
+    lp.style.width = lp.style.height = side + 'px'; lp.style.marginLeft = -side / 2 + 'px'
+  }
+
+  // ---------- flipping: the front album turns to its back and its record slides out ----------
+  let flipAmt = 0, flipTo = 0, flipAt = null
+  const lift = (i) => (i === flipAt ? smooth(flipAmt) : 0)
+  /** A 7 or 10 inch release's sleeve is smaller, standing on the same floor. */
+  function fit(i) {
+    const f = scaleOf(ALBUMS[i])
+    if (f === 1) return ''
+    // The Stage scales about the middle (so it's moved down to the floor); the crate about the foot.
+    return view === 'flow' ? ` translateY(${((1 - f) * side) / 2}px) scale(${f})` : ` scale(${f})`
+  }
+  /** The flipped album's record: behind its sleeve, sliding out to the right (turning a little) once the sleeve has come round. */
+  function placeRecord(rec, top, origin) {
+    if (!rec) { lp.style.visibility = 'hidden'; return }
+    const slide = smooth(Math.max(0, (flipAmt - 0.55) / 0.45))
+    lp.style.visibility = ''
+    lp.style.top = top + 'px'
+    lp.style.transformOrigin = origin
+    lp.style.transform = `${rec.transform} translate3d(${slide * side * T.slideOut}px,0,-2px)`
+    lp.style.zIndex = String(rec.layer - 1)
+    lp.firstChild.style.transform = `rotate(${slide * T.lpTurn}deg)`
+  }
+  function flipFront() {
+    if (view === 'grid') return
+    if (flipTo === 1) return unflip()
+    flipAt = target; flipTo = 1
+    const a = ALBUMS[target]
+    lp.innerHTML = discHtml(vinylLook(a.key, a.special), a.rgb)
+    if (reduced.matches) flipAmt = 1
+    kick()
+  }
+  function unflip() {
+    if (flipAt === null) return
+    flipTo = 0
+    if (reduced.matches) { flipAmt = 0; flipAt = null }
+    kick()
   }
 
   function renderFlow() {
+    let record = null
     const top = side * 0.16
     scene.style.perspective = side * T.flowPersp + 'px'
     scene.style.perspectiveOrigin = `50% ${top + side / 2}px`
@@ -449,17 +664,23 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       if (ad > 7.5) { el.style.visibility = 'hidden'; continue }
       el.style.visibility = ''
       el.classList.remove('plain')
-      items[i].front.style.visibility = ''; items[i].back.style.visibility = 'hidden'
+      const up = lift(i)
+      el.classList.toggle('flipped', up > 0.5)
+      items[i].front.style.visibility = up > 0.5 ? 'hidden' : ''; items[i].back.style.visibility = up > 0.5 ? '' : 'hidden'
       const a = Math.min(1, ad), sg = Math.sign(d)
       const x = sg * (a * side * T.flowSpread + Math.max(0, ad - 1) * side * T.flowGap)
       el.style.top = top + 'px'
       el.style.transformOrigin = '50% 50%'
-      el.style.transform = `translate3d(${x}px,0,${-a * side * T.flowDepth}px) rotateY(${-sg * a * T.flowAngle}deg)`
-      el.style.zIndex = String(1000 - Math.round(ad * 100))
+      const placed = `translate3d(${x}px,${-up * side * 0.04}px,${-a * side * T.flowDepth + up * side * T.flipLift}px) rotateY(${-sg * a * T.flowAngle}deg)${fit(i)}`
+      el.style.transform = up ? `${placed} rotateY(${up * 180}deg)` : placed
+      const layer = (up ? 3000 : 1000) - Math.round(ad * 100)
+      el.style.zIndex = String(layer)
+      if (up) record = { transform: placed, layer }
       // The far edge of a turned cover in shadow.
       shade.style.background = `linear-gradient(${sg > 0 ? 'to right' : 'to left'}, rgba(0,0,0,.15), rgba(0,0,0,.75))`
-      shade.style.opacity = String(a * 0.85 * shading)
+      shade.style.opacity = String(up ? 0 : a * 0.85 * shading)
     }
+    placeRecord(record, top, '50% 50%')
   }
 
   /** Whether a record leaning at `angle` (its foot `z` towards you) shows its back: its top
@@ -479,6 +700,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     const J = T.crateJitter
     scene.style.perspective = P + 'px'
     scene.style.perspectiveOrigin = `50% ${eyeY}px`
+    let record = null
     for (let i = 0; i < items.length; i++) {
       const { el, edge, shade, front, back, jit } = items[i]
       const d = i - pos
@@ -487,7 +709,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       el.style.top = top + 'px'
       el.style.transformOrigin = '50% 100%'
       edge.style.cssText += `;top:${base}px;width:${side}px;height:${thick}px;margin-left:${-side / 2}px;transform-origin:50% 0`
-      let place, angle, z, layer
+      let place, angle, z, layer, up = 0
       // Twisted about the upright (not in the sleeve's own plane), so the bottom edge stays on
       // the floor, which is also the line each record pivots on.
       const JS = T.crateStand
@@ -495,11 +717,13 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       if (d >= 0) {
         // Standing, leaning back against the ones behind.
         angle = lean; z = -d * gap
-        place = `translate3d(${x}px,0,${z}px) rotateY(${twist}deg) rotateX(${angle}deg)`
-        layer = 4000 - Math.round(d * 20)
+        up = lift(i)
+        place = `translate3d(${x}px,${-up * side * 0.1}px,${z + up * side * T.flipLiftCrate}px) rotateY(${twist}deg) rotateX(${angle}deg)${fit(i)}`
+        layer = (up ? 9500 : 4000) - Math.round(d * 20)
+        if (up) record = { transform: place, layer }
         el.classList.toggle('plain', d > 5)
         shade.style.background = '#000'
-        shade.style.opacity = String(Math.min(0.75, d * 0.16) * shading)
+        shade.style.opacity = String(up ? 0 : Math.min(0.75, d * 0.16) * shading)
       } else {
         // Flipped: falling towards you, sliding forward along the floor, onto the ones already
         // down (each later one rests on them, so it lies a little less flat), a little askew.
@@ -508,20 +732,23 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
         const resting = T.crateFall - Math.min(8, i * T.cratePile)
         angle = lean - t * (lean + resting)
         z = ease * (gap + side * T.crateAway) + ease * jit.fy * side * 0.04 * J
-        place = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)`
+        place = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)${fit(i)}`
         layer = 8000 + Math.round(d * 20)
         el.classList.remove('plain')
         shade.style.background = 'linear-gradient(to top, rgba(0,0,0,.2), rgba(0,0,0,.65))'
         shade.style.opacity = String(Math.min(0.9, t * 0.55 + Math.max(0, -d - 1) * 0.12) * shading)
       }
-      el.style.transform = place
+      el.style.transform = up ? `${place} rotateY(${up * 180}deg)` : place
       el.style.zIndex = String(layer)
+      el.classList.toggle('flipped', up > 0.5)
       edge.style.transform = `${place} translateY(${-side}px) rotateX(-90deg)`
       edge.style.zIndex = String(layer + 1)
-      const flipped = showsBack(angle, z, P, eyeY - base)
+      if (up) edge.style.visibility = 'hidden'
+      const flipped = up > 0.5 || showsBack(angle, z, P, eyeY - base)
       front.style.visibility = flipped ? 'hidden' : ''
       back.style.visibility = flipped ? '' : 'hidden'
     }
+    placeRecord(record, top, '50% 100%')
   }
 
   function render() { view === 'flow' ? renderFlow() : renderCrate() }
@@ -533,8 +760,14 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
       pos += (target - pos) * k
       if (Math.abs(target - pos) < 0.0005) pos = target
     }
+    if (flipAmt !== flipTo) {
+      const k = reduced.matches ? 1 : 1 - Math.exp(-dt / T.flipEase)
+      flipAmt += (flipTo - flipAmt) * k
+      if (Math.abs(flipTo - flipAmt) < 0.002) flipAmt = flipTo
+    }
+    if (flipAmt === 0 && flipTo === 0 && flipAt !== null) flipAt = null // all the way back
     render()
-    raf = pos !== target || dragging ? requestAnimationFrame(tick) : 0
+    raf = pos !== target || dragging || flipAmt !== flipTo ? requestAnimationFrame(tick) : 0
     if (!raf) last = 0
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(tick) }
@@ -544,14 +777,15 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   const scrub = $('scrub'); scrub.max = String(lastIndex)
   function show() {
     const a = ALBUMS[target]
-    $('title').textContent = a.title
-    const w = wearOf(a)
-    $('sub').innerHTML = `${a.year}${a.kind !== 'Album' ? ' · ' + a.kind : ''} · <span class="plays">${a.plays === 1 ? '1 play' : a.plays + ' plays'}${wearMode !== 'none' && view === 'crate' ? ` <span class="meter" title="Wear"><i style="width:${Math.round(w * 100)}%"></i></span>` : ''}</span>`
+    $('title').textContent = a.full
+    const w = wearOf(a), sealed = a.plays === 0
+    const rank = wearRank(a.rank)
+    $('sub').innerHTML = `${a.year}${a.kind !== 'Album' ? ' · ' + a.kind : ''} · ${inchesOf(a)}″ · <span class="plays">${a.plays === 1 ? '1 play' : a.plays + ' plays'}${view === 'crate' ? ` <span class="meter" title="Wear"><i style="width:${Math.round(w * 100)}%"></i></span> ${wearName(w, sealed)}${rank ? ' · ' + rank : ''}` : ''}</span>`
     $('count').textContent = `${target + 1} of ${ALBUMS.length}`
     scrub.value = String(target); scrub.style.setProperty('--fill', (target / lastIndex) * 100 + '%')
     $('prev').disabled = target === 0; $('next').disabled = target === lastIndex
   }
-  function go(to) { const t = clamp(Math.round(to)); if (t !== target) { target = t; show() } kick() }
+  function go(to) { const t = clamp(Math.round(to)); if (t !== target) { if (flipTo === 1) unflip(); target = t; show() } kick() }
 
   let toastTimer
   function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400) }
@@ -573,30 +807,68 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     if (back || on) go(target + (on ? 1 : -1))
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(lastIndex)
-    else if (e.key === 'Enter') toast(`Opens “${ALBUMS[target].title}”`)
+    else if (e.key === 'Enter') toast(`Opens “${ALBUMS[target].full}”`)
+    else if (e.key === 'f' || e.key === 'F') flipFront()
+    else if (e.key === 'Escape' && flipTo === 1) unflip()
     else return
     e.preventDefault()
   })
-  // Scrolling: one album per `wheelStep` px of travel, and at most one per `wheelGap` ms, so
-  // a big swipe moves a few albums rather than racing through them.
-  let travel = 0, quiet, lastStep = 0
+  // The wheel: one swipe is one album however long it goes on; swipes in a row build speed.
+  // This is frontend/src/wheelGesture.ts as it is (the numbers come from the sliders).
+  const LINE = 40, PAGE = 800
+  function isNotch(pixels, mode, falling) { return mode !== 0 || (!falling && pixels >= 100 && pixels % 100 === 0) }
+  function wheelGesture(config) {
+    let lastTime = Number.NEGATIVE_INFINITY, lastSize = 0, lastSign = 0, falling = false, run = 0
+    return ({ delta, mode, time }) => {
+      const sign = Math.sign(delta)
+      if (!sign) return 0
+      const size = Math.abs(delta) * (mode === 1 ? LINE : mode === 2 ? PAGE : 1)
+      const gap = time - lastTime
+      const starts = gap > config.quiet || sign !== lastSign || isNotch(size, mode, falling && size < lastSize) || (falling && size > lastSize * config.growRatio + config.growMin)
+      if (starts) { run = sign === lastSign && gap <= config.chain ? run + 1 : 1; falling = false }
+      else if (size < lastSize) falling = true
+      lastTime = time; lastSize = size; lastSign = sign
+      if (!starts) return 0
+      return sign * Math.min(config.maxSteps, 1 + Math.floor((run - 1) * config.accel))
+    }
+  }
+  const swipe = wheelGesture({
+    get quiet() { return T.wheelQuiet }, get chain() { return T.wheelChain }, get growRatio() { return T.wheelGrow },
+    get growMin() { return T.wheelGrowMin }, get accel() { return T.wheelAccel }, get maxSteps() { return T.wheelMax },
+  })
+  let recording = null
+  const chips = $('chips')
+  function chip(n) {
+    const c = document.createElement('span'); c.textContent = (n > 0 ? '+' : '') + n
+    if (Math.abs(n) > 1) c.className = 'big'
+    chips.appendChild(c); while (chips.children.length > 40) chips.firstChild.remove()
+  }
   stage.addEventListener('wheel', (e) => {
+    if (recording) recording.push({ dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, t: Math.round(e.timeStamp * 10) / 10 })
     const across = Math.abs(e.deltaX) > Math.abs(e.deltaY)
     // In the crate, scrolling down (content moving down) makes a record fall towards you.
     const delta = across ? e.deltaX : view === 'crate' ? -e.deltaY : e.deltaY
     if (!delta) return
     e.preventDefault()
-    travel += e.deltaMode === 1 ? delta * 40 : delta
-    const now = performance.now()
-    if (Math.abs(travel) >= T.wheelStep && now - lastStep >= T.wheelGap) {
-      const step = Math.sign(travel)
-      go(target + step); lastStep = now
-      travel -= step * T.wheelStep
-      // What's left of a big swipe counts for less.
-      travel = Math.max(-T.wheelStep, Math.min(T.wheelStep, travel)) * 0.5
-    }
-    clearTimeout(quiet); quiet = setTimeout(() => (travel = 0), 200)
+    const n = swipe({ delta, mode: e.deltaMode, time: e.timeStamp })
+    if (n) { chip(n); go(target + n) }
   }, { passive: false })
+  $('rec').onclick = () => {
+    if (recording) return
+    recording = []
+    let left = 5
+    const tick = () => {
+      $('recstate').textContent = `Recording… ${left} s: scroll over the stage now (a flick, a slow scroll, a long flick, two flicks in a row)`
+      if (left-- > 0) return setTimeout(tick, 1000)
+      const t0 = recording[0]?.t ?? 0
+      const text = JSON.stringify({ view, events: recording.map((r) => ({ ...r, t: Math.round((r.t - t0) * 10) / 10 })) })
+      const n = recording.length; recording = null
+      const done = () => { $('recstate').textContent = `Copied ${n} events. Paste them in the chat.` }
+      try { navigator.clipboard.writeText(text).then(done, () => { $('recstate').textContent = n + ' events: copy from the box.'; $('out').hidden = false; $('out').value = text }) }
+      catch { $('out').hidden = false; $('out').value = text }
+    }
+    tick()
+  }
 
   // Dragging: the albums follow the finger, then settle (a flick carries on a little).
   let dragging = false, start = null
@@ -623,8 +895,29 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
     if (!start || e.pointerId !== start.id) return
     const s = start; start = null
     if (s.moved) { dragging = false; go(pos + s.v * 140) }
-    else if (s.on !== null) { s.on === target ? toast(`Opens “${ALBUMS[target].title}”`) : go(s.on) }
+    else if (s.on !== null) clicked(s.on)
   }
+  // On the front album a click opens it and a double click flips it, so a click waits a moment for a second.
+  let lastClick = 0, openTimer
+  const hintSeen = () => { try { return !!localStorage.getItem('album-browser-hint') } catch { return false } }
+  const openAlbum = () => toast(`Opens “${ALBUMS[target].full}”`)
+  function clicked(on) {
+    if (on !== target) return go(on)
+    const now = performance.now()
+    clearTimeout(openTimer)
+    if (lastClick && now - lastClick < T.doubleClick) { lastClick = 0; flipFront() }
+    else {
+      lastClick = now
+      openTimer = setTimeout(() => { lastClick = 0; hintSeen() ? openAlbum() : $('hint').showModal() }, T.doubleClick)
+    }
+  }
+  $('hint').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ans]'); if (!b) return
+    if ($('hint-remember').checked) { try { localStorage.setItem('album-browser-hint', '1') } catch {} }
+    $('hint').close()
+    b.dataset.ans === 'open' ? openAlbum() : flipFront()
+  })
+  $('askagain').onclick = () => { try { localStorage.removeItem('album-browser-hint') } catch {} toast('The next click on the front album asks again') }
   stage.addEventListener('pointerup', end)
   stage.addEventListener('pointercancel', (e) => { if (start && e.pointerId === start.id) { start = null; dragging = false; go(pos) } })
 
@@ -632,6 +925,7 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   const seg = document.querySelectorAll('.seg button')
   function setView(v) {
     view = v
+    flipAmt = flipTo = 0; flipAt = null
     try { localStorage.setItem('album-browser-view', v) } catch {}
     for (const b of seg) b.setAttribute('aria-pressed', String(b.dataset.view === v))
     $('browse').hidden = v === 'grid'; $('gridview').hidden = v !== 'grid'
@@ -646,17 +940,18 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   // ---------- tuning ----------
   const knobs = $('knobs')
   function drawKnobs() {
-    knobs.innerHTML = KNOBS.map(([k, label, min, max, step, unit]) =>
+    knobs.innerHTML = KNOBS.map(([k, label, min, max, step, unit]) => k === '#' ? `<h4>${label}</h4>` :
       `<label class="knob" for="k-${k}"><span class="row">${label}<b id="v-${k}">${T[k]}${unit}</b></span><input id="k-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${T[k]}"></label>`).join('')
     for (const [k, , min, max, , unit] of KNOBS) {
+      if (k === '#') continue
       const input = $('k-' + k)
       const fill = () => input.style.setProperty('--fill', ((T[k] - min) / (max - min)) * 100 + '%')
       fill()
-      input.oninput = () => { T[k] = Number(input.value); $('v-' + k).textContent = T[k] + unit; fill(); save(); render() }
+      input.oninput = () => { T[k] = Number(input.value); $('v-' + k).textContent = T[k] + unit; fill(); save(); if (k.startsWith('wear')) { applyWear(); show(); drawLabs() } if (view !== 'grid') render() }
     }
   }
   drawKnobs()
-  $('reset').onclick = () => { T = { ...DEFAULTS }; save(); drawKnobs(); render() }
+  $('reset').onclick = () => { T = { ...DEFAULTS }; save(); drawKnobs(); applyWear(); show(); drawLabs(); render() }
   $('copy').onclick = () => {
     const text = JSON.stringify(T)
     const out = $('out')
@@ -679,18 +974,39 @@ details.tune summary span { color: var(--muted); font-weight: 400; }
   let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
   try { theme = localStorage.getItem('album-browser-theme') || theme } catch {}
 
-  const wearButtons = document.querySelectorAll('[data-wear]')
-  function setWear(m) {
-    wearMode = m
-    try { localStorage.setItem('album-browser-wear', m) } catch {}
-    for (const b of wearButtons) b.setAttribute('aria-pressed', String(b.dataset.wear === m))
-    applyWear(); show()
+  // ---------- labs: the same drawing code, laid out to compare ----------
+  let shuffle = 0
+  function drawLabs() {
+    // Wear: one cover at each rank (the first at 0 %: played, in the lower half), and an unplayed one in its plastic sleeve.
+    const cases = [[0.3, 'Played, lower half'], [0.6, 'Just past the middle'], [0.75, ''], [0.9, 'Top 10 %'], [0.95, 'Top 5 %'], [0.99, ''], [null, 'No plays']]
+    $('wearrow').innerHTML = cases.map(([rank, note], k) => {
+      const a = ALBUMS[[1, 4, 9, 7, 13, 2, 3][k]], sealed = rank === null
+      const w = sealed ? 0 : wearLevel(5, rank), over = wearOverlay(900 + k, w)
+      return `<figure><div class="mini"><img alt="" src="${a.src}" style="filter:${wornFilter(w)}">${over ? `<img alt="" src="${over}">` : ''}${sealed ? `<img alt="" src="${plasticSleeve(900 + k)}">` : ''}</div><figcaption><b>${wearName(w, sealed)}</b>${sealed ? 'no plays: still sealed' : `rank ${Math.round(rank * 100)} % · ${Math.round(w * 100)} % worn`}${note ? `<br>${note}` : ''}</figcaption></figure>`
+    }).join('')
+    // Records: black, then special editions in colour.
+    $('recrow').innerHTML = Array.from({ length: 12 }, (_, k) => {
+      const special = k > 0, seed = 7 + shuffle * 12 + k
+      return `<figure><div class="rec">${discHtml(vinylLook(seed, special), special ? [70, 90, 110] : [150, 60, 60])}</div><figcaption><b>${special ? 'Special edition' : 'Standard'}</b>${special ? 'seed ' + seed : 'black'}</figcaption></figure>`
+    }).join('')
+    // Sizes: 12, 10 and 7 inch, each with its record half out, on one floor.
+    const BASE = 170
+    $('sizesrow').innerHTML = [[12, 0], [10, 1], [7, 3]].map(([inch, k]) => {
+      const f = inch / 12, sz = Math.round(BASE * f), a = ALBUMS[[0, 1, 3][k > 2 ? 2 : k]]
+      return `<figure><div class="pair" style="width:${sz * 1.5}px;height:${sz}px"><div class="sl" style="width:${sz}px;height:${sz}px"><img alt="" src="${a.src}"></div><div class="rc" style="width:${sz * 0.94}px;height:${sz * 0.94}px;left:${sz * 0.5}px;bottom:${sz * 0.03}px">${discHtml(vinylLook(a.key, a.special), a.rgb)}</div></div>${inch}″ · ${a.kind === 'Single' ? 'single' : a.kind === 'EP' ? 'EP' : 'album'} · ${Math.round(f * 100)} %</figure>`
+    }).join('')
   }
-  for (const b of wearButtons) b.onclick = () => setWear(b.dataset.wear)
-  setWear(wearMode)
-  setTheme(theme)
-  setView(view)
-  go(6); pos = 6; render(); show()
+  $('shuffle').onclick = () => { shuffle++; drawLabs() }
+  applyWear()
+  // A link can open a state, for a screenshot.
+  const HASH = new URLSearchParams(location.hash.slice(1))
+  setTheme(HASH.get('theme') || theme)
+  setView(HASH.get('view') || view)
+  const at = HASH.has('at') ? clamp(Number(HASH.get('at'))) : 6
+  go(at); pos = at; show()
+  drawLabs()
+  if (HASH.get('flip') === '1' && view !== 'grid') { flipFront(); flipAmt = 1 }
+  render()
 })()
 </script>
 
