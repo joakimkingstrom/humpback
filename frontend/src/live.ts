@@ -35,3 +35,10 @@ export function localDate(iso: string): Date {
   return new Date(y, m - 1, d)
 }
 
+/** Whether a gig has happened: its last day (a festival's end, else its start) is before
+ * today, so tonight's gig still counts as coming up until midnight. */
+export function isOver(show: { start_date: string; end_date?: string | null }, now = new Date()): boolean {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return localDate(show.end_date ?? show.start_date) < today
+}
+
