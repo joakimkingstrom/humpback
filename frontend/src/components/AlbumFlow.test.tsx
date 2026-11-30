@@ -143,11 +143,11 @@ it('moves one album for a swipe of the wheel, however long it goes on, and more 
   // After a rest: one more.
   const second = wheel(el, first + 1500)
   expect(screen.getByText('3 of 120')).toBeInTheDocument()
-  // Straight after: it builds up (two, then three).
+  // Straight after: one more, then it builds up (the third in a row moves two).
   const third = wheel(el, second + 150)
-  expect(screen.getByText('5 of 120')).toBeInTheDocument()
+  expect(screen.getByText('4 of 120')).toBeInTheDocument()
   wheel(el, third + 150)
-  expect(screen.getByText('8 of 120')).toBeInTheDocument()
+  expect(screen.getByText('6 of 120')).toBeInTheDocument()
 })
 
 it('moves back with a swipe the other way', () => {
