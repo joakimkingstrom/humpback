@@ -5,20 +5,40 @@ import { formatCount } from "../format";
 import { Tooltip } from "./Tooltip";
 import { Button, Card, Notice, Spinner } from "./ui";
 
-/** About how long SecondHandSongs takes for the rest: its requests (about two an artist and
- * one a cover) at the hour's pace, within the day's. */
+/** About how long a number of SecondHandSongs requests take: at the hour's pace, within the
+ * day's. */
+function takes(
+  requests: number,
+  c: { per_hour: number; per_day: number },
+  more = false,
+): string {
+  const hours = Math.ceil(requests / Math.max(1, Math.min(c.per_hour, c.per_day / 24)));
+  const [n, unit] = hours < 48 ? [hours, "hour"] : [Math.ceil(hours / 24), "day"];
+  return `${formatCount(n)} ${more ? "more " : ""}${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** What's left on SecondHandSongs, and for the songs people have played or rated (done
+ * first), as the estimate has it: the requests the artists so far cost, for those still to do. */
 function timeLeft(c: {
   requests_left: number;
+  requests_left_played?: number;
+  requests_per_artist?: number | null;
   per_hour: number;
   per_day: number;
 }): string | null {
   if (c.requests_left <= 0) return null;
-  const hours = Math.ceil(
-    c.requests_left / Math.max(1, Math.min(c.per_hour, c.per_day / 24)),
-  );
-  if (hours < 48)
-    return `About ${formatCount(hours)} more ${hours === 1 ? "hour" : "hours"} on SecondHandSongs`;
-  return `About ${formatCount(Math.ceil(hours / 24))} more days on SecondHandSongs, at up to ${formatCount(c.per_day)} requests a day`;
+  const all = takes(c.requests_left, c, true);
+  const day = `at up to ${formatCount(c.per_day)} requests a day`;
+  const basis =
+    c.requests_per_artist != null
+      ? `, going by the ${c.requests_per_artist.toLocaleString(undefined, { maximumFractionDigits: 1 })} requests an artist has taken so far`
+      : "";
+  const played = c.requests_left_played ?? 0;
+  const first =
+    played > 0 && played < c.requests_left
+      ? ` The songs you’ve played or rated come first: about ${takes(played, c)}.`
+      : "";
+  return `About ${all} on SecondHandSongs, ${day}${basis}.${first}`;
 }
 
 const SHS = "https://secondhandsongs.com";
@@ -153,14 +173,19 @@ export function CoverSongsCard() {
           </label>
         </fieldset>
         {c.songs > 0 && (
-          <p className="text-xs text-muted">
-            {formatCount(c.checked)} of {formatCount(c.songs)} songs looked up
-            {(c.by_versions ?? 0) > 0 &&
-              ` (${formatCount(c.by_versions ?? 0)} through another version of the same song)`}
-            , {formatCount(c.covers)} covers found
-            {left && `. ${left}`}
-            .
-          </p>
+          <div className="space-y-1 text-xs text-muted">
+            <p>
+              {formatCount(c.checked)} of {formatCount(c.songs)} different songs
+              looked up, {formatCount(c.covers)} covers found
+              {(c.by_versions ?? 0) > 0 &&
+                `. ${formatCount(c.by_versions ?? 0)} of the songs were settled through another version of the same song`}
+              .{left && ` ${left}`}
+            </p>
+            <p>
+              Each song counts once, however many albums it’s on; songs by
+              Various Artists or with no artist aren’t counted.
+            </p>
+          </div>
         )}
         {c.secondhandsongs && (
           <>

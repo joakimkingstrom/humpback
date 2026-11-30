@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { LibraryAlbumsPage, LibraryPage } from './LibraryPage'
+import { LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './LibraryPage'
 
 const album = (key: number, title: string, artist: string, year: number, release_type = 'Album') => ({
   rating_key: key, title, year, thumb: null, popularity: null, critic_rating: null, track_count: 10,
@@ -24,7 +24,17 @@ beforeEach(() => {
         const items = ALL.filter((a) => !type || a.release_type === type)
         return json({ items, total: items.length, offset: 0, limit: 60, types: { Album: 1, EP: 1, Compilation: 1 } })
       }
-      if (url.pathname === '/api/servers/1/library/artists') return json({ items: [], total: 0, offset: 0, limit: 60 })
+      if (url.pathname === '/api/servers/1/library/artists') {
+        asked.push(url)
+        const by = (key: number, title: string, country: string | null) => ({
+          rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1, country_code: country,
+        })
+        const items =
+          url.searchParams.get('sort') === 'country'
+            ? [by(1, 'Thåström', 'SE'), by(2, 'Kent', 'SE'), by(3, 'Radiohead', 'GB'), by(4, 'Secret Band', null)]
+            : []
+        return json({ items, total: items.length, offset: 0, limit: 60 })
+      }
       if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: '2026-11-28T10:00:00Z', counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
       return json([])
@@ -45,6 +55,7 @@ function renderLibrary(at: string) {
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/library/albums" element={<LibraryAlbumsPage />} />
           <Route path="/library/artists" element={<p>the artists</p>} />
+          <Route path="/artists-here" element={<LibraryArtistsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -137,4 +148,15 @@ it('opens the Stage where it was left with one request for that page, not one fo
   expect(screen.getByRole('slider', { name: 'Move through the albums' })).toHaveAttribute('max', '199')
   localStorage.clear()
   sessionStorage.clear()
+})
+
+it('sorts artists by country, with each country as a heading', async () => {
+  localStorage.setItem('library-artists-sort', 'country')
+  renderLibrary('/artists-here')
+  await screen.findByText('Thåström')
+  expect(asked.at(-1)?.searchParams.get('sort')).toBe('country')
+  const headings = screen.getAllByRole('listitem').filter((li) => li.className.includes('col-span-full'))
+  // In the order the list comes in; a country's heading once.
+  expect(headings.map((h) => h.getAttribute('aria-label'))).toEqual(['Sweden', 'United Kingdom', 'Country not known'])
+  localStorage.clear()
 })
