@@ -251,6 +251,26 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     <div class="grid" id="grid"></div>
   </section>
 
+  <details class="tune" id="tune">
+    <summary>Tune the look <span>drag, then copy the numbers to send</span></summary>
+    <div class="wheelbox">
+      <div>Scroll over the stage: each box is what one swipe or notch did (a bold one is a swipe that moved more than one album).</div>
+      <div class="chips" id="chips" aria-live="off"></div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <button class="btn" type="button" id="rec">Record the next 5 seconds of scrolling</button>
+        <span id="recstate"></span>
+      </div>
+    </div>
+    <div class="knobs" id="knobs"></div>
+    <div class="foot">
+      <button class="btn primary" type="button" id="copy">Copy settings</button>
+      <button class="btn" type="button" id="reset">Reset</button>
+      <button class="btn" type="button" id="askagain">Ask “open or flip?” again</button>
+      <span id="copied" aria-live="polite"></span>
+      <textarea id="out" rows="3" readonly hidden></textarea>
+    </div>
+  </details>
+
   <section class="lab" id="wearlab">
     <h3>Wear</h3>
     <p>By where an album stands among the albums you have played (not by a number of plays): the lower half is as new, from the middle it builds, the top 10 % are heavily worn and the top 5 % the worst, with the record's ring showing through. An album with no plays comes in a clear plastic sleeve.</p>
@@ -276,25 +296,6 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     <div class="sizes" id="sizesrow"></div>
   </section>
 
-  <details class="tune" id="tune">
-    <summary>Tune the look <span>drag, then copy the numbers to send</span></summary>
-    <div class="wheelbox">
-      <div>Scroll over the stage: each box is what one swipe or notch did (a bold one is a swipe that moved more than one album).</div>
-      <div class="chips" id="chips" aria-live="off"></div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <button class="btn" type="button" id="rec">Record the next 5 seconds of scrolling</button>
-        <span id="recstate"></span>
-      </div>
-    </div>
-    <div class="knobs" id="knobs"></div>
-    <div class="foot">
-      <button class="btn primary" type="button" id="copy">Copy settings</button>
-      <button class="btn" type="button" id="reset">Reset</button>
-      <button class="btn" type="button" id="askagain">Ask “open or flip?” again</button>
-      <span id="copied" aria-live="polite"></span>
-      <textarea id="out" rows="3" readonly hidden></textarea>
-    </div>
-  </details>
   <p class="note">Arrow keys, the wheel or trackpad, dragging or swiping, the buttons and the slider all move through the albums. Swipe across in Stage; down or across in the crate. Click an album to bring it to the front; click the front one to open it, double-click it (or press F) to flip it.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -605,8 +606,8 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     const url = c.toDataURL('image/png'); wearCache.set(key, url); return url
   }
 
-  const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .22) 0 1.5px, rgb(255 255 255 / .05) 1.5px 3px)'
-  const RUN_OUT = 'radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .55) 31% 34%, transparent 34%)'
+  const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
+  const RUN_OUT = 'radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .4) 31% 34%, transparent 34%)'
   const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
   const splatCache = new Map()
   /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
@@ -704,15 +705,16 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
   /** A record's look (a CSS background): black, or colour vinyl for a special edition: one colour, splattered, or a pinwheel. */
   function vinylLook(seed, special, force) {
-    if (!special) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, #0e0e0e 0 1.5px, #1d1d1d 1.5px 3px)'].join(', ')
+    // Black: the darker bit by the label is only on some pressings; coloured vinyl has none.
+    if (!special) return [LIGHT, ...(mixed(seed * 17 + 3)() < 0.3 ? [RUN_OUT] : []), 'repeating-radial-gradient(circle, #111 0 1.5px, #181818 1.5px 3px)'].join(', ')
     const r = mixed(seed * 2654435 + 11)
     const hue = Math.floor(r() * 360), base = `hsl(${hue} 72% 46%)`
     const kind = force ?? Math.floor(r() * 3)
-    const layers = [LIGHT, RUN_OUT, GROOVES]
+    const layers = [LIGHT, GROOVES]
     if (kind === 0) return [...layers, base].join(', ')
     // (finer grooves than on a solid colour: the base can be white)
-    if (kind === 1) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .08) 0 1px, transparent 1px 3px)', `url(${splatter(seed)}) center / cover`].join(', ')
-    return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .1) 0 1px, transparent 1px 3px)', `url(${pinwheel(seed)}) center / cover`].join(', ')
+    if (kind === 1) return [LIGHT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .05) 0 1px, transparent 1px 3px)', `url(${splatter(seed)}) center / cover`].join(', ')
+    return [LIGHT, 'repeating-radial-gradient(circle, rgb(0 0 0 / .06) 0 1px, transparent 1px 3px)', `url(${pinwheel(seed)}) center / cover`].join(', ')
   }
   const rgbOf = ([r, g, b], k = 1) => `rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`
   const discHtml = (look, rgb) => `<div class="disc" style="background:${look}"><div class="label" style="background:${rgbOf(rgb)}"><i></i></div></div>`
@@ -739,7 +741,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     ease: 160,
     wheelQuiet: 120, wheelChain: 380, wheelGrow: 1.6, wheelGrowMin: 3, wheelAccel: 1, wheelMax: 8,
     wearFrom: 0.5, wearHeavy: 0.9, wearWorst: 0.95,
-    flipLift: 0.3, flipLiftCrate: 0.65, flipEase: 110, slideOut: 0.55, lpTurn: 50, doubleClick: 260,
+    flipLift: 0.3, flipMargin: 0.04, flipLiftCrate: 0.65, flipMs: 900, slideOut: 0.55, lpTurn: 50, doubleClick: 260,
   }
   const KNOBS = [
     ['flowAngle', 'Stage · side angle', 30, 85, 1, '°'],
@@ -772,8 +774,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     ['wearWorst', 'The worst (the record’s ring shows) from', 0.8, 0.99, 0.01, ''],
     ['#', 'Flip'],
     ['flipLift', 'Stage · how far it comes towards you', 0, 1.2, 0.05, '× cover'],
+    ['flipMargin', 'Stage · space kept above it', 0, 0.3, 0.01, '× cover'],
     ['flipLiftCrate', 'Crate · how far it comes towards you', 0, 1.5, 0.05, '× cover'],
-    ['flipEase', 'Flip speed (lower is quicker)', 30, 400, 10, ' ms'],
+    ['flipMs', 'Flip time, turn and record, out or back', 300, 2000, 50, ' ms'],
     ['slideOut', 'How far the record slides out', 0, 1, 0.05, '× cover'],
     ['lpTurn', 'How much the record turns as it comes out', 0, 180, 5, '°'],
     ['doubleClick', 'Time for a second click', 150, 500, 10, ' ms'],
@@ -827,7 +830,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
 
   // ---------- flipping: the front album turns to its back and its record slides out ----------
-  let flipAmt = 0, flipTo = 0, flipAt = null
+  let flipAmt = 0, flipTo = 0, flipAt = null, pendingTo = null // pendingTo: where to go once the open album is back
   // The flip is in two parts: the sleeve turns (the first 55 %), then the record slides out. Back again, the record slides in first.
   const TURN = 0.55
   const lift = (i) => (i === flipAt ? smooth(Math.min(1, flipAmt / TURN)) : 0)
@@ -841,7 +844,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   /** The flipped album's record: behind its sleeve, sliding out to the right (turning a little) once the sleeve has come round. */
   function placeRecord(rec, top, origin) {
     // Not there at all while the sleeve is turning: it's only when the back has come round that the record appears.
-    if (!rec || flipAmt <= TURN) { lp.style.visibility = 'hidden'; return }
+    if (!rec || flipAmt <= TURN || ALBUMS[flipAt]?.plays === 0) { lp.style.visibility = 'hidden'; return } // (a sealed album's record stays inside)
     const slide = smooth((flipAmt - TURN) / (1 - TURN))
     lp.style.visibility = ''
     lp.style.top = top + 'px'
@@ -852,11 +855,13 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
   function flipFront() {
     if (view === 'grid') return
-    if (flipTo === 1) return unflip()
-    flipAt = target; flipTo = 1
+    if (flipTo > 0) return unflip()
     const a = ALBUMS[target]
+    flipAt = target
+    // Still in its plastic (no plays): the album turns over but the record stays inside.
+    flipTo = a.plays === 0 ? TURN : 1
     lp.innerHTML = discHtml(vinylLook(a.key, a.special), a.rgb)
-    if (reduced.matches) flipAmt = 1
+    if (reduced.matches) flipAmt = flipTo
     kick()
   }
   function unflip() {
@@ -884,7 +889,14 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
       const x = sg * (a * side * T.flowSpread + Math.max(0, ad - 1) * side * T.flowGap)
       el.style.top = top + 'px'
       el.style.transformOrigin = '50% 50%'
-      const placed = `translate3d(${x}px,${-up * side * 0.04}px,${-a * side * T.flowDepth + up * side * T.flipLift}px) rotateY(${-sg * a * T.flowAngle}deg)${fit(i)}`
+      // Coming towards you makes it bigger about the perspective point (the middle of the stage), so it's moved
+      // down just enough to keep `flipMargin` clear of the top, however far it comes.
+      const persp = side * T.flowPersp, near = persp / (persp - up * side * T.flipLift)
+      // (If it's bigger than the stage can show, it's centred instead, so the same is lost at the top and the bottom.)
+      const m = side * T.flipMargin, origY = top + side / 2
+      const dyTop = side / 2 + (m - origY) / near, dyBottom = (H - m - origY) / near - side / 2
+      const drop = up ? Math.max(0, dyTop <= dyBottom ? dyTop : (dyTop + dyBottom) / 2) : 0
+      const placed = `translate3d(${x}px,${drop}px,${-a * side * T.flowDepth + up * side * T.flipLift}px) rotateY(${-sg * a * T.flowAngle}deg)${fit(i)}`
       el.style.transform = up ? `${placed} rotateY(${up * 180}deg)` : placed
       const layer = (up ? 3000 : 1000) - Math.round(ad * 100)
       el.style.zIndex = String(layer)
@@ -975,11 +987,13 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
       if (Math.abs(target - pos) < 0.0005) pos = target
     }
     if (flipAmt !== flipTo) {
-      const k = reduced.matches ? 1 : 1 - Math.exp(-dt / T.flipEase)
-      flipAmt += (flipTo - flipAmt) * k
-      if (Math.abs(flipTo - flipAmt) < 0.002) flipAmt = flipTo
+      // Steady in time, so out and back take the same (the easing is in how each part is drawn).
+      const dir = Math.sign(flipTo - flipAmt)
+      flipAmt += reduced.matches ? flipTo - flipAmt : (dir * dt) / T.flipMs
+      if ((flipTo - flipAmt) * dir <= 0) flipAmt = flipTo
     }
     if (flipAmt === 0 && flipTo === 0 && flipAt !== null) flipAt = null // all the way back
+    if (flipAt === null && pendingTo !== null) { const to = pendingTo; pendingTo = null; go(to) } // then the move that was asked for
     render()
     raf = pos !== target || dragging || flipAmt !== flipTo ? requestAnimationFrame(tick) : 0
     if (!raf) last = 0
@@ -999,7 +1013,13 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     scrub.value = String(target); scrub.style.setProperty('--fill', (target / lastIndex) * 100 + '%')
     $('prev').disabled = target === 0; $('next').disabled = target === lastIndex
   }
-  function go(to) { const t = clamp(Math.round(to)); if (t !== target) { if (flipTo === 1) unflip(); target = t; show() } kick() }
+  function go(to) {
+    const t = clamp(Math.round(to))
+    // An album that's open goes back first; the move waits for that (and only the last one asked for counts).
+    if (flipAt !== null && t !== target) { pendingTo = t; if (flipTo > 0) unflip(); kick(); return }
+    if (t !== target) { target = t; show() }
+    kick()
+  }
 
   let toastTimer
   function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1400) }
@@ -1023,7 +1043,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     else if (e.key === 'End') go(lastIndex)
     else if (e.key === 'Enter') toast(`Opens “${ALBUMS[target].full}”`)
     else if (e.key === 'f' || e.key === 'F') flipFront()
-    else if (e.key === 'Escape' && flipTo === 1) unflip()
+    else if (e.key === 'Escape' && flipTo > 0) unflip()
     else return
     e.preventDefault()
   })
@@ -1139,7 +1159,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   const seg = document.querySelectorAll('.seg button')
   function setView(v) {
     view = v
-    flipAmt = flipTo = 0; flipAt = null
+    flipAmt = flipTo = 0; flipAt = null; pendingTo = null
     try { localStorage.setItem('album-browser-view', v) } catch {}
     for (const b of seg) b.setAttribute('aria-pressed', String(b.dataset.view === v))
     $('browse').hidden = v === 'grid'; $('gridview').hidden = v !== 'grid'
