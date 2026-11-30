@@ -892,7 +892,7 @@ export function ArtistPage() {
         <div className="mt-4 space-y-4">
           <ArtistFiles serverId={active!.id} artistKey={key} />
           <ArtistNfo serverId={active!.id} artistKey={key} />
-          <TagHistory serverId={active!.id} artist={key} />
+          <TagHistory serverId={active!.id} artist={key} collapsible="artist-tag-history" />
         </div>
       )}
     </>

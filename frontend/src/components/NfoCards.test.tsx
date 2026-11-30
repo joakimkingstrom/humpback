@@ -6,6 +6,7 @@ import { AlbumNfo, ArtistNfo } from './NfoCards'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear() // cards remember being opened
 })
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
@@ -38,6 +39,10 @@ describe('.nfo cards', () => {
       }),
     )
     wrap(<ArtistNfo serverId={1} artistKey={100} />)
+    // Closed until opened, as the artist page's other file cards.
+    const title = await screen.findByRole('button', { expanded: false })
+    expect(screen.queryByText('An English rock band.')).toBeNull()
+    fireEvent.click(title)
     expect(await screen.findByText('Plex has another one (ffffffff…).')).toBeInTheDocument()
     expect(screen.getByText('An English rock band.')).toBeInTheDocument()
     expect(screen.getByText('1985')).toBeInTheDocument()
