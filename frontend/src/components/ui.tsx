@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { Mark } from "./Mark";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -89,13 +89,24 @@ export function Card({
   summary?: ReactNode;
 }) {
   const [open, toggle] = useCardOpen(collapsible);
+  // A closed card opens on a click anywhere on it, and an open one closes on a click anywhere
+  // on its header (the title stays the button, for the keyboard). Links, buttons and fields
+  // in it keep their own clicks.
+  const clicked = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("a, button, input, select, textarea, label, summary, [role='button']")) return;
+    toggle();
+  };
+  const closedCard = Boolean(collapsible) && !open;
   return (
     <section
-      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${className}`}
+      onClick={closedCard ? clicked : undefined}
+      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? "group cursor-pointer" : ""} ${className}`}
     >
       {(title || action || summary) && (
         <header
-          className={`flex items-center justify-between gap-3 ${open ? "mb-4" : ""}`}
+          onClick={collapsible && open ? clicked : undefined}
+          className={`flex items-center justify-between gap-3 ${open ? "mb-4" : ""} ${collapsible && open ? "group cursor-pointer" : ""}`}
         >
           {title && (
             <h2 className="text-base font-semibold">
@@ -104,7 +115,7 @@ export function Card({
                   type="button"
                   aria-expanded={open}
                   onClick={toggle}
-                  className="flex items-center gap-2 text-left hover:text-accent"
+                  className="flex items-center gap-2 text-left group-hover:text-accent hover:text-accent"
                 >
                   <svg
                     viewBox="0 0 16 16"
