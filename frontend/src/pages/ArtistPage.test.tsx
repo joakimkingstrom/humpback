@@ -51,7 +51,8 @@ const variousCovers = {
 
 const artist = (key: number, title: string) => ({
   rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 5, album_count: 2,
-  summary: null, art: null, country: null, tags: [], similar: [],
+  summary: null, art: null, country: { 99: 'GB', 101: 'IS' }[key] ?? null, tags: [],
+  similar: key === 99 || key === 101 ? [{ name: 'Massive Attack', rating_key: null }] : [],
   albums: [album(200, 'OK Computer'), album(201, 'Kid A')], top_tracks: key === 99 ? [gloryBox] : [],
   your_listens: { listens: 0, first_at: null, last_at: null, years: [], songs: [], artist_keys: [], album_key: null },
 })
@@ -221,6 +222,20 @@ describe('Artist page', () => {
     fireEvent.click(within(songs).getByRole('button', { name: 'This is the original' }))
     await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200 }]))
     expect(await within(songs).findByText('The original')).toBeInTheDocument()
+  })
+
+  it('explains similar artists for an artist from a country that sings in another language', async () => {
+    renderArtist(101) // Sigur Rós, from Iceland
+    fireEvent.click(await screen.findByRole('button', { name: 'About similar artists' }))
+    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for artists from smaller countries/)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('has no such note for an artist from an English-language country, or an unknown one', async () => {
+    renderArtist(99) // Portishead, from Britain
+    expect(await screen.findByText('Massive Attack')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'About similar artists' })).toBeNull()
   })
 
   it('steps to the previous and next artist by name', async () => {

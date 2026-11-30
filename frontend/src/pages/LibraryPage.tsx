@@ -44,7 +44,8 @@ import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
-import { countryFlag, countryName } from '../places'
+import { countryFlag, countryName, sungInOtherLanguages } from '../places'
+import { InfoNote } from '../components/InfoNote'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
 import { useStoredChoice } from '../storedChoice'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
@@ -1075,7 +1076,17 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
-          <Card title="Similar artists">
+          <Card
+            title="Similar artists"
+            action={
+              sungInOtherLanguages(a.country) ? (
+                <InfoNote label="About similar artists">
+                  Similar artists are less reliable for artists from smaller countries. The match is
+                  often based on where they’re from, or the language they sing in, rather than how they sound.
+                </InfoNote>
+              ) : undefined
+            }
+          >
             <ul className="flex flex-wrap gap-2">
               {a.similar.map((s) =>
                 s.rating_key ? (
