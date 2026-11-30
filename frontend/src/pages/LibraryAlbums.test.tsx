@@ -117,6 +117,39 @@ it('shows the albums on a stage or as a crate, remembered in this browser', asyn
   localStorage.clear()
 })
 
+it('opens the Stage where it was left with one request for that page, not one for every page before it', async () => {
+  localStorage.clear()
+  localStorage.setItem('library-albums-view', 'stage')
+  // A list no other test has been on (the Stage remembers each list's place for the session).
+  localStorage.setItem('library-albums-sort', 'popularity')
+  sessionStorage.setItem('album-flow:albums:1:|popularity|null|null', JSON.stringify({ key: 1130, index: 130 }))
+  const real = globalThis.fetch
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
+      if (url.pathname === '/api/servers/1/library/albums') {
+        asked.push(url)
+        const offset = Number(url.searchParams.get('offset') ?? 0)
+        const items = Array.from({ length: Math.min(60, 200 - offset) }, (_, i) => album(1000 + offset + i, `Album ${offset + i}`, 'Radiohead', 2000))
+        return new Response(JSON.stringify({ items, total: 200, offset, limit: 60, types: { Album: 200 } }), { headers: { 'content-type': 'application/json' } })
+      }
+      return real(input as Request)
+    }),
+  )
+  renderLibrary('/library/albums')
+  // The page it was on, and the first (its own list's); the rest aren't asked for.
+  expect(await screen.findByRole('link', { name: 'Album 130' })).toHaveAttribute('href', '/library/albums/1130')
+  expect(screen.getByText('131 of 200')).toBeInTheDocument()
+  const offsets = asked.map((u) => u.searchParams.get('offset'))
+  expect(offsets).toContain('120')
+  expect(offsets).not.toContain('60')
+  // The slider is as long as the library, not as what's fetched.
+  expect(screen.getByRole('slider', { name: 'Move through the albums' })).toHaveAttribute('max', '199')
+  localStorage.clear()
+  sessionStorage.clear()
+})
+
 it('sorts artists by country, with each country as a heading', async () => {
   localStorage.setItem('library-artists-sort', 'country')
   renderLibrary('/artists-here')

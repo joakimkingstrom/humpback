@@ -16,6 +16,8 @@ const albums = Array.from({ length: 30 }, (_, i) => ({
   artist_rating_key: 900,
   artist_title: 'Portishead',
 }))
+/** The albums fetched so far, in a list as long as the library (the rest not fetched yet). */
+const listOf = (loaded: typeof albums, total = 120) => [...loaded, ...Array.from<null>({ length: total - loaded.length }).fill(null)]
 let asked: URL[] = []
 
 beforeEach(() => {
@@ -36,12 +38,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderFlow(mode: FlowMode = 'stage', loadMore = vi.fn(), list = albums, remember?: string) {
+function renderFlow(mode: FlowMode = 'stage', want = vi.fn(), list: ((typeof albums)[number] | null)[] = listOf(albums), remember?: string) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} hasMore loadMore={loadMore} remember={remember} />} />
+          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} want={want} remember={remember} />} />
           <Route path="/library/albums/:key" element={<p>the album page</p>} />
         </Routes>
       </MemoryRouter>
@@ -63,9 +65,9 @@ it('moves through the albums with the keys anywhere on the page, saying which on
   expect(screen.getByRole('link', { name: 'Album 2' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Portishead' }).parentElement).toHaveTextContent(/Portishead.*1991 · EP · 1 play$/)
   fireEvent.keyDown(document.body, { key: 'End' })
-  expect(screen.getByText('30 of 120')).toBeInTheDocument()
+  expect(screen.getByText('120 of 120')).toBeInTheDocument() // the library's last, not the last fetched
   fireEvent.click(screen.getByRole('button', { name: 'Previous album' }))
-  expect(screen.getByText('29 of 120')).toBeInTheDocument()
+  expect(screen.getByText('119 of 120')).toBeInTheDocument()
 })
 
 it('leaves the keys alone while typing', () => {
@@ -77,12 +79,26 @@ it('leaves the keys alone while typing', () => {
   field.remove()
 })
 
-it('asks for more of the library before the end of what is loaded', () => {
-  const loadMore = vi.fn()
-  renderFlow('stage', loadMore)
-  expect(loadMore).not.toHaveBeenCalled()
+it('says which albums are in view, to have them fetched', async () => {
+  const want = vi.fn()
+  renderFlow('stage', want)
+  expect(want).toHaveBeenLastCalledWith(0, expect.any(Number))
   fireEvent.keyDown(document.body, { key: 'PageDown' })
-  expect(loadMore).toHaveBeenCalled()
+  // The ten on, and what's around them (once it has got there).
+  await vi.waitFor(() => expect(want.mock.lastCall![1]).toBeGreaterThanOrEqual(10))
+  expect(want.mock.lastCall![0]).toBeLessThanOrEqual(10)
+})
+
+it('has a slider as long as the library, and blank sleeves where albums have not arrived', () => {
+  renderFlow()
+  const slider = screen.getByRole('slider', { name: 'Move through the albums' })
+  expect(slider).toHaveAttribute('max', '119')
+  fireEvent.change(slider, { target: { value: '100' } })
+  // Not fetched yet: no title, nothing to rate or open; the position says where it is.
+  expect(screen.getByText('101 of 120')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Album 30' })).toBeNull()
+  fireEvent.keyDown(document.body, { key: 'Enter' })
+  expect(screen.queryByText('the album page')).toBeNull()
 })
 
 it('brings a clicked album to the front, and opens the one in front', () => {
@@ -112,7 +128,7 @@ it('moves with the slider', () => {
 })
 
 it('comes back to the album it was on, from the album and back', () => {
-  renderFlow('stage', vi.fn(), albums, 'test-list')
+  renderFlow('stage', vi.fn(), listOf(albums), 'test-list')
   fireEvent.keyDown(document.body, { key: 'PageDown' })
   fireEvent.keyDown(document.body, { key: 'ArrowRight' })
   expect(screen.getByText('12 of 120')).toBeInTheDocument()
@@ -120,32 +136,36 @@ it('comes back to the album it was on, from the album and back', () => {
   expect(screen.getByText('the album page')).toBeInTheDocument()
   cleanup()
   // Back: the same list, in the crate too.
-  renderFlow('crate', vi.fn(), albums, 'test-list')
+  renderFlow('crate', vi.fn(), listOf(albums), 'test-list')
   expect(screen.getByText('12 of 120')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Album 12' })).toBeInTheDocument()
   cleanup()
   // Another list starts at its first album.
-  renderFlow('stage', vi.fn(), albums, 'another-list')
+  renderFlow('stage', vi.fn(), listOf(albums), 'another-list')
   expect(screen.getByText('1 of 120')).toBeInTheDocument()
 })
 
-it('loads more of the list to come back to an album further on', () => {
-  renderFlow('stage', vi.fn(), albums, 'long-list')
-  fireEvent.keyDown(document.body, { key: 'End' })
-  expect(screen.getByText('30 of 120')).toBeInTheDocument()
+it('goes straight back to where it was, before the album there has arrived', () => {
+  renderFlow('stage', vi.fn(), listOf(albums), 'long-list')
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  expect(screen.getByText('31 of 120')).toBeInTheDocument()
   cleanup()
-  // Only the first 20 loaded this time: more is asked for, then it goes there.
-  const loadMore = vi.fn()
-  const { rerender } = renderFlow('stage', loadMore, albums.slice(0, 20), 'long-list')
-  expect(loadMore).toHaveBeenCalled()
+  // Only the first 20 fetched this time (what is at 31 isn't): it's at 31 all the same, and the
+  // album fills in when its page arrives.
+  const { rerender } = renderFlow('stage', vi.fn(), listOf(albums.slice(0, 20)), 'long-list')
+  expect(screen.getByText('31 of 120')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Album 31' })).toBeNull()
+  const more = Array.from({ length: 40 }, (_, i) => ({ ...albums[0], rating_key: 500 + i, title: `Album ${i + 1}` }))
   rerender(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={albums} total={120} mode="stage" hasMore loadMore={loadMore} remember="long-list" />} />
+          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={listOf(more)} total={120} mode="stage" want={vi.fn()} remember="long-list" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.getByText('30 of 120')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Album 31' })).toBeInTheDocument()
 })
