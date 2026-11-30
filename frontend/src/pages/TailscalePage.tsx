@@ -1,13 +1,85 @@
+import { useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useSetTailscale, useTailscale } from '../api/tailscale'
-import { Badge, Card, Notice, Spinner } from '../components/ui'
+import { useSetTailscale, useTailscale, useTailscaleAction, type Tailscale } from '../api/tailscale'
+import { Dialog } from '../components/Dialog'
+import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 
 const STATES: Record<string, string> = {
   Running: 'Connected',
   NeedsLogin: 'Needs signing in',
   NeedsMachineAuth: 'Waiting for approval in the admin console',
   Starting: 'Starting',
-  Stopped: 'Stopped',
+  Stopped: 'Disconnected',
+}
+
+const MACHINES = 'https://login.tailscale.com/admin/machines'
+
+/** Disconnect and connect again (no new sign-in while its key is valid), or take it off the
+ * tailnet for good. */
+function Connection({ t }: { t: Tailscale }) {
+  const act = useTailscaleAction()
+  const [removing, setRemoving] = useState(false)
+  const signedIn = t.state !== 'NeedsLogin' && t.state !== null
+  const off = t.disconnected || t.state === 'Stopped'
+  if (!signedIn) return null
+  return (
+    <div className="space-y-3 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {off ? (
+          <Button variant="primary" size="sm" busy={act.isPending && act.variables === 'connect'} onClick={() => act.mutate('connect')}>
+            Connect
+          </Button>
+        ) : (
+          <Button size="sm" busy={act.isPending && act.variables === 'disconnect'} onClick={() => act.mutate('disconnect')}>
+            Disconnect
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" className="text-danger" onClick={() => setRemoving(true)}>
+          Remove from your tailnet
+        </Button>
+      </div>
+      <p className="text-xs text-muted">
+        {off
+          ? 'Disconnected: Plekstender isn’t on your tailnet. Connect puts it back without signing in again, as long as its key hasn’t expired (180 days after signing in, unless key expiry is off for this machine in the admin console); if it has, it asks for a new sign-in.'
+          : 'Disconnect takes Plekstender off your tailnet but keeps it signed in, so Connect puts it back without signing in again (while its key is valid: 180 days after signing in, unless key expiry is off for this machine). It stays disconnected through restarts.'}
+      </p>
+      {act.isError && <Notice tone="error">{errorMessage(act.error)}</Notice>}
+      {removing && (
+        <Dialog title="Remove Plekstender from your tailnet?" onClose={() => setRemoving(false)} panelClassName="w-full max-w-md">
+          <div className="space-y-3 text-sm">
+            <p>
+              This signs Plekstender out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new
+              sign-in. Serve and Funnel stop with it.
+            </p>
+            <p>
+              Tailscale keeps it on your tailnet’s{' '}
+              <a href={MACHINES} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                Machines page
+              </a>{' '}
+              as signed out: delete it there to remove it completely.
+            </p>
+            <p className="text-xs text-muted">
+              With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs it in again: take the key out, or stop
+              Tailscale’s container (<code>docker compose --profile tailscale stop tailscale</code>).
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="danger"
+                busy={act.isPending && act.variables === 'sign-out'}
+                onClick={() => act.mutate('sign-out', { onSuccess: () => setRemoving(false) })}
+              >
+                Remove
+              </Button>
+              <Button variant="ghost" onClick={() => setRemoving(false)}>
+                Cancel
+              </Button>
+            </div>
+            {act.isError && <Notice tone="error">{errorMessage(act.error)}</Notice>}
+          </div>
+        </Dialog>
+      )}
+    </div>
+  )
 }
 
 /** Settings → Admin → Tailscale: Plekstender on the tailnet over HTTPS (Serve), and if wanted on
@@ -69,7 +141,7 @@ export function TailscalePage() {
               {t.serve ? '' : ' (once Serve is on)'}. Plekstender lets requests from it through, and sign-in comes back to it.
             </p>
           )}
-          {running && !t.https && (
+          {running && !t.https && !t.disconnected && (
             <Notice tone={t.serve ? 'error' : 'warn'}>
               {t.serve ? 'Serve can’t work yet: ' : ''}the tailnet doesn’t give this machine an HTTPS certificate. Turn on both{' '}
               <strong>MagicDNS</strong> and <strong>HTTPS certificates</strong> in the tailnet’s admin console (DNS page;{' '}
@@ -79,6 +151,7 @@ export function TailscalePage() {
               ). This page notices by itself once it’s done.
             </Notice>
           )}
+          <Connection t={t} />
         </div>
       </Card>
       <Card title="Serve and Funnel">

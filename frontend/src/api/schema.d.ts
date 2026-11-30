@@ -5062,6 +5062,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tailscale/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tailscale Action
+         * @description Disconnect (off the tailnet, still signed in: connecting again needs no new sign-in
+         *     while its key is valid), connect again, or sign out (off the tailnet for good: its key is
+         *     expired, and it can be deleted on the tailnet's Machines page).
+         */
+        post: operations["tailscale_action_api_admin_tailscale__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discover-art/{mbid}/{kind}": {
         parameters: {
             query?: never;
@@ -12516,6 +12538,12 @@ export interface components {
              * @description ...and on the internet (Funnel).
              */
             funnel: boolean;
+            /**
+             * Disconnected
+             * @description An admin disconnected it (still signed in; kept so).
+             * @default false
+             */
+            disconnected: boolean;
             /** Error */
             error?: string | null;
         };
@@ -22126,6 +22154,37 @@ export interface operations {
                 "application/json": components["schemas"]["TailscaleIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tailscale_action_api_admin_tailscale__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: "disconnect" | "connect" | "sign-out";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

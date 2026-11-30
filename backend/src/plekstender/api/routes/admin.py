@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, status
@@ -821,11 +821,12 @@ async def get_tailscale(db: DbDep, _: AdminDep, settings: SettingsDep) -> Tailsc
     out = TailscaleOut(
         available=tailscale.available(settings), state=None, url=None, login_url=None,
         https=False, funnel_allowed=False, serve=serve, funnel=funnel,
+        disconnected=tailscale.disconnected(settings),
     )  # fmt: skip
     if not out.available:
         return out
     try:
-        found = await tailscale.status(settings)
+        found = await tailscale.keep_down(settings, await tailscale.status(settings))
     except tailscale.TailscaleError as exc:
         return out.model_copy(update={"error": str(exc)})
     if found.url:
@@ -865,4 +866,30 @@ async def put_tailscale(
         await tailscale.write_serve(settings, serve=body.serve, funnel=body.funnel)
     except tailscale.TailscaleError as exc:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc)) from exc
+    return await get_tailscale(db, admin, settings)
+
+
+@router.post("/tailscale/{action}", response_model=TailscaleOut)
+async def tailscale_action(
+    action: Literal["disconnect", "connect", "sign-out"],
+    db: DbDep,
+    admin: AdminDep,
+    settings: SettingsDep,
+) -> TailscaleOut:
+    """Disconnect (off the tailnet, still signed in: connecting again needs no new sign-in
+    while its key is valid), connect again, or sign out (off the tailnet for good: its key is
+    expired, and it can be deleted on the tailnet's Machines page)."""
+    from plekstender import tailscale
+
+    if not tailscale.available(settings):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")
+    do = {
+        "disconnect": tailscale.disconnect,
+        "connect": tailscale.connect,
+        "sign-out": tailscale.sign_out,
+    }[action]
+    try:
+        await do(settings)
+    except tailscale.TailscaleError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     return await get_tailscale(db, admin, settings)

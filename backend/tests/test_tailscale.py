@@ -156,3 +156,94 @@ async def test_the_settings_page(
     [line] = [c for c in statuses if c["name"] == "Tailscale"]
     assert (line["state"], line["detail"]) == ("ok", "https://plekstender.example.ts.net")
     origins.forget()
+
+
+async def test_disconnect_connect_and_sign_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Disconnect: off the tailnet, still signed in, and kept so (a file); connect: back on;
+    sign out: off for good. Through the LocalAPI, as tailscaled's own user."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "tailscale_config_dir", tmp_path)
+    asked: list[tuple[str, str, Any]] = []
+
+    def localapi(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else None
+        asked.append((request.method, request.url.path, body))
+        return httpx.Response(200, json={})
+
+    mock = httpx.MockTransport(localapi)
+    await tailscale.disconnect(settings, mock)
+    assert asked[-1] == (
+        "PATCH",
+        "/localapi/v0/prefs",
+        {"WantRunningSet": True, "WantRunning": False},
+    )
+    assert tailscale.disconnected(settings)
+
+    # Its container came back up connected (a restart): off again.
+    running = tailscale.parse_status(RUNNING)
+    kept = await tailscale.keep_down(settings, running, mock)
+    assert kept.state == "Stopped" and asked[-1][2] == {
+        "WantRunningSet": True,
+        "WantRunning": False,
+    }
+    assert tailscale.health(kept, serve=True, funnel=False)[0] == "off"
+
+    await tailscale.connect(settings, mock)
+    assert asked[-1] == (
+        "PATCH",
+        "/localapi/v0/prefs",
+        {"WantRunningSet": True, "WantRunning": True},
+    )
+    assert not tailscale.disconnected(settings)
+    calls = len(asked)
+    assert await tailscale.keep_down(settings, running, mock) == running  # connected: left so
+    assert len(asked) == calls
+
+    await tailscale.disconnect(settings, mock)
+    await tailscale.sign_out(settings, mock)
+    assert asked[-1][:2] == ("POST", "/localapi/v0/logout")
+    assert not tailscale.disconnected(settings)
+
+    # Its container running as another user: it says what to change.
+    refused = httpx.MockTransport(lambda _r: httpx.Response(403, text="access denied"))
+    with pytest.raises(tailscale.TailscaleError, match='user: "1000:1000"'):
+        await tailscale.disconnect(settings, refused)
+
+
+async def test_the_settings_page_disconnects_and_connects(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = get_settings()
+    owner, _ = await owner_with_library(app, plex)
+    origins.forget()
+    state = {"running": True}
+
+    async def status(_settings: Any, _transport: Any = None) -> tailscale.Status:
+        found = tailscale.parse_status(RUNNING)
+        return tailscale.Status(
+            "Running" if state["running"] else "Stopped", found.name, None, True, True
+        )
+
+    async def running(_settings: Any, on: bool, _transport: Any = None) -> None:
+        state["running"] = on
+
+    monkeypatch.setattr(tailscale, "available", lambda _s: True)
+    monkeypatch.setattr(tailscale, "status", status)
+    monkeypatch.setattr(tailscale, "_running", running)
+    monkeypatch.setattr(settings, "tailscale_config_dir", tmp_path)
+    off = (await owner.post("/api/admin/tailscale/disconnect", headers=CSRF)).json()
+    assert (off["state"], off["disconnected"]) == ("Stopped", True)
+    # Home → Status: not a problem, just off.
+    [line] = [
+        c for c in (await owner.get("/api/status/connections")).json() if c["name"] == "Tailscale"
+    ]
+    assert line["state"] == "off"
+    # Something turned it on again behind Plekstender's back: off again when it's next looked at.
+    state["running"] = True
+    assert (await owner.get("/api/admin/tailscale")).json()["state"] == "Stopped"
+    on = (await owner.post("/api/admin/tailscale/connect", headers=CSRF)).json()
+    assert (on["state"], on["disconnected"]) == ("Running", False)
+    assert (await owner.post("/api/admin/tailscale/reboot", headers=CSRF)).status_code == 422
+    origins.forget()

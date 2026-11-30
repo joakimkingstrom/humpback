@@ -3271,6 +3271,9 @@ class TailscaleOut(BaseModel):
     funnel_allowed: bool = Field(description="The tailnet's policy lets it use Funnel.")
     serve: bool = Field(description="Plekstender is served on the tailnet (HTTPS).")
     funnel: bool = Field(description="...and on the internet (Funnel).")
+    disconnected: bool = Field(
+        default=False, description="An admin disconnected it (still signed in; kept so)."
+    )
     error: str | None = None
 
 
