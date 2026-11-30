@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import AlbumColour, PlexServer, Tag
+from plekstender.db.models import AlbumColour, PlexServer, Tag, User
 from tests.fakes import CSRF, FakePlex
 from tests.test_stats import add_listens
 from tests.test_sync import owner_with_library
@@ -49,8 +49,14 @@ async def test_rewind(app: FastAPI, plex: FakePlex) -> None:
         )
         await db.commit()
     for _ in range(2):
-        resp = await owner.post("/api/app-time", json={"seconds": 60}, headers=CSRF)
+        resp = await owner.post(
+            "/api/app-time", params={"tz": "UTC"}, json={"seconds": 60}, headers=CSRF
+        )
         assert resp.status_code == 204
+    # The browser's time zone is kept on the account (for "Did you go?" by the day).
+    async with get_sessionmaker()() as db:
+        prefs = await db.scalar(select(User.preferences).where(User.username == "owner"))
+    assert prefs["time_zone"] == "UTC"
 
     today = dt.datetime.now(dt.UTC).date()
     params = {

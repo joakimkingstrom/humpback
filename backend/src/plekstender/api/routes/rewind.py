@@ -183,6 +183,10 @@ async def record_app_time(
         today = dt.datetime.now(stats.zone(tz)).date()
     except stats.StatsError:
         today = dt.datetime.now(dt.UTC).date()
+    else:
+        # Kept on the account, for what the worker does by the day ("Did you go?").
+        if (user.preferences or {}).get("time_zone") != tz:
+            user.preferences = {**(user.preferences or {}), "time_zone": tz}
     stmt = insert(AppTime).values(user_id=user.id, day=today, seconds=body.seconds)
     await db.execute(
         stmt.on_conflict_do_update(

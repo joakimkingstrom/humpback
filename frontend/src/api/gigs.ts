@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, postRaw, unwrap, type Schemas } from './client'
 import { liveKeys } from './live'
+import { localTimeZone } from './stats'
 
 export type Gig = Schemas['GigOut']
 export type GigIn = Schemas['GigIn']
@@ -99,7 +100,11 @@ export function useGigArtists() {
 }
 
 export function useGigSuggestions() {
-  return useQuery({ queryKey: [...gigKeys.all, 'suggestions'], queryFn: () => unwrap(api.GET('/api/gigs/suggestions')) })
+  // Asked from the day after a gig, in the browser's time zone.
+  return useQuery({
+    queryKey: [...gigKeys.all, 'suggestions'],
+    queryFn: () => unwrap(api.GET('/api/gigs/suggestions', { params: { query: { tz: localTimeZone() } } })),
+  })
 }
 
 export function useSaveGig() {
@@ -138,10 +143,12 @@ export function useDeleteGig() {
 export function useRecordLiveGig() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ids: number[]) => unwrap(api.POST('/api/gigs/from-live', { body: { ids } })),
+    mutationFn: (ids: number[]) =>
+      unwrap(api.POST('/api/gigs/from-live', { params: { query: { tz: localTimeZone() } }, body: { ids } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: gigKeys.all })
       qc.invalidateQueries({ queryKey: liveKeys.all })
+      qc.invalidateQueries({ queryKey: ['notifications'] }) // its "Did you go?" is gone
     },
   })
 }

@@ -26,6 +26,7 @@ LEVELS = {"info": 0, "warning": 1, "error": 2}
 # The connection states (Home's Status card) that are problems to tell people about.
 PROBLEM_STATES = frozenset({"warning", "error"})
 NEW_GIGS = "gigs:new:"  # + user id
+DID_YOU_GO = "gigs:went:"  # + user id + ":" + the gig (a Live gig's id)
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ async def check(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -
             await raise_problem(db, p, now)
         await resolve_others(db, f"user:{user_id}:", {p.key for p in problems}, now)
         open_problems += len(problems)
+        await ask_did_you_go(db, user_id, now)
     instance = [
         Problem(
             key=f"instance:{c.name}",
@@ -138,6 +140,45 @@ async def check(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -
     await resolve_others(db, "instance:", {p.key for p in instance}, now)
     await db.commit()
     return open_problems + len(instance)
+
+
+async def ask_did_you_go(db: AsyncSession, user_id: int, now: dt.datetime) -> None:
+    """From the day after a starred (or ticketed) gig, in the person's time zone: "Did you
+    go to …?", one notification a gig, linking to Gigs → Been to. Gone once it's answered
+    (I went, or Didn't go), as Been to asks no more."""
+    from plekstender.api.routes.gigs import _past_live, user_today
+
+    user = await db.get(User, user_id)
+    if user is None:
+        return
+    prefix = f"{DID_YOU_GO}{user_id}:"
+    asked: set[str] = set()
+    for group in await _past_live(db, user_id, user_today(user.preferences)):
+        show = group[0]
+        who = show.name if show.festival or not show.artists else show.artists[0]["name"]
+        place = ", ".join(p for p in (show.venue, show.city) if p)
+        key = f"{prefix}{min(r.id for r in group)}"
+        asked.add(key)
+        await raise_problem(
+            db,
+            Problem(
+                key=key,
+                user_id=user_id,
+                level="info",
+                title=f"Did you go to {who}?",
+                detail=" · ".join(
+                    p for p in (show.start_date.strftime("%a %-d %b %Y"), place) if p
+                ),
+                link="/gigs/been-to",
+            ),
+            now,
+        )
+    await db.execute(
+        delete(Notification).where(
+            Notification.key.startswith(prefix, autoescape=True),
+            Notification.key.not_in(asked) if asked else Notification.id.is_not(None),
+        )
+    )
 
 
 async def notify_new_gigs(
