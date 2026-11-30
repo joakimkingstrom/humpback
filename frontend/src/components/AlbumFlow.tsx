@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { mainColour, NO_COLOUR, plasticSleeve, rgb, seeded, sleeveBack, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import { glarePosition, glareStyle, mainColour, NO_COLOUR, plasticKind, plasticSleeve, rgb, seeded, sleeveBack, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -63,7 +63,7 @@ const raf = (cb: FrameRequestCallback) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : window.setTimeout(() => cb(performance.now()), 16)
 const cancelRaf = (id: number) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : window.clearTimeout(id))
 
-type Parts = { el: HTMLElement; edge?: HTMLElement; shade?: HTMLElement; front?: HTMLElement; back?: HTMLElement }
+type Parts = { el: HTMLElement; edge?: HTMLElement; shade?: HTMLElement; front?: HTMLElement; back?: HTMLElement; plastic?: HTMLElement }
 type Jitter = { x: number; r: number; l: number; fx: number; fy: number; fr: number }
 
 /** How each album sits a little out of line (the same every time). */
@@ -221,7 +221,7 @@ export function AlbumFlow({
       const project = (y: number, zz: number) => e + ((y - e) * P) / (P - zz)
       return project(-side * Math.cos(a), z - side * Math.sin(a)) > project(0, z)
     }
-    for (const [i, { el, edge, shade, front, back }] of parts.current) {
+    for (const [i, { el, edge, shade, front, back, plastic }] of parts.current) {
       const d = i - p
       const hide = d > LOOK.crateBehind || d < -6.5
       el.style.visibility = hide ? 'hidden' : ''
@@ -277,6 +277,8 @@ export function AlbumFlow({
         edge.style.transform = `${transform} translateY(${-side}px) rotateX(-90deg)`
         edge.style.zIndex = String(layer + 1)
       }
+      // The reflections on its plastic slide as it moves.
+      if (plastic) plastic.style.setProperty('--gp', glarePosition(d, angle).toFixed(3))
       const flipped = showsBack(angle, z)
       if (front) front.style.visibility = flipped ? 'hidden' : ''
       if (back) back.style.visibility = flipped ? '' : 'hidden'
@@ -664,7 +666,9 @@ const Sleeve = memo(function Sleeve({
 }) {
   const src = imageUrl(serverId, album.thumb, 512)
   const tone = colour ?? NO_COLOUR
-  const overlay = sealed ? plasticSleeve(album.rating_key) : wear ? wearOverlay(album.rating_key, wear) : null
+  const overlay = !sealed && wear ? wearOverlay(album.rating_key, wear) : null
+  // Still sealed: in plastic a little bigger than the album, each with its own kind of sleeve and reflection.
+  const plastic = sealed ? plasticSleeve(plasticKind(album.rating_key).type, album.rating_key) : null
   return (
     <>
       <div ref={(n) => register(index, 'el', n)} data-index={index} data-key={album.rating_key} aria-hidden className="flow-item">
@@ -695,6 +699,25 @@ const Sleeve = memo(function Sleeve({
           )}
           {overlay && <img src={overlay} alt="" draggable={false} />}
         </div>
+        {plastic && (
+          <div
+            ref={(n) => register(index, 'plastic', n)}
+            aria-hidden
+            className="flow-plastic"
+            data-clipped={plastic.clip ? '' : undefined}
+            style={{
+              left: `${-plastic.pad.l * 100}%`,
+              top: `${-plastic.pad.t * 100}%`,
+              width: `${(1 + plastic.pad.l + plastic.pad.r) * 100}%`,
+              height: `${(1 + plastic.pad.t + plastic.pad.b) * 100}%`,
+              clipPath: plastic.clip ?? undefined,
+              borderRadius: plastic.round || undefined,
+            }}
+          >
+            <img src={plastic.url} alt="" draggable={false} />
+            <div className="flow-glare" style={glareStyle(plasticKind(album.rating_key).glare)} />
+          </div>
+        )}
         <div ref={(n) => register(index, 'shade', n)} className="flow-shade" />
         {mode === 'stage' && src && (
           <div className="flow-reflect">
