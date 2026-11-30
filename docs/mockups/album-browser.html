@@ -607,8 +607,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
 
   const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
-  // The darker bit of some black pressings: a band right up against the label (the label is the inner 32 % of the record), a little soft on its outer edge.
-  const RUN_OUT = 'radial-gradient(circle closest-side, transparent 0 30%, rgb(0 0 0 / .42) 30% 39%, transparent 41.5%)'
+  // The smooth band by the label on some black pressings: no grooves there (the side is shorter than the usual 18-20 minutes), so it's a flat
+  // band that hides the grooves, ending at the first groove in a crisp edge. It sits over the grooves and under the highlight.
+  const RUN_OUT = 'radial-gradient(circle closest-side, transparent 0 30%, #161616 30% 39.3%, #070707 39.3% 40.3%, transparent 40.3%)'
   const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
   const splatCache = new Map()
   /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
@@ -1229,7 +1230,7 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
     $('recrow').innerHTML = Array.from({ length: 13 }, (_, k) => {
       // Two black ones: plain, and with the darker band by the label that some pressings have.
       const special = k > 1, seed = 7 + shuffle * 12 + Math.max(0, k - 1)
-      return `<figure><div class="rec">${discHtml(vinylLook(seed, special, k === 1 ? 'ring' : undefined), special ? [70, 90, 110] : [150, 60, 60])}</div><figcaption><b>${special ? 'Special edition' : 'Standard'}</b>${special ? 'seed ' + seed : k === 1 ? 'black, darker by the label' : 'black'}</figcaption></figure>`
+      return `<figure><div class="rec">${discHtml(vinylLook(seed, special, k === 1 ? 'ring' : undefined), special ? [70, 90, 110] : [150, 60, 60])}</div><figcaption><b>${special ? 'Special edition' : 'Standard'}</b>${special ? 'seed ' + seed : k === 1 ? 'black, short side: smooth by the label' : 'black'}</figcaption></figure>`
     }).join('')
     $('splatrow').innerHTML = Array.from({ length: 12 }, (_, k) => {
       const seed = 101 + shuffle * 12 + k
