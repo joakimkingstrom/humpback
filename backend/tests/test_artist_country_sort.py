@@ -33,7 +33,7 @@ async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
 
     everyone = (await owner.get(base, params={"sort": "country"})).json()
-    assert [(a["title"], a["country"]) for a in everyone["items"]] == [
+    assert [(a["title"], a["country_code"]) for a in everyone["items"]] == [
         ("Portishead", "SE"),  # Sweden
         ("Radiohead", "GB"),  # United Kingdom
         ("Secret Band", None),
@@ -47,4 +47,8 @@ async def test_artists_by_country(app: FastAPI, plex: FakePlex) -> None:
     assert [a["title"] for a in found["items"]] == ["Portishead", "Radiohead"]
     # Other sorts don't say (it costs a lookup).
     plain = (await owner.get(base)).json()
-    assert {a["country"] for a in plain["items"]} == {None}
+    assert {a["country_code"] for a in plain["items"]} == {None}
+
+    async with get_sessionmaker()() as db:  # areas are kept across tests: leave it clean
+        await db.execute(text("DELETE FROM artist_areas WHERE key = :k"), {"k": f"name:{name_key}"})
+        await db.commit()

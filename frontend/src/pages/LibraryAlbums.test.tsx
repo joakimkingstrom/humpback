@@ -27,7 +27,7 @@ beforeEach(() => {
       if (url.pathname === '/api/servers/1/library/artists') {
         asked.push(url)
         const by = (key: number, title: string, country: string | null) => ({
-          rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1, country,
+          rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1, country_code: country,
         })
         const items =
           url.searchParams.get('sort') === 'country'

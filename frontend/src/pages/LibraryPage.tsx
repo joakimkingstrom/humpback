@@ -489,12 +489,12 @@ function ArtistGrid({
         <ul className={ARTIST_GRIDS[size]}>
           {items.map((a, i) => (
             <Fragment key={a.rating_key}>
-              {sort === 'country' && (i === 0 || (items[i - 1].country ?? null) !== (a.country ?? null)) && (
-                <li className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0" aria-label={a.country ? countryName(a.country) : 'Country not known'}>
+              {sort === 'country' && (i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
+                <li className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0" aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}>
                   <span aria-hidden className="text-lg leading-none">
-                    {a.country ? countryFlag(a.country) : '🌐'}
+                    {a.country_code ? countryFlag(a.country_code) : '🌐'}
                   </span>
-                  {a.country ? countryName(a.country) : 'Not known (yet)'}
+                  {a.country_code ? countryName(a.country_code) : 'Not known (yet)'}
                 </li>
               )}
             <li>

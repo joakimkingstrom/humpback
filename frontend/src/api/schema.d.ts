@@ -6407,14 +6407,19 @@ export interface components {
             /** Album Count */
             album_count: number;
             /**
-             * Country
-             * @description Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).
+             * Country Code
+             * @description Where they're from (ISO code), when sorted by country.
              */
-            country?: string | null;
+            country_code?: string | null;
             /** Summary */
             summary: string | null;
             /** Art */
             art: string | null;
+            /**
+             * Country
+             * @description Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).
+             */
+            country?: string | null;
             /** Tags */
             tags: components["schemas"]["TagOut"][];
             /** Similar */
@@ -6517,10 +6522,10 @@ export interface components {
             /** Album Count */
             album_count: number;
             /**
-             * Country
+             * Country Code
              * @description Where they're from (ISO code), when sorted by country.
              */
-            country?: string | null;
+            country_code?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {

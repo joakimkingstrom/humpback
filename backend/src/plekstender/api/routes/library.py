@@ -241,7 +241,7 @@ async def _artists_by_country(
     for key in page:
         if key in by_key:
             item = _artist_summary(by_key[key])
-            item.country = found.get(key)
+            item.country_code = found.get(key)
             items.append(item)
     return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
 
