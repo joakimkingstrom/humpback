@@ -187,6 +187,69 @@ it('has no letters to jump to without an index (the sorts that have none)', () =
   expect(screen.queryByRole('navigation', { name: 'Jump to' })).toBeNull()
 })
 
+/** A click on an album (pointer down and up in the same place). */
+function click(el: Element) {
+  fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+  fireEvent.pointerUp(el, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+}
+const front = (mode = 'on a stage') => stage(mode).querySelector('[data-index="0"]')!
+
+it('explains the first click: a click opens the album, a double click flips it', async () => {
+  localStorage.removeItem('plekstender.album-flip-hint')
+  renderFlow()
+  click(front())
+  const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
+  expect(dialog).toHaveTextContent(/double click/)
+  fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
+  expect(screen.getByText('the album page')).toBeInTheDocument()
+  expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
+})
+
+it('opens the album on a click once that has been explained, after a moment for a second click', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow()
+  click(front())
+  expect(screen.queryByText('the album page')).toBeNull() // waiting to see if it's a double click
+  expect(await screen.findByText('the album page', {}, { timeout: 2000 })).toBeInTheDocument()
+  localStorage.clear()
+})
+
+it('flips the album on a double click, with its record, and back with Escape or another album', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow('stage')
+  expect(document.querySelector('.flow-lp')).toBeNull()
+  click(front())
+  click(front())
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  expect(screen.queryByText('the album page')).toBeNull() // it didn't open
+  await new Promise((r) => setTimeout(r, 400))
+  expect(screen.queryByText('the album page')).toBeNull()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  // The F key too; and moving to another album puts it back.
+  fireEvent.keyDown(document.body, { key: 'f' })
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  localStorage.clear()
+})
+
+it('asks for the track list of a flipped album on the Stage (and not before)', async () => {
+  renderFlow('stage')
+  expect(asked.some((u) => u.pathname.endsWith('/tracklists'))).toBe(false)
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(asked.some((u) => u.pathname.endsWith('/tracklists'))).toBe(true))
+})
+
+it('draws EPs and singles on smaller sleeves than albums', () => {
+  const sizes = listOf(albums.map((a, i) => ({ ...a, release_type: i === 0 ? 'Single' : i === 1 ? 'EP' : 'Album' })))
+  renderFlow('stage', vi.fn(), sizes)
+  const scale = (i: number) => (stage().querySelector<HTMLElement>(`[data-index="${i}"]`)!.style.transform.match(/scale\(([\d.]+)\)/) ?? [])[1]
+  expect(Number(scale(0))).toBeCloseTo(7 / 12, 3)
+  expect(Number(scale(1))).toBeCloseTo(10 / 12, 3)
+  expect(scale(2)).toBeUndefined() // a 12 inch is full size
+})
+
 it('moves with the slider', () => {
   renderFlow()
   fireEvent.change(screen.getByRole('slider', { name: 'Move through the albums' }), { target: { value: '9' } })

@@ -455,6 +455,24 @@ input[type='range'].accent-range:focus-visible {
   will-change: transform;
   cursor: pointer;
 }
+.flow-lp {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--side);
+  height: var(--side);
+  margin-left: calc(var(--side) / -2);
+  pointer-events: none;
+  will-change: transform;
+}
+/* The record: a circle a little inside the sleeve's square, turning as it slides out. */
+.flow-lp > div {
+  position: absolute;
+  inset: 3%;
+  border-radius: 9999px;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.5);
+  transform: rotate(var(--spin, 0deg));
+}
 .flow-sleeve {
   position: absolute;
   inset: 0;

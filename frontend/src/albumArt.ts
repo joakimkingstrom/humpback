@@ -330,3 +330,50 @@ export function wearOverlay(seed: number, wear: number): string | null {
   wearCache.set(key, url)
   return url
 }
+
+/** The size of the record a release comes on, in inches: albums (and everything that isn't
+ * one of the others: compilations, live albums, soundtracks) 12, EPs and demos 10, singles 7. */
+export function recordInches(releaseType: string | null | undefined): 12 | 10 | 7 {
+  const type = (releaseType ?? '').toLowerCase()
+  if (type === 'single') return 7
+  if (type === 'ep' || type === 'demo') return 10
+  return 12
+}
+
+/** How big its sleeve is next to a 12-inch one's. */
+export const sleeveScale = (inches: number) => inches / 12
+
+const SPECIAL = /remaster|deluxe|anniversary|expanded|limited|special edition|collector|reissue|picture disc|bonus|\bedition\b/i
+
+/** Whether a title says it's a special edition (a remaster, a deluxe, an anniversary…): the
+ * ones pressed on coloured vinyl. */
+export const isSpecialEdition = (title: string) => SPECIAL.test(title)
+
+const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .22) 0 1.5px, rgb(255 255 255 / .05) 1.5px 3px)'
+const RUN_OUT = 'radial-gradient(circle, transparent 0 31%, rgb(0 0 0 / .55) 31% 34%, transparent 34%)'
+const LIGHT = 'conic-gradient(from 20deg, rgb(255 255 255 / .16), transparent 12%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
+
+/** What a record looks like (a CSS background): black, or for a special edition a colour
+ * vinyl, the same every time for the album: one colour all through, splattered with others,
+ * or swirled. */
+export function vinylLook(seed: number, special: boolean): string {
+  if (!special) return [LIGHT, RUN_OUT, 'repeating-radial-gradient(circle, #0e0e0e 0 1.5px, #1d1d1d 1.5px 3px)'].join(', ')
+  const r = seeded(seed * 2654435 + 11)
+  const hue = Math.floor(r() * 360)
+  const base = `hsl(${hue} 72% 46%)`
+  const kind = Math.floor(r() * 3)
+  const layers = [LIGHT, RUN_OUT, GROOVES]
+  if (kind === 0) return [...layers, base].join(', ') // one colour all through
+  if (kind === 1) {
+    // Splattered: blobs of other colours on it.
+    const other = [hue + 140, hue + 200, hue + 60]
+    for (let k = 0; k < 9; k++) {
+      const x = Math.round(r() * 100), y = Math.round(r() * 100), size = 3 + r() * 9
+      layers.push(`radial-gradient(circle at ${x}% ${y}%, hsl(${other[k % 3] % 360} 80% 58%) 0 ${size.toFixed(1)}%, transparent ${(size + 0.8).toFixed(1)}%)`)
+    }
+    return [...layers, base].join(', ')
+  }
+  // Swirled: two or three colours running into each other.
+  const a = Math.floor(r() * 360)
+  return [...layers, `conic-gradient(from ${a}deg, ${base}, hsl(${(hue + 70) % 360} 78% 55%), hsl(${(hue + 190) % 360} 70% 50%), ${base})`].join(', ')
+}

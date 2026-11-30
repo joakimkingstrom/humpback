@@ -11,14 +11,16 @@ import {
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { mainColour, NO_COLOUR, plasticSleeve, rgb, seeded, sleeveBack, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import { isSpecialEdition, mainColour, NO_COLOUR, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
 import { wheelGesture } from '../wheelGesture'
 import type { AlbumView, FlowMode } from '../albumViews'
 import { RateStars } from './RateStars'
+import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 
 /** What the views need of an album (as Library → Albums and the artist page list them). */
 export type FlowAlbum = {
@@ -45,6 +47,7 @@ const LOOK = {
   crateLean: 0, crateFall: 90, crateGap: 0.025, crateEye: 1.05, cratePersp: 4.6, crateBehind: 28,
   crateStand: 2.8, crateJitter: 0.9, crateEdge: 0.014, crateAway: 0, cratePile: 0.2,
   ease: 160,
+  flipLift: 0.55, flipLiftCrate: 0.65, flipEase: 110, slideOut: 0.55, lpTurn: 50, doubleClick: 260,
 } // prettier-ignore
 
 /** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
@@ -55,6 +58,17 @@ const WIDE_MAX = 2000
 const WIDE_MARGIN = 16
 /** Albums asked for at once for the backs' track lists. */
 const BATCH = 30
+
+/** Set once it's been explained that a click opens the album and a double click flips it. */
+const HINT_KEY = 'plekstender.album-flip-hint'
+const hintSeen = () => {
+  try {
+    return localStorage.getItem(HINT_KEY) === '1'
+  } catch {
+    return true // (can't remember it: don't ask every time)
+  }
+}
+const smooth = (t: number) => t * t * (3 - 2 * t)
 
 /** Backs drawn so far, by server and album (kept for the session). */
 const backCache = new Map<string, string>()
@@ -133,6 +147,15 @@ export function AlbumFlow({
   const pos = useRef(start)
   const goal = useRef(start)
   const dragging = useRef(false)
+  // Flipping the front album to its back: how far round it is (0 to 1, easing), where it's
+  // heading, and which album (its position); `flipped` is the same album as state, for what
+  // has to be drawn for it (its record, its track list).
+  const flipAmt = useRef(0)
+  const flipTo = useRef(0)
+  const flipAt = useRef<number | null>(null)
+  const [flipped, setFlipped] = useState<number | null>(null)
+  const lpRef = useRef<HTMLDivElement>(null)
+  const albumsRef = useRef(albums)
   const frame = useRef(0)
   const lastTime = useRef(0)
   const size = useRef({ side: 260, height: 420, shading: 1 })
@@ -179,6 +202,29 @@ export function AlbumFlow({
     const scene = sceneRef.current
     if (!scene) return
     const p = pos.current
+    // The album being flipped: how far (eased), and where its record goes.
+    const lift = (i: number) => (i === flipAt.current ? smooth(flipAmt.current) : 0)
+    const list = albumsRef.current
+    /** A 7 or 10 inch release's sleeve is smaller: bottoms level with a 12 inch one's. */
+    const fit = (i: number) => {
+      const f = sleeveScale(recordInches(list[i]?.release_type))
+      return f === 1 ? '' : ` translateY(${((1 - f) * side) / 2}px) scale(${f})`
+    }
+    let record: { transform: string; layer: number } | null = null
+    /** The flipped album's record: behind its sleeve, sliding out to the right (turning a
+     * little as it goes) once the sleeve has come round. */
+    const placeRecord = (rec: typeof record, top: number, origin: string, side: number) => {
+      const lp = lpRef.current
+      if (!lp) return
+      lp.style.visibility = rec ? '' : 'hidden'
+      if (!rec) return
+      const slide = smooth(Math.max(0, (flipAmt.current - 0.55) / 0.45))
+      lp.style.top = `${top}px`
+      lp.style.transformOrigin = origin
+      lp.style.transform = `${rec.transform} translate3d(${slide * side * LOOK.slideOut}px,0,-2px)`
+      lp.style.zIndex = String(rec.layer - 1)
+      lp.style.setProperty('--spin', `${slide * LOOK.lpTurn}deg`)
+    }
     if (mode === 'stage') {
       const top = side * 0.16
       scene.style.perspective = `${side * LOOK.stagePersp}px`
@@ -188,21 +234,26 @@ export function AlbumFlow({
         const ad = Math.abs(d)
         el.style.visibility = ad > around.current + 0.5 ? 'hidden' : ''
         delete el.dataset.plain
-        if (front) front.style.visibility = ''
-        if (back) back.style.visibility = 'hidden'
+        const up = lift(i)
+        if (front) front.style.visibility = up > 0.5 ? 'hidden' : ''
+        if (back) back.style.visibility = up > 0.5 ? '' : 'hidden'
         const a = Math.min(1, ad)
         const sg = Math.sign(d)
         const x = sg * (a * side * LOOK.stageSpread + Math.max(0, ad - 1) * side * LOOK.stageGap)
         el.style.top = `${top}px`
         el.style.transformOrigin = '50% 50%'
-        el.style.transform = `translate3d(${x}px,0,${-a * side * LOOK.stageDepth}px) rotateY(${-sg * a * LOOK.stageAngle}deg)`
-        el.style.zIndex = String(1000 - Math.round(ad * 100))
+        const placed = `translate3d(${x}px,${-up * side * 0.04}px,${-a * side * LOOK.stageDepth + up * side * LOOK.flipLift}px) rotateY(${-sg * a * LOOK.stageAngle}deg)${fit(i)}`
+        el.style.transform = up ? `${placed} rotateY(${up * 180}deg)` : placed
+        const layer = (up ? 3000 : 1000) - Math.round(ad * 100)
+        el.style.zIndex = String(layer)
+        if (up) record = { transform: placed, layer }
         if (shade) {
           // The far edge of a turned cover in shadow.
           shade.style.background = `linear-gradient(${sg > 0 ? 'to right' : 'to left'}, rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.75))`
-          shade.style.opacity = String(a * 0.85 * shading)
+          shade.style.opacity = String(up ? 0 : a * 0.85 * shading)
         }
       }
+      placeRecord(record, top, '50% 50%', side)
       return
     }
     const base = height - side * 0.72 // where the records stand
@@ -243,13 +294,16 @@ export function AlbumFlow({
         // Standing, leaning back against the ones behind.
         angle = lean
         z = -d * gap
-        transform = `translate3d(${x}px,0,${z}px) rotateY(${twist}deg) rotateX(${angle}deg)`
-        layer = 4000 - Math.round(d * 20)
+        const up = lift(i)
+        transform = `translate3d(${x}px,${-up * side * 0.1}px,${z + up * side * LOOK.flipLiftCrate}px) rotateY(${twist}deg) rotateX(${angle}deg)${fit(i)}`
+        layer = (up ? 7000 : 4000) - Math.round(d * 20)
+        if (up) record = { transform, layer }
+        if (up) transform = `${transform} rotateY(${up * 180}deg)`
         if (d > 5) el.dataset.plain = ''
         else delete el.dataset.plain
         if (shade) {
           shade.style.background = '#000'
-          shade.style.opacity = String(Math.min(0.75, d * 0.16) * shading)
+          shade.style.opacity = String(up ? 0 : Math.min(0.75, d * 0.16) * shading)
         }
       } else {
         // Flipped: falling towards you onto the ones already down (each a little less
@@ -260,7 +314,7 @@ export function AlbumFlow({
         const resting = LOOK.crateFall - Math.min(8, i * LOOK.cratePile)
         angle = lean - t * (lean + resting)
         z = ease * (gap + side * LOOK.crateAway) + ease * jit.fy * side * 0.04 * J
-        transform = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)`
+        transform = `translate3d(${x + ease * jit.fx * side * 0.05 * J}px,0,${z}px) rotateY(${twist + ease * jit.fr * 6 * J}deg) rotateX(${angle}deg)${fit(i)}`
         layer = 8000 + Math.round(d * 20)
         delete el.dataset.plain
         if (shade) {
@@ -277,10 +331,11 @@ export function AlbumFlow({
         edge.style.transform = `${transform} translateY(${-side}px) rotateX(-90deg)`
         edge.style.zIndex = String(layer + 1)
       }
-      const flipped = showsBack(angle, z)
-      if (front) front.style.visibility = flipped ? 'hidden' : ''
-      if (back) back.style.visibility = flipped ? '' : 'hidden'
+      const showBack = lift(i) > 0.5 || showsBack(angle, z)
+      if (front) front.style.visibility = showBack ? 'hidden' : ''
+      if (back) back.style.visibility = showBack ? '' : 'hidden'
     }
+    placeRecord(record, top, '50% 100%', side)
   }, [mode])
 
   /** Which albums are drawn, for where it is now. */
@@ -302,10 +357,19 @@ export function AlbumFlow({
         pos.current += (goal.current - pos.current) * k
         if (Math.abs(goal.current - pos.current) < 0.0005) pos.current = goal.current
       }
+      if (flipAmt.current !== flipTo.current) {
+        const k = reduced ? 1 : 1 - Math.exp(-dt / LOOK.flipEase)
+        flipAmt.current += (flipTo.current - flipAmt.current) * k
+        if (Math.abs(flipTo.current - flipAmt.current) < 0.002) flipAmt.current = flipTo.current
+      }
       place()
+      if (flipAmt.current === 0 && flipTo.current === 0 && flipAt.current !== null) {
+        flipAt.current = null // all the way back
+        setFlipped(null)
+      }
       const [lo, hi] = rangeFor(pos.current)
       setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
-      if (pos.current !== goal.current || dragging.current) frame.current = raf((t) => tickRef.current(t))
+      if (pos.current !== goal.current || dragging.current || flipAmt.current !== flipTo.current) frame.current = raf((t) => tickRef.current(t))
       else {
         frame.current = 0
         lastTime.current = 0
@@ -317,9 +381,36 @@ export function AlbumFlow({
   }, [])
   useEffect(() => () => cancelRaf(frame.current), [])
 
+  /** Turn the flipped album back to its front (and its record back in). */
+  const unflip = useCallback(() => {
+    if (flipAt.current === null) return
+    flipTo.current = 0
+    if (reduced) {
+      flipAmt.current = 0
+      flipAt.current = null
+      setFlipped(null)
+      place()
+    } else kick()
+  }, [kick, reduced, place])
+  /** Flip the album in front to its back (or back again): it comes towards you and turns, and
+   * its record slides out. */
+  const flipFront = useCallback(() => {
+    if (flipTo.current === 1) return unflip()
+    const at = Math.round(goal.current)
+    if (!albumsRef.current[at]) return // not fetched yet
+    flipAt.current = at
+    flipTo.current = 1
+    setFlipped(at)
+    if (reduced) {
+      flipAmt.current = 1
+      place()
+    } else kick()
+  }, [kick, reduced, place, unflip])
+
   const go = useCallback(
     (to: number) => {
       const next = Math.max(0, Math.min(last, Math.round(to)))
+      if (flipTo.current === 1 && next !== flipAt.current) unflip()
       goal.current = next
       setTarget(next)
       if (reduced && !dragging.current) {
@@ -330,8 +421,12 @@ export function AlbumFlow({
         setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
       } else kick()
     },
-    [last, kick, reduced, place, rangeFor],
+    [last, kick, reduced, place, rangeFor, unflip],
   )
+
+  useLayoutEffect(() => {
+    albumsRef.current = albums
+  }, [albums])
 
   // Size: now, on resizing, and on changing view or theme.
   useLayoutEffect(() => {
@@ -358,7 +453,7 @@ export function AlbumFlow({
   // Albums newly drawn (or their backs): placed before they're seen.
   useLayoutEffect(() => {
     place()
-  }, [range, colours, place])
+  }, [range, colours, place, flipped])
 
   // Remembered: the album it's on, for coming back.
   useEffect(() => {
@@ -371,18 +466,24 @@ export function AlbumFlow({
     want?.(range[0], range[1])
   }, [range, want])
 
-  // The backs' track lists: the drawn albums, in batches (the crate only).
+  // The backs' track lists: the drawn albums in the crate, in batches; on the Stage, the one
+  // that's flipped.
   const batches = useMemo(() => {
-    if (mode !== 'crate' || albums.length === 0) return []
+    if (albums.length === 0 || (mode !== 'crate' && flipped === null)) return []
+    const [from, to] = mode === 'crate' ? range : [flipped!, flipped!]
     const out: number[][] = []
-    for (let b = Math.floor(range[0] / BATCH); b <= Math.floor(range[1] / BATCH); b++) {
+    for (let b = Math.floor(from / BATCH); b <= Math.floor(to / BATCH); b++) {
       const keys = albums.slice(b * BATCH, b * BATCH + BATCH).flatMap((a) => (a ? [a.rating_key] : []))
       if (keys.length > 0) out.push(keys)
     }
     return out
-  }, [mode, albums, range])
+  }, [mode, albums, range, flipped])
   const lists = useTracklists(serverId, batches)
   const listsSettled = lists.every((q) => !q.isPending)
+  // A flipped album's back, when its track list arrives: shown at once, not on the next move.
+  useLayoutEffect(() => {
+    place()
+  }, [listsSettled, place])
   const tracks = new Map<number, { title: string; duration_ms?: number | null }[]>()
   for (const q of lists) for (const a of q.data?.albums ?? []) tracks.set(a.rating_key, a.tracks)
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
@@ -443,14 +544,32 @@ export function AlbumFlow({
       else if (e.key === 'PageDown') go(goal.current + 10)
       else if (e.key === 'PageUp') go(goal.current - 10)
       else if (e.key === 'Enter' && openRef.current !== null) navigate(`/library/albums/${openRef.current}`)
+      else if (e.key === 'f' || e.key === 'F') flipFront()
+      else if (e.key === 'Escape' && flipTo.current === 1) unflip()
       else return
       e.preventDefault()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [mode, go, navigate])
+  }, [mode, go, navigate, flipFront, unflip])
 
   // Dragging or swiping: the albums follow the finger, then settle (a flick carries on).
+  const lastClick = useRef<{ on: number; at: number } | null>(null)
+  const openTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(openTimer.current), [])
+  const [asking, setAsking] = useState(false)
+  const answer = (open: boolean | null) => {
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {
+      // (it'll be asked again next time)
+    }
+    setAsking(false)
+    if (open === null) return // closed: just told
+    const front = albumsRef.current[Math.round(goal.current)]
+    if (open && front) navigate(`/library/albums/${front.rating_key}`)
+    else if (!open) flipFront()
+  }
   const drag = useRef<{ x: number; y: number; id: number; from: number; on: number | null; moved: boolean; t: number; v: number; along: number } | null>(null)
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -486,9 +605,24 @@ export function AlbumFlow({
       dragging.current = false
       go(pos.current + s.v * 140)
     } else if (s.on !== null) {
-      if (s.on === goal.current) {
-        if (albums[s.on]) navigate(`/library/albums/${albums[s.on]!.rating_key}`)
-      } else go(s.on)
+      if (s.on !== goal.current) return go(s.on)
+      // On the one in front: a click opens it, a double click flips it. So a click waits
+      // a moment to see if another follows.
+      const now = performance.now()
+      if (lastClick.current && lastClick.current.on === s.on && now - lastClick.current.at < LOOK.doubleClick) {
+        window.clearTimeout(openTimer.current)
+        lastClick.current = null
+        flipFront()
+      } else {
+        lastClick.current = { on: s.on, at: now }
+        window.clearTimeout(openTimer.current)
+        openTimer.current = window.setTimeout(() => {
+          lastClick.current = null
+          if (!albumsRef.current[s.on!]) return
+          if (hintSeen()) navigate(`/library/albums/${albumsRef.current[s.on!]!.rating_key}`)
+          else setAsking(true) // the first time: say what a click and a double click do
+        }, LOOK.doubleClick)
+      }
     }
   }
   const onPointerCancel = () => {
@@ -548,12 +682,22 @@ export function AlbumFlow({
                 wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
                 sealed={mode === 'crate' && Boolean(albums[i]) && !a.plays}
                 colour={colours.get(a.rating_key) ?? null}
-                back={mode === 'crate' && albums[i] ? backOf(a) : null}
+                back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a) : null}
                 register={register}
                 onColour={onColour}
               />
             )
           })}
+          {flipped !== null && albums[flipped] && (
+            // The flipped album's record: black, or in colour for a special edition.
+            <div ref={lpRef} aria-hidden className="flow-lp" style={{ visibility: 'hidden' }}>
+              <div style={{ background: vinylLook(albums[flipped]!.rating_key, isSpecialEdition(albums[flipped]!.title)) }}>
+                <div className="absolute inset-[34%] rounded-full shadow-inner" style={{ background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR) }}>
+                  <div className="absolute inset-[44%] rounded-full bg-black/85" />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         {mode === 'stage' && onWide && (
           <Tooltip content={wide ? 'Back to the page’s width' : 'Wider: the window’s width'} className="absolute bottom-3 right-3 z-[5000]">
@@ -632,6 +776,22 @@ export function AlbumFlow({
         </div>
         {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
       </div>
+      {asking && (
+        <Dialog title="Open the album, or flip it?" onClose={() => answer(null)} panelClassName="w-full max-w-md">
+          <div className="space-y-4 text-sm">
+            <p>
+              A click opens the album’s page. A <strong>double click</strong> flips the cover round to its back, with the track list,
+              and slides the record out of its sleeve (the <kbd className="rounded border border-border px-1">F</kbd> key does too).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => answer(true)}>
+                Open the album
+              </Button>
+              <Button onClick={() => answer(false)}>Flip the cover</Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }
@@ -690,9 +850,7 @@ const Sleeve = memo(function Sleeve({
               {album.title.slice(0, 1).toUpperCase()}
             </span>
           )}
-          {mode === 'crate' && back && (
-            <img ref={(n) => register(index, 'back', n)} src={back} alt="" draggable={false} style={{ visibility: 'hidden' }} />
-          )}
+          {back && <img ref={(n) => register(index, 'back', n)} src={back} alt="" draggable={false} style={{ visibility: 'hidden' }} />}
           {overlay && <img src={overlay} alt="" draggable={false} />}
         </div>
         <div ref={(n) => register(index, 'shade', n)} className="flow-shade" />
