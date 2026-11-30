@@ -79,7 +79,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
             used === 1
               ? 'A solid background uses the first colour.'
               : used === 2
-                ? 'A pattern uses the first two; "Make another" may swap them with the third.'
+                ? 'A pattern uses the first two; "New background" may swap them with the third.'
                 : 'All three, in an order and angle each image picks.'
           }
         >
