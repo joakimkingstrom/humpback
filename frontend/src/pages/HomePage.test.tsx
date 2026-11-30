@@ -229,6 +229,9 @@ it("shows your listening, top artists and albums, recent albums, gigs and rating
   expect(screen.queryByText("Coming up")).toBeNull();
   // On this day, in earlier years.
   const day = screen.getByRole("heading", { name: "On this day" }).closest("section")!;
+  // Just above the library.
+  const titles = screen.getAllByRole("heading").map((h) => h.textContent);
+  expect(titles.indexOf("Library") - titles.indexOf("On this day")).toBe(1);
   expect(day.textContent).toMatch(/A year ago · 2025 · 34 listens/);
   expect(day.textContent).toMatch(/5 years ago · 2021 · 1 listen(?!s)/);
   // The day's most played artist (linked when it's in the library), then the rest of its top 3.
