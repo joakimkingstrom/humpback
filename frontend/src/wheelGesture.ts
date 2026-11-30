@@ -7,17 +7,18 @@
  * new flick during the old one's tail), or a change of direction. A mouse wheel sends one
  * event a notch, each its own swipe. */
 
+/** The numbers are the ones chosen in docs/mockups/album-browser.html ("Tune the look"). */
 export const WHEEL = {
   /** A pause this long (ms) between events ends a swipe. */
-  quiet: 120,
+  quiet: 70,
   /** A swipe starting within this long (ms) of the last one's end carries on its run. */
-  chain: 380,
+  chain: 200,
   /** Events growing by this much again after falling are a new swipe: this times the last
    * event's size, plus `growMin` (pixels). */
-  growRatio: 1.6,
-  growMin: 3,
+  growRatio: 1.5,
+  growMin: 9,
   /** Albums each swipe in a run moves on top of the first: 0 is always one, 1 one more each. */
-  accel: 1,
+  accel: 0.5,
   /** The most albums one swipe moves. */
   maxSteps: 8,
 } as const

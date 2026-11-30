@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LatestRatings, UpcomingGigs } from './HomeSections'
 
-const gig = (id: number, artist: string, extra: { starred?: boolean; got_ticket?: boolean } = {}) => ({
+const gig = (id: number, artist: string, extra: { starred?: boolean; got_ticket?: boolean; start_date?: string; end_date?: string } = {}) => ({
   id,
   ids: [id],
   source: 'jambase',
@@ -75,6 +75,23 @@ describe('UpcomingGigs', () => {
     expect(screen.getByText('Radiohead')).toBeInTheDocument()
     expect(screen.queryByText('Massive Attack')).not.toBeInTheDocument()
     expect(screen.queryByText('Portishead')).not.toBeInTheDocument()
+  })
+
+  it("leaves out gigs you've got tickets for that have happened", async () => {
+    const past = gig(1, 'Radiohead', { starred: true, got_ticket: true, start_date: '2020-05-01' })
+    const festival = gig(2, 'Massive Attack', { starred: true, got_ticket: true, start_date: '2020-05-01', end_date: '2999-01-01' })
+    serve([past, festival], [gig(3, 'Portishead')])
+    wrap()
+    expect(await screen.findByText('Massive Attack')).toBeInTheDocument() // still on
+    expect(screen.queryByText('Radiohead')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the gigs coming up when the only ticketed gig has happened', async () => {
+    const past = gig(1, 'Radiohead', { starred: true, got_ticket: true, start_date: '2020-05-01' })
+    serve([past], [gig(3, 'Portishead')])
+    wrap()
+    expect(await screen.findByText('Gigs coming up')).toBeInTheDocument()
+    expect(screen.queryByText('Radiohead')).not.toBeInTheDocument()
   })
 
   it('shows the gigs coming up when you have no tickets', async () => {

@@ -143,11 +143,11 @@ it('moves one album for a swipe of the wheel, however long it goes on, and more 
   // After a rest: one more.
   const second = wheel(el, first + 1500)
   expect(screen.getByText('3 of 120')).toBeInTheDocument()
-  // Straight after: it builds up (two, then three).
+  // Straight after: one more, then it builds up (the third in a row moves two).
   const third = wheel(el, second + 150)
-  expect(screen.getByText('5 of 120')).toBeInTheDocument()
+  expect(screen.getByText('4 of 120')).toBeInTheDocument()
   wheel(el, third + 150)
-  expect(screen.getByText('8 of 120')).toBeInTheDocument()
+  expect(screen.getByText('6 of 120')).toBeInTheDocument()
 })
 
 it('moves back with a swipe the other way', () => {
@@ -200,6 +200,7 @@ it('explains the first click: a click opens the album, a double click flips it',
   click(front())
   const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
   expect(dialog).toHaveTextContent(/double click/)
+  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; F again or Esc flips it back).')
   fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
   expect(screen.getByText('the album page')).toBeInTheDocument()
   expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
@@ -297,4 +298,54 @@ it('goes straight back to where it was, before the album there has arrived', () 
     </QueryClientProvider>,
   )
   expect(screen.getByRole('link', { name: 'Album 31' })).toBeInTheDocument()
+})
+
+const lpShown = () => document.querySelector<HTMLElement>('.flow-lp')?.style.visibility === ''
+
+it('lets an open album flip back first, and only then moves to the next one', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 }) // turned, and the record out
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  await new Promise((r) => setTimeout(r, 120))
+  expect(screen.getByText('1 of 120')).toBeInTheDocument() // still on the same album, going back
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  await vi.waitFor(() => expect(screen.getByText('2 of 120')).toBeInTheDocument(), { timeout: 4000 })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 1000 })
+  expect(front()).toBeTruthy()
+})
+
+it('only moves to the last place asked for while an album is flipping back', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  fireEvent.keyDown(document.body, { key: 'End' })
+  await vi.waitFor(() => expect(screen.getByText('120 of 120')).toBeInTheDocument(), { timeout: 4000 })
+})
+
+it('only shows the record once the album has turned round, then slides it out', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  expect(lpShown()).toBe(false) // not while it turns
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+})
+
+it('keeps the record inside the plastic of an album that has not been played', async () => {
+  const sealed = listOf(albums.map((a, i) => (i === 0 ? { ...a, plays: 0 } : a)))
+  renderFlow('crate', vi.fn(), sealed)
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await new Promise((r) => setTimeout(r, 1200)) // longer than the album takes to turn
+  expect(lpShown()).toBe(false)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+})
+
+it('stands smaller sleeves on the same floor in the crate (scaled about the foot, not moved down)', () => {
+  const sizes = listOf(albums.map((a, i) => ({ ...a, release_type: i === 0 ? 'Single' : 'Album' })))
+  renderFlow('crate', vi.fn(), sizes)
+  const transform = (stage('as a crate of records').querySelector<HTMLElement>('[data-index="0"]') as HTMLElement).style.transform
+  expect(transform).toMatch(/scale\(0\.58/)
+  expect(transform).not.toMatch(/translateY\(/)
 })
