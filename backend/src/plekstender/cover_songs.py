@@ -335,7 +335,7 @@ _SONGS = """
         GROUP BY t.artist_key, t.title_norm
     ), known AS (
         SELECT songs.*, c.status, coalesce(c.tried, '') AS tried, c.source,
-               c.performance_url, c.original_url,
+               coalesce(c.requests, 0) AS requests, c.performance_url, c.original_url,
                (c.artist_key IS NULL
                 OR (c.status = 'error' AND c.checked_at < :error_before)
                 OR (c.status = 'unknown' AND c.checked_at < :unknown_before)) AS fresh
@@ -589,6 +589,10 @@ async def run(
     return len(done)
 
 
+# Songs SecondHandSongs was asked about itself (not settled by another version's page): what
+# its artists have cost so far, covers' originals included.
+_ASKED = "(tried LIKE '%secondhandsongs%' AND tried NOT LIKE '%versions%')"
+
 # Songs, artists and covers left to look up on SecondHandSongs, for the estimate.
 _LEFT = text(
     _SONGS  # noqa: S608 - constant SQL fragments
@@ -599,6 +603,9 @@ _LEFT = text(
            count(*) FILTER (WHERE tried LIKE '%versions%') AS by_versions,
            count(*) FILTER (WHERE {_SHS_DUE}) AS songs_due,
            count(DISTINCT artist_key) FILTER (WHERE {_SHS_DUE}) AS artists_due,
+           count(DISTINCT artist_key) FILTER (WHERE {_SHS_DUE} AND liked) AS artists_due_played,
+           coalesce(sum(requests) FILTER (WHERE {_ASKED}), 0) AS asked_requests,
+           count(DISTINCT artist_key) FILTER (WHERE {_ASKED}) AS asked_artists,
            count(*) FILTER (WHERE status = 'cover' AND source = 'secondhandsongs'
                             AND original_url IS NULL) AS pending
     FROM known
@@ -606,9 +613,11 @@ _LEFT = text(
 )
 COVER_SHARE = 0.05  # of songs, before enough are looked up to tell
 COVER_SHARE_FROM = 500  # songs looked up before their share of covers is used instead
+PER_ARTIST = 2  # requests an artist takes (before enough have been done to tell)
+PER_ARTIST_FROM = 50  # artists done before what they cost is used instead
 
 
-async def progress(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, int]:
+async def progress(db: AsyncSession, now: dt.datetime | None = None) -> dict[str, Any]:
     """Songs in the libraries, looked up, and covers found; and about how many SecondHandSongs
     requests the rest takes (two an artist, one a cover) (for the settings card)."""
     now = now or dt.datetime.now(dt.UTC)
@@ -622,12 +631,23 @@ async def progress(db: AsyncSession, now: dt.datetime | None = None) -> dict[str
             },
         )
     ).one()
-    share = row.covers / row.checked if row.checked >= COVER_SHARE_FROM else COVER_SHARE
-    requests_left = 2 * row.artists_due + row.pending + round(row.songs_due * share)
+    if row.asked_artists >= PER_ARTIST_FROM:
+        # What the artists done so far cost (their covers' originals too) is the best guide to
+        # what the rest will: the covers' originals already found, then that for each artist.
+        per_artist: float | None = row.asked_requests / row.asked_artists
+        requests_left = row.pending + round(row.artists_due * per_artist)
+        played = round(row.artists_due_played * per_artist)
+    else:
+        share = row.covers / row.checked if row.checked >= COVER_SHARE_FROM else COVER_SHARE
+        per_artist = None
+        requests_left = PER_ARTIST * row.artists_due + row.pending + round(row.songs_due * share)
+        played = PER_ARTIST * row.artists_due_played
     return {
         "songs": row.songs,
         "checked": row.checked,
         "covers": row.covers,
         "by_versions": row.by_versions,
         "requests_left": requests_left,
+        "requests_left_played": played,
+        "requests_per_artist": per_artist,
     }

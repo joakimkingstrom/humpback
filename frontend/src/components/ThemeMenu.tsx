@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTheme } from '../theme'
+import { POPOVER_PANEL, POPOVER_ROOT } from './headerPopover'
 import { ThemeOptions } from './ThemeOptions'
 
 /** The light/dark button, as a menu: the theme and the album covers behind the pages
@@ -24,7 +25,7 @@ export function ThemeMenu() {
   }, [open])
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={POPOVER_ROOT}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -52,7 +53,7 @@ export function ThemeMenu() {
           id={id}
           role="dialog"
           aria-label="Theme and background"
-          className="absolute right-0 top-full z-30 mt-2 w-72 space-y-4 rounded-2xl border border-border bg-surface p-4 text-sm shadow-lg"
+          className={`${POPOVER_PANEL} w-72 space-y-4 rounded-2xl border border-border bg-surface p-4 text-sm shadow-lg`}
         >
           <ThemeOptions />
         </div>

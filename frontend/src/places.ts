@@ -45,3 +45,13 @@ export function step(listens: number, max: number): number {
   const t = Math.log(listens) / Math.log(max)
   return Math.min(STEPS.length - 1, Math.floor(t * STEPS.length))
 }
+
+/** Countries where most of the music is sung in English (and made for an English-speaking
+ * audience): similar artists are most reliable for artists from here. */
+const ENGLISH_MUSIC = new Set(['US', 'GB', 'IE', 'AU', 'NZ', 'CA'])
+
+/** Whether an artist from this country probably sings in another language than English (a
+ * country we know, and not one of the big English-language ones). Unknown: no. */
+export function sungInOtherLanguages(code: string | null | undefined): boolean {
+  return Boolean(code) && !ENGLISH_MUSIC.has(code!.toUpperCase())
+}
