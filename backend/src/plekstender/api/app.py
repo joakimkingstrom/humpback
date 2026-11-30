@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -100,7 +101,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.http = http
             await _offer_setup_code(settings)
             await _other_addresses(settings)
+            # A Tailscale disconnect stays, whatever its container does.
+            watcher = asyncio.create_task(tailscale.watch_down(settings))
             yield
+            watcher.cancel()
         await get_engine().dispose()
 
     app = FastAPI(

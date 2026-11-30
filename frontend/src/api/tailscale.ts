@@ -9,7 +9,11 @@ export function useTailscale() {
     queryKey: ['admin', 'tailscale'],
     queryFn: () => unwrap(api.GET('/api/admin/tailscale')),
     // Asked again until it's running with HTTPS (both are done outside Plekstender).
-    refetchInterval: (query) => (query.state.data?.available && (query.state.data.state !== 'Running' || !query.state.data.https) ? 5000 : false),
+    refetchInterval: (query) => {
+      const t = query.state.data
+      // Not while it's disconnected on purpose: nothing will change by itself.
+      return t?.available && !t.disconnected && (t.state !== 'Running' || !t.https) ? 5000 : false
+    },
   })
 }
 
@@ -18,6 +22,16 @@ export function useSetTailscale() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['TailscaleIn']) => unwrap(api.PUT('/api/admin/tailscale', { body })),
+    onSuccess: (data) => qc.setQueryData(['admin', 'tailscale'], data),
+  })
+}
+
+/** Disconnect (still signed in), connect again, or sign out (off the tailnet for good). */
+export function useTailscaleAction() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (action: 'disconnect' | 'connect' | 'sign-out') =>
+      unwrap(api.POST('/api/admin/tailscale/{action}', { params: { path: { action } } })),
     onSuccess: (data) => qc.setQueryData(['admin', 'tailscale'], data),
   })
 }

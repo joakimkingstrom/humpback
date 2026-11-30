@@ -169,7 +169,7 @@ async def instance_connections(
     if tailscale.available(settings):  # only with its container (the compose profile)
         serve, funnel = tailscale.read_serve(settings)
         try:
-            found = await tailscale.status(settings)
+            found = await tailscale.keep_down(settings, await tailscale.status(settings))
         except tailscale.TailscaleError:
             out.append(instance("Tailscale", "error", "Not answering", "/settings/tailscale"))
         else:

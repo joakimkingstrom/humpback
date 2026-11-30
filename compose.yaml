@@ -154,16 +154,21 @@ services:
     profiles: ["tailscale"]
     restart: unless-stopped
     hostname: ${TAILSCALE_HOSTNAME:-plekstender}
+    # As Plekstender's user (uid 1000): tailscaled lets its own user change it, so the web app
+    # can disconnect, connect and sign it out. Its state is in the folder it shares with the
+    # web app (owned by that user), and a restart doesn't sign it in again (TS_AUTH_ONCE).
+    user: "1000:1000"
     environment:
       TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-plekstender}
       TS_AUTHKEY: ${TAILSCALE_AUTHKEY:-}
-      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /config/state
+      HOME: /config/state
       TS_USERSPACE: "true"
       TS_SOCKET: /var/run/tailscale/tailscaled.sock
       # Written by Plekstender's web app (Serve, Funnel), picked up when it changes.
       TS_SERVE_CONFIG: /config/serve.json
     volumes:
-      - tailscale-state:/var/lib/tailscale
       - tailscale-socket:/var/run/tailscale
       - tailscale-config:/config
     networks:
@@ -231,8 +236,7 @@ networks:
 volumes:
   db:
   data:
-  # Tailscale (the `tailscale` profile): its state, its socket, and its serve config.
-  tailscale-state:
+  # Tailscale (the `tailscale` profile): its socket, and its serve config and state.
   tailscale-socket:
   tailscale-config:
   # Stands in for the music folder when MUSIC_MOUNT isn't set (see the worker).
