@@ -453,6 +453,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/stats/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cover Stats
+         * @description Cover songs as the library has them: the artists with the most covers, the artists
+         *     others cover most, and the songs with the most covers. Only as complete as the lookups
+         *     (`checked` of `songs`).
+         */
+        get: operations["cover_stats_api_servers__server_id__library_stats_covers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/discover": {
         parameters: {
             query?: never;
@@ -6424,6 +6446,13 @@ export interface components {
             rating_key: number;
             /** Title */
             title: string;
+            /**
+             * Artist
+             * @description Who the song credits, when that isn't the artist whose page it is (Various Artists, "Radiohead & Friends").
+             */
+            artist?: string | null;
+            /** Artist Rating Key */
+            artist_rating_key?: number | null;
             /** Album Rating Key */
             album_rating_key: number | null;
             /** Album Title */
@@ -6461,6 +6490,11 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
+            /**
+             * Country Code
+             * @description Where they're from (ISO code), when sorted by country.
+             */
+            country_code?: string | null;
             /** Summary */
             summary: string | null;
             /** Art */
@@ -6571,6 +6605,11 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
+            /**
+             * Country Code
+             * @description Where they're from (ISO code), when sorted by country.
+             */
+            country_code?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {
@@ -7218,6 +7257,17 @@ export interface components {
              * @description About how many SecondHandSongs requests looking up the rest takes.
              */
             requests_left: number;
+            /**
+             * Requests Left Played
+             * @description Of those, for the songs people have played or rated (those come first).
+             * @default 0
+             */
+            requests_left_played: number;
+            /**
+             * Requests Per Artist
+             * @description What an artist has cost so far (their covers' originals included), once enough are done to tell: what requests_left is based on.
+             */
+            requests_per_artist?: number | null;
         };
         /** CoverSourcesOut */
         CoverSourcesOut: {
@@ -7244,6 +7294,83 @@ export interface components {
              * @default true
              */
             coverartarchive: boolean;
+        };
+        /** CoverStatArtist */
+        CoverStatArtist: {
+            /** Name */
+            name: string;
+            /**
+             * Rating Key
+             * @description Their page, when they're in the library.
+             */
+            rating_key: number | null;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Songs
+             * @description Covers: how many songs of theirs are covers / of theirs covered.
+             */
+            songs: number;
+            /**
+             * Artists
+             * @description For the most covered: how many different artists covered them (else 0).
+             */
+            artists: number;
+        };
+        /** CoverStatSong */
+        CoverStatSong: {
+            /** Title */
+            title: string;
+            /**
+             * Artist
+             * @description Whose song it is.
+             */
+            artist: string | null;
+            /** Artist Rating Key */
+            artist_rating_key: number | null;
+            /**
+             * Versions
+             * @description Covers of it in the library.
+             */
+            versions: number;
+            /**
+             * Artists
+             * @description By how many different artists.
+             */
+            artists: number;
+        };
+        /** CoverStatsOut */
+        CoverStatsOut: {
+            /**
+             * Songs
+             * @description Different songs in the library.
+             */
+            songs: number;
+            /**
+             * Checked
+             * @description Of those, looked up (Cover songs).
+             */
+            checked: number;
+            /**
+             * Covers
+             * @description Of those, covers.
+             */
+            covers: number;
+            /**
+             * Most Covers
+             * @description Artists with the most covers.
+             */
+            most_covers: components["schemas"]["CoverStatArtist"][];
+            /**
+             * Most Covered
+             * @description Artists covered most by others.
+             */
+            most_covered: components["schemas"]["CoverStatArtist"][];
+            /**
+             * Most Versions
+             * @description Songs with the most covers.
+             */
+            most_versions: components["schemas"]["CoverStatSong"][];
         };
         /**
          * CoveredSong
@@ -13860,6 +13987,37 @@ export interface operations {
             };
         };
     };
+    cover_stats_api_servers__server_id__library_stats_covers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     artists_to_add_api_servers__server_id__library_discover_get: {
         parameters: {
             query?: {
@@ -13963,7 +14121,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 tag?: number | null;
-                sort?: "title" | "popularity" | "plays" | "rating" | "added";
+                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
                 offset?: number;
                 limit?: number;
             };

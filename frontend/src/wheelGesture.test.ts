@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
-import { wheelGesture, type WheelInput } from './wheelGesture'
+import { wheelGesture, WHEEL, type WheelConfig, type WheelInput } from './wheelGesture'
+
+/** What the tests are written for (the app's own numbers are tuned in the mockup, and change). */
+const TESTED: WheelConfig = { quiet: 120, chain: 380, growRatio: 1.6, growMin: 3, accel: 1, maxSteps: 8 }
 
 /** A trackpad swipe, as macOS sends it: events every 16 ms, rising under the finger, then a
  * tail of momentum falling off (each event about 93 % of the last) until it's under a pixel. */
@@ -14,7 +17,7 @@ const end = (events: WheelInput[]) => events[events.length - 1].time
 
 /** The albums moved by each swipe in the events (the nonzero answers). */
 function moves(...runs: WheelInput[][]): number[] {
-  const feed = wheelGesture()
+  const feed = wheelGesture({ ...TESTED })
   return runs.flat().map(feed).filter(Boolean)
 }
 
@@ -73,4 +76,8 @@ it('moves no more than the most at once', () => {
 
 it('ignores events with nothing in them', () => {
   expect(moves([{ delta: 0, mode: 0, time: 0 }])).toEqual([])
+})
+
+it('is tuned: the numbers in use are the ones chosen in the mockup', () => {
+  expect(WHEEL).toEqual({ quiet: 70, chain: 200, growRatio: 1.5, growMin: 9, accel: 0.5, maxSteps: 8 })
 })

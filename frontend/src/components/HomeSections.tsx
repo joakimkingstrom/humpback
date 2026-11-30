@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { api, unwrap, type Schemas } from '../api/client'
 import { useLiveSettings, useLiveShows } from '../api/live'
+import { isOver } from '../live'
 import { useRated } from '../api/ratings'
 import { useOnThisDay, useStatsActivity, useStatsOverview } from '../api/stats'
 import { formatChange, formatCount, formatListeningTime } from '../format'
@@ -203,7 +204,8 @@ export function UpcomingGigs({ serverId }: { serverId: number | null }) {
   const starred = useLiveShows({ starred: true }, false)
   const shows = useLiveShows({}, false)
   if (settings.isPending || !settings.data || starred.isPending) return null
-  const ticketed = (starred.data?.shows ?? []).filter((show) => show.got_ticket)
+  // Starred gigs include the ones that have happened (for "Did you go?"): not these.
+  const ticketed = (starred.data?.shows ?? []).filter((show) => show.got_ticket && !isOver(show))
   const allGigs = (
     <Link to="/gigs" className={more}>
       All gigs
