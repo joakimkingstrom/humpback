@@ -150,6 +150,30 @@ it('opens the Stage where it was left with one request for that page, not one fo
   sessionStorage.clear()
 })
 
+it('shows the letters to jump to on the Stage, from where each starts in the list', async () => {
+  localStorage.clear()
+  localStorage.setItem('library-albums-view', 'crate')
+  localStorage.setItem('library-albums-sort', 'title')
+  const real = globalThis.fetch
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
+      if (url.pathname === '/api/servers/1/library/albums/index') {
+        asked.push(url)
+        return new Response(JSON.stringify([{ label: 'D', position: 0, count: 1 }, { label: 'O', position: 1, count: 2 }]), { headers: { 'content-type': 'application/json' } })
+      }
+      return real(input as Request)
+    }),
+  )
+  renderLibrary('/library/albums')
+  const jump = await screen.findByRole('navigation', { name: 'Jump to' })
+  expect(within(jump).getByRole('button', { name: 'Jump to O' })).toBeEnabled()
+  expect(within(jump).getByRole('button', { name: 'Jump to Z' })).toBeDisabled()
+  expect(asked.find((u) => u.pathname.endsWith('/albums/index'))?.searchParams.get('sort')).toBe('title')
+  localStorage.clear()
+})
+
 it('sorts artists by country, with each country as a heading', async () => {
   localStorage.setItem('library-artists-sort', 'country')
   renderLibrary('/artists-here')

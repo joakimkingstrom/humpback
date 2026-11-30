@@ -467,6 +467,11 @@ class AlbumSummary(BaseModel):
     track_count: int | None
     user_rating: float | None
     plays: int
+    play_rank: float | None = Field(
+        default=None,
+        description="Where it stands among the albums played: 0 the least, 1 the most. None"
+        " when it has no plays.",
+    )
     release_type: str = Field(
         default="Album",
         description="Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).",
@@ -500,6 +505,12 @@ class AppearsOnAlbum(TagAlbum):
 
 class AppearsOnOut(BaseModel):
     albums: list[AppearsOnAlbum] = Field(description="Newest first.")
+
+
+class AlbumIndexEntry(BaseModel):
+    label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
+    position: int = Field(description="Where the first album under it is in the list.")
+    count: int = Field(description="Albums under it.")
 
 
 class AlbumListPage(BaseModel):

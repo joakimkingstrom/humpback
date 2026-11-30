@@ -26,6 +26,7 @@ import {
   useArtist,
   useArtistAppearsOn,
   useArtistNeighbours,
+  useAlbumIndex,
   useAlbumWindow,
   useArtists,
   useLibraryAlbums,
@@ -280,6 +281,7 @@ function AlbumFlowView({
   // The albums by position: the page it was left on is fetched along with the first.
   const saved = useMemo(() => savedIndex(remember), [remember])
   const window = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
+  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
   if (albums.isPending || albums.isPlaceholderData) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   return (
@@ -288,6 +290,7 @@ function AlbumFlowView({
       albums={window.albums}
       total={first?.total ?? 0}
       want={window.want}
+      index={index.data}
       mode={mode}
       wide={wide}
       onWide={onWide}

@@ -121,6 +121,136 @@ it('asks for the track lists of the albums in the crate, for the backs of the sl
   expect(screen.getByText('1990 · 12 plays').parentElement?.querySelector('.bg-accent')).not.toBeNull()
 })
 
+/** A trackpad swipe's wheel events: rising, then a long tail falling off. */
+function wheel(el: Element, start: number, sign = 1) {
+  let t = start
+  const deltas = [6, 20, 60, 90]
+  for (let d = 84; d >= 1; d *= 0.94) deltas.push(Math.round(d))
+  for (const d of deltas) {
+    const e = new WheelEvent('wheel', { deltaY: sign * d, bubbles: true, cancelable: true })
+    Object.defineProperty(e, 'timeStamp', { value: (t += 16) })
+    fireEvent(el, e)
+  }
+  return t
+}
+
+it('moves one album for a swipe of the wheel, however long it goes on, and more for swipes close together', () => {
+  renderFlow()
+  const el = stage()
+  const first = wheel(el, 0)
+  expect(first).toBeGreaterThan(1000) // a long tail
+  expect(screen.getByText('2 of 120')).toBeInTheDocument()
+  // After a rest: one more.
+  const second = wheel(el, first + 1500)
+  expect(screen.getByText('3 of 120')).toBeInTheDocument()
+  // Straight after: one more, then it builds up (the third in a row moves two).
+  const third = wheel(el, second + 150)
+  expect(screen.getByText('4 of 120')).toBeInTheDocument()
+  wheel(el, third + 150)
+  expect(screen.getByText('6 of 120')).toBeInTheDocument()
+})
+
+it('moves back with a swipe the other way', () => {
+  renderFlow()
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  expect(screen.getByText('11 of 120')).toBeInTheDocument()
+  wheel(stage(), 0, -1)
+  expect(screen.getByText('10 of 120')).toBeInTheDocument()
+})
+
+it('jumps to a letter, lighting the one the album in front is under', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/library/albums']}>
+        <Routes>
+          <Route
+            path="/library/albums"
+            element={<AlbumFlow serverId={1} albums={listOf(albums)} total={120} mode="crate" index={[{ label: 'B', position: 0 }, { label: 'P', position: 12 }, { label: 'R', position: 20 }]} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const jump = screen.getByRole('navigation', { name: 'Jump to' })
+  expect(jump.querySelectorAll('button')).toHaveLength(26) // A to Z
+  expect(screen.getByRole('button', { name: 'Jump to B' })).toHaveAttribute('aria-current', 'true')
+  // Nothing starts with an A: dimmed, nothing to jump to.
+  expect(screen.getByRole('button', { name: 'Jump to A' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Jump to R' }))
+  expect(screen.getByText('21 of 120')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Jump to R' })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('button', { name: 'Jump to B' })).not.toHaveAttribute('aria-current')
+})
+
+it('has no letters to jump to without an index (the sorts that have none)', () => {
+  renderFlow()
+  expect(screen.queryByRole('navigation', { name: 'Jump to' })).toBeNull()
+})
+
+/** A click on an album (pointer down and up in the same place). */
+function click(el: Element) {
+  fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+  fireEvent.pointerUp(el, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+}
+const front = (mode = 'on a stage') => stage(mode).querySelector('[data-index="0"]')!
+
+it('explains the first click: a click opens the album, a double click flips it', async () => {
+  localStorage.removeItem('plekstender.album-flip-hint')
+  renderFlow()
+  click(front())
+  const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
+  expect(dialog).toHaveTextContent(/double click/)
+  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; F again or Esc flips it back).')
+  fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
+  expect(screen.getByText('the album page')).toBeInTheDocument()
+  expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
+})
+
+it('opens the album on a click once that has been explained, after a moment for a second click', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow()
+  click(front())
+  expect(screen.queryByText('the album page')).toBeNull() // waiting to see if it's a double click
+  expect(await screen.findByText('the album page', {}, { timeout: 2000 })).toBeInTheDocument()
+  localStorage.clear()
+})
+
+it('flips the album on a double click, with its record, and back with Escape or another album', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow('stage')
+  expect(document.querySelector('.flow-lp')).toBeNull()
+  click(front())
+  click(front())
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  expect(screen.queryByText('the album page')).toBeNull() // it didn't open
+  await new Promise((r) => setTimeout(r, 400))
+  expect(screen.queryByText('the album page')).toBeNull()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  // The F key too; and moving to another album puts it back.
+  fireEvent.keyDown(document.body, { key: 'f' })
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  localStorage.clear()
+})
+
+it('asks for the track list of a flipped album on the Stage (and not before)', async () => {
+  renderFlow('stage')
+  expect(asked.some((u) => u.pathname.endsWith('/tracklists'))).toBe(false)
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(asked.some((u) => u.pathname.endsWith('/tracklists'))).toBe(true))
+})
+
+it('draws EPs and singles on smaller sleeves than albums', () => {
+  const sizes = listOf(albums.map((a, i) => ({ ...a, release_type: i === 0 ? 'Single' : i === 1 ? 'EP' : 'Album' })))
+  renderFlow('stage', vi.fn(), sizes)
+  const scale = (i: number) => (stage().querySelector<HTMLElement>(`[data-index="${i}"]`)!.style.transform.match(/scale\(([\d.]+)\)/) ?? [])[1]
+  expect(Number(scale(0))).toBeCloseTo(7 / 12, 3)
+  expect(Number(scale(1))).toBeCloseTo(10 / 12, 3)
+  expect(scale(2)).toBeUndefined() // a 12 inch is full size
+})
+
 it('moves with the slider', () => {
   renderFlow()
   fireEvent.change(screen.getByRole('slider', { name: 'Move through the albums' }), { target: { value: '9' } })
@@ -168,4 +298,54 @@ it('goes straight back to where it was, before the album there has arrived', () 
     </QueryClientProvider>,
   )
   expect(screen.getByRole('link', { name: 'Album 31' })).toBeInTheDocument()
+})
+
+const lpShown = () => document.querySelector<HTMLElement>('.flow-lp')?.style.visibility === ''
+
+it('lets an open album flip back first, and only then moves to the next one', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 }) // turned, and the record out
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  await new Promise((r) => setTimeout(r, 120))
+  expect(screen.getByText('1 of 120')).toBeInTheDocument() // still on the same album, going back
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  await vi.waitFor(() => expect(screen.getByText('2 of 120')).toBeInTheDocument(), { timeout: 4000 })
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 1000 })
+  expect(front()).toBeTruthy()
+})
+
+it('only moves to the last place asked for while an album is flipping back', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  fireEvent.keyDown(document.body, { key: 'End' })
+  await vi.waitFor(() => expect(screen.getByText('120 of 120')).toBeInTheDocument(), { timeout: 4000 })
+})
+
+it('only shows the record once the album has turned round, then slides it out', async () => {
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  expect(document.querySelector('.flow-lp')).not.toBeNull()
+  expect(lpShown()).toBe(false) // not while it turns
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+})
+
+it('keeps the record inside the plastic of an album that has not been played', async () => {
+  const sealed = listOf(albums.map((a, i) => (i === 0 ? { ...a, plays: 0 } : a)))
+  renderFlow('crate', vi.fn(), sealed)
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await new Promise((r) => setTimeout(r, 1200)) // longer than the album takes to turn
+  expect(lpShown()).toBe(false)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+})
+
+it('stands smaller sleeves on the same floor in the crate (scaled about the foot, not moved down)', () => {
+  const sizes = listOf(albums.map((a, i) => ({ ...a, release_type: i === 0 ? 'Single' : 'Album' })))
+  renderFlow('crate', vi.fn(), sizes)
+  const transform = (stage('as a crate of records').querySelector<HTMLElement>('[data-index="0"]') as HTMLElement).style.transform
+  expect(transform).toMatch(/scale\(0\.58/)
+  expect(transform).not.toMatch(/translateY\(/)
 })

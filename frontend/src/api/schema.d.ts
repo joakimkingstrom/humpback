@@ -574,6 +574,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/albums/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Album Index
+         * @description Where each letter (by artist or by title) or decade (newest or oldest) starts in
+         *     Library → Albums, for the same search, filters and sort: its position in the list, and how
+         *     many albums are under it. Nothing for the other sorts (they have no such order).
+         */
+        get: operations["album_index_api_servers__server_id__library_albums_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/tags": {
         parameters: {
             query?: never;
@@ -5939,6 +5961,11 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
+            /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
              * @default Album
@@ -5987,6 +6014,24 @@ export interface components {
             scanned: boolean;
             /** Tracks */
             tracks: components["schemas"]["TrackFileOut"][];
+        };
+        /** AlbumIndexEntry */
+        AlbumIndexEntry: {
+            /**
+             * Label
+             * @description A letter ("A"…"Z", "#"), or a decade ("1990s", "?").
+             */
+            label: string;
+            /**
+             * Position
+             * @description Where the first album under it is in the list.
+             */
+            position: number;
+            /**
+             * Count
+             * @description Albums under it.
+             */
+            count: number;
         };
         /**
          * AlbumIssues
@@ -6127,6 +6172,11 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
+            /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
              * @default Album
@@ -6178,6 +6228,11 @@ export interface components {
             user_rating: number | null;
             /** Plays */
             plays: number;
+            /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
             /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
@@ -12433,6 +12488,11 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Play Rank
+             * @description Where it stands among the albums played: 0 the least, 1 the most. None when it has no plays.
+             */
+            play_rank?: number | null;
+            /**
              * Release Type
              * @description Album, EP, Single, Compilation, Live, Soundtrack… (from Plex's tags).
              * @default Album
@@ -14118,6 +14178,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlbumListPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    album_index_api_servers__server_id__library_albums_index_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: number | null;
+                release_type?: string | null;
+                sort?: "artist" | "title" | "newest" | "oldest" | "added" | "rating" | "plays" | "popularity";
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumIndexEntry"][];
                 };
             };
             /** @description Validation Error */
