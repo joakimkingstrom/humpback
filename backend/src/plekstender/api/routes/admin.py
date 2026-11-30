@@ -892,4 +892,6 @@ async def tailscale_action(
         await do(settings)
     except tailscale.TailscaleError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    # Its container may be restarting (it exits on leaving the running state): back first.
+    await tailscale.back_up(settings)
     return await get_tailscale(db, admin, settings)

@@ -146,6 +146,22 @@ async def sign_out(settings: Settings, transport: httpx.AsyncBaseTransport | Non
     await asyncio.to_thread(_down(settings).unlink, missing_ok=True)
 
 
+async def back_up(settings: Settings, wait: float = 20, every: float = 0.5) -> None:
+    """Wait (a little) for the container to answer again. Its start-up program exits when
+    tailscaled leaves the running state (a disconnect or a sign-out), so Docker restarts it,
+    and its socket is gone for a few seconds."""
+    loop = asyncio.get_running_loop()
+    until = loop.time() + wait
+    while loop.time() < until:
+        if available(settings):
+            try:
+                await status(settings)
+                return
+            except TailscaleError:
+                pass
+        await asyncio.sleep(every)
+
+
 async def keep_down(
     settings: Settings, found: Status, transport: httpx.AsyncBaseTransport | None = None
 ) -> Status:
