@@ -1608,6 +1608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlists/{playlist_id}/songs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Playlist Songs
+         * @description The songs of the last build, in the playlist's order (only those the person can see).
+         */
+        get: operations["playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/playlists/{playlist_id}": {
         parameters: {
             query?: never;
@@ -10557,6 +10577,21 @@ export interface components {
             duration_ms: number | null;
             /** Rating */
             rating: number | null;
+            /** Album Key */
+            album_key?: number | null;
+        };
+        /**
+         * PlaylistSongsOut
+         * @description A saved playlist's songs, as last built into Plex, in its order.
+         */
+        PlaylistSongsOut: {
+            /** Songs */
+            songs: components["schemas"]["PlaylistSong"][];
+            /**
+             * Built
+             * @description False until it's been built once.
+             */
+            built: boolean;
         };
         /** PlaylistSuggestionsOut */
         PlaylistSuggestionsOut: {
@@ -15851,6 +15886,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                playlist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSongsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

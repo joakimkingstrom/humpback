@@ -1474,6 +1474,14 @@ class PlaylistSong(BaseModel):
     thumb: str | None
     duration_ms: int | None
     rating: float | None
+    album_key: int | None = None
+
+
+class PlaylistSongsOut(BaseModel):
+    """A saved playlist's songs, as last built into Plex, in its order."""
+
+    songs: list[PlaylistSong]
+    built: bool = Field(description="False until it's been built once.")
 
 
 class PlaylistPreviewOut(BaseModel):

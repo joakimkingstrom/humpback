@@ -25,7 +25,7 @@ import { LivePage } from './pages/LivePage'
 import { GameSettingsPage } from './pages/GameSettingsPage'
 import { GigsPage } from './pages/GigsPage'
 import { MapPage } from './pages/MapPage'
-import { PlaylistEditorPage, PlaylistsPage } from './pages/PlaylistsPage'
+import { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } from './pages/PlaylistsPage'
 import { PlaylistImagesPage } from './pages/PlaylistImagesPage'
 import { RatePage } from './pages/RatePage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -75,6 +75,7 @@ const router = createBrowserRouter([
           { path: 'playlists', element: <PlaylistsPage /> },
           { path: 'playlists/new', element: <PlaylistEditorPage /> },
           { path: 'playlists/:id', element: <PlaylistEditorPage /> },
+          { path: 'playlists/:id/songs', element: <PlaylistSongsPage /> },
           { path: 'stats', element: <LibraryStatsPage /> },
           { path: 'rate', element: <RatePage /> },
           // Edit

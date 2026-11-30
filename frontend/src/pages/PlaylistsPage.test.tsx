@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlaylistEditorPage, PlaylistsPage } from './PlaylistsPage'
+import { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } from './PlaylistsPage'
 
 const radiohead = { rating_key: 100, title: 'Radiohead', thumb: null }
 const portishead = { rating_key: 101, title: 'Portishead', thumb: null }
@@ -58,6 +58,8 @@ beforeEach(() => {
       const body = await input.clone().json()
       return json({ id: 7, ...body, status: 'queued' }, 201)
     }
+    if (path === '/api/servers/1/playlists/1/songs')
+      return json({ built: true, songs: [{ ...song(301, 'Karma Police'), album_key: 200 }, { ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101, album: 'Dummy', album_key: 202 }] })
     if (path === '/api/servers/1/playlists') return json(playlists)
     return json({ detail: 'Not found' }, 404)
   })
@@ -76,6 +78,8 @@ function renderAt(path: string) {
         <Routes>
           <Route path="/playlists" element={<PlaylistsPage />} />
           <Route path="/playlists/:id" element={<PlaylistEditorPage />} />
+          <Route path="/library/playlists/:id/songs" element={<PlaylistSongsPage />} />
+          <Route path="/library/playlists" element={<p>the playlists</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -159,6 +163,22 @@ describe('Playlists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
     expect(await screen.findAllByText('12 artists')).toHaveLength(2)
     expect(localStorage.getItem('playlists-view')).toBe('details')
+    // Clicking a playlist's image opens it, with every song.
+    fireEvent.click(screen.getAllByRole('link', { name: 'Open With its own image' })[0])
+    const songs = await screen.findByRole('list', { name: 'Songs' })
+    expect(screen.getByRole('heading', { name: 'With its own image' })).toBeInTheDocument()
+    // (Each cover's placeholder letter first: there's no cover.)
+    expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1OKarma PoliceRadiohead · OK Computer4:00',
+      '2DGlory BoxPortishead · Dummy4:00',
+    ])
+    expect(within(songs).getByRole('link', { name: 'Dummy' })).toHaveAttribute('href', '/library/albums/202')
+    expect(within(songs).getByRole('link', { name: 'Portishead' })).toHaveAttribute('href', '/library/artists/101')
+  })
+
+  it('sends a playlist that isn’t one of yours back to the playlists', async () => {
+    renderAt('/library/playlists/99/songs')
+    expect(await screen.findByText('the playlists')).toBeInTheDocument()
   })
 
   it('builds a playlist from search and suggestions, previews it and saves it', async () => {
