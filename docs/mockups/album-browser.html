@@ -708,7 +708,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
 
   // ---------- flipping: the front album turns to its back and its record slides out ----------
   let flipAmt = 0, flipTo = 0, flipAt = null
-  const lift = (i) => (i === flipAt ? smooth(flipAmt) : 0)
+  // The flip is in two parts: the sleeve turns (the first 55 %), then the record slides out. Back again, the record slides in first.
+  const TURN = 0.55
+  const lift = (i) => (i === flipAt ? smooth(Math.min(1, flipAmt / TURN)) : 0)
   /** A 7 or 10 inch release's sleeve is smaller, standing on the same floor. */
   function fit(i) {
     const f = scaleOf(ALBUMS[i])
@@ -718,8 +720,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   }
   /** The flipped album's record: behind its sleeve, sliding out to the right (turning a little) once the sleeve has come round. */
   function placeRecord(rec, top, origin) {
-    if (!rec) { lp.style.visibility = 'hidden'; return }
-    const slide = smooth(Math.max(0, (flipAmt - 0.55) / 0.45))
+    // Not there at all while the sleeve is turning: it's only when the back has come round that the record appears.
+    if (!rec || flipAmt <= TURN) { lp.style.visibility = 'hidden'; return }
+    const slide = smooth((flipAmt - TURN) / (1 - TURN))
     lp.style.visibility = ''
     lp.style.top = top + 'px'
     lp.style.transformOrigin = origin
@@ -1099,7 +1102,8 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
   const at = HASH.has('at') ? clamp(Number(HASH.get('at'))) : 6
   go(at); pos = at; show()
   drawLabs()
-  if (HASH.get('flip') === '1' && view !== 'grid') { flipFront(); flipAmt = 1 }
+  const fl = Number(HASH.get('flip')) // 1: flipped; 0.3 or 0.7: part way, held there (for a screenshot)
+  if (fl > 0 && view !== 'grid') { flipFront(); flipAmt = flipTo = fl }
   render()
 })()
 </script>
