@@ -763,11 +763,20 @@ const VIEW_NAMES: [AlbumView, string][] = [
   ['crate', 'Crate'],
 ]
 
-/** Grid, Stage or Crate: icons (named in tooltips), to leave the row room. */
-export function AlbumViewSwitch({ value, onChange }: { value: AlbumView; onChange: (view: AlbumView) => void }) {
+/** Grid, Stage or Crate (or those of them given): icons (named in tooltips), to leave the row
+ * room. */
+export function AlbumViewSwitch({
+  value,
+  onChange,
+  views,
+}: {
+  value: AlbumView
+  onChange: (view: AlbumView) => void
+  views?: AlbumView[]
+}) {
   return (
     <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
-      {VIEW_NAMES.map(([view, name]) => (
+      {VIEW_NAMES.filter(([view]) => !views || views.includes(view)).map(([view, name]) => (
         <Tooltip key={view} content={name}>
           <button
             type="button"

@@ -12,7 +12,7 @@ import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
-import { ALBUM_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
+import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -778,8 +778,6 @@ function Releases({
   setSize,
   view,
   setView,
-  wide,
-  setWide,
 }: {
   serverId: number
   /** The artist's list's name, to come back to the album it was on. */
@@ -790,8 +788,6 @@ function Releases({
   setSize: (size: CoverSize) => void
   view: AlbumsShownAs
   setView: (view: AlbumsShownAs) => void
-  wide: boolean
-  setWide: (wide: boolean) => void
 }) {
   const lyricsIcons = useLyricsIcons()
   const ordered = releaseGroups(albums)
@@ -800,26 +796,10 @@ function Releases({
     [albums, artist],
   )
   const title = ordered.length > 1 ? 'Releases' : 'Albums'
-  // A wide Stage: out of the page's columns (the page puts it above them), without a card.
-  if (view === 'stage' && wide && albums.length > 0)
+  if (view === 'crate' && albums.length > 0)
     return (
-      <section aria-label={title} className="space-y-4">
-        <header className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <AlbumViewSwitch value={view} onChange={setView} />
-        </header>
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide onWide={setWide} remember={remember} />
-      </section>
-    )
-  if (view !== 'grid' && albums.length > 0)
-    return (
-      <Card
-        title={title}
-        action={
-          <AlbumViewSwitch value={view} onChange={setView} />
-        }
-      >
-        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode={view} showArtist={false} wide={false} onWide={setWide} remember={remember} />
+      <Card title={title} action={<AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />}>
+        <AlbumFlow serverId={serverId} albums={strip} total={strip.length} mode="crate" showArtist={false} remember={remember} />
       </Card>
     )
   return (
@@ -831,7 +811,7 @@ function Releases({
           action={
             type === ordered[0][0] ? (
               <div className="flex flex-wrap justify-end gap-2">
-                <AlbumViewSwitch value={view} onChange={setView} />
+                <AlbumViewSwitch value={view} onChange={setView} views={ARTIST_VIEWS} />
                 <CoverSizeSwitch value={size} onChange={setSize} />
               </div>
             ) : undefined
@@ -1012,9 +992,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const artist = useArtist(serverId, artistKey)
   // The releases' cover size, for "Appears on" too.
   const [size, setSize] = useCoverSize('artist-cover-size')
-  // How the releases are shown; a wide Stage goes above the page's columns.
-  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ALBUM_VIEWS, 'grid')
-  const [wide, setWide] = useStageWide()
+  // How the releases are shown: a grid or a crate (no Stage here).
+  const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
   const gigs = useArtistGigs(serverId, artistKey)
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
@@ -1029,8 +1008,6 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
       setSize={setSize}
       view={view}
       setView={setView}
-      wide={wide}
-      setWide={setWide}
     />
   )
 
@@ -1066,11 +1043,6 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         </div>
       </div>
 
-      {view === 'stage' && wide && (
-        <div className="mb-6">
-          {releases}
-        </div>
-      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           {gigs.data && gigs.data.length > 0 && (
@@ -1095,7 +1067,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}
-          {!(view === 'stage' && wide) && releases}
+          {releases}
           <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
         </div>
         <div className="space-y-6">

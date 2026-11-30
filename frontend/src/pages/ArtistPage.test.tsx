@@ -139,27 +139,21 @@ describe('Artist page', () => {
     expect(localStorage.getItem('artist-cover-size')).toBe('large')
   })
 
-  it('shows the releases on a stage or as a crate', async () => {
+  it('shows the releases as a grid or a crate (no Stage here)', async () => {
+    // A Stage chosen here before falls back to the grid.
+    localStorage.setItem('artist-albums-view', 'stage')
     renderArtist()
     await screen.findByRole('link', { name: /OK Computer/ })
-    fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Stage' }))
-    expect(await screen.findByRole('region', { name: 'Albums, on a stage' })).toBeInTheDocument()
+    const views = screen.getByRole('group', { name: 'Show the albums as' })
+    expect(within(views).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Grid', 'Crate'])
+    expect(within(views).getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(views).getByRole('button', { name: 'Crate' }))
+    expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Cover size' })).toBeNull()
-    // The artist's own page: no artist under each album.
+    // The artist's own page: no artist under each album; no widening (that's the Stage's).
     expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
     expect(screen.queryByRole('link', { name: 'Radiohead' })).toBeNull()
-    // Wider: the window's width, out of the page's columns (remembered).
-    fireEvent.click(screen.getByRole('button', { name: 'Wider: the window’s width' }))
-    expect(localStorage.getItem('album-stage-wide')).toBe('wide')
-    expect(screen.getByRole('region', { name: 'Albums, on a stage' }).closest('.lg\\:grid-cols-\\[minmax\\(0\\,2fr\\)_minmax\\(0\\,1fr\\)\\]')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the page’s width' }))
-    expect(localStorage.getItem('album-stage-wide')).toBe('fit')
-    fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Crate' }))
-    // No widening in the crate.
     expect(screen.queryByRole('button', { name: /Wider/ })).toBeNull()
-    expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
-    // Wear always follows plays: nothing to choose.
-    expect(screen.queryByRole('group', { name: 'Wear and tear' })).toBeNull()
     expect(localStorage.getItem('artist-albums-view')).toBe('crate')
     localStorage.clear()
   })
