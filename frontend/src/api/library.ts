@@ -162,6 +162,21 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
   })
 }
 
+/** Where each letter (by artist or title) or decade (newest or oldest) starts in Library → Albums,
+ * for the same search, filters and sort: for jumping there. Empty for the other sorts. */
+export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) {
+  return useQuery({
+    queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'index'] as const,
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/albums/index', {
+          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined } },
+        }),
+      ),
+  })
+}
+
 type AlbumPage = Schemas['AlbumListPage']
 type AlbumItem = AlbumPage['items'][number]
 

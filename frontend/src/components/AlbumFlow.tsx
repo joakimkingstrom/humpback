@@ -81,6 +81,7 @@ export function AlbumFlow({
   total,
   mode,
   want,
+  index,
   showArtist = true,
   remember,
   wide = false,
@@ -94,6 +95,8 @@ export function AlbumFlow({
   mode: FlowMode
   /** Told which positions are in view, to fetch the albums there. */
   want?: (from: number, to: number) => void
+  /** Where each letter (or decade) starts, for jumping to it. */
+  index?: { label: string; position: number }[]
   /** Off on an artist's own page. */
   showArtist?: boolean
   /** A name for this list (its page and filters): the album it was on is remembered under
@@ -622,6 +625,7 @@ export function AlbumFlow({
             {formatCount(current + 1)} of {formatCount(total)}
           </span>
         </div>
+        {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
       </div>
     </div>
   )
@@ -700,6 +704,40 @@ const Sleeve = memo(function Sleeve({
     </>
   )
 })
+
+const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
+
+/** Letters (or decades) to jump to: A to Z with the ones nothing starts with dimmed, or the
+ * decades there are; the one the album in front is under is lit. */
+function JumpTo({ index, current, onJump }: { index: { label: string; position: number }[]; current: number; onJump: (position: number) => void }) {
+  const at = new Map(index.map((e) => [e.label, e.position]))
+  const letters = index.every((e) => e.label.length === 1)
+  const labels = letters ? [...(at.has('#') ? ['#'] : []), ...LETTERS] : index.map((e) => e.label)
+  // The one in front is under the last that starts at or before it.
+  const here = index.reduce<string | null>((found, e) => (e.position <= current ? e.label : found), null)
+  return (
+    <nav aria-label="Jump to" className="flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1">
+      {labels.map((label) => {
+        const position = at.get(label)
+        return (
+          <button
+            key={label}
+            type="button"
+            disabled={position === undefined}
+            aria-label={`Jump to ${label}`}
+            aria-current={label === here ? 'true' : undefined}
+            onClick={() => position !== undefined && onJump(position)}
+            className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
+              label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
+            }`}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
 
 function StepButton({ label, onClick, disabled, back = false }: { label: string; onClick: () => void; disabled: boolean; back?: boolean }) {
   return (

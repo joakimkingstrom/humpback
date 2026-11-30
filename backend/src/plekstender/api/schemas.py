@@ -470,6 +470,12 @@ class AppearsOnOut(BaseModel):
     albums: list[AppearsOnAlbum] = Field(description="Newest first.")
 
 
+class AlbumIndexEntry(BaseModel):
+    label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
+    position: int = Field(description="Where the first album under it is in the list.")
+    count: int = Field(description="Albums under it.")
+
+
 class AlbumListPage(BaseModel):
     items: list[TagAlbum] = Field(description="Albums with their artist.")
     total: int

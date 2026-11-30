@@ -158,6 +158,35 @@ it('moves back with a swipe the other way', () => {
   expect(screen.getByText('10 of 120')).toBeInTheDocument()
 })
 
+it('jumps to a letter, lighting the one the album in front is under', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/library/albums']}>
+        <Routes>
+          <Route
+            path="/library/albums"
+            element={<AlbumFlow serverId={1} albums={listOf(albums)} total={120} mode="crate" index={[{ label: 'B', position: 0 }, { label: 'P', position: 12 }, { label: 'R', position: 20 }]} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const jump = screen.getByRole('navigation', { name: 'Jump to' })
+  expect(jump.querySelectorAll('button')).toHaveLength(26) // A to Z
+  expect(screen.getByRole('button', { name: 'Jump to B' })).toHaveAttribute('aria-current', 'true')
+  // Nothing starts with an A: dimmed, nothing to jump to.
+  expect(screen.getByRole('button', { name: 'Jump to A' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Jump to R' }))
+  expect(screen.getByText('21 of 120')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Jump to R' })).toHaveAttribute('aria-current', 'true')
+  expect(screen.getByRole('button', { name: 'Jump to B' })).not.toHaveAttribute('aria-current')
+})
+
+it('has no letters to jump to without an index (the sorts that have none)', () => {
+  renderFlow()
+  expect(screen.queryByRole('navigation', { name: 'Jump to' })).toBeNull()
+})
+
 it('moves with the slider', () => {
   renderFlow()
   fireEvent.change(screen.getByRole('slider', { name: 'Move through the albums' }), { target: { value: '9' } })
