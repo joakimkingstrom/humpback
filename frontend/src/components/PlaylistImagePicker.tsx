@@ -298,7 +298,7 @@ export function PlaylistImagePicker({
           </div>
           {kind === 'preset' && !art.photo && (
             <Button size="sm" onClick={() => set({ seed: (art.seed ?? 0) + 1 })}>
-              ↻ Make another
+              ↻ New background
             </Button>
           )}
           {kind === 'photo' && art.unsplash && <UnsplashCredit photo={art.unsplash} />}

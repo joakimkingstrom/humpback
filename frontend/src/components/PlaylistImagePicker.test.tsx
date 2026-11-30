@@ -72,7 +72,7 @@ it('starts on the default preset, and offers its colours and another take', asyn
   expect(changes.at(-1)?.colors?.[0]).toBe('#000000')
   fireEvent.click(screen.getByRole('button', { name: 'the preset’s' }))
   expect(changes.at(-1)?.colors).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '↻ Make another' }))
+  fireEvent.click(screen.getByRole('button', { name: '↻ New background' }))
   expect(changes.at(-1)?.seed).toBe(1)
 })
 

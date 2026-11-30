@@ -197,7 +197,7 @@ function Presets({ serverId }: { serverId: number }) {
             </label>
             <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="aspect-square w-full" note />
             <Button size="sm" onClick={() => setSeed((s) => s + 1)}>
-              ↻ Make another
+              ↻ New background
             </Button>
             <div className="flex items-end gap-3 border-t border-border pt-3">
               <p className="flex-1 text-xs text-muted">As small as Plexamp’s lists show it: still readable?</p>
