@@ -38,9 +38,21 @@ const radioheadCovers = {
   ],
 }
 
+// Various Artists': the songs on compilations, each credited to its own artist.
+const variousCovers = {
+  covers: [
+    {
+      rating_key: 410, title: 'Hurt', artist: 'Johnny Cash', artist_rating_key: 160, album_rating_key: 400, album_title: 'Trip-Hop Classics', year: 2005,
+      cover_of: { artist: 'Nine Inch Nails', title: 'Hurt', url: null, cover_url: null, source: 'secondhandsongs', artist_rating_key: null, original_rating_key: null, original_album_rating_key: null, original_versions: 0 },
+    },
+  ],
+  covered: [],
+}
+
 const artist = (key: number, title: string) => ({
   rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 5, album_count: 2,
-  summary: null, art: null, country: null, tags: [], similar: [],
+  summary: null, art: null, country: { 99: 'GB', 101: 'IS' }[key] ?? null, tags: [],
+  similar: key === 99 || key === 101 ? [{ name: 'Massive Attack', rating_key: null }] : [],
   albums: [album(200, 'OK Computer'), album(201, 'Kid A')], top_tracks: key === 99 ? [gloryBox] : [],
   your_listens: { listens: 0, first_at: null, last_at: null, years: [], songs: [], artist_keys: [], album_key: null },
 })
@@ -66,7 +78,8 @@ beforeEach(() => {
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
       if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
-      if (/^\/api\/servers\/1\/library\/artists\/(99|101)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
+      if (url.pathname === '/api/servers/1/library/artists/104/covers') return json(variousCovers)
+      if (/^\/api\/servers\/1\/library\/artists\/(99|101|104)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
       if (url.pathname === '/api/servers/1/library/artists/100/appears-on')
         return json({
           albums: [
@@ -191,6 +204,14 @@ describe('Artist page', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
+  it('says who a compilation’s cover is by (artist, then song), as the covers card of Various Artists', async () => {
+    renderArtist(104)
+    const covers = await screen.findByRole('list', { name: 'Covers' })
+    expect(covers).toHaveTextContent('Johnny Cash · Hurt · 2005')
+    expect(within(covers).getByRole('link', { name: 'Johnny Cash' })).toHaveAttribute('href', '/library/artists/160')
+    expect(covers).toHaveTextContent('Cover of Nine Inch Nails · Hurt')
+  })
+
   it('lists the songs a cover with no original artist may be of, to choose the original', async () => {
     renderArtist(100)
     const theirs = await screen.findByRole('list', { name: 'Their covers' })
@@ -201,6 +222,20 @@ describe('Artist page', () => {
     fireEvent.click(within(songs).getByRole('button', { name: 'This is the original' }))
     await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200 }]))
     expect(await within(songs).findByText('The original')).toBeInTheDocument()
+  })
+
+  it('explains similar artists for an artist from a country that sings in another language', async () => {
+    renderArtist(101) // Sigur Rós, from Iceland
+    fireEvent.click(await screen.findByRole('button', { name: 'About similar artists' }))
+    expect(screen.getByRole('note')).toHaveTextContent(/less reliable for artists from smaller countries/)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('has no such note for an artist from an English-language country, or an unknown one', async () => {
+    renderArtist(99) // Portishead, from Britain
+    expect(await screen.findByText('Massive Attack')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'About similar artists' })).toBeNull()
   })
 
   it('steps to the previous and next artist by name', async () => {
