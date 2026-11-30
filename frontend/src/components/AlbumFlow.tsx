@@ -15,6 +15,7 @@ import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay,
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
+import { wheelGesture } from '../wheelGesture'
 import type { AlbumView, FlowMode } from '../albumViews'
 import { RateStars } from './RateStars'
 import { Tooltip } from './Tooltip'
@@ -41,7 +42,7 @@ const LOOK = {
   stageAngle: 66, stageSpread: 0.85, stageGap: 0.11, stageDepth: 0.45, stagePersp: 2,
   crateLean: 0, crateFall: 90, crateGap: 0.025, crateEye: 1.05, cratePersp: 4.6, crateBehind: 28,
   crateStand: 2.8, crateJitter: 0.9, crateEdge: 0.014, crateAway: 0, cratePile: 0.2,
-  wheelStep: 400, wheelGap: 400, ease: 160,
+  ease: 160,
 } // prettier-ignore
 
 /** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
@@ -390,36 +391,23 @@ export function AlbumFlow({
     return url
   }
 
-  // The wheel moves through the albums (not the page) while over them: one album for so
-  // much travel, and no faster than one in so long, so a big swipe moves a few.
+  // The wheel moves through the albums (not the page) while over them: one album for a swipe,
+  // however long it goes on, and more for swipes in quick succession (wheelGesture).
   useEffect(() => {
     const el = stageRef.current
     if (!el) return
-    let travel = 0
-    let quiet: number | undefined
-    let lastStep = 0
+    const swipe = wheelGesture()
     const onWheel = (e: WheelEvent) => {
       const across = Math.abs(e.deltaX) > Math.abs(e.deltaY)
       // In the crate, scrolling down (the content moving down) makes a record fall.
       const delta = across ? e.deltaX : mode === 'crate' ? -e.deltaY : e.deltaY
       if (!delta) return
       e.preventDefault()
-      travel += e.deltaMode === 1 ? delta * 40 : delta
-      const now = performance.now()
-      if (Math.abs(travel) >= LOOK.wheelStep && now - lastStep >= LOOK.wheelGap) {
-        const step = Math.sign(travel)
-        go(goal.current + step)
-        lastStep = now
-        travel = Math.max(-LOOK.wheelStep, Math.min(LOOK.wheelStep, travel - step * LOOK.wheelStep)) * 0.5
-      }
-      window.clearTimeout(quiet)
-      quiet = window.setTimeout(() => (travel = 0), 200)
+      const albums = swipe({ delta, mode: e.deltaMode, time: e.timeStamp })
+      if (albums) go(goal.current + albums)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', onWheel)
-      window.clearTimeout(quiet)
-    }
+    return () => el.removeEventListener('wheel', onWheel)
   }, [mode, go])
 
   // The keys work anywhere on the page while the albums are in view (no need to click them

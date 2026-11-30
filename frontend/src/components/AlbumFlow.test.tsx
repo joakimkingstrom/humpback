@@ -121,6 +121,43 @@ it('asks for the track lists of the albums in the crate, for the backs of the sl
   expect(screen.getByText('1990 · 12 plays').parentElement?.querySelector('.bg-accent')).not.toBeNull()
 })
 
+/** A trackpad swipe's wheel events: rising, then a long tail falling off. */
+function wheel(el: Element, start: number, sign = 1) {
+  let t = start
+  const deltas = [6, 20, 60, 90]
+  for (let d = 84; d >= 1; d *= 0.94) deltas.push(Math.round(d))
+  for (const d of deltas) {
+    const e = new WheelEvent('wheel', { deltaY: sign * d, bubbles: true, cancelable: true })
+    Object.defineProperty(e, 'timeStamp', { value: (t += 16) })
+    fireEvent(el, e)
+  }
+  return t
+}
+
+it('moves one album for a swipe of the wheel, however long it goes on, and more for swipes close together', () => {
+  renderFlow()
+  const el = stage()
+  const first = wheel(el, 0)
+  expect(first).toBeGreaterThan(1000) // a long tail
+  expect(screen.getByText('2 of 120')).toBeInTheDocument()
+  // After a rest: one more.
+  const second = wheel(el, first + 1500)
+  expect(screen.getByText('3 of 120')).toBeInTheDocument()
+  // Straight after: it builds up (two, then three).
+  const third = wheel(el, second + 150)
+  expect(screen.getByText('5 of 120')).toBeInTheDocument()
+  wheel(el, third + 150)
+  expect(screen.getByText('8 of 120')).toBeInTheDocument()
+})
+
+it('moves back with a swipe the other way', () => {
+  renderFlow()
+  fireEvent.keyDown(document.body, { key: 'PageDown' })
+  expect(screen.getByText('11 of 120')).toBeInTheDocument()
+  wheel(stage(), 0, -1)
+  expect(screen.getByText('10 of 120')).toBeInTheDocument()
+})
+
 it('moves with the slider', () => {
   renderFlow()
   fireEvent.change(screen.getByRole('slider', { name: 'Move through the albums' }), { target: { value: '9' } })
