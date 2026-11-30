@@ -1252,6 +1252,8 @@ async def get_artist_covers(
                     Track.rating_key.label("rk"),
                     Track.title,
                     Track.title_norm,
+                    Track.artist_key,
+                    Track.original_title.label("track_artist"),
                     Track.album_rating_key,
                     Album.title.label("album_title"),
                     Album.year,
@@ -1321,16 +1323,18 @@ async def get_artist_covers(
             if by_song
             else []
         )
-    # Who covered them: the artists in the library, by name.
+    # Who covered them, and who the covers credit when it isn't the page's artist (Various
+    # Artists, "Radiohead & Friends"): the artists in the library, by name.
     names: dict[str, tuple[int, str]] = {}
-    if covered:
+    credited = {r.artist_key for r in covered} | {r.artist_key for r in mine if r.artist_key != key}
+    if credited:
         names = {
             k: (rk, title)
             for k, rk, title in (
                 await db.execute(
                     select(Artist.name_key, Artist.rating_key, Artist.title)
                     .join(a_state, a_cond)
-                    .where(*a_where, Artist.name_key.in_({r.artist_key for r in covered}))
+                    .where(*a_where, Artist.name_key.in_(credited))
                 )
             ).all()
             if k is not None
@@ -1350,6 +1354,12 @@ async def get_artist_covers(
         ArtistCover(
             rating_key=r.rk,
             title=r.title,
+            artist=(r.track_artist or (names[r.artist_key][1] if r.artist_key in names else None))
+            if r.artist_key != key
+            else None,
+            artist_rating_key=names[r.artist_key][0]
+            if r.artist_key != key and r.artist_key in names
+            else None,
             album_rating_key=r.album_rating_key,
             album_title=r.album_title,
             year=r.year,

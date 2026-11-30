@@ -501,6 +501,8 @@ async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakeP
     assert [(c["title"], c["cover_of"]["source"]) for c in covers["covers"]] == [
         ("Guest Song", "musicbrainz")
     ]
+    # Credited to someone else than the page's artist: it says who.
+    assert covers["covers"][0]["artist"] == "Radiohead & Friends"
 
 
 # --- MusicBrainz, the second source --------------------------------------------------------

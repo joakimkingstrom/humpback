@@ -26,6 +26,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from sqlalchemy import select, text
@@ -65,6 +66,21 @@ MAX_MISSING = 50  # setlist songs not in the library, listed on the playlist's c
 SETLISTFM_INTERVAL = 0.6  # its limit is about two requests a second
 
 _last_request = 0.0
+
+
+def setlist_links(setlists: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    """Each setlist's artist and its page on setlist.fm (only links to setlist.fm are kept:
+    gigs imported from a file can carry any address)."""
+    out: list[dict[str, str]] = []
+    for s in setlists or []:
+        url = s.get("url")
+        if not (s.get("songs") and isinstance(url, str)):
+            continue
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme == "https" and (host == "setlist.fm" or host.endswith(".setlist.fm")):
+            out.append({"artist": str(s.get("artist") or ""), "url": url})
+    return out
 
 
 @dataclass
@@ -330,6 +346,7 @@ async def _save(
     now: dt.datetime,
     result: Made,
     headliner: int | None = None,
+    links: list[dict[str, str]] | None = None,
 ) -> None:
     """Make or update the playlist (when songs matched), and remember it, with the setlist
     songs the library doesn't have (shown on its card). A new one gets the gig playlists'
@@ -362,6 +379,8 @@ async def _save(
                 for artist, title in matched.missing[:MAX_MISSING]
             ],
             "missing_count": len(matched.missing),
+            # The setlists on setlist.fm (the playlist of a gig that's been: one each).
+            **({"links": links} if links else {}),
         },
     }
     playlist.status, playlist.error = "queued", None
@@ -617,7 +636,10 @@ async def _after(
         )
     )
     for gig in gigs:
-        if str(gig.id) in done or not gig.artists or _due(user, gig.date, today):
+        if str(gig.id) in done:
+            await _add_links(db, user, gig)  # made before the links were kept
+            continue
+        if not gig.artists or _due(user, gig.date, today):
             continue
         if not gig.setlists:
             mbids = await _mbids(db, servers, [str(a.get("name") or "") for a in gig.artists])
@@ -661,8 +683,34 @@ async def _after(
             ),
             now=now,
             result=result,
+            links=setlist_links(setlists),
         )
         await db.commit()
+
+
+async def _add_links(db: AsyncSession, user: User, gig: Gig) -> None:
+    """Give a post-gig playlist made before the setlists' links were kept its links (only the
+    playlist's card changes, not its songs)."""
+    links = setlist_links(gig.setlists)
+    if not links:
+        return
+    record = await db.scalar(
+        select(GigPlaylist).where(
+            GigPlaylist.user_id == user.id,
+            GigPlaylist.kind == "after",
+            GigPlaylist.ref == str(gig.id),
+            GigPlaylist.playlist_id.is_not(None),
+        )
+    )
+    playlist = await db.get(Playlist, record.playlist_id) if record and record.playlist_id else None
+    display = playlist.display if playlist else None
+    setlist = display.get("setlist") if isinstance(display, dict) else None
+    if not playlist or not isinstance(display, dict) or not isinstance(setlist, dict):
+        return
+    if "links" in setlist:
+        return
+    playlist.display = {**display, "setlist": {**setlist, "links": links}}
+    await db.commit()
 
 
 def _rating_key(gig: Gig, artist: str) -> int | None:

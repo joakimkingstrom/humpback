@@ -5,6 +5,7 @@ import { formatRelative } from '../format'
 import { useArtworkJobStatus, useLyricsJobStatus } from '../api/artworkJobStatus'
 import { ArtworkJobItem } from './ArtworkJobStatus'
 import { LyricsJobItem } from './LyricsJobItem'
+import { POPOVER_PANEL, POPOVER_ROOT } from './headerPopover'
 import { Spinner } from './ui'
 
 /** The bell in the header: a count of unread problems, and the list under it (with the
@@ -53,7 +54,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={POPOVER_ROOT}>
       <button
         type="button"
         onClick={toggle}
@@ -78,7 +79,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
       {open && (
         <div
           id={panel}
-          className="absolute right-0 top-full z-30 mt-2 max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-xl"
+          className={`${POPOVER_PANEL} max-h-[70dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-xl`}
         >
           <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
           {notifications.isPending ? (
