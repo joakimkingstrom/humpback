@@ -385,6 +385,9 @@ class ArtistSummary(BaseModel):
     user_rating: float | None
     plays: int
     album_count: int
+    country: str | None = Field(
+        default=None, description="Where they're from (ISO code), when sorted by country."
+    )
 
 
 class SeenLiveArtist(BaseModel):

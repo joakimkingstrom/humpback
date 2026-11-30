@@ -6406,15 +6406,15 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
-            /** Summary */
-            summary: string | null;
-            /** Art */
-            art: string | null;
             /**
              * Country
              * @description Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).
              */
             country?: string | null;
+            /** Summary */
+            summary: string | null;
+            /** Art */
+            art: string | null;
             /** Tags */
             tags: components["schemas"]["TagOut"][];
             /** Similar */
@@ -6516,6 +6516,11 @@ export interface components {
             plays: number;
             /** Album Count */
             album_count: number;
+            /**
+             * Country
+             * @description Where they're from (ISO code), when sorted by country.
+             */
+            country?: string | null;
         };
         /** ArtworkArtistOut */
         ArtworkArtistOut: {
@@ -13903,7 +13908,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 tag?: number | null;
-                sort?: "title" | "popularity" | "plays" | "rating" | "added";
+                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
                 offset?: number;
                 limit?: number;
             };

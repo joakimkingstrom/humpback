@@ -10,7 +10,7 @@ import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
@@ -55,6 +55,7 @@ const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'plays', label: 'Most played' },
   { value: 'rating', label: 'Your rating' },
   { value: 'added', label: 'Recently added' },
+  { value: 'country', label: 'Country (A–Z)' },
 ]
 const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
 
@@ -486,8 +487,17 @@ function ArtistGrid({
         <p className="text-sm text-muted">No artists match.</p>
       ) : (
         <ul className={ARTIST_GRIDS[size]}>
-          {items.map((a) => (
-            <li key={a.rating_key}>
+          {items.map((a, i) => (
+            <Fragment key={a.rating_key}>
+              {sort === 'country' && (i === 0 || (items[i - 1].country ?? null) !== (a.country ?? null)) && (
+                <li className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0" aria-label={a.country ? countryName(a.country) : 'Country not known'}>
+                  <span aria-hidden className="text-lg leading-none">
+                    {a.country ? countryFlag(a.country) : '🌐'}
+                  </span>
+                  {a.country ? countryName(a.country) : 'Not known (yet)'}
+                </li>
+              )}
+            <li>
               <Link to={`/library/artists/${a.rating_key}`} className="group block">
                 <div className="relative">
                   <Artwork
@@ -506,6 +516,7 @@ function ArtistGrid({
                 <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
               </div>
             </li>
+            </Fragment>
           ))}
         </ul>
       )}

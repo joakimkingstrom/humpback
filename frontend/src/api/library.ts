@@ -11,7 +11,7 @@ import { api, unwrap, type Schemas } from './client'
 import { useServers } from './hooks'
 import { localTimeZone } from './stats'
 
-export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added'
+export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added' | 'country'
 export type AlbumSort = 'artist' | 'title' | 'newest' | 'oldest' | 'added' | 'rating' | 'plays' | 'popularity'
 export type TagKind = 'genre' | 'mood' | 'style' | 'country'
 export type TagSort = 'plays' | 'rating' | 'year' | 'name'
