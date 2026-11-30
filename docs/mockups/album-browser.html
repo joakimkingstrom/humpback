@@ -611,9 +611,9 @@ kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font:
 
   const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
   // The smooth band by the label on some black pressings: no grooves there (a shorter side), so it's a flat band that hides the
-  // grooves, ending at the first groove in a crisp edge. It sits over the grooves and under the highlight. The label is the same
+  // grooves, ending where the first groove starts (no darker line there). It sits over the grooves and under the highlight. The label is the same
   // size on every record, so on a smaller one it and the band are a bigger part of it: `k` is 12 / the record's inches.
-  const runOut = (k) => `radial-gradient(circle closest-side, transparent 0 ${30 * k}%, #161616 ${30 * k}% ${39.3 * k}%, #070707 ${39.3 * k}% ${40.3 * k}%, transparent ${40.3 * k}%)`
+  const runOut = (k) => `radial-gradient(circle closest-side, transparent 0 ${30 * k}%, #161616 ${30 * k}% ${40.3 * k}%, transparent ${40.3 * k}%)`
   const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
   const splatCache = new Map()
   /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
