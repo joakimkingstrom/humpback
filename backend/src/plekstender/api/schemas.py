@@ -3269,3 +3269,21 @@ class TailscaleOut(BaseModel):
 class TailscaleIn(BaseModel):
     serve: bool
     funnel: bool = False
+
+
+class TracklistTrack(BaseModel):
+    title: str
+    duration_ms: int | None
+    disc: int | None
+    number: int | None
+
+
+class AlbumTracklist(BaseModel):
+    rating_key: int
+    tracks: list[TracklistTrack]
+
+
+class TracklistsOut(BaseModel):
+    """Albums' track lists, for the backs of the sleeves in the crate."""
+
+    albums: list[AlbumTracklist]

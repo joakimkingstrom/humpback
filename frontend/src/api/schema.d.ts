@@ -736,6 +736,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/tracklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tracklists
+         * @description The track lists of these albums (titles, lengths, disc and number), in album order:
+         *     the backs of the sleeves in Library → Albums' and the artist page's crate.
+         */
+        get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/albums/{rating_key}": {
         parameters: {
             query?: never;
@@ -6053,6 +6074,13 @@ export interface components {
             video?: string | null;
             /** @description How many of its songs have lyrics in their files; None: the lyrics icons preference is off, or none of its files have been read. */
             lyrics?: components["schemas"]["AlbumLyricsOut"] | null;
+        };
+        /** AlbumTracklist */
+        AlbumTracklist: {
+            /** Rating Key */
+            rating_key: number;
+            /** Tracks */
+            tracks: components["schemas"]["TracklistTrack"][];
         };
         /** AppTimeIn */
         AppTimeIn: {
@@ -12704,6 +12732,25 @@ export interface components {
              */
             lyrics?: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
         };
+        /** TracklistTrack */
+        TracklistTrack: {
+            /** Title */
+            title: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Disc */
+            disc: number | null;
+            /** Number */
+            number: number | null;
+        };
+        /**
+         * TracklistsOut
+         * @description Albums' track lists, for the backs of the sleeves in the crate.
+         */
+        TracklistsOut: {
+            /** Albums */
+            albums: components["schemas"]["AlbumTracklist"][];
+        };
         /**
          * Transform
          * @description How a source image becomes an artist poster.
@@ -14147,6 +14194,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tracklists_api_servers__server_id__library_tracklists_get: {
+        parameters: {
+            query: {
+                albums: number[];
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracklistsOut"];
                 };
             };
             /** @description Validation Error */

@@ -30,6 +30,7 @@ from plekstender.api.schemas import (
     AlbumListPage,
     AlbumLyricsOut,
     AlbumSummary,
+    AlbumTracklist,
     AppearsOnAlbum,
     AppearsOnOut,
     AppearsOnSong,
@@ -60,6 +61,8 @@ from plekstender.api.schemas import (
     TagAlbum,
     TagDetail,
     TagOut,
+    TracklistsOut,
+    TracklistTrack,
     TrackOut,
     YearListens,
 )
@@ -1637,6 +1640,41 @@ async def _song_sources(
         )
         for a in sources
     ], unmatched
+
+
+@router.get("/library/tracklists", response_model=TracklistsOut)
+async def tracklists(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    albums: Annotated[list[int], Query(max_length=60)],
+) -> TracklistsOut:
+    """The track lists of these albums (titles, lengths, disc and number), in album order:
+    the backs of the sleeves in Library → Albums' and the artist page's crate."""
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Track, user.id, us)
+    rows = await db.execute(
+        select(Track.album_rating_key, Track.title, Track.duration_ms, Track.disc, Track.number)
+        .join(state, cond)
+        .where(*where, Track.album_rating_key.in_(albums))
+        .order_by(
+            Track.album_rating_key, Track.disc.nulls_last(), Track.number.nulls_last(), Track.title
+        )
+    )
+    found: dict[int, list[TracklistTrack]] = {}
+    for album, title, duration_ms, disc, number in rows:
+        if album is None:
+            continue
+        found.setdefault(album, []).append(
+            TracklistTrack(title=title, duration_ms=duration_ms, disc=disc, number=number)
+        )
+    return TracklistsOut(
+        albums=[
+            AlbumTracklist(rating_key=k, tracks=found[k])
+            for k in dict.fromkeys(albums)
+            if k in found
+        ]
+    )
 
 
 @router.get("/library/albums/{rating_key}", response_model=AlbumDetail)

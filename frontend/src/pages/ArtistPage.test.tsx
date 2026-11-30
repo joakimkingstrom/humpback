@@ -139,6 +139,22 @@ describe('Artist page', () => {
     expect(localStorage.getItem('artist-cover-size')).toBe('large')
   })
 
+  it('shows the releases on a stage or as a crate, with the wear switch in the crate', async () => {
+    renderArtist()
+    await screen.findByRole('link', { name: /OK Computer/ })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Stage' }))
+    expect(await screen.findByRole('region', { name: 'Albums, on a stage' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Cover size' })).toBeNull()
+    // The artist's own page: no artist under each album.
+    expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', '/library/albums/200')
+    expect(screen.queryByRole('link', { name: 'Radiohead' })).toBeNull()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Show the albums as' })).getByRole('button', { name: 'Crate' }))
+    expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Wear and tear' })).toBeInTheDocument()
+    expect(localStorage.getItem('artist-albums-view')).toBe('crate')
+    localStorage.clear()
+  })
+
   it('lists the albums by others they appear on, with their songs there', async () => {
     renderArtist()
     const card = (await screen.findByRole('heading', { name: 'Appears on' })).closest('section')!

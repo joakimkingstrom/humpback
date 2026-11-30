@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -318,5 +319,18 @@ export function useTag(serverId: number, id: number, sort: TagSort) {
         }),
       ),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Albums' track lists (for the backs of the sleeves in the crate), asked for in batches of
+ * up to 60 albums; kept for the session. */
+export function useTracklists(serverId: number, batches: number[][]) {
+  return useQueries({
+    queries: batches.map((albums) => ({
+      queryKey: [...libraryKeys.library(serverId), 'tracklists', albums] as const,
+      queryFn: () =>
+        unwrap(api.GET('/api/servers/{server_id}/library/tracklists', { params: { path: { server_id: serverId }, query: { albums } } })),
+      staleTime: Infinity,
+    })),
   })
 }
