@@ -6369,6 +6369,13 @@ export interface components {
             rating_key: number;
             /** Title */
             title: string;
+            /**
+             * Artist
+             * @description Who the song credits, when that isn't the artist whose page it is (Various Artists, "Radiohead & Friends").
+             */
+            artist?: string | null;
+            /** Artist Rating Key */
+            artist_rating_key?: number | null;
             /** Album Rating Key */
             album_rating_key: number | null;
             /** Album Title */

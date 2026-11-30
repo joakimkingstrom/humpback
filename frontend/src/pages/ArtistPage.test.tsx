@@ -38,6 +38,17 @@ const radioheadCovers = {
   ],
 }
 
+// Various Artists': the songs on compilations, each credited to its own artist.
+const variousCovers = {
+  covers: [
+    {
+      rating_key: 410, title: 'Hurt', artist: 'Johnny Cash', artist_rating_key: 160, album_rating_key: 400, album_title: 'Trip-Hop Classics', year: 2005,
+      cover_of: { artist: 'Nine Inch Nails', title: 'Hurt', url: null, cover_url: null, source: 'secondhandsongs', artist_rating_key: null, original_rating_key: null, original_album_rating_key: null, original_versions: 0 },
+    },
+  ],
+  covered: [],
+}
+
 const artist = (key: number, title: string) => ({
   rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 5, album_count: 2,
   summary: null, art: null, country: null, tags: [], similar: [],
@@ -66,7 +77,8 @@ beforeEach(() => {
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
       if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
-      if (/^\/api\/servers\/1\/library\/artists\/(99|101)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
+      if (url.pathname === '/api/servers/1/library/artists/104/covers') return json(variousCovers)
+      if (/^\/api\/servers\/1\/library\/artists\/(99|101|104)\/appears-on$/.test(url.pathname)) return json({ albums: [] })
       if (url.pathname === '/api/servers/1/library/artists/100/appears-on')
         return json({
           albums: [
@@ -189,6 +201,14 @@ describe('Artist page', () => {
     // Two releases of their version: every version, in the dialog.
     fireEvent.click(screen.getByRole('button', { name: 'Karma Police' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('says who a compilation’s cover is by (artist, then song), as the covers card of Various Artists', async () => {
+    renderArtist(104)
+    const covers = await screen.findByRole('list', { name: 'Covers' })
+    expect(covers).toHaveTextContent('Johnny Cash · Hurt · 2005')
+    expect(within(covers).getByRole('link', { name: 'Johnny Cash' })).toHaveAttribute('href', '/library/artists/160')
+    expect(covers).toHaveTextContent('Cover of Nine Inch Nails · Hurt')
   })
 
   it('lists the songs a cover with no original artist may be of, to choose the original', async () => {

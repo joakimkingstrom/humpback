@@ -632,6 +632,12 @@ class ArtistCover(BaseModel):
 
     rating_key: int
     title: str
+    artist: str | None = Field(
+        default=None,
+        description="Who the song credits, when that isn't the artist whose page it is (Various"
+        ' Artists, "Radiohead & Friends").',
+    )
+    artist_rating_key: int | None = None
     album_rating_key: int | None
     album_title: str | None
     year: int | None
