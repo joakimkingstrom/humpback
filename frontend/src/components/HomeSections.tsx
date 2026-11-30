@@ -337,6 +337,18 @@ function yearsAgo(year: number, now: number) {
 }
 
 /** What you played on today's date in earlier years (the last few years with listens). */
+
+/** An artist on "On this day": linked to the library when it's there. */
+function DayArtist({ artist }: { artist: { name: string; rating_key: number | null } }) {
+  return artist.rating_key !== null ? (
+    <Link to={`/library/artists/${artist.rating_key}`} className="hover:underline">
+      {artist.name}
+    </Link>
+  ) : (
+    <>{artist.name}</>
+  )
+}
+
 function TicketIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-label="Gig" role="img">
@@ -355,7 +367,8 @@ export function OnThisDay({ serverId }: { serverId: number | null }) {
     <Card title="On this day" className="md:col-span-2">
       <ul className="grid gap-4 sm:grid-cols-2">
         {years.map((y) => {
-          const [top] = y.tracks
+          // The day's most played artist, then the others in its top 3.
+          const [top, ...others] = y.artists
           return (
             <li key={y.year} className="flex gap-3">
               {serverId !== null && y.album_thumb ? (
@@ -394,24 +407,21 @@ export function OnThisDay({ serverId }: { serverId: number | null }) {
                     )}
                   </p>
                 ))}
-                <p className="truncate text-sm">
-                  {y.artists.map((a, i) => (
-                    <span key={a.name}>
-                      {i > 0 && ', '}
-                      {a.rating_key !== null ? (
-                        <Link to={`/library/artists/${a.rating_key}`} className="hover:underline">
-                          {a.name}
-                        </Link>
-                      ) : (
-                        a.name
-                      )}
-                    </span>
-                  ))}
-                </p>
                 {top && (
+                  <p className="truncate text-sm">
+                    <span className="text-muted">Most played:</span> <DayArtist artist={top} />
+                    {top.listens > 1 && <span className="text-muted"> ({formatCount(top.listens)}×)</span>}
+                  </p>
+                )}
+                {others.length > 0 && (
                   <p className="truncate text-xs text-muted">
-                    Most played: {top.name} by {top.artist}
-                    {top.listens > 1 ? ` (${top.listens}×)` : ''}
+                    Also{' '}
+                    {others.map((a, i) => (
+                      <span key={a.name}>
+                        {i > 0 && ', '}
+                        <DayArtist artist={a} />
+                      </span>
+                    ))}
                   </p>
                 )}
               </div>
