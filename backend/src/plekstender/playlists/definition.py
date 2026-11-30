@@ -98,14 +98,13 @@ class Definition(BaseModel):
         "and a size; the rules still apply).",
     )
     dials: Dials = Field(
-        default_factory=Dials,
-        description="How a shuffled (or A-Z) pick leans (not most popular or as listed).",
+        default_factory=Dials, description="How a shuffled pick leans (not the other orders)."
     )
     rules: Rules = Field(default_factory=Rules)
     limit: int | None = Field(default=500, ge=1, le=5000)
-    # random | most popular first | A-Z (a shuffled pick, then by artist and title) | as
-    # listed in `tracks` (gig playlists: setlist order).
-    order: Literal["random", "popular", "az", "listed"] = "random"
+    # random | most popular first | as listed in `tracks` (gig playlists: setlist order; the
+    # builder calls it "Default").
+    order: Literal["random", "popular", "listed"] = "random"
 
     @model_validator(mode="after")
     def _something(self) -> Definition:

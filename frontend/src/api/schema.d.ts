@@ -7362,7 +7362,7 @@ export interface components {
              * @default false
              */
             whole_library: boolean;
-            /** @description How a shuffled (or A-Z) pick leans (not most popular or as listed). */
+            /** @description How a shuffled pick leans (not the other orders). */
             dials?: components["schemas"]["Dials"];
             rules?: components["schemas"]["Rules"];
             /**
@@ -7375,7 +7375,7 @@ export interface components {
              * @default random
              * @enum {string}
              */
-            order: "random" | "popular" | "az" | "listed";
+            order: "random" | "popular" | "listed";
         };
         /** DeletedOut */
         DeletedOut: {

@@ -64,23 +64,3 @@ def test_a_dialled_pick_leans_but_still_mixes() -> None:
     # Most popular first ignores the dials.
     first = pick(loud + calm, d.model_copy(update={"order": "popular"}), rng)
     assert [s.rating_key for s in first] == list(range(20))
-
-
-def test_a_to_z_picks_like_a_shuffle_then_sorts() -> None:
-    songs = [
-        Song(rating_key=k, title=t, artist_key=1, artist=a, album=None, thumb=None,
-             duration_ms=None, popularity=100 - k, rating=None)
-        for k, (a, t) in enumerate([("radiohead", "Lucky"), ("Portishead", "Roads"),
-                                    ("Radiohead", "Airbag"), ("Air", "La femme d'argent")])
-    ]  # fmt: skip
-    d = Definition(whole_library=True, order="az", limit=None)
-    assert [(s.artist, s.title) for s in pick(songs, d, random.Random(1))] == [  # noqa: S311
-        ("Air", "La femme d'argent"),
-        ("Portishead", "Roads"),
-        ("Radiohead", "Airbag"),
-        ("radiohead", "Lucky"),
-    ]
-    # With a size: a random few (not the first letters only), still A-Z.
-    few = pick(songs * 1, d.model_copy(update={"limit": 2}), random.Random(3))  # noqa: S311
-    assert len(few) == 2
-    assert few == sorted(few, key=lambda s: ((s.artist or "").casefold(), s.title.casefold()))

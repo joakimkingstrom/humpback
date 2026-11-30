@@ -293,11 +293,8 @@ describe('Playlists', () => {
     const sort = screen.getByRole('group', { name: 'Sort' })
     fireEvent.click(within(sort).getByRole('button', { name: 'Popularity' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeDisabled()
-    // A–Z picks like a shuffle, so the dials still lean it.
-    fireEvent.click(within(sort).getByRole('button', { name: 'A–Z' }))
-    expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeEnabled()
-    // No songs chosen: nothing to keep "as listed".
-    expect(within(sort).queryByRole('button', { name: 'As listed' })).toBeNull()
+    // Default (as the songs were added) first.
+    expect(within(sort).getAllByRole('button').map((b) => b.textContent)).toEqual(['Default', 'Shuffle', 'Popularity'])
     fireEvent.click(within(sort).getByRole('button', { name: 'Shuffle' }))
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')

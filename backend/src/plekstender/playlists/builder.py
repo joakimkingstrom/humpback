@@ -254,7 +254,7 @@ async def matching_songs(
         for r in rows.all()
         if _passes(r, d)
     ]
-    if d.dials.energy and d.order in ("random", "az"):
+    if d.dials.energy and d.order == "random":
         await _add_energy(db, server_id, songs)
         if abs(d.dials.energy) == 2:  # the far ends: not songs clearly the other way
             way = 1 if d.dials.energy > 0 else -1
@@ -314,7 +314,7 @@ def weights(songs: list[Song], dials: Dials) -> list[float]:
 
 def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
     """Apply the order and the limit: the first N (most popular, or as listed), or a random N
-    (leaning the way the dials say) shuffled, or A-Z by artist and then title."""
+    in random order (leaning the way the dials say)."""
     if d.order in ("popular", "listed"):
         return songs[: d.limit] if d.limit else songs
     if d.limit and d.dials.any() and len(songs) > d.limit:
@@ -325,10 +325,7 @@ def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
         chosen = [songs[i] for _, i in keyed[: d.limit]]
     else:
         chosen = rng.sample(songs, min(len(songs), d.limit)) if d.limit else list(songs)
-    if d.order == "az":
-        chosen.sort(key=lambda s: ((s.artist or "").casefold(), s.title.casefold(), s.rating_key))
-    else:
-        rng.shuffle(chosen)
+    rng.shuffle(chosen)
     return chosen
 
 

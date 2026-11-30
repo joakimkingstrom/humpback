@@ -1235,14 +1235,6 @@ function RuleRow({ label, children }: { label: string; children: ReactNode }) {
 
 function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Draft>) => void; serverId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
-  // "As listed" (the chosen songs in the order they were added: gig playlists' setlist
-  // order) only means something with songs chosen.
-  const sorts: [Order, string][] = [
-    ['random', 'Shuffle'],
-    ['popular', 'Popularity'],
-    ['az', 'A–Z'],
-    ...(draft.tracks.length > 0 || draft.order === 'listed' ? [['listed', 'As listed'] as [Order, string]] : []),
-  ]
   return (
     <div className="space-y-4 text-sm">
       <TagRule serverId={serverId} tags={draft.tags} onChange={(tags) => set({ tags })} />
@@ -1304,17 +1296,27 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         />
       </RuleRow>
       <RuleRow label="Sort">
-        <Segmented label="Sort" value={draft.order} onChange={(order) => set({ order })} options={sorts} />
+        {/* Default: the chosen songs in the order they were added (gig playlists: setlist
+            order), then the rest, most popular first. */}
+        <Segmented
+          label="Sort"
+          value={draft.order}
+          onChange={(order) => set({ order })}
+          options={[
+            ['listed', 'Default'],
+            ['random', 'Shuffle'],
+            ['popular', 'Popularity'],
+          ]}
+        />
       </RuleRow>
       <DjDials
         value={draft.dials}
         onChange={(dials) => set({ dials })}
-        shuffled={draft.order === 'random' || draft.order === 'az'}
+        shuffled={draft.order === 'random'}
         limited={draft.limit > 0}
       />
       <p className="text-xs text-muted">
-        Songs released more than once (remasters, compilations) count once. Chosen songs are always kept. A–Z: by artist,
-        then song.
+        Songs released more than once (remasters, compilations) count once. Chosen songs are always kept.
       </p>
     </div>
   )
