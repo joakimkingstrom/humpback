@@ -10,8 +10,9 @@ import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
@@ -25,6 +26,7 @@ import {
   useArtist,
   useArtistAppearsOn,
   useArtistNeighbours,
+  useAlbumWindow,
   useArtists,
   useLibraryAlbums,
   useTags,
@@ -243,6 +245,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
           remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
           serverId={serverId}
           albums={albums}
+          filters={{ q, sort, tag, type }}
           mode={view}
           wide={wide}
           onWide={setWide}
@@ -255,6 +258,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
 function AlbumFlowView({
   serverId,
   albums,
+  filters,
   mode,
   wide,
   onWide,
@@ -262,30 +266,30 @@ function AlbumFlowView({
 }: {
   serverId: number
   albums: ReturnType<typeof useLibraryAlbums>
+  /** What the list is filtered and sorted by. */
+  filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
   mode: FlowMode
   wide: boolean
   onWide: (wide: boolean) => void
   /** The list's name, to come back to the album it was on. */
   remember: string
 }) {
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
-  const loadMore = useCallback(() => {
-    if (!isFetchingNextPage) void fetchNextPage()
-  }, [isFetchingNextPage, fetchNextPage])
-  const items = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  if (albums.isPending) return <Spinner />
+  const first = albums.isPlaceholderData ? undefined : albums.data?.pages[0]
+  // The albums by position: the page it was left on is fetched along with the first.
+  const saved = useMemo(() => savedIndex(remember), [remember])
+  const window = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
+  if (albums.isPending || albums.isPlaceholderData) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   return (
     <AlbumFlow
       serverId={serverId}
-      albums={items}
-      total={albums.data.pages[0]?.total ?? 0}
+      albums={window.albums}
+      total={first?.total ?? 0}
+      want={window.want}
       mode={mode}
       wide={wide}
       onWide={onWide}
       remember={remember}
-      hasMore={Boolean(hasNextPage)}
-      loadMore={loadMore}
     />
   )
 }

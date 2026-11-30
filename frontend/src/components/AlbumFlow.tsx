@@ -14,6 +14,7 @@ import { imageUrl, useTracklists } from '../api/library'
 import { mainColour, NO_COLOUR, rgb, seeded, sleeveBack, wearLevel, wearOverlay, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
+import { savedSpot, saveSpot } from '../flowSpots'
 import type { AlbumView, FlowMode } from '../albumViews'
 import { RateStars } from './RateStars'
 import { Tooltip } from './Tooltip'
@@ -31,6 +32,9 @@ export type FlowAlbum = {
   artist_title?: string | null
 }
 
+/** What an album is until its page arrives: a blank sleeve. */
+const placeholder = (index: number): FlowAlbum => ({ rating_key: -1 - index, title: '' })
+
 /** The look, as chosen in docs/mockups/album-browser.html ("Tune the look"; sizes are in
  * covers, angles in degrees, times in milliseconds). */
 const LOOK = {
@@ -46,35 +50,11 @@ const AROUND: Record<FlowMode, [number, number]> = { stage: [8, 8], crate: [7, L
  * stage on the widest monitors). */
 const WIDE_MAX = 2000
 const WIDE_MARGIN = 16
-/** Load the next page when this close to the end of what's loaded. */
-const NEAR_END = 20
 /** Albums asked for at once for the backs' track lists. */
 const BATCH = 30
 
 /** Backs drawn so far, by server and album (kept for the session). */
 const backCache = new Map<string, string>()
-
-/** Where each Stage or crate was (its album), by list, for coming back to it from an album:
- * kept for this browser tab. */
-type Spot = { key: number; index: number }
-const spots = new Map<string, Spot>()
-function savedSpot(list: string): Spot | null {
-  if (spots.has(list)) return spots.get(list)!
-  try {
-    const found = JSON.parse(sessionStorage.getItem(`album-flow:${list}`) ?? 'null') as Spot | null
-    return found && typeof found.key === 'number' && typeof found.index === 'number' ? found : null
-  } catch {
-    return null
-  }
-}
-function saveSpot(list: string, spot: Spot) {
-  spots.set(list, spot)
-  try {
-    sessionStorage.setItem(`album-flow:${list}`, JSON.stringify(spot))
-  } catch {
-    // private browsing: just for now
-  }
-}
 
 const raf = (cb: FrameRequestCallback) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : window.setTimeout(() => cb(performance.now()), 16)
@@ -99,19 +79,20 @@ export function AlbumFlow({
   albums,
   total,
   mode,
-  hasMore = false,
-  loadMore,
+  want,
   showArtist = true,
   remember,
   wide = false,
   onWide,
 }: {
   serverId: number
-  albums: FlowAlbum[]
+  /** Every album of the list, in order; one not fetched yet is `null` (a blank sleeve until
+   * it arrives). */
+  albums: (FlowAlbum | null)[]
   total: number
   mode: FlowMode
-  hasMore?: boolean
-  loadMore?: () => void
+  /** Told which positions are in view, to fetch the albums there. */
+  want?: (from: number, to: number) => void
   /** Off on an artist's own page. */
   showArtist?: boolean
   /** A name for this list (its page and filters): the album it was on is remembered under
@@ -133,27 +114,28 @@ export function AlbumFlow({
 
   // Where it is: a fractional index easing towards the goal. State only for what's shown
   // under it, and which albums are drawn.
-  // Back where it was, if it was here before (its album, wherever that is in the list now).
+  // Back where it was, if it was here before: its position, unless the list has changed (its
+  // album then is wherever it is now, or about where it was).
   const [start] = useState(() => {
     const spot = remember ? savedSpot(remember) : null
-    if (!spot) return { at: 0, pending: null as Spot | null }
-    const found = albums.findIndex((a) => a.rating_key === spot.key)
-    return found >= 0 ? { at: found, pending: null } : { at: 0, pending: spot }
+    if (!spot) return 0
+    if (albums[spot.index]?.rating_key === spot.key) return spot.index
+    const found = albums.findIndex((a) => a?.rating_key === spot.key)
+    return found >= 0 ? found : Math.min(spot.index, Math.max(0, albums.length - 1))
   })
-  const [target, setTarget] = useState(start.at)
-  const pos = useRef(start.at)
-  const goal = useRef(start.at)
-  const pending = useRef(start.pending)
+  const [target, setTarget] = useState(start)
+  const pos = useRef(start)
+  const goal = useRef(start)
   const dragging = useRef(false)
   const frame = useRef(0)
   const lastTime = useRef(0)
   const size = useRef({ side: 260, height: 420, shading: 1 })
   const [range, setRange] = useState<[number, number]>(() => [
-    Math.max(0, start.at - AROUND[mode][0]),
-    Math.max(0, Math.min(last, start.at + AROUND[mode][1])),
+    Math.max(0, start - AROUND[mode][0]),
+    Math.max(0, Math.min(last, start + AROUND[mode][1])),
   ])
   const current = Math.min(target, Math.max(0, last))
-  const album = albums[current]
+  const loaded = albums[current] ?? null
 
   // Main colours, from each cover as it loads.
   const [colours, setColours] = useState<ReadonlyMap<number, Rgb>>(() => new Map())
@@ -374,38 +356,23 @@ export function AlbumFlow({
 
   // Remembered: the album it's on, for coming back.
   useEffect(() => {
-    if (remember && album && !pending.current) saveSpot(remember, { key: album.rating_key, index: current })
-  }, [remember, album, current])
+    // (An album not fetched yet has no key: it's found again by its position.)
+    if (remember) saveSpot(remember, { key: loaded?.rating_key ?? -1, index: current })
+  }, [remember, loaded, current])
 
-  // Coming back to an album further on than what's loaded: more of the list until it's
-  // there (or the list ends), then straight to it.
+  // The albums in view, fetched (their pages, once they've stayed in view a moment).
   useEffect(() => {
-    const spot = pending.current
-    if (!spot) return
-    const found = albums.findIndex((a) => a.rating_key === spot.key)
-    if (found >= 0) {
-      pending.current = null
-      pos.current = found
-      goal.current = found
-      setTarget(found)
-      place()
-      const [lo, hi] = rangeFor(found)
-      setRange([lo, hi])
-    } else if (hasMore && loadMore) loadMore()
-    else pending.current = null
-  }, [albums, hasMore, loadMore, place, rangeFor])
-
-  // More of the library, before the end of what's loaded comes into view.
-  useEffect(() => {
-    if (hasMore && loadMore && current >= albums.length - NEAR_END) loadMore()
-  }, [current, albums.length, hasMore, loadMore])
+    want?.(range[0], range[1])
+  }, [range, want])
 
   // The backs' track lists: the drawn albums, in batches (the crate only).
   const batches = useMemo(() => {
     if (mode !== 'crate' || albums.length === 0) return []
     const out: number[][] = []
-    for (let b = Math.floor(range[0] / BATCH); b <= Math.floor(range[1] / BATCH); b++)
-      out.push(albums.slice(b * BATCH, b * BATCH + BATCH).map((a) => a.rating_key))
+    for (let b = Math.floor(range[0] / BATCH); b <= Math.floor(range[1] / BATCH); b++) {
+      const keys = albums.slice(b * BATCH, b * BATCH + BATCH).flatMap((a) => (a ? [a.rating_key] : []))
+      if (keys.length > 0) out.push(keys)
+    }
     return out
   }, [mode, albums, range])
   const lists = useTracklists(serverId, batches)
@@ -467,7 +434,7 @@ export function AlbumFlow({
   }, [])
   const openRef = useRef<number | null>(null)
   useEffect(() => {
-    openRef.current = album?.rating_key ?? null
+    openRef.current = loaded?.rating_key ?? null
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -526,8 +493,9 @@ export function AlbumFlow({
       dragging.current = false
       go(pos.current + s.v * 140)
     } else if (s.on !== null) {
-      if (s.on === goal.current) navigate(`/library/albums/${albums[s.on].rating_key}`)
-      else go(s.on)
+      if (s.on === goal.current) {
+        if (albums[s.on]) navigate(`/library/albums/${albums[s.on]!.rating_key}`)
+      } else go(s.on)
     }
   }
   const onPointerCancel = () => {
@@ -551,7 +519,8 @@ export function AlbumFlow({
     setColours((found) => (found.has(key) ? found : new Map(found).set(key, colour)))
   }, [])
 
-  if (!album) return <p className="text-sm text-muted">No albums match.</p>
+  if (albums.length === 0) return <p className="text-sm text-muted">No albums match.</p>
+  const album = loaded ?? placeholder(current)
 
   const shown: number[] = []
   for (let i = range[0]; i <= Math.min(range[1], last); i++) shown.push(i)
@@ -572,20 +541,23 @@ export function AlbumFlow({
         className="flow-stage"
       >
         <div ref={sceneRef} className="flow-scene">
-          {shown.map((i) => (
-            <Sleeve
-              key={albums[i].rating_key}
-              index={i}
-              serverId={serverId}
-              album={albums[i]}
-              mode={mode}
-              wear={mode === 'crate' ? wearLevel(albums[i].plays) : 0}
-              colour={colours.get(albums[i].rating_key) ?? null}
-              back={mode === 'crate' ? backOf(albums[i]) : null}
-              register={register}
-              onColour={onColour}
-            />
-          ))}
+          {shown.map((i) => {
+            const a = albums[i] ?? placeholder(i)
+            return (
+              <Sleeve
+                key={a.rating_key}
+                index={i}
+                serverId={serverId}
+                album={a}
+                mode={mode}
+                wear={mode === 'crate' ? wearLevel(a.plays) : 0}
+                colour={colours.get(a.rating_key) ?? null}
+                back={mode === 'crate' && albums[i] ? backOf(a) : null}
+                register={register}
+                onColour={onColour}
+              />
+            )
+          })}
         </div>
         {mode === 'stage' && onWide && (
           <Tooltip content={wide ? 'Back to the page’s width' : 'Wider: the window’s width'} className="absolute bottom-3 right-3 z-[5000]">
@@ -609,9 +581,13 @@ export function AlbumFlow({
       </div>
 
       <div className="grid justify-items-center gap-1.5 text-center">
-        <Link to={`/library/albums/${album.rating_key}`} className="max-w-full truncate font-display text-lg font-semibold hover:underline">
-          {album.title}
-        </Link>
+        {loaded ? (
+          <Link to={`/library/albums/${album.rating_key}`} className="max-w-full truncate font-display text-lg font-semibold hover:underline">
+            {album.title}
+          </Link>
+        ) : (
+          <span className="font-display text-lg font-semibold text-muted">…</span>
+        )}
         <p className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted">
           {showArtist && album.artist_title && (
             <>
@@ -625,12 +601,14 @@ export function AlbumFlow({
               <span aria-hidden>·</span>
             </>
           )}
-          <span>
-            {[album.year, album.release_type && album.release_type !== 'Album' ? album.release_type : null, `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-          {mode === 'crate' && (
+          {loaded && (
+            <span>
+              {[album.year, album.release_type && album.release_type !== 'Album' ? album.release_type : null, `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
+          {mode === 'crate' && loaded && (
             <Tooltip content={`Wear: ${Math.round(level * 100)} %`}>
               <span className="ml-1 inline-block h-1 w-12 overflow-hidden rounded-full bg-border align-middle">
                 <span className="block h-full bg-accent" style={{ width: `${Math.round(level * 100)}%` }} />
@@ -638,7 +616,7 @@ export function AlbumFlow({
             </Tooltip>
           )}
         </p>
-        <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />
+        {loaded && <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />}
         <div className="mt-1 flex w-full max-w-xl items-center gap-3">
           <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
           <input
