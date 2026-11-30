@@ -97,7 +97,7 @@ export function DjDials({
       </div>
       <p className="text-xs text-muted">
         {!shuffled
-          ? 'The dials lean a shuffled pick: choose Shuffled to use them.'
+          ? 'The dials lean a shuffled pick: choose Shuffle to use them.'
           : !limited && any
             ? 'With every matching song in, only the far ends of Energy change anything: choose a size to let the dials pick.'
             : 'They lean the pick rather than filter it, so a few others still mix in. Energy comes from the moods, styles and genres Plex has for each song, its album and its artist; at its far ends, songs clearly the other way are left out.'}

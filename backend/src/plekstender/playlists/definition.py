@@ -102,7 +102,8 @@ class Definition(BaseModel):
     )
     rules: Rules = Field(default_factory=Rules)
     limit: int | None = Field(default=500, ge=1, le=5000)
-    # random | most popular first | as listed in `tracks` (gig playlists: setlist order).
+    # random | most popular first | as listed in `tracks` (gig playlists: setlist order; the
+    # builder calls it "Default").
     order: Literal["random", "popular", "listed"] = "random"
 
     @model_validator(mode="after")
