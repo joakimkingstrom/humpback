@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { imageUrl, useLibraryAlbums, type AlbumSort } from '../api/library'
+import { imageUrl } from '../api/library'
 import { fetchStations, type Station } from '../api/player'
 import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -9,27 +9,6 @@ import { Tooltip } from '../components/Tooltip'
 import { start, usePlayer } from '../player/engine'
 import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
-
-/** Play mode's home: the library's radios, and albums to play (recently added, most played).
- * (The home of widgets, edited on the page, comes in phase 2.) */
-export function PlayHomePage() {
-  const { active, blocker } = useLibraryServer()
-  if (blocker) return blocker
-  const serverId = active!.id
-  return (
-    <div className="space-y-10">
-      <Shelf title="Radios" more={{ to: '/play/radios', label: 'All radios' }}>
-        <Stations serverId={serverId} />
-      </Shelf>
-      <Shelf title="Recently added" more={{ to: '/library/albums?sort=added', label: 'All albums' }}>
-        <AlbumRow serverId={serverId} sort="added" />
-      </Shelf>
-      <Shelf title="Played most">
-        <AlbumRow serverId={serverId} sort="plays" />
-      </Shelf>
-    </div>
-  )
-}
 
 /** Play mode's radios: the stations Plex offers for the library. */
 export function PlayRadiosPage() {
@@ -47,25 +26,9 @@ export function PlayRadiosPage() {
   )
 }
 
-function Shelf({ title, more, children }: { title: string; more?: { to: string; label: string }; children: React.ReactNode }) {
-  return (
-    <section>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 className="font-display text-xl font-bold tracking-tight">{title}</h2>
-        {more && (
-          <Link to={more.to} className="text-sm text-muted hover:text-text">
-            {more.label}
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
-  )
-}
-
 const RADIO_COLOURS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#8b5cf6', '#e24a8d']
 
-function Stations({ serverId, large = false }: { serverId: number; large?: boolean }) {
+export function Stations({ serverId, large = false }: { serverId: number; large?: boolean }) {
   const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
   const player = usePlayer()
   if (stations.isPending) return <Spinner />
@@ -110,21 +73,7 @@ function RadioTile({ serverId, station, colour, playing }: { serverId: number; s
   )
 }
 
-function AlbumRow({ serverId, sort }: { serverId: number; sort: AlbumSort }) {
-  const albums = useLibraryAlbums(serverId, '', sort, null, null)
-  if (albums.isPending) return <Spinner />
-  if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
-  const items = albums.data.pages[0]?.items.slice(0, 6) ?? []
-  return (
-    <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">
-      {items.map((a) => (
-        <AlbumTile key={a.rating_key} serverId={serverId} album={a} />
-      ))}
-    </ul>
-  )
-}
-
-function AlbumTile({ serverId, album: a }: { serverId: number; album: { rating_key: number; title: string; thumb: string | null; artist_title: string | null; artist_rating_key: number | null } }) {
+export function AlbumTile({ serverId, album: a }: { serverId: number; album: { rating_key: number; title: string; thumb: string | null; artist_title: string | null; artist_rating_key: number | null } }) {
   const target = { kind: 'album' as const, serverId, key: a.rating_key, title: a.title, artist: a.artist_title, artistKey: a.artist_rating_key, thumb: a.thumb }
   const menu = useMenuOpeners(target)
   return (
