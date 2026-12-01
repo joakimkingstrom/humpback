@@ -10642,6 +10642,26 @@ export interface components {
             attribution: string;
         };
         /**
+         * PlayerSettings
+         * @description The player's settings (Settings → Player), per account.
+         */
+        PlayerSettings: {
+            /**
+             * Tap
+             * @description 1-tap: a cover's play button plays it and its … opens the quick menu. 2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.
+             * @default one
+             * @enum {string}
+             */
+            tap: "one" | "two";
+            /**
+             * Mini Size
+             * @description The mini player's size.
+             * @default m
+             * @enum {string}
+             */
+            mini_size: "s" | "m" | "l";
+        };
+        /**
          * PlaylistArt
          * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
          *     chosen), an uploaded image, a photo from Unsplash (always with the name on it, so it's a
@@ -11118,6 +11138,7 @@ export interface components {
              * @default true
              */
             achievements: boolean;
+            player?: components["schemas"]["PlayerSettings"];
             background?: components["schemas"]["BackgroundSettings"];
             /**
              * Lyrics Icons
