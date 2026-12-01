@@ -475,6 +475,11 @@ export function stop() {
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }
 
+/** Say something went wrong (in the bar, or on its own when nothing's playing). */
+export function showError(message: string) {
+  set({ error: message })
+}
+
 export function dismissError() {
   set({ error: null })
 }

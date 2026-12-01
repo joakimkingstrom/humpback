@@ -4,15 +4,16 @@ import { useLocation } from 'react-router'
 /**
  * Play mode and Explore (the app as it was): one app, one engine, one now-playing bar.
  *
- * Play's own pages are under /play. Album and artist pages (and their lists) are shown in
- * whichever mode you're in, so a click in Play stays in Play; every other page is Explore's.
+ * Play's own pages are under /play. Album and artist pages (and their lists), Settings and the
+ * profile are shown in whichever mode you're in, so a click in Play stays in Play; every other
+ * page is Explore's.
  * Play mode is remembered while you're on those shared pages, and Explore's last page is
  * remembered for the way back.
  */
 
 const MODE_KEY = 'plekstender-play-mode'
 const BACK_KEY = 'plekstender-explore-path'
-const SHARED = [/^\/library\/albums(\/\d+)?$/, /^\/library\/artists(\/\d+)?$/]
+const SHARED = [/^\/library\/albums(\/\d+)?$/, /^\/library\/artists(\/\d+)?$/, /^\/settings(\/.*)?$/, /^\/profile$/]
 
 export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/')
 export const isShared = (path: string) => SHARED.some((r) => r.test(path))

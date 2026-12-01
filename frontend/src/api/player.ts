@@ -78,3 +78,10 @@ export type Station = Schemas['StationOut']
 export function fetchStations(serverId: number): Promise<Station[]> {
   return unwrap(api.GET('/api/servers/{server_id}/player/stations', { params: { path: { server_id: serverId } } }))
 }
+
+/** An artist's, an album's or a song's radio: the station Plex keeps for it. */
+export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Station> {
+  return unwrap(
+    api.GET('/api/servers/{server_id}/player/radio/{rating_key}', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+  )
+}

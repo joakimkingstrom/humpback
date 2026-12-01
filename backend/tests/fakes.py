@@ -303,6 +303,23 @@ class FakeLibrary:
         found = [visible[k] | self.details.get(k, {}) for k in keys if k in visible]
         if not found:
             return httpx.Response(404)
+        if request.url.params.get("includeStations") == "1":
+            # Its radio, as Plex keeps it for an artist, album or song (track 305 has none).
+            found = [
+                {
+                    **i,
+                    "Station": [
+                        {
+                            "key": f"/library/metadata/{i['ratingKey']}/station/"
+                            f"9f1c2d3e-0000-4a5b-8c7d-{int(i['ratingKey']):012d}?type=10",
+                            "title": "Radio",
+                        }
+                    ],
+                }
+                if int(i["ratingKey"]) != 305
+                else i
+                for i in found
+            ]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
     def rate_request(self, request: httpx.Request) -> httpx.Response:
@@ -684,7 +701,7 @@ class FakePlayQueues:
                     field = "parentRatingKey" if item["type"] == "album" else "grandparentRatingKey"
                     out += [int(t["ratingKey"]) for t in tracks if int(t[field]) == k]
             return out
-        if "/stations/" in path:
+        if "/stations/" in path or "/station/" in path:
             return [int(t["ratingKey"]) for t in tracks]
         return []
 

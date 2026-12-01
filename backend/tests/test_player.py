@@ -292,3 +292,23 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
         f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
     )
     assert again.status_code == 502
+
+
+async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
+    """An album's (or artist's, or song's) radio is the station Plex keeps for it."""
+    owner, sid = await owner_with_library(app, plex)
+    resp = await owner.get(f"/api/servers/{sid}/player/radio/200")
+    assert resp.status_code == 200, resp.text
+    station = resp.json()["station"]
+    assert station == "/library/metadata/200/station/9f1c2d3e-0000-4a5b-8c7d-000000000200"
+    # It starts like any station (with its type, and how far it may wander).
+    q = await owner.post(
+        f"/api/servers/{sid}/player/queues",
+        json={"kind": "station", "station": station, "max_degrees": 2},
+        headers=HEAD,
+    )
+    assert q.status_code == 200, q.text
+    assert plex.queues.queues[q.json()["queue_id"]]["uri"].endswith(
+        "?type=10&maxDegreesOfSeparation=2"
+    )
+    assert (await owner.get(f"/api/servers/{sid}/player/radio/305")).status_code == 404

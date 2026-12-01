@@ -68,9 +68,25 @@ export function PageLoader() {
 /** The way into Play mode (desktop only, as it is), and in it the way back to Explore. */
 function ModeSwitch({ play }: { play: boolean }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   if (play) {
     return (
-      <Tooltip content="Back to Explore: the rest of the app">
+      <>
+        <Tooltip content="Settings">
+          <NavLink
+            to="/settings/player"
+            aria-label="Settings"
+            className={() =>
+              `hidden rounded-lg p-1.5 md:inline-flex ${pathname.startsWith('/settings') ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
+            }
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+            </svg>
+          </NavLink>
+        </Tooltip>
+        <Tooltip content="Back to Explore: the rest of the app">
         <button
           type="button"
           onClick={() => {
@@ -81,7 +97,8 @@ function ModeSwitch({ play }: { play: boolean }) {
         >
           <span aria-hidden>←</span> Explore
         </button>
-      </Tooltip>
+        </Tooltip>
+      </>
     )
   }
   return (
