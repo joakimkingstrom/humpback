@@ -18,6 +18,7 @@ from plekstender.api.routes import (
     achievements,
     admin,
     album_covers,
+    artist_art,
     artwork,
     auth,
     discover,
@@ -150,6 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         duplicates,
         scrobblers,
         album_covers,  # before artwork: /artwork/albums isn't an artist
+        artist_art,
         artwork,
         export,
         live,

@@ -966,6 +966,54 @@ export function ArtistPage() {
   )
 }
 
+/** Play mode's artist header: the artist's fanart.tv background (else Plex's), the logo (else
+ * the name), and play and shuffle. Nothing to show: no header. */
+function ArtistHero({ serverId, artist: a }: { serverId: number; artist: { rating_key: number; title: string; art: string | null } }) {
+  const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
+  const [background, setBackground] = useState<'fanart' | 'plex' | null>('fanart')
+  const [logo, setLogo] = useState(true)
+  const [shown, setShown] = useState(false)
+  const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
+  if (!src) return null
+  const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
+  return (
+    <div className="relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl">
+      <img
+        key={src}
+        src={src}
+        alt=""
+        onLoad={() => setShown(true)}
+        onError={() => setBackground(background === 'fanart' && a.art ? 'plex' : null)}
+        className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
+      />
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
+        {logo ? (
+          <img src={`${fanart}/logo`} alt={a.title} onError={() => setLogo(false)} className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]" />
+        ) : (
+          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">{a.title}</span>
+        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <Tooltip content="Shuffle">
+            <button type="button" aria-label={`Shuffle ${a.title}`} onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)} className={`${round} size-11 bg-white/20 text-white backdrop-blur`}>
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              </svg>
+            </button>
+          </Tooltip>
+          <Tooltip content="Play">
+            <button type="button" aria-label={`Play ${a.title}`} onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key }, a.title)} className={`${round} size-14 bg-accent text-on-accent`}>
+              <svg viewBox="0 0 12 12" className="ml-0.5 size-5" aria-hidden>
+                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 type Step = { rating_key: number; title: string }
 
 /** Previous and next, as subtle arrows in the margins either side of the page, halfway down
@@ -1062,6 +1110,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   // How the releases are shown: a grid or a crate (no Stage here).
   const [view, setView] = useStoredChoice<AlbumsShownAs>('artist-albums-view', ARTIST_VIEWS, 'grid')
   const gigs = useArtistGigs(serverId, artistKey)
+  const play = usePlayMode()
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
@@ -1082,6 +1131,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
     <>
       <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
+      {play && <ArtistHero key={a.rating_key} serverId={serverId} artist={a} />}
       <div className="mb-8 flex flex-col gap-6 sm:flex-row">
         <div className="relative w-40 shrink-0 self-center sm:self-start">
           <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
