@@ -140,6 +140,14 @@ class PlayerSettings(BaseModel):
         "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
     )
     mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
+    cover_side: Literal["left", "right"] = Field(
+        default="left", description="Now playing: the cover on the left or the right."
+    )
+    track_list: Literal["flip", "fade"] = Field(
+        default="flip",
+        description="Now playing: a click on the cover turns it over to the track list, or "
+        "fades it in.",
+    )
 
 
 class Preferences(BaseModel):
@@ -1682,6 +1690,24 @@ class StationOut(BaseModel):
     title: str
     station: str = Field(description="Its key, for starting it.")
     thumb: str | None
+
+
+class LyricWordOut(BaseModel):
+    time_ms: int
+    text: str
+
+
+class LyricLineOut(BaseModel):
+    time_ms: int | None = Field(description="When it's sung (None: untimed lyrics).")
+    text: str
+    words: list[LyricWordOut] = Field(description="Each word's time, when the file has them.")
+
+
+class LyricsOut(BaseModel):
+    """A song's lyrics: timed by the word, by the line, plain, or none."""
+
+    kind: Literal["word", "synced", "plain", "none"]
+    lines: list[LyricLineOut]
 
 
 class QueueCreate(BaseModel):

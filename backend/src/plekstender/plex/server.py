@@ -493,6 +493,32 @@ class PlexServerClient:
 
         return find(data.get("MediaContainer", {}))
 
+    async def lyrics(self, rating_key: int) -> str | None:
+        """A song's lyrics file (LRC or text), from its lyrics stream, or None."""
+        data = await self._get(f"/library/metadata/{rating_key}")
+        streams = [
+            st
+            for m in (data.get("MediaContainer", {}).get("Metadata") or [{}])[0].get("Media", [])
+            for p in m.get("Part", [])
+            for st in p.get("Stream", [])
+            if st.get("streamType") == 4 and str(st.get("key", "")).startswith("/library/streams/")
+        ]
+        if not streams:
+            return None
+        # A timed file (LRC) before plain text.
+        streams.sort(key=lambda st: 0 if str(st.get("codec", "")).lower() == "lrc" else 1)
+        headers = self._headers()
+        headers["Accept"] = "*/*"
+        resp = await self._http.get(
+            f"{self._base}{streams[0]['key']}",
+            headers=headers,
+            timeout=API_TIMEOUT,
+            follow_redirects=False,
+        )
+        if resp.is_error:
+            raise PlexError(f"server returned HTTP {resp.status_code}", resp.status_code)
+        return resp.content.decode("utf-8", errors="replace")
+
     async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
         """Shuffle what's after the playing song (or put the queue back in its order)."""
         resp = await self._request(

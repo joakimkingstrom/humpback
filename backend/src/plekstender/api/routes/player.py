@@ -24,6 +24,9 @@ from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     PLAYER_ID,
     STATION_PATH,
+    LyricLineOut,
+    LyricsOut,
+    LyricWordOut,
     QueueAdd,
     QueueCreate,
     QueueItemOut,
@@ -34,6 +37,7 @@ from plekstender.api.schemas import (
     TimelineIn,
 )
 from plekstender.db.models import UserServer
+from plekstender.player.lyrics import parse as parse_lyrics
 from plekstender.player.queues import (
     Queue,
     QueueOrderError,
@@ -236,6 +240,39 @@ async def item_radio(
     if station is None or not re.match(STATION_PATH, station):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plex has no radio for this one")
     return StationOut(title="Radio", station=station, thumb=None)
+
+
+@router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
+async def lyrics(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> LyricsOut:
+    """A song's lyrics, from Plex: timed by the word or the line (LRC), or plain."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    await visible_track(db, user, us, rating_key)
+    try:
+        text = await client.lyrics(rating_key)
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+    if text is None:
+        return LyricsOut(kind="none", lines=[])
+    kind, lines = parse_lyrics(text)
+    return LyricsOut(
+        kind=kind,
+        lines=[
+            LyricLineOut(
+                time_ms=line.time_ms,
+                text=line.text,
+                words=[LyricWordOut(time_ms=w.time_ms, text=w.text) for w in line.words],
+            )
+            for line in lines
+        ],
+    )
 
 
 # --- play queues ------------------------------------------------------------------------

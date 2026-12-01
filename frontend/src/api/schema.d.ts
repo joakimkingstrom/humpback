@@ -2057,6 +2057,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/tracks/{rating_key}/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lyrics
+         * @description A song's lyrics, from Plex: timed by the word or the line (LRC), or plain.
+         */
+        get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/queues": {
         parameters: {
             query?: never;
@@ -9884,6 +9904,28 @@ export interface components {
             /** Shows */
             shows: number;
         };
+        /** LyricLineOut */
+        LyricLineOut: {
+            /**
+             * Time Ms
+             * @description When it's sung (None: untimed lyrics).
+             */
+            time_ms: number | null;
+            /** Text */
+            text: string;
+            /**
+             * Words
+             * @description Each word's time, when the file has them.
+             */
+            words: components["schemas"]["LyricWordOut"][];
+        };
+        /** LyricWordOut */
+        LyricWordOut: {
+            /** Time Ms */
+            time_ms: number;
+            /** Text */
+            text: string;
+        };
         /** LyricsApplyIn */
         LyricsApplyIn: {
             /**
@@ -9969,6 +10011,19 @@ export interface components {
             again: boolean;
             /** @description Write lyrics as they're found (one edit), instead of after the lookup. */
             write?: components["schemas"]["LyricsApplyIn"] | null;
+        };
+        /**
+         * LyricsOut
+         * @description A song's lyrics: timed by the word, by the line, plain, or none.
+         */
+        LyricsOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "word" | "synced" | "plain" | "none";
+            /** Lines */
+            lines: components["schemas"]["LyricLineOut"][];
         };
         /** LyricsPlanOut */
         LyricsPlanOut: {
@@ -10681,6 +10736,20 @@ export interface components {
              * @enum {string}
              */
             mini_size: "s" | "m" | "l";
+            /**
+             * Cover Side
+             * @description Now playing: the cover on the left or the right.
+             * @default left
+             * @enum {string}
+             */
+            cover_side: "left" | "right";
+            /**
+             * Track List
+             * @description Now playing: a click on the cover turns it over to the track list, or fades it in.
+             * @default flip
+             * @enum {string}
+             */
+            track_list: "flip" | "fade";
         };
         /**
          * PlaylistArt
@@ -17377,6 +17446,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LyricsOut"];
                 };
             };
             /** @description Validation Error */
