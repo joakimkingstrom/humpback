@@ -7,6 +7,7 @@ so Plex shows it in Now Playing and counts its plays as it does Plexamp's.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import asdict
 from pathlib import PurePosixPath
@@ -47,6 +48,7 @@ from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
 
 router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
+log = logging.getLogger(__name__)
 
 RANGE = re.compile(r"^bytes=\d*-\d*$")
 AUDIO_TYPES = {
@@ -125,14 +127,22 @@ async def stream(
     byte_range = request.headers.get("range")
     if byte_range and not RANGE.match(byte_range):
         raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
-    try:
-        cm = client.stream_part(track.part_key, byte_range=byte_range, player=player)
-    except PlexError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file") from exc
-    try:
-        resp: httpx.Response = await cm.__aenter__()
-    except httpx.HTTPError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached") from exc
+    # Opened twice if need be: a connection Plex has closed while it was kept for reuse fails
+    # the first request on it at once (the songs skipped "at random"); a fresh one works.
+    for attempt in (1, 2):
+        try:
+            cm = client.stream_part(track.part_key, byte_range=byte_range, player=player)
+        except PlexError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file") from exc
+        try:
+            resp: httpx.Response = await cm.__aenter__()
+            break
+        except httpx.HTTPError as exc:
+            log.warning("Streaming song %s: %s (try %s)", rating_key, type(exc).__name__, attempt)
+            if attempt == 2:
+                raise HTTPException(
+                    status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached"
+                ) from exc
 
     closed = False
 
@@ -143,6 +153,7 @@ async def stream(
             await cm.__aexit__(None, None, None)
 
     if resp.status_code not in (200, 206):
+        log.warning("Streaming song %s: Plex answered %s", rating_key, resp.status_code)
         await close()
         if resp.status_code == 416:
             raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")

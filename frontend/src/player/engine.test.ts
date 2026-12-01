@@ -186,6 +186,21 @@ it('stops and closes, and comes back paused after a reload', async () => {
   expect(JSON.parse(localStorage.getItem('plekstender-player')!).queueId).toBeUndefined()
 })
 
+it('tries a song again once before skipping it', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('error')) // a moment's failure: the same song again
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  expect(e.getPlayerState().error).toBeNull()
+  el.dispatchEvent(new Event('error')) // and again: skipped
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  expect(e.getPlayerState().error).toContain("Song 300 couldn't be played")
+})
+
 it('stops after a few songs fail in a row, instead of racing through the queue', async () => {
   served = queue(songs([300, 301, 302, 303, 304, 305]))
   const e = await engine()

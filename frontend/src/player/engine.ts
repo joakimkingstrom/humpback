@@ -184,7 +184,9 @@ function wire(deck: Deck, n: number) {
     if (mine()) void songEnded()
   })
   el.addEventListener('error', () => {
-    if (mine() && deck.itemId !== null) void cantPlay()
+    if (deck.itemId === null) return
+    if (mine()) void cantPlay()
+    else deck.itemId = null // (the song loaded ahead failed: it's loaded again when it's its turn)
   })
 }
 
@@ -282,8 +284,21 @@ async function songEnded(): Promise<void> {
 let failures = 0
 const MAX_FAILURES = 3
 
+// Songs tried a second time already (once each: a failure can be a moment's).
+const retried = new Set<number>()
+
 async function cantPlay(): Promise<void> {
   const item = current()
+  const deck = playing()
+  if (item && state.serverId !== null && !retried.has(item.item_id)) {
+    retried.add(item.item_id)
+    const at = state.position
+    const wasPlaying = state.status === 'playing' || state.status === 'loading'
+    deck.el.src = streamUrl(state.serverId, item.rating_key)
+    if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+    if (wasPlaying) void deck.el.play().catch(() => undefined)
+    return
+  }
   timeline('stopped')
   failures += 1
   if (failures >= MAX_FAILURES) {

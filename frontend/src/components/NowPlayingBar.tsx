@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
@@ -395,10 +396,11 @@ function ErrorLine({ text, mini }: { text: string; mini: boolean }) {
 function QueueButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false)
+      if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false)
     }
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', away)
@@ -416,8 +418,10 @@ function QueueButton({ player }: { player: PlayerState }) {
       <IconButton label="Queue" tip="What's playing next" pressed={open} onClick={() => setOpen((o) => !o)}>
         <Icon d="M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3" />
       </IconButton>
-      {open && (
-        <div className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+      {open &&
+        // (In the page, not the bar: the bar's blur would keep it inside the bar.)
+        createPortal(
+        <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
           {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
           <ol>
             {before.map((x) => (
@@ -429,8 +433,9 @@ function QueueButton({ player }: { player: PlayerState }) {
             ))}
           </ol>
           {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   )
 }
