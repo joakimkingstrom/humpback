@@ -1757,6 +1757,30 @@ class QueueShuffle(BaseModel):
     shuffle: bool
 
 
+class SessionSong(BaseModel):
+    rating_key: int
+    title: str = Field(max_length=500)
+    artist: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
+
+
+class SavedSessionIn(BaseModel):
+    """What's playing, saved for later: the queue and the place in it, and the songs from the
+    playing one on (what plays if Plex no longer has the queue)."""
+
+    label: str | None = Field(default=None, max_length=500)
+    source: QueueCreate | None = None
+    queue_id: int
+    item_id: int
+    position: float = Field(ge=0)
+    songs: list[SessionSong] = Field(min_length=1, max_length=100)
+
+
+class SavedSessionOut(SavedSessionIn):
+    id: int
+    created_at: dt.datetime
+    expires_at: dt.datetime
+
 
 class QueueMove(BaseModel):
     after_item_id: int | None = Field(description="None: to the start.")

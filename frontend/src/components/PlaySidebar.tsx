@@ -1,18 +1,21 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
 import { usePlaylists, type Playlist } from '../api/playlists'
+import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
 import { showError, start, usePlayer } from '../player/engine'
 import { usePins, type Pin } from '../player/pins'
 import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
+import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
+import { errorMessage } from '../api/client'
 import { MoreButton } from './QuickMenu'
 import { Tooltip } from './Tooltip'
 
 /**
- * Play mode's sidebar (a Player setting, each person's own): what's pinned, the radios and
- * the playlists. Narrowed ("the rail"), it's pictures only.
+ * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
+ * what's pinned, the radios and the playlists. Narrowed ("the rail"), it's pictures only.
  * Narrow or wide, and which sections are folded, is kept per browser.
  */
 
@@ -76,6 +79,7 @@ export function PlaySidebar() {
 function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui: Ui) => void }) {
   const navigate = useNavigate()
   const { pins } = usePins()
+  const sessions = useSavedSessions(serverId)
   const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
   const playlists = usePlaylists(serverId)
   const inPlex = (playlists.data ?? []).filter((p) => p.plex_playlist_key !== null)
@@ -150,6 +154,12 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
 
   return (
     <>
+      {(sessions.data?.length ?? 0) > 0 &&
+        section(
+          'sessions',
+          'Sessions',
+          sessions.data!.map((s) => <SessionRow key={s.id} serverId={serverId} saved={s} rail={ui.rail} />),
+        )}
       {section('pinned', 'Pinned', pins.length ? pins.map((p, i) => <Item key={`${p.kind}:${p.key}`} entry={pinned(p, i)} rail={ui.rail} />) : empty('Pin artists, albums, playlists and radios from their menus.'))}
       {section(
         'radios',
@@ -226,6 +236,86 @@ function Item({ entry: e, rail }: { entry: Entry; rail: boolean }) {
       <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
         <MoreButton target={e.menu} className="size-7" />
       </span>
+    </div>
+  )
+}
+
+/** A saved session: its date stamp; hovering shows what it was, the song and the next two. */
+function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedSession; rail: boolean }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [song, ...next] = saved.songs
+  const refresh = () => qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
+  const resume = async () => {
+    setBusy(true)
+    try {
+      await resumeSaved(serverId, saved)
+    } catch (error) {
+      showError(errorMessage(error))
+    } finally {
+      setBusy(false)
+      void refresh()
+    }
+  }
+  const forget = async () => {
+    try {
+      await deleteSession(serverId, saved.id)
+    } catch (error) {
+      showError(errorMessage(error))
+    }
+    void refresh()
+  }
+  const stamp = sessionStamp(saved.created_at)
+  const tip = (
+    <span className="block max-w-64 space-y-1 py-0.5 text-left">
+      <span className="block font-semibold">
+        {sessionKind(saved)}
+        {saved.label ? `: ${saved.label}` : ''}
+      </span>
+      <span className="block">
+        <span className="text-muted">Playing </span>
+        {[song.artist, song.title].filter(Boolean).join(' · ')}
+      </span>
+      {next.length > 0 && (
+        <span className="block">
+          <span className="text-muted">Then </span>
+          {next
+            .slice(0, 2)
+            .map((x) => [x.artist, x.title].filter(Boolean).join(' · '))
+            .join(', ')}
+        </span>
+      )}
+      <span className="block text-muted">Kept until {sessionStamp(saved.expires_at)}</span>
+    </span>
+  )
+  return (
+    <div className={`group flex items-center rounded-lg hover:bg-surface-2 ${rail ? 'justify-center' : ''}`}>
+      <Tooltip content={tip} className="min-w-0 flex-1">
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`Resume the session from ${stamp}`}
+          onClick={() => void resume()}
+          className={`flex w-full min-w-0 items-center gap-2.5 px-1.5 py-1.5 text-left disabled:opacity-60 ${rail ? 'justify-center' : ''}`}
+        >
+          <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted">
+            <Icon d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" className="size-4" />
+          </span>
+          {!rail && <span className="truncate text-[13px] font-medium tabular-nums">{stamp}</span>}
+        </button>
+      </Tooltip>
+      {!rail && (
+        <Tooltip content="Forget this session">
+          <button
+            type="button"
+            aria-label={`Forget the session from ${stamp}`}
+            onClick={() => void forget()}
+            className="mr-1 flex size-7 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-bg hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Icon d="M6 6l12 12M18 6 6 18" className="size-3.5" />
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
 }

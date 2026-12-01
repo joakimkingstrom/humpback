@@ -2211,6 +2211,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The saved sessions, newest first (older than a week: gone).
+         */
+        get: operations["list_sessions_api_servers__server_id__player_sessions_get"];
+        put?: never;
+        /** Save Session */
+        post: operations["save_session_api_servers__server_id__player_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Session
+         * @description Forget one (resuming one does too, from the client).
+         */
+        delete: operations["delete_session_api_servers__server_id__player_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -12241,6 +12282,50 @@ export interface components {
              */
             original: boolean;
         };
+        /**
+         * SavedSessionIn
+         * @description What's playing, saved for later: the queue and the place in it, and the songs from the
+         *     playing one on (what plays if Plex no longer has the queue).
+         */
+        SavedSessionIn: {
+            /** Label */
+            label?: string | null;
+            source?: components["schemas"]["QueueCreate"] | null;
+            /** Queue Id */
+            queue_id: number;
+            /** Item Id */
+            item_id: number;
+            /** Position */
+            position: number;
+            /** Songs */
+            songs: components["schemas"]["SessionSong"][];
+        };
+        /** SavedSessionOut */
+        SavedSessionOut: {
+            /** Label */
+            label?: string | null;
+            source?: components["schemas"]["QueueCreate"] | null;
+            /** Queue Id */
+            queue_id: number;
+            /** Item Id */
+            item_id: number;
+            /** Position */
+            position: number;
+            /** Songs */
+            songs: components["schemas"]["SessionSong"][];
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** ScrobbleTargetIn */
         ScrobbleTargetIn: {
             /**
@@ -12454,6 +12539,17 @@ export interface components {
             music_section_keys: string[];
             /** Last Connected At */
             last_connected_at: string | null;
+        };
+        /** SessionSong */
+        SessionSong: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist?: string | null;
+            /** Thumb */
+            thumb?: string | null;
         };
         /** SetlistFmImportIn */
         SetlistFmImportIn: {
@@ -17762,6 +17858,102 @@ export interface operations {
                 "application/json": components["schemas"]["TimelineIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_servers__server_id__player_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSessionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_session_api_servers__server_id__player_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_api_servers__server_id__player_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

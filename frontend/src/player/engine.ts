@@ -373,6 +373,35 @@ export async function start(serverId: number, what: QueueSource, label: string |
   }
 }
 
+/** What was started (a saved session keeps it, to say what it was). */
+export function playingSource(): QueueSource | null {
+  return source
+}
+
+export type Resumable = { queueId: number; itemId: number; position: number; label: string | null; source: QueueSource | null; songs: number[] }
+
+/** Carry on a saved session: Plex's queue if Plex still has it (a radio goes on), at the same
+ * song and the same place in it; if it's gone, the saved songs, from the one that was playing. */
+export async function resumeSession(serverId: number, s: Resumable): Promise<void> {
+  if (state.status !== 'idle' && current()) timeline('stopped')
+  source = s.source
+  set({ serverId, status: 'loading', label: s.label, error: null })
+  try {
+    const q = await fetchQueue(serverId, s.queueId, s.itemId, WINDOW)
+    if (!q.items.some((x) => x.item_id === s.itemId)) throw new Error('gone')
+    take(q, s.itemId)
+  } catch {
+    try {
+      source = { kind: 'songs', rating_keys: s.songs }
+      take(await createQueue(serverId, source), null)
+    } catch (error) {
+      set({ status: state.items.length ? 'paused' : 'idle', error: errorMessage(error) })
+      return
+    }
+  }
+  await playIndex(state.index, { at: s.position })
+}
+
 /** Songs right after the playing one (in this order), or at the end of the queue; with
  * nothing playing, they play. */
 export async function queueSongs(serverId: number, ratingKeys: number[], where: 'next' | 'end', label: string | null = null): Promise<void> {

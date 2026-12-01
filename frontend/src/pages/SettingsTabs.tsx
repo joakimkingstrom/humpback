@@ -41,7 +41,7 @@ export function PlayerSettingsPage() {
           <span>
             <span className="font-medium">Sidebar</span>
             <span className="block text-muted">
-              Beside the page: what you've pinned (from the menus of artists, albums, playlists and
+              Beside the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists and
               radios), your radios and your playlists.
             </span>
           </span>

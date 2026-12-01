@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
+import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
 import {
   current,
@@ -14,6 +17,7 @@ import {
   restore,
   seek,
   setVolume,
+  showError,
   stop,
   toggle,
   toggleMute,
@@ -23,6 +27,7 @@ import {
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { openNowPlaying } from '../player/nowPlaying'
+import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { Tooltip } from './Tooltip'
@@ -510,6 +515,8 @@ function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean;
 
 function QueueButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
+  // (Saved sessions are in Play's sidebar.)
+  const { sidebar } = usePlayerSettings()
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -548,9 +555,40 @@ function QueueButton({ player }: { player: PlayerState }) {
             ))}
           </ol>
           {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
+          {sidebar && <SaveSession serverId={player.serverId!} onSaved={() => setOpen(false)} />}
         </div>,
           document.body,
         )}
+    </div>
+  )
+}
+
+/** "Save this session": what's playing, for later (Play's sidebar, a week); the music stops. */
+function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => void }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            await saveThisSession()
+            onSaved()
+          } catch (error) {
+            showError(errorMessage(error))
+          } finally {
+            setBusy(false)
+            void qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
+          }
+        }}
+        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text disabled:opacity-60"
+      >
+        <Icon d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-6h8v6" />
+        Save this session
+      </button>
     </div>
   )
 }
