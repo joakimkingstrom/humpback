@@ -161,6 +161,21 @@ input[type='checkbox']:disabled {
   opacity: 0.45;
 }
 
+/* The now-playing bar slides up from the foot of the page as it appears. */
+.np-in {
+  animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes np-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-in {
+    animation: none;
+  }
+}
+
 /* Range sliders: a thin track filled up to the thumb (--fill is set by the Slider). */
 input[type='range'] {
   appearance: none;

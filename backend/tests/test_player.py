@@ -237,3 +237,20 @@ async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
         "containerKey": f"/playQueues/{qid}",
         "hasMDE": "1",
     }
+
+
+async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = (
+        await owner.post(
+            base, json={"kind": "songs", "rating_keys": [300, 301, 302, 303]}, headers=HEAD
+        )
+    ).json()
+    qid = q["queue_id"]
+    on = await owner.post(f"{base}/{qid}/shuffle", json={"shuffle": True}, headers=HEAD)
+    assert on.status_code == 200 and on.json()["shuffled"] is True
+    assert plex.queues.order(qid) == [300, 303, 302, 301]  # the playing song stays first
+    off = await owner.post(f"{base}/{qid}/shuffle", json={"shuffle": False}, headers=HEAD)
+    assert off.json()["shuffled"] is False
+    assert plex.queues.order(qid) == [300, 301, 302, 303]

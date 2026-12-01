@@ -27,6 +27,7 @@ from plekstender.api.schemas import (
     QueueItemOut,
     QueueMove,
     QueueOut,
+    QueueShuffle,
     TimelineIn,
 )
 from plekstender.db.models import UserServer
@@ -86,7 +87,16 @@ def _queue_out(queue: Queue) -> QueueOut:
         selected_item_id=queue.selected_item_id,
         total=queue.total,
         shuffled=queue.shuffled,
-        items=[QueueItemOut(**asdict(i)) for i in queue.items],
+        items=[
+            QueueItemOut(
+                **{
+                    **asdict(i),
+                    "start_ramp": [list(p) for p in i.start_ramp],
+                    "end_ramp": [list(p) for p in i.end_ramp],
+                }
+            )
+            for i in queue.items
+        ],
     )
 
 
@@ -282,6 +292,30 @@ async def move_in_queue(
         async with queue_lock(str(us.server_id), queue_id):
             container = await client.play_queue_move(
                 queue_id, item_id, after=body.after_item_id, player=x_plekstender_player
+            )
+        return _queue_out(queue_of(container))
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+@router.post("/queues/{queue_id}/shuffle", response_model=QueueOut)
+async def shuffle_queue(
+    server_id: int,
+    queue_id: int,
+    body: QueueShuffle,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    """Shuffle what's after the playing song, or put the queue back in its order."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        async with queue_lock(str(us.server_id), queue_id):
+            container = await client.play_queue_shuffle(
+                queue_id, body.shuffle, player=x_plekstender_player
             )
         return _queue_out(queue_of(container))
     except PlexError as exc:

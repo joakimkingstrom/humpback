@@ -1640,10 +1640,10 @@ class QueueItemOut(BaseModel):
     loudness: float | None = Field(description="Integrated loudness, LUFS.")
     gain: float | None = Field(description="The gain to the reference level, dB.")
     peak: float | None
-    start_ramp: list[tuple[float, float]] = Field(
+    start_ramp: list[list[float]] = Field(
         description="The intro's level rising: (dB, seconds from the start) pairs."
     )
-    end_ramp: list[tuple[float, float]] = Field(
+    end_ramp: list[list[float]] = Field(
         description="The ending's level falling: (dB, seconds back from the end) pairs."
     )
 
@@ -1685,6 +1685,10 @@ class QueueAdd(BaseModel):
 
     rating_keys: list[int] = Field(min_length=1, max_length=100)
     after_item_id: int | None = Field(default=None, description="None: at the end.")
+
+
+class QueueShuffle(BaseModel):
+    shuffle: bool
 
 
 class QueueMove(BaseModel):
