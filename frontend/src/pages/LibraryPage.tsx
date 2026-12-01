@@ -1,4 +1,6 @@
 import { useArtistPastGigs } from '../api/gigs'
+import { MoreButton } from '../components/QuickMenu'
+import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
 import { GigMarker } from '../components/GigMarker'
@@ -9,7 +11,7 @@ import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
-import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
+import { useLyricsIcons, usePlayerSettings, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
@@ -553,6 +555,18 @@ function TrackList({
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   const player = usePlayer()
   const nowKey = player.serverId === serverId ? (player.items[player.index]?.rating_key ?? null) : null
+  const twoTap = usePlayerSettings().tap === 'two'
+  const songTarget = (t: Schemas['TrackOut']): MenuTarget => ({
+    kind: 'song',
+    serverId,
+    key: t.rating_key,
+    title: t.title,
+    artist: t.original_title,
+    album: t.album_title,
+    albumKey: t.album_rating_key,
+    thumb: t.album_thumb,
+    songs: tracks.map((x) => x.rating_key),
+  })
   return (
     <>
     {versionsOf && (
@@ -560,17 +574,26 @@ function TrackList({
     )}
     <ol className="divide-y divide-border">
       {tracks.map((t, i) => (
-        <li key={t.rating_key} className="group/row flex items-center gap-3 py-2 text-sm">
+        <li
+          key={t.rating_key}
+          className="group/row flex items-center gap-3 py-2 text-sm"
+          onContextMenu={(e) => {
+            e.preventDefault()
+            openQuickMenu(songTarget(t), { x: e.clientX, y: e.clientY })
+          }}
+        >
           <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
             <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
               {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
             </span>
-            <Tooltip content="Play from here" className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex">
+            <Tooltip content={twoTap ? 'What to do with it' : 'Play from here'} className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex">
               <button
                 type="button"
-                aria-label={`Play from ${t.title}`}
-                onClick={() =>
-                  void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
+                aria-label={twoTap ? `Choose what to do with ${t.title}` : `Play from ${t.title}`}
+                onClick={(e) =>
+                  twoTap
+                    ? openQuickMenu(songTarget(t), e.currentTarget)
+                    : void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
                 }
                 className="text-text hover:text-accent"
               >
@@ -606,6 +629,7 @@ function TrackList({
           )}
           <RateStars serverId={serverId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
           <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
+          <MoreButton target={songTarget(t)} className="hidden size-7 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 md:flex" />
         </li>
       ))}
     </ol>
@@ -1062,7 +1086,10 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         </div>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
+              <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />
+            </div>
             {a.country && countryFlag(a.country) && (
               <Tooltip content={countryName(a.country)}>
                 <span role="img" aria-label={`From ${countryName(a.country)}`} className="shrink-0 text-3xl leading-tight">
@@ -1166,9 +1193,12 @@ export function AlbumPage() {
 }
 
 /** Play the album (or shuffled), in the player. Desktop only, as the player is. */
-function PlayAlbum({ serverId, albumKey, title }: { serverId: number; albumKey: number; title: string }) {
+function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { serverId: number; albumKey: number; title: string; artist: string | null; artistKey: number | null; thumb: string | null }) {
   return (
-    <div className="hidden items-center gap-2 md:flex">
+    <div className="hidden items-center gap-2 md:flex" onContextMenu={(e) => {
+      e.preventDefault()
+      openQuickMenu({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }, { x: e.clientX, y: e.clientY })
+    }}>
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
@@ -1191,6 +1221,7 @@ function PlayAlbum({ serverId, albumKey, title }: { serverId: number; albumKey: 
           </svg>
         </button>
       </Tooltip>
+      <MoreButton target={{ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }} />
     </div>
   )
 }
@@ -1230,7 +1261,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(al.plays)} plays</span></Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>
-          <PlayAlbum serverId={serverId} albumKey={al.rating_key} title={al.title} />
+          <PlayAlbum serverId={serverId} albumKey={al.rating_key} title={al.title} artist={al.artist_title} artistKey={al.artist_rating_key} thumb={al.thumb} />
           <TagChips tags={al.tags} />
           <Summary text={al.summary} />
         </div>

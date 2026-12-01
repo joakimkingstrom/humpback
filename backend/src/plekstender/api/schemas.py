@@ -131,6 +131,17 @@ class BackgroundCover(BaseModel):
     artist_rating_key: int | None = None
 
 
+class PlayerSettings(BaseModel):
+    """The player's settings (Settings → Player), per account."""
+
+    tap: Literal["one", "two"] = Field(
+        default="one",
+        description="1-tap: a cover's play button plays it and its … opens the quick menu. "
+        "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
+    )
+    mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -158,6 +169,7 @@ class Preferences(BaseModel):
         default=None, description="Light or dark on every device; None: each browser's own choice."
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
+    player: PlayerSettings = Field(default_factory=PlayerSettings)
     background: BackgroundSettings = Field(default_factory=BackgroundSettings)
     lyrics_icons: bool = Field(
         default=False,

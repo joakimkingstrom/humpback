@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { formatDuration } from '../format'
@@ -48,12 +49,12 @@ export function NowPlayingBar() {
 }
 
 const MINI_KEY = 'plekstender-mini-player'
-const SIZE_KEY = 'plekstender-mini-size'
 
-/** Whether the bar is the mini player (and its size), remembered in this browser. */
+/** Whether the bar is the mini player (remembered in this browser), and its size (Settings →
+ * Player). */
 function useMiniPlayer(): [MiniSize | null, (on: boolean) => void] {
   const [on, setOn] = useState(() => localStorage.getItem(MINI_KEY) === '1')
-  const size = (localStorage.getItem(SIZE_KEY) as MiniSize | null) ?? 'm'
+  const size = usePlayerSettings().mini_size
   const set = (value: boolean) => {
     localStorage.setItem(MINI_KEY, value ? '1' : '0')
     setOn(value)

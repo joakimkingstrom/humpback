@@ -37,7 +37,7 @@ import { RewindPage } from './pages/RewindPage'
 import { ScoresPage } from './pages/ScoresPage'
 import { TastePage } from './pages/TastePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
-import { ServersPage } from './pages/ServersPage'
+import { CommonSettingsPage, PlayerSettingsPage } from './pages/SettingsTabs'
 import { JobsPage } from './pages/JobsPage'
 import { NewMusicSettingsPage } from './pages/NewMusicSettingsPage'
 import { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } from './pages/SettingsPage'
@@ -137,7 +137,8 @@ const router = createBrowserRouter([
         path: 'settings',
         element: <SettingsLayout />,
         children: [
-          { index: true, element: <ServersPage /> },
+          { index: true, element: <CommonSettingsPage /> },
+          { path: 'player', element: <PlayerSettingsPage /> },
           { path: 'listening', element: <ListeningSettingsPage /> },
           { path: 'scrobbling', element: <ScrobblingPage /> },
           { path: 'services', element: <ServicesPage /> },

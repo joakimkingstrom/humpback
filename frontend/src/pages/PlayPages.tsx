@@ -7,6 +7,8 @@ import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { Tooltip } from '../components/Tooltip'
 import { start, usePlayer } from '../player/engine'
+import { useMenuOpeners } from '../player/quickMenu'
+import { MoreButton } from '../components/QuickMenu'
 
 /** Play mode's home: the library's radios, and albums to play (recently added, most played).
  * (The home of widgets, edited on the page, comes in phase 2.) */
@@ -81,10 +83,12 @@ function Stations({ serverId, large = false }: { serverId: number; large?: boole
 }
 
 function RadioTile({ serverId, station, colour, playing }: { serverId: number; station: Station; colour: string; playing: boolean }) {
+  const menu = useMenuOpeners({ kind: 'station', serverId, station: station.station, title: station.title })
   return (
     <button
       type="button"
-      onClick={() => void start(serverId, { kind: 'station', station: station.station, max_degrees: 2 }, station.title)}
+      onContextMenu={menu.onContextMenu}
+      onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station, max_degrees: 2 }, station.title)}
       className="group relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow transition-transform hover:-translate-y-0.5"
       style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
       aria-label={`Play ${station.title}`}
@@ -95,11 +99,13 @@ function RadioTile({ serverId, station, colour, playing }: { serverId: number; s
       </svg>
       <span className="font-display text-lg font-bold leading-tight">{station.title.replace(/ Radio$/, '')}</span>
       <span className="text-xs opacity-75">{playing ? 'Playing' : 'Radio'}</span>
-      <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-        <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
-          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-        </svg>
-      </span>
+      {!menu.twoTap && (
+        <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
+            <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+          </svg>
+        </span>
+      )}
     </button>
   )
 }
@@ -112,13 +118,28 @@ function AlbumRow({ serverId, sort }: { serverId: number; sort: AlbumSort }) {
   return (
     <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">
       {items.map((a) => (
-        <li key={a.rating_key} className="group relative min-w-0">
-          <Link to={`/library/albums/${a.rating_key}`} className="block">
-            <img src={imageUrl(serverId, a.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
-            <span className="mt-2 block truncate text-sm font-medium">{a.title}</span>
-            <span className="block truncate text-xs text-muted">{a.artist_title}</span>
-          </Link>
-          <Tooltip content="Play" className="absolute right-2 top-[calc(100%-4.5rem)] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <AlbumTile key={a.rating_key} serverId={serverId} album={a} />
+      ))}
+    </ul>
+  )
+}
+
+function AlbumTile({ serverId, album: a }: { serverId: number; album: { rating_key: number; title: string; thumb: string | null; artist_title: string | null; artist_rating_key: number | null } }) {
+  const target = { kind: 'album' as const, serverId, key: a.rating_key, title: a.title, artist: a.artist_title, artistKey: a.artist_rating_key, thumb: a.thumb }
+  const menu = useMenuOpeners(target)
+  return (
+    <li className="group relative min-w-0" onContextMenu={menu.onContextMenu}>
+      <Link to={`/library/albums/${a.rating_key}`} className="block" onClick={(e) => menu.tapped(e)}>
+        <img src={imageUrl(serverId, a.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
+        <span className="mt-2 block truncate text-sm font-medium">{a.title}</span>
+        <span className="block truncate text-xs text-muted">{a.artist_title}</span>
+      </Link>
+      {!menu.twoTap && (
+        <div className="absolute inset-x-2 top-[calc(100%-4.75rem)] flex items-center justify-between opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <span className="rounded-full bg-black/55 text-white [&>button]:text-white">
+            <MoreButton target={target} />
+          </span>
+          <Tooltip content="Play">
             <button
               type="button"
               aria-label={`Play ${a.title}`}
@@ -130,8 +151,8 @@ function AlbumRow({ serverId, sort }: { serverId: number; sort: AlbumSort }) {
               </svg>
             </button>
           </Tooltip>
-        </li>
-      ))}
-    </ul>
+        </div>
+      )}
+    </li>
   )
 }

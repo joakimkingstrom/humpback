@@ -246,6 +246,14 @@ const DEFAULT_PREFERENCES: Schemas["Preferences"] = {
   square_covers: false,
 };
 
+export type PlayerSettings = Schemas["PlayerSettings"];
+const DEFAULT_PLAYER: PlayerSettings = { tap: "one", mini_size: "m" };
+
+/** The player's settings (Settings → Player), with their defaults. */
+export function usePlayerSettings(): PlayerSettings {
+  return { ...DEFAULT_PLAYER, ...useMe().data?.preferences?.player };
+}
+
 /** Whether the person wants the lyrics icons on song and album rows (their profile). */
 export function useLyricsIcons(): boolean {
   return useMe().data?.preferences?.lyrics_icons === true;
