@@ -451,6 +451,12 @@ class PlexServerClient:
         )
         return _container(resp)
 
+    async def hubs(self, section_key: str) -> list[dict[str, Any]]:
+        """The library's home hubs (recently played, recently added, …), as Plexamp asks."""
+        data = await self._get(f"/hubs/sections/{section_key}", params={"count": 12})
+        hubs: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Hub", [])
+        return hubs
+
     async def stations(self, section_key: str) -> list[dict[str, Any]]:
         """The library's radio stations (Library Radio, Deep Cuts, Time Travel, …), from the
         station hub, as Plex Web and Plexamp ask for them."""

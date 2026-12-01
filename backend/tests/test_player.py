@@ -401,3 +401,18 @@ async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
     }
     none = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
     assert none.json() == {"kind": "none", "lines": []}
+
+
+async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:
+    """Plex's home hubs (recently played…): their albums, artists and songs, by hub."""
+    owner, sid = await owner_with_library(app, plex)
+    resp = await owner.get(f"/api/servers/{sid}/player/hubs")
+    assert resp.status_code == 200, resp.text
+    hubs = {h["id"]: h for h in resp.json()}
+    assert "music.recent.added" not in hubs  # (empty)
+    played = hubs["music.recent.played"]
+    assert played["title"] == "Recently Played"
+    assert [(i["kind"], i["rating_key"], i["subtitle"]) for i in played["items"]] == [
+        ("album", 201, "Radiohead"),
+        ("album", 200, "Radiohead"),
+    ]
