@@ -86,7 +86,18 @@ it('shows nothing until something plays, then the song, its controls and the que
   }
   expect(screen.getByRole('slider', { name: 'Where in the song' })).toHaveAttribute('aria-valuemax', '383')
 
-  // The queue: what's playing, and what's next (a click plays it).
+  // The format: a click shows the signal path.
+  fireEvent.click(screen.getByRole('button', { name: 'FLAC 16/44.1' }))
+  const path = screen.getByRole('dialog', { name: 'Signal path' })
+  expect(path).toHaveTextContent('Direct play: the file as it is, through Plekstender')
+  expect(path).toHaveTextContent('FLAC · 16-bit · 44.1 kHz')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Signal path' })).not.toBeInTheDocument()
+
+  // What's fixed at the foot of the page moves up above the bar.
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
+
+    // The queue: what's playing, and what's next (a click plays it).
   fireEvent.click(screen.getByLabelText('Queue'))
   expect(screen.getByText('Karma Police')).toBeInTheDocument()
   await act(async () => fireEvent.click(screen.getByText('Karma Police')))
@@ -99,4 +110,5 @@ it('shows nothing until something plays, then the song, its controls and the que
   // Stop: the bar goes.
   fireEvent.click(screen.getByLabelText('Stop and close the player'))
   expect(screen.queryByLabelText('Now playing')).not.toBeInTheDocument()
+  expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
 })
