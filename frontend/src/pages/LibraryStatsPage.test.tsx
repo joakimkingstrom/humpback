@@ -134,8 +134,8 @@ describe('Library stats', () => {
     )
     expect(await screen.findByText('1,234')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Total tracks by when they were added to Plex' })).toBeInTheDocument()
-    // Types of file: the four most common, the rest as "Other" (named underneath).
-    const types = await screen.findByRole('table', { name: 'Songs by type of file' })
+    // File types: the four most common, the rest as "Other" (named underneath).
+    const types = await screen.findByRole('table', { name: 'Songs by file type' })
     expect(within(types).getAllByRole('row').map((r) => r.textContent)).toEqual([
       'FLAC600 songs60%',
       'MP3300 songs30%',
