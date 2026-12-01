@@ -244,6 +244,7 @@ const DEFAULT_PREFERENCES: Schemas["Preferences"] = {
   cover_source: "deezer",
   cover_tabs: [],
   square_covers: false,
+  cover_colours: false,
 };
 
 export type PlayerSettings = Schemas["PlayerSettings"];

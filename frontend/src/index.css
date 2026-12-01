@@ -37,6 +37,48 @@
   --font-display: 'Bricolage Grotesque', var(--font-sans);
 }
 
+/* Colours from what's playing: these are registered as colours, so a change of song glides from
+   one cover's colours to the next (only while that's on: switching theme stays instant). */
+@property --color-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2ad45;
+}
+@property --color-accent-strong {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f6c06d;
+}
+@property --color-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #17181c;
+}
+@property --color-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f2025;
+}
+@property --color-surface-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #292a30;
+}
+@property --color-border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #34353c;
+}
+:root.cover-colours {
+  transition:
+    --color-accent 2.5s ease,
+    --color-accent-strong 2.5s ease,
+    --color-bg 2.5s ease,
+    --color-surface 2.5s ease,
+    --color-surface-2 2.5s ease,
+    --color-border 2.5s ease;
+}
+
 :root[data-theme='light'] {
   --color-bg: #f7f5f0;
   --color-surface: #ffffff;
