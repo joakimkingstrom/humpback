@@ -65,7 +65,8 @@ export function CommonSettingsPage() {
     <div className="space-y-8">
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
-        <Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
           <ThemeOptions />
           <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
             <input
@@ -86,7 +87,8 @@ export function CommonSettingsPage() {
               </span>
             </span>
           </label>
-        </Card>
+          </Card>
+        </div>
       </section>
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
