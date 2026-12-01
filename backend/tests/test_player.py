@@ -4,6 +4,7 @@ put into them always in the order given, and the timelines Plex is told."""
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import httpx
@@ -261,7 +262,11 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     resp = await owner.get(f"/api/servers/{sid}/player/stations")
     assert resp.status_code == 200, resp.text
     # Not Genre Radio (a choice inside it comes later), nor keys from elsewhere.
-    assert [s["title"] for s in resp.json()] == ["Library Radio", "Deep Cuts Radio"]
+    assert [s["title"] for s in resp.json()] == [
+        "Library Radio",
+        "Deep Cuts Radio",
+        "Random Album Radio",
+    ]
     assert resp.json()[0]["station"] == "/library/sections/3/stations/1"
 
 
@@ -295,13 +300,13 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
 
 
 async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
-    """An album's (or artist's, or song's) radio is the station Plex keeps for it."""
+    """Radios as Plexamp starts them: an artist's is the station Plex keeps for it; an album's
+    or a song's is the library's station 3, from it."""
     owner, sid = await owner_with_library(app, plex)
-    resp = await owner.get(f"/api/servers/{sid}/player/radio/200")
+    resp = await owner.get(f"/api/servers/{sid}/player/radio/100")
     assert resp.status_code == 200, resp.text
     station = resp.json()["station"]
-    assert station == "/library/metadata/200/station/9f1c2d3e-0000-4a5b-8c7d-000000000200"
-    # It starts like any station (with its type, and how far it may wander).
+    assert station == "/library/metadata/100/station/9f1c2d3e-0000-4a5b-8c7d-000000000100"
     q = await owner.post(
         f"/api/servers/{sid}/player/queues",
         json={"kind": "station", "station": station, "max_degrees": 2},
@@ -311,4 +316,22 @@ async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
     assert plex.queues.queues[q.json()["queue_id"]]["uri"].endswith(
         "?type=10&maxDegreesOfSeparation=2"
     )
-    assert (await owner.get(f"/api/servers/{sid}/player/radio/305")).status_code == 404
+
+    # An album, or a song: the library's station 3, from it, with a new id each time.
+    song = (await owner.get(f"/api/servers/{sid}/player/radio/300")).json()["station"]
+    assert re.fullmatch(r"/library/sections/3/stations/3/300/[0-9a-f-]{36}", song)
+    album = (await owner.get(f"/api/servers/{sid}/player/radio/200")).json()["station"]
+    assert re.fullmatch(r"/library/sections/3/stations/3/200/[0-9a-f-]{36}", album)
+    assert (await owner.get(f"/api/servers/{sid}/player/radio/200")).json()["station"] != album
+    q = await owner.post(
+        f"/api/servers/{sid}/player/queues",
+        json={"kind": "station", "station": album, "max_degrees": 2},
+        headers=HEAD,
+    )
+    assert q.status_code == 200, q.text
+    assert plex.queues.queues[q.json()["queue_id"]]["uri"].endswith(
+        f"{album}?maxDegreesOfSeparation=2"
+    )
+
+    # An artist Plex keeps no station for.
+    assert (await owner.get(f"/api/servers/{sid}/player/radio/102")).status_code == 404

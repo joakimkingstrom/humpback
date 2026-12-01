@@ -226,8 +226,8 @@ async def item_radio(
     http: HttpDep,
     cipher: CipherDep,
 ) -> StationOut:
-    """An artist's, an album's or a song's radio: the station Plex keeps for it (started with
-    kind "station")."""
+    """An artist's, an album's or a song's radio, as Plexamp starts it (started with kind
+    "station"): an artist's own station, or the library's station 3 from an album or song."""
     _us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         station = await client.item_station(rating_key)
