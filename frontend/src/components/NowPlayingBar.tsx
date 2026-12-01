@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { formatDuration } from '../format'
@@ -20,60 +20,197 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { Tooltip } from './Tooltip'
 
 /**
  * The now-playing bar, at the foot of every page while something is playing or paused (as
  * in the Play mockup): the cover, the song and its format; shuffle, previous, play, next,
  * repeat and stop; the song's progress along the bar's top edge (it grows under the pointer
- * and shows the times; press or drag anywhere on it); the queue; the volume. Desktop only:
- * on a phone the app stays as it is.
+ * and shows the times; press or drag anywhere on it); the queue; the volume; the mini player.
+ *
+ * The mini player: the bar shrinks into its cover at the bottom left (S, M or L), only changing
+ * shape (see player/shape.ts), the progress line becoming a ring round the cover. Hover it to
+ * play or pause, or to go back to the bar. Desktop only: on a phone the app stays as it is.
  */
 export function NowPlayingBar() {
   const player = usePlayer()
   useEffect(() => void restore(), [])
+  const [mini, setMini] = useMiniPlayer()
   const item = current()
   if (!item || player.serverId === null) return null
   return (
     <>
-      <div className="h-[76px] shrink-0 max-md:hidden" aria-hidden />
-      <section
-        aria-label="Now playing"
-        className="np-in fixed max-md:hidden inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
-      >
-        <Progress player={player} />
-        {player.error && <ErrorLine text={player.error} />}
-        <div className="mx-auto flex h-[76px] max-w-6xl items-center gap-4 px-4">
-          <SongInfo serverId={player.serverId} item={item} />
+      <div className={`shrink-0 max-md:hidden ${mini ? '' : 'h-[76px]'}`} aria-hidden />
+      <Frame player={player} item={item} mini={mini} setMini={setMini} />
+    </>
+  )
+}
+
+const MINI_KEY = 'plekstender-mini-player'
+const SIZE_KEY = 'plekstender-mini-size'
+
+/** Whether the bar is the mini player (and its size), remembered in this browser. */
+function useMiniPlayer(): [MiniSize | null, (on: boolean) => void] {
+  const [on, setOn] = useState(() => localStorage.getItem(MINI_KEY) === '1')
+  const size = (localStorage.getItem(SIZE_KEY) as MiniSize | null) ?? 'm'
+  const set = (value: boolean) => {
+    localStorage.setItem(MINI_KEY, value ? '1' : '0')
+    setOn(value)
+  }
+  return [on ? (size in MINI_SIZES ? size : 'm') : null, set]
+}
+
+const MOVE = curve()
+
+function Frame({ player, item, mini, setMini }: { player: PlayerState; item: QueueItem; mini: MiniSize | null; setMini: (on: boolean) => void }) {
+  const frame = useRef<HTMLElement>(null)
+  const clip = useRef<HTMLDivElement>(null)
+  const cover = useRef<HTMLDivElement>(null)
+  const parts = useRef<HTMLDivElement>(null)
+  const track = useRef<SVGPathElement>(null)
+  const played = useRef<SVGPathElement>(null)
+  const shape = useRef<Geometry | null>(null)
+  const points = useRef<[number, number][]>([])
+  const fraction = useRef(0)
+  const [isMini, setIsMini] = useState(Boolean(mini)) // (once the move's done)
+  const [hot, setHot] = useState(false) // the progress line under the pointer
+
+  const frac = player.duration ? player.position / player.duration : 0
+
+  const paint = (g: Geometry) => {
+    shape.current = g
+    const f = frame.current?.style
+    if (!f) return
+    f.left = `${g.x}px`
+    f.bottom = `${g.b}px`
+    f.width = `${g.w}px`
+    f.height = `${g.h}px`
+    clip.current!.style.borderRadius = `${g.r}px`
+    clip.current!.style.boxShadow = g.mini ? `0 ${14 * g.mini}px ${40 * g.mini}px rgba(0,0,0,${0.5 * g.mini})` : ''
+    const c = cover.current!.style
+    c.left = `${g.cx}px`
+    c.top = `${g.cy}px`
+    c.width = c.height = `${g.cs}px`
+    c.borderRadius = `${g.cr}px`
+    // The controls move with the bar's right edge: in behind the cover as it narrows.
+    const full = window.innerWidth
+    const p = parts.current!.style
+    p.width = `${full - 78}px`
+    p.transform = g.w < full ? `translateX(${(g.w - full).toFixed(1)}px)` : ''
+    p.visibility = g.mini > 0.98 ? 'hidden' : ''
+    points.current = linePoints(g)
+    track.current!.setAttribute('d', trackPath(points.current))
+    track.current!.style.opacity = g.mini > 0 && g.mini < 1 ? '0' : '' // (only the played part curls)
+    played.current!.setAttribute('d', playedPath(points.current, fraction.current))
+  }
+
+  // Where the frame should be: moved there along the curve (or put there at once).
+  useLayoutEffect(() => {
+    fraction.current = frac
+    const to = geometry(mini, window.innerWidth)
+    const from = shape.current
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!from || still) {
+      paint(to)
+      setIsMini(Boolean(mini))
+      return
+    }
+    setIsMini(false)
+    let raf = 0
+    const start = performance.now()
+    const step = (now: number) => {
+      const i = Math.min(MOVE.length - 1, Math.floor(now - start))
+      paint(between(from, to, MOVE[i]))
+      if (i < MOVE.length - 1) raf = requestAnimationFrame(step)
+      else setIsMini(Boolean(mini))
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mini])
+
+  // The played part follows the song; the bar follows the window's width.
+  useEffect(() => {
+    fraction.current = frac
+    if (points.current.length) played.current?.setAttribute('d', playedPath(points.current, frac))
+  }, [frac])
+  useEffect(() => {
+    const resize = () => {
+      if (shape.current && !mini) paint(geometry(null, window.innerWidth))
+    }
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mini])
+
+  const busy = player.status === 'playing' || player.status === 'loading'
+  const src = imageUrl(player.serverId!, item.thumb, 320)
+  return (
+    <section ref={frame} aria-label="Now playing" className="np-in fixed z-30 max-md:hidden" style={{ left: 0, bottom: 0, width: '100%', height: BAR_HEIGHT }}>
+      <div ref={clip} className="absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
+          <SongText item={item} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
             <QueueButton player={player} />
             <Volume player={player} />
+            <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
+              <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+            </IconButton>
           </div>
         </div>
-      </section>
-    </>
+      </div>
+      <div ref={cover} className="group/mini absolute overflow-hidden bg-surface-2 shadow" style={{ left: 10, top: 10, width: 56, height: 56 }}>
+        {src && <img src={src} alt="" className="size-full object-cover" draggable={false} />}
+        {isMini && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover/mini:opacity-100 focus-within:opacity-100">
+            <Tooltip content={busy ? 'Pause' : 'Play'}>
+              <button type="button" aria-label={busy ? 'Pause' : 'Play'} onClick={toggle} className="flex size-10 items-center justify-center rounded-full bg-white/90 text-black">
+                <PlayPauseGlyph busy={busy} />
+              </button>
+            </Tooltip>
+            <Tooltip content="Back to the bar" className="absolute right-1 top-1">
+              <button type="button" aria-label="Back to the bar" onClick={() => setMini(false)} className="flex size-6 items-center justify-center rounded-full bg-black/50 text-white">
+                <Icon d="M15 3h6v6M21 3l-7 7" className="size-3.5" />
+              </button>
+            </Tooltip>
+          </div>
+        )}
+      </div>
+      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''}`} width="1" height="1" aria-hidden>
+        <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {!isMini && !mini && <Progress player={player} onHot={setHot} />}
+      {player.error && <ErrorLine text={player.error} mini={Boolean(mini)} />}
+    </section>
+  )
+}
+
+function PlayPauseGlyph({ busy }: { busy: boolean }) {
+  return busy ? (
+    <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
+      <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+      <rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" className="ml-0.5 size-5" aria-hidden>
+      <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+    </svg>
   )
 }
 
 // --- the song -----------------------------------------------------------------------------
 
-function SongInfo({ serverId, item }: { serverId: number; item: QueueItem }) {
-  const src = imageUrl(serverId, item.thumb, 160)
+function SongText({ item }: { item: QueueItem }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      {src ? (
-        <img src={src} alt="" className="size-12 shrink-0 rounded-md object-cover shadow" />
-      ) : (
-        <div className="size-12 shrink-0 rounded-md bg-surface-2" aria-hidden />
-      )}
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-semibold">{item.title}</span>
-          <FormatBadge item={item} />
-        </div>
-        <div className="truncate text-xs text-muted">{[item.artist, item.album].filter(Boolean).join(' · ')}</div>
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-2">
+        <span className="truncate text-sm font-semibold">{item.title}</span>
+        <FormatBadge item={item} />
       </div>
+      <div className="truncate text-xs text-muted">{[item.artist, item.album].filter(Boolean).join(' · ')}</div>
     </div>
   )
 }
@@ -143,16 +280,7 @@ function Controls({ player }: { player: PlayerState }) {
           onClick={toggle}
           className="mx-1 flex size-11 items-center justify-center rounded-full bg-text text-bg transition-transform hover:scale-105"
         >
-          {busy ? (
-            <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-              <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
-              <rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" className="ml-0.5 size-5" aria-hidden>
-              <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
-            </svg>
-          )}
+          <PlayPauseGlyph busy={busy} />
         </button>
       </Tooltip>
       <IconButton label="Next" onClick={next}>
@@ -181,15 +309,15 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 
 // --- the progress line --------------------------------------------------------------------
 
-/** Along the bar's top edge: grows under the pointer and shows the times; press anywhere on
- * it, or drag, to move through the song. */
-function Progress({ player }: { player: PlayerState }) {
+/** The progress line's hit area along the bar's top edge (the line itself is the frame's):
+ * the line grows under the pointer and shows the times; press anywhere on it, or drag, to
+ * move through the song; arrow keys too. */
+function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean) => void }) {
   const line = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const length = player.duration
   const shown = drag ?? player.position
-  const fraction = length ? Math.min(1, shown / length) : 0
   const at = (e: { clientX: number }) => {
     const r = line.current!.getBoundingClientRect()
     return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * length
@@ -198,6 +326,7 @@ function Progress({ player }: { player: PlayerState }) {
     if (!length || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     setDrag(at(e))
+    if (length) seek(at(e))
   }
   return (
     <div
@@ -209,32 +338,27 @@ function Progress({ player }: { player: PlayerState }) {
       aria-valuemax={Math.round(length)}
       aria-valuenow={Math.round(shown)}
       aria-valuetext={`${clock(shown)} of ${clock(length)}`}
-      className="group absolute inset-x-0 -top-2 h-4 cursor-pointer touch-none"
+      className="absolute inset-x-0 -top-2 h-4 cursor-pointer touch-none"
+      onPointerEnter={() => onHot(true)}
       onPointerDown={down}
       onPointerMove={(e) => {
         setHover(at(e))
-        if (drag !== null) setDrag(at(e))
+        if (drag !== null) {
+          setDrag(at(e))
+          seek(at(e))
+        }
       }}
-      onPointerUp={(e) => {
-        if (drag === null) return
-        seek(at(e))
-        setDrag(null)
-      }}
+      onPointerUp={() => setDrag(null)}
       onPointerCancel={() => setDrag(null)}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null)
+        if (drag === null) onHot(false)
+      }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') seek(player.position + 5)
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
-      <div className="absolute inset-x-0 top-2 h-[3px] bg-border transition-[height,top] group-hover:top-[5px] group-hover:h-[6px]">
-        <div className="h-full bg-accent" style={{ width: `${fraction * 100}%` }} />
-        <div
-          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"
-          style={{ left: `${fraction * 100}%` }}
-          aria-hidden
-        />
-      </div>
       {(hover !== null || drag !== null) && length > 0 && (
         <div className="pointer-events-none absolute -top-5 flex w-full justify-between px-3 text-[11px] text-muted tabular-nums">
           <span>{clock(shown)}</span>
@@ -251,9 +375,12 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function ErrorLine({ text }: { text: string }) {
+function ErrorLine({ text, mini }: { text: string; mini: boolean }) {
   return (
-    <div role="status" className="mx-auto flex max-w-6xl items-center gap-2 px-4 pt-2 text-xs text-warn">
+    <div
+      role="status"
+      className={`absolute bottom-full mb-3 flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg ${mini ? 'left-0' : 'left-4'}`}
+    >
       <span className="truncate">{text}</span>
       <button type="button" onClick={dismissError} className="shrink-0 text-muted underline hover:text-text">
         OK
@@ -289,7 +416,7 @@ function QueueButton({ player }: { player: PlayerState }) {
         <Icon d="M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3" />
       </IconButton>
       {open && (
-        <div className="absolute bottom-12 right-0 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+        <div className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
           {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
           <ol>
             {before.map((x) => (

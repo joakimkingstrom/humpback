@@ -176,6 +176,24 @@ input[type='checkbox']:disabled {
   }
 }
 
+/* The progress line (straight along the bar's top, or a ring round the mini player's cover):
+   the track, and the played part over it; both grow under the pointer. */
+.np-track {
+  stroke: var(--color-border);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s;
+}
+.np-played {
+  stroke: var(--color-accent);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s;
+}
+.np-hot .np-track,
+.np-hot .np-played {
+  stroke-width: 7px;
+  transform: translateY(2px);
+}
+
 /* Range sliders: a thin track filled up to the thumb (--fill is set by the Slider). */
 input[type='range'] {
   appearance: none;
