@@ -2045,8 +2045,8 @@ export interface paths {
         };
         /**
          * Item Radio
-         * @description An artist's, an album's or a song's radio: the station Plex keeps for it (started with
-         *     kind "station").
+         * @description An artist's, an album's or a song's radio, as Plexamp starts it (started with kind
+         *     "station"): an artist's own station, or the library's station 3 from an album or song.
          */
         get: operations["item_radio_api_servers__server_id__player_radio__rating_key__get"];
         put?: never;

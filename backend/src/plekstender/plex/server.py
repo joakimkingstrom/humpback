@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -465,9 +466,15 @@ class PlexServerClient:
         return out
 
     async def item_station(self, rating_key: int) -> str | None:
-        """An artist's, an album's or a song's radio, as Plex keeps it (its key, without the
-        query): asked for with the item, as Plexamp does."""
+        """An artist's, an album's or a song's radio, as Plexamp starts it (its key, without
+        the query). An artist's is the station Plex keeps for it (asked for with the item); an
+        album's or a song's is the library's station 3 started from it, with a new id (as
+        Plexamp does, in every library seen)."""
         data = await self._get(f"/library/metadata/{rating_key}", params={"includeStations": 1})
+        meta = (data.get("MediaContainer", {}).get("Metadata") or [{}])[0]
+        if meta.get("type") in {"album", "track"} and meta.get("librarySectionID") is not None:
+            section = int(meta["librarySectionID"])
+            return f"/library/sections/{section}/stations/3/{rating_key}/{uuid.uuid4()}"
         prefix = f"/library/metadata/{rating_key}/station/"
 
         def find(node: Any) -> str | None:

@@ -304,7 +304,7 @@ class FakeLibrary:
         if not found:
             return httpx.Response(404)
         if request.url.params.get("includeStations") == "1":
-            # Its radio, as Plex keeps it for an artist, album or song (track 305 has none).
+            # Its radio, as Plex keeps it for an artist (artist 102 has none; nor do albums).
             found = [
                 {
                     **i,
@@ -316,10 +316,11 @@ class FakeLibrary:
                         }
                     ],
                 }
-                if int(i["ratingKey"]) != 305
+                if i["type"] == "artist" and int(i["ratingKey"]) != 102
                 else i
                 for i in found
             ]
+        found = [{**i, "librarySectionID": int(SECTION)} for i in found]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
     def rate_request(self, request: httpx.Request) -> httpx.Response:
@@ -872,6 +873,11 @@ class FakePlayQueues:
                         {
                             "title": "Deep Cuts Radio",
                             "key": f"/library/sections/{section}/stations/8",
+                            "type": "playlist",
+                        },
+                        {
+                            "title": "Random Album Radio",
+                            "key": f"/library/sections/{section}/stations/5",
                             "type": "playlist",
                         },
                         {

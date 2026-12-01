@@ -1671,7 +1671,7 @@ class QueueOut(BaseModel):
 
 PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
 STATION_PATH = (
-    r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+$"
+    r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+(/\d+/[A-Za-z0-9-]+)?$"
     r"|^/library/metadata/\d+/station/[A-Za-z0-9_-]+$"
 )
 
