@@ -75,8 +75,9 @@ class PlexServerClient:
         accept_json: bool = True,
         method: str = "GET",
         content: bytes | None = None,
+        player: str | None = None,
     ) -> httpx.Response:
-        headers = plex_headers(self._settings, self._token)
+        headers = self._headers(player)
         if not accept_json:
             headers["Accept"] = "image/*"
         resp = await self._http.request(
@@ -94,14 +95,29 @@ class PlexServerClient:
             raise PlexError(f"server returned HTTP {resp.status_code}", resp.status_code)
         return resp
 
+    def _headers(self, player: str | None = None) -> dict[str, str]:
+        """Plex's headers; for the player, its own client identity (one per browser), so Plex
+        sees each as a player of its own: its plays, its Now Playing, its direct play."""
+        headers = plex_headers(self._settings, self._token)
+        if player:
+            headers["X-Plex-Client-Identifier"] = (
+                f"{self._settings.plex_client_identifier}-{player}"
+            )
+            headers["X-Plex-Device-Name"] = f"{self._settings.plex_product} player"
+            headers["X-Plex-Device"] = "Browser"
+        return headers
+
     async def _get(
         self,
         path: str,
         *,
         params: dict[str, Any] | None = None,
         request_timeout: httpx.Timeout = API_TIMEOUT,
+        player: str | None = None,
     ) -> Any:
-        resp = await self._request(path, params=params, request_timeout=request_timeout)
+        resp = await self._request(
+            path, params=params, request_timeout=request_timeout, player=player
+        )
         try:
             return resp.json()
         except ValueError as exc:
@@ -288,13 +304,19 @@ class PlexServerClient:
 
     # --- media files -----------------------------------------------------------------
 
-    def stream_part(self, part_key: str) -> Any:
+    def stream_part(
+        self, part_key: str, *, byte_range: str | None = None, player: str | None = None
+    ) -> Any:
         """The file behind a track's media part, as a streaming response (an async context
-        manager). Reading a file directly is not a Plex playback: no session, no play."""
+        manager). For a preview it's no Plex playback: no session, no play. For the player
+        (`player`), it's that player's stream, and `byte_range` (a Range header) seeks."""
         if not PART_KEY.match(part_key) or ".." in part_key:
             raise PlexError("not a media part path")
-        headers = plex_headers(self._settings, self._token)
-        headers["Accept"] = "*/*"
+        headers = self._headers(player)
+        headers["Accept"] = "*/*"  # (asked for as JSON, Plex answers 503)
+        headers["Accept-Encoding"] = "identity"
+        if byte_range:
+            headers["Range"] = byte_range
         return self._http.stream(
             "GET",
             f"{self._base}{part_key}",
@@ -372,6 +394,72 @@ class PlexServerClient:
     async def delete_playlist(self, key: int) -> None:
         await self._request(f"/playlists/{key}", method="DELETE")
 
+    # --- play queues (the player's; Plex keeps them, as it does for Plexamp) ----------
+
+    async def create_play_queue(
+        self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
+    ) -> dict[str, Any]:
+        """A new play queue from `uri` (songs, an album, a playlist, a station), with each
+        song's loudness ramps (for the fades), as Plexamp asks for one."""
+        params: dict[str, Any] = {
+            "type": "audio",
+            "uri": uri,
+            "shuffle": int(shuffle),
+            "repeat": 0,
+            "includeChapters": 0,
+            "includeLoudnessRamps": 1,
+        }
+        if start_key is not None:
+            params["key"] = f"/library/metadata/{start_key}"
+        resp = await self._request("/playQueues", params=params, method="POST", player=player)
+        return _container(resp)
+
+    async def play_queue(
+        self, queue_id: int, *, center: int | None = None, window: int = 30, player: str
+    ) -> dict[str, Any]:
+        """Part of a play queue: `window` songs either side of item `center` (or of the
+        selected one)."""
+        params: dict[str, Any] = {"window": window, "includeLoudnessRamps": 1}
+        if center is not None:
+            params["center"] = center
+        resp = await self._request(f"/playQueues/{queue_id}", params=params, player=player)
+        return _container(resp)
+
+    async def play_queue_add(
+        self, queue_id: int, uri: str, *, after: int | None = None, player: str
+    ) -> dict[str, Any]:
+        """Put `uri`'s songs into a play queue: after item `after`, or at the end."""
+        params: dict[str, Any] = {"uri": uri}
+        if after is not None:
+            params["after"] = after
+        resp = await self._request(
+            f"/playQueues/{queue_id}", params=params, method="PUT", player=player
+        )
+        return _container(resp)
+
+    async def play_queue_move(
+        self, queue_id: int, item_id: int, *, after: int | None, player: str
+    ) -> dict[str, Any]:
+        """Move an item after another (or, with `after` None, to the start)."""
+        params = {"after": after} if after is not None else {}
+        resp = await self._request(
+            f"/playQueues/{queue_id}/items/{item_id}/move",
+            params=params,
+            method="PUT",
+            player=player,
+        )
+        return _container(resp)
+
+    async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
+        await self._request(
+            f"/playQueues/{queue_id}/items/{item_id}", method="DELETE", player=player
+        )
+
+    async def timeline(self, params: dict[str, Any], *, player: str) -> None:
+        """Tell Plex what the player is doing (playing, paused, stopped, and where): as
+        Plexamp does, so Plex shows it in Now Playing and counts the play."""
+        await self._request("/:/timeline", params=params, player=player)
+
     async def nearest(self, rating_key: int, limit: int = 30) -> list[dict[str, Any]]:
         """Sonically similar items (needs Plex Pass sonic analysis; otherwise empty or 404)."""
         data = await self._get(
@@ -380,6 +468,15 @@ class PlexServerClient:
         )
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
+
+
+def _container(resp: httpx.Response) -> dict[str, Any]:
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise PlexError("server returned invalid JSON") from exc
+    container: dict[str, Any] = data.get("MediaContainer", {}) if isinstance(data, dict) else {}
+    return container
 
 
 class ProbeResult(BaseModel):

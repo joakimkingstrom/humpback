@@ -1,0 +1,342 @@
+"""The player (Play mode): songs streamed through Plekstender, and play queues kept by Plex.
+
+The browser never gets the Plex token: files come through here, with byte ranges for seeking.
+Each browser is a player of its own to Plex (`player`, an id the browser makes and keeps),
+so Plex shows it in Now Playing and counts its plays as it does Plexamp's.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import asdict
+from pathlib import PurePosixPath
+from typing import Annotated, Any
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
+
+from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.routes.previews import visible_track
+from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.schemas import (
+    PLAYER_ID,
+    QueueAdd,
+    QueueCreate,
+    QueueItemOut,
+    QueueMove,
+    QueueOut,
+    TimelineIn,
+)
+from plekstender.db.models import UserServer
+from plekstender.player.queues import (
+    Queue,
+    QueueOrderError,
+    insert_in_order,
+    library_uri,
+    queue_lock,
+    queue_of,
+    songs_uri,
+)
+from plekstender.plex.server import PlexServerClient
+from plekstender.plex.tv import PlexError
+from plekstender.security.crypto import TokenCipher
+
+router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
+
+RANGE = re.compile(r"^bytes=\d*-\d*$")
+AUDIO_TYPES = {
+    "flac": "audio/flac",
+    "mp3": "audio/mpeg",
+    "m4a": "audio/mp4",
+    "mp4": "audio/mp4",
+    "aac": "audio/aac",
+    "ogg": "audio/ogg",
+    "oga": "audio/ogg",
+    "opus": "audio/ogg",
+    "wav": "audio/wav",
+    "aif": "audio/aiff",
+    "aiff": "audio/aiff",
+}
+
+
+async def _client(
+    db: DbDep,
+    user: UserDep,
+    server_id: int,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: TokenCipher,
+) -> tuple[UserServer, PlexServerClient]:
+    us = await get_user_server(db, user, server_id)
+    return us, server_client(us, cipher, settings, http)
+
+
+def _plex_failed(exc: PlexError) -> HTTPException:
+    if exc.status == 404:
+        return HTTPException(status.HTTP_404_NOT_FOUND, "Not on the server")
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
+
+
+def _queue_out(queue: Queue) -> QueueOut:
+    return QueueOut(
+        queue_id=queue.queue_id,
+        version=queue.version,
+        selected_item_id=queue.selected_item_id,
+        total=queue.total,
+        shuffled=queue.shuffled,
+        items=[QueueItemOut(**asdict(i)) for i in queue.items],
+    )
+
+
+# --- the stream -------------------------------------------------------------------------
+
+
+@router.get("/tracks/{rating_key}/stream", response_class=StreamingResponse)
+async def stream(
+    server_id: int,
+    rating_key: int,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    player: Annotated[str, Query(pattern=PLAYER_ID)],
+) -> StreamingResponse:
+    """A song's file as it is (FLAC, MP3, …), with byte ranges for seeking."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    track = await visible_track(db, user, us, rating_key)
+    if not track.part_key:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file")
+    byte_range = request.headers.get("range")
+    if byte_range and not RANGE.match(byte_range):
+        raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
+    try:
+        cm = client.stream_part(track.part_key, byte_range=byte_range, player=player)
+    except PlexError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file") from exc
+    try:
+        resp: httpx.Response = await cm.__aenter__()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached") from exc
+
+    closed = False
+
+    async def close() -> None:
+        nonlocal closed
+        if not closed:
+            closed = True
+            await cm.__aexit__(None, None, None)
+
+    if resp.status_code not in (200, 206):
+        await close()
+        if resp.status_code == 416:
+            raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex returned HTTP {resp.status_code}")
+
+    async def body() -> Any:
+        try:
+            async for chunk in resp.aiter_raw(64 * 1024):
+                yield chunk
+        finally:
+            await close()
+
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, no-transform"}
+    for name in ("content-length", "content-range"):
+        if name in resp.headers:
+            headers[name] = resp.headers[name]
+    suffix = PurePosixPath(track.part_key).suffix.lstrip(".").lower()
+    media_type = AUDIO_TYPES.get(suffix) or resp.headers.get("content-type", "audio/mpeg")
+    return StreamingResponse(
+        body(),
+        status_code=resp.status_code,
+        headers=headers,
+        media_type=media_type,
+        background=BackgroundTask(close),  # (also when the browser goes before it starts)
+    )
+
+
+# --- play queues ------------------------------------------------------------------------
+
+
+def _source_uri(us: UserServer, body: QueueCreate) -> str:
+    machine = us.server.machine_identifier
+    if body.kind == "songs":
+        if not body.rating_keys:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No songs")
+        return songs_uri(machine, body.rating_keys)
+    if body.kind == "station":
+        if not body.station:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which station?")
+        query = "?type=10" if "/station/" in body.station else ""
+        if body.max_degrees:
+            query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
+        return library_uri(machine, body.station + query)
+    if body.key is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which one?")
+    if body.kind == "playlist":
+        return library_uri(machine, f"/playlists/{body.key}/items")
+    return library_uri(machine, f"/library/metadata/{body.key}")
+
+
+@router.post("/queues", response_model=QueueOut)
+async def create_queue(
+    server_id: int,
+    body: QueueCreate,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    """Start a play queue (as Plexamp starts one: with each song's loudness ramps)."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        container = await client.create_play_queue(
+            _source_uri(us, body),
+            shuffle=body.shuffle,
+            start_key=body.start_rating_key,
+            player=x_plekstender_player,
+        )
+        return _queue_out(queue_of(container))
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+@router.get("/queues/{queue_id}", response_model=QueueOut)
+async def get_queue(
+    server_id: int,
+    queue_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    center: int | None = None,
+    window: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> QueueOut:
+    """Part of a queue: `window` songs either side of item `center` (or the selected one)."""
+    _us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        container = await client.play_queue(
+            queue_id, center=center, window=window, player=x_plekstender_player
+        )
+        return _queue_out(queue_of(container))
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+@router.post("/queues/{queue_id}/items", response_model=QueueOut)
+async def add_to_queue(
+    server_id: int,
+    queue_id: int,
+    body: QueueAdd,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    """Put songs into the queue, in exactly this order (after an item, or at the end)."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        added = await insert_in_order(
+            client,
+            str(us.server_id),
+            us.server.machine_identifier,
+            queue_id,
+            body.rating_keys,
+            after=body.after_item_id,
+            player=x_plekstender_player,
+        )
+        container = await client.play_queue(
+            queue_id, center=added[0], window=len(added) + 5, player=x_plekstender_player
+        )
+        return _queue_out(queue_of(container))
+    except QueueOrderError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The songs couldn't be put in order") from exc
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+@router.post("/queues/{queue_id}/items/{item_id}/move", response_model=QueueOut)
+async def move_in_queue(
+    server_id: int,
+    queue_id: int,
+    item_id: int,
+    body: QueueMove,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> QueueOut:
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        async with queue_lock(str(us.server_id), queue_id):
+            container = await client.play_queue_move(
+                queue_id, item_id, after=body.after_item_id, player=x_plekstender_player
+            )
+        return _queue_out(queue_of(container))
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+@router.delete("/queues/{queue_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_from_queue(
+    server_id: int,
+    queue_id: int,
+    item_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> None:
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        async with queue_lock(str(us.server_id), queue_id):
+            await client.play_queue_remove(queue_id, item_id, player=x_plekstender_player)
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+
+
+# --- telling Plex -----------------------------------------------------------------------
+
+
+@router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
+async def timeline(
+    server_id: int,
+    body: TimelineIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+) -> None:
+    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing)."""
+    _us, client = await _client(db, user, server_id, settings, http, cipher)
+    params = {
+        "state": body.state,
+        "time": body.time_ms,
+        "duration": body.duration_ms,
+        "ratingKey": body.rating_key,
+        "key": f"/library/metadata/{body.rating_key}",
+        "playQueueID": body.queue_id,
+        "playQueueItemID": body.item_id,
+        "playQueueVersion": body.queue_version,
+        "containerKey": f"/playQueues/{body.queue_id}",
+        "hasMDE": 1,
+    }
+    try:
+        await client.timeline(params, player=x_plekstender_player)
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
