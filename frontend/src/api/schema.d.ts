@@ -10649,6 +10649,28 @@ export interface components {
             /** @description Their own; None: the default. */
             own: components["schemas"]["MusicPermission"] | null;
         };
+        /**
+         * Pin
+         * @description Something pinned to Play's sidebar, with what the sidebar shows for it.
+         */
+        Pin: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "playlist" | "station";
+            /**
+             * Key
+             * @description The album's, artist's or Plex playlist's rating key, or a station's key.
+             */
+            key: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Thumb */
+            thumb?: string | null;
+        };
         /** PinCheckOut */
         PinCheckOut: {
             /**
@@ -10750,6 +10772,12 @@ export interface components {
              * @enum {string}
              */
             track_list: "flip" | "fade";
+            /**
+             * Sidebar
+             * @description Play mode: the sidebar (what's pinned, radios, playlists).
+             * @default true
+             */
+            sidebar: boolean;
         };
         /**
          * PlaylistArt
@@ -11229,6 +11257,11 @@ export interface components {
              */
             achievements: boolean;
             player?: components["schemas"]["PlayerSettings"];
+            /**
+             * Play Pins
+             * @description Play's sidebar: what's pinned.
+             */
+            play_pins?: components["schemas"]["Pin"][];
             background?: components["schemas"]["BackgroundSettings"];
             /**
              * Lyrics Icons

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe } from '../api/hooks'
+import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
@@ -17,6 +17,7 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { PlaySidebar } from './PlaySidebar'
 import { QuickMenu } from './QuickMenu'
 import { NowPlaying } from './NowPlaying'
 import { Tooltip } from './Tooltip'
@@ -107,6 +108,7 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
+  const playerSettings = usePlayerSettings()
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
@@ -237,14 +239,17 @@ export function Layout() {
             You're offline. What's on screen may be out of date, and changes can't be saved until you're back online.
           </div>
         )}
-        <main
-          key={play ? 'play' : 'explore'}
-          className={`mode-in mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
-            focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
-          }`}
-        >
-          <Outlet />
-        </main>
+        <div className="flex flex-1">
+          {play && playerSettings.sidebar && <PlaySidebar />}
+          <main
+            key={play ? 'play' : 'explore'}
+            className={`mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+              focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
+            }`}
+          >
+            <Outlet />
+          </main>
+        </div>
         <NowPlayingBar />
         <QuickMenu />
         <NowPlaying />

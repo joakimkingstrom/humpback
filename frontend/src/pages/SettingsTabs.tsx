@@ -35,6 +35,18 @@ export function PlayerSettingsPage() {
         </div>
         <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
       </Card>
+      <Card title="Play mode">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Sidebar</span>
+            <span className="block text-muted">
+              Beside the page: what you've pinned (from the menus of artists, albums, playlists and
+              radios), your radios and your playlists.
+            </span>
+          </span>
+        </label>
+      </Card>
       <Card title="The mini player">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted">Its size, when you make the bar small (the button at the bar's right end).</span>
