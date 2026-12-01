@@ -17,6 +17,16 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { Tooltip } from './Tooltip'
+import { explorePath, leavePlay, usePlayMode } from '../player/mode'
+
+/** Play mode's own nav (its albums and artists are the library's pages, shown in Play). */
+const PLAY_NAV = [
+  { to: '/play', label: 'Home', end: true },
+  { to: '/library/albums', label: 'Albums', end: true },
+  { to: '/library/artists', label: 'Artists', end: true },
+  { to: '/play/radios', label: 'Radios' },
+]
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
@@ -54,8 +64,44 @@ export function PageLoader() {
 }
 
 /** Shell for signed-in pages; redirects to /login when signed out. */
+/** The way into Play mode (desktop only, as it is), and in it the way back to Explore. */
+function ModeSwitch({ play }: { play: boolean }) {
+  const navigate = useNavigate()
+  if (play) {
+    return (
+      <Tooltip content="Back to Explore: the rest of the app">
+        <button
+          type="button"
+          onClick={() => {
+            leavePlay()
+            navigate(explorePath())
+          }}
+          className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+        >
+          <span aria-hidden>←</span> Explore
+        </button>
+      </Tooltip>
+    )
+  }
+  return (
+    <Tooltip content="Play: the player">
+      <button
+        type="button"
+        onClick={() => navigate('/play')}
+        className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
+      >
+        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+        </svg>
+        Play
+      </button>
+    </Tooltip>
+  )
+}
+
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
+  const play = usePlayMode()
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
@@ -112,6 +158,7 @@ export function Layout() {
     return <Navigate to="/library/rate" replace />
   }
 
+  const nav = play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'
@@ -125,17 +172,18 @@ export function Layout() {
       <CoverBackground theme={theme} settings={me.preferences?.background} />
       <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <NavLink to="/" aria-label="Plekstender home" onClick={(e) => spinPick(e.currentTarget)}>
+          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
-          <nav className="hidden gap-1 md:flex" aria-label="Main">
-            {NAV.map((item) => (
+          <nav className="hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+            {nav.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
                 {item.label}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ModeSwitch play={play} />
             <HeaderSearch />
             <ThemeMenu />
             <NotificationBell isAdmin={me.is_admin} />
@@ -178,7 +226,8 @@ export function Layout() {
           </div>
         )}
         <main
-          className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+          key={play ? 'play' : 'explore'}
+          className={`mode-in mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
             focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
           }`}
         >

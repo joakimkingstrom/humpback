@@ -15,6 +15,7 @@ import { UsersPage } from './pages/AdminPage'
 import { ExportPage } from './pages/ExportPage'
 import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
+import { PlayHomePage, PlayRadiosPage } from './pages/PlayPages'
 import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
 import { RequestsPage } from './pages/RequestsPage'
@@ -96,6 +97,8 @@ const router = createBrowserRouter([
           { path: 'lyrics', element: <Navigate to="/library/edit/lyrics" replace /> },
         ],
       },
+      { path: 'play', element: <PlayHomePage /> },
+      { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'library/artists/:key', element: <ArtistPage /> },
       { path: 'library/albums/:key', element: <AlbumPage /> },
       { path: 'library/tags/:id', element: <TagPage /> },
