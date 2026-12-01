@@ -22,12 +22,14 @@ from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     PLAYER_ID,
+    STATION_PATH,
     QueueAdd,
     QueueCreate,
     QueueItemOut,
     QueueMove,
     QueueOut,
     QueueShuffle,
+    StationOut,
     TimelineIn,
 )
 from plekstender.db.models import UserServer
@@ -166,6 +168,41 @@ async def stream(
         media_type=media_type,
         background=BackgroundTask(close),  # (also when the browser goes before it starts)
     )
+
+
+# --- stations -----------------------------------------------------------------------------
+
+
+@router.get("/stations", response_model=list[StationOut])
+async def stations(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[StationOut]:
+    """The radio stations Plex offers for the user's music libraries (those that play as they
+    are; Genre, Style, Mood and Decade radio need a choice first, and come later)."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    out: list[StationOut] = []
+    seen: set[str] = set()
+    for section in us.music_section_keys:
+        try:
+            found = await client.stations(section)
+        except PlexError:
+            continue
+        for item in found:
+            key = str(item.get("key", ""))
+            if item.get("type") == "directory" or not re.match(STATION_PATH, key) or key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                StationOut(
+                    title=str(item.get("title") or "Radio"), station=key, thumb=item.get("thumb")
+                )
+            )
+    return out
 
 
 # --- play queues ------------------------------------------------------------------------

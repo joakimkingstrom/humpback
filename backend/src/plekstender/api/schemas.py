@@ -1664,6 +1664,14 @@ STATION_PATH = (
 )
 
 
+class StationOut(BaseModel):
+    """A radio station Plex offers for the library (started with kind "station")."""
+
+    title: str
+    station: str = Field(description="Its key, for starting it.")
+    thumb: str | None
+
+
 class QueueCreate(BaseModel):
     """What to play: songs (in this order), an album, a playlist, an artist, or a station."""
 
