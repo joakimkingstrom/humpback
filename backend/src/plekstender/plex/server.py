@@ -450,6 +450,15 @@ class PlexServerClient:
         )
         return _container(resp)
 
+    async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
+        """Shuffle what's after the playing song (or put the queue back in its order)."""
+        resp = await self._request(
+            f"/playQueues/{queue_id}/{'shuffle' if on else 'unshuffle'}",
+            method="PUT",
+            player=player,
+        )
+        return _container(resp)
+
     async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
         await self._request(
             f"/playQueues/{queue_id}/items/{item_id}", method="DELETE", player=player

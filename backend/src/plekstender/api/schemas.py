@@ -1687,6 +1687,10 @@ class QueueAdd(BaseModel):
     after_item_id: int | None = Field(default=None, description="None: at the end.")
 
 
+class QueueShuffle(BaseModel):
+    shuffle: bool
+
+
 class QueueMove(BaseModel):
     after_item_id: int | None = Field(description="None: to the start.")
 

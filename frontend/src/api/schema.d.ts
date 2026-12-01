@@ -2092,6 +2092,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/queues/{queue_id}/shuffle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shuffle Queue
+         * @description Shuffle what's after the playing song, or put the queue back in its order.
+         */
+        post: operations["shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}": {
         parameters: {
             query?: never;
@@ -11337,6 +11357,11 @@ export interface components {
              */
             items: components["schemas"]["QueueItemOut"][];
         };
+        /** QueueShuffle */
+        QueueShuffle: {
+            /** Shuffle */
+            shuffle: boolean;
+        };
         /** RateItemOut */
         RateItemOut: {
             /** Rating Key */
@@ -17358,6 +17383,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["QueueMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueShuffle"];
             };
         };
         responses: {

@@ -656,6 +656,9 @@ class FakePlayQueues:
         router.route(url__regex=rf"{base}/playQueues/\d+/items/\d+/move").mock(
             side_effect=self.move
         )
+        router.put(url__regex=rf"{base}/playQueues/\d+/(un)?shuffle$").mock(
+            side_effect=self.shuffle
+        )
         router.delete(url__regex=rf"{base}/playQueues/\d+/items/\d+$").mock(side_effect=self.remove)
         router.route(url__regex=rf"{base}/playQueues/\d+(\?|$)").mock(side_effect=self.queue)
         router.get(f"{SERVER_URI}/:/timeline").mock(side_effect=self.timeline)
@@ -796,6 +799,26 @@ class FakePlayQueues:
         q["items"].insert(ids.index(int(after)) + 1 if after else 0, item)
         q["version"] += 1
         return httpx.Response(200, json=self._container(q, item_id, 5))
+
+    def shuffle(self, request: httpx.Request) -> httpx.Response:
+        """What's after the selected song, reversed (a "shuffle" a test can predict), or
+        back in the order it was made in."""
+        token = self._check(request)
+        if token is None:
+            return httpx.Response(401)
+        q = self._queue_of(request, token)
+        if q is None:
+            return httpx.Response(404)
+        items = q["items"]
+        at = [i["id"] for i in items].index(q["selected"]) + 1
+        if request.url.path.endswith("/unshuffle"):
+            items[at:] = sorted(items[at:], key=lambda i: i["id"])
+            q["shuffled"] = False
+        else:
+            items[at:] = items[at:][::-1]
+            q["shuffled"] = True
+        q["version"] += 1
+        return httpx.Response(200, json=self._container(q, q["selected"], 30))
 
     def remove(self, request: httpx.Request) -> httpx.Response:
         token = self._check(request)
