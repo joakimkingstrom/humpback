@@ -263,3 +263,32 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     # Not Genre Radio (a choice inside it comes later), nor keys from elsewhere.
     assert [s["title"] for s in resp.json()] == ["Library Radio", "Deep Cuts Radio"]
     assert resp.json()[0]["station"] == "/library/sections/3/stations/1"
+
+
+async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> None:
+    """A kept connection Plex has closed fails at once: the stream is opened again."""
+    data = b"abc" * 1000
+    plex.library.part_files = {300: data}
+    owner, sid = await owner_with_library(app, plex)
+    real = plex.library.part_request
+    fails = {"left": 1}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if fails["left"]:
+            fails["left"] -= 1
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        return real(request)
+
+    for r in plex.router.routes:
+        if r.pattern and "library/parts" in str(r.pattern):
+            r.side_effect = flaky
+    resp = await owner.get(
+        f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
+    )
+    assert resp.status_code == 200 and resp.content == data
+    # Twice in a row: it gives up and says so.
+    fails["left"] = 2
+    again = await owner.get(
+        f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
+    )
+    assert again.status_code == 502
