@@ -1,0 +1,101 @@
+import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
+import { Segmented } from '../components/Segmented'
+import { ThemeOptions } from '../components/ThemeOptions'
+import { Card } from '../components/ui'
+import { useTheme } from '../theme'
+import { AppearancePage } from './SettingsPage'
+import { ServersPage } from './ServersPage'
+
+/** Settings → Player: how the player behaves (as in the Play mockup's Player tab). Only what
+ * the player does so far is here; quality, fades and the rest come with them. */
+export function PlayerSettingsPage() {
+  const settings = usePlayerSettings()
+  const save = useSetPreferences()
+  const put = (patch: Partial<PlayerSettings>) => save.mutate({ player: { ...settings, ...patch } })
+  const taps: [PlayerSettings['tap'], string, string][] = [
+    ['one', '1-tap', "A cover's play button plays it, and its … opens the quick menu (play next, radio, go to the artist…)."],
+    ['two', '2-tap', 'A click on a cover or a song opens the quick menu, and the choice is the second tap. No play or … buttons.'],
+  ]
+  return (
+    <div className="space-y-6">
+      <Card title="Tapping a cover">
+        <div role="radiogroup" aria-label="Tapping a cover" className="grid gap-3 sm:grid-cols-2">
+          {taps.map(([value, name, about]) => (
+            <label
+              key={value}
+              className={`cursor-pointer rounded-xl border p-3 text-sm ${settings.tap === value ? 'border-accent bg-accent/10' : 'border-border hover:border-muted'}`}
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <input type="radio" name="tap" value={value} checked={settings.tap === value} onChange={() => put({ tap: value })} />
+                {name}
+              </span>
+              <span className="mt-1.5 block text-muted">{about}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
+      </Card>
+      <Card title="The mini player">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-muted">Its size, when you make the bar small (the button at the bar's right end).</span>
+          <Segmented
+            label="The mini player's size"
+            value={settings.mini_size}
+            options={[
+              ['s', 'Small'],
+              ['m', 'Medium'],
+              ['l', 'Large'],
+            ]}
+            onChange={(mini_size) => put({ mini_size })}
+          />
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+/** Settings → Common: what both Play and Explore use: the theme and the look, and the Plex
+ * server. */
+export function CommonSettingsPage() {
+  const me = useMe()
+  const save = useSetPreferences()
+  const [theme, setChoice, choice] = useTheme()
+  const prefs = me.data?.preferences
+  return (
+    <div className="space-y-8">
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
+        <Card>
+          <ThemeOptions />
+          <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={Boolean(prefs?.theme)}
+              onChange={(e) => {
+                // The account keeps light or dark: the system's is each device's own.
+                if (e.target.checked && choice === 'system') setChoice(theme)
+                save.mutate({ theme: e.target.checked ? theme : null })
+              }}
+            />
+            <span>
+              <span className="font-medium">Use this theme on all your devices</span>
+              <span className="block text-xs text-muted">
+                Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now).
+                Off: each browser keeps its own.
+              </span>
+            </span>
+          </label>
+        </Card>
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
+        <AppearancePage />
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
+        <ServersPage />
+      </section>
+    </div>
+  )
+}

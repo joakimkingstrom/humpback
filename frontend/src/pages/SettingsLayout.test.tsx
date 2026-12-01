@@ -43,7 +43,7 @@ function renderAt(path: string) {
 
 describe('Settings', () => {
   it('narrows the list to the pages that match a search, like the macOS settings', async () => {
-    renderAt('/settings')
+    renderAt('/settings/scrobbling')
     const nav = screen.getByRole('navigation', { name: 'Settings' })
     const search = within(nav).getByRole('searchbox', { name: 'Search settings' })
     await within(nav).findByRole('link', { name: 'Services' })
@@ -58,8 +58,12 @@ describe('Settings', () => {
     fireEvent.change(search, { target: { value: 'músic   FILES' } })
     expect(within(nav).getByRole('link', { name: 'Folder scan' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Tag history' })).toBeInTheDocument()
-    // What's on the profile is found from here too.
+    // What's on the other tabs and the profile is found from here too.
     fireEvent.change(search, { target: { value: 'theme' } })
+    expect(within(nav).getByRole('link', { name: /^Common/ })).toHaveAttribute('href', '/settings')
+    fireEvent.change(search, { target: { value: '2-tap' } })
+    expect(within(nav).getByRole('link', { name: 'Player' })).toHaveAttribute('href', '/settings/player')
+    fireEvent.change(search, { target: { value: 'achievements' } })
     expect(within(nav).getByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile')
     fireEvent.change(search, { target: { value: 'nothing like this' } })
     expect(within(nav).getByText('No settings match.')).toBeInTheDocument()
@@ -116,11 +120,23 @@ describe('Settings', () => {
   it('shows only your own sections to someone who isn’t an admin or owner', async () => {
     admin = false
     owner = false
-    renderAt('/settings')
+    renderAt('/settings/scrobbling')
     const nav = screen.getByRole('navigation', { name: 'Settings' })
-    expect(await within(nav).findByRole('link', { name: 'Servers' })).toHaveAttribute('aria-current', 'page')
+    expect(await within(nav).findByRole('link', { name: 'Scrobbling' })).toHaveAttribute('aria-current', 'page')
     await new Promise((r) => setTimeout(r, 20))
     expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['You'])
     expect(within(nav).queryByRole('link', { name: 'Services' })).not.toBeInTheDocument()
+  })
+
+  it('has three tabs: App (with its list), Player and Common', async () => {
+    renderAt('/settings/player')
+    const tabs = screen.getByRole('navigation', { name: 'Settings tabs' })
+    expect(within(tabs).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabs).getByRole('link', { name: 'App' })).toHaveAttribute('href', '/settings/scrobbling')
+    expect(within(tabs).getByRole('link', { name: 'Common' })).toHaveAttribute('href', '/settings')
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (App's list)
+    cleanup()
+    renderAt('/settings/scrobbling')
+    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'App' })).toHaveAttribute('aria-current', 'page')
   })
 })

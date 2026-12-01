@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { formatLabel } from '../player/format'
@@ -68,7 +69,11 @@ it('names the file as Plex has it', () => {
 it('shows nothing until something plays, then the song, its controls and the queue', async () => {
   const { NowPlayingBar } = await import('./NowPlayingBar')
   const engine = await import('../player/engine')
-  const { container } = render(<NowPlayingBar />)
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NowPlayingBar />
+    </QueryClientProvider>,
+  )
   expect(container).toBeEmptyDOMElement()
 
   await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
