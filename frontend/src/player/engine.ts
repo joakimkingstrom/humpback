@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/client'
 import { imageUrl } from '../api/library'
 import {
+  addToQueue,
   createQueue,
   fetchQueue,
   sendTimeline,
@@ -354,6 +355,23 @@ export async function start(serverId: number, what: QueueSource, label: string |
     await playIndex(state.index)
   } catch (error) {
     set({ status: state.items.length ? 'paused' : 'idle', error: errorMessage(error) })
+  }
+}
+
+/** Songs right after the playing one (in this order), or at the end of the queue; with
+ * nothing playing, they play. */
+export async function queueSongs(serverId: number, ratingKeys: number[], where: 'next' | 'end', label: string | null = null): Promise<void> {
+  const item = current()
+  if (!item || state.serverId !== serverId || state.queueId === null || !ratingKeys.length) {
+    return start(serverId, { kind: 'songs', rating_keys: ratingKeys }, label)
+  }
+  try {
+    const q = await addToQueue(serverId, state.queueId, ratingKeys, where === 'next' ? item.item_id : null)
+    set({ version: q.version, total: q.total })
+    await windowAround(item.item_id, true)
+    if (decks) spare().itemId = null // (what's next may have changed)
+  } catch (error) {
+    set({ error: errorMessage(error) })
   }
 }
 

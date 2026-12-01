@@ -17,6 +17,7 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { QuickMenu } from './QuickMenu'
 import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, usePlayMode } from '../player/mode'
 
@@ -234,6 +235,7 @@ export function Layout() {
           <Outlet />
         </main>
         <NowPlayingBar />
+        <QuickMenu />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 
