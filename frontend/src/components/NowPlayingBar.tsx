@@ -40,6 +40,12 @@ export function NowPlayingBar() {
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
   const item = current()
+  // What's fixed at the foot of the page (the background's button) moves up above the bar.
+  const barShown = Boolean(item) && player.serverId !== null && !mini
+  useEffect(() => {
+    document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
+    return () => document.documentElement.style.setProperty('--np-bottom', '0px')
+  }, [barShown])
   if (!item || player.serverId === null) return null
   return (
     <>

@@ -102,7 +102,8 @@ function BackgroundInfo({ serverId, cover }: { serverId: number; cover: Schemas[
   const id = useId()
   const album = `/library/albums/${cover.rating_key}`
   return (
-    <div className="fixed bottom-4 right-4 z-20">
+    // (Above the now-playing bar when it's there: it sets --np-bottom.)
+    <div className="fixed bottom-4 right-4 z-20 transition-[bottom] duration-300 md:bottom-[calc(1rem+var(--np-bottom,0px))]">
       {open ? (
         <div
           id={id}
