@@ -38,3 +38,20 @@ it('goes where it says', () => {
   menuItems(album, c).find((i) => i.id === 'artist')!.action()
   expect(c.go).toHaveBeenCalledWith('/library/artists/100')
 })
+
+it('pins and unpins from the menu, when there is a sidebar', () => {
+  const togglePin = vi.fn()
+  expect(ids(album, ctx({ togglePin }))).toContain('pin')
+  expect(menuItems(album, ctx({ togglePin, pinned: true })).find((i) => i.id === 'pin')!.label).toBe('Unpin from the sidebar')
+  menuItems(album, ctx({ togglePin })).find((i) => i.id === 'pin')!.action()
+  expect(togglePin).toHaveBeenCalled()
+  // No sidebar: no pin; and songs aren't pinned.
+  expect(ids(album)).not.toContain('pin')
+})
+
+it('has a playlist’s', () => {
+  const playlist: MenuTarget = { kind: 'playlist', serverId: 5, id: 12, plexKey: 900, title: 'Late night' }
+  expect(ids(playlist)).toEqual(['play', 'shuffle', 'playlist'])
+  // Not in Plex yet: only its page.
+  expect(ids({ ...playlist, plexKey: null })).toEqual(['playlist'])
+})

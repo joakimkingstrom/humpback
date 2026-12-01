@@ -1429,3 +1429,25 @@ class ScrobbleTarget(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     paused: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class SavedSession(Base):
+    """A session saved for later (Play: "Save this session"): what was playing, where in it,
+    and the songs after it. Kept a week. Plex's queue id carries a radio on if Plex still has
+    the queue; the songs are what plays if it doesn't."""
+
+    __tablename__ = "saved_sessions"
+    __table_args__ = (Index("ix_saved_sessions_user", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    label: Mapped[str | None] = mapped_column(String(500))
+    # What was started (QueueCreate), to say what it was ("Library radio").
+    source: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    queue_id: Mapped[int] = mapped_column(BigInteger)
+    item_id: Mapped[int] = mapped_column(BigInteger)
+    position: Mapped[float] = mapped_column(Float)
+    # The playing song, then the ones after it: rating_key, title, artist, thumb.
+    songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
