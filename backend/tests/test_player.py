@@ -365,3 +365,39 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
         (300, "#3e63dd"),
         (302, None),
     ]
+
+
+async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
+    """A song's lyrics, from its lyrics stream on Plex; none when it has none."""
+    owner, sid = await owner_with_library(app, plex)
+    track = plex.library.items[300]
+    plex.library.details[300] = {
+        "Media": [
+            {
+                "Part": [
+                    {
+                        **track["Media"][0]["Part"][0],
+                        "Stream": [
+                            {"streamType": 4, "codec": "txt", "key": "/library/streams/8300"},
+                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9300"},
+                        ],
+                    }
+                ]
+            }
+        ]
+    }
+    files = {"9300": "[00:01.00]Rain down\n[00:04.00]On me", "8300": "Rain down\nOn me"}
+    plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
+        side_effect=lambda r: httpx.Response(200, text=files[r.url.path.rsplit("/", 1)[1]])
+    )
+    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {
+        "kind": "synced",
+        "lines": [
+            {"time_ms": 1000, "text": "Rain down", "words": []},
+            {"time_ms": 4000, "text": "On me", "words": []},
+        ],
+    }
+    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
+    assert none.json() == {"kind": "none", "lines": []}

@@ -267,8 +267,10 @@ export function useArtistNeighbours(serverId: number, key: number) {
   })
 }
 
+/** (A key of 0 asks for nothing: for when there's none.) */
 export function useArtist(serverId: number, key: number) {
   return useQuery({
+    enabled: key > 0,
     queryKey: libraryKeys.artist(serverId, key),
     queryFn: () =>
       unwrap(
@@ -375,8 +377,10 @@ export function useLibrarySearch(serverId: number | null, q: string) {
   })
 }
 
+/** (A key of 0 asks for nothing: for when there's none.) */
 export function useAlbum(serverId: number, key: number) {
   return useQuery({
+    enabled: key > 0,
     queryKey: libraryKeys.album(serverId, key),
     queryFn: () =>
       unwrap(
