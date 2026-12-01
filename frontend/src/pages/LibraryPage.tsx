@@ -10,8 +10,9 @@ import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
+import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
@@ -25,6 +26,8 @@ import {
   useArtist,
   useArtistAppearsOn,
   useArtistNeighbours,
+  useAlbumIndex,
+  useAlbumWindow,
   useArtists,
   useLibraryAlbums,
   useTags,
@@ -44,7 +47,8 @@ import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
-import { countryFlag, countryName } from '../places'
+import { countryFlag, countryName, sungInOtherLanguages } from '../places'
+import { InfoNote } from '../components/InfoNote'
 import { COVER_PIXELS, useCoverSize, type CoverSize } from '../coverSize'
 import { useStoredChoice } from '../storedChoice'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
@@ -55,6 +59,7 @@ const SORTS: { value: ArtistSort; label: string }[] = [
   { value: 'plays', label: 'Most played' },
   { value: 'rating', label: 'Your rating' },
   { value: 'added', label: 'Recently added' },
+  { value: 'country', label: 'Country (A–Z)' },
 ]
 const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
 
@@ -243,6 +248,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
           remember={`albums:${serverId}:${q}|${sort}|${tag}|${type}`}
           serverId={serverId}
           albums={albums}
+          filters={{ q, sort, tag, type }}
           mode={view}
           wide={wide}
           onWide={setWide}
@@ -255,6 +261,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
 function AlbumFlowView({
   serverId,
   albums,
+  filters,
   mode,
   wide,
   onWide,
@@ -262,30 +269,32 @@ function AlbumFlowView({
 }: {
   serverId: number
   albums: ReturnType<typeof useLibraryAlbums>
+  /** What the list is filtered and sorted by. */
+  filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
   mode: FlowMode
   wide: boolean
   onWide: (wide: boolean) => void
   /** The list's name, to come back to the album it was on. */
   remember: string
 }) {
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, data } = albums
-  const loadMore = useCallback(() => {
-    if (!isFetchingNextPage) void fetchNextPage()
-  }, [isFetchingNextPage, fetchNextPage])
-  const items = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  if (albums.isPending) return <Spinner />
+  const first = albums.isPlaceholderData ? undefined : albums.data?.pages[0]
+  // The albums by position: the page it was left on is fetched along with the first.
+  const saved = useMemo(() => savedIndex(remember), [remember])
+  const window = useAlbumWindow(serverId, filters.q, filters.sort, filters.tag, filters.type, first, saved === undefined ? [] : [saved])
+  const index = useAlbumIndex(serverId, filters.q, filters.sort, filters.tag, filters.type)
+  if (albums.isPending || albums.isPlaceholderData) return <Spinner />
   if (albums.isError) return <Notice tone="error">{errorMessage(albums.error)}</Notice>
   return (
     <AlbumFlow
       serverId={serverId}
-      albums={items}
-      total={albums.data.pages[0]?.total ?? 0}
+      albums={window.albums}
+      total={first?.total ?? 0}
+      want={window.want}
+      index={index.data}
       mode={mode}
       wide={wide}
       onWide={onWide}
       remember={remember}
-      hasMore={Boolean(hasNextPage)}
-      loadMore={loadMore}
     />
   )
 }
@@ -486,8 +495,17 @@ function ArtistGrid({
         <p className="text-sm text-muted">No artists match.</p>
       ) : (
         <ul className={ARTIST_GRIDS[size]}>
-          {items.map((a) => (
-            <li key={a.rating_key}>
+          {items.map((a, i) => (
+            <Fragment key={a.rating_key}>
+              {sort === 'country' && (i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
+                <li className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0" aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}>
+                  <span aria-hidden className="text-lg leading-none">
+                    {a.country_code ? countryFlag(a.country_code) : '🌐'}
+                  </span>
+                  {a.country_code ? countryName(a.country_code) : 'Not known (yet)'}
+                </li>
+              )}
+            <li>
               <Link to={`/library/artists/${a.rating_key}`} className="group block">
                 <div className="relative">
                   <Artwork
@@ -506,6 +524,7 @@ function ArtistGrid({
                 <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
               </div>
             </li>
+            </Fragment>
           ))}
         </ul>
       )}
@@ -1075,7 +1094,17 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
-          <Card title="Similar artists">
+          <Card
+            title="Similar artists"
+            action={
+              sungInOtherLanguages(a.country) ? (
+                <InfoNote label="About similar artists">
+                  Similar artists are less reliable for artists from smaller countries. The match is
+                  often based on where they’re from, or the language they sing in, rather than how they sound.
+                </InfoNote>
+              ) : undefined
+            }
+          >
             <ul className="flex flex-wrap gap-2">
               {a.similar.map((s) =>
                 s.rating_key ? (
