@@ -1995,6 +1995,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/tracks/{rating_key}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream
+         * @description A song's file as it is (FLAC, MP3, …), with byte ranges for seeking.
+         */
+        get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Queue
+         * @description Start a play queue (as Plexamp starts one: with each song's loudness ramps).
+         */
+        post: operations["create_queue_api_servers__server_id__player_queues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/queues/{queue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Queue
+         * @description Part of a queue: `window` songs either side of item `center` (or the selected one).
+         */
+        get: operations["get_queue_api_servers__server_id__player_queues__queue_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/queues/{queue_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add To Queue
+         * @description Put songs into the queue, in exactly this order (after an item, or at the end).
+         */
+        post: operations["add_to_queue_api_servers__server_id__player_queues__queue_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move In Queue */
+        post: operations["move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove From Queue */
+        delete: operations["remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Timeline
+         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing).
+         */
+        post: operations["timeline_api_servers__server_id__player_timeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -11058,6 +11192,151 @@ export interface components {
             /** Is Owner */
             is_owner: boolean;
         };
+        /**
+         * QueueAdd
+         * @description Songs to put into the queue, kept in this order: after an item, or at the end.
+         */
+        QueueAdd: {
+            /** Rating Keys */
+            rating_keys: number[];
+            /**
+             * After Item Id
+             * @description None: at the end.
+             */
+            after_item_id?: number | null;
+        };
+        /**
+         * QueueCreate
+         * @description What to play: songs (in this order), an album, a playlist, an artist, or a station.
+         */
+        QueueCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "songs" | "album" | "playlist" | "artist" | "station";
+            /** Rating Keys */
+            rating_keys?: number[];
+            /**
+             * Key
+             * @description The album, playlist or artist.
+             */
+            key?: number | null;
+            /**
+             * Station
+             * @description A station's key, as Plex gives it.
+             */
+            station?: string | null;
+            /**
+             * Max Degrees
+             * @description A station's degrees of separation.
+             */
+            max_degrees?: number | null;
+            /**
+             * Shuffle
+             * @default false
+             */
+            shuffle: boolean;
+            /**
+             * Start Rating Key
+             * @description Start at this song.
+             */
+            start_rating_key?: number | null;
+        };
+        /**
+         * QueueItemOut
+         * @description A song in a play queue, with what the player needs for fades and level matching.
+         */
+        QueueItemOut: {
+            /**
+             * Item Id
+             * @description The item's id in the queue (a song can be in it twice).
+             */
+            item_id: number;
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Album Rating Key */
+            album_rating_key: number | null;
+            /** Artist Rating Key */
+            artist_rating_key: number | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Codec */
+            codec: string | null;
+            /** Container */
+            container: string | null;
+            /**
+             * Bitrate
+             * @description kbps.
+             */
+            bitrate: number | null;
+            /** Sampling Rate */
+            sampling_rate: number | null;
+            /** Bit Depth */
+            bit_depth: number | null;
+            /**
+             * Loudness
+             * @description Integrated loudness, LUFS.
+             */
+            loudness: number | null;
+            /**
+             * Gain
+             * @description The gain to the reference level, dB.
+             */
+            gain: number | null;
+            /** Peak */
+            peak: number | null;
+            /**
+             * Start Ramp
+             * @description The intro's level rising: (dB, seconds from the start) pairs.
+             */
+            start_ramp: [
+                number,
+                number
+            ][];
+            /**
+             * End Ramp
+             * @description The ending's level falling: (dB, seconds back from the end) pairs.
+             */
+            end_ramp: [
+                number,
+                number
+            ][];
+        };
+        /** QueueMove */
+        QueueMove: {
+            /**
+             * After Item Id
+             * @description None: to the start.
+             */
+            after_item_id: number | null;
+        };
+        /** QueueOut */
+        QueueOut: {
+            /** Queue Id */
+            queue_id: number;
+            /** Version */
+            version: number;
+            /** Selected Item Id */
+            selected_item_id: number | null;
+            /** Total */
+            total: number;
+            /** Shuffled */
+            shuffled: boolean;
+            /**
+             * Items
+             * @description Part of the queue, in order.
+             */
+            items: components["schemas"]["QueueItemOut"][];
+        };
         /** RateItemOut */
         RateItemOut: {
             /** Rating Key */
@@ -12864,6 +13143,32 @@ export interface components {
             configured: boolean;
             /** Client Id */
             client_id: string | null;
+        };
+        /**
+         * TimelineIn
+         * @description What the player is doing, for Plex (Now Playing, and counting the play).
+         */
+        TimelineIn: {
+            /** Queue Id */
+            queue_id: number;
+            /** Item Id */
+            item_id: number;
+            /** Rating Key */
+            rating_key: number;
+            /**
+             * Queue Version
+             * @default 1
+             */
+            queue_version: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "buffering" | "playing" | "paused" | "stopped";
+            /** Time Ms */
+            time_ms: number;
+            /** Duration Ms */
+            duration_ms: number;
         };
         /** TopItemOut */
         TopItemOut: {
@@ -16872,6 +17177,257 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UnsplashChosenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_api_servers__server_id__player_tracks__rating_key__stream_get: {
+        parameters: {
+            query: {
+                player: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_queue_api_servers__server_id__player_queues_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_queue_api_servers__server_id__player_queues__queue_id__get: {
+        parameters: {
+            query?: {
+                center?: number | null;
+                window?: number;
+            };
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_queue_api_servers__server_id__player_queues__queue_id__items_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+                queue_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+                queue_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_api_servers__server_id__player_timeline_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-plekstender-player": string;
+            };
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelineIn"];
             };
         };
         responses: {

@@ -1,16 +1,37 @@
-"""The player: songs streamed through Plekstender, with seeking."""
+"""The player: songs streamed through Plekstender (with seeking), Plex's play queues, songs
+put into them always in the order given, and the timelines Plex is told."""
 
 from __future__ import annotations
 
+import asyncio
+from typing import Any
+
+import httpx
 import pytest
 from fastapi import FastAPI
 
-from tests.fakes import FakePlex, sign_in
+from plekstender.player.queues import _in_order, parse_ramp
+from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
 
 PLAYER = "test-player-0001"
+HEAD = {**CSRF, "X-Plekstender-Player": PLAYER}
+
+
+def test_ramps_and_order_checks() -> None:
+    assert parse_ramp("-51.00 0.00;-9.76 0.40;3.05 8.50;") == [
+        (-51.0, 0.0),
+        (-9.76, 0.4),
+        (3.05, 8.5),
+    ]
+    assert parse_ramp(None) == []
+    assert parse_ramp("junk;1 2;x y") == [(1.0, 2.0)]
+    assert _in_order([1, 2, 5, 7, 9], [2, 5, 7])
+    assert not _in_order([1, 7, 2, 5, 9], [2, 5, 7])
+    assert not _in_order([1, 2, 5, 9, 7], [2, 5, 7])
+    assert not _in_order([1, 2], [3])
 
 
 async def test_stream_with_ranges(app: FastAPI, plex: FakePlex) -> None:
@@ -51,3 +72,168 @@ async def test_stream_only_what_the_user_can_see(app: FastAPI, plex: FakePlex) -
     assert (await friend.get(f"{base}/304/stream", params={"player": PLAYER})).status_code == 200
     # Hidden from this user in Plex: not streamed to them either.
     assert (await friend.get(f"{base}/305/stream", params={"player": PLAYER})).status_code == 404
+
+
+async def test_queues(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+
+    resp = await owner.post(base, json={"kind": "album", "key": 200}, headers=HEAD)
+    assert resp.status_code == 200, resp.text
+    q = resp.json()
+    assert [i["rating_key"] for i in q["items"]] == [300, 301]
+    assert q["selected_item_id"] == q["items"][0]["item_id"]
+    first = q["items"][0]
+    assert first["title"] == "Paranoid Android"
+    assert first["codec"] == "flac" and first["loudness"] == -9.5 and first["gain"] == -3.1
+    assert first["start_ramp"][:2] == [[-51.0, 0.0], [-9.76, 0.4]]
+    assert first["end_ramp"][-1] == [6.35, 10.55]
+    # Plex was asked as this browser's own player.
+    assert any(p.endswith(f"-{PLAYER}") for p in plex.queues.players)
+
+    songs = await owner.post(
+        base,
+        json={"kind": "songs", "rating_keys": [304, 300, 303], "start_rating_key": 300},
+        headers=HEAD,
+    )
+    s = songs.json()
+    assert [i["rating_key"] for i in s["items"]] == [304, 300, 303]
+    assert s["selected_item_id"] == s["items"][1]["item_id"]
+
+    station = await owner.post(
+        base,
+        json={"kind": "station", "station": "/library/sections/3/stations/1", "max_degrees": 2},
+        headers=HEAD,
+    )
+    assert station.status_code == 200 and station.json()["total"] == 6
+    assert "maxDegreesOfSeparation=2" in plex.queues.queues[station.json()["queue_id"]]["uri"]
+
+    bad = await owner.post(base, json={"kind": "station", "station": "/etc/passwd"}, headers=HEAD)
+    assert bad.status_code == 422
+    no_player = await owner.post(base, json={"kind": "album", "key": 200}, headers=CSRF)
+    assert no_player.status_code == 422
+
+    window = await owner.get(
+        f"{base}/{q['queue_id']}", params={"center": first["item_id"], "window": 5}, headers=HEAD
+    )
+    assert [i["rating_key"] for i in window.json()["items"]] == [300, 301]
+    assert (await owner.get(f"{base}/1", headers=HEAD)).status_code == 404
+
+
+async def _album_queue(owner: httpx.AsyncClient, base: str) -> dict[str, Any]:
+    resp = await owner.post(base, json={"kind": "album", "key": 201}, headers=HEAD)
+    assert resp.status_code == 200, resp.text
+    out: dict[str, Any] = resp.json()  # songs 302, 303
+    return out
+
+
+async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+
+    # A DJ's bridge from 302 to 303: 304, 300, 301 between them, in that order.
+    resp = await owner.post(
+        f"{base}/{qid}/items",
+        json={"rating_keys": [304, 300, 301], "after_item_id": first},
+        headers=HEAD,
+    )
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 300, 301, 303]
+    assert "move" not in plex.queues.calls  # (nothing to put right)
+    assert [i["rating_key"] for i in resp.json()["items"]][:4] == [302, 304, 300, 301]
+
+    # At the end, also in order.
+    await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301, 300]}, headers=HEAD)
+    assert plex.queues.order(qid) == [302, 304, 300, 301, 303, 301, 300]
+
+
+async def test_misplaced_songs_are_put_right(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+
+    # Plex puts two of the three in the wrong place (as Plexamp's DJ inserts sometimes end up):
+    # they're moved back where they belong before anything else happens to the queue.
+    plex.queues.misplace = 2
+    resp = await owner.post(
+        f"{base}/{qid}/items",
+        json={"rating_keys": [304, 300, 301], "after_item_id": first},
+        headers=HEAD,
+    )
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 300, 301, 303]
+    assert "move" in plex.queues.calls
+
+
+async def test_adds_at_once_dont_mix(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+
+    # Two sets of songs after the same song at the same time: one waits for the other, so
+    # each lands as one run, in its own order.
+    a, b = await asyncio.gather(
+        owner.post(
+            f"{base}/{qid}/items",
+            json={"rating_keys": [304, 300], "after_item_id": first},
+            headers=HEAD,
+        ),
+        owner.post(
+            f"{base}/{qid}/items",
+            json={"rating_keys": [301, 305], "after_item_id": first},
+            headers=HEAD,
+        ),
+    )
+    assert a.status_code == b.status_code == 200
+    order = plex.queues.order(qid)
+    assert order[0] == 302 and order[-1] == 303
+    middle = order[1:-1]
+    assert middle in ([304, 300, 301, 305], [301, 305, 304, 300])
+
+
+async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player"
+    q = await _album_queue(owner, f"{base}/queues")
+    qid = q["queue_id"]
+    one, two = (i["item_id"] for i in q["items"])
+
+    moved = await owner.post(
+        f"{base}/queues/{qid}/items/{two}/move", json={"after_item_id": None}, headers=HEAD
+    )
+    assert moved.status_code == 200
+    assert plex.queues.order(qid) == [303, 302]
+    gone = await owner.delete(f"{base}/queues/{qid}/items/{one}", headers=HEAD)
+    assert gone.status_code == 204
+    assert plex.queues.order(qid) == [303]
+
+    sent = await owner.post(
+        f"{base}/timeline",
+        json={
+            "queue_id": qid,
+            "item_id": two,
+            "rating_key": 303,
+            "queue_version": 3,
+            "state": "playing",
+            "time_ms": 15_000,
+            "duration_ms": 240_000,
+        },
+        headers=HEAD,
+    )
+    assert sent.status_code == 204, sent.text
+    assert plex.queues.timelines[-1] == {
+        "state": "playing",
+        "time": "15000",
+        "duration": "240000",
+        "ratingKey": "303",
+        "key": "/library/metadata/303",
+        "playQueueID": str(qid),
+        "playQueueItemID": str(two),
+        "playQueueVersion": "3",
+        "containerKey": f"/playQueues/{qid}",
+        "hasMDE": "1",
+    }

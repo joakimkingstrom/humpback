@@ -394,6 +394,72 @@ class PlexServerClient:
     async def delete_playlist(self, key: int) -> None:
         await self._request(f"/playlists/{key}", method="DELETE")
 
+    # --- play queues (the player's; Plex keeps them, as it does for Plexamp) ----------
+
+    async def create_play_queue(
+        self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
+    ) -> dict[str, Any]:
+        """A new play queue from `uri` (songs, an album, a playlist, a station), with each
+        song's loudness ramps (for the fades), as Plexamp asks for one."""
+        params: dict[str, Any] = {
+            "type": "audio",
+            "uri": uri,
+            "shuffle": int(shuffle),
+            "repeat": 0,
+            "includeChapters": 0,
+            "includeLoudnessRamps": 1,
+        }
+        if start_key is not None:
+            params["key"] = f"/library/metadata/{start_key}"
+        resp = await self._request("/playQueues", params=params, method="POST", player=player)
+        return _container(resp)
+
+    async def play_queue(
+        self, queue_id: int, *, center: int | None = None, window: int = 30, player: str
+    ) -> dict[str, Any]:
+        """Part of a play queue: `window` songs either side of item `center` (or of the
+        selected one)."""
+        params: dict[str, Any] = {"window": window, "includeLoudnessRamps": 1}
+        if center is not None:
+            params["center"] = center
+        resp = await self._request(f"/playQueues/{queue_id}", params=params, player=player)
+        return _container(resp)
+
+    async def play_queue_add(
+        self, queue_id: int, uri: str, *, after: int | None = None, player: str
+    ) -> dict[str, Any]:
+        """Put `uri`'s songs into a play queue: after item `after`, or at the end."""
+        params: dict[str, Any] = {"uri": uri}
+        if after is not None:
+            params["after"] = after
+        resp = await self._request(
+            f"/playQueues/{queue_id}", params=params, method="PUT", player=player
+        )
+        return _container(resp)
+
+    async def play_queue_move(
+        self, queue_id: int, item_id: int, *, after: int | None, player: str
+    ) -> dict[str, Any]:
+        """Move an item after another (or, with `after` None, to the start)."""
+        params = {"after": after} if after is not None else {}
+        resp = await self._request(
+            f"/playQueues/{queue_id}/items/{item_id}/move",
+            params=params,
+            method="PUT",
+            player=player,
+        )
+        return _container(resp)
+
+    async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
+        await self._request(
+            f"/playQueues/{queue_id}/items/{item_id}", method="DELETE", player=player
+        )
+
+    async def timeline(self, params: dict[str, Any], *, player: str) -> None:
+        """Tell Plex what the player is doing (playing, paused, stopped, and where): as
+        Plexamp does, so Plex shows it in Now Playing and counts the play."""
+        await self._request("/:/timeline", params=params, player=player)
+
     async def nearest(self, rating_key: int, limit: int = 30) -> list[dict[str, Any]]:
         """Sonically similar items (needs Plex Pass sonic analysis; otherwise empty or 404)."""
         data = await self._get(
@@ -402,6 +468,15 @@ class PlexServerClient:
         )
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
+
+
+def _container(resp: httpx.Response) -> dict[str, Any]:
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise PlexError("server returned invalid JSON") from exc
+    container: dict[str, Any] = data.get("MediaContainer", {}) if isinstance(data, dict) else {}
+    return container
 
 
 class ProbeResult(BaseModel):

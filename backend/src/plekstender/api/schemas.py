@@ -1619,7 +1619,88 @@ class PreviewOut(BaseModel):
 
 # --- the player (Play mode) ---------------------------------------------------------------
 
+
+class QueueItemOut(BaseModel):
+    """A song in a play queue, with what the player needs for fades and level matching."""
+
+    item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    album_rating_key: int | None
+    artist_rating_key: int | None
+    duration_ms: int | None
+    thumb: str | None
+    codec: str | None
+    container: str | None
+    bitrate: int | None = Field(description="kbps.")
+    sampling_rate: int | None
+    bit_depth: int | None
+    loudness: float | None = Field(description="Integrated loudness, LUFS.")
+    gain: float | None = Field(description="The gain to the reference level, dB.")
+    peak: float | None
+    start_ramp: list[tuple[float, float]] = Field(
+        description="The intro's level rising: (dB, seconds from the start) pairs."
+    )
+    end_ramp: list[tuple[float, float]] = Field(
+        description="The ending's level falling: (dB, seconds back from the end) pairs."
+    )
+
+
+class QueueOut(BaseModel):
+    queue_id: int
+    version: int
+    selected_item_id: int | None
+    total: int
+    shuffled: bool
+    items: list[QueueItemOut] = Field(description="Part of the queue, in order.")
+
+
 PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
+STATION_PATH = (
+    r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+$"
+    r"|^/library/metadata/\d+/station/[A-Za-z0-9_-]+$"
+)
+
+
+class QueueCreate(BaseModel):
+    """What to play: songs (in this order), an album, a playlist, an artist, or a station."""
+
+    kind: Literal["songs", "album", "playlist", "artist", "station"]
+    rating_keys: list[int] = Field(default_factory=list, max_length=500)
+    key: int | None = Field(default=None, description="The album, playlist or artist.")
+    station: str | None = Field(
+        default=None, pattern=STATION_PATH, description="A station's key, as Plex gives it."
+    )
+    max_degrees: int | None = Field(
+        default=None, ge=1, le=6, description="A station's degrees of separation."
+    )
+    shuffle: bool = False
+    start_rating_key: int | None = Field(default=None, description="Start at this song.")
+
+
+class QueueAdd(BaseModel):
+    """Songs to put into the queue, kept in this order: after an item, or at the end."""
+
+    rating_keys: list[int] = Field(min_length=1, max_length=100)
+    after_item_id: int | None = Field(default=None, description="None: at the end.")
+
+
+class QueueMove(BaseModel):
+    after_item_id: int | None = Field(description="None: to the start.")
+
+
+class TimelineIn(BaseModel):
+    """What the player is doing, for Plex (Now Playing, and counting the play)."""
+
+    queue_id: int
+    item_id: int
+    rating_key: int
+    queue_version: int = 1
+    state: Literal["buffering", "playing", "paused", "stopped"]
+    time_ms: int = Field(ge=0)
+    duration_ms: int = Field(ge=0)
 
 
 GameMode = Literal["track", "album", "artist"]
