@@ -265,6 +265,7 @@ function Cover({
 }) {
   const [flipped, onFlip] = useState(false)
   const flip = mode === 'flip'
+  const back = sleeve(item.colour, item.album_rating_key ?? item.rating_key)
   const face = 'absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]'
   return (
     <div
@@ -280,19 +281,35 @@ function Cover({
         {art ? <img src={art} alt="" className="size-full object-cover" /> : <span className="block size-full bg-surface-2" />}
       </button>
       <div
-        className={`${face} bg-surface/85 backdrop-blur-xl transition-opacity duration-500 ${flip ? '[transform:rotateY(180deg)]' : flipped ? '' : 'pointer-events-none opacity-0'}`}
+        className={`${face} ${back ? 'text-white' : 'bg-surface/85 backdrop-blur-xl'} transition-opacity duration-500 ${flip ? '[transform:rotateY(180deg)]' : flipped ? '' : 'pointer-events-none opacity-0'}`}
+        style={back ? { background: back } : undefined}
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-song]')) onFlip(false)
         }}
       >
-        {flipped && <TrackList serverId={serverId} item={item} player={player} />}
+        {flipped && <TrackList serverId={serverId} item={item} player={player} sleeve={Boolean(back)} />}
       </div>
     </div>
   )
 }
 
+/** The back of the sleeve (as on the stage and in the crate): the cover's colour, darkened so
+ * white reads on it, with one of four patterns (the same one for the same album). */
+function sleeve(colour: string | null | undefined, seed: number): string | null {
+  if (!colour) return null
+  const ink = 'rgba(255,255,255,.08)'
+  const pattern = [
+    `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 16px)`,
+    `radial-gradient(${ink} 2.4px, transparent 2.8px) 0 0 / 18px 18px`,
+    `repeating-radial-gradient(circle at 80% 82%, transparent 0 24px, ${ink} 24px 26px)`,
+    `repeating-linear-gradient(0deg, ${ink} 0 2px, transparent 2px 16px)`,
+  ][Math.abs(seed) % 4]
+  return `${pattern}, color-mix(in srgb, ${colour} 72%, black)`
+}
+
 /** The album's songs (when an album plays), or what the queue has. */
-function TrackList({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
+function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
+  const muted = sleeve ? 'text-white/60' : 'text-muted'
   const fromAlbum = player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key)
   const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
@@ -311,11 +328,12 @@ function TrackList({ serverId, item, player }: { serverId: number; item: QueueIt
   }
   return (
     <div className="flex h-full flex-col p-5 text-left">
-      <div className="mb-3 min-w-0 border-b border-border pb-3">
+      <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
+        {/* (Big to small: the artist, then the album.) */}
+        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} songs`}</span>
         <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
-        <span className="text-xs text-muted">{fromAlbum ? item.artist : `${player.total} songs`}</span>
       </div>
-      <ol className="min-h-0 flex-1 overflow-y-auto">
+      <ol className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
         {rows.map((row, i) => {
           const now = row.key === item.rating_key
           return (
@@ -324,14 +342,16 @@ function TrackList({ serverId, item, player }: { serverId: number; item: QueueIt
                 type="button"
                 data-song
                 onClick={() => play(row)}
-                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface-2 ${now ? 'text-accent' : ''}`}
+                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm ${
+                  sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
+                }`}
               >
-                <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{now ? '♪' : i + 1}</span>
+                <span className={`w-5 shrink-0 text-right text-xs tabular-nums ${muted}`}>{now ? '♪' : i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">
+                  {row.sub && !fromAlbum && <span className={muted}>{row.sub} · </span>}
                   {row.title}
-                  {row.sub && !fromAlbum && <span className="text-muted"> · {row.sub}</span>}
                 </span>
-                <span className="text-xs text-muted tabular-nums">{clock((row.ms ?? 0) / 1000)}</span>
+                <span className={`text-xs tabular-nums ${muted}`}>{clock((row.ms ?? 0) / 1000)}</span>
               </button>
             </li>
           )
