@@ -69,7 +69,7 @@ async def wanted(db: AsyncSession) -> dict[str, str]:
     return found
 
 
-async def _fanart(
+async def fanart_data(
     http: httpx.AsyncClient, settings: Settings, api_key: str, mbid: str
 ) -> dict[str, Any]:
     try:
@@ -91,7 +91,7 @@ async def _fanart(
     return data if isinstance(data, dict) else {}
 
 
-def _best(data: dict[str, Any], kinds: tuple[str, ...]) -> str | None:
+def best(data: dict[str, Any], kinds: tuple[str, ...]) -> str | None:
     """The most liked image of the first of these kinds that has any."""
     for kind in kinds:
         items = [
@@ -104,7 +104,7 @@ def _best(data: dict[str, Any], kinds: tuple[str, ...]) -> str | None:
     return None
 
 
-def _save(target: Path, body: bytes) -> None:
+def save(target: Path, body: bytes) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_suffix(".part")
     part.write_bytes(body)
@@ -123,9 +123,9 @@ async def _look_up(
         values["mbid"] = mbid
         saved: dict[str, bool] = dict.fromkeys(KINDS, False)
         if mbid:
-            data = await _fanart(http, settings, api_key, mbid)
+            data = await fanart_data(http, settings, api_key, mbid)
             for kind, (fanart_kinds, box) in FANART.items():
-                url = _best(data, fanart_kinds)
+                url = best(data, fanart_kinds)
                 if not url:
                     continue
                 try:
@@ -133,7 +133,7 @@ async def _look_up(
                     body, _ = await asyncio.to_thread(images.thumbnail, raw, box)
                 except FetchError, ImageError:
                     continue
-                await asyncio.to_thread(_save, path(settings, mbid, kind), body)
+                await asyncio.to_thread(save, path(settings, mbid, kind), body)
                 saved[kind] = True
         values |= saved
     except SourceError as exc:

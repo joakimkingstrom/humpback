@@ -77,7 +77,10 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     assert [a["rating_key"] for a in found] == asked[:2]
     album = (await owner.get(f"/api/servers/{sid}/library/albums/{keys['OK Computer']}")).json()
     assert [t["title"] for t in found[0]["tracks"]] == [t["title"] for t in album["tracks"]]
-    assert set(found[0]["tracks"][0]) == {"title", "duration_ms", "disc", "number"}
+    assert set(found[0]["tracks"][0]) == {"rating_key", "title", "duration_ms", "disc", "number"}
+    assert [t["rating_key"] for t in found[0]["tracks"]] == [
+        t["rating_key"] for t in album["tracks"]
+    ]
     too_many = {"albums": list(range(61))}
     assert (
         await owner.get(f"/api/servers/{sid}/library/tracklists", params=too_many)

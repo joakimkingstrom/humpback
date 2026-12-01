@@ -790,7 +790,8 @@ export interface paths {
         /**
          * Tracklists
          * @description The track lists of these albums (titles, lengths, disc and number), in album order:
-         *     the backs of the sleeves in Library → Albums' and the artist page's crate.
+         *     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
+         *     flipped album's back plays).
          */
         get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
         put?: never;
@@ -3982,6 +3983,27 @@ export interface paths {
          * @description Mark the cover as fine as it is (or not): kept ones leave the lists to improve.
          */
         put: operations["keep_api_servers__server_id__artwork_albums__rating_key__keep_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/fanart/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Fanart
+         * @description The artist's most liked fanart.tv background, or its HD logo (404: none, or fanart.tv
+         *     isn't set up).
+         */
+        get: operations["artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13653,6 +13675,8 @@ export interface components {
         };
         /** TracklistTrack */
         TracklistTrack: {
+            /** Rating Key */
+            rating_key: number;
             /** Title */
             title: string;
             /** Duration Ms */
@@ -20880,6 +20904,47 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_fanart_api_servers__server_id__library_artists__rating_key__fanart__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+                kind: "background" | "logo";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

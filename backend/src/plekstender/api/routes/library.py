@@ -1814,11 +1814,19 @@ async def tracklists(
     albums: Annotated[list[int], Query(max_length=60)],
 ) -> TracklistsOut:
     """The track lists of these albums (titles, lengths, disc and number), in album order:
-    the backs of the sleeves in Library → Albums' and the artist page's crate."""
+    the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
+    flipped album's back plays)."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
-        select(Track.album_rating_key, Track.title, Track.duration_ms, Track.disc, Track.number)
+        select(
+            Track.album_rating_key,
+            Track.rating_key,
+            Track.title,
+            Track.duration_ms,
+            Track.disc,
+            Track.number,
+        )
         .join(state, cond)
         .where(*where, Track.album_rating_key.in_(albums))
         .order_by(
@@ -1826,11 +1834,13 @@ async def tracklists(
         )
     )
     found: dict[int, list[TracklistTrack]] = {}
-    for album, title, duration_ms, disc, number in rows:
+    for album, key, title, duration_ms, disc, number in rows:
         if album is None:
             continue
         found.setdefault(album, []).append(
-            TracklistTrack(title=title, duration_ms=duration_ms, disc=disc, number=number)
+            TracklistTrack(
+                rating_key=key, title=title, duration_ms=duration_ms, disc=disc, number=number
+            )
         )
     return TracklistsOut(
         albums=[

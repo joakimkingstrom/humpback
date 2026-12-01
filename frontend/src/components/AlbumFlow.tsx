@@ -8,10 +8,12 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { glarePosition, glareStyle, isSpecialEdition, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import { start as play } from '../player/engine'
+import { backRows, glarePosition, glareStyle, isSpecialEdition, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -160,6 +162,8 @@ export function AlbumFlow({
   /** Where to go once the open album has flipped back (it goes back first). */
   const pendingTo = useRef<number | null>(null)
   const [flipped, setFlipped] = useState<number | null>(null)
+  /** All the way round (its songs can be played from its back). */
+  const [turned, setTurned] = useState(false)
   const lpRef = useRef<HTMLDivElement>(null)
   const albumsRef = useRef(albums)
   const frame = useRef(0)
@@ -386,6 +390,7 @@ export function AlbumFlow({
   const unflip = useCallback(() => {
     if (flipAt.current === null) return
     flipTo.current = 0
+    setTurned(false)
     if (reduced) {
       flipAmt.current = 0
       flipAt.current = null
@@ -406,6 +411,7 @@ export function AlbumFlow({
     setFlipped(at)
     if (reduced) {
       flipAmt.current = flipTo.current
+      setTurned(true)
       place()
     } else kick()
   }, [kick, reduced, place, unflip])
@@ -449,7 +455,10 @@ export function AlbumFlow({
         // Steady in time, so out and back take the same (the easing is in how each part is drawn).
         const dir = Math.sign(flipTo.current - flipAmt.current)
         flipAmt.current += reduced ? flipTo.current - flipAmt.current : (dir * dt) / LOOK.flipMs
-        if ((flipTo.current - flipAmt.current) * dir <= 0) flipAmt.current = flipTo.current
+        if ((flipTo.current - flipAmt.current) * dir <= 0) {
+          flipAmt.current = flipTo.current
+          if (flipTo.current > 0) setTurned(true)
+        }
       }
       place()
       if (flipAmt.current === 0 && flipTo.current === 0 && flipAt.current !== null) {
@@ -678,6 +687,7 @@ export function AlbumFlow({
     go(pos.current)
   }
 
+  const sleeveOf = useCallback((i: number) => parts.current.get(i)?.el?.querySelector<HTMLElement>('.flow-sleeve') ?? null, [])
   const register = useCallback((i: number, part: keyof Parts, node: HTMLElement | null) => {
     if (part === 'el') {
       if (node) parts.current.set(i, { ...parts.current.get(i), el: node })
@@ -746,6 +756,17 @@ export function AlbumFlow({
             </div>
           )}
         </div>
+        {turned && flipped !== null && albums[flipped] && (
+          <BackSongs
+            key={albums[flipped]!.rating_key}
+            serverId={serverId}
+            album={albums[flipped]!}
+            tracks={tracks.get(albums[flipped]!.rating_key) ?? []}
+            sleeve={sleeveOf}
+            index={flipped}
+            stage={stageRef}
+          />
+        )}
         {mode === 'stage' && onWide && (
           <Tooltip content={wide ? 'Back to the page’s width' : 'Wider: the window’s width'} className="absolute bottom-3 right-3 z-[5000]">
             <button
@@ -939,6 +960,60 @@ const Sleeve = memo(function Sleeve({
     </>
   )
 })
+
+/** A flipped album's songs, over its back where they're drawn: a click plays the album from that
+ * song. (The back is a picture; these sit on its rows.) */
+function BackSongs({
+  serverId,
+  album,
+  tracks,
+  sleeve,
+  index,
+  stage,
+}: {
+  serverId: number
+  album: FlowAlbum
+  tracks: { title: string; rating_key?: number }[]
+  sleeve: (index: number) => HTMLElement | null
+  index: number
+  stage: RefObject<HTMLDivElement | null>
+}) {
+  const [box, setBox] = useState<{ left: number; top: number; side: number } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = sleeve(index)
+      const within = stage.current?.getBoundingClientRect()
+      if (!el || !within) return setBox(null)
+      const r = el.getBoundingClientRect()
+      setBox({ left: r.left - within.left, top: r.top - within.top, side: r.width })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [sleeve, index, stage])
+  if (!box) return null
+  const pct = (n: number) => `${(n / 400) * 100}%`
+  return (
+    <div className="absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its songs`}>
+      {backRows(tracks.length).map(({ k, x, y, row, width }) => {
+        const t = tracks[k]
+        if (t.rating_key === undefined) return null
+        return (
+          <button
+            key={k}
+            type="button"
+            role="listitem"
+            aria-label={`Play ${t.title}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => void play(serverId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
+            className="absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+            style={{ left: pct(x - 5), top: pct(y - 12), width: pct(width + 8), height: pct(Math.max(14, row - 1)) }}
+          />
+        )
+      })}
+    </div>
+  )
+}
 
 const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 

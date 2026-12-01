@@ -5,7 +5,22 @@
  */
 
 export type Rgb = [number, number, number]
-export type BackTrack = { title: string; duration_ms?: number | null }
+export type BackTrack = { title: string; duration_ms?: number | null; rating_key?: number }
+
+/** Where a sleeve back's songs are, on its 400 × 400 face as it reads (two sides; rows shrink
+ * to fit, and a long list ends with how many more): each song's place, its baseline, and the
+ * row it has (to click on a flipped album's back). */
+export function backRows(count: number): { k: number; side: 0 | 1; at: number; x: number; y: number; row: number; width: number }[] {
+  const room = 232
+  const shown = Math.min(count, 2 * Math.floor(room / 13))
+  const rowsPerSide = Math.max(1, Math.ceil(shown / 2))
+  const row = Math.min(33, room / rowsPerSide)
+  return Array.from({ length: shown }, (_, k) => {
+    const side = k < rowsPerSide ? 0 : 1
+    const at = side ? k - rowsPerSide : k
+    return { k, side, at, x: 36 + side * 176, y: 98 + at * row, row, width: 160 }
+  })
+}
 
 /** A seeded random number generator (the same album always looks the same). */
 export function seeded(seed: number): () => number {
@@ -112,17 +127,10 @@ export function sleeveBack({
   g.fillText(fit(g, title, 352), 24, 49)
 
   const list = tracks ?? []
-  // Two sides; rows shrink to fit, and a long list ends with how many more.
-  const room = 232
-  const shown = Math.min(list.length, 2 * Math.floor(room / 13))
-  const rowsPerSide = Math.max(1, Math.ceil(shown / 2))
-  const row = Math.min(33, room / rowsPerSide)
-  const lengths = row >= 24
-  for (let k = 0; k < shown; k++) {
-    const side = k < rowsPerSide ? 0 : 1
-    const at = side ? k - rowsPerSide : k
-    const x = 36 + side * 176
-    const y = 98 + at * row
+  const rows = backRows(list.length)
+  const shown = rows.length
+  for (const { k, side, at, x, y, row } of rows) {
+    const lengths = row >= 24
     if (at === 0) {
       g.fillStyle = 'rgba(255,255,255,.55)'
       g.font = '600 9px Inter, system-ui, sans-serif'
