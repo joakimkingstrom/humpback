@@ -22,6 +22,7 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { openNowPlaying } from '../player/nowPlaying'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { Tooltip } from './Tooltip'
@@ -177,8 +178,20 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           </div>
         </div>
       </div>
-      <div ref={cover} className="group/mini absolute overflow-hidden bg-surface-2 shadow" style={{ left: 10, top: 10, width: 56, height: 56 }}>
+      <div ref={cover} data-np-cover className="group/mini absolute overflow-hidden bg-surface-2 shadow" style={{ left: 10, top: 10, width: 56, height: 56 }}>
         {src && <img src={src} alt="" className="size-full object-cover" draggable={false} />}
+        {!isMini && !mini && (
+          <Tooltip content="Now playing" className="absolute inset-0">
+            <button
+              type="button"
+              aria-label="Open now playing"
+              onClick={(e) => openNowPlaying(e.currentTarget)}
+              className="flex size-full items-center justify-center bg-black/40 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+            >
+              <Icon d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" className="size-5" />
+            </button>
+          </Tooltip>
+        )}
         {isMini && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover/mini:opacity-100 focus-within:opacity-100">
             <Tooltip content={busy ? 'Pause' : 'Play'}>
