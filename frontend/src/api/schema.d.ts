@@ -2036,6 +2036,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/hubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hubs
+         * @description Plex's home hubs for the user's music libraries (recently played and the like): their
+         *     albums, artists and songs, for Play mode's home.
+         */
+        get: operations["hubs_api_servers__server_id__player_hubs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/radio/{rating_key}": {
         parameters: {
             query?: never;
@@ -8761,6 +8782,37 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** HubItemOut */
+        HubItemOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "track";
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Thumb */
+            thumb: string | null;
+        };
+        /**
+         * HubOut
+         * @description One of Plex's home hubs for the library (e.g. "music.recent.played").
+         */
+        HubOut: {
+            /**
+             * Id
+             * @description Plex's hub identifier, without the library's number.
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Items */
+            items: components["schemas"]["HubItemOut"][];
+        };
         /** IdentifyApplyIn */
         IdentifyApplyIn: {
             /** Choices */
@@ -11271,6 +11323,11 @@ export interface components {
              * @default false
              */
             square_covers: boolean;
+            /**
+             * Play Home
+             * @description Play mode's home: the widgets shown, in order (None: the standard set).
+             */
+            play_home?: string[] | null;
         };
         /** PresetRoleIn */
         PresetRoleIn: {
@@ -17414,6 +17471,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hubs_api_servers__server_id__player_hubs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubOut"][];
                 };
             };
             /** @description Validation Error */
