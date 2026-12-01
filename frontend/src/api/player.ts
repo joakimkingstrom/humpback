@@ -85,3 +85,12 @@ export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Sta
     api.GET('/api/servers/{server_id}/player/radio/{rating_key}', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
   )
 }
+
+export type Lyrics = Schemas['LyricsOut']
+
+/** A song's lyrics (timed by the word or the line, plain, or none). */
+export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
+  return unwrap(
+    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+  )
+}

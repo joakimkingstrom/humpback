@@ -1,0 +1,614 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
+import { usePlayerSettings, useSetPreferences } from '../api/hooks'
+import { imageUrl, useAlbum, useArtist } from '../api/library'
+import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { countryFlag, countryName } from '../places'
+import {
+  current,
+  cycleRepeat,
+  jumpTo,
+  next,
+  previous,
+  seek,
+  setVolume,
+  start,
+  toggle,
+  toggleMute,
+  toggleShuffle,
+  usePlayer,
+  type PlayerState,
+} from '../player/engine'
+import { formatLabel } from '../player/format'
+import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { Tooltip } from './Tooltip'
+
+/**
+ * Now playing, full screen (as in the Play mockup). It slides up from the bottom as the bar's
+ * cover grows into the big one (and back down, the cover shrinking back into the bar). The big
+ * cover on a blurred copy of itself; a click turns it over (or fades, a setting) to the track
+ * list: the album's songs, or a radio's or playlist's queue; a click on a song plays it, off
+ * one turns it back. The cover on the left or the right; the browser's full screen. About and
+ * Lyrics in a panel from the right edge: lyrics follow the song by the line (or the word), and a
+ * click on a line goes there.
+ */
+
+const MS = 560
+
+export function NowPlaying() {
+  const view = useNowPlayingView()
+  const player = usePlayer()
+  const item = current()
+  const [shown, setShown] = useState(false) // (stays while it slides away)
+  if (view.open && !shown) setShown(true)
+  useEffect(() => {
+    if (!item && view.open) closeNowPlaying()
+  }, [item, view.open])
+  if (!shown || !item || player.serverId === null) return null
+  return <View player={player} item={item} serverId={player.serverId} open={view.open} from={view.from} panel={view.panel} onGone={() => setShown(false)} />
+}
+
+function View({
+  player,
+  item,
+  serverId,
+  open,
+  from,
+  panel,
+  onGone,
+}: {
+  player: PlayerState
+  item: QueueItem
+  serverId: number
+  open: boolean
+  from: DOMRect | null
+  panel: 'about' | 'lyrics' | null
+  onGone: () => void
+}) {
+  const root = useRef<HTMLDivElement>(null)
+  const coverBox = useRef<HTMLDivElement>(null)
+  const settings = usePlayerSettings()
+  const save = useSetPreferences()
+  // (No movement for those who'd rather not, or where the browser can't animate.)
+  const still =
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true || typeof HTMLElement.prototype.animate !== 'function'
+  const art = imageUrl(serverId, item.thumb, 1200)
+
+  // In: slides up while the bar's cover grows into the big one. Out: the other way round.
+  useLayoutEffect(() => {
+    const el = root.current
+    const box = coverBox.current
+    if (!el) return
+    const easing = 'cubic-bezier(.2, .8, .2, 1)'
+    if (open) {
+      if (still) return
+      el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: MS, easing })
+      if (from && box && art) fly(from, box.getBoundingClientRect(), art, box, easing)
+    } else {
+      if (still) return onGone()
+      const bar = document.querySelector('[data-np-cover]')?.getBoundingClientRect()
+      if (bar && box && art) fly(box.getBoundingClientRect(), bar, art, box, easing)
+      el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: MS, easing, fill: 'forwards' }).onfinish = onGone
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  // Esc: the panel first, then the view.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.fullscreenElement) return
+      if (panel) setPanel(null)
+      else closeNowPlaying()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [panel])
+
+  const right = settings.cover_side === 'right'
+  const swapSides = () => save.mutate({ player: { ...settings, cover_side: right ? 'left' : 'right' } })
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void root.current?.requestFullscreen?.()
+  }
+
+  return (
+    <div ref={root} role="dialog" aria-label="Now playing" aria-modal="true" className="np-full fixed inset-0 z-40 overflow-hidden text-text">
+      <div className="absolute inset-0 -z-10 bg-bg" aria-hidden>
+        {art && <img src={art} alt="" className="size-full scale-125 object-cover opacity-80 blur-[70px] saturate-125" />}
+        <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_30%_40%,color-mix(in_srgb,var(--color-bg)_35%,transparent),color-mix(in_srgb,var(--color-bg)_78%,transparent))]" />
+      </div>
+
+      <div className="absolute right-4 top-4 z-10 flex gap-1">
+        <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
+          <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
+        </RoundButton>
+        <RoundButton label="Full screen" onClick={fullscreen}>
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </RoundButton>
+        <RoundButton label="Close now playing" onClick={closeNowPlaying}>
+          <path d="m6 9 6 6 6-6" />
+        </RoundButton>
+      </div>
+
+      <div
+        className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-300 ${panel ? 'pr-[26rem]' : ''} ${right ? 'flex-row-reverse' : ''}`}
+      >
+        <div
+          ref={coverBox}
+          className={`relative aspect-square shrink-0 transition-[width] duration-300 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
+        >
+          {/* (Another album: the cover's the right way up again.) */}
+          <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
+        </div>
+        <Info serverId={serverId} item={item} player={player} panel={panel} />
+      </div>
+
+      <Tooltip content={panel ? 'Close the panel' : 'About and lyrics'} className="absolute right-0 top-1/2 z-10 -translate-y-1/2">
+        <button
+          type="button"
+          aria-label={panel ? 'Close the panel' : 'About and lyrics'}
+          onClick={() => setPanel(panel ? null : 'about')}
+          className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
+        >
+          <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </button>
+      </Tooltip>
+      {panel && <Panel serverId={serverId} item={item} player={player} tab={panel} />}
+    </div>
+  )
+}
+
+/** A copy of the cover flying from one place to another (the big cover hidden meanwhile): put
+ * where it ends, and moved there from where it starts. */
+function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: string) {
+  const img = document.createElement('img')
+  img.src = src
+  Object.assign(img.style, {
+    position: 'fixed',
+    left: `${b.left}px`,
+    top: `${b.top}px`,
+    width: `${b.width}px`,
+    height: `${b.height}px`,
+    zIndex: '45',
+    objectFit: 'cover',
+    borderRadius: '12px',
+    transformOrigin: '0 0',
+    pointerEvents: 'none',
+  })
+  document.body.appendChild(img)
+  big.style.visibility = 'hidden'
+  const startAt = `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`
+  img.animate([{ transform: startAt }, { transform: 'none' }], { duration: MS, easing, fill: 'forwards' }).onfinish = () => {
+    img.remove()
+    big.style.visibility = ''
+  }
+}
+
+function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className="flex size-10 items-center justify-center rounded-full bg-surface/50 text-muted backdrop-blur hover:bg-surface/80 hover:text-text"
+      >
+        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          {children}
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
+// --- the cover, and its back: the track list ------------------------------------------------
+
+function Cover({
+  serverId,
+  item,
+  art,
+  player,
+  mode,
+}: {
+  serverId: number
+  item: QueueItem
+  art: string | null
+  player: PlayerState
+  mode: 'flip' | 'fade'
+}) {
+  const [flipped, onFlip] = useState(false)
+  const flip = mode === 'flip'
+  const face = 'absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]'
+  return (
+    <div
+      className={`relative size-full transition-transform duration-700 [transform-style:preserve-3d] ${flip && flipped ? '[transform:rotateY(180deg)]' : ''}`}
+      style={{ transitionTimingFunction: 'cubic-bezier(.2,.8,.2,1)' }}
+    >
+      <button
+        type="button"
+        aria-label="Show the track list"
+        onClick={() => onFlip(true)}
+        className={`${face} transition-opacity duration-500 ${!flip && flipped ? 'pointer-events-none opacity-0' : ''}`}
+      >
+        {art ? <img src={art} alt="" className="size-full object-cover" /> : <span className="block size-full bg-surface-2" />}
+      </button>
+      <div
+        className={`${face} bg-surface/85 backdrop-blur-xl transition-opacity duration-500 ${flip ? '[transform:rotateY(180deg)]' : flipped ? '' : 'pointer-events-none opacity-0'}`}
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('[data-song]')) onFlip(false)
+        }}
+      >
+        {flipped && <TrackList serverId={serverId} item={item} player={player} />}
+      </div>
+    </div>
+  )
+}
+
+/** The album's songs (when an album plays), or what the queue has. */
+function TrackList({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
+  const fromAlbum = player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key)
+  const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
+  const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
+    fromAlbum && album.data
+      ? album.data.tracks.map((t) => ({
+          key: t.rating_key,
+          title: t.title,
+          sub: t.original_title,
+          ms: t.duration_ms,
+          itemId: player.items.find((x) => x.rating_key === t.rating_key)?.item_id ?? null,
+        }))
+      : player.items.map((x) => ({ key: x.rating_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
+  const play = (row: (typeof rows)[number]) => {
+    if (row.itemId !== null) return jumpTo(row.itemId)
+    void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
+  }
+  return (
+    <div className="flex h-full flex-col p-5 text-left">
+      <div className="mb-3 min-w-0 border-b border-border pb-3">
+        <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
+        <span className="text-xs text-muted">{fromAlbum ? item.artist : `${player.total} songs`}</span>
+      </div>
+      <ol className="min-h-0 flex-1 overflow-y-auto">
+        {rows.map((row, i) => {
+          const now = row.key === item.rating_key
+          return (
+            <li key={`${row.key}-${i}`}>
+              <button
+                type="button"
+                data-song
+                onClick={() => play(row)}
+                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface-2 ${now ? 'text-accent' : ''}`}
+              >
+                <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{now ? '♪' : i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {row.title}
+                  {row.sub && !fromAlbum && <span className="text-muted"> · {row.sub}</span>}
+                </span>
+                <span className="text-xs text-muted tabular-nums">{clock((row.ms ?? 0) / 1000)}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+// --- the song, and the controls -------------------------------------------------------------
+
+function Info({ serverId, item, player, panel }: { serverId: number; item: QueueItem; player: PlayerState; panel: 'about' | 'lyrics' | null }) {
+  const navigate = useNavigate()
+  const lyrics = useLyrics(serverId, item.rating_key)
+  const busy = player.status === 'playing' || player.status === 'loading'
+  const go = (to: string) => {
+    closeNowPlaying()
+    navigate(to)
+  }
+  const label = formatLabel(item)
+  const lyricKind = lyrics.data?.kind
+  return (
+    <div className="min-w-[20rem] flex-1 space-y-6">
+      <div className="min-w-0">
+        {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
+        <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
+        <p className="mt-2 truncate text-lg text-muted">
+          {item.artist_rating_key ? (
+            <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
+              {item.artist}
+            </button>
+          ) : (
+            item.artist
+          )}
+          {item.album && (
+            <>
+              {' · '}
+              {item.album_rating_key ? (
+                <button type="button" onClick={() => go(`/library/albums/${item.album_rating_key}`)} className="hover:text-text hover:underline">
+                  {item.album}
+                </button>
+              ) : (
+                item.album
+              )}
+            </>
+          )}
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          {label && <span className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted tabular-nums">{label}</span>}
+          {(lyricKind === 'word' || lyricKind === 'synced') && (
+            <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
+              <button
+                type="button"
+                onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
+                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted hover:text-text"
+              >
+                {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
+              </button>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+
+      <Progress player={player} />
+
+      <div className="flex items-center gap-2">
+        <Control label="Shuffle" on={player.shuffled} onClick={() => void toggleShuffle()} d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        <Control label="Previous" onClick={previous} d="M19 20 9 12l10-8v16ZM5 19V5" />
+        <Tooltip content={busy ? 'Pause' : 'Play'}>
+          <button
+            type="button"
+            aria-label={busy ? 'Pause' : 'Play'}
+            onClick={toggle}
+            className="mx-1 flex size-16 items-center justify-center rounded-full bg-text text-bg shadow-lg transition-transform hover:scale-105"
+          >
+            {busy ? (
+              <svg viewBox="0 0 24 24" className="size-7" aria-hidden>
+                <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+                <rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="ml-1 size-7" aria-hidden>
+                <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+              </svg>
+            )}
+          </button>
+        </Tooltip>
+        <Control label="Next" onClick={next} d="m5 4 10 8-10 8V4ZM19 5v14" />
+        <Control
+          label="Repeat"
+          on={player.repeat !== 'off'}
+          onClick={cycleRepeat}
+          d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
+          badge={player.repeat === 'one' ? '1' : undefined}
+        />
+        <div className="ml-auto flex items-center gap-1">
+          <Control label={player.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} d={player.muted || player.volume === 0 ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6' : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'} />
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={player.muted ? 0 : player.volume}
+            aria-label="Volume"
+            onChange={(e) => setVolume(Number(e.target.value))}
+            className={panel ? 'hidden' : 'w-28'}
+            style={{ '--fill': `${(player.muted ? 0 : player.volume) * 100}%` } as CSSProperties}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Control({ label, onClick, d, on, badge }: { label: string; onClick: () => void; d: string; on?: boolean; badge?: string }) {
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        onClick={onClick}
+        className={`relative flex size-11 items-center justify-center rounded-full hover:bg-surface/60 ${on ? 'text-accent' : 'text-muted hover:text-text'}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={d} />
+        </svg>
+        {badge && <span className="absolute text-[9px] font-bold">{badge}</span>}
+      </button>
+    </Tooltip>
+  )
+}
+
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** The song's progress: press or drag anywhere on it; arrow keys. */
+function Progress({ player }: { player: PlayerState }) {
+  const line = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<number | null>(null)
+  const length = player.duration
+  const shown = drag ?? player.position
+  const at = (x: number) => {
+    const r = line.current!.getBoundingClientRect()
+    return Math.max(0, Math.min(1, (x - r.left) / r.width)) * length
+  }
+  return (
+    <div>
+      <div
+        ref={line}
+        role="slider"
+        tabIndex={0}
+        aria-label="Where in the song"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(length)}
+        aria-valuenow={Math.round(shown)}
+        aria-valuetext={`${clock(shown)} of ${clock(length)}`}
+        className="group relative flex h-5 cursor-pointer touch-none items-center"
+        onPointerDown={(e) => {
+          if (!length) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          setDrag(at(e.clientX))
+          seek(at(e.clientX))
+        }}
+        onPointerMove={(e) => {
+          if (drag === null) return
+          setDrag(at(e.clientX))
+          seek(at(e.clientX))
+        }}
+        onPointerUp={() => setDrag(null)}
+        onPointerCancel={() => setDrag(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') seek(player.position + 5)
+          if (e.key === 'ArrowLeft') seek(player.position - 5)
+        }}
+      >
+        <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${length ? (shown / length) * 100 : 0}%` }} />
+          <div
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"
+            style={{ left: `${length ? (shown / length) * 100 : 0}%` }}
+          />
+        </div>
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-muted tabular-nums">
+        <span>{clock(shown)}</span>
+        <span>-{clock(Math.max(0, length - shown))}</span>
+      </div>
+    </div>
+  )
+}
+
+// --- About and Lyrics ------------------------------------------------------------------------
+
+function useLyrics(serverId: number, ratingKey: number) {
+  return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
+}
+
+function Panel({ serverId, item, player, tab }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics' }) {
+  return (
+    <aside className="np-panel absolute inset-y-0 right-0 z-10 flex w-[24rem] flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl" aria-label="About and lyrics">
+      <div role="tablist" className="flex gap-1 p-3 pr-12">
+        {(['about', 'lyrics'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setPanel(t)}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
+          >
+            {t === 'about' ? 'About' : 'Lyrics'}
+          </button>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+        {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
+      </div>
+    </aside>
+  )
+}
+
+function About({ serverId, item }: { serverId: number; item: QueueItem }) {
+  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
+  const album = useAlbum(serverId, item.album_rating_key ?? 0)
+  const navigate = useNavigate()
+  const a = item.artist_rating_key ? artist.data : undefined
+  const al = item.album_rating_key ? album.data : undefined
+  return (
+    <div className="space-y-6 text-sm leading-relaxed">
+      {a && (
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 font-display text-xl font-bold">
+            {a.title}
+            {a.country && countryFlag(a.country) && (
+              <span role="img" aria-label={`From ${countryName(a.country)}`}>
+                {countryFlag(a.country)}
+              </span>
+            )}
+          </h3>
+          {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
+          {a.similar.length > 0 && (
+            <div className="mt-4">
+              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar artists</h4>
+              <div className="flex flex-wrap gap-1.5">
+                {a.similar.slice(0, 10).map((s) =>
+                  s.rating_key ? (
+                    <button
+                      key={s.name}
+                      type="button"
+                      onClick={() => {
+                        closeNowPlaying()
+                        navigate(`/library/artists/${s.rating_key}`)
+                      }}
+                      className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
+                    >
+                      {s.name}
+                    </button>
+                  ) : (
+                    <span key={s.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
+                      {s.name}
+                    </span>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      {al?.summary && (
+        <section>
+          <h3 className="mb-2 font-display text-lg font-bold">{al.title}</h3>
+          <p className="whitespace-pre-line text-muted">{al.summary}</p>
+        </section>
+      )}
+      {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
+    </div>
+  )
+}
+
+/** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
+ * as they're sung when the file has them; a click on a line goes there. */
+function LyricsView({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
+  const lyrics = useLyrics(serverId, item.rating_key)
+  const box = useRef<HTMLOListElement>(null)
+  const ms = player.position * 1000
+  const lines = lyrics.data?.lines ?? []
+  const timed = lyrics.data?.kind === 'word' || lyrics.data?.kind === 'synced'
+  let now = -1
+  if (timed) for (let i = 0; i < lines.length; i++) if ((lines[i].time_ms ?? 0) <= ms) now = i
+  useEffect(() => {
+    // The panel's list scrolls (not the page: scrollIntoView would shift the whole view).
+    const el = box.current?.children[now] as HTMLElement | undefined
+    const scroller = box.current?.parentElement
+    if (now < 0 || !el || !scroller) return
+    scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
+  }, [now])
+  if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
+  if (!lines.length) return <p className="text-muted">No lyrics for this song in its files or in Plex.</p>
+  return (
+    <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
+      {lines.map((line, i) => (
+        <li key={i}>
+          <button
+            type="button"
+            disabled={!timed}
+            onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
+            className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
+          >
+            {line.words.length && i === now
+              ? line.words.map((w, j) => (
+                  <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
+                    {w.text}{' '}
+                  </span>
+                ))
+              : line.text || '♪'}
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}

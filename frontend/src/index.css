@@ -199,6 +199,21 @@ input[type='checkbox']:disabled {
   opacity: 0.45;
 }
 
+/* Now playing's About and Lyrics panel slides in from the right. */
+.np-panel {
+  animation: np-panel 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes np-panel {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-panel {
+    animation: none;
+  }
+}
+
 /* Play mode and Explore fade into each other. */
 .mode-in {
   animation: mode-in 0.35s ease-out;
