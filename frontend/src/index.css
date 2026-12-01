@@ -161,6 +161,21 @@ input[type='checkbox']:disabled {
   opacity: 0.45;
 }
 
+/* Play mode and Explore fade into each other. */
+.mode-in {
+  animation: mode-in 0.35s ease-out;
+}
+@keyframes mode-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-in {
+    animation: none;
+  }
+}
+
 /* The now-playing bar slides up from the foot of the page as it appears. */
 .np-in {
   animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -174,6 +189,24 @@ input[type='checkbox']:disabled {
   .np-in {
     animation: none;
   }
+}
+
+/* The progress line (straight along the bar's top, or a ring round the mini player's cover):
+   the track, and the played part over it; both grow under the pointer. */
+.np-track {
+  stroke: var(--color-border);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s;
+}
+.np-played {
+  stroke: var(--color-accent);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s;
+}
+.np-hot .np-track,
+.np-hot .np-played {
+  stroke-width: 7px;
+  transform: translateY(2px);
 }
 
 /* Range sliders: a thin track filled up to the thumb (--fill is set by the Slider). */

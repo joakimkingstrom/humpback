@@ -662,6 +662,7 @@ class FakePlayQueues:
         router.delete(url__regex=rf"{base}/playQueues/\d+/items/\d+$").mock(side_effect=self.remove)
         router.route(url__regex=rf"{base}/playQueues/\d+(\?|$)").mock(side_effect=self.queue)
         router.get(f"{SERVER_URI}/:/timeline").mock(side_effect=self.timeline)
+        router.get(url__regex=rf"{base}/hubs/sections/\d+(\?|$)").mock(side_effect=self.hubs)
 
     def _keys(self, token: str, uri: str) -> list[int]:
         path = uri.split(LIBRARY_PREFIX, 1)[1].split("?", 1)[0]
@@ -833,6 +834,39 @@ class FakePlayQueues:
             q["selected"] = q["items"][0]["id"]
         q["version"] += 1
         return httpx.Response(200, json=self._container(q, None, 5))
+
+    def hubs(self, request: httpx.Request) -> httpx.Response:
+        """The library's hubs: with includeStations, the station hub too."""
+        if self._check(request) is None:
+            return httpx.Response(401)
+        hubs: list[dict[str, Any]] = [{"hubIdentifier": "music.recent.added.3", "Metadata": []}]
+        if request.url.params.get("includeStations") == "1":
+            section = request.url.path.split("/")[3]
+            hubs.insert(
+                0,
+                {
+                    "hubIdentifier": f"music.stations.{section}",
+                    "Metadata": [
+                        {
+                            "title": "Library Radio",
+                            "key": f"/library/sections/{section}/stations/1",
+                            "type": "playlist",
+                        },
+                        {
+                            "title": "Deep Cuts Radio",
+                            "key": f"/library/sections/{section}/stations/8",
+                            "type": "playlist",
+                        },
+                        {
+                            "title": "Genre Radio",
+                            "key": f"/library/sections/{section}/stations/genre",
+                            "type": "directory",
+                        },
+                        {"title": "Odd", "key": "/somewhere/else", "type": "playlist"},
+                    ],
+                },
+            )
+        return httpx.Response(200, json={"MediaContainer": {"Hub": hubs}})
 
     def timeline(self, request: httpx.Request) -> httpx.Response:
         if self._check(request) is None:

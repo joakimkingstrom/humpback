@@ -71,3 +71,10 @@ export function sendTimeline(
     }),
   ).then(() => undefined)
 }
+
+export type Station = Schemas['StationOut']
+
+/** The library's radio stations (Library Radio, Deep Cuts, …). */
+export function fetchStations(serverId: number): Promise<Station[]> {
+  return unwrap(api.GET('/api/servers/{server_id}/player/stations', { params: { path: { server_id: serverId } } }))
+}

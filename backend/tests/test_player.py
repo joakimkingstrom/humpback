@@ -254,3 +254,12 @@ async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
     off = await owner.post(f"{base}/{qid}/shuffle", json={"shuffle": False}, headers=HEAD)
     assert off.json()["shuffled"] is False
     assert plex.queues.order(qid) == [300, 301, 302, 303]
+
+
+async def test_stations(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    resp = await owner.get(f"/api/servers/{sid}/player/stations")
+    assert resp.status_code == 200, resp.text
+    # Not Genre Radio (a choice inside it comes later), nor keys from elsewhere.
+    assert [s["title"] for s in resp.json()] == ["Library Radio", "Deep Cuts Radio"]
+    assert resp.json()[0]["station"] == "/library/sections/3/stations/1"

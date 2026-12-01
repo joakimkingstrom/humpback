@@ -450,6 +450,20 @@ class PlexServerClient:
         )
         return _container(resp)
 
+    async def stations(self, section_key: str) -> list[dict[str, Any]]:
+        """The library's radio stations (Library Radio, Deep Cuts, Time Travel, …), from the
+        station hub, as Plex Web and Plexamp ask for them."""
+        data = await self._get(
+            f"/hubs/sections/{section_key}",
+            params={"count": 12, "includeStations": 1, "includeStationDirectories": 1},
+        )
+        out: list[dict[str, Any]] = []
+        for hub in data.get("MediaContainer", {}).get("Hub", []):
+            if not str(hub.get("hubIdentifier", "")).startswith("music.stations"):
+                continue
+            out += hub.get("Metadata", [])
+        return out
+
     async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
         """Shuffle what's after the playing song (or put the queue back in its order)."""
         resp = await self._request(

@@ -2015,6 +2015,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stations
+         * @description The radio stations Plex offers for the user's music libraries (those that play as they
+         *     are; Genre, Style, Mood and Decade radio need a choice first, and come later).
+         */
+        get: operations["stations_api_servers__server_id__player_stations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/queues": {
         parameters: {
             query?: never;
@@ -12610,6 +12631,21 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * StationOut
+         * @description A radio station Plex offers for the library (started with kind "station").
+         */
+        StationOut: {
+            /** Title */
+            title: string;
+            /**
+             * Station
+             * @description Its key, for starting it.
+             */
+            station: string;
+            /** Thumb */
+            thumb: string | null;
+        };
         /** StatsActivityOut */
         StatsActivityOut: {
             /**
@@ -17237,6 +17273,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stations_api_servers__server_id__player_stations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
