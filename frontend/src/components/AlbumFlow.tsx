@@ -45,7 +45,7 @@ const placeholder = (index: number): FlowAlbum => ({ rating_key: -1 - index, tit
 const LOOK = {
   stageAngle: 66, stageSpread: 0.85, stageGap: 0.11, stageDepth: 0.45, stagePersp: 2.6,
   crateLean: 3, crateFall: 90, crateGap: 0.05, crateEye: 1.1, cratePersp: 4.5, crateBehind: 30,
-  crateStand: 2.8, crateJitter: 0.6, crateEdge: 0.012, crateAway: 0.03, cratePile: 0.2,
+  crateStand: 2.8, crateJitter: 0.6, crateEdge: 0.012, crateAway: 0.1, cratePile: 0.2,
   ease: 160,
   flipLift: 0.9, flipMargin: 0.04, flipLiftCrate: 1.2, flipMs: 900, slideOut: 0.55, lpTurn: 90, doubleClick: 260,
 } // prettier-ignore
