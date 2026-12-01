@@ -1617,6 +1617,11 @@ class PreviewOut(BaseModel):
     quiet_intro: bool = Field(description="Silent or near-silent for 8 seconds or more.")
 
 
+# --- the player (Play mode) ---------------------------------------------------------------
+
+PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
+
+
 GameMode = Literal["track", "album", "artist"]
 
 

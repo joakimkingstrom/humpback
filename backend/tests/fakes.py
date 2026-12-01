@@ -511,7 +511,20 @@ class FakeLibrary:
         self.part_requests += 1
         key = int(request.url.path.split("/")[3])
         data = self.part_files.get(key)
-        return httpx.Response(404) if data is None else httpx.Response(200, content=data)
+        if data is None:
+            return httpx.Response(404)
+        rng = request.headers.get("Range", "")
+        if m := re.match(r"bytes=(\d*)-(\d*)$", rng):
+            start = int(m[1] or 0)
+            end = min(int(m[2]) if m[2] else len(data) - 1, len(data) - 1)
+            if start >= len(data):
+                return httpx.Response(416)
+            return httpx.Response(
+                206,
+                content=data[start : end + 1],
+                headers={"Content-Range": f"bytes {start}-{end}/{len(data)}"},
+            )
+        return httpx.Response(200, content=data)
 
     def photo(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:

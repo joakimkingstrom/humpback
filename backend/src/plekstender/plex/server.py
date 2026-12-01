@@ -75,8 +75,9 @@ class PlexServerClient:
         accept_json: bool = True,
         method: str = "GET",
         content: bytes | None = None,
+        player: str | None = None,
     ) -> httpx.Response:
-        headers = plex_headers(self._settings, self._token)
+        headers = self._headers(player)
         if not accept_json:
             headers["Accept"] = "image/*"
         resp = await self._http.request(
@@ -94,14 +95,29 @@ class PlexServerClient:
             raise PlexError(f"server returned HTTP {resp.status_code}", resp.status_code)
         return resp
 
+    def _headers(self, player: str | None = None) -> dict[str, str]:
+        """Plex's headers; for the player, its own client identity (one per browser), so Plex
+        sees each as a player of its own: its plays, its Now Playing, its direct play."""
+        headers = plex_headers(self._settings, self._token)
+        if player:
+            headers["X-Plex-Client-Identifier"] = (
+                f"{self._settings.plex_client_identifier}-{player}"
+            )
+            headers["X-Plex-Device-Name"] = f"{self._settings.plex_product} player"
+            headers["X-Plex-Device"] = "Browser"
+        return headers
+
     async def _get(
         self,
         path: str,
         *,
         params: dict[str, Any] | None = None,
         request_timeout: httpx.Timeout = API_TIMEOUT,
+        player: str | None = None,
     ) -> Any:
-        resp = await self._request(path, params=params, request_timeout=request_timeout)
+        resp = await self._request(
+            path, params=params, request_timeout=request_timeout, player=player
+        )
         try:
             return resp.json()
         except ValueError as exc:
@@ -288,13 +304,19 @@ class PlexServerClient:
 
     # --- media files -----------------------------------------------------------------
 
-    def stream_part(self, part_key: str) -> Any:
+    def stream_part(
+        self, part_key: str, *, byte_range: str | None = None, player: str | None = None
+    ) -> Any:
         """The file behind a track's media part, as a streaming response (an async context
-        manager). Reading a file directly is not a Plex playback: no session, no play."""
+        manager). For a preview it's no Plex playback: no session, no play. For the player
+        (`player`), it's that player's stream, and `byte_range` (a Range header) seeks."""
         if not PART_KEY.match(part_key) or ".." in part_key:
             raise PlexError("not a media part path")
-        headers = plex_headers(self._settings, self._token)
-        headers["Accept"] = "*/*"
+        headers = self._headers(player)
+        headers["Accept"] = "*/*"  # (asked for as JSON, Plex answers 503)
+        headers["Accept-Encoding"] = "identity"
+        if byte_range:
+            headers["Range"] = byte_range
         return self._http.stream(
             "GET",
             f"{self._base}{part_key}",
