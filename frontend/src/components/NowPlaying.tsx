@@ -81,14 +81,18 @@ function View({
     const box = coverBox.current
     if (!el) return
     const easing = 'cubic-bezier(.2, .8, .2, 1)'
+    // (The bar's picture is loaded already; the big one may not be yet.)
+    const small = document.querySelector<HTMLImageElement>('[data-np-cover] img')?.src || art
     if (open) {
       if (still) return
+      // Where the cover ends up, measured before the view starts moving.
+      const to = box?.getBoundingClientRect()
       el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: MS, easing })
-      if (from && box && art) fly(from, box.getBoundingClientRect(), art, box, easing)
+      if (from && box && to && small) fly(from, to, small, box, easing)
     } else {
       if (still) return onGone()
       const bar = document.querySelector('[data-np-cover]')?.getBoundingClientRect()
-      if (bar && box && art) fly(box.getBoundingClientRect(), bar, art, box, easing)
+      if (bar && box && small) fly(box.getBoundingClientRect(), bar, small, box, easing)
       el.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: MS, easing, fill: 'forwards' }).onfinish = onGone
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,7 +110,40 @@ function View({
   }, [panel])
 
   const right = settings.cover_side === 'right'
-  const swapSides = () => save.mutate({ player: { ...settings, cover_side: right ? 'left' : 'right' } })
+  // Swapping sides: the cover and the rest pass each other (the cover in front), as in the mockup.
+  const infoBox = useRef<HTMLDivElement>(null)
+  const swapFrom = useRef<DOMRect[] | null>(null)
+  const swapSides = () => {
+    if (!still && coverBox.current && infoBox.current) swapFrom.current = [coverBox.current.getBoundingClientRect(), infoBox.current.getBoundingClientRect()]
+    save.mutate({ player: { ...settings, cover_side: right ? 'left' : 'right' } })
+  }
+  useLayoutEffect(() => {
+    const before = swapFrom.current
+    swapFrom.current = null
+    if (!before) return
+    ;[coverBox.current, infoBox.current].forEach((el, i) => {
+      if (!el) return
+      const a = before[i]
+      const b = el.getBoundingClientRect()
+      const [dx, dy] = [a.left - b.left, a.top - b.top]
+      const front = i === 0
+      el.style.zIndex = front ? '2' : '1'
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: `translate(${dx / 2}px, ${dy / 2 + (front ? 14 : -14)}px) scale(${front ? 1.05 : 0.9})`, offset: 0.5 },
+          { transform: 'none' },
+        ],
+        { duration: 760, easing: 'cubic-bezier(.65, 0, .35, 1)' },
+      ).onfinish = () => {
+        el.style.zIndex = ''
+      }
+    })
+  }, [right])
+
+  // The panel slides out with what it showed (and shows nothing until it's first opened).
+  const [shownTab, setShownTab] = useState(panel)
+  if (panel && panel !== shownTab) setShownTab(panel)
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void root.current?.requestFullscreen?.()
@@ -119,7 +156,9 @@ function View({
         <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_30%_40%,color-mix(in_srgb,var(--color-bg)_35%,transparent),color-mix(in_srgb,var(--color-bg)_78%,transparent))]" />
       </div>
 
-      <div className="absolute right-4 top-4 z-10 flex gap-1">
+      <div
+        className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
+      >
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
         </RoundButton>
@@ -132,19 +171,24 @@ function View({
       </div>
 
       <div
-        className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-300 ${panel ? 'pr-[26rem]' : ''} ${right ? 'flex-row-reverse' : ''}`}
+        className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${panel ? 'pr-[26rem]' : ''} ${right ? 'flex-row-reverse' : ''}`}
       >
         <div
           ref={coverBox}
-          className={`relative aspect-square shrink-0 transition-[width] duration-300 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
+          className={`relative aspect-square shrink-0 transition-[width] duration-500 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
         >
           {/* (Another album: the cover's the right way up again.) */}
           <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
         </div>
-        <Info serverId={serverId} item={item} player={player} panel={panel} />
+        <div ref={infoBox} className="relative min-w-[20rem] max-w-md flex-1">
+          <Info serverId={serverId} item={item} player={player} panel={panel} />
+        </div>
       </div>
 
-      <Tooltip content={panel ? 'Close the panel' : 'About and lyrics'} className="absolute right-0 top-1/2 z-10 -translate-y-1/2">
+      <Tooltip
+        content={panel ? 'Close the panel' : 'About and lyrics'}
+        className={`absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[24rem]' : 'right-0'}`}
+      >
         <button
           type="button"
           aria-label={panel ? 'Close the panel' : 'About and lyrics'}
@@ -156,7 +200,7 @@ function View({
           </svg>
         </button>
       </Tooltip>
-      {panel && <Panel serverId={serverId} item={item} player={player} tab={panel} />}
+      {shownTab && <Panel serverId={serverId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
     </div>
   )
 }
@@ -310,7 +354,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
   const label = formatLabel(item)
   const lyricKind = lyrics.data?.kind
   return (
-    <div className="min-w-[20rem] flex-1 space-y-6">
+    <div className="space-y-6">
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
@@ -383,7 +427,9 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
         />
-        <div className="ml-auto flex items-center gap-1">
+      </div>
+
+      <div className="-ml-3 flex items-center gap-1">
           <Control label={player.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} d={player.muted || player.volume === 0 ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6' : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'} />
           <input
             type="range"
@@ -393,10 +439,9 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             value={player.muted ? 0 : player.volume}
             aria-label="Volume"
             onChange={(e) => setVolume(Number(e.target.value))}
-            className={panel ? 'hidden' : 'w-28'}
+            className="w-40"
             style={{ '--fill': `${(player.muted ? 0 : player.volume) * 100}%` } as CSSProperties}
           />
-        </div>
       </div>
     </div>
   )
@@ -488,9 +533,14 @@ function useLyrics(serverId: number, ratingKey: number) {
   return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
 }
 
-function Panel({ serverId, item, player, tab }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics' }) {
+function Panel({ serverId, item, player, tab, open }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics'; open: boolean }) {
   return (
-    <aside className="np-panel absolute inset-y-0 right-0 z-10 flex w-[24rem] flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl" aria-label="About and lyrics">
+    <aside
+      className={`absolute inset-y-0 right-0 z-10 flex w-[24rem] flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      aria-label="About and lyrics"
+      aria-hidden={!open}
+      inert={!open}
+    >
       <div role="tablist" className="flex gap-1 p-3 pr-12">
         {(['about', 'lyrics'] as const).map((t) => (
           <button
