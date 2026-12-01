@@ -11,6 +11,8 @@ it("knows Play's pages, the shared ones, and the rest", () => {
   expect(isShared('/library/albums/12')).toBe(true)
   expect(isShared('/library/artists/7')).toBe(true)
   expect(isShared('/library/stats')).toBe(false)
+  expect(isShared('/settings/player')).toBe(true)
+  expect(isShared('/profile')).toBe(true)
 
   // Album and artist pages show in the mode you're in; the rest are Explore's.
   expect(modeFor('/library/albums/12')).toBe('explore')
