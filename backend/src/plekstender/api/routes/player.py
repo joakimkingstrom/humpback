@@ -26,6 +26,8 @@ from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     PLAYER_ID,
     STATION_PATH,
+    HubItemOut,
+    HubOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
@@ -234,6 +236,48 @@ async def stations(
                 )
             )
     return out
+
+
+@router.get("/hubs", response_model=list[HubOut])
+async def hubs(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[HubOut]:
+    """Plex's home hubs for the user's music libraries (recently played and the like): their
+    albums, artists and songs, for Play mode's home."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    out: dict[str, HubOut] = {}
+    for section in us.music_section_keys:
+        try:
+            found = await client.hubs(section)
+        except PlexError:
+            continue
+        for hub in found:
+            hub_id = re.sub(r"\.\d+$", "", str(hub.get("hubIdentifier", "")))
+            items = [
+                HubItemOut(
+                    kind=m["type"],
+                    rating_key=int(m["ratingKey"]),
+                    title=str(m.get("title") or ""),
+                    subtitle=m.get("parentTitle")
+                    if m["type"] == "album"
+                    else m.get("grandparentTitle"),
+                    thumb=m.get("thumb"),
+                )
+                for m in hub.get("Metadata", [])
+                if m.get("type") in {"album", "artist", "track"} and m.get("ratingKey")
+            ]
+            if not hub_id or not items:
+                continue
+            if hub_id in out:
+                out[hub_id].items.extend(items)
+            else:
+                out[hub_id] = HubOut(id=hub_id, title=str(hub.get("title") or ""), items=items)
+    return list(out.values())
 
 
 @router.get("/radio/{rating_key}", response_model=StationOut)

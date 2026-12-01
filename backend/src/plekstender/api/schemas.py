@@ -214,6 +214,11 @@ class Preferences(BaseModel):
         description="The whole app takes its colours from the cover that's playing, changing "
         "slowly from song to song (stopping goes back to the accent chosen).",
     )
+    play_home: list[str] | None = Field(
+        default=None,
+        description="Play mode's home: the widgets shown, in order (None: the standard set).",
+        max_length=40,
+    )
 
 
 class UserOut(BaseModel):
@@ -1716,6 +1721,22 @@ class LyricsOut(BaseModel):
 
     kind: Literal["word", "synced", "plain", "none"]
     lines: list[LyricLineOut]
+
+
+class HubItemOut(BaseModel):
+    kind: Literal["album", "artist", "track"]
+    rating_key: int
+    title: str
+    subtitle: str | None
+    thumb: str | None
+
+
+class HubOut(BaseModel):
+    """One of Plex's home hubs for the library (e.g. "music.recent.played")."""
+
+    id: str = Field(description="Plex's hub identifier, without the library's number.")
+    title: str
+    items: list[HubItemOut]
 
 
 class QueueCreate(BaseModel):

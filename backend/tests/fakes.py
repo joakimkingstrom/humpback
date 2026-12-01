@@ -857,7 +857,18 @@ class FakePlayQueues:
         """The library's hubs: with includeStations, the station hub too."""
         if self._check(request) is None:
             return httpx.Response(401)
-        hubs: list[dict[str, Any]] = [{"hubIdentifier": "music.recent.added.3", "Metadata": []}]
+        hubs: list[dict[str, Any]] = [
+            {"hubIdentifier": "music.recent.added.3", "Metadata": []},
+            {
+                "hubIdentifier": "music.recent.played.3",
+                "title": "Recently Played",
+                "Metadata": [
+                    {**self.library.items[201], "parentTitle": "Radiohead"},
+                    {**self.library.items[200], "parentTitle": "Radiohead"},
+                    {"type": "playlist", "ratingKey": "9", "title": "A playlist"},
+                ],
+            },
+        ]
         if request.url.params.get("includeStations") == "1":
             section = request.url.path.split("/")[3]
             hubs.insert(
