@@ -2,6 +2,7 @@ import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton } from '../components/QuickMenu'
 import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { start as startPlaying, usePlayer } from '../player/engine'
+import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
 import { GigMarker } from '../components/GigMarker'
 import { GigRow } from '../components/GigRow'
@@ -16,7 +17,7 @@ import { PlayButton } from '../components/PlayButton'
 import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
-import { ALBUM_VIEWS, ARTIST_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
+import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
 import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
@@ -180,7 +181,11 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const [kind, setKind] = useStoredChoice<TagKind>('library-albums-tag-kind', TAG_KIND_KEYS, 'genre')
   const [type, setType] = useState<string | null>(null)
   const [size, setSize] = useCoverSize('library-album-size')
-  const [view, setView] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  const [explored, setExplored] = useStoredChoice<AlbumsShownAs>('library-albums-view', ALBUM_VIEWS, 'grid')
+  // Play mode browses on the Stage or in the crate (its own choice, the Stage first).
+  const play = usePlayMode()
+  const [played, setPlayed] = useStoredChoice<AlbumsShownAs>('play-albums-view', PLAY_VIEWS, 'stage')
+  const [view, setView] = play ? [played, setPlayed] : [explored, setExplored]
   const [wide, setWide] = useStageWide()
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
@@ -214,7 +219,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         }
         end={
           <>
-            <AlbumViewSwitch value={view} onChange={setView} />
+            <AlbumViewSwitch value={view} onChange={setView} views={play ? PLAY_VIEWS : undefined} />
             {view === 'grid' && <CoverSizeSwitch value={size} onChange={setSize} />}
             <Select label="Sort by" value={sort} onChange={setSort} options={ALBUM_SORTS} />
           </>

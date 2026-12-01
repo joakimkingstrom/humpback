@@ -5,6 +5,8 @@ import { useStoredChoice } from './storedChoice'
 export type FlowMode = 'stage' | 'crate'
 export type AlbumView = 'grid' | FlowMode
 export const ALBUM_VIEWS: AlbumView[] = ['grid', 'stage', 'crate']
+/** Play mode's Albums: the Stage and the crate (as in the Play mockup). */
+export const PLAY_VIEWS: AlbumView[] = ['stage', 'crate']
 /** The artist page: no Stage (it didn't sit well in a card in the page's column). */
 export const ARTIST_VIEWS: AlbumView[] = ['grid', 'crate']
 

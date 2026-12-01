@@ -3506,6 +3506,7 @@ class TailscaleIn(BaseModel):
 
 
 class TracklistTrack(BaseModel):
+    rating_key: int
     title: str
     duration_ms: int | None
     disc: int | None

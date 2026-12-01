@@ -13524,6 +13524,8 @@ export interface components {
         };
         /** TracklistTrack */
         TracklistTrack: {
+            /** Rating Key */
+            rating_key: number;
             /** Title */
             title: string;
             /** Duration Ms */
