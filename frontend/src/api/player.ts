@@ -1,0 +1,73 @@
+import { api, unwrap, type Schemas } from './client'
+
+export type QueueItem = Schemas['QueueItemOut']
+export type Queue = Schemas['QueueOut']
+/** What to play (`shuffle` defaults to false). */
+export type QueueSource = Omit<Schemas['QueueCreate'], 'shuffle'> & { shuffle?: boolean }
+type TimelineState = Schemas['TimelineIn']['state']
+
+const PLAYER_KEY = 'plekstender-player-id'
+
+/** This browser's player id: Plex sees each browser as a player of its own. */
+export function playerId(): string {
+  let id = localStorage.getItem(PLAYER_KEY)
+  if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
+    id = globalThis.crypto?.randomUUID?.() ?? `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    localStorage.setItem(PLAYER_KEY, id)
+  }
+  return id
+}
+
+const headers = () => ({ 'x-plekstender-player': playerId() })
+
+/** Where the audio element gets a song from (through Plekstender, with seeking). */
+export function streamUrl(serverId: number, ratingKey: number): string {
+  return `/api/servers/${serverId}/player/tracks/${ratingKey}/stream?player=${encodeURIComponent(playerId())}`
+}
+
+export function createQueue(serverId: number, source: QueueSource): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/queues', {
+      params: { path: { server_id: serverId }, header: headers() },
+      body: { ...source, shuffle: source.shuffle ?? false },
+    }),
+  )
+}
+
+export function fetchQueue(serverId: number, queueId: number, center?: number, window = 30): Promise<Queue> {
+  return unwrap(
+    api.GET('/api/servers/{server_id}/player/queues/{queue_id}', {
+      params: { path: { server_id: serverId, queue_id: queueId }, query: { center, window }, header: headers() },
+    }),
+  )
+}
+
+export function shuffleQueue(serverId: number, queueId: number, shuffle: boolean): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/shuffle', {
+      params: { path: { server_id: serverId, queue_id: queueId }, header: headers() },
+      body: { shuffle },
+    }),
+  )
+}
+
+export function addToQueue(serverId: number, queueId: number, ratingKeys: number[], afterItemId: number | null): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/items', {
+      params: { path: { server_id: serverId, queue_id: queueId }, header: headers() },
+      body: { rating_keys: ratingKeys, after_item_id: afterItemId },
+    }),
+  )
+}
+
+export function sendTimeline(
+  serverId: number,
+  body: { queue_id: number; item_id: number; rating_key: number; queue_version: number; state: TimelineState; time_ms: number; duration_ms: number },
+): Promise<void> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/timeline', {
+      params: { path: { server_id: serverId }, header: headers() },
+      body,
+    }),
+  ).then(() => undefined)
+}

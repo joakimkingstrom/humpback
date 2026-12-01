@@ -1,0 +1,554 @@
+import { useSyncExternalStore } from 'react'
+import { errorMessage } from '../api/client'
+import { imageUrl } from '../api/library'
+import {
+  createQueue,
+  fetchQueue,
+  sendTimeline,
+  shuffleQueue,
+  streamUrl,
+  type Queue,
+  type QueueItem,
+  type QueueSource,
+} from '../api/player'
+import { onPreviewPlay, stopAudio } from '../audio'
+
+/**
+ * The player's engine: a plain module, made once, outside React, so navigating, re-rendering
+ * or switching modes never touches the music. React reads it through `usePlayer()`.
+ *
+ * Two audio elements ("decks"): one plays while the other has the next song loaded, and they
+ * hand over when a song ends, so there's next to no gap. The queue is Plex's (it keeps it, as
+ * it does Plexamp's); the engine holds the part around the playing song and reads more as it
+ * goes. Plex is told what's playing (timelines, as Plexamp sends them), and the queue and the
+ * place in it are remembered, so a reload comes back where it was (paused).
+ */
+
+export type Repeat = 'off' | 'all' | 'one'
+export type Status = 'idle' | 'loading' | 'playing' | 'paused'
+
+export type PlayerState = {
+  serverId: number | null
+  queueId: number | null
+  version: number
+  /** Part of the queue, in order, around the playing song. */
+  items: QueueItem[]
+  /** The playing song's place in `items` (-1: nothing). */
+  index: number
+  total: number
+  shuffled: boolean
+  repeat: Repeat
+  status: Status
+  /** Seconds into the song, and its length. */
+  position: number
+  duration: number
+  volume: number
+  muted: boolean
+  /** What's playing, in words ("Paranoid Android · OK Computer"), for the queue's header. */
+  label: string | null
+  error: string | null
+}
+
+const STORE_KEY = 'plekstender-player'
+const TIMELINE_EVERY_MS = 15_000
+const PRELOAD_LEFT_S = 30
+const WINDOW = 30
+
+type Saved = {
+  serverId: number
+  queueId: number
+  itemId: number
+  position: number
+  volume: number
+  muted: boolean
+  repeat: Repeat
+  label: string | null
+  source: QueueSource | null
+}
+
+function loadSaved(): Partial<Saved> {
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<Saved>
+  } catch {
+    return {}
+  }
+}
+
+const saved = loadSaved()
+
+let state: PlayerState = {
+  serverId: null,
+  queueId: null,
+  version: 1,
+  items: [],
+  index: -1,
+  total: 0,
+  shuffled: false,
+  repeat: saved.repeat ?? 'off',
+  status: 'idle',
+  position: 0,
+  duration: 0,
+  volume: saved.volume ?? 0.8,
+  muted: saved.muted ?? false,
+  label: null,
+  error: null,
+}
+let source: QueueSource | null = saved.source ?? null
+const listeners = new Set<() => void>()
+
+function set(next: Partial<PlayerState>) {
+  state = { ...state, ...next }
+  listeners.forEach((l) => l())
+}
+
+export function getPlayerState(): PlayerState {
+  return state
+}
+
+export function subscribePlayer(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** The player's state, for React. */
+export function usePlayer(): PlayerState {
+  return useSyncExternalStore(subscribePlayer, getPlayerState, getPlayerState)
+}
+
+export function current(): QueueItem | null {
+  return state.items[state.index] ?? null
+}
+
+// --- the decks ----------------------------------------------------------------------------
+
+type Deck = { el: HTMLAudioElement; itemId: number | null }
+let decks: [Deck, Deck] | null = null
+let live = 0 // which deck is playing
+
+function makeDeck(): Deck {
+  const el = new Audio()
+  el.preload = 'auto'
+  return { el, itemId: null }
+}
+
+function getDecks(): [Deck, Deck] {
+  if (!decks) {
+    decks = [makeDeck(), makeDeck()]
+    decks.forEach((deck, n) => wire(deck, n))
+    applyVolume()
+  }
+  return decks
+}
+
+function playing(): Deck {
+  return getDecks()[live]
+}
+
+function spare(): Deck {
+  return getDecks()[1 - live]
+}
+
+function wire(deck: Deck, n: number) {
+  const el = deck.el
+  const mine = () => n === live
+  el.addEventListener('timeupdate', () => {
+    if (!mine()) return
+    set({ position: el.currentTime })
+    if (Number.isFinite(el.duration) && el.duration - el.currentTime < PRELOAD_LEFT_S) preloadNext()
+    positionToMediaSession()
+  })
+  el.addEventListener('durationchange', () => {
+    if (mine() && Number.isFinite(el.duration)) set({ duration: el.duration })
+  })
+  el.addEventListener('playing', () => {
+    if (!mine()) return
+    failures = 0
+    set({ status: 'playing' })
+    timeline('playing')
+  })
+  el.addEventListener('waiting', () => {
+    if (mine() && state.status === 'playing') timeline('buffering')
+  })
+  el.addEventListener('pause', () => {
+    if (ownPause && mine()) {
+      ownPause = false
+      return
+    }
+    if (!mine() || el.ended) return
+    set({ status: 'paused' })
+    timeline('paused')
+    remember()
+  })
+  el.addEventListener('ended', () => {
+    if (mine()) void songEnded()
+  })
+  el.addEventListener('error', () => {
+    if (mine() && deck.itemId !== null) void cantPlay()
+  })
+}
+
+function applyVolume() {
+  if (!decks) return
+  for (const d of decks) {
+    d.el.volume = state.volume
+    d.el.muted = state.muted
+  }
+}
+
+/** Whether this browser plays the song's file as it is (Chrome and Firefox don't play ALAC). */
+export function browserPlays(item: QueueItem): boolean {
+  const codec = (item.codec ?? '').toLowerCase()
+  const probe = document.createElement('audio')
+  const type: Record<string, string> = {
+    flac: 'audio/flac',
+    mp3: 'audio/mpeg',
+    aac: 'audio/mp4; codecs="mp4a.40.2"',
+    alac: 'audio/mp4; codecs="alac"',
+    opus: 'audio/ogg; codecs="opus"',
+    vorbis: 'audio/ogg; codecs="vorbis"',
+    pcm: 'audio/wav',
+  }
+  const mime = type[codec]
+  return !mime || probe.canPlayType(mime) !== ''
+}
+
+// --- playing ------------------------------------------------------------------------------
+
+// A pause the engine makes itself (handing over to the next song) isn't the listener pausing.
+let ownPause = false
+
+function load(deck: Deck, item: QueueItem, at = 0) {
+  if (deck.itemId !== item.item_id) {
+    deck.itemId = item.item_id
+    deck.el.src = streamUrl(state.serverId!, item.rating_key)
+    if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+  } else if (deck.el.readyState >= 1) {
+    deck.el.currentTime = at // (the same song again: from the start, or from `at`)
+  }
+}
+
+/** Play the song at `index` in `items` (from `at` seconds), on the deck that has it loaded if
+ * one does. */
+async function playIndex(index: number, { at = 0, autoplay = true } = {}): Promise<void> {
+  const item = state.items[index]
+  if (!item) return
+  const before = current()
+  if (before && before.item_id !== item.item_id && state.status !== 'idle') timeline('stopped')
+  if (!browserPlays(item)) {
+    set({ index, error: `This browser can't play ${item.title} (${(item.codec ?? '').toUpperCase()}): skipped.` })
+    return advance(1)
+  }
+  const old = playing()
+  if (spare().itemId === item.item_id) live = 1 - live // already loaded: hand over
+  const deck = playing()
+  if (!old.el.paused) {
+    ownPause = deck === old
+    old.el.pause()
+  }
+  if (deck !== old) {
+    old.el.removeAttribute('src')
+    old.itemId = null
+  }
+  set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
+  load(deck, item, at)
+  mediaSession(item)
+  remember()
+  await windowAround(item.item_id)
+  if (autoplay) {
+    stopAudio() // (a preview playing stops)
+    try {
+      await deck.el.play()
+    } catch {
+      set({ status: 'paused' })
+    }
+  }
+}
+
+function preloadNext() {
+  const next = state.items[state.index + 1]
+  if (!next || spare().itemId === next.item_id || !browserPlays(next)) return
+  load(spare(), next)
+}
+
+async function songEnded(): Promise<void> {
+  timeline('stopped', state.duration)
+  if (state.repeat === 'one') return playIndex(state.index)
+  return advance(1)
+}
+
+// Songs that failed in a row: a few and it stops (the server or Plex is likely down), rather
+// than racing through the whole queue.
+let failures = 0
+const MAX_FAILURES = 3
+
+async function cantPlay(): Promise<void> {
+  const item = current()
+  timeline('stopped')
+  failures += 1
+  if (failures >= MAX_FAILURES) {
+    failures = 0
+    playing().el.pause()
+    set({ status: 'paused', error: "Songs can't be played right now: Plekstender or Plex may be down. Try again in a while." })
+    return
+  }
+  set({ error: item ? `${item.title} couldn't be played: skipped.` : null })
+  return advance(1)
+}
+
+/** On by `step` songs; at the end of the queue, round again (repeat all) or stop. */
+async function advance(step: 1 | -1): Promise<void> {
+  const next = state.index + step
+  if (state.items[next]) return playIndex(next)
+  if (step === 1 && state.items.length && state.index >= 0) {
+    // Maybe the window just ends here: read more around the playing song.
+    await windowAround(current()!.item_id, true)
+    if (state.items[state.index + 1]) return playIndex(state.index + 1)
+    if (state.repeat === 'all' && source && state.serverId !== null) return start(state.serverId, source, state.label)
+  }
+  if (step === 1) finish()
+}
+
+function finish() {
+  playing().el.pause()
+  set({ status: 'paused', position: 0 })
+  timeline('stopped')
+  remember()
+}
+
+/** Keep `WINDOW` songs either side of the playing one (reading again near either end). */
+async function windowAround(itemId: number, force = false) {
+  const i = state.items.findIndex((x) => x.item_id === itemId)
+  const near = i < 3 || i > state.items.length - 6
+  if (!force && !near) return
+  if (state.serverId === null || state.queueId === null) return
+  try {
+    const q = await fetchQueue(state.serverId, state.queueId, itemId, WINDOW)
+    take(q, itemId)
+  } catch {
+    // (not fatal: the songs already known still play)
+  }
+}
+
+function take(q: Queue, itemId: number | null) {
+  const at = itemId === null ? q.items.findIndex((x) => x.item_id === q.selected_item_id) : q.items.findIndex((x) => x.item_id === itemId)
+  set({
+    queueId: q.queue_id,
+    version: q.version,
+    items: q.items,
+    index: at < 0 ? 0 : at,
+    total: q.total,
+    shuffled: q.shuffled,
+  })
+}
+
+// --- what the app calls -------------------------------------------------------------------
+
+/** Start playing something: songs, an album, a playlist, an artist or a station. */
+export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
+  if (state.status !== 'idle' && current()) timeline('stopped')
+  source = what
+  set({ serverId, status: 'loading', label, error: null })
+  try {
+    const q = await createQueue(serverId, what)
+    take(q, null)
+    await playIndex(state.index)
+  } catch (error) {
+    set({ status: state.items.length ? 'paused' : 'idle', error: errorMessage(error) })
+  }
+}
+
+export function pause() {
+  playing().el.pause()
+}
+
+export function resume() {
+  if (!current()) return
+  stopAudio()
+  const deck = playing()
+  if (deck.itemId !== current()!.item_id) return void playIndex(state.index, { at: state.position })
+  void deck.el.play().catch(() => set({ status: 'paused' }))
+}
+
+export function toggle() {
+  if (state.status === 'playing' || state.status === 'loading') pause()
+  else resume()
+}
+
+export function next() {
+  void advance(1)
+}
+
+/** Back to the start of the song, or (in its first 3 seconds) to the one before. */
+export function previous() {
+  if (state.position > 3 || state.index <= 0) return seek(0)
+  void playIndex(state.index - 1)
+}
+
+export function jumpTo(itemId: number) {
+  const i = state.items.findIndex((x) => x.item_id === itemId)
+  if (i >= 0) void playIndex(i)
+}
+
+export function seek(seconds: number) {
+  const deck = playing()
+  const to = Math.max(0, Math.min(seconds, state.duration || seconds))
+  if (deck.itemId === current()?.item_id) deck.el.currentTime = to
+  set({ position: to })
+  timeline(state.status === 'playing' ? 'playing' : 'paused')
+}
+
+export function setVolume(volume: number) {
+  set({ volume: Math.max(0, Math.min(1, volume)), muted: false })
+  applyVolume()
+  remember()
+}
+
+export function toggleMute() {
+  set({ muted: !state.muted })
+  applyVolume()
+  remember()
+}
+
+export function cycleRepeat() {
+  set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
+  remember()
+}
+
+export async function toggleShuffle() {
+  if (state.serverId === null || state.queueId === null) return
+  const item = current()
+  try {
+    const q = await shuffleQueue(state.serverId, state.queueId, !state.shuffled)
+    take(q, item?.item_id ?? null)
+    if (decks) spare().itemId = null // (what's next has changed)
+  } catch (error) {
+    set({ error: errorMessage(error) })
+  }
+}
+
+/** Stop and close the player (the bar goes). */
+export function stop() {
+  if (current()) timeline('stopped')
+  if (decks) {
+    for (const d of decks) {
+      d.el.pause()
+      d.el.removeAttribute('src')
+      d.itemId = null
+    }
+  }
+  source = null
+  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null })
+  localStorage.setItem(STORE_KEY, JSON.stringify({ volume: state.volume, muted: state.muted, repeat: state.repeat }))
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+}
+
+export function dismissError() {
+  set({ error: null })
+}
+
+/** After a reload: the queue and the place in it, paused (playing needs a tap). */
+export async function restore(): Promise<void> {
+  const s = loadSaved()
+  if (state.queueId !== null || !s.serverId || !s.queueId || !s.itemId) return
+  set({ serverId: s.serverId, label: s.label ?? null })
+  try {
+    const q = await fetchQueue(s.serverId, s.queueId, s.itemId, WINDOW)
+    take(q, s.itemId)
+    const item = current()
+    if (!item || item.item_id !== s.itemId) throw new Error('gone')
+    set({ position: s.position ?? 0, duration: (item.duration_ms ?? 0) / 1000, status: 'paused' })
+    mediaSession(item)
+  } catch {
+    stop() // (the queue's gone: Plex keeps them only so long)
+  }
+}
+
+// --- remembering, and telling Plex and the system ------------------------------------------
+
+let lastSaved = 0
+function remember() {
+  const item = current()
+  if (!item || state.serverId === null || state.queueId === null) return
+  lastSaved = Date.now()
+  const s: Saved = {
+    serverId: state.serverId,
+    queueId: state.queueId,
+    itemId: item.item_id,
+    position: state.position,
+    volume: state.volume,
+    muted: state.muted,
+    repeat: state.repeat,
+    label: state.label,
+    source,
+  }
+  localStorage.setItem(STORE_KEY, JSON.stringify(s))
+}
+
+let lastTimeline = 0
+function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: number) {
+  const item = current()
+  if (!item || state.serverId === null || state.queueId === null) return
+  lastTimeline = Date.now()
+  void sendTimeline(state.serverId, {
+    queue_id: state.queueId,
+    item_id: item.item_id,
+    rating_key: item.rating_key,
+    queue_version: state.version,
+    state: kind,
+    time_ms: Math.round((at ?? state.position) * 1000),
+    duration_ms: item.duration_ms ?? Math.round(state.duration * 1000),
+  }).catch(() => undefined)
+}
+
+// While playing: Plex hears every 15 seconds, and the place is remembered.
+setInterval(() => {
+  if (state.status !== 'playing') return
+  if (Date.now() - lastTimeline >= TIMELINE_EVERY_MS) timeline('playing')
+  if (Date.now() - lastSaved >= 5_000) remember()
+}, 1_000)
+
+function mediaSession(item: QueueItem) {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || state.serverId === null) return
+  const art = imageUrl(state.serverId, item.thumb, 512)
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: item.title,
+    artist: item.artist ?? '',
+    album: item.album ?? '',
+    artwork: art ? [{ src: new URL(art, location.origin).href, sizes: '512x512' }] : [],
+  })
+}
+
+function positionToMediaSession() {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  if (!state.duration || !Number.isFinite(state.duration)) return
+  try {
+    navigator.mediaSession.setPositionState({ duration: state.duration, position: Math.min(state.position, state.duration), playbackRate: 1 })
+  } catch {
+    // (some browsers refuse while loading)
+  }
+}
+
+if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+  const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+    ['play', () => resume()],
+    ['pause', () => pause()],
+    ['nexttrack', () => next()],
+    ['previoustrack', () => previous()],
+    ['seekto', (d) => d.seekTime !== undefined && seek(d.seekTime)],
+    ['seekforward', (d) => seek(state.position + (d.seekOffset ?? 10))],
+    ['seekbackward', (d) => seek(state.position - (d.seekOffset ?? 10))],
+    ['stop', () => stop()],
+  ]
+  for (const [action, handler] of handlers) {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler)
+    } catch {
+      // (not every browser has every action)
+    }
+  }
+}
+
+// A preview starting pauses the player (one sound at a time).
+onPreviewPlay(() => {
+  if (state.status === 'playing' || state.status === 'loading') pause()
+})

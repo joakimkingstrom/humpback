@@ -11318,18 +11318,12 @@ export interface components {
              * Start Ramp
              * @description The intro's level rising: (dB, seconds from the start) pairs.
              */
-            start_ramp: [
-                number,
-                number
-            ][];
+            start_ramp: number[][];
             /**
              * End Ramp
              * @description The ending's level falling: (dB, seconds back from the end) pairs.
              */
-            end_ramp: [
-                number,
-                number
-            ][];
+            end_ramp: number[][];
         };
         /** QueueMove */
         QueueMove: {

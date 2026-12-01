@@ -87,7 +87,16 @@ def _queue_out(queue: Queue) -> QueueOut:
         selected_item_id=queue.selected_item_id,
         total=queue.total,
         shuffled=queue.shuffled,
-        items=[QueueItemOut(**asdict(i)) for i in queue.items],
+        items=[
+            QueueItemOut(
+                **{
+                    **asdict(i),
+                    "start_ramp": [list(p) for p in i.start_ramp],
+                    "end_ramp": [list(p) for p in i.end_ramp],
+                }
+            )
+            for i in queue.items
+        ],
     )
 
 
