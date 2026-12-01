@@ -1,7 +1,8 @@
 import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
-import { api, unwrap } from '../api/client'
+import { api, ApiError, errorMessage, unwrap } from '../api/client'
+import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
-import { queueSongs, start } from './engine'
+import { queueSongs, showError, start } from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -71,11 +72,15 @@ export function useMenuOpeners(target: MenuTarget) {
 
 export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void> }
 
-const uuid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
-
-/** A song's, an album's or an artist's radio (as Plexamp starts one: a station on it). */
-function radio(serverId: number, key: number, title: string) {
-  return start(serverId, { kind: 'station', station: `/library/metadata/${key}/station/${uuid()}`, max_degrees: 2 }, `${title} radio`)
+/** A song's, an album's or an artist's radio: the station Plex keeps for it (as Plexamp
+ * starts one). */
+async function radio(serverId: number, key: number, title: string) {
+  try {
+    const station = await fetchItemRadio(serverId, key)
+    await start(serverId, { kind: 'station', station: station.station, max_degrees: 2 }, `${title} radio`)
+  } catch (error) {
+    showError(error instanceof ApiError && error.status === 404 ? `Plex has no radio for ${title}.` : errorMessage(error))
+  }
 }
 
 async function albumSongs(serverId: number, key: number): Promise<number[]> {

@@ -216,6 +216,28 @@ async def stations(
     return out
 
 
+@router.get("/radio/{rating_key}", response_model=StationOut)
+async def item_radio(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> StationOut:
+    """An artist's, an album's or a song's radio: the station Plex keeps for it (started with
+    kind "station")."""
+    _us, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        station = await client.item_station(rating_key)
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+    if station is None or not re.match(STATION_PATH, station):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plex has no radio for this one")
+    return StationOut(title="Radio", station=station, thumb=None)
+
+
 # --- play queues ------------------------------------------------------------------------
 
 

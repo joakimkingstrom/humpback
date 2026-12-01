@@ -464,6 +464,28 @@ class PlexServerClient:
             out += hub.get("Metadata", [])
         return out
 
+    async def item_station(self, rating_key: int) -> str | None:
+        """An artist's, an album's or a song's radio, as Plex keeps it (its key, without the
+        query): asked for with the item, as Plexamp does."""
+        data = await self._get(f"/library/metadata/{rating_key}", params={"includeStations": 1})
+        prefix = f"/library/metadata/{rating_key}/station/"
+
+        def find(node: Any) -> str | None:
+            if isinstance(node, dict):
+                key = node.get("key")
+                if isinstance(key, str) and key.startswith(prefix):
+                    return key.split("?", 1)[0]
+                for value in node.values():
+                    if (hit := find(value)) is not None:
+                        return hit
+            elif isinstance(node, list):
+                for value in node:
+                    if (hit := find(value)) is not None:
+                        return hit
+            return None
+
+        return find(data.get("MediaContainer", {}))
+
     async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
         """Shuffle what's after the playing song (or put the queue back in its order)."""
         resp = await self._request(
