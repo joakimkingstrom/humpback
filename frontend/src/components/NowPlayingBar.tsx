@@ -40,7 +40,14 @@ export function NowPlayingBar() {
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
   const item = current()
-  if (!item || player.serverId === null) return null
+  if (!item || player.serverId === null) {
+    // Nothing playing (a radio that couldn't start, say): the message on its own.
+    return player.error ? (
+      <div className="fixed bottom-4 left-4 z-30 max-md:hidden">
+        <ErrorLine text={player.error} mini alone />
+      </div>
+    ) : null
+  }
   return (
     <>
       <div className={`shrink-0 max-md:hidden ${mini ? '' : 'h-[76px]'}`} aria-hidden />
@@ -377,11 +384,11 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function ErrorLine({ text, mini }: { text: string; mini: boolean }) {
+function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean; alone?: boolean }) {
   return (
     <div
       role="status"
-      className={`absolute bottom-full mb-3 flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg ${mini ? 'left-0' : 'left-4'}`}
+      className={`${alone ? '' : 'absolute bottom-full mb-3'} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg ${mini ? 'left-0' : 'left-4'}`}
     >
       <span className="truncate">{text}</span>
       <button type="button" onClick={dismissError} className="shrink-0 text-muted underline hover:text-text">
