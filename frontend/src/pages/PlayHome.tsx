@@ -236,6 +236,25 @@ function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; 
 function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLUListElement>(null)
+  // Below the button if it fits above the player bar (or the window's edge), else above it; and
+  // no taller than the room there.
+  useLayoutEffect(() => {
+    const el = menu.current
+    const button = box.current?.getBoundingClientRect()
+    if (!open || !el || !button) return
+    const bar = document.querySelector('section[aria-label="Now playing"]')?.getBoundingClientRect()
+    const floor = Math.min(window.innerHeight, bar && bar.height > 0 ? bar.top : window.innerHeight) - 8
+    const below = floor - button.bottom - 8
+    const above = button.top - 72 // (under the header)
+    const up = el.scrollHeight > below && above > below
+    el.style.top = up ? 'auto' : '100%'
+    el.style.bottom = up ? '100%' : 'auto'
+    el.style.marginTop = up ? '0' : '8px'
+    el.style.marginBottom = up ? '8px' : '0'
+    el.style.maxHeight = `${Math.max(160, up ? above : below)}px`
+    el.style.visibility = 'visible'
+  }, [open])
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
@@ -254,7 +273,12 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
         <span aria-hidden>+</span> Add a widget
       </button>
       {open && (
-        <ul role="menu" className="absolute left-1/2 z-20 mt-2 w-80 -translate-x-1/2 rounded-xl border border-border bg-surface p-1.5 shadow-2xl">
+        <ul
+          ref={menu}
+          role="menu"
+          style={{ visibility: 'hidden' }}
+          className="absolute left-1/2 z-20 w-80 -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-2xl"
+        >
           {hidden.map((id) => (
             <li key={id}>
               <button
