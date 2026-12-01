@@ -148,6 +148,23 @@ class PlayerSettings(BaseModel):
         description="Now playing: a click on the cover turns it over to the track list, or "
         "fades it in.",
     )
+    sidebar: bool = Field(
+        default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
+    )
+
+
+class Pin(BaseModel):
+    """Something pinned to Play's sidebar, with what the sidebar shows for it."""
+
+    kind: Literal["album", "artist", "playlist", "station"]
+    key: str = Field(
+        min_length=1,
+        max_length=300,
+        description="The album's, artist's or Plex playlist's rating key, or a station's key.",
+    )
+    title: str = Field(max_length=500)
+    subtitle: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
 
 
 class Preferences(BaseModel):
@@ -178,6 +195,9 @@ class Preferences(BaseModel):
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
     player: PlayerSettings = Field(default_factory=PlayerSettings)
+    play_pins: list[Pin] = Field(
+        default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
+    )
     background: BackgroundSettings = Field(default_factory=BackgroundSettings)
     lyrics_icons: bool = Field(
         default=False,
@@ -1764,6 +1784,31 @@ class QueueAdd(BaseModel):
 
 class QueueShuffle(BaseModel):
     shuffle: bool
+
+
+class SessionSong(BaseModel):
+    rating_key: int
+    title: str = Field(max_length=500)
+    artist: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
+
+
+class SavedSessionIn(BaseModel):
+    """What's playing, saved for later: the queue and the place in it, and the songs from the
+    playing one on (what plays if Plex no longer has the queue)."""
+
+    label: str | None = Field(default=None, max_length=500)
+    source: QueueCreate | None = None
+    queue_id: int
+    item_id: int
+    position: float = Field(ge=0)
+    songs: list[SessionSong] = Field(min_length=1, max_length=100)
+
+
+class SavedSessionOut(SavedSessionIn):
+    id: int
+    created_at: dt.datetime
+    expires_at: dt.datetime
 
 
 class QueueMove(BaseModel):

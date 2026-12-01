@@ -27,6 +27,8 @@ export type MenuTarget =
     }
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
   | { kind: 'station'; serverId: number; station: string; title: string }
+  /** One of Plekstender's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
+  | { kind: 'playlist'; serverId: number; id: number; plexKey: number | null; title: string; thumb?: string | null }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -92,13 +94,35 @@ async function albumSongs(serverId: number, key: number): Promise<number[]> {
  * album or artist when you're not on its page; versions when there are some. */
 export function menuItems(
   t: MenuTarget,
-  ctx: { playing: boolean; path: string; versions: boolean; go: (to: string) => void; showVersions: () => void },
+  ctx: {
+    playing: boolean
+    path: string
+    versions: boolean
+    go: (to: string) => void
+    showVersions: () => void
+    /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
+    pinned?: boolean
+    togglePin?: () => void
+  },
 ): MenuItem[] {
   const items: MenuItem[] = []
   const add = (id: string, label: string, icon: string, action: () => void | Promise<void>) => items.push({ id, label, icon, action })
+  const pin = () => {
+    if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
+    return items
+  }
   if (t.kind === 'station') {
     add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station, max_degrees: 2 }, t.title))
-    return items
+    return pin()
+  }
+  if (t.kind === 'playlist') {
+    const key = t.plexKey
+    if (key !== null) {
+      add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'playlist', key }, t.title))
+      add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
+    }
+    if (ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
+    return pin()
   }
   if (t.kind === 'album') {
     add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'album', key: t.key }, t.title))
@@ -110,14 +134,14 @@ export function menuItems(
     add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
-    return items
+    return pin()
   }
   if (t.kind === 'artist') {
     add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'artist', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
     add('radio', 'Artist radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
     if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
-    return items
+    return pin()
   }
   // A song.
   const songs = t.songs?.length ? t.songs : [t.key]
@@ -144,6 +168,8 @@ const ICONS = {
   versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
+  unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
 }
 
 /** The menu that's open (for the one QuickMenu in the layout). */

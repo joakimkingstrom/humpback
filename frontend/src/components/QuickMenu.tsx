@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
 import { usePlayer } from '../player/engine'
+import { pinFor, usePins } from '../player/pins'
 import { closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 
@@ -52,7 +53,12 @@ function Menu({ at, onVersions }: { at: Open; onVersions: (v: { serverId: number
   const { pathname } = useLocation()
   const player = usePlayer()
   const versions = useSongVersions(t.serverId, t.kind === 'song' ? t.key : null)
+  const { sidebar } = usePlayerSettings()
+  const pins = usePins()
+  const pin = pinFor(t)
   const items = menuItems(t, {
+    pinned: pin ? pins.isPinned(pin) : false,
+    togglePin: sidebar && pin ? () => pins.toggle(pin) : undefined,
     playing: player.status !== 'idle' && player.serverId === t.serverId,
     path: pathname,
     versions: (versions.data?.versions.length ?? 0) > 1,

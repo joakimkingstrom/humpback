@@ -66,6 +66,9 @@ export function Tooltip({
           })
         : children}
       {open &&
+        content != null &&
+        content !== false &&
+        content !== '' &&
         createPortal(
           <div
             ref={bubble}
