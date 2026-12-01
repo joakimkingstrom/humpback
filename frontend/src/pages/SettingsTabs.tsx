@@ -99,6 +99,21 @@ export function CommonSettingsPage() {
               </span>
             </span>
           </label>
+          <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={prefs?.cover_colours === true}
+              onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">Colours from what's playing</span>
+              <span className="block text-xs text-muted">
+                The whole app takes its colours from the cover that's playing: the accent, and a tint of the background,
+                changing slowly from song to song. Pausing keeps them; stopping goes back to your own.
+              </span>
+            </span>
+          </label>
           </Card>
         </div>
       </section>

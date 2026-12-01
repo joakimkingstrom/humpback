@@ -229,6 +229,11 @@ class Preferences(BaseModel):
         description="Album covers: crop a cover chosen by hand to a square, unless unticked "
         "(best matches always are).",
     )
+    cover_colours: bool = Field(
+        default=False,
+        description="The whole app takes its colours from the cover that's playing, changing "
+        "slowly from song to song (stopping goes back to the accent chosen).",
+    )
 
 
 class UserOut(BaseModel):
@@ -1665,6 +1670,9 @@ class QueueItemOut(BaseModel):
 
     item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
     rating_key: int
+    colour: str | None = Field(
+        default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+    )
     title: str
     artist: str | None
     album: str | None
