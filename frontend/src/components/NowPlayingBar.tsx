@@ -22,6 +22,7 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { Tooltip } from './Tooltip'
 
@@ -40,6 +41,12 @@ export function NowPlayingBar() {
   useEffect(() => void restore(), [])
   const [mini, setMini] = useMiniPlayer()
   const item = current()
+  // What's fixed at the foot of the page (the background's button) moves up above the bar.
+  const barShown = Boolean(item) && player.serverId !== null && !mini
+  useEffect(() => {
+    document.documentElement.style.setProperty('--np-bottom', barShown ? `${BAR_HEIGHT}px` : '0px')
+    return () => document.documentElement.style.setProperty('--np-bottom', '0px')
+  }, [barShown])
   if (!item || player.serverId === null) {
     // Nothing playing (a radio that couldn't start, say): the message on its own.
     return player.error ? (
@@ -224,15 +231,103 @@ function SongText({ item }: { item: QueueItem }) {
   )
 }
 
+/** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
 function FormatBadge({ item }: { item: QueueItem }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const open = anchor !== null
   const label = formatLabel(item)
   if (!label) return null
   return (
-    <Tooltip content="The file, as Plex has it: played as it is" className="shrink-0">
-      <span className="rounded border border-border px-1.5 py-px text-[10px] font-semibold tracking-wide text-muted tabular-nums">
-        {label}
-      </span>
-    </Tooltip>
+    <>
+      <Tooltip content="Signal path" className="shrink-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={(e) => setAnchor(open ? null : e.currentTarget)}
+          className={`rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide tabular-nums ${
+            open ? 'border-accent text-accent' : 'border-border text-muted hover:border-muted hover:text-text'
+          }`}
+        >
+          {label}
+        </button>
+      </Tooltip>
+      {anchor && <SignalPathPanel item={item} anchor={anchor} onClose={() => setAnchor(null)} />}
+    </>
+  )
+}
+
+/** The output's own rate and channels, from the browser's audio (asked once). */
+let outputInfo: { sampleRate: number | null; channels: number | null } | null = null
+function outputOf(): { sampleRate: number | null; channels: number | null } {
+  if (outputInfo) return outputInfo
+  outputInfo = { sampleRate: null, channels: null }
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctx) return outputInfo
+  try {
+    const ctx = new Ctx()
+    outputInfo = { sampleRate: ctx.sampleRate, channels: ctx.destination.maxChannelCount || null }
+    void ctx.close()
+  } catch {
+    // (no audio here: the path says less)
+  }
+  return outputInfo
+}
+
+function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: HTMLElement | null; onClose: () => void }) {
+  const player = usePlayer()
+  const box = useRef<HTMLDivElement>(null)
+  const out = { ...outputOf(), volume: player.volume, muted: player.muted }
+  const steps = signalPath(item, out)
+  useLayoutEffect(() => {
+    const el = box.current
+    const r = anchor?.getBoundingClientRect()
+    if (!el || !r) return
+    const { width, height } = el.getBoundingClientRect()
+    el.style.left = `${Math.max(8, Math.min(r.left - 16, window.innerWidth - width - 8))}px`
+    el.style.top = `${Math.max(8, r.top - height - 12)}px`
+    el.style.visibility = 'visible'
+  }, [anchor])
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node)) onClose()
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', key)
+    }
+  }, [anchor, onClose])
+  return createPortal(
+    // (In the page, not the bar: the bar's blur would keep it inside the bar.)
+    <div
+      ref={box}
+      role="dialog"
+      aria-label="Signal path"
+      className="fixed z-40 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      style={{ visibility: 'hidden', left: 0, top: 0 }}
+    >
+      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
+      <ol className="relative space-y-3">
+        <span className="absolute bottom-2 left-[5px] top-2 w-px bg-border" aria-hidden />
+        {steps.map((step) => (
+          <li key={step.name} className="relative flex gap-3">
+            <span
+              className={`relative mt-1 size-[11px] shrink-0 rounded-full border-2 border-surface ${step.changed ? 'bg-warn' : 'bg-ok'}`}
+              aria-hidden
+            />
+            <div className="min-w-0">
+              <div className="text-xs text-muted">{step.name}</div>
+              <div className={step.changed ? 'text-warn' : ''}>{step.text}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out)}</p>
+    </div>,
+    document.body,
   )
 }
 
