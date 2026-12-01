@@ -11271,6 +11271,12 @@ export interface components {
              * @default false
              */
             square_covers: boolean;
+            /**
+             * Cover Colours
+             * @description The whole app takes its colours from the cover that's playing, changing slowly from song to song (stopping goes back to the accent chosen).
+             * @default false
+             */
+            cover_colours: boolean;
         };
         /** PresetRoleIn */
         PresetRoleIn: {
@@ -11407,6 +11413,11 @@ export interface components {
             item_id: number;
             /** Rating Key */
             rating_key: number;
+            /**
+             * Colour
+             * @description Its album cover's main colour (#rrggbb), when worked out.
+             */
+            colour?: string | null;
             /** Title */
             title: string;
             /** Artist */

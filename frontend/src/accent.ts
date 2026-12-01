@@ -84,3 +84,41 @@ export function applyAccent(color: string | null | undefined, theme: Theme, root
   }
   for (const [name, value] of Object.entries(accentTokens(color, theme))) root.style.setProperty(name, value)
 }
+
+// --- colours from what's playing --------------------------------------------------------------
+
+const BASE: Record<Theme, Record<string, string>> = {
+  dark: { '--color-bg': '#17181c', '--color-surface': '#1f2025', '--color-surface-2': '#292a30', '--color-border': '#34353c' },
+  light: { '--color-bg': '#f7f5f0', '--color-surface': '#ffffff', '--color-surface-2': '#efece5', '--color-border': '#dedad1' },
+}
+// How much of the cover's colour each surface takes: a tint, the text stays as readable.
+const TINT: Record<Theme, Record<string, number>> = {
+  dark: { '--color-bg': 0.1, '--color-surface': 0.12, '--color-surface-2': 0.14, '--color-border': 0.18 },
+  light: { '--color-bg': 0.08, '--color-surface': 0.05, '--color-surface-2': 0.1, '--color-border': 0.16 },
+}
+export const TINTED = Object.keys(BASE.dark)
+
+/** The whole app's colours from a cover's main colour: the accent (made readable), and the
+ * background and surfaces tinted with it. */
+export function coverTokens(color: string, theme: Theme): Record<string, string> {
+  const out = accentTokens(color, theme)
+  for (const name of TINTED) out[name] = mix(BASE[theme][name], color, TINT[theme][name])
+  return out
+}
+
+let settling = 0
+
+/** Colours from the cover playing (with `cover`), or else the user's accent and the theme's
+ * own surfaces. The change glides (the variables are registered as colours in index.css). */
+export function applyAppColours(accent: string | null | undefined, cover: string | null, theme: Theme, root = document.documentElement) {
+  window.clearTimeout(settling)
+  if (!cover) {
+    TINTED.forEach((n) => root.style.removeProperty(n))
+    applyAccent(accent, theme, root)
+    // (Glides back to them too, then theme changes are instant again.)
+    if (root.classList.contains('cover-colours')) settling = window.setTimeout(() => root.classList.remove('cover-colours'), 2600)
+    return
+  }
+  root.classList.add('cover-colours')
+  for (const [name, value] of Object.entries(coverTokens(cover, theme))) root.style.setProperty(name, value)
+}

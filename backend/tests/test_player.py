@@ -4,13 +4,17 @@ put into them always in the order given, and the timelines Plex is told."""
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import re
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
 
+from plekstender.db import get_sessionmaker
+from plekstender.db.models import AlbumColour, PlexServer
 from plekstender.player.queues import _in_order, parse_ramp
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
@@ -335,6 +339,32 @@ async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
 
     # An artist Plex keeps no station for.
     assert (await owner.get(f"/api/servers/{sid}/player/radio/102")).status_code == 404
+
+
+async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
+    """For the app's colours from what's playing: each song's album colour, when worked out."""
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        server_id = (await db.scalars(select(PlexServer.id))).one()
+        db.add(
+            AlbumColour(
+                server_id=server_id,
+                rating_key=200,
+                thumb="/library/metadata/200/thumb/1",
+                hex="#3e63dd",
+                checked_at=dt.datetime.now(dt.UTC),
+            )
+        )
+        await db.commit()
+    q = await owner.post(
+        f"/api/servers/{sid}/player/queues",
+        json={"kind": "songs", "rating_keys": [300, 302]},
+        headers=HEAD,
+    )
+    assert [(i["rating_key"], i["colour"]) for i in q.json()["items"]] == [
+        (300, "#3e63dd"),
+        (302, None),
+    ]
 
 
 async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
