@@ -356,9 +356,11 @@ async def test_live_budget(app: FastAPI, plex: FakePlex) -> None:
     early = await refresh(user_id)
     assert not early.complete and early.requests == 0 and "renews 2026-12-01" in (early.error or "")
 
-    # The daily schedule: due once the last refresh is old, within the month's budget.
+    # The daily schedule: due once the last refresh is old, within the month's budget. Now, not a
+    # fixed date: the requests above were counted in this month, and the budget is the month's of
+    # `now` (a fixed date failed as soon as the real month moved on from it).
     settings = get_settings()
-    now = dt.datetime(2026, 11, 20, 5, 20, tzinfo=dt.UTC)
+    now = dt.datetime.now(dt.UTC)
     async with get_sessionmaker()() as db:
         live = await db.get(LiveSettings, user_id)
         assert live
