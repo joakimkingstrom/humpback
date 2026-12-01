@@ -1,4 +1,5 @@
 import { useArtistPastGigs } from '../api/gigs'
+import { start as startPlaying, usePlayer } from '../player/engine'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
 import { GigMarker } from '../components/GigMarker'
 import { GigRow } from '../components/GigRow'
@@ -550,6 +551,8 @@ function TrackList({
   const lyricsIcons = useLyricsIcons()
   const previews = useTrackPreviews()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
+  const player = usePlayer()
+  const nowKey = player.serverId === serverId ? (player.items[player.index]?.rating_key ?? null) : null
   return (
     <>
     {versionsOf && (
@@ -557,9 +560,25 @@ function TrackList({
     )}
     <ol className="divide-y divide-border">
       {tracks.map((t, i) => (
-        <li key={t.rating_key} className="flex items-center gap-3 py-2 text-sm">
-          <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">
-            {showAlbum ? i + 1 : (t.number ?? '')}
+        <li key={t.rating_key} className="group/row flex items-center gap-3 py-2 text-sm">
+          <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
+            <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
+              {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
+            </span>
+            <Tooltip content="Play from here" className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex">
+              <button
+                type="button"
+                aria-label={`Play from ${t.title}`}
+                onClick={() =>
+                  void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
+                }
+                className="text-text hover:text-accent"
+              >
+                <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+                  <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+                </svg>
+              </button>
+            </Tooltip>
           </span>
           {previews && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
           <span className="min-w-0 flex-1">
@@ -1146,6 +1165,36 @@ export function AlbumPage() {
   )
 }
 
+/** Play the album (or shuffled), in the player. Desktop only, as the player is. */
+function PlayAlbum({ serverId, albumKey, title }: { serverId: number; albumKey: number; title: string }) {
+  return (
+    <div className="hidden items-center gap-2 md:flex">
+      <button
+        type="button"
+        onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
+        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+      >
+        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+        </svg>
+        Play
+      </button>
+      <Tooltip content="Shuffle the album">
+        <button
+          type="button"
+          aria-label={`Shuffle ${title}`}
+          onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
+          className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </button>
+      </Tooltip>
+    </div>
+  )
+}
+
 function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number }) {
   const album = useAlbum(serverId, albumKey)
   const lyricsIcons = useLyricsIcons()
@@ -1181,6 +1230,7 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(al.plays)} plays</span></Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>
+          <PlayAlbum serverId={serverId} albumKey={al.rating_key} title={al.title} />
           <TagChips tags={al.tags} />
           <Summary text={al.summary} />
         </div>
