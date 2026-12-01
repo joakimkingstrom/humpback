@@ -16,6 +16,7 @@ import { Avatar, Button } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
+import { NowPlayingBar } from './NowPlayingBar'
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
@@ -183,6 +184,7 @@ export function Layout() {
         >
           <Outlet />
         </main>
+        <NowPlayingBar />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 
