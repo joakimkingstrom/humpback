@@ -4,7 +4,8 @@ import { useLogout, useMe } from '../api/hooks'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
-import { applyAccent } from '../accent'
+import { applyAppColours } from '../accent'
+import { usePlayingColour } from '../player/coverColour'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -121,7 +122,9 @@ export function Layout() {
   }, [background?.blur])
   const accent = me?.preferences?.accent ?? null
   // The user's accent colour, worked out for the current theme.
-  useEffect(() => applyAccent(accent, theme), [accent, theme])
+  // Or, with the setting on, colours from the cover that's playing.
+  const cover = usePlayingColour(me?.preferences?.cover_colours === true)
+  useEffect(() => applyAppColours(accent, cover, theme), [accent, cover, theme])
   useAppTime(Boolean(me))
   // A theme saved to the account wins over this browser's own choice.
   const savedTheme = me?.preferences?.theme ?? null

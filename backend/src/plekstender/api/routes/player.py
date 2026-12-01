@@ -16,6 +16,8 @@ from typing import Annotated, Any
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
@@ -38,7 +40,7 @@ from plekstender.api.schemas import (
     StationOut,
     TimelineIn,
 )
-from plekstender.db.models import UserServer
+from plekstender.db.models import AlbumColour, UserServer
 from plekstender.player.lyrics import parse as parse_lyrics
 from plekstender.player.queues import (
     Queue,
@@ -90,7 +92,20 @@ def _plex_failed(exc: PlexError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
 
 
-def _queue_out(queue: Queue) -> QueueOut:
+async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut:
+    """The queue, each song with its album cover's main colour where it's been worked out (for
+    the app's colours from what's playing)."""
+    albums = {i.album_rating_key for i in queue.items if i.album_rating_key is not None}
+    colours: dict[int, str] = {}
+    if albums:
+        rows = await db.execute(
+            select(AlbumColour.rating_key, AlbumColour.hex).where(
+                AlbumColour.server_id == us.server_id,
+                AlbumColour.rating_key.in_(albums),
+                AlbumColour.hex.is_not(None),
+            )
+        )
+        colours = {key: hex_ for key, hex_ in rows.all() if hex_}
     return QueueOut(
         queue_id=queue.queue_id,
         version=queue.version,
@@ -103,6 +118,7 @@ def _queue_out(queue: Queue) -> QueueOut:
                     **asdict(i),
                     "start_ramp": [list(p) for p in i.start_ramp],
                     "end_ramp": [list(p) for p in i.end_ramp],
+                    "colour": colours.get(i.album_rating_key or 0),
                 }
             )
             for i in queue.items
@@ -362,7 +378,7 @@ async def create_queue(
             start_key=body.start_rating_key,
             player=x_plekstender_player,
         )
-        return _queue_out(queue_of(container))
+        return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
@@ -381,12 +397,12 @@ async def get_queue(
     window: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> QueueOut:
     """Part of a queue: `window` songs either side of item `center` (or the selected one)."""
-    _us, client = await _client(db, user, server_id, settings, http, cipher)
+    us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         container = await client.play_queue(
             queue_id, center=center, window=window, player=x_plekstender_player
         )
-        return _queue_out(queue_of(container))
+        return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
@@ -418,7 +434,7 @@ async def add_to_queue(
         container = await client.play_queue(
             queue_id, center=added[0], window=len(added) + 5, player=x_plekstender_player
         )
-        return _queue_out(queue_of(container))
+        return await _queue_out(db, us, queue_of(container))
     except QueueOrderError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "The songs couldn't be put in order") from exc
     except PlexError as exc:
@@ -444,7 +460,7 @@ async def move_in_queue(
             container = await client.play_queue_move(
                 queue_id, item_id, after=body.after_item_id, player=x_plekstender_player
             )
-        return _queue_out(queue_of(container))
+        return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
@@ -468,7 +484,7 @@ async def shuffle_queue(
             container = await client.play_queue_shuffle(
                 queue_id, body.shuffle, player=x_plekstender_player
             )
-        return _queue_out(queue_of(container))
+        return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
