@@ -49,9 +49,16 @@ it('shows each widget in its own card, at its size', async () => {
   show()
   const added = await screen.findByRole('region', { name: 'Recently added' })
   expect(added.className).toContain('rounded-2xl')
-  // Small: eight covers (medium would be six).
+  // Small: a third of the width (where there's room); A year ago, as it comes, half.
+  expect(added.dataset.size).toBe('s')
+  expect(added.className).toContain('@5xl:col-span-2')
+  const yearAgo = screen.getByRole('region', { name: 'A year ago' })
+  expect(yearAgo.dataset.size).toBe('m')
+  expect(yearAgo.className).toContain('@2xl:col-span-3')
+  expect(yearAgo.className).not.toContain('@5xl:col-span-2')
+  // (As many covers as fit: here, with nothing measured, all of them.)
   await waitFor(() => expect(within(added).getAllByRole('listitem')).toHaveLength(8))
-  expect(await within(screen.getByRole('region', { name: 'A year ago' })).findByText('Nothing played this week last year.')).toBeTruthy()
+  expect(await within(yearAgo).findByText('Nothing played this week last year.')).toBeTruthy()
 })
 
 it('edits in place: add at the top, size, and reset (asked first)', async () => {
@@ -67,6 +74,14 @@ it('edits in place: add at the top, size, and reset (asked first)', async () => 
 
   fireEvent.click(within(screen.getByRole('group', { name: "Recently added's size" })).getByRole('button', { name: 'Large' }))
   await waitFor(() => expect(saved.at(-1)?.play_home_sizes).toEqual({ added: 'l' }))
+  expect(screen.getByRole('region', { name: 'Recently added' }).className).toMatch(/(^| )col-span-6( |$)/)
+  expect(screen.getByRole('region', { name: 'Recently added' }).className).not.toContain('@2xl:col-span-3')
+
+  // Moved with the arrow keys too: right (or down) is later, left (or up) earlier.
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowRight' })
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'yearago', 'added']))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowLeft' })
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added', 'yearago']))
 
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   const dialog = screen.getByRole('dialog', { name: 'Reset your home?' })
