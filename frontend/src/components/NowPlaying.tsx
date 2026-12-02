@@ -189,7 +189,8 @@ function View({
           {/* (Another album: the cover's the right way up again.) */}
           <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
         </div>
-        <div ref={infoBox} className="relative min-w-[20rem] max-w-md flex-1">
+        {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
+        <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
           <Info serverId={serverId} item={item} player={player} panel={panel} />
         </div>
       </div>
