@@ -94,3 +94,12 @@ export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics
     api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
   )
 }
+
+/** Take an item out of the queue. */
+export function removeFromQueue(serverId: number, queueId: number, itemId: number): Promise<void> {
+  return unwrap(
+    api.DELETE('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}', {
+      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
+    }),
+  ).then(() => undefined)
+}

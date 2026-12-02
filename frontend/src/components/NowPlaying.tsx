@@ -22,6 +22,7 @@ import {
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { DjButton } from './StationTuner'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -419,7 +420,12 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
 
       <div className="flex items-center gap-2">
         <Control label="Shuffle" on={player.shuffled} onClick={() => void toggleShuffle()} d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-        <Control label="Previous" onClick={previous} d="M19 20 9 12l10-8v16ZM5 19V5" />
+        <Control
+          label="Previous"
+          onClick={previous}
+          d="M19 20 9 12l10-8v16ZM5 19V5"
+          off={player.station && !player.station.rules.back ? 'No going back on this station' : undefined}
+        />
         <Tooltip content={busy ? 'Pause' : 'Play'}>
           <button
             type="button"
@@ -439,7 +445,12 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             )}
           </button>
         </Tooltip>
-        <Control label="Next" onClick={next} d="m5 4 10 8-10 8V4ZM19 5v14" />
+        <Control
+          label="Next"
+          onClick={next}
+          d="m5 4 10 8-10 8V4ZM19 5v14"
+          off={player.station && !player.station.rules.skip ? 'No skipping on this station' : undefined}
+        />
         <Control
           label="Repeat"
           on={player.repeat !== 'off'}
@@ -447,6 +458,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
         />
+        <DjButton big />
       </div>
 
       <div className="-ml-3 flex items-center gap-1">
@@ -467,15 +479,16 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
   )
 }
 
-function Control({ label, onClick, d, on, badge }: { label: string; onClick: () => void; d: string; on?: boolean; badge?: string }) {
+function Control({ label, onClick, d, on, badge, off }: { label: string; onClick: () => void; d: string; on?: boolean; badge?: string; off?: string }) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={off ?? label}>
       <button
         type="button"
         aria-label={label}
         aria-pressed={on}
-        onClick={onClick}
-        className={`relative flex size-11 items-center justify-center rounded-full hover:bg-surface/60 ${on ? 'text-accent' : 'text-muted hover:text-text'}`}
+        aria-disabled={off ? true : undefined}
+        onClick={() => !off && onClick()}
+        className={`relative flex size-11 items-center justify-center rounded-full ${off ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface/60 ${on ? 'text-accent' : 'text-muted hover:text-text'}`}`}
       >
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d={d} />

@@ -39,6 +39,8 @@ function queue(items: Item[], selected = items[0].item_id) {
 }
 
 let served: ReturnType<typeof queue>
+/** Answers for other paths (by the path's end), instead of the queue. */
+const answers = new Map<string, unknown>()
 const requests: { method: string; path: string; body: unknown; player: string | null }[] = []
 
 const fetchMock = vi.fn(async (input: Request) => {
@@ -46,6 +48,7 @@ const fetchMock = vi.fn(async (input: Request) => {
   const body = input.method === 'GET' ? null : await input.clone().json().catch(() => null)
   requests.push({ method: input.method, path: url.pathname, body, player: input.headers.get('x-plekstender-player') })
   if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
+  for (const [end, answer] of answers) if (url.pathname.endsWith(end)) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
   return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
 })
 
@@ -59,6 +62,7 @@ beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   requests.length = 0
+  answers.clear()
   vi.stubGlobal('fetch', fetchMock)
   const proto = HTMLMediaElement.prototype
   Object.defineProperty(proto, 'paused', { configurable: true, get() { return m(this).paused } })
@@ -216,4 +220,51 @@ it('stops after a few songs fail in a row, instead of racing through the queue',
   expect(s.status).toBe('paused')
   expect(s.index).toBeLessThanOrEqual(3)
   expect(s.error).toContain('may be down')
+})
+
+const radioSong = (k: number, bridge = false) => ({ rating_key: k, title: `Song ${k}`, artist: 'Radiohead', bridge })
+const library = { source: { kind: 'library' as const }, dj: 'bridge' as const, left_out: [], dials: { popularity: 0, rating: 0, energy: 0 } }
+
+it('plays a station, keeps a few songs ahead, and keeps to its rules', async () => {
+  // Its first songs (the second one put in by the DJ).
+  answers.set('/radio/next', { songs: [radioSong(300), radioSong(301, true), radioSong(302), radioSong(303)] })
+  served = queue(songs([300, 301, 302, 303]))
+  const e = await engine()
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'next', skip: false, back: false } })
+  await flush()
+  const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
+  expect(create.body).toEqual({ kind: 'songs', rating_keys: [300, 301, 302, 303], shuffle: false })
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Real radio', dj: [501] })
+  // No skipping, no going back.
+  e.next()
+  e.previous()
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  // As it plays on, more come, at the end of the queue, going on from what it has played.
+  answers.set('/radio/next', { songs: [radioSong(304)] })
+  served = queue(songs([300, 301, 302, 303, 304]))
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { history: number[]; count: number })
+  expect(asked.at(-1)!.history.slice(0, 4)).toEqual([300, 301, 302, 303])
+  const added = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(added.at(-1)).toEqual({ rating_keys: [304], after_item_id: null })
+})
+
+it("turns a station's dials: the songs it picked further ahead are replaced", async () => {
+  answers.set('/radio/next', { songs: [300, 301, 302, 303].map((k) => radioSong(k)) })
+  served = queue(songs([300, 301, 302, 303]))
+  const e = await engine()
+  await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
+  await flush()
+  answers.set('/radio/next', { songs: [radioSong(310), radioSong(311)] })
+  await e.tuneStation({ popularity: 2, rating: 0, energy: 0 })
+  // The next song stays; the two after it go.
+  const removed = requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))
+  expect(removed).toEqual(['502', '503'])
+  expect(e.getPlayerState().station!.spec.dials.popularity).toBe(2)
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).at(-1)!.body as { station: { dials: { popularity: number } } }
+  expect(asked.station.dials.popularity).toBe(2)
 })
