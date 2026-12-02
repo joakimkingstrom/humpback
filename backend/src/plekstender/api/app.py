@@ -21,6 +21,7 @@ from plekstender.api.routes import (
     artist_art,
     artwork,
     auth,
+    cast,
     discover,
     duplicates,
     export,
@@ -181,6 +182,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(lidarr.admin_router)
     app.include_router(sharing.router)
     app.include_router(sharing.public_router)
+    app.include_router(cast.router)
+    app.include_router(cast.public_router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)
