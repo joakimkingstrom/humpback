@@ -12029,6 +12029,13 @@ export interface components {
              * @description Play mode's home: the widgets shown, in order (None: the standard set).
              */
             play_home?: string[] | null;
+            /**
+             * Play Home Sizes
+             * @description Play mode's home: each widget's size (small, medium, large; medium unless said), by widget.
+             */
+            play_home_sizes?: {
+                [key: string]: "s" | "m" | "l";
+            };
         };
         /** PresetRoleIn */
         PresetRoleIn: {
@@ -16857,7 +16864,7 @@ export interface operations {
     overview_api_stats_overview_get: {
         parameters: {
             query?: {
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
@@ -16895,7 +16902,7 @@ export interface operations {
     activity_api_stats_activity_get: {
         parameters: {
             query?: {
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
@@ -16930,7 +16937,7 @@ export interface operations {
         parameters: {
             query: {
                 server_id: number;
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
@@ -16966,7 +16973,7 @@ export interface operations {
         parameters: {
             query: {
                 server_id: number;
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
@@ -17000,7 +17007,7 @@ export interface operations {
     places_overview_api_stats_places_get: {
         parameters: {
             query?: {
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;
@@ -17034,7 +17041,7 @@ export interface operations {
     place_detail_api_stats_places_detail_get: {
         parameters: {
             query?: {
-                /** @description 7d, 30d, 365d, y2024, all */
+                /** @description 7d, 30d, 365d, y2024, all, yearago (this week a year ago) */
                 range?: string;
                 /** @description IANA time zone, e.g. Europe/London */
                 tz?: string;

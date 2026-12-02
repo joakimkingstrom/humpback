@@ -40,6 +40,13 @@ def test_periods_follow_the_users_time_zone() -> None:
     assert (everything.start, everything.previous_start, everything.bucket) == (None, None, "month")
     with pytest.raises(StatsError):
         resolve_period("y2031", LONDON, now)
+    # This week a year ago (Play home's "A year ago"): the seven days around the date.
+    ago = resolve_period("yearago", LONDON, now)
+    assert (ago.start, ago.end, ago.previous_start) == (
+        dt.datetime(2025, 11, 15, tzinfo=LONDON),
+        dt.datetime(2025, 11, 22, tzinfo=LONDON),
+        None,
+    )
 
 
 def test_streaks() -> None:

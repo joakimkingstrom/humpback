@@ -272,6 +272,12 @@ class Preferences(BaseModel):
         description="Play mode's home: the widgets shown, in order (None: the standard set).",
         max_length=40,
     )
+    play_home_sizes: dict[str, Literal["s", "m", "l"]] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's size (small, medium, large; medium unless "
+        "said), by widget.",
+        max_length=40,
+    )
 
 
 class UserOut(BaseModel):
