@@ -11035,6 +11035,18 @@ export interface components {
              */
             sidebar: boolean;
             /**
+             * Autoplay
+             * @description When what you started ends (an album, a playlist, songs), a radio of the last song carries on.
+             * @default true
+             */
+            autoplay: boolean;
+            /**
+             * Radio Degrees
+             * @description Plex's radios: how far they roam from where they started (degrees of separation: 1 close by ... 6 far and wide).
+             * @default 2
+             */
+            radio_degrees: number;
+            /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.
              * @default artist

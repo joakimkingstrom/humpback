@@ -82,7 +82,7 @@ export type MenuItem = { id: string; label: string; icon: string; action: () => 
 async function radio(serverId: number, key: number, title: string) {
   try {
     const station = await fetchItemRadio(serverId, key)
-    await start(serverId, { kind: 'station', station: station.station, max_degrees: 2 }, `${title} radio`)
+    await start(serverId, { kind: 'station', station: station.station }, `${title} radio`)
   } catch (error) {
     showError(error instanceof ApiError && error.status === 404 ? `Plex has no radio for ${title}.` : errorMessage(error))
   }
@@ -115,7 +115,7 @@ export function menuItems(
     return items
   }
   if (t.kind === 'station') {
-    add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station, max_degrees: 2 }, t.title))
+    add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station }, t.title))
     return pin()
   }
   if (t.kind === 'radio') {

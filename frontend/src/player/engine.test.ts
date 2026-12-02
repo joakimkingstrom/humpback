@@ -137,9 +137,10 @@ it('goes back a song early on, and to the start of the song later', async () => 
   expect(playingSrc(e)).toBe(300)
 })
 
-it('repeats a song, and stops at the end of the queue', async () => {
+it('repeats a song, and stops at the end of the queue (autoplay off)', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
+  e.setPlayerOptions({ autoplay: false, degrees: 2 })
   await e.start(5, { kind: 'album', key: 200 })
   e.cycleRepeat()
   e.cycleRepeat()
@@ -220,6 +221,36 @@ it('stops after a few songs fail in a row, instead of racing through the queue',
   expect(s.status).toBe('paused')
   expect(s.index).toBeLessThanOrEqual(3)
   expect(s.error).toContain('may be down')
+})
+
+it('autoplays a radio of the last song when an album ends, roaming as far as set', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: true, degrees: 4 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  answers.set('/player/radio/301', { title: 'Radio', station: '/library/sections/3/stations/3/301/abc', thumb: null })
+  const play = HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>
+  for (let i = 0; i < 2; i++) {
+    ;(play.mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+    await flush()
+    await flush()
+  }
+  const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
+  expect(made.at(-1)).toEqual({ kind: 'station', station: '/library/sections/3/stations/3/301/abc', max_degrees: 4, shuffle: false })
+  expect(e.getPlayerState().label).toBe('Song 301 radio')
+})
+
+it("doesn't autoplay when it's off", async () => {
+  served = queue(songs([300]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: false, degrees: 2 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  await flush()
+  expect(requests.some((r) => r.path.includes('/player/radio/'))).toBe(false)
+  expect(e.getPlayerState().status).toBe('paused')
 })
 
 const radioSong = (k: number, bridge = false) => ({ rating_key: k, title: `Song ${k}`, artist: 'Radiohead', bridge })

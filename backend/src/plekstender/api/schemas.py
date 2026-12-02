@@ -151,6 +151,18 @@ class PlayerSettings(BaseModel):
     sidebar: bool = Field(
         default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
     )
+    autoplay: bool = Field(
+        default=True,
+        description="When what you started ends (an album, a playlist, songs), a radio of the "
+        "last song carries on.",
+    )
+    radio_degrees: int = Field(
+        default=2,
+        ge=1,
+        le=6,
+        description="Plex's radios: how far they roam from where they started (degrees of "
+        "separation: 1 close by ... 6 far and wide).",
+    )
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",
