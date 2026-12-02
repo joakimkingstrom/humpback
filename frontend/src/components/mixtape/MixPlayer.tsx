@@ -1,0 +1,451 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { counter, SIDE_S, side as sideOf, TAPE_SOUNDS, where as whereOn, type MixKind, type MixLook } from '../../player/mixtape'
+import { tapeSound, type TapeSound } from '../../player/tapeSound'
+import { Wordmark } from '../Layout'
+import { Tooltip } from '../Tooltip'
+import { endClunk, keyClunk, plasticClick, windPitch, windStart, windStop, windStrain } from './deckSounds'
+import { MixCase, MixNote, type MixSong } from './MixCase'
+
+type Mode = 'stop' | 'play' | 'ff' | 'rew'
+const WIND = 20 // fast forward and rewind: twenty times as fast (a side in two and a quarter minutes)
+
+/**
+ * A mix tape or a CD, opened from its link (or tried in the maker, as they'll see it): shut in
+ * its case at first; a click opens it. A CD: the lid swings open (its inside is the track list)
+ * and it plays, spinning, with the usual buttons. A tape: the case opens, the cassette slides
+ * out onto the table and it plays; it's a tape, so no skipping: rewind and fast forward (and
+ * their sound), stop, and turn it over (where side A stopped is where side B starts).
+ */
+export function MixPlayer({
+  kind,
+  look,
+  songs,
+  seconds,
+  picture,
+  by,
+  lasts,
+  stream,
+  top,
+}: {
+  kind: MixKind
+  look: MixLook
+  songs: MixSong[]
+  seconds: number[]
+  picture: string | null
+  by: string
+  /** "until Dec 24", "until it's revoked". */
+  lasts: string
+  stream: (n: number) => string
+  /** Instead of the usual header (the maker's preview: a way back). */
+  top?: ReactNode
+}) {
+  const tape = kind === 'tape'
+  const audio = useRef<HTMLAudioElement>(null)
+  const sound = useRef<TapeSound | null>(null)
+  const flip = useRef<HTMLDivElement | null>(null)
+  const [open, setOpen] = useState(false)
+  const [out, setOut] = useState(false)
+  const [slide] = useState(() => ({ x: 440 + Math.random() * 40, y: -40 + Math.random() * 80, r: -90 + (4 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1) }))
+  const [problem, setProblem] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  // A CD.
+  const [at, setAt] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [time, setTime] = useState(0)
+  // A tape: which side's up, where on it, and what the deck's doing.
+  const [ready, setReady] = useState(false)
+  const [tapeSide, setTapeSide] = useState<'A' | 'B'>('A')
+  const [pos, setPos] = useState(0)
+  const [mode, setMode] = useState<Mode>('stop')
+  const [soundOn, setSoundOn] = useState(true)
+  const deck = useRef({ side: 'A' as 'A' | 'B', pos: 0, mode: 'stop' as Mode, ending: false, song: -1, timers: [] as number[] })
+
+  const later = (fn: () => void, ms: number) => deck.current.timers.push(window.setTimeout(fn, ms))
+  useEffect(() => {
+    const d = deck.current
+    return () => {
+      for (const t of d.timers) window.clearTimeout(t)
+      windStop(true)
+      sound.current?.close()
+      sound.current = null
+    }
+  }, [])
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(null), 3200)
+    return () => window.clearTimeout(t)
+  }, [toast])
+
+  /** The tape's sound, put in at the first play (Web Audio needs a click first). */
+  const withSound = () => {
+    const el = audio.current
+    if (!tape || !el || sound.current) return
+    try {
+      sound.current = tapeSound(el, look.sound, soundOn)
+    } catch {
+      sound.current = null // (the clean file, then)
+    }
+  }
+
+  // --- a CD -------------------------------------------------------------------------------
+  const playAt = (n: number) => {
+    const el = audio.current
+    if (!el || !songs[n]) return
+    setAt(n)
+    setProblem(null)
+    el.src = stream(n)
+    void el.play().catch(() => setPlaying(false))
+  }
+  const toggle = () => {
+    const el = audio.current
+    if (!el) return
+    if (!el.src) return playAt(at)
+    if (el.paused) void el.play().catch(() => setPlaying(false))
+    else el.pause()
+  }
+
+  // --- a tape -----------------------------------------------------------------------------
+  const sync = () => {
+    const d = deck.current
+    setPos(d.pos)
+    setMode(d.mode)
+    setTapeSide(d.side)
+  }
+  /** Play from where the tape is: the song there (from that far in), or the blank tape. */
+  const roll = () => {
+    const d = deck.current
+    const el = audio.current
+    if (!el) return
+    const w = whereOn(seconds, d.side, d.pos)
+    if (!w) {
+      d.song = -1
+      el.pause()
+      return
+    }
+    withSound()
+    if (d.song !== w.n || !el.src) {
+      d.song = w.n
+      el.src = stream(w.n)
+      if (w.at > 0.5) el.addEventListener('loadedmetadata', () => (el.currentTime = w.at), { once: true })
+    } else {
+      el.currentTime = w.at
+    }
+    void el.play().catch(() => undefined)
+  }
+  const setDeck = (m: Mode, auto = false, silent = false) => {
+    const d = deck.current
+    d.ending = false
+    if (!auto && d.mode === m && (m === 'ff' || m === 'rew')) m = 'stop' // (pressing a winding key again stops it)
+    if (!auto && m === 'play' && d.pos >= SIDE_S - 0.5) {
+      setToast(`The end of side ${d.side}: turn the tape over`)
+      return
+    }
+    if (!auto && d.mode === m) return
+    d.mode = m
+    if (!silent) keyClunk(auto ? 0.6 : 1)
+    if (m === 'ff' || m === 'rew') windStart(m)
+    else windStop()
+    if (m === 'play') roll()
+    else audio.current?.pause()
+    sound.current?.playing(m === 'play')
+    sync()
+  }
+  /** The end of the side (or its start): the deck stops itself. Winding, the tape pulls tight
+   * and the motor groans against it, then the key pops up. */
+  const ends = () => {
+    const d = deck.current
+    if (d.ending) return
+    if (d.mode === 'play') return setDeck('stop', true)
+    d.ending = true
+    windStrain()
+    later(() => {
+      if (!d.ending) return
+      d.ending = false
+      endClunk()
+      windStop(true)
+      setDeck('stop', true, true)
+    }, 2400)
+  }
+  // The deck's clock: winding moves the tape twenty times as fast; playing the blank tape at the
+  // end of a side, as fast as it plays (the music moves it while a song plays).
+  useEffect(() => {
+    if (mode === 'stop') return
+    const t = window.setInterval(() => {
+      const d = deck.current
+      if (d.ending || d.mode === 'stop') return
+      if (d.mode === 'play' && d.song >= 0) return
+      const v = d.mode === 'play' ? 1 : d.mode === 'ff' ? WIND : -WIND
+      d.pos = Math.max(0, Math.min(SIDE_S, d.pos + v * 0.25))
+      if ((v > 0 && d.pos >= SIDE_S) || (v < 0 && d.pos <= 0)) ends()
+      else windPitch(d.pos / SIDE_S)
+      setPos(d.pos)
+    }, 250)
+    return () => window.clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
+  const turn = () => {
+    const d = deck.current
+    const el = flip.current
+    if (!el || el.dataset.turning) return
+    if (d.mode !== 'stop') setDeck('stop')
+    const from = d.side === 'A' ? 0 : 180
+    el.dataset.turning = '1'
+    plasticClick()
+    const done = () => {
+      d.side = d.side === 'A' ? 'B' : 'A'
+      d.pos = SIDE_S - d.pos
+      d.song = -1
+      el.style.transform = d.side === 'B' ? 'rotateY(180deg)' : ''
+      delete el.dataset.turning
+      plasticClick()
+      sync()
+    }
+    if (!el.animate) return done()
+    // Picked up, turned over in the air, put down again.
+    el.animate(
+      [
+        { transform: `translateZ(0) rotateY(${from}deg)` },
+        { transform: `translateZ(120px) rotateY(${from + 60}deg)`, offset: 0.3 },
+        { transform: `translateZ(150px) rotateY(${from + 120}deg)`, offset: 0.6 },
+        { transform: `translateZ(0) rotateY(${from + 180}deg)` },
+      ],
+      { duration: 900, easing: 'cubic-bezier(.45, 0, .3, 1)' },
+    ).onfinish = done
+  }
+
+  const openCase = () => {
+    if (open) return
+    setOpen(true)
+    plasticClick()
+    // Start loading the first song now, so it can start the moment it's open.
+    const el = audio.current
+    if (el) {
+      el.preload = 'auto'
+      el.src = stream(0)
+      deck.current.song = 0
+    }
+    if (!tape) return later(() => playAt(0), 1000)
+    later(() => setOut(true), 1150) // once it's open, the tape slides out
+    later(() => {
+      setReady(true)
+      setDeck('play', true)
+    }, 2250)
+  }
+
+  const songAt = tape ? (ready ? (whereOn(seconds, tapeSide, pos)?.n ?? -1) : -1) : at
+  const now = songAt >= 0 ? songs[songAt] : null
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !now) return
+    navigator.mediaSession.metadata = new MediaMetadata({ title: now.title, artist: now.artist ?? '', album: look.title, ...(picture ? { artwork: [{ src: picture }] } : {}) })
+  }, [now, look.title, picture])
+
+  const onTime = (el: HTMLAudioElement) => {
+    if (!tape) return setTime(el.currentTime)
+    const d = deck.current
+    if (d.mode !== 'play' || d.song < 0) return
+    const s = sideOf(seconds, d.side).find((x) => x.n === d.song)
+    if (!s) return
+    d.pos = Math.min(s.start + s.length - 0.01, s.start + el.currentTime)
+    setPos(d.pos)
+  }
+  const onEnded = () => {
+    if (!tape) {
+      if (songs[at + 1]) playAt(at + 1)
+      else setPlaying(false)
+      return
+    }
+    // On to the next song on the side (or the blank tape after the last).
+    const d = deck.current
+    const s = sideOf(seconds, d.side).find((x) => x.n === d.song)
+    if (!s || d.mode !== 'play') return
+    d.pos = s.start + s.length
+    d.song = -1
+    roll()
+    setPos(d.pos)
+  }
+
+  const noteThere = !!look.message.trim()
+  const shown = (tape && ready) || (!tape && open)
+  const fill = tape ? pos / SIDE_S : now ? Math.min(1, time / Math.max(1, seconds[at] || 1)) : 0
+  const sideNow = tape ? sideOf(seconds, tapeSide) : []
+  const nowLine = tape ? (
+    <>
+      Side {tapeSide} · <span className="mt-counter">{counter(pos)}</span> ·{' '}
+      {mode === 'ff' ? (
+        'fast forward'
+      ) : mode === 'rew' ? (
+        'rewinding'
+      ) : now ? (
+        <>
+          {songAt + 1}. {now.artist ? `${now.artist} · ` : ''}
+          <b className="text-white">{now.title}</b>
+        </>
+      ) : pos >= SIDE_S - 0.5 ? (
+        `the end of side ${tapeSide}: turn it over`
+      ) : sideNow.length ? (
+        'blank tape'
+      ) : (
+        'nothing on this side'
+      )}
+    </>
+  ) : now ? (
+    <>
+      {at + 1}. {now.artist ? `${now.artist} · ` : ''}
+      <b className="text-white">{now.title}</b>
+    </>
+  ) : null
+
+  return (
+    <div
+      className={`mt-page fixed inset-0 z-50 overflow-hidden text-[#f1efe9] ${tape ? `is-${mode}` : playing ? 'is-spinning' : ''}`}
+      style={{ background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)' }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <audio
+        ref={audio}
+        preload="none"
+        controlsList="nodownload"
+        onPlay={() => {
+          setPlaying(true)
+          if (!tape) setProblem(null)
+        }}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => onTime(e.currentTarget)}
+        onEnded={onEnded}
+        onError={() => {
+          if (!open) return
+          setPlaying(false)
+          setProblem('It can’t be played right now: the link may have played enough for now. Try again later.')
+        }}
+      />
+      <header className="absolute inset-x-6 top-4 z-10 flex items-center justify-between text-[13px] text-[#f1efe9]/75">
+        {top ?? (
+          <>
+            <Wordmark />
+            <span>
+              {by} {tape ? 'made you a mix tape' : 'burned you a CD'}
+            </span>
+          </>
+        )}
+      </header>
+      <div className={`absolute inset-x-0 top-[60px] bottom-[150px] grid place-items-center [perspective:1500px] ${noteThere ? 'right-[330px]' : ''}`}>
+        <div style={noteThere ? { scale: '.84' } : undefined}>
+          <MixCase
+            kind={kind}
+            look={look}
+            songs={songs}
+            seconds={seconds}
+            picture={picture}
+            open={open}
+            out={out}
+            now={songAt}
+            wound={tape ? pos / SIDE_S : 0}
+            where="page"
+            onOpen={openCase}
+            onPick={tape ? undefined : playAt}
+            flip={(el) => {
+              flip.current = el
+            }}
+            slide={slide}
+          />
+        </div>
+      </div>
+      <MixNote look={look} />
+      <div className="absolute inset-x-0 bottom-14 grid justify-items-center gap-2.5">
+        {!open ? (
+          <div className="mt-hand text-[26px] text-[#f1efe9]/80">Open the case ↑</div>
+        ) : tape && !ready ? null : tape ? (
+          <>
+            <div className="mt-keys">
+              <DeckKey label="Rewind" down={mode === 'rew'} onClick={() => setDeck('rew')} d="M22 6l-9.5 6 9.5 6zM12 6l-9.5 6 9.5 6z" />
+              <DeckKey label="Play" down={mode === 'play'} onClick={() => setDeck('play')} d="M7 4.5v15l13-7.5z" />
+              <DeckKey label="Stop" down={mode === 'stop'} onClick={() => setDeck('stop')} d="M5 5h14v14H5z" />
+              <DeckKey label="Fast forward" down={mode === 'ff'} onClick={() => setDeck('ff')} d="M2 6l9.5 6L2 18zM12 6l9.5 6L12 18z" />
+              <Tooltip content="Turn the tape over">
+                <button type="button" className="mt-key" onClick={turn} aria-label={`Turn the tape over: side ${tapeSide === 'A' ? 'B' : 'A'}`}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
+                  </svg>
+                  <span>Side {tapeSide === 'A' ? 'B' : 'A'}</span>
+                </button>
+              </Tooltip>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-2.5">
+            <Round label="Previous" onClick={() => playAt(Math.max(0, at - 1))} d="M19 20 9 12l10-8v16ZM5 19V5" />
+            <Tooltip content={playing ? 'Pause' : 'Play'}>
+              <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} className="flex size-[54px] items-center justify-center rounded-full bg-[#f1efe9] text-[#111]">
+                <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden>
+                  {playing ? <path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}
+                </svg>
+              </button>
+            </Tooltip>
+            <Round label="Next" onClick={() => songs[at + 1] && playAt(at + 1)} d="m5 4 10 8-10 8V4ZM19 5v14" />
+          </div>
+        )}
+        {shown && (
+          <>
+            <div className="h-[3px] w-[300px] overflow-hidden rounded-sm bg-white/15">
+              <i className="block h-full bg-[#f1efe9]" style={{ width: `${fill * 100}%` }} />
+            </div>
+            <div className="text-[13px] text-[#f1efe9]/75" aria-live="polite">
+              {nowLine}
+            </div>
+            {tape && (
+              <Tooltip content={soundOn ? `Sounding like a tape (${TAPE_SOUNDS[look.sound][0].toLowerCase()}): click for the clean file` : 'The clean file: click to hear it as a tape'}>
+                <button
+                  type="button"
+                  className="mt-snd"
+                  aria-pressed={soundOn}
+                  onClick={() => {
+                    const v = !soundOn
+                    setSoundOn(v)
+                    sound.current?.set(v)
+                    setToast(v ? 'Tape sound: on' : 'Tape sound: off, the clean file')
+                  }}
+                >
+                  <i />
+                  Tape sound
+                </button>
+              </Tooltip>
+            )}
+          </>
+        )}
+        {problem && <p className="text-sm text-warn">{problem}</p>}
+      </div>
+      {toast && (
+        <div role="status" className="absolute bottom-28 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-sm text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+      <footer className="absolute inset-x-0 bottom-4 text-center text-xs text-[#f1efe9]/50">
+        Listen only: there's nothing to download · the link works {lasts} · made with Plekstender
+      </footer>
+    </div>
+  )
+}
+
+function DeckKey({ label, down, onClick, d }: { label: string; down: boolean; onClick: () => void; d: string }) {
+  return (
+    <Tooltip content={label}>
+      <button type="button" className={`mt-key ${down ? 'is-down' : ''}`} aria-label={label} aria-pressed={down} onClick={onClick}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+          <path d={d} />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
+function Round({ label, onClick, d }: { label: string; onClick: () => void; d: string }) {
+  return (
+    <Tooltip content={label}>
+      <button type="button" aria-label={label} onClick={onClick} className="flex size-[42px] items-center justify-center rounded-full text-[#f1efe9]/80 hover:bg-white/10 hover:text-white">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={d} />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
