@@ -61,6 +61,7 @@ from plekstender.api.routes import (
     statuses,
     sync,
     tag_editing,
+    tracks,
 )
 from plekstender.api.routes import jobs as job_stops
 from plekstender.auth import setup
@@ -137,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         library_stats,
         discover,
         library,
+        tracks,
         listens,
         stats,
         insights,

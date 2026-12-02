@@ -16,6 +16,7 @@ import { ExportPage } from './pages/ExportPage'
 import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
+import { TracksPage } from './pages/TracksPage'
 import { PlayRadiosPage } from './pages/PlayPages'
 import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
@@ -105,6 +106,7 @@ const router = createBrowserRouter([
         ],
       },
       { path: 'play', element: <PlayHomePage /> },
+      { path: 'play/tracks', element: <TracksPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
