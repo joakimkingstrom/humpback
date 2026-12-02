@@ -21,6 +21,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * About
+         * @description The version running, and where its code and release notes are.
+         */
+        get: operations["about_api_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/about/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Release
+         * @description The newest release on GitHub, and whether it's newer than this one (a fresh ask at most
+         *     every few minutes; `fresh` asks again sooner, for the button).
+         */
+        get: operations["latest_release_api_about_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/setup": {
         parameters: {
             query?: never;
@@ -6258,8 +6299,8 @@ export interface paths {
         };
         /**
          * Public Stream
-         * @description A song on the link, in ranges (listening, not a file to save): within the link's plays
-         *     an hour and its bandwidth a day.
+         * @description A song on the link, in ranges (listening, not a file to save): within the link's
+         *     bandwidth a day.
          */
         get: operations["public_stream_api_s__token__tracks__n__stream_get"];
         put?: never;
@@ -6369,6 +6410,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AboutOut */
+        AboutOut: {
+            /**
+             * Version
+             * @description e.g. 0.2.212; ends in -staging or -dev for those builds.
+             */
+            version: string;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "release" | "staging" | "dev";
+            /** Commit */
+            commit: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Releases Url */
+            releases_url: string;
+        };
         /**
          * AccessMode
          * @description Who may sign in to this Plekstender instance.
@@ -9686,6 +9746,31 @@ export interface components {
              */
             available: boolean;
         };
+        /** LatestReleaseOut */
+        LatestReleaseOut: {
+            /**
+             * Version
+             * @description The newest release on GitHub, e.g. 0.2.300.
+             */
+            version: string;
+            /**
+             * Url
+             * @description Its release notes.
+             */
+            url: string;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Newer
+             * @description Newer than the version running.
+             */
+            newer: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+        };
         /** LeaderboardRow */
         LeaderboardRow: {
             /** User Id */
@@ -11449,10 +11534,22 @@ export interface components {
             fade_seconds: number;
             /**
              * Skip Fade
-             * @description Skipping crossfades briefly, rather than cutting.
-             * @default true
+             * @description A click on Next (and Previous, or a song in the queue) fades into the next song, rather than skipping at once.
+             * @default false
              */
             skip_fade: boolean;
+            /**
+             * Hold Fade
+             * @description A long press on Next fades into the next song, rather than skipping at once.
+             * @default true
+             */
+            hold_fade: boolean;
+            /**
+             * Skip Fade Seconds
+             * @description How long a fade when you skip takes.
+             * @default 3
+             */
+            skip_fade_seconds: number;
             /**
              * Autoplay
              * @description When what you started ends (an album, a playlist, songs), a radio of the last song carries on.
@@ -13594,8 +13691,6 @@ export interface components {
             expiry: "never" | "1" | "7" | "30";
             /** Bandwidth Mb */
             bandwidth_mb: number | null;
-            /** Plays Per Hour */
-            plays_per_hour: number | null;
         };
         /**
          * SharingSettings
@@ -13625,12 +13720,6 @@ export interface components {
              * @default 2000
              */
             bandwidth_mb: number | null;
-            /**
-             * Plays Per Hour
-             * @description Each link (None: no limit).
-             * @default 60
-             */
-            plays_per_hour: number | null;
         };
         /** ShrinkCoversIn */
         ShrinkCoversIn: {
@@ -14909,6 +14998,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    about_api_about_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutOut"];
+                };
+            };
+        };
+    };
+    latest_release_api_about_latest_get: {
+        parameters: {
+            query?: {
+                fresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestReleaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -32,7 +32,7 @@ beforeEach(() => {
       if (path === '/api/servers/1/playlists/12/songs') return json({ songs, built: true })
       if (path === '/api/servers/1/playlist-art/presets') return json([])
       if (path === '/api/sharing')
-        return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000, plays_per_hour: 60 })
+        return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000 })
       if (path === '/api/servers/1/shares') {
         made.push(await input.clone().json())
         return json({ id: 4, token: 'tok', kind: 'tape', title: 'Drive up the coast', subtitle: null, created_at: '2026-12-02T00:00:00Z', expires_at: null, revoked_at: null, plays: 0, by: 'me' }, 201)

@@ -38,7 +38,7 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     # Off, and only possible with an https address.
     status = (await owner.get("/api/sharing")).json()
     assert (status["enabled"], status["can_enable"]) == (False, False)
-    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000, "plays_per_hour": 2}
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
     assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 422
     shared = {"kind": "album", "rating_key": 200, "expiry": "never"}
     url = f"/api/servers/{sid}/shares"
@@ -67,12 +67,12 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     )
     assert part.status_code == 206 and part.content == data[100:200]
     assert (await stranger.get(f"/api/s/{link['token']}/tracks/9/stream")).status_code == 404
-    # Its plays an hour: two here (a range further on isn't a new play).
+    # Plays are counted (a range further on isn't a new play), never refused: no plays an hour.
     assert (await stranger.get(f"/api/s/{link['token']}/tracks/1/stream")).status_code == 200
     again = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
-    assert again.status_code == 429
+    assert again.status_code == 200
     listed = (await owner.get("/api/shares")).json()
-    assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 2)]
+    assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 3)]
 
     # Nothing else works without logging in.
     assert (await stranger.get(f"/api/servers/{sid}/player/tracks/300/stream")).status_code == 401
@@ -92,7 +92,7 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
 async def test_a_link_ends(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     origins.add("https://music.example.org")
-    on = {"enabled": True, "expiry": "7", "bandwidth_mb": None, "plays_per_hour": None}
+    on = {"enabled": True, "expiry": "7", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     body = {"kind": "song", "rating_key": 304, "expiry": "1"}
     link = (await owner.post(f"/api/servers/{sid}/shares", json=body, headers=CSRF)).json()
@@ -132,7 +132,7 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     plex.library.part_files = {304: b"glory box", 300: b"paranoid android"}
     owner, sid = await owner_with_library(app, plex)
     origins.add("https://music.example.org")
-    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None, "plays_per_hour": None}
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
     await owner.put("/api/admin/sharing", json=on, headers=CSRF)
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))

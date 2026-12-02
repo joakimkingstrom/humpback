@@ -3645,7 +3645,6 @@ class SharingOut(BaseModel):
     address: str | None = Field(description="The address offered first.")
     expiry: Literal["never", "1", "7", "30"]
     bandwidth_mb: int | None
-    plays_per_hour: int | None
 
 
 class MixLook(BaseModel):
