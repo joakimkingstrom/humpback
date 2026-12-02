@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { YourStations } from '../components/RadioStations'
 import { api, errorMessage, unwrap } from '../api/client'
@@ -22,45 +22,52 @@ import { shownWidgets, STANDARD } from '../player/home'
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
  * edited on the page: the pencil, then add a widget (at the top), drag one by its handle,
- * size it (S, M, L), hide it; Done, or Reset (asked first). Each in its own card. Saved to the
- * account.
+ * size it (S, M, L: how wide its card is), hide it; Done, or Reset (asked first). Each in its
+ * own card, side by side as they fit. Saved to the account.
  */
 
-type Widget = { name: string; about: string; body: (serverId: number) => ReactNode }
-
-/** A widget's size: how many things it shows, and how big. */
+/** A widget's size: how wide its card is. Large: the whole width; medium: half; small: a
+ * third. (Where there isn't room, half and a third go to the whole width, then a third to half.) */
 export type Size = 's' | 'm' | 'l'
+type Widget = { name: string; about: string; size: Size; body: (serverId: number) => ReactNode }
 const SizeOf = createContext<Size>('m')
 const useSize = () => useContext(SizeOf)
-/** Covers in a row (small: more, smaller; large: fewer, bigger), and songs in a list. */
-const TILES: Record<Size, number> = { s: 8, m: 6, l: 4 }
-const SONGS: Record<Size, number> = { s: 4, m: 8, l: 12 }
-const GIGS: Record<Size, number> = { s: 2, m: 4, l: 8 }
-const COLUMNS: Record<Size, string> = {
-  s: 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-8',
-  m: 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6',
-  l: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+/** Each card's width in the page's six columns (measured against the space the page has, which
+ * the panels beside it take from). */
+const SPAN: Record<Size, string> = {
+  s: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
+  m: 'col-span-6 @2xl:col-span-3',
+  l: 'col-span-6',
 }
+/** At most this many covers in a row (as many as fit in the card are shown). */
+const MOST_TILES = 12
+/** A cover's least width in a row (px), and the gap between them. */
+const TILE_MIN = 132
+const TILE_GAP = 16
+/** Tracks in a list (one column in a small card, two or three in wider ones), and gigs. */
+const SONGS: Record<Size, number> = { s: 4, m: 6, l: 12 }
+const GIGS: Record<Size, number> = { s: 3, m: 4, l: 6 }
 const SIZES: [Size, string, string][] = [
-  ['s', 'S', 'Small'],
-  ['m', 'M', 'Medium'],
-  ['l', 'L', 'Large'],
+  ['s', 'S', 'Small: a third of the width'],
+  ['m', 'M', 'Medium: half the width'],
+  ['l', 'L', 'Large: the whole width'],
 ]
 
 const WIDGETS: Record<string, Widget> = {
-  played: { name: 'Recently played', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
+  played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
   radios: {
     name: 'Your radios',
+    size: 'l',
     about: "Your stations, and Plex's radios for your library",
     body: (id) => <Radios serverId={id} />,
   },
-  repeat: { name: 'On repeat', about: 'The songs you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
-  artists: { name: "Artists you're into", about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
-  albums: { name: 'Albums in rotation', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
-  rediscover: { name: 'Rediscover', about: "Songs you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
-  added: { name: 'Recently added', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
-  yearago: { name: 'A year ago', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
-  gigs: { name: 'Gigs coming up', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  repeat: { name: 'On repeat', size: 'm', about: 'The songs you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
+  artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
+  albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
+  rediscover: { name: 'Rediscover', size: 'm', about: "Songs you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
+  yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
+  gigs: { name: 'Gigs coming up', size: 'm', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
 export function PlayHomePage() {
@@ -75,13 +82,13 @@ export function PlayHomePage() {
   const serverId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
   const shown = order ?? saved
-  const sizes = sized ?? me.data?.preferences?.play_home_sizes ?? {}
+  const sizes: Record<string, Size> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, w.size])), ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}) }
   const put = (next: string[]) => {
     setOrder(next)
     save.mutate({ play_home: next })
   }
   const resize = (id: string, size: Size) => {
-    const next = { ...sizes, [id]: size }
+    const next = { ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}), [id]: size }
     setSized(next)
     save.mutate({ play_home_sizes: next })
   }
@@ -115,7 +122,7 @@ export function PlayHomePage() {
               aria-label="Change what's here"
               onClick={() => {
                 setOrder(saved)
-                setSized(sizes)
+                setSized(me.data?.preferences?.play_home_sizes ?? {})
                 setEditing(true)
               }}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
@@ -159,7 +166,8 @@ export function PlayHomePage() {
   )
 }
 
-/** The widgets, in order; while editing, each one dragged by its handle (the others making room). */
+/** The widgets, in order, side by side as their sizes fit; while editing, each one dragged by
+ * its handle (the others making room). */
 function WidgetList({
   serverId,
   shown,
@@ -176,8 +184,8 @@ function WidgetList({
   onResize: (id: string, size: Size) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null)
-  const before = useRef(new Map<string, number>())
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
+  const before = useRef(new Map<string, { x: number; y: number }>())
 
   // The others slide to their new places (FLIP: where they were, to where they are).
   useLayoutEffect(() => {
@@ -186,49 +194,59 @@ function WidgetList({
     for (const child of el.children as HTMLCollectionOf<HTMLElement>) {
       const id = child.dataset.widget!
       const was = before.current.get(id)
-      const now = child.getBoundingClientRect().top
-      if (was !== undefined && Math.abs(was - now) > 1 && id !== drag?.id) {
-        child.animate?.([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' })
+      const now = child.getBoundingClientRect()
+      if (was && (Math.abs(was.x - now.left) > 1 || Math.abs(was.y - now.top) > 1) && id !== drag?.id) {
+        child.animate?.([{ transform: `translate(${was.x - now.left}px, ${was.y - now.top}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' })
       }
     }
-  }, [shown, drag?.id])
+    before.current = new Map()
+  }, [shown, sizes, drag?.id])
   const remember = () => {
-    const map = new Map<string, number>()
-    for (const child of (list.current?.children ?? []) as HTMLCollectionOf<HTMLElement>) map.set(child.dataset.widget!, child.getBoundingClientRect().top)
+    const map = new Map<string, { x: number; y: number }>()
+    for (const child of (list.current?.children ?? []) as HTMLCollectionOf<HTMLElement>) {
+      const r = child.getBoundingClientRect()
+      map.set(child.dataset.widget!, { x: r.left, y: r.top })
+    }
     before.current = map
   }
 
   const grab = (id: string, e: ReactPointerEvent) => {
     e.preventDefault()
-    const startY = e.clientY
+    const el = list.current
+    if (!el) return
+    const grabbed = (el.children[shown.indexOf(id)] as HTMLElement).getBoundingClientRect()
+    // (Where on the card it was taken hold of: it stays under the pointer there.)
+    const hold = { x: e.clientX - grabbed.left, y: e.clientY - grabbed.top }
     let order = [...shown]
-    let base = startY
-    setDrag({ id, dy: 0 })
+    // The one it just changed places with, until the pointer's off it (a small card and a large
+    // one would otherwise keep changing back).
+    let passed: string | null = null
+    setDrag({ id, dx: 0, dy: 0 })
     const move = (ev: PointerEvent) => {
-      const el = list.current
-      if (!el) return
-      // Past the middle of the widget above or below: it swaps places. (By where they lie in the
-      // page, offsetTop: the lifted one's own movement isn't counted.)
       const children = [...el.children] as HTMLElement[]
       const at = order.indexOf(id)
       const me = children[at]
-      const centre = me.offsetTop + me.offsetHeight / 2 + (ev.clientY - base)
-      const above = children[at - 1]
-      const below = children[at + 1]
+      // Over another card: it takes that one's place.
       let to = at
-      if (above && centre < above.offsetTop + above.offsetHeight / 2) to = at - 1
-      if (below && centre > below.offsetTop + below.offsetHeight / 2) to = at + 1
+      children.forEach((c, i) => {
+        if (i === at) return
+        const b = c.getBoundingClientRect()
+        const over = ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom
+        if (c.dataset.widget === passed) {
+          if (!over) passed = null
+        } else if (over) to = i
+      })
       if (to !== at) {
         remember()
-        const other = to < at ? above! : below!
-        // (It now lies where the other one did: measured from there.)
-        base += to < at ? other.offsetTop - me.offsetTop : other.offsetTop + other.offsetHeight - (me.offsetTop + me.offsetHeight)
+        passed = order[to]
         order = [...order]
         order.splice(at, 1)
         order.splice(to, 0, id)
         onChange(order)
       }
-      setDrag({ id, dy: ev.clientY - base })
+      // (From where it lies in the grid, offsetLeft/Top: its own lift isn't counted.)
+      const area = el.getBoundingClientRect()
+      setDrag({ id, dx: ev.clientX - hold.x - (area.left + me.offsetLeft), dy: ev.clientY - hold.y - (area.top + me.offsetTop) })
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -251,29 +269,31 @@ function WidgetList({
   }
 
   return (
-    <div ref={list} className="space-y-5">
+    <div ref={list} className="relative grid grid-cols-6 items-stretch gap-5 @container">
       {shown.map((id) => {
         const w = WIDGETS[id]
         const lifted = drag?.id === id
+        const size = sizes[id] ?? w.size
         return (
           <section
             key={id}
             data-widget={id}
             aria-label={w.name}
             // Each in its own card (the page was flat without them); dashed while editing.
-            className={`relative rounded-2xl border bg-surface p-4 sm:p-5 ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
-            style={lifted ? { transform: `translateY(${drag.dy}px)` } : undefined}
+            data-size={size}
+            className={`relative min-w-0 rounded-2xl border bg-surface p-4 @container sm:p-5 ${SPAN[size]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
+            style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           >
             <div className="mb-3 flex items-center gap-2">
               {editing && (
-                <Tooltip content="Drag to move (or arrow keys)">
+                <Tooltip content="Drag to move (or the arrow keys)">
                   <button
                     type="button"
                     aria-label={`Move ${w.name}`}
                     onPointerDown={(e) => grab(id, e)}
                     onKeyDown={(e) => {
-                      if (e.key === 'ArrowUp') moveBy(id, -1)
-                      if (e.key === 'ArrowDown') moveBy(id, 1)
+                      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') moveBy(id, -1)
+                      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') moveBy(id, 1)
                     }}
                     className="flex size-7 cursor-grab touch-none items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text active:cursor-grabbing"
                   >
@@ -283,17 +303,20 @@ function WidgetList({
                   </button>
                 </Tooltip>
               )}
-              <h2 className="font-display text-xl font-bold tracking-tight">{w.name}</h2>
+              <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
               {editing && (
                 <div className="ml-auto flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label={`${w.name}'s size`}>
                   {SIZES.map(([v, short, long]) => (
                     <Tooltip key={v} content={long}>
                       <button
                         type="button"
-                        aria-label={long}
-                        aria-pressed={(sizes[id] ?? 'm') === v}
-                        onClick={() => onResize(id, v)}
-                        className={`h-6 w-7 rounded-md text-xs font-semibold ${(sizes[id] ?? 'm') === v ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                        aria-label={long.split(':')[0]}
+                        aria-pressed={size === v}
+                        onClick={() => {
+                          remember()
+                          onResize(id, v)
+                        }}
+                        className={`h-6 w-7 rounded-md text-xs font-semibold ${size === v ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
                       >
                         {short}
                       </button>
@@ -317,7 +340,7 @@ function WidgetList({
               )}
             </div>
             <div className={editing ? 'pointer-events-none opacity-80' : ''}>
-              <SizeOf.Provider value={sizes[id] ?? 'm'}>{w.body(serverId)}</SizeOf.Provider>
+              <SizeOf.Provider value={size}>{w.body(serverId)}</SizeOf.Provider>
             </div>
           </section>
         )
@@ -396,13 +419,34 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
 
 // --- the widgets -------------------------------------------------------------------------------
 
+/** Covers in one row: as many as fit in the card (each at least TILE_MIN wide). */
 function Row({ children }: { children: ReactNode }) {
-  return <ul className={`grid gap-4 ${COLUMNS[useSize()]}`}>{children}</ul>
+  const row = useRef<HTMLUListElement>(null)
+  const [fits, setFits] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = row.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => el.clientWidth && setFits(Math.max(2, Math.floor((el.clientWidth + TILE_GAP) / (TILE_MIN + TILE_GAP))))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  const items = Children.toArray(children)
+  return (
+    <ul
+      ref={row}
+      className="grid"
+      style={{ gap: TILE_GAP, gridTemplateColumns: fits ? `repeat(${fits}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${TILE_MIN}px, 1fr))` }}
+    >
+      {fits ? items.slice(0, fits) : items}
+    </ul>
+  )
 }
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
 
 function RecentlyPlayed({ serverId }: { serverId: number }) {
-  const n = TILES[useSize()]
+  const n = MOST_TILES
   const hubs = useQuery({
     queryKey: ['player', serverId, 'hubs'],
     queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/hubs', { params: { path: { server_id: serverId } } })),
@@ -422,7 +466,7 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
 }
 
 function TopAlbums({ serverId }: { serverId: number }) {
-  const n = TILES[useSize()]
+  const n = MOST_TILES
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
   const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
@@ -437,7 +481,7 @@ function TopAlbums({ serverId }: { serverId: number }) {
 }
 
 function TopArtists({ serverId }: { serverId: number }) {
-  const n = TILES[useSize()]
+  const n = MOST_TILES
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
   const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, n)
@@ -471,12 +515,13 @@ function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: num
 
 type Song = { key: number; title: string; artist: string | null; album: string | null; albumKey: number | null; artistKey?: number | null; thumb: string | null; note?: string }
 
-/** Songs in two columns: a click plays them from there; right click (or …) for the menu. */
+/** Tracks in columns (as many as the card has room for): a click plays them from there; right
+ * click (or …) for the menu. */
 function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (
-    <ol className="grid gap-x-6 sm:grid-cols-2">
+    <ol className="grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3">
       {songs.map((s, i) => {
         const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
@@ -542,7 +587,7 @@ function Rediscover({ serverId }: { serverId: number }) {
 }
 
 function RecentlyAdded({ serverId }: { serverId: number }) {
-  const n = TILES[useSize()]
+  const n = MOST_TILES
   const recent = useQuery({
     queryKey: ['servers', serverId, 'library', 'recent', 'album', n],
     queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/recent', { params: { path: { server_id: serverId }, query: { kind: 'album', limit: n } } })),
@@ -571,7 +616,7 @@ function Radios({ serverId }: { serverId: number }) {
 
 /** What you played this week last year: its albums, most played first. */
 function YearAgo({ serverId }: { serverId: number }) {
-  const n = TILES[useSize()]
+  const n = MOST_TILES
   const then = useStatsOverview('yearago', serverId)
   if (then.isPending) return <Spinner />
   const albums = (then.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)

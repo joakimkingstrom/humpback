@@ -11,7 +11,7 @@ export function YourStations({ serverId, large = false }: { serverId: number; la
   if (stations.isPending) return <Spinner />
   const list = stations.data ?? []
   return (
-    <ul className={`grid gap-4 ${large ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6'}`}>
+    <ul className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}>
       {list.map((st) => (
         <li key={st.id}>
           <StationTile serverId={serverId} station={st} />

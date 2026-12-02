@@ -1,5 +1,6 @@
-/** Play mode's home: the standard set of widgets, for those who haven't changed theirs. */
-export const STANDARD = ['played', 'radios', 'repeat', 'artists', 'rediscover', 'added']
+/** Play mode's home: the standard set of widgets, for those who haven't changed theirs (the two
+ * half-width track lists side by side). */
+export const STANDARD = ['played', 'radios', 'repeat', 'rediscover', 'artists', 'added']
 
 /** The widgets shown, in order: the person's own, or the standard set (unknown and repeated
  * ones left out). */

@@ -49,7 +49,7 @@ export function Stations({ serverId, large = false }: { serverId: number; large?
   if (stations.isError) return <Notice tone="error">{errorMessage(stations.error)}</Notice>
   if (!stations.data.length) return <p className="text-sm text-muted">Plex has no radios for this library (they need Plex Pass and its sonic analysis).</p>
   return (
-    <ul className={`grid gap-4 ${large ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6'}`}>
+    <ul className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}>
       {stations.data.map((s, i) => (
         <li key={s.station}>
           <RadioTile serverId={serverId} station={s} colour={RADIO_COLOURS[i % RADIO_COLOURS.length]} playing={player.label === s.title && player.status !== 'idle'} />
