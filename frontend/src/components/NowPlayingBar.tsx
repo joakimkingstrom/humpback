@@ -103,7 +103,8 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   // plain line, as in the mini player's ring, and while there's no curve).
   const levels = useLevels(player.serverId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
-  const curved = Boolean(curve) && !isMini && !mini && hot
+  const curvable = Boolean(curve) && !isMini && !mini
+  const curved = curvable && hot
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -225,7 +226,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {curved && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
+      {curvable && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
@@ -465,14 +466,17 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 // --- the progress line --------------------------------------------------------------------
 
 /** The song's curve rising from the bar's top edge (one way: now playing's is mirrored):
- * played in the accent colour; taller under the pointer. */
+ * played in the accent colour. It grows out of the line as the pointer comes onto it, and
+ * sinks back into it the same way as the pointer leaves. */
 function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
   const clip = useId()
   return (
     <svg
       viewBox="0 0 1000 1"
       preserveAspectRatio="none"
-      className={`pointer-events-none absolute inset-x-0 top-0 w-full origin-bottom -translate-y-full transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-5' : 'h-3'}`}
+      data-testid="bar-curve"
+      data-hot={hot || undefined}
+      className={`pointer-events-none absolute inset-x-0 top-0 h-5 w-full origin-bottom -translate-y-full transition-[scale,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] starting:scale-y-[.05] starting:opacity-0 motion-reduce:transition-none ${hot ? 'scale-y-100 opacity-100' : 'scale-y-[.05] opacity-0'}`}
       aria-hidden
     >
       <defs>
