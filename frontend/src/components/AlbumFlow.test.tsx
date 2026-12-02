@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { FlowMode } from '../albumViews'
 import { AlbumFlow } from './AlbumFlow'
 
@@ -180,6 +180,43 @@ it('jumps to a letter, lighting the one the album in front is under', () => {
   expect(screen.getByText('21 of 120')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Jump to R' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('button', { name: 'Jump to B' })).not.toHaveAttribute('aria-current')
+})
+
+it('pops out the narrower jumps under a letter with many albums, a moment after resting on it', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => vi.useRealTimers())
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/library/albums']}>
+        <Routes>
+          <Route
+            path="/library/albums"
+            element={
+              <AlbumFlow
+                serverId={1}
+                albums={listOf(albums)}
+                total={120}
+                mode="crate"
+                index={[
+                  { label: 'B', position: 0 },
+                  { label: 'L', position: 12, parts: [{ label: 'LAB', position: 12 }, { label: 'LAC', position: 30 }, { label: 'LE', position: 44 }] },
+                ]}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const l = screen.getByRole('button', { name: 'Jump to L' })
+  fireEvent.mouseEnter(l)
+  expect(screen.queryByRole('group', { name: 'Within L' })).toBeNull() // (not straight away)
+  act(() => vi.advanceTimersByTime(1000))
+  const within = screen.getByRole('group', { name: 'Within L' })
+  expect([...within.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['LAB', 'LAC', 'LE'])
+  fireEvent.click(screen.getByRole('button', { name: 'Jump to LAC' }))
+  expect(screen.getByText('31 of 120')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Within L' })).toBeNull()
 })
 
 it('has no letters to jump to without an index (the sorts that have none)', () => {

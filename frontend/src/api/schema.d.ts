@@ -6785,6 +6785,11 @@ export interface components {
              * @description Albums under it.
              */
             count: number;
+            /**
+             * Parts
+             * @description A letter with many albums: at most ten narrower jumps under it that exist ("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.
+             */
+            parts?: components["schemas"]["AlbumIndexEntry"][];
         };
         /**
          * AlbumIssues

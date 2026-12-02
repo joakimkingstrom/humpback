@@ -625,6 +625,11 @@ class AlbumIndexEntry(BaseModel):
     label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
     position: int = Field(description="Where the first album under it is in the list.")
     count: int = Field(description="Albums under it.")
+    parts: list[AlbumIndexEntry] = Field(
+        default_factory=list,
+        description="A letter with many albums: at most ten narrower jumps under it that exist "
+        '("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.',
+    )
 
 
 class AlbumListPage(BaseModel):

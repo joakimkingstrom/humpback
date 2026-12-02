@@ -119,7 +119,7 @@ export function AlbumFlow({
   /** Told which positions are in view, to fetch the albums there. */
   want?: (from: number, to: number) => void
   /** Where each letter (or decade) starts, for jumping to it. */
-  index?: { label: string; position: number }[]
+  index?: IndexEntry[]
   /** Off on an artist's own page. */
   showArtist?: boolean
   /** A name for this list (its page and filters): the album it was on is remembered under
@@ -1041,30 +1041,76 @@ const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)
 
 /** Letters (or decades) to jump to: A to Z with the ones nothing starts with dimmed, or the
  * decades there are; the one the album in front is under is lit. */
-function JumpTo({ index, current, onJump }: { index: { label: string; position: number }[]; current: number; onJump: (position: number) => void }) {
-  const at = new Map(index.map((e) => [e.label, e.position]))
+type IndexEntry = { label: string; position: number; parts?: { label: string; position: number }[] }
+
+/** How long the pointer rests on a letter before its narrower jumps pop out (ms). */
+const PARTS_AFTER = 1000
+
+function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: number; onJump: (position: number) => void }) {
+  const at = new Map(index.map((e) => [e.label, e]))
   const letters = index.every((e) => e.label.length === 1)
   const labels = letters ? [...(at.has('#') ? ['#'] : []), ...LETTERS] : index.map((e) => e.label)
   // The one in front is under the last that starts at or before it.
   const here = index.reduce<string | null>((found, e) => (e.position <= current ? e.label : found), null)
+  // A letter with many albums: resting on it a moment pops out its narrower jumps (LA, LE…).
+  const [open, setOpen] = useState<string | null>(null)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const rest = (label: string) => {
+    window.clearTimeout(timer.current)
+    if (open) return setOpen(at.get(label)?.parts?.length ? label : null)
+    if (at.get(label)?.parts?.length) timer.current = window.setTimeout(() => setOpen(label), PARTS_AFTER)
+  }
+  const leave = () => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setOpen(null), 300)
+  }
+  const parts = open ? (at.get(open)?.parts ?? []) : []
   return (
-    <nav aria-label="Jump to" className="flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1">
+    <nav aria-label="Jump to" className="relative flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1" onMouseLeave={leave}>
       {labels.map((label) => {
-        const position = at.get(label)
+        const entry = at.get(label)
+        const position = entry?.position
         return (
-          <button
-            key={label}
-            type="button"
-            disabled={position === undefined}
-            aria-label={`Jump to ${label}`}
-            aria-current={label === here ? 'true' : undefined}
-            onClick={() => position !== undefined && onJump(position)}
-            className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
-              label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
-            }`}
-          >
-            {label}
-          </button>
+          <span key={label} className="relative">
+            <button
+              type="button"
+              disabled={position === undefined}
+              aria-label={`Jump to ${label}`}
+              aria-current={label === here ? 'true' : undefined}
+              aria-expanded={entry?.parts?.length ? open === label : undefined}
+              onMouseEnter={() => rest(label)}
+              onClick={() => position !== undefined && onJump(position)}
+              className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
+                label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
+              }`}
+            >
+              {label}
+            </button>
+            {open === label && parts.length > 0 && (
+              <span
+                role="group"
+                aria-label={`Within ${label}`}
+                onMouseEnter={() => window.clearTimeout(timer.current)}
+                className="absolute left-1/2 top-full z-30 mt-1 flex -translate-x-1/2 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-xl"
+              >
+                {parts.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-label={`Jump to ${p.label}`}
+                    onClick={() => {
+                      onJump(p.position)
+                      setOpen(null)
+                    }}
+                    className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
         )
       })}
     </nav>
