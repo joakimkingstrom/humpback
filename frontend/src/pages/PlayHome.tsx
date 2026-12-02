@@ -188,7 +188,7 @@ function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; 
   }
 
   return (
-    <div ref={list} className="space-y-6">
+    <div ref={list} className="space-y-5">
       {shown.map((id) => {
         const w = WIDGETS[id]
         const lifted = drag?.id === id
@@ -197,7 +197,8 @@ function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; 
             key={id}
             data-widget={id}
             aria-label={w.name}
-            className={`relative rounded-2xl ${editing ? 'border border-dashed border-border p-4' : ''} ${lifted ? 'z-10 border-solid border-accent bg-surface shadow-2xl' : ''}`}
+            // Each in its own card (the page was flat without them); dashed while editing.
+            className={`relative rounded-2xl border bg-surface p-4 sm:p-5 ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
             style={lifted ? { transform: `translateY(${drag.dy}px)` } : undefined}
           >
             <div className="mb-3 flex items-center gap-2">
