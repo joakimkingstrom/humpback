@@ -4,7 +4,7 @@ Each person's radio stations (Play → Radios), and when the ready-made ones wer
 (plekstender.api.routes.radio).
 
 Revision ID: e2b7c94d1a38
-Revises: c4a8e2f61d07
+Revises: d81f3a6c2e95
 Create Date: 2026-12-02 02:00:00.000000
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "e2b7c94d1a38"
-down_revision: str | None = "c4a8e2f61d07"
+down_revision: str | None = "d81f3a6c2e95"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

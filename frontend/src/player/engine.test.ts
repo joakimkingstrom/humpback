@@ -268,3 +268,27 @@ it("turns a station's dials: the songs it picked further ahead are replaced", as
   const asked = requests.filter((r) => r.path.endsWith('/radio/next')).at(-1)!.body as { station: { dials: { popularity: number } } }
   expect(asked.station.dials.popularity).toBe(2)
 })
+
+it('MOAR! adds after the playing song, and after the MOAR! songs before it', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // The first: right after the playing song (item 500).
+  answers.set('/player/moar', { rating_key: 310, title: 'Lucky', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds()).toEqual([{ rating_keys: [310], after_item_id: 500 }])
+  expect(e.getPlayerState().moar).toEqual([600])
+  expect(e.getPlayerState().note).toBe('MOAR! Radiohead · “Lucky” plays next')
+  // What's in the queue was left out of the pick.
+  const asked = requests.filter((r) => r.path.endsWith('/player/moar')).map((r) => r.body)
+  expect(asked[0]).toEqual({ rating_key: 300, exclude: [300, 301, 302] })
+  // The second: after the first MOAR! song (item 600), not before it.
+  answers.set('/player/moar', { rating_key: 311, title: 'Airbag', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310, 311], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
+  expect(e.getPlayerState().moar).toEqual([600, 601])
+})

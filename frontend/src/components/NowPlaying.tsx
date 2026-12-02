@@ -23,6 +23,7 @@ import {
 import { formatLabel } from '../player/format'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { DjButton } from './StationTuner'
+import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -160,6 +161,7 @@ function View({
       <div
         className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
       >
+        <VolumeButton player={player} />
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
         </RoundButton>
@@ -230,6 +232,68 @@ function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: stri
     img.remove()
     big.style.visibility = ''
   }
+}
+
+/** The volume, by the buttons at the top (as the mockup has none in the view): hovering shows
+ * a slider under it, a click mutes or unmutes, and the arrow keys change it. */
+function VolumeButton({ player }: { player: PlayerState }) {
+  const [open, setOpen] = useState(false)
+  const level = player.muted ? 0 : player.volume
+  const icon =
+    level === 0
+      ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6'
+      : level < 0.5
+        ? 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7'
+        : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={player.muted ? 'Unmute' : 'Mute'}
+        aria-pressed={player.muted}
+        onClick={toggleMute}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setVolume(player.volume + 0.05)
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setVolume(player.volume - 0.05)
+          else return
+          e.preventDefault()
+        }}
+        className={`flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={icon} />
+        </svg>
+      </button>
+      {/* Straight under it, upright. (Its top padding bridges the gap, so the pointer can move
+          down onto it.) The slider is a level one turned upright: up is louder. */}
+      <div className={`absolute left-1/2 top-full -translate-x-1/2 pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <div className="flex w-10 flex-col items-center gap-2 rounded-full bg-surface/80 pb-3 pt-4 shadow-lg backdrop-blur">
+          <div className="relative h-32 w-5">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={level}
+              aria-label="Volume"
+              aria-orientation="vertical"
+              tabIndex={open ? 0 : -1}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="absolute left-1/2 top-1/2 w-32 -translate-x-1/2 -translate-y-1/2 -rotate-90"
+              style={{ '--fill': `${level * 100}%` } as CSSProperties}
+            />
+          </div>
+          <span className="text-[10px] text-muted tabular-nums">{Math.round(level * 100)}</span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -379,6 +443,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
+        {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
             <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
@@ -458,24 +523,36 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
         />
-        <DjButton big />
-      </div>
-
-      <div className="-ml-3 flex items-center gap-1">
-          <Control label={player.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} d={player.muted || player.volume === 0 ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6' : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'} />
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={player.muted ? 0 : player.volume}
-            aria-label="Volume"
-            onChange={(e) => setVolume(Number(e.target.value))}
-            className="w-40"
-            style={{ '--fill': `${(player.muted ? 0 : player.volume) * 100}%` } as CSSProperties}
-          />
+        <span className="ml-auto flex items-center gap-1 pl-2">
+          <DjButton big />
+          <MoarButton big />
+        </span>
       </div>
     </div>
+  )
+}
+
+/** A cover (as Cover songs found it): whose song it is, linking to the original on its source. */
+function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
+  const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
+  const body = (
+    <>
+      <svg viewBox="0 0 24 24" className="size-[15px] shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+      </svg>
+      <span className="truncate">
+        A cover · the original by <b className="font-semibold text-text">{cover.artist}</b>
+      </span>
+    </>
+  )
+  const pill = 'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/50 py-1 pl-2.5 pr-3 text-[13px] text-text/80'
+  if (!cover.url) return <div className={pill}>{body}</div>
+  return (
+    <Tooltip content={`The original on ${source}`}>
+      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:bg-surface/80`}>
+        {body}
+      </a>
+    </Tooltip>
   )
 }
 

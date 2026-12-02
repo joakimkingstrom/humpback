@@ -1472,3 +1472,16 @@ class RadioStation(Base):
     ready_made: Mapped[str | None] = mapped_column(String(16))
     position: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class MoarAdded(Base):
+    """A song MOAR! added for someone: left out of its picks for 30 days
+    (plekstender.player.moar)."""
+
+    __tablename__ = "moar_added"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)

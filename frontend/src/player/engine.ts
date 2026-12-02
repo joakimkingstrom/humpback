@@ -4,6 +4,7 @@ import { imageUrl } from '../api/library'
 import {
   addToQueue,
   createQueue,
+  fetchMoar,
   fetchQueue,
   removeFromQueue,
   sendTimeline,
@@ -54,6 +55,10 @@ export type PlayerState = {
   station: PlayingStation | null
   /** Queue items the station's DJ put in to lead the way (marked in the queue). */
   dj: number[]
+  /** A passing word ("MOAR! … plays next"), gone after a few seconds. */
+  note: string | null
+  /** The queue items MOAR! added (marked in the queue). */
+  moar: number[]
 }
 
 export type PlayingStation = { id: number | null; name: string; spec: StationSpec; rules: StationRules; startedAt: number }
@@ -105,6 +110,8 @@ let state: PlayerState = {
   error: null,
   station: null,
   dj: [],
+  note: null,
+  moar: [],
 }
 let source: QueueSource | null = saved.source ?? null
 // A station: the songs it has queued (its history, to go on from) and their items (the ones a
@@ -385,7 +392,7 @@ function take(q: Queue, itemId: number | null) {
 export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = what
-  set({ serverId, status: 'loading', label, error: null, station: null, dj: [] })
+  set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [] })
   try {
     const q = await createQueue(serverId, what)
     take(q, null)
@@ -532,6 +539,37 @@ export async function queueSongs(serverId: number, ratingKeys: number[], where: 
   }
 }
 
+/** MOAR!: one more song like this one (by the person's MOAR! settings), right after the
+ * playing song and any MOAR! added before it, in that order. */
+export async function moar(): Promise<void> {
+  const item = current()
+  if (!item || state.serverId === null || state.queueId === null) return
+  const [serverId, queueId] = [state.serverId, state.queueId]
+  let after = item.item_id
+  for (let i = state.index + 1; i < state.items.length && state.moar.includes(state.items[i].item_id); i++) after = state.items[i].item_id
+  try {
+    const pick = await fetchMoar(serverId, item.rating_key, state.items.map((x) => x.rating_key))
+    const had = new Set(state.items.map((x) => x.item_id))
+    const q = await addToQueue(serverId, queueId, [pick.rating_key], after)
+    const added = q.items.find((x) => x.rating_key === pick.rating_key && !had.has(x.item_id))
+    set({ version: q.version, total: q.total, moar: added ? [...state.moar, added.item_id] : state.moar })
+    await windowAround(item.item_id, true)
+    if (decks) spare().itemId = null // (what's next has changed)
+    const what = [pick.artist, `“${pick.title}”`].filter(Boolean).join(' · ')
+    showNote(after === item.item_id ? `MOAR! ${what} plays next` : `MOAR! ${what} plays after the other MOAR! songs`)
+  } catch (error) {
+    set({ error: error instanceof ApiError && error.status === 404 ? 'MOAR! has nothing new to add for this one.' : errorMessage(error) })
+  }
+}
+
+let noteTimer: ReturnType<typeof setTimeout> | undefined
+/** A passing word in the bar (a few seconds). */
+export function showNote(text: string) {
+  clearTimeout(noteTimer)
+  set({ note: text })
+  noteTimer = setTimeout(() => set({ note: null }), 4500)
+}
+
 export function pause() {
   playing().el.pause()
 }
@@ -627,7 +665,7 @@ export function stop() {
   source = null
   radioPlayed = []
   radioIds = []
-  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [] })
+  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [], moar: [] })
   localStorage.setItem(STORE_KEY, JSON.stringify({ volume: state.volume, muted: state.muted, repeat: state.repeat }))
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }
