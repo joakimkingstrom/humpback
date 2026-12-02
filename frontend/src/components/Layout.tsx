@@ -25,6 +25,8 @@ import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
 import { Karaoke } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
+import { InfoSide } from './InfoPanel'
+import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 
@@ -269,14 +271,19 @@ export function Layout() {
               <PlaySidebar />
             </div>
           )}
-          <main
-            key={play ? 'play' : 'explore'}
-            className={`mode-fade mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
-              focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
-            }`}
-          >
-            <Outlet />
-          </main>
+          {/* The page's whole width (a wide Stage spreads to it): between the sidebar and the panels. */}
+          <div data-page-area className="flex min-w-0 flex-1">
+            <main
+              key={play ? 'play' : 'explore'}
+              className={`mode-fade mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+                focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
+              }`}
+            >
+              <Outlet />
+            </main>
+          </div>
+          <QueueSide />
+          <InfoSide />
         </div>
         <NowPlayingBar />
         <QuickMenu />
