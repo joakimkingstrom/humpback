@@ -844,6 +844,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sounds Like
+         * @description Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+         *     closest first; none without it. (Similar artists, by listeners, are the artist's own.)
+         */
+        get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/albums/{rating_key}": {
         parameters: {
             query?: never;
@@ -7264,6 +7285,8 @@ export interface components {
             country?: string | null;
             /** Tags */
             tags: components["schemas"]["TagOut"][];
+            /** @description What fanart.tv has for it (Play's header), as far as is known already (None: not asked yet; nothing at all without a fanart.tv key). */
+            fanart?: components["schemas"]["ArtistFanartOut"] | null;
             /** Similar */
             similar: components["schemas"]["SimilarArtistOut"][];
             /** Albums */
@@ -7271,6 +7294,13 @@ export interface components {
             /** Top Tracks */
             top_tracks: components["schemas"]["TrackOut"][];
             your_listens: components["schemas"]["ItemListensOut"];
+        };
+        /** ArtistFanartOut */
+        ArtistFanartOut: {
+            /** Background */
+            background: boolean;
+            /** Logo */
+            logo: boolean;
         };
         /** ArtistNeighbourOut */
         ArtistNeighbourOut: {
@@ -16372,6 +16402,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TracklistsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarArtistOut"][];
                 };
             };
             /** @description Validation Error */

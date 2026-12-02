@@ -58,6 +58,14 @@ def _fresh(marker: Path) -> bool:
         return False
 
 
+def known(settings: Settings, mbid: str | None) -> dict[Kind, bool] | None:
+    """What fanart.tv has for the artist, from what's been fetched already (None: it hasn't
+    been asked yet, or not lately): nothing is fetched here."""
+    if not mbid or not musicbrainz.MBID.fullmatch(mbid) or not _fresh(_checked(settings, mbid)):
+        return None
+    return {kind: path(settings, mbid, kind).is_file() for kind in FANART}
+
+
 async def picture(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, artist: Artist, kind: Kind
 ) -> bytes | None:

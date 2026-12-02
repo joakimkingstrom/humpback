@@ -23,7 +23,8 @@ import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
-import { errorMessage, type Schemas } from '../api/client'
+import { api, errorMessage, unwrap, type Schemas } from '../api/client'
+import { useQuery } from '@tanstack/react-query'
 import {
   imageUrl,
   useAlbum,
@@ -602,9 +603,10 @@ function TrackList({
                     ? openQuickMenu(songTarget(t), e.currentTarget)
                     : void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
                 }
-                className="text-text hover:text-accent"
+                // (Round, in the accent colour: as the preview button was.)
+                className="flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm transition-transform hover:scale-110"
               >
-                <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+                <svg viewBox="0 0 12 12" className="ml-px size-2.5" aria-hidden>
                   <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
                 </svg>
               </button>
@@ -953,12 +955,13 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
 export function ArtistPage() {
   const { blocker, active } = useLibraryServer()
   const key = Number(useParams().key)
+  const play = usePlayMode()
   if (blocker) return blocker
   return (
     <>
       <ArtistView serverId={active!.id} artistKey={key} />
-      {/* Edits to this artist's files, with undo (server owners). */}
-      {active!.is_owner && (
+      {/* Edits to this artist's files, with undo (server owners; Explore: Play is for playing). */}
+      {active!.is_owner && !play && (
         <div className="mt-4 space-y-4">
           <ArtistFiles serverId={active!.id} artistKey={key} />
           <ArtistNfo serverId={active!.id} artistKey={key} />
@@ -969,13 +972,30 @@ export function ArtistPage() {
   )
 }
 
+type HeroArtist = { rating_key: number; title: string; art: string | null; fanart?: Schemas['ArtistFanartOut'] | null }
+
+/** Where Play's artist header's picture comes from, decided before anything's drawn (so the
+ * header doesn't come and go): fanart.tv's background when it has one, else Plex's; none,
+ * no header. */
+export function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+  return a.fanart?.background ? 'fanart' : a.art ? 'plex' : null
+}
+
 /** Play mode's artist header: the artist's fanart.tv background (else Plex's), the logo (else
  * the name), and play and shuffle. Nothing to show: no header. */
-function ArtistHero({ serverId, artist: a }: { serverId: number; artist: { rating_key: number; title: string; art: string | null } }) {
+function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
   const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
-  const [background, setBackground] = useState<'fanart' | 'plex' | null>('fanart')
-  const [logo, setLogo] = useState(true)
+  const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
+  const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
+  // Not asked about yet (fanart.tv): ask now, for next time (and show it, if there's no other).
+  useEffect(() => {
+    if (a.fanart !== null && a.fanart !== undefined) return
+    const probe = new Image()
+    probe.onload = () => setBackground((b) => b ?? 'fanart')
+    probe.src = `${fanart}/background`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
@@ -1117,6 +1137,13 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
+  const flag = a.country && countryFlag(a.country) && (
+    <Tooltip content={countryName(a.country)}>
+      <span role="img" aria-label={`From ${countryName(a.country)}`} className={`shrink-0 leading-tight ${play ? 'text-2xl' : 'text-3xl'}`}>
+        {countryFlag(a.country)}
+      </span>
+    </Tooltip>
+  )
   const releases = (
     <Releases
       serverId={serverId}
@@ -1143,20 +1170,17 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
         </div>
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex items-start justify-between gap-3">
+          {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
+              flag sits on the rating's row.) */}
+          <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
-              <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />
+              {!play && <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />}
             </div>
-            {a.country && countryFlag(a.country) && (
-              <Tooltip content={countryName(a.country)}>
-                <span role="img" aria-label={`From ${countryName(a.country)}`} className="shrink-0 text-3xl leading-tight">
-                  {countryFlag(a.country)}
-                </span>
-              </Tooltip>
-            )}
+            {!play && flag}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            {play && flag}
             <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
             {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top songs"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
@@ -1197,6 +1221,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <YourListens listens={a.your_listens} showSongs name={a.title} />
         <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
+        <SoundsLike serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
           <Card
             title="Similar artists"
@@ -1237,11 +1262,13 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
 export function AlbumPage() {
   const { blocker, active } = useLibraryServer()
   const key = Number(useParams().key)
+  const play = usePlayMode()
   if (blocker) return blocker
   return (
     <>
       <AlbumView serverId={active!.id} albumKey={key} />
-      {active!.is_owner && (
+      {/* (Explore only: Play is for playing.) */}
+      {active!.is_owner && !play && (
         <div className="mt-4">
           <AlbumFiles serverId={active!.id} albumKey={key} />
         </div>
@@ -1351,5 +1378,42 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
         </div>
       </div>
     </>
+  )
+}
+
+/** Artists in the library that sound like this one (Plex's sonic analysis), beside the
+ * similar ones (by listeners): none without the analysis, no card. */
+function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
+  const found = useQuery({
+    queryKey: ['servers', serverId, 'library', 'artists', artistKey, 'sounds-like'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
+          params: { path: { server_id: serverId, rating_key: artistKey } },
+        }),
+      ),
+    staleTime: 60 * 60_000,
+  })
+  if (!found.data?.length) return null
+  return (
+    <Card
+      title="Sounds like"
+      action={
+        <InfoNote label="About Sounds like">
+          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are
+          by who listens to them).
+        </InfoNote>
+      }
+    >
+      <ul className="flex flex-wrap gap-2">
+        {found.data.map((s) => (
+          <li key={s.rating_key}>
+            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+              {s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

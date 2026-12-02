@@ -29,7 +29,8 @@ export function PlayRadiosPage() {
           Plekstender's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it
           plays (the DJ button).
         </p>
-        <YourStations serverId={active!.id} large add />
+        {/* (One way to make a station: the button at the top.) */}
+        <YourStations serverId={active!.id} large />
       </section>
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold">Plex's own</h2>

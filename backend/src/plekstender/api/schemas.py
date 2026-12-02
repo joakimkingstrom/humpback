@@ -832,6 +832,11 @@ class ArtistCoversOut(BaseModel):
     )
 
 
+class ArtistFanartOut(BaseModel):
+    background: bool
+    logo: bool
+
+
 class ArtistDetail(ArtistSummary):
     summary: str | None
     art: str | None
@@ -840,6 +845,11 @@ class ArtistDetail(ArtistSummary):
         description="Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).",
     )
     tags: list[TagOut]
+    fanart: ArtistFanartOut | None = Field(
+        default=None,
+        description="What fanart.tv has for it (Play's header), as far as is known already "
+        "(None: not asked yet; nothing at all without a fanart.tv key).",
+    )
     similar: list[SimilarArtistOut]
     albums: list[AlbumSummary]
     top_tracks: list[TrackOut]
