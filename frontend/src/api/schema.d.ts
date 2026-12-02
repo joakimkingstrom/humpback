@@ -987,6 +987,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tracks
+         * @description Every track: searched (by title, artist or album); filtered by genre, style or mood (the
+         *     track's, its album's or its artist's; all of those asked for), by year, your rating,
+         *     played or not, added lately, file type, and lyrics; sorted by any column.
+         */
+        get: operations["list_tracks_api_servers__server_id__library_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/listens": {
         parameters: {
             query?: never;
@@ -12167,6 +12189,8 @@ export interface components {
              * @description Play mode's home: the widgets shown, in order (None: the standard set).
              */
             play_home?: string[] | null;
+            /** @description Play's Tracks page: its columns (in order, with their widths) and sort; None: as it comes. */
+            tracks_view?: components["schemas"]["TracksView"] | null;
             /**
              * Play Home Sizes
              * @description Play mode's home: each widget's size (small, medium, large; medium unless said), by widget.
@@ -14779,6 +14803,22 @@ export interface components {
              */
             differences: string[];
         };
+        /** TrackListPage */
+        TrackListPage: {
+            /** Items */
+            items: components["schemas"]["TrackRow"][];
+            /** Total */
+            total: number;
+            /** Offset */
+            offset: number;
+            /** Limit */
+            limit: number;
+            /**
+             * Formats
+             * @description The file types in the library, for the filter (on the first page only).
+             */
+            formats?: string[];
+        };
         /** TrackOut */
         TrackOut: {
             /** Rating Key */
@@ -14830,6 +14870,82 @@ export interface components {
              */
             lyrics?: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
         };
+        /**
+         * TrackRow
+         * @description A row on Play's Tracks page: everything its columns can show.
+         */
+        TrackRow: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /**
+             * Artist
+             * @description The track's own artist, else its album's.
+             */
+            artist: string | null;
+            /**
+             * Artist Rating Key
+             * @description The album's artist.
+             */
+            artist_rating_key: number | null;
+            /** Album Title */
+            album_title: string | null;
+            /** Album Rating Key */
+            album_rating_key: number | null;
+            /** Album Thumb */
+            album_thumb: string | null;
+            /**
+             * Year
+             * @description Its album's year.
+             */
+            year: number | null;
+            /** Disc */
+            disc: number | null;
+            /** Number */
+            number: number | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Plays */
+            plays: number;
+            /**
+             * Last Played
+             * @description In Plex, or in your listens.
+             */
+            last_played: string | null;
+            /**
+             * User Rating
+             * @description 0-10, as Plex has it.
+             */
+            user_rating: number | null;
+            /** Added At */
+            added_at: string | null;
+            /**
+             * Popularity
+             * @description Last.fm listeners, as Plex has them.
+             */
+            popularity: number | null;
+            /**
+             * Genres
+             * @description Its album's genres, else its artist's (at most 3).
+             */
+            genres: string[];
+            /**
+             * Format
+             * @description Its file's type (flac, mp3...), from its name.
+             */
+            format: string | null;
+            /**
+             * Size
+             * @description Its file's size in bytes.
+             */
+            size: number | null;
+            /**
+             * Lyrics
+             * @description The best lyrics its files have; None: its files haven't been read.
+             */
+            lyrics: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
+        };
         /** TracklistTrack */
         TracklistTrack: {
             /** Rating Key */
@@ -14850,6 +14966,37 @@ export interface components {
         TracklistsOut: {
             /** Albums */
             albums: components["schemas"]["AlbumTracklist"][];
+        };
+        /** TracksColumn */
+        TracksColumn: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics";
+            /**
+             * Width
+             * @description In pixels.
+             */
+            width: number;
+        };
+        /**
+         * TracksView
+         * @description Play's Tracks page, as each person has it.
+         */
+        TracksView: {
+            /** Columns */
+            columns: components["schemas"]["TracksColumn"][];
+            /**
+             * Sort
+             * @default artist
+             */
+            sort: string;
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
         };
         /**
          * Transform
@@ -16678,6 +16825,52 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tracks_api_servers__server_id__library_tracks_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: number[];
+                year_from?: number | null;
+                year_to?: number | null;
+                /** @description At least this many stars; 0: not rated. */
+                rating?: number | null;
+                played?: ("yes" | "no") | null;
+                added_days?: number | null;
+                format?: string | null;
+                lyrics?: ("yes" | "no") | null;
+                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size";
+                desc?: boolean;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackListPage"];
                 };
             };
             /** @description Validation Error */

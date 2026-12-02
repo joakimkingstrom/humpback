@@ -242,6 +242,38 @@ class Pin(BaseModel):
     thumb: str | None = Field(default=None, max_length=1000)
 
 
+TrackColumnId = Literal[
+    "number",
+    "title",
+    "artist",
+    "album",
+    "year",
+    "length",
+    "plays",
+    "last_played",
+    "rating",
+    "added",
+    "popularity",
+    "genre",
+    "format",
+    "size",
+    "lyrics",
+]
+
+
+class TracksColumn(BaseModel):
+    id: TrackColumnId
+    width: int = Field(ge=40, le=800, description="In pixels.")
+
+
+class TracksView(BaseModel):
+    """Play's Tracks page, as each person has it."""
+
+    columns: list[TracksColumn] = Field(min_length=1, max_length=15)  # (each column once)
+    sort: str = Field(default="artist", max_length=20)
+    desc: bool = False
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -319,6 +351,11 @@ class Preferences(BaseModel):
         default=None,
         description="Play mode's home: the widgets shown, in order (None: the standard set).",
         max_length=40,
+    )
+    tracks_view: TracksView | None = Field(
+        default=None,
+        description="Play's Tracks page: its columns (in order, with their widths) and sort; "
+        "None: as it comes.",
     )
     play_home_sizes: dict[str, Literal["s", "m", "l"]] = Field(
         default_factory=dict,
@@ -739,6 +776,44 @@ class TrackOut(BaseModel):
         default=None,
         description="The best lyrics its files have (word-synced, synced, plain, instrumental "
         "or none); None: the lyrics icons preference is off, or its files haven't been read.",
+    )
+
+
+class TrackRow(BaseModel):
+    """A row on Play's Tracks page: everything its columns can show."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(description="The track's own artist, else its album's.")
+    artist_rating_key: int | None = Field(description="The album's artist.")
+    album_title: str | None
+    album_rating_key: int | None
+    album_thumb: str | None
+    year: int | None = Field(description="Its album's year.")
+    disc: int | None
+    number: int | None
+    duration_ms: int | None
+    plays: int
+    last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
+    user_rating: float | None = Field(description="0-10, as Plex has it.")
+    added_at: dt.datetime | None
+    popularity: int | None = Field(description="Last.fm listeners, as Plex has them.")
+    genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
+    format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
+    size: int | None = Field(description="Its file's size in bytes.")
+    lyrics: LyricsKind | None = Field(
+        description="The best lyrics its files have; None: its files haven't been read."
+    )
+
+
+class TrackListPage(BaseModel):
+    items: list[TrackRow]
+    total: int
+    offset: int
+    limit: int
+    formats: list[str] = Field(
+        default_factory=list,
+        description="The file types in the library, for the filter (on the first page only).",
     )
 
 

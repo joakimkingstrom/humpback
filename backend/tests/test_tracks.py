@@ -1,0 +1,143 @@
+"""Play's Tracks page: every track as a table, searched, filtered, sorted and paged, with
+what its columns show; only what each person's own Plex account can see."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from plekstender.db import get_sessionmaker
+from plekstender.db.models import MediaFile, User, UserServer
+from plekstender.tags.read import LYRICS_READER
+from tests.fakes import FakePlex, sign_in
+from tests.test_sync import connect, owner_with_library, run_queued_syncs
+
+pytestmark = pytest.mark.db
+
+
+async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/tracks"
+
+    async def titles(**params: Any) -> list[str]:
+        response = await owner.get(url, params=params)
+        assert response.status_code == 200, response.text
+        return [t["title"] for t in response.json()["items"]]
+
+    # As it comes: by artist, then each album (by year) as its tracks are.
+    page = (await owner.get(url)).json()
+    assert page["total"] == 6 and page["formats"] == ["flac"]
+    assert [t["title"] for t in page["items"]] == [
+        "Glory Box",
+        "Paranoid Android",
+        "Karma Police",
+        "Karma Police (Remastered)",
+        "Lucky",
+        "Secret Song",
+    ]
+    android = page["items"][1]
+    assert android | {"last_played": None, "added_at": None} == {
+        "rating_key": 300,
+        "title": "Paranoid Android",
+        "artist": "Radiohead",
+        "artist_rating_key": 100,
+        "album_title": "OK Computer",
+        "album_rating_key": 200,
+        "album_thumb": android["album_thumb"],
+        "year": 1997,
+        "disc": 1,
+        "number": 2,
+        "duration_ms": 240_000,
+        "plays": 5,
+        "last_played": None,
+        "user_rating": 10.0,
+        "added_at": None,
+        "popularity": 1000,
+        "genres": ["Rock"],
+        "format": "flac",
+        "size": android["size"],
+        "lyrics": None,
+    }
+    assert android["last_played"] is not None
+    # (An album with no genres: its artist's.)
+    assert page["items"][0]["genres"] == ["Trip Hop"]
+
+    # Sorted by any column, either way.
+    assert (await titles(sort="plays", desc=True))[0] == "Paranoid Android"
+    assert (await titles(sort="title"))[:2] == ["Glory Box", "Karma Police"]
+    assert (await titles(sort="year", desc=True))[:2] == [
+        "Secret Song",
+        "Karma Police (Remastered)",
+    ]
+    assert (await titles(sort="popularity", desc=True))[2] == "Paranoid Android"
+    # Paged.
+    second = (await owner.get(url, params={"offset": 2, "limit": 2})).json()
+    assert [t["title"] for t in second["items"]] == ["Karma Police", "Karma Police (Remastered)"]
+    assert second["total"] == 6 and second["formats"] == []
+
+    # Searched by title, artist or album.
+    assert await titles(q="portis") == ["Glory Box"]
+    assert await titles(q="oknotok") == ["Karma Police (Remastered)", "Lucky"]
+    # Filtered: rating, played or not, years, file type.
+    assert await titles(rating=5) == ["Paranoid Android"]
+    assert len(await titles(rating=0)) == 5
+    assert await titles(played="yes") == ["Paranoid Android"]
+    assert len(await titles(played="no")) == 5
+    assert await titles(year_from=2000) == ["Karma Police (Remastered)", "Lucky", "Secret Song"]
+    assert await titles(year_from=1990, year_to=1999) == [
+        "Glory Box",
+        "Paranoid Android",
+        "Karma Police",
+    ]
+    assert len(await titles(format="flac")) == 6
+    assert await titles(format="mp3") == []
+    assert await titles(added_days=1) == []  # (the fake library was added long ago)
+    # By genre, style or mood: the track's, its album's or its artist's; every one asked for.
+    tags = {
+        t["name"]: t["id"]
+        for kind in ("genre", "mood")
+        for t in (await owner.get(f"/api/servers/{sid}/library/tags", params={"kind": kind})).json()
+    }
+    assert await titles(tag=tags["Trip Hop"]) == ["Glory Box"]
+    assert len(await titles(tag=tags["Rock"])) == 5
+    both = await titles(tag=[tags["Rock"], tags["Melancholy"]])
+    assert both == ["Paranoid Android", "Karma Police", "Karma Police (Remastered)", "Lucky"]
+
+    # Lyrics, from the files read for them.
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        assert us is not None
+        for key, kind in ((304, "synced"), (300, None)):
+            db.add(
+                MediaFile(
+                    server_id=us.server_id,
+                    path=f"{key}.flac",
+                    size=1,
+                    mtime=1.0,
+                    tags={},
+                    rating_key=key,
+                    reader=LYRICS_READER,
+                    lyrics=kind,
+                )
+            )
+        await db.commit()
+    assert await titles(lyrics="yes") == ["Glory Box"]
+    assert len(await titles(lyrics="no")) == 5
+    rows = {t["title"]: t["lyrics"] for t in (await owner.get(url)).json()["items"]}
+    assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == ("synced", "none", None)
+
+    # Not what isn't there to choose from.
+    for bad in ({"sort": "colour"}, {"rating": 6}, {"format": "../x"}, {"limit": 500}):
+        assert (await owner.get(url, params=bad)).status_code == 422
+
+    # Someone else sees only what their Plex account can.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    friend_sid = await connect(friend)
+    await run_queued_syncs()
+    theirs = (await friend.get(f"/api/servers/{friend_sid}/library/tracks")).json()
+    assert theirs["total"] == 5
+    assert "Secret Song" not in [t["title"] for t in theirs["items"]]
