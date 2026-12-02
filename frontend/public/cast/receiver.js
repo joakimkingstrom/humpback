@@ -1,6 +1,7 @@
 // Plekstender's Chromecast receiver: Google's receiver library plays what the computer sends
 // (each song a signed link, its cover too); this draws it. A message on our namespace opens
-// karaoke: the lines (start and end, each word's), drawn against the song's time here.
+// karaoke or sing-along: the song's timed lines (karaoke.js times them as the computer does),
+// drawn against the song's time here, so the words fill in step with what the TV plays.
 ;(() => {
   const NS = 'urn:x-cast:com.plekstender.app'
   const $ = (id) => document.getElementById(id)
@@ -10,14 +11,18 @@
   pm.setMediaElement($('audio'))
 
   const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-  let karaoke = null // { lines: [{t, e, text, words: [{t, e, text}]}], nudge }
+  // { mode: 'karaoke' | 'sing', ratingKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
+  let karaoke = null
+  const K = globalThis.plekKaraoke
 
   function show() {
     const info = pm.getMediaInformation()
     const m = info && info.metadata
     if (!m) return
     $('idle').hidden = true
-    $('np').hidden = Boolean(karaoke)
+    $('np').hidden = Boolean(lyricsHere())
+    $('ktitle').textContent = m.title || ''
+    $('kartist').textContent = m.artist || ''
     $('title').textContent = m.title || ''
     $('artist').textContent = [m.artist, m.albumName].filter(Boolean).join(' · ')
     const img = m.images && m.images[0] && m.images[0].url
@@ -27,37 +32,116 @@
   pm.addEventListener(fw.events.EventType.PLAYER_LOAD_COMPLETE, show)
   pm.addEventListener(fw.events.EventType.MEDIA_FINISHED, () => {})
 
-  const filled = (t, a, b) => Math.max(0, Math.min(1, (t - a) / Math.max(0.05, b - a)))
-  function drawKaraoke(t) {
-    const lines = karaoke.lines
-    const cur = lines.findIndex((l) => t < l.e)
+  /** The karaoke the computer sent, if it's for the song playing here (the next one's lines
+   * come a moment after the song does). */
+  function lyricsHere() {
+    if (!karaoke) return null
+    const info = pm.getMediaInformation()
+    const key = info && info.customData && info.customData.ratingKey
+    return key === karaoke.ratingKey ? karaoke : null
+  }
+
+  let shown = ''
+  function view() {
+    const k = lyricsHere()
+    const mode = k ? k.mode : ''
+    if (mode === shown) return
+    shown = mode
+    document.body.classList.toggle('karaoke', mode === 'karaoke')
+    document.body.classList.toggle('sing', mode === 'sing')
+    $('karaoke').hidden = mode !== 'karaoke'
+    $('sing').hidden = mode !== 'sing'
+    $('np').hidden = Boolean(mode) || !pm.getMediaInformation()
+    $('k0').dataset.i = ''
+    $('k1').dataset.i = ''
+    if (mode === 'sing') buildRows(k)
+  }
+
+  function words(el, parts) {
+    el.textContent = ''
+    parts.forEach((p, k) => {
+      if (k) el.append(' ')
+      const w = document.createElement('span')
+      w.className = 'w'
+      w.dataset.t = p.text
+      w.textContent = p.text
+      el.append(w)
+    })
+  }
+
+  function drawKaraoke(k, t) {
+    const at = K.karaokeAt(k.lines, t)
+    $('kcard').classList.toggle('gone', !at.title)
+    const inst = $('kinst')
+    inst.classList.toggle('on', at.done || at.instrumental !== null)
+    const say = at.done ? 'Thanks for singing' : at.instrumental !== null ? `Instrumental|${at.instrumental} s to go` : ''
+    if (inst.dataset.say !== say) {
+      inst.dataset.say = say
+      const [big, small] = say.split('|')
+      inst.textContent = big || ''
+      if (small) {
+        const s = document.createElement('small')
+        s.textContent = small
+        inst.append(s)
+      }
+    }
     const dots = $('dots').children
-    if (cur < 0) { $('k0').innerHTML = ''; $('k1').innerHTML = ''; return }
-    const line = lines[cur], gap = line.t - (cur ? lines[cur - 1].e : 0), waiting = t < line.t
-    const count = waiting && gap > 6 && line.t - t <= 3 ? Math.ceil(line.t - t) : 0
-    for (let k = 0; k < 3; k++) dots[k].classList.toggle('off', k < 3 - count)
-    const away = waiting && gap > 6 && line.t - t > 5
-    const slots = away ? [-1, -1] : cur % 2 === 0 ? [cur, cur + 1] : [cur + 1, cur]
-    slots.forEach((i, s) => {
-      const el = $('k' + s), l = lines[i]
-      if (!l) { el.innerHTML = ''; el.dataset.i = ''; return }
-      el.classList.toggle('waiting', i !== cur)
+    for (let d = 0; d < 3; d++) dots[d].classList.toggle('off', d < 3 - at.dots)
+    at.slots.forEach((i, s) => {
+      const el = $('k' + s)
+      const l = i >= 0 ? k.lines[i] : null
+      el.classList.toggle('gone', !l)
+      if (!l) return
+      el.classList.toggle('waiting', i !== at.sung)
       const parts = l.words && l.words.length ? l.words : [{ t: l.t, e: l.e, text: l.text }]
       if (el.dataset.i !== String(i)) {
         el.dataset.i = String(i)
-        el.innerHTML = ''
-        parts.forEach((p, k) => {
-          if (k) el.append(' ')
-          const w = document.createElement('span')
-          w.className = 'w'
-          w.dataset.t = p.text
-          w.textContent = p.text
-          el.append(w)
-        })
+        words(el, parts)
       }
       const ws = el.querySelectorAll('.w')
-      parts.forEach((p, k) => ws[k] && ws[k].style.setProperty('--f', `${filled(t, p.t, p.e) * 100}%`))
+      parts.forEach((p, n) => ws[n] && ws[n].style.setProperty('--f', `${K.filled(t, p.t, p.e) * 100}%`))
     })
+  }
+
+  let rows = []
+  let rowAt = -2
+  function buildRows(k) {
+    rows = K.singRows(k.lines)
+    rowAt = -2
+    const box = $('srows')
+    box.textContent = ''
+    rows.forEach((r) => {
+      const row = document.createElement('div')
+      row.className = r.gap ? 'srow gap' : 'srow'
+      const l = k.lines[r.line]
+      if (r.gap) row.textContent = '• • •'
+      else
+        (l.words.length ? l.words : [{ t: l.t, text: l.text }]).forEach((w, n) => {
+          if (n) row.append(' ')
+          const s = document.createElement('span')
+          s.className = 'sw'
+          s.dataset.t = String(w.t)
+          s.textContent = w.text
+          row.append(s)
+        })
+      box.append(row)
+    })
+  }
+
+  function drawSing(k, t) {
+    const box = $('srows')
+    const cur = K.singRowAt(rows, k.lines, t)
+    if (cur !== rowAt) {
+      rowAt = cur
+      ;[...box.children].forEach((row, n) => {
+        row.classList.toggle('cur', n === cur)
+        row.classList.toggle('past', n < cur)
+      })
+      const row = box.children[Math.min(cur, rows.length - 1)]
+      if (row) box.style.transform = `translateY(${innerHeight * 0.42 - row.offsetTop - row.offsetHeight / 2}px)`
+    }
+    const row = box.children[cur]
+    if (row) row.querySelectorAll('.sw').forEach((w) => w.classList.toggle('sung', t >= Number(w.dataset.t)))
   }
 
   function frame() {
@@ -67,7 +151,10 @@
       $('at').textContent = clock(t)
       $('left').textContent = `-${clock(d - t)}`
     }
-    if (karaoke) drawKaraoke(t + (karaoke.nudge || 0))
+    view()
+    const k = lyricsHere()
+    if (k && k.mode === 'karaoke') drawKaraoke(k, t + k.nudge)
+    else if (k && k.mode === 'sing') drawSing(k, t + k.nudge)
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
@@ -75,11 +162,12 @@
   ctx.addCustomMessageListener(NS, (event) => {
     const msg = event.data || {}
     if (msg.type !== 'karaoke') return
-    karaoke = msg.lines && msg.lines.length ? { lines: msg.lines, nudge: msg.nudge || 0 } : null
-    document.body.classList.toggle('karaoke', Boolean(karaoke))
-    $('karaoke').hidden = !karaoke
-    $('k0').dataset.i = ''
-    $('k1').dataset.i = ''
+    const open = (msg.mode === 'karaoke' || msg.mode === 'sing') && Array.isArray(msg.lines) && msg.lines.length > 0
+    const same = open && karaoke && karaoke.mode === msg.mode && karaoke.ratingKey === msg.ratingKey && karaoke.lines.length === msg.lines.length
+    karaoke = open ? { mode: msg.mode, ratingKey: msg.ratingKey, lines: msg.lines, nudge: Number(msg.nudge) || 0 } : null
+    document.body.style.setProperty('--size', String(Number(msg.size) || 1))
+    $('kby').textContent = `Karaoke · lyrics ${msg.byWord ? 'by the word' : 'by the line'}`
+    if (!same) shown = '-' // (drawn afresh)
     show()
   })
 
