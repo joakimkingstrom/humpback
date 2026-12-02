@@ -218,6 +218,59 @@ function wire(deck: Deck, n: number) {
   })
 }
 
+/** Where the playing song is, right now (smoother than the state's position: karaoke's words
+ * fill by it). Casting: the TV's last word, and the time since. */
+export function playingTime(): number {
+  if (remote) return heard.t + (state.status === 'playing' ? (performance.now() - heard.at) / 1000 : 0)
+  return decks ? playing().el.currentTime : state.position
+}
+
+// --- karaoke: the voice quieter (an experiment) ------------------------------------------------
+
+// The middle of the stereo (where the singer usually is) taken out of both sides, the bass and
+// the very top kept. Once the decks go through Web Audio they stay there; off, the cut is 0.
+let voice: { ctx: AudioContext; cuts: GainNode[] } | null = null
+
+/** Turn the voice down (karaoke), or back. Where Web Audio can't, nothing changes. */
+export function setVoiceQuieter(on: boolean) {
+  if (!voice) {
+    if (!on || typeof window === 'undefined' || !('AudioContext' in window)) return
+    try {
+      const ctx = new AudioContext()
+      const cuts = getDecks().map((d) => {
+        const source = ctx.createMediaElementSource(d.el)
+        const split = ctx.createChannelSplitter(2)
+        const merge = ctx.createChannelMerger(2)
+        source.connect(split)
+        split.connect(merge, 0, 0)
+        split.connect(merge, 1, 1)
+        const mid = ctx.createGain()
+        mid.gain.value = 0.5
+        split.connect(mid, 0)
+        split.connect(mid, 1)
+        const low = ctx.createBiquadFilter()
+        low.type = 'highpass'
+        low.frequency.value = 160
+        const high = ctx.createBiquadFilter()
+        high.type = 'lowpass'
+        high.frequency.value = 7000
+        const cut = ctx.createGain()
+        cut.gain.value = 0
+        mid.connect(low).connect(high).connect(cut)
+        cut.connect(merge, 0, 0)
+        cut.connect(merge, 0, 1)
+        merge.connect(ctx.destination)
+        return cut
+      })
+      voice = { ctx, cuts }
+    } catch {
+      return
+    }
+  }
+  if (voice.ctx.state === 'suspended') void voice.ctx.resume()
+  for (const cut of voice.cuts) cut.gain.setTargetAtTime(on ? -1 : 0, voice.ctx.currentTime, 0.08)
+}
+
 // --- casting: a remote player (a Chromecast) instead of the decks ------------------------------
 
 /** What casting does (player/cast.ts): a song to play there, and the usual. */
@@ -230,6 +283,7 @@ export type Remote = {
 }
 
 let remote: Remote | null = null
+let heard = { t: 0, at: 0 } // the TV's time, and when it said so
 
 export function isCasting(): boolean {
   return remote !== null
@@ -249,6 +303,7 @@ export async function setRemote(next: Remote | null): Promise<void> {
       }
   }
   remote = next
+  heard = { t: at, at: performance.now() }
   if (!current()) return
   if (next) next.volume(state.volume, state.muted)
   await playIndex(state.index, { at, autoplay: Boolean(next) && wasPlaying })
@@ -256,12 +311,15 @@ export async function setRemote(next: Remote | null): Promise<void> {
 
 /** The TV says where it is. */
 export function remoteTime(seconds: number) {
-  if (remote) set({ position: seconds })
+  if (!remote) return
+  heard = { t: seconds, at: performance.now() }
+  set({ position: seconds })
 }
 
 /** The TV says what it's doing. */
 export function remoteState(what: 'playing' | 'paused' | 'buffering') {
   if (!remote) return
+  heard = { t: playingTime(), at: performance.now() }
   const status = what === 'buffering' ? 'loading' : what
   if (status === state.status) return
   set({ status })
@@ -391,6 +449,7 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
   }
   if (remote) {
     set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
+    heard = { t: at, at: performance.now() }
     mediaSession(item)
     remember()
     await windowAround(item.item_id)
@@ -816,8 +875,10 @@ export function jumpTo(itemId: number) {
 
 export function seek(seconds: number) {
   const to = Math.max(0, Math.min(seconds, state.duration || seconds))
-  if (remote) remote.seek(to)
-  else {
+  if (remote) {
+    remote.seek(to)
+    heard = { t: to, at: performance.now() }
+  } else {
     const deck = playing()
     if (deck.itemId === current()?.item_id) deck.el.currentTime = to
   }

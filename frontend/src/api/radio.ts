@@ -7,8 +7,15 @@ import { api, unwrap, type Schemas } from './client'
 type Source = Required<Pick<Schemas['StationSource'], 'kind'>> & Schemas['StationSource']
 export type StationRules = Required<Schemas['StationRules']>
 export type StationSpec = Required<Omit<Schemas['StationSpec'], 'source' | 'dials'>> & { source: Source; dials: Required<Schemas['Dials']> }
-export type RadioStation = StationSpec & { id: number; name: string; picture: number; rules: StationRules; ready_made: string | null }
-export type RadioStationIn = StationSpec & { name: string; picture: number; rules: StationRules }
+export type RadioStation = StationSpec & { id: number; name: string; picture: number; picture_preset: number | null; rules: StationRules; ready_made: string | null }
+export type RadioStationIn = StationSpec & { name: string; picture: number; picture_preset: number | null; rules: StationRules }
+
+/** A station's picture: its name in its playlist image look, drawn by the server (the address
+ * changes with what it shows, so a browser keeps it until then). */
+export function stationPicture(serverId: number, st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset'>, size = 300): string {
+  const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${st.name}`)
+  return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
+}
 export type RadioSong = Schemas['RadioSong']
 
 export const radioKeys = { stations: (serverId: number) => ['servers', serverId, 'radio', 'stations'] as const }

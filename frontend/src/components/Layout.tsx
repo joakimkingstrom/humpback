@@ -23,6 +23,7 @@ import { PlaySidebar } from './PlaySidebar'
 import { QuickMenu } from './QuickMenu'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
+import { Karaoke } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, usePlayMode } from '../player/mode'
@@ -272,6 +273,7 @@ export function Layout() {
         <NowPlayingBar />
         <QuickMenu />
         <NowPlaying />
+        <Karaoke />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 

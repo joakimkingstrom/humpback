@@ -1496,7 +1496,9 @@ class RadioStation(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(60))
+    # Its picture: a playlist image look (a preset; None: the server's default), and a seed.
     picture: Mapped[int] = mapped_column(default=0)
+    picture_preset: Mapped[int | None]
     spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
     rules: Mapped[dict[str, Any]] = mapped_column(JSONB)
     ready_made: Mapped[str | None] = mapped_column(String(16))
