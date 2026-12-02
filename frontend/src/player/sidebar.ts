@@ -1,0 +1,86 @@
+import type { Schemas } from '../api/client'
+import { useMe, useSetPreferences } from '../api/hooks'
+import type { QueueSource } from '../api/player'
+import type { Pin } from './pins'
+
+/**
+ * Play's sidebar as each person has it (saved to the account): its sections in order, shown
+ * or not, and how many items each shows; the items taken off it (a swipe right); and what was
+ * played lately (albums, playlists and radios, not tracks).
+ */
+
+export type SectionId = Schemas['SidebarSection']['id']
+export type Section = Schemas['SidebarSection']
+export type Layout = { sections: Section[]; hidden: string[] }
+
+export const SECTION_NAMES: Record<SectionId, string> = {
+  sessions: 'Sessions',
+  pinned: 'Pinned',
+  recent: 'Recently played',
+  radios: 'Your radios',
+  playlists: 'Playlists',
+}
+const ORDER: SectionId[] = ['sessions', 'pinned', 'recent', 'radios', 'playlists']
+const STANDARD: Section[] = ORDER.map((id) => ({ id, shown: true, count: id === 'recent' ? 5 : null }))
+export const MOST_RECENT = 30
+
+/** The sections, in order: the saved ones (each once), then any new kind at the end. */
+export function sections(saved: Section[] | null | undefined): Section[] {
+  const seen = new Set<SectionId>()
+  const out = (saved?.length ? saved : STANDARD).filter((s) => ORDER.includes(s.id) && !seen.has(s.id) && seen.add(s.id))
+  return [...out, ...STANDARD.filter((s) => !seen.has(s.id))]
+}
+
+/** An item's id on the sidebar (what's taken off, and what's pinned, are told by it). */
+export function itemId(pin: Pick<Pin, 'kind' | 'key'>): string {
+  return pin.key.startsWith('radio:') ? pin.key : `${pin.kind}:${pin.key}`
+}
+
+/** What was played, as the sidebar shows it: an album, a playlist (ours, by its Plex key), a
+ * radio (Plex's, or one of yours); tracks and artists aren't kept. */
+export function playedPin(
+  source: QueueSource | null,
+  station: { id: number | null; name: string } | null,
+  item: { album: string | null; artist: string | null; thumb: string | null } | null,
+  label: string | null,
+  playlists: { id: number; name: string; plex_playlist_key: number | null }[],
+): Pin | null {
+  if (station?.id) return { kind: 'station', key: `radio:${station.id}`, title: station.name, subtitle: 'Your station', thumb: null }
+  if (!source) return null
+  if (source.kind === 'album' && source.key)
+    return { kind: 'album', key: String(source.key), title: item?.album ?? label ?? 'An album', subtitle: item?.artist ?? null, thumb: item?.thumb ?? null }
+  if (source.kind === 'playlist' && source.key) {
+    const ours = playlists.find((p) => p.plex_playlist_key === source.key)
+    return ours ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null } : null
+  }
+  if (source.kind === 'station' && source.station) return { kind: 'station', key: source.station, title: label ?? 'A radio', subtitle: 'Radio', thumb: null }
+  return null
+}
+
+/** The list with this one first (once), the oldest dropped past the most. */
+export function withPlayed(list: Pin[], pin: Pin): Pin[] {
+  return [pin, ...list.filter((p) => itemId(p) !== itemId(pin))].slice(0, MOST_RECENT)
+}
+
+export function useSidebar() {
+  const prefs = useMe().data?.preferences
+  const save = useSetPreferences()
+  const layout: Layout = { sections: sections(prefs?.play_sidebar?.sections), hidden: prefs?.play_sidebar?.hidden ?? [] }
+  const recent = prefs?.play_recent ?? []
+  const put = (next: Layout) => save.mutate({ play_sidebar: next })
+  return {
+    layout,
+    recent,
+    setSections: (next: Section[]) => put({ ...layout, sections: next }),
+    /** Off the sidebar (radios, playlists), or out of Recently played. */
+    takeOff: (id: string) => {
+      if (recent.some((p) => itemId(p) === id)) save.mutate({ play_recent: recent.filter((p) => itemId(p) !== id) })
+      else put({ ...layout, hidden: [...new Set([...layout.hidden, id])].slice(-300) })
+    },
+    putBack: () => put({ ...layout, hidden: [] }),
+    played: (pin: Pin) => {
+      if (recent[0] && itemId(recent[0]) === itemId(pin)) return
+      save.mutate({ play_recent: withPlayed(recent, pin) })
+    },
+  }
+}

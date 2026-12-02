@@ -43,7 +43,7 @@ describe('Layout', () => {
 
   it('opens on Rate on a phone, and on Home elsewhere', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async () => json()))
+    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
     phone(true)
     renderAt('/')
     expect(await screen.findByText('Rate page')).toBeInTheDocument()
@@ -55,7 +55,7 @@ describe('Layout', () => {
 
   it('Play: its own nav (with Playlists), search before the way back, no bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async () => json()))
+    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
