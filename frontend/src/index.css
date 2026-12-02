@@ -748,3 +748,19 @@ body.sizing .side-panel {
 .np-curved .np-played {
   opacity: 0;
 }
+
+/* What's playing, in Play's sidebar: three bars, moving while it plays */
+.play-bars i {
+  animation: play-bars 0.9s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+@keyframes play-bars {
+  from {
+    transform: scaleY(0.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-bars i {
+    animation: none;
+  }
+}

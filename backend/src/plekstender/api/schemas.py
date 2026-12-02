@@ -195,6 +195,39 @@ class PlayerSettings(BaseModel):
     )
 
 
+SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]
+
+
+class SidebarSection(BaseModel):
+    id: SidebarSectionId
+    shown: bool = True
+    count: int | None = Field(
+        default=None, ge=1, le=50, description="At most this many items (None: all of them)."
+    )
+
+
+def _sidebar_sections() -> list[SidebarSection]:
+    return [
+        SidebarSection(id="sessions"),
+        SidebarSection(id="pinned"),
+        SidebarSection(id="recent", count=5),
+        SidebarSection(id="radios"),
+        SidebarSection(id="playlists"),
+    ]
+
+
+class SidebarLayout(BaseModel):
+    """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+    items each), and the items taken off it (a swipe right)."""
+
+    sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
+    hidden: list[str] = Field(
+        default_factory=list,
+        max_length=300,
+        description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+
+
 class Pin(BaseModel):
     """Something pinned to Play's sidebar, with what the sidebar shows for it."""
 
@@ -240,6 +273,12 @@ class Preferences(BaseModel):
     play_pins: list[Pin] = Field(
         default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
     )
+    play_recent: list[Pin] = Field(
+        default_factory=list,
+        max_length=30,
+        description="Play's sidebar: the albums, playlists and radios played lately, newest first.",
+    )
+    play_sidebar: SidebarLayout = Field(default_factory=lambda: SidebarLayout())
     background: BackgroundSettings = Field(default_factory=BackgroundSettings)
     lyrics_icons: bool = Field(
         default=False,

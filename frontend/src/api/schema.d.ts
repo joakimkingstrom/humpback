@@ -12103,6 +12103,12 @@ export interface components {
              * @description Play's sidebar: what's pinned.
              */
             play_pins?: components["schemas"]["Pin"][];
+            /**
+             * Play Recent
+             * @description Play's sidebar: the albums, playlists and radios played lately, newest first.
+             */
+            play_recent?: components["schemas"]["Pin"][];
+            play_sidebar?: components["schemas"]["SidebarLayout"];
             background?: components["schemas"]["BackgroundSettings"];
             /**
              * Lyrics Icons
@@ -13784,6 +13790,38 @@ export interface components {
              * @default 1000
              */
             max_px: number;
+        };
+        /**
+         * SidebarLayout
+         * @description Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+         *     items each), and the items taken off it (a swipe right).
+         */
+        SidebarLayout: {
+            /** Sections */
+            sections?: components["schemas"]["SidebarSection"][];
+            /**
+             * Hidden
+             * @description Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).
+             */
+            hidden?: string[];
+        };
+        /** SidebarSection */
+        SidebarSection: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "sessions" | "pinned" | "recent" | "radios" | "playlists";
+            /**
+             * Shown
+             * @default true
+             */
+            shown: boolean;
+            /**
+             * Count
+             * @description At most this many items (None: all of them).
+             */
+            count?: number | null;
         };
         /** SimilarArtistOut */
         SimilarArtistOut: {
