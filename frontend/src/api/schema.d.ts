@@ -789,7 +789,8 @@ export interface paths {
         };
         /**
          * Tracklists
-         * @description The track lists of these albums (titles, lengths, disc and number), in album order:
+         * @description The track lists of these albums (titles, lengths, disc and number) and their record
+         *     labels, in album order:
          *     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
          *     flipped album's back plays).
          */
@@ -2109,7 +2110,9 @@ export interface paths {
         };
         /**
          * Lyrics
-         * @description A song's lyrics, from Plex: timed by the word or the line (LRC), or plain.
+         * @description A song's lyrics, timed by the word or the line, or plain: from its own files when the
+         *     music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
+         *     from Plex.
          */
         get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
         put?: never;
@@ -6878,6 +6881,11 @@ export interface components {
         AlbumTracklist: {
             /** Rating Key */
             rating_key: number;
+            /**
+             * Studio
+             * @description The record label, as Plex has it.
+             */
+            studio?: string | null;
             /** Tracks */
             tracks: components["schemas"]["TracklistTrack"][];
         };

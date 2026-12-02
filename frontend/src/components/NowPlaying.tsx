@@ -25,6 +25,7 @@ import { startCasting, stopCasting, useCast } from '../player/cast'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { backLine, seeded } from '../albumArt'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
@@ -510,7 +511,32 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           )
         })}
       </ol>
+      {fromAlbum && album.data && (
+        // As on a sleeve's back (Stage and crate): the record label and the year, and a barcode.
+        <div className={`mt-3 flex items-end justify-between gap-4 pt-3 ${sleeve ? '' : 'border-t border-border'}`}>
+          <span className={`min-w-0 truncate text-[11px] tracking-wide ${muted}`}>{backLine(album.data.rating_key, album.data.studio, album.data.year)}</span>
+          <Barcode seed={album.data.rating_key} />
+        </div>
+      )}
     </div>
+  )
+}
+
+/** A barcode (drawn: the album's own isn't known), the same for an album each time. */
+function Barcode({ seed }: { seed: number }) {
+  const bars = useMemo(() => {
+    const r = seeded(seed * 2711 + 99)
+    const out: { x: number; w: number }[] = []
+    for (let x = 2; x < 72; x += 2) if (r() > 0.4) out.push({ x, w: r() > 0.7 ? 2 : 1 })
+    return out
+  }, [seed])
+  return (
+    <svg viewBox="0 0 76 40" className="h-8 w-[61px] shrink-0 rounded-[2px]" aria-hidden>
+      <rect width="76" height="40" fill="#f4f1ea" />
+      {bars.map((b) => (
+        <rect key={b.x} x={b.x} y={3} width={b.w} height={32} fill="#111" />
+      ))}
+    </svg>
   )
 }
 

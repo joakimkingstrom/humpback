@@ -82,9 +82,15 @@ function fit(g: CanvasRenderingContext2D, text: string, width: number): string {
   return t + '…'
 }
 
+/** The line by the barcode: the record label (as Plex has it: no ℗, it may be wrong) and the
+ * year; without a label, a made-up catalogue number. */
+export function backLine(seed: number, studio: string | null | undefined, year: number | null | undefined): string {
+  return [studio?.trim() ? studio.trim().toUpperCase() : `PLX-${seed}`, year].filter(Boolean).join('  ·  ')
+}
+
 /**
  * The back of a sleeve: the cover's main colour, a pattern, the track list in two sides,
- * the year and a catalogue number, and a barcode. Mirrored left to right: seen from behind
+ * the record label (Plex's, else a made-up catalogue number) and the year, and a barcode. Mirrored left to right: seen from behind
  * as the record lies it's flipped top to bottom too, which together reads upside down, as a
  * fallen record's back would.
  */
@@ -95,6 +101,7 @@ export function sleeveBack({
   artist,
   year,
   tracks,
+  studio = null,
 }: {
   seed: number
   colour: Rgb
@@ -102,6 +109,7 @@ export function sleeveBack({
   artist: string | null | undefined
   year: number | null | undefined
   tracks: BackTrack[] | null
+  studio?: string | null
 }): string | null {
   const made = canvas()
   const out = canvas()
@@ -153,7 +161,7 @@ export function sleeveBack({
   }
   g.fillStyle = 'rgba(255,255,255,.6)'
   g.font = '400 9.5px Inter, system-ui, sans-serif'
-  g.fillText(`PLX-${seed}${year ? `  ·  ℗ ${year}` : ''}`, 24, 352)
+  g.fillText(fit(g, backLine(seed, studio, year), 260), 24, 352)
   g.fillStyle = '#f4f1ea'
   g.fillRect(300, 334, 78, 44)
   g.fillStyle = '#111'
