@@ -246,6 +246,13 @@ input[type='checkbox']:disabled {
 .mode-in {
   animation: mode-in 0.35s ease-out;
 }
+/* changing modes: the page (and the nav, the sidebar) fade out first */
+.mode-fade {
+  transition: opacity 0.2s ease;
+}
+.mode-out .mode-fade {
+  opacity: 0;
+}
 @keyframes mode-in {
   from {
     opacity: 0;

@@ -46,3 +46,15 @@ export function explorePath(): string {
 export function leavePlay() {
   localStorage.setItem(MODE_KEY, '0')
 }
+
+/** Changing modes: what's on screen fades out, then the other mode fades in (`.mode-in`). */
+export const MODE_FADE_MS = 200
+export function switchMode(go: () => void) {
+  const root = document.documentElement
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go()
+  root.classList.add('mode-out')
+  window.setTimeout(() => {
+    go()
+    root.classList.remove('mode-out')
+  }, MODE_FADE_MS)
+}
