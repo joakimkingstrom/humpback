@@ -198,7 +198,8 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
       <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+        {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
+        <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
@@ -217,10 +218,10 @@ export function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <ModeSwitch play={play} />
             <HeaderSearch />
+            <ModeSwitch play={play} />
             <ThemeMenu />
-            <NotificationBell isAdmin={me.is_admin} />
+            {!play && <NotificationBell isAdmin={me.is_admin} />}
             <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
               <Avatar url={me.thumb_url} name={me.username} />
             </NavLink>
