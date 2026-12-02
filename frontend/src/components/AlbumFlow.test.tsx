@@ -184,7 +184,7 @@ it('jumps to a letter, lighting the one the album in front is under', () => {
 
 it('pops out the narrower jumps under a letter with many albums, a moment after resting on it', () => {
   vi.useFakeTimers()
-  onTestFinished(() => vi.useRealTimers())
+  onTestFinished(() => void vi.useRealTimers())
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
