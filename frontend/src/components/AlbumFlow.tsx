@@ -58,8 +58,9 @@ const TURN = 0.55
 
 /** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
 const AROUND: Record<FlowMode, [number, number]> = { stage: [8, 8], crate: [7, LOOK.crateBehind] }
-/** A wide Stage: the window's width, less a margin either side, up to this (so it stays a
- * stage on the widest monitors). */
+/** A wide Stage: the page's whole width (between the sidebar and the panels beside the page:
+ * Layout's `data-page-area`), less a margin either side, up to this (so it stays a stage on
+ * the widest monitors). */
 const WIDE_MAX = 2000
 const WIDE_MARGIN = 16
 /** Albums asked for at once for the backs' track lists. */
@@ -182,13 +183,14 @@ export function AlbumFlow({
   const measure = useCallback(() => {
     const stage = stageRef.current
     if (!stage) return
-    // Wide: out of the page's column to the window's width (centred in the window).
+    // Wide: out of the page's column to the page's whole width (centred in it), not over the
+    // sidebar or the panels beside the page.
     const outer = outerRef.current
     if (mode === 'stage' && wide && outer) {
-      const page = document.documentElement.clientWidth
-      const width = Math.max(outer.clientWidth, Math.min(WIDE_MAX, page - 2 * WIDE_MARGIN))
+      const area = outer.closest('[data-page-area]')?.getBoundingClientRect() ?? { left: 0, width: document.documentElement.clientWidth }
+      const width = Math.max(outer.clientWidth, Math.min(WIDE_MAX, area.width - 2 * WIDE_MARGIN))
       stage.style.width = `${width}px`
-      stage.style.marginLeft = `${(page - width) / 2 - outer.getBoundingClientRect().left}px`
+      stage.style.marginLeft = `${area.left + (area.width - width) / 2 - outer.getBoundingClientRect().left}px`
     } else {
       stage.style.width = ''
       stage.style.marginLeft = ''
@@ -497,6 +499,9 @@ export function AlbumFlow({
     if (!outer || typeof ResizeObserver === 'undefined') return
     const resized = new ResizeObserver(again)
     resized.observe(outer)
+    // (The page's width changes when a panel beside it opens, though the column may not.)
+    const area = outer.closest('[data-page-area]')
+    if (area) resized.observe(area)
     window.addEventListener('resize', again)
     const themed = new MutationObserver(again)
     themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
@@ -714,7 +719,9 @@ export function AlbumFlow({
   const rank = wearRank(album.play_rank)
 
   return (
-    <div ref={outerRef} className="space-y-4">
+    // (isolate: the albums' own layers, and the buttons over them, stay under the bar, the
+    // panels and now playing.)
+    <div ref={outerRef} className="isolate space-y-4">
       <div
         ref={stageRef}
         role="region"
