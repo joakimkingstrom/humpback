@@ -15,7 +15,11 @@ from plekstender.notifications import ask_did_you_go
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
-TODAY = dt.datetime.now(dt.UTC).date()
+
+def today() -> dt.date:
+    """Today (UTC), as the server has it when asked: worked out each time, not when the file
+    is loaded, so a run that crosses midnight doesn't count yesterday as today."""
+    return dt.datetime.now(dt.UTC).date()
 
 
 @pytest.mark.db
@@ -43,7 +47,7 @@ async def test_gigs_by_hand(app: FastAPI, plex: FakePlex) -> None:
     assert gig["artists"][0]["server_id"] and gig["artists"][1]["server_id"] is None
     assert (gig["country"], gig["source"], gig["place_precision"]) == ("GB", "manual", None)
 
-    future = TODAY + dt.timedelta(days=30)
+    future = today() + dt.timedelta(days=30)
     refused = await owner.post(
         "/api/gigs", json={"date": future.isoformat(), "artists": ["Radiohead"]}, headers=CSRF
     )
@@ -104,14 +108,14 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
         }  # fmt: skip
         db.add_all([
             # Went (starred, now past), and found by two sources: one suggestion.
-            LiveShow(**base, source="jambase", source_id="jambase:1", start_date=TODAY - dt.timedelta(days=3),
+            LiveShow(**base, source="jambase", source_id="jambase:1", start_date=today() - dt.timedelta(days=3),
                      latitude=51.503, longitude=0.003, starred_at=now, ticket_url="https://t/1"),
-            LiveShow(**base, source="ticketmaster", source_id="ticketmaster:A", start_date=TODAY - dt.timedelta(days=3),
+            LiveShow(**base, source="ticketmaster", source_id="ticketmaster:A", start_date=today() - dt.timedelta(days=3),
                      starred_at=now),
             # Not starred, still to come, or on today (asked from the day after): not suggested.
-            LiveShow(**base, source="jambase", source_id="jambase:2", start_date=TODAY - dt.timedelta(days=5)),
-            LiveShow(**base, source="jambase", source_id="jambase:4", start_date=TODAY, starred_at=now),
-            LiveShow(**base, source="jambase", source_id="jambase:3", start_date=TODAY + dt.timedelta(days=5),
+            LiveShow(**base, source="jambase", source_id="jambase:2", start_date=today() - dt.timedelta(days=5)),
+            LiveShow(**base, source="jambase", source_id="jambase:4", start_date=today(), starred_at=now),
+            LiveShow(**base, source="jambase", source_id="jambase:3", start_date=today() + dt.timedelta(days=5),
                      starred_at=now),
         ])  # fmt: skip
         await db.commit()
@@ -130,7 +134,7 @@ async def test_gigs_from_live(app: FastAPI, plex: FakePlex) -> None:
     ]
     assert (
         asked[0].detail
-        == f"{(TODAY - dt.timedelta(days=3)).strftime('%a %-d %b %Y')} · The O2, London"
+        == f"{(today() - dt.timedelta(days=3)).strftime('%a %-d %b %Y')} · The O2, London"
     )
     recorded = await owner.post(
         "/api/gigs/from-live", json={"ids": suggestions[0]["ids"]}, headers=CSRF
@@ -485,7 +489,7 @@ async def test_gig_imports_and_exports(app: FastAPI, plex: FakePlex) -> None:
     assert bad.status_code == 422 and "date and an artist" in bad.json()["detail"]
 
     # iCalendar: past events only.
-    future = (TODAY + dt.timedelta(days=60)).strftime("%Y%m%d")
+    future = (today() + dt.timedelta(days=60)).strftime("%Y%m%d")
     ics = "\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0",
         "BEGIN:VEVENT", "UID:p1", "SUMMARY:Bonobo at Electric Brixton", "DTSTART;VALUE=DATE:20230311", "END:VEVENT",
