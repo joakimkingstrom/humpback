@@ -734,6 +734,27 @@ export function AlbumFlow({
     // (isolate: the albums' own layers, and the buttons over them, stay under the bar, the
     // panels and now playing.)
     <div ref={outerRef} className="isolate space-y-4">
+      {/* Moving through them, above them: the slider, then the A–Z. */}
+      <div className="grid justify-items-center gap-1.5">
+        <div className="flex w-full max-w-xl items-center gap-3">
+          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, last)}
+            value={current}
+            onChange={(e) => go(Number(e.target.value))}
+            aria-label="Move through the albums"
+            className="min-w-0 flex-1"
+            style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
+          />
+          <StepButton label="Next album" disabled={current === last} onClick={() => go(goal.current + 1)} />
+          <span className="whitespace-nowrap text-xs text-muted tabular-nums">
+            {formatCount(current + 1)} of {formatCount(total)}
+          </span>
+        </div>
+        {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
+      </div>
       <div
         ref={stageRef}
         role="region"
@@ -844,24 +865,6 @@ export function AlbumFlow({
           )}
         </p>
         {loaded && <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />}
-        <div className="mt-1 flex w-full max-w-xl items-center gap-3">
-          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, last)}
-            value={current}
-            onChange={(e) => go(Number(e.target.value))}
-            aria-label="Move through the albums"
-            className="min-w-0 flex-1"
-            style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
-          />
-          <StepButton label="Next album" disabled={current === last} onClick={() => go(goal.current + 1)} />
-          <span className="whitespace-nowrap text-xs text-muted tabular-nums">
-            {formatCount(current + 1)} of {formatCount(total)}
-          </span>
-        </div>
-        {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
       </div>
       {asking && (
         <Dialog title="Open the album, or flip it?" onClose={() => answer(null)} panelClassName="w-full max-w-md">
