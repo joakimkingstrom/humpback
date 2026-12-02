@@ -1635,6 +1635,7 @@ class SeedTrack(BaseModel):
     title: str
     artist: str | None
     thumb: str | None
+    duration_ms: int | None = None
 
 
 class PlaylistSearchOut(BaseModel):
@@ -3722,12 +3723,51 @@ class MixLook(BaseModel):
     )
 
 
+class MixIn(BaseModel):
+    """A mix tape or a CD as it's left, to come back to."""
+
+    kind: Literal["tape", "cd"]
+    look: MixLook
+    songs: list[int] = Field(max_length=20, description="In order.")
+    playlist_id: int | None = Field(default=None, description="Made from it (None: from scratch).")
+    picture: str | None = Field(
+        default=None,
+        max_length=3_000_000,
+        description='Its picture (a data: URL); None keeps the one it has, "" takes it off.',
+    )
+
+
+class MixSongOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    thumb: str | None
+    duration_ms: int | None
+
+
+class MixOut(BaseModel):
+    id: int
+    kind: Literal["tape", "cd"]
+    title: str
+    look: MixLook
+    count: int = Field(description="Songs on it.")
+    playlist_id: int | None
+    picture: bool
+    updated_at: dt.datetime
+
+
+class MixDetail(MixOut):
+    songs: list[MixSongOut] = Field(description="In order; ones that are gone are left out.")
+
+
 class ShareLinkIn(BaseModel):
     """An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
     with its songs (in order) and its look."""
 
     kind: Literal["album", "song", "tape", "cd"]
-    rating_key: int
+    rating_key: int = Field(
+        description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
+    )
     expiry: Literal["never", "1", "7", "30"] = "never"
     songs: list[int] | None = Field(default=None, min_length=1, max_length=20)
     look: MixLook | None = None

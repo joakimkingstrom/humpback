@@ -39,6 +39,7 @@ from plekstender.api.routes import (
     listens,
     live,
     lyrics,
+    mixes,
     moar,
     music_requests,
     new_music,
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tag_editing,
         renames,
         lyrics,
+        mixes,
         duplicates,
         scrobblers,
         album_covers,  # before artwork: /artwork/albums isn't an artist
