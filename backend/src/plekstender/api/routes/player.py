@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import PurePosixPath
 from typing import Annotated, Any
@@ -40,7 +41,7 @@ from plekstender.api.schemas import (
     StationOut,
     TimelineIn,
 )
-from plekstender.db.models import AlbumColour, UserServer
+from plekstender.db.models import AlbumColour, Track, UserServer
 from plekstender.player.lyrics import parse as parse_lyrics
 from plekstender.player.queues import (
     Queue,
@@ -144,9 +145,21 @@ async def stream(
     """A song's file as it is (FLAC, MP3, …), with byte ranges for seeking."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     track = await visible_track(db, user, us, rating_key)
+    return await stream_file(client, track, request.headers.get("range"), player)
+
+
+async def stream_file(
+    client: PlexServerClient,
+    track: Track,
+    byte_range: str | None,
+    player: str | None,
+    counted: Callable[[int], Awaitable[None]] | None = None,
+) -> StreamingResponse:
+    """A song's file as it is, from Plex, with byte ranges for seeking (`counted` is told the
+    bytes sent, as they go: a shared link's daily allowance)."""
+    rating_key = track.rating_key
     if not track.part_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file")
-    byte_range = request.headers.get("range")
     if byte_range and not RANGE.match(byte_range):
         raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
     # Opened twice if need be: a connection Plex has closed while it was kept for reuse fails
@@ -184,6 +197,8 @@ async def stream(
     async def body() -> Any:
         try:
             async for chunk in resp.aiter_raw(64 * 1024):
+                if counted is not None:
+                    await counted(len(chunk))
                 yield chunk
         finally:
             await close()

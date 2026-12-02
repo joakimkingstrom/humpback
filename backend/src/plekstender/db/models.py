@@ -1451,3 +1451,24 @@ class SavedSession(Base):
     # The playing song, then the ones after it: rating_key, title, artist, thumb.
     songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class ShareLink(Base):
+    """A public link to an album or a song (plekstender.sharing): its token, whose it is, what
+    it shares (with its name, as it was), when it ends, and how often it's been played."""
+
+    __tablename__ = "share_links"
+    __table_args__ = (Index("ix_share_links_user", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # album | song
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(Text)
+    subtitle: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[dt.datetime | None]
+    revoked_at: Mapped[dt.datetime | None]
+    plays: Mapped[int] = mapped_column(default=0)
