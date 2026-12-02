@@ -62,7 +62,9 @@ describe('Settings', () => {
     fireEvent.change(search, { target: { value: 'theme' } })
     expect(within(nav).getByRole('link', { name: /^Common/ })).toHaveAttribute('href', '/settings')
     fireEvent.change(search, { target: { value: '2-tap' } })
-    expect(within(nav).getByRole('link', { name: 'Player' })).toHaveAttribute('href', '/settings/player')
+    expect(within(nav).getByRole('link', { name: 'Player: playing' })).toHaveAttribute('href', '/settings/player/playing')
+    fireEvent.change(search, { target: { value: 'long press' } })
+    expect(within(nav).getByRole('link', { name: 'Player: fades and skipping' })).toHaveAttribute('href', '/settings/player/fades')
     fireEvent.change(search, { target: { value: 'achievements' } })
     expect(within(nav).getByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile')
     fireEvent.change(search, { target: { value: 'nothing like this' } })
@@ -128,9 +130,10 @@ describe('Settings', () => {
     expect(within(nav).queryByRole('link', { name: 'Services' })).not.toBeInTheDocument()
   })
 
-  it('has three tabs: App (with its list), Player and Common', async () => {
+  it('has four tabs: App (with its list), Player (with its own), Common and About', async () => {
     renderAt('/settings/player')
     const tabs = screen.getByRole('navigation', { name: 'Settings tabs' })
+    expect(within(tabs).getByRole('link', { name: 'About' })).toHaveAttribute('href', '/settings/about')
     expect(within(tabs).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page')
     expect(within(tabs).getByRole('link', { name: 'App' })).toHaveAttribute('href', '/settings/scrobbling')
     expect(within(tabs).getByRole('link', { name: 'Common' })).toHaveAttribute('href', '/settings')

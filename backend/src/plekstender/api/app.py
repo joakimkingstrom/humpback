@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from plekstender import __version__, origins, tailscale
 from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
 from plekstender.api.routes import (
+    about,
     achievements,
     admin,
     album_covers,
@@ -128,6 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for module in (
         health,
+        about,
         auth,
         servers,
         sync,

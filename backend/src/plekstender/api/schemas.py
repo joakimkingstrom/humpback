@@ -408,6 +408,22 @@ class WorkerHealth(BaseModel):
     last_heartbeat: dt.datetime | None
 
 
+class AboutOut(BaseModel):
+    version: str = Field(description="e.g. 0.2.212; ends in -staging or -dev for those builds.")
+    channel: Literal["release", "staging", "dev"]
+    commit: str | None
+    source_url: str
+    releases_url: str
+
+
+class LatestReleaseOut(BaseModel):
+    version: str = Field(description="The newest release on GitHub, e.g. 0.2.300.")
+    url: str = Field(description="Its release notes.")
+    published_at: dt.datetime | None
+    newer: bool = Field(description="Newer than the version running.")
+    checked_at: dt.datetime
+
+
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     version: str = Field(description="e.g. 0.1.212 for a published image; ends in -dev otherwise.")
