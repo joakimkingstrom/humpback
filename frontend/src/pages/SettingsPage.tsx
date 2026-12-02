@@ -145,6 +145,7 @@ const ELSEWHERE: Group = {
     { to: '/settings/player/layout', label: 'Player: layout', keywords: 'sidebar mini player size cover side track list flip' },
     { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
     { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+    { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
     { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
     {
       to: '/profile',

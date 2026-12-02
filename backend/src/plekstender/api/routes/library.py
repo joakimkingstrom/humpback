@@ -392,6 +392,49 @@ LETTER_SORTS = ("artist", "title")
 DECADE_SORTS = ("newest", "oldest")
 
 
+# A letter with at least this many albums gets narrower jumps (at most this many of them).
+PARTS_FROM = 20
+MOST_PARTS = 10
+
+
+def _folded(name: object) -> str:
+    """A name's letters and digits, upper case and without accents ("Lá Roux" -> "LAROUX")."""
+    plain = unicodedata.normalize("NFKD", str(name or "")).upper()
+    return "".join(c for c in plain if "A" <= c <= "Z" or "0" <= c <= "9")
+
+
+def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
+    """The narrower jumps under one letter, from its albums' names (with their positions, in
+    order): by their first two letters; one of those holding over half of them is split by the
+    first three instead. At most the ten biggest, in order; none for a letter with few albums,
+    or when there'd be only one."""
+    if len(names) < PARTS_FROM:
+        return []
+
+    def group(items: list[tuple[int, str]], depth: int) -> dict[str, list[tuple[int, str]]]:
+        found: dict[str, list[tuple[int, str]]] = {}
+        for position, name in items:
+            found.setdefault(name[:depth] or name, []).append((position, name))
+        return found
+
+    items = [(p, _folded(n)) for p, n in names]
+    groups = group(items, 2)
+    big = max(groups, key=lambda k: len(groups[k]))
+    if len(groups[big]) * 2 > len(items) and len(big) == 2:
+        deeper = group(groups.pop(big), 3)
+        if len(deeper) > 1:
+            groups.update(deeper)
+        else:
+            groups[big] = next(iter(deeper.values()))
+    if len(groups) < 2:
+        return []
+    kept = sorted(groups.items(), key=lambda kv: -len(kv[1]))[:MOST_PARTS]
+    return [
+        AlbumIndexEntry(label=label, position=found[0][0], count=len(found))
+        for label, found in sorted(kept, key=lambda kv: kv[1][0][0])
+    ]
+
+
 def _letter(name: object) -> str:
     """The letter a name is listed under: its first, without accents; "#" for a number or
     anything else (symbols, other scripts)."""
@@ -442,15 +485,21 @@ async def album_index(
     # Each label where its first album is (one that comes up again, as "#" can, counts for
     # the first).
     entries: dict[str, AlbumIndexEntry] = {}
+    names: dict[str, list[tuple[int, object]]] = {}
     for position, (value,) in enumerate(rows):
         if sort in LETTER_SORTS:
             label = _letter(value)
+            names.setdefault(label, []).append((position, value))
         else:
             label = f"{value // 10 * 10}s" if isinstance(value, int) and value else "?"
         if label in entries:
             entries[label].count += 1
         else:
             entries[label] = AlbumIndexEntry(label=label, position=position, count=1)
+    # A letter with many albums: narrower jumps under it (not "#": numbers and symbols).
+    for label, found in names.items():
+        if label != "#":
+            entries[label].parts = letter_parts(found)
     return list(entries.values())
 
 

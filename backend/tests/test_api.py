@@ -215,6 +215,17 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "moar_pick": 0.5,
         },
         "play_pins": [],
+        "play_recent": [],
+        "play_sidebar": {
+            "sections": [
+                {"id": "sessions", "shown": True, "count": None},
+                {"id": "pinned", "shown": True, "count": None},
+                {"id": "recent", "shown": True, "count": 5},
+                {"id": "radios", "shown": True, "count": None},
+                {"id": "playlists", "shown": True, "count": None},
+            ],
+            "hidden": [],
+        },
         "background": {"mode": "off", "family": "blue", "speed": "normal", "blur": 0},
         "lyrics_icons": False,
         "track_previews": False,
@@ -224,6 +235,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_tabs": [],
         "square_covers": False,
         "cover_colours": False,
+        "shortcuts": {},
         "play_home": None,
         "play_home_sizes": {},
     }
@@ -260,6 +272,17 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "moar_pick": 0.5,
         },
         "play_pins": [],
+        "play_recent": [],
+        "play_sidebar": {
+            "sections": [
+                {"id": "sessions", "shown": True, "count": None},
+                {"id": "pinned", "shown": True, "count": None},
+                {"id": "recent", "shown": True, "count": 5},
+                {"id": "radios", "shown": True, "count": None},
+                {"id": "playlists", "shown": True, "count": None},
+            ],
+            "hidden": [],
+        },
         "background": {"mode": "off", "family": "blue", "speed": "normal", "blur": 0},
         "lyrics_icons": False,
         "track_previews": False,
@@ -269,6 +292,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_tabs": [],
         "square_covers": False,
         "cover_colours": False,
+        "shortcuts": {},
         "play_home": None,
         "play_home_sizes": {},
     }

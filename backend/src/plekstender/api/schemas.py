@@ -195,6 +195,39 @@ class PlayerSettings(BaseModel):
     )
 
 
+SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]
+
+
+class SidebarSection(BaseModel):
+    id: SidebarSectionId
+    shown: bool = True
+    count: int | None = Field(
+        default=None, ge=1, le=50, description="At most this many items (None: all of them)."
+    )
+
+
+def _sidebar_sections() -> list[SidebarSection]:
+    return [
+        SidebarSection(id="sessions"),
+        SidebarSection(id="pinned"),
+        SidebarSection(id="recent", count=5),
+        SidebarSection(id="radios"),
+        SidebarSection(id="playlists"),
+    ]
+
+
+class SidebarLayout(BaseModel):
+    """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+    items each), and the items taken off it (a swipe right)."""
+
+    sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
+    hidden: list[str] = Field(
+        default_factory=list,
+        max_length=300,
+        description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+
+
 class Pin(BaseModel):
     """Something pinned to Play's sidebar, with what the sidebar shows for it."""
 
@@ -240,6 +273,12 @@ class Preferences(BaseModel):
     play_pins: list[Pin] = Field(
         default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
     )
+    play_recent: list[Pin] = Field(
+        default_factory=list,
+        max_length=30,
+        description="Play's sidebar: the albums, playlists and radios played lately, newest first.",
+    )
+    play_sidebar: SidebarLayout = Field(default_factory=lambda: SidebarLayout())
     background: BackgroundSettings = Field(default_factory=BackgroundSettings)
     lyrics_icons: bool = Field(
         default=False,
@@ -275,6 +314,12 @@ class Preferences(BaseModel):
         default=False,
         description="The whole app takes its colours from the cover that's playing, changing "
         "slowly from song to song (stopping goes back to the accent chosen).",
+    )
+    shortcuts: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=60,
+        description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
+        "by what they do.",
     )
     play_home: list[str] | None = Field(
         default=None,
@@ -625,6 +670,11 @@ class AlbumIndexEntry(BaseModel):
     label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
     position: int = Field(description="Where the first album under it is in the list.")
     count: int = Field(description="Albums under it.")
+    parts: list[AlbumIndexEntry] = Field(
+        default_factory=list,
+        description="A letter with many albums: at most ten narrower jumps under it that exist "
+        '("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.',
+    )
 
 
 class AlbumListPage(BaseModel):
@@ -3708,15 +3758,28 @@ class MixLook(BaseModel):
     handwritings), its colours, and (a tape) how it sounds."""
 
     title: str = Field(min_length=1, max_length=28, description="On the card, the tape, the disc.")
-    note: str = Field(default="", max_length=40, description="Written underneath.")
+    note: str = Field(default="", max_length=100, description="Written underneath.")
     message: str = Field(
         default="", max_length=240, description="A note beside it when it's opened; empty: none."
     )
     hand: Literal["caveat", "marker", "apple", "indie", "shadows", "reenie"] = "caveat"
-    shell: Literal["cream", "black", "smoke", "red", "blue"] = "cream"
+    shell: Literal["clear", "cream", "black", "smoke", "red", "blue"] = Field(
+        default="cream", description="A tape: the cassette's and its case's colour (clear: none)."
+    )
     disc: Literal["silver", "gold", "white"] = "silver"
-    paper: Literal["white", "cream", "kraft", "blue"] = "cream"
-    ink: Literal["black", "blue", "red", "green"] = "blue"
+    paper: str = Field(
+        default="cream",
+        pattern=r"^(white|cream|kraft|blue|rose|#[0-9a-fA-F]{6})$",
+        description="The card's and the note's paper: one of the papers, or a colour (#rrggbb).",
+    )
+    ink: str = Field(
+        default="blue",
+        pattern=r"^(black|blue|red|green|purple|#[0-9a-fA-F]{6})$",
+        description="The pen: one of the pens, or a colour (#rrggbb).",
+    )
+    cover: Literal["half", "full"] = Field(
+        default="half", description="The picture: above the writing, or over the whole front."
+    )
     sound: Literal["chrome", "played", "loved"] = Field(
         default="played",
         description="A tape: how worn it sounds (whoever listens can turn it off).",

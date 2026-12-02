@@ -6889,6 +6889,11 @@ export interface components {
              * @description Albums under it.
              */
             count: number;
+            /**
+             * Parts
+             * @description A letter with many albums: at most ten narrower jumps under it that exist ("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.
+             */
+            parts?: components["schemas"]["AlbumIndexEntry"][];
         };
         /**
          * AlbumIssues
@@ -11188,10 +11193,11 @@ export interface components {
             hand: "caveat" | "marker" | "apple" | "indie" | "shadows" | "reenie";
             /**
              * Shell
+             * @description A tape: the cassette's and its case's colour (clear: none).
              * @default cream
              * @enum {string}
              */
-            shell: "cream" | "black" | "smoke" | "red" | "blue";
+            shell: "clear" | "cream" | "black" | "smoke" | "red" | "blue";
             /**
              * Disc
              * @default silver
@@ -11200,16 +11206,23 @@ export interface components {
             disc: "silver" | "gold" | "white";
             /**
              * Paper
+             * @description The card's and the note's paper: one of the papers, or a colour (#rrggbb).
              * @default cream
-             * @enum {string}
              */
-            paper: "white" | "cream" | "kraft" | "blue";
+            paper: string;
             /**
              * Ink
+             * @description The pen: one of the pens, or a colour (#rrggbb).
              * @default blue
+             */
+            ink: string;
+            /**
+             * Cover
+             * @description The picture: above the writing, or over the whole front.
+             * @default half
              * @enum {string}
              */
-            ink: "black" | "blue" | "red" | "green";
+            cover: "half" | "full";
             /**
              * Sound
              * @description A tape: how worn it sounds (whoever listens can turn it off).
@@ -12285,6 +12298,12 @@ export interface components {
              * @description Play's sidebar: what's pinned.
              */
             play_pins?: components["schemas"]["Pin"][];
+            /**
+             * Play Recent
+             * @description Play's sidebar: the albums, playlists and radios played lately, newest first.
+             */
+            play_recent?: components["schemas"]["Pin"][];
+            play_sidebar?: components["schemas"]["SidebarLayout"];
             background?: components["schemas"]["BackgroundSettings"];
             /**
              * Lyrics Icons
@@ -12333,6 +12352,13 @@ export interface components {
              * @default false
              */
             cover_colours: boolean;
+            /**
+             * Shortcuts
+             * @description Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), by what they do.
+             */
+            shortcuts?: {
+                [key: string]: string;
+            };
             /**
              * Play Home
              * @description Play mode's home: the widgets shown, in order (None: the standard set).
@@ -13971,6 +13997,38 @@ export interface components {
              * @default 1000
              */
             max_px: number;
+        };
+        /**
+         * SidebarLayout
+         * @description Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+         *     items each), and the items taken off it (a swipe right).
+         */
+        SidebarLayout: {
+            /** Sections */
+            sections?: components["schemas"]["SidebarSection"][];
+            /**
+             * Hidden
+             * @description Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).
+             */
+            hidden?: string[];
+        };
+        /** SidebarSection */
+        SidebarSection: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "sessions" | "pinned" | "recent" | "radios" | "playlists";
+            /**
+             * Shown
+             * @default true
+             */
+            shown: boolean;
+            /**
+             * Count
+             * @description At most this many items (None: all of them).
+             */
+            count?: number | null;
         };
         /** SimilarArtistOut */
         SimilarArtistOut: {

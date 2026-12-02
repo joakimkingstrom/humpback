@@ -149,6 +149,16 @@ body {
 
 /* --- Site-styled form controls (instead of browser defaults) ---------------------------- */
 
+/* Selected text and the text cursor in the app's colours, not the browser's (as in the Play
+   mockup: nothing looks like the browser's). */
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  color: var(--color-text);
+}
+:root {
+  caret-color: var(--color-accent);
+}
+
 /* Scrollbars: thin, in the border colour. */
 * {
   scrollbar-width: thin;
@@ -747,4 +757,20 @@ body.sizing .side-panel {
 .np-curved .np-track,
 .np-curved .np-played {
   opacity: 0;
+}
+
+/* What's playing, in Play's sidebar: three bars, moving while it plays */
+.play-bars i {
+  animation: play-bars 0.9s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+@keyframes play-bars {
+  from {
+    transform: scaleY(0.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-bars i {
+    animation: none;
+  }
 }

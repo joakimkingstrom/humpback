@@ -73,7 +73,7 @@ const onIt = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).leng
 
 it('puts on as many as fit, side A first; a CD holds less', async () => {
   open('tape')
-  expect(await screen.findByRole('heading', { name: 'Make a mix tape' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Record a mix tape' })).toBeTruthy()
   expect(onIt()).toBe(8)
   expect(screen.getByText('Side B', { selector: 'div' })).toBeTruthy()
   // A CD: what doesn't fit comes off the end.
@@ -93,7 +93,7 @@ it('makes the link with its songs and its look', async () => {
   fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'For the drive. x Sam' } })
   fireEvent.click(screen.getByRole('radio', { name: 'Marker' }))
   fireEvent.click(within(screen.getByRole('radiogroup', { name: 'The cassette’s colour' })).getByRole('radio', { name: 'Red' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Make the link' }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'Make the link' })[0]) // (beside the preview, and at the foot on narrow windows)
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
   await screen.findByLabelText('The link')
@@ -125,4 +125,25 @@ it('opens a kept one as it was left', async () => {
   expect(await screen.findByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
   expect(screen.getByLabelText('Title')).toHaveValue('To William')
   expect(screen.getAllByRole('button', { name: 'Keep the changes' }).length).toBeGreaterThan(0)
+})
+
+it('moves a track, takes a colour of its own, and puts the picture over the whole front', async () => {
+  open('cd')
+  // Moved down one (the arrow keys on its handle; dragging does the same).
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Song 1' }), { key: 'ArrowDown' })
+  const order = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).map((b) => b.getAttribute('aria-label'))
+  expect(order().slice(0, 2)).toEqual(['Take Song 2 off', 'Take Song 1 off'])
+  // A paper of its own (the app's colour picker: a hex field).
+  fireEvent.click(screen.getByRole('button', { name: /^Your own paper/ }))
+  const hex = within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('textbox')
+  fireEvent.change(hex, { target: { value: '#e8d5f0' } })
+  fireEvent.keyDown(hex, { key: 'Enter' })
+  // The placeholders.
+  expect(screen.getByLabelText('Title')).toHaveAttribute('placeholder', 'To William')
+  expect(screen.getByLabelText('Underneath')).toHaveAttribute('placeholder', 'Listen to Tommy with a candle burning, and you will see your entire future.')
+  fireEvent.click(screen.getAllByRole('button', { name: 'Make the link' })[0])
+  const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  await screen.findByLabelText('The link')
+  expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#e8d5f0', cover: 'half' } })
 })

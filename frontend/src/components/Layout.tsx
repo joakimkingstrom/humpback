@@ -19,7 +19,10 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
+import { RememberPlays } from './RememberPlays'
+import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
@@ -119,6 +122,7 @@ export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
   const playerSettings = usePlayerSettings()
+  const { active } = useActiveServer()
   // The engine follows the fade settings.
   useEffect(
     () =>
@@ -292,6 +296,8 @@ export function Layout() {
           <QueueSide />
           <InfoSide />
         </div>
+        <Shortcuts />
+        {active && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
         <NowPlaying />
