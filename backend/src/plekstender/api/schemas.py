@@ -3617,6 +3617,7 @@ class TracklistTrack(BaseModel):
 
 class AlbumTracklist(BaseModel):
     rating_key: int
+    studio: str | None = Field(default=None, description="The record label, as Plex has it.")
     tracks: list[TracklistTrack]
 
 

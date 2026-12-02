@@ -720,3 +720,10 @@ input[type='range'].accent-range:focus-visible {
   pointer-events: none;
   will-change: transform;
 }
+
+/* The bar with the song's curve along its top: the plain line steps aside (it's back for the
+   mini player's ring) */
+.np-curved .np-track,
+.np-curved .np-played {
+  opacity: 0;
+}

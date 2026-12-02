@@ -206,7 +206,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
                 type="button"
                 aria-label={playing ? 'Pause' : 'Play'}
                 onClick={toggle}
-                className="flex size-16 items-center justify-center rounded-full bg-text text-bg shadow-lg transition-transform hover:scale-105"
+                className="flex size-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong transition-transform hover:scale-105"
               >
                 {playing ? (
                   <svg viewBox="0 0 24 24" className="size-7" aria-hidden>

@@ -541,14 +541,19 @@ export function AlbumFlow({
     place()
   }, [listsSettled, place])
   const tracks = new Map<number, { title: string; duration_ms?: number | null }[]>()
-  for (const q of lists) for (const a of q.data?.albums ?? []) tracks.set(a.rating_key, a.tracks)
+  const studios = new Map<number, string | null>()
+  for (const q of lists)
+    for (const a of q.data?.albums ?? []) {
+      tracks.set(a.rating_key, a.tracks)
+      studios.set(a.rating_key, a.studio ?? null)
+    }
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
   const backOf = (a: FlowAlbum): string | null => {
     const key = `${serverId}:${a.rating_key}`
     if (backCache.has(key)) return backCache.get(key)!
     const colour = colours.get(a.rating_key)
     if (!colour || !listsSettled) return null
-    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null })
+    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null, studio: studios.get(a.rating_key) })
     if (url) backCache.set(key, url)
     return url
   }
