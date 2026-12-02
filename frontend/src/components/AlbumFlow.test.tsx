@@ -200,7 +200,7 @@ it('explains the first click: a click opens the album, a double click flips it',
   click(front())
   const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
   expect(dialog).toHaveTextContent(/double click/)
-  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; F again or Esc flips it back).')
+  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; a click, F again or Esc flips it back).')
   fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
   expect(screen.getByText('the album page')).toBeInTheDocument()
   expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')

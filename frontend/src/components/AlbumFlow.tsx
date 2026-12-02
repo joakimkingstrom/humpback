@@ -673,6 +673,12 @@ export function AlbumFlow({
       go(pos.current + s.v * 140)
     } else if (s.on !== null) {
       if (s.on !== goal.current) return go(s.on)
+      // Turned over: a click turns it back (not only Esc).
+      if (flipTo.current > 0) {
+        window.clearTimeout(openTimer.current)
+        lastClick.current = null
+        return unflip()
+      }
       // On the one in front: a click opens it, a double click flips it. So a click waits
       // a moment to see if another follows.
       const now = performance.now()
@@ -862,7 +868,7 @@ export function AlbumFlow({
           <div className="space-y-4 text-sm">
             <p>
               A click opens the album’s page. A <strong>double click</strong> flips the cover round to its back showing its track list (the{' '}
-              <kbd className="rounded border border-border px-1">F</kbd> key does too; <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
+              <kbd className="rounded border border-border px-1">F</kbd> key does too; a click, <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
               <kbd className="rounded border border-border px-1">Esc</kbd> flips it back).
             </p>
             <div className="flex flex-wrap gap-2">
