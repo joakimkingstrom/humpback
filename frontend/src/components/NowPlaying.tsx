@@ -27,6 +27,7 @@ import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
+import { FormatBadge } from './NowPlayingBar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -529,7 +530,6 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
-        {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
             <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
@@ -551,14 +551,15 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             </>
           )}
         </p>
-        <div className="mt-3 flex items-center gap-2">
-          {label && <span className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted tabular-nums">{label}</span>}
+        <div className="mt-3 flex min-w-0 items-center gap-2">
+          {label && <FormatBadge item={item} big />}
+          {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
               <button
                 type="button"
                 onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
-                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted hover:text-text"
+                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold leading-[18px] tracking-wide text-muted hover:text-text"
               >
                 {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
               </button>
@@ -623,19 +624,20 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
-      <svg viewBox="0 0 24 24" className="size-[15px] shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
       </svg>
       <span className="truncate">
-        A cover · the original by <b className="font-semibold text-text">{cover.artist}</b>
+        A cover · the original by <b className="font-semibold">{cover.artist}</b>
       </span>
     </>
   )
-  const pill = 'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/50 py-1 pl-2.5 pr-3 text-[13px] text-text/80'
+  // (As the format's pill beside it: no louder.)
+  const pill = 'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
   if (!cover.url) return <div className={pill}>{body}</div>
   return (
     <Tooltip content={`The original on ${source}`}>
-      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:bg-surface/80`}>
+      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:border-muted hover:text-text`}>
         {body}
       </a>
     </Tooltip>

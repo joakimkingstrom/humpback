@@ -256,7 +256,8 @@ function SongText({ item }: { item: QueueItem }) {
 }
 
 /** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
-function FormatBadge({ item }: { item: QueueItem }) {
+/** The file's format; a click shows the signal path (in the bar and in now playing). */
+export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
@@ -269,7 +270,7 @@ function FormatBadge({ item }: { item: QueueItem }) {
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          className={`rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide tabular-nums ${
+          className={`rounded border px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[18px]' : 'text-[10px]'} ${
             open ? 'border-accent text-accent' : 'border-border text-muted hover:border-muted hover:text-text'
           }`}
         >
@@ -330,7 +331,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       ref={box}
       role="dialog"
       aria-label="Signal path"
-      className="fixed z-40 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      className="fixed z-50 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
