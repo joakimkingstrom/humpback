@@ -392,3 +392,41 @@ it('MOAR! adds after the playing song, and after the MOAR! songs before it', asy
   expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
   expect(e.getPlayerState().moar).toEqual([600, 601])
 })
+
+it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {
+  served = queue(songs([302, 303]), 502)
+  const e = await engine()
+  const station = { id: 9, name: 'Your library, tuned', spec: { ...library, dj: 'arc' as const }, rules: { queue: 'next' as const, skip: false, back: false }, played: [300, 301, 302, 303], elapsed_s: 1200 }
+  await e.resumeSession(5, { queueId: 55, itemId: 502, position: 30, label: 'Your library, tuned', source: null, songs: [302, 303], station })
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Your library, tuned', station: { name: 'Your library, tuned', rules: { skip: false } } })
+  // Its rules still hold.
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(302)
+  // On to the next song, it keeps a few ahead again, going on from its history and its arc.
+  answers.set('/radio/next', { songs: [radioSong(310)] })
+  served = queue(songs([302, 303, 310]), 503)
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { history: number[]; elapsed_s: number })
+  expect(asked.at(-1)!.history.slice(0, 4)).toEqual([300, 301, 302, 303])
+  expect(asked.at(-1)!.elapsed_s).toBeGreaterThanOrEqual(1200)
+  // And saving it again keeps it.
+  expect(e.playingStation()).toMatchObject({ name: 'Your library, tuned', played: expect.arrayContaining([300, 310]) })
+})
+
+it('resuming something else lets a station go', async () => {
+  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'shown', skip: true, back: true } })
+  await flush()
+  served = queue(songs([400, 401], 600))
+  await e.resumeSession(5, { queueId: 56, itemId: 600, position: 0, label: 'OK Computer', source: { kind: 'album', key: 200 }, songs: [400, 401] })
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', station: null, dj: [] })
+  expect(e.playingStation()).toBeNull()
+})

@@ -1829,9 +1829,22 @@ class SessionSong(BaseModel):
     thumb: str | None = Field(default=None, max_length=1000)
 
 
+class SavedStation(BaseModel):
+    """One of Plekstender's stations, as it was when its session was saved: what it plays,
+    what it has played (oldest first: it goes on from there) and how long it had been on."""
+
+    id: int | None = None
+    name: str = Field(max_length=60)
+    spec: StationSpec
+    rules: StationRules
+    played: list[int] = Field(default_factory=list, max_length=500)
+    elapsed_s: int = Field(default=0, ge=0)
+
+
 class SavedSessionIn(BaseModel):
     """What's playing, saved for later: the queue and the place in it, and the songs from the
-    playing one on (what plays if Plex no longer has the queue)."""
+    playing one on (what plays if Plex no longer has the queue); a station of Plekstender's,
+    to carry on."""
 
     label: str | None = Field(default=None, max_length=500)
     source: QueueCreate | None = None
@@ -1839,6 +1852,7 @@ class SavedSessionIn(BaseModel):
     item_id: int
     position: float = Field(ge=0)
     songs: list[SessionSong] = Field(min_length=1, max_length=100)
+    station: SavedStation | None = None
 
 
 class SavedSessionOut(SavedSessionIn):

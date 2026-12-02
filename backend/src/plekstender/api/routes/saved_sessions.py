@@ -14,7 +14,13 @@ from sqlalchemy import delete, select
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import QueueCreate, SavedSessionIn, SavedSessionOut, SessionSong
+from plekstender.api.schemas import (
+    QueueCreate,
+    SavedSessionIn,
+    SavedSessionOut,
+    SavedStation,
+    SessionSong,
+)
 from plekstender.db.models import SavedSession, utcnow
 
 router = APIRouter(prefix="/api/servers/{server_id}/player/sessions", tags=["player"])
@@ -32,6 +38,7 @@ def _out(s: SavedSession) -> SavedSessionOut:
         item_id=s.item_id,
         position=s.position,
         songs=[SessionSong.model_validate(x) for x in s.songs],
+        station=SavedStation.model_validate(s.station) if s.station else None,
         created_at=s.created_at,
         expires_at=s.created_at + KEEP,
     )
@@ -69,6 +76,7 @@ async def save_session(
         item_id=body.item_id,
         position=body.position,
         songs=[x.model_dump() for x in body.songs],
+        station=body.station.model_dump() if body.station else None,
         created_at=utcnow(),
     )
     db.add(s)

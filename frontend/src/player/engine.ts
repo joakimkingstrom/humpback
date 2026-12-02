@@ -508,27 +508,53 @@ export function playingSource(): QueueSource | null {
   return source
 }
 
-export type Resumable = { queueId: number; itemId: number; position: number; label: string | null; source: QueueSource | null; songs: number[] }
+/** A station of Plekstender's that was playing: what it plays, what it has played (oldest
+ * first) and how long it had been on (the energy arc's place). */
+export type StationSnapshot = { id: number | null; name: string; spec: StationSpec; rules: StationRules; played: number[]; elapsed_s: number }
+
+/** The station playing, as a saved session keeps it (null: none). */
+export function playingStation(): StationSnapshot | null {
+  const st = state.station
+  if (!st) return null
+  return { id: st.id, name: st.name, spec: st.spec, rules: st.rules, played: radioPlayed.slice(-500), elapsed_s: Math.max(0, Math.round((Date.now() - st.startedAt) / 1000)) }
+}
+
+export type Resumable = { queueId: number; itemId: number; position: number; label: string | null; source: QueueSource | null; songs: number[]; station?: StationSnapshot | null }
 
 /** Carry on a saved session: Plex's queue if Plex still has it (a radio goes on), at the same
- * song and the same place in it; if it's gone, the saved songs, from the one that was playing. */
+ * song and the same place in it; if it's gone, the saved songs, from the one that was playing.
+ * A station of Plekstender's goes on from where it was, keeping a few songs ahead again. */
 export async function resumeSession(serverId: number, s: Resumable): Promise<void> {
   if (state.status !== 'idle' && current()) timeline('stopped')
-  source = s.source
-  set({ serverId, status: 'loading', label: s.label, error: null })
+  source = s.station ? null : s.source
+  const st = s.station
+  radioPlayed = st ? [...st.played] : []
+  radioIds = []
+  set({
+    serverId,
+    status: 'loading',
+    label: s.label,
+    error: null,
+    station: st ? { id: st.id, name: st.name, spec: specOf(st.spec), rules: st.rules, startedAt: Date.now() - st.elapsed_s * 1000 } : null,
+    dj: [],
+    moar: [],
+  })
   try {
     const q = await fetchQueue(serverId, s.queueId, s.itemId, WINDOW)
     if (!q.items.some((x) => x.item_id === s.itemId)) throw new Error('gone')
     take(q, s.itemId)
   } catch {
     try {
-      source = { kind: 'songs', rating_keys: s.songs }
-      take(await createQueue(serverId, source), null)
+      const songs: QueueSource = { kind: 'songs', rating_keys: s.songs }
+      if (!st) source = songs
+      take(await createQueue(serverId, songs), null)
     } catch (error) {
-      set({ status: state.items.length ? 'paused' : 'idle', error: errorMessage(error) })
+      set({ status: state.items.length ? 'paused' : 'idle', station: null, error: errorMessage(error) })
       return
     }
   }
+  // (The station's songs ahead are its own: turning its dials replaces them.)
+  if (st) radioIds = state.items.slice(state.index).map((x) => x.item_id)
   await playIndex(state.index, { at: s.position })
 }
 

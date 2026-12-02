@@ -1436,7 +1436,8 @@ class ScrobbleTarget(Base):
 class SavedSession(Base):
     """A session saved for later (Play: "Save this session"): what was playing, where in it,
     and the songs after it. Kept a week. Plex's queue id carries a radio on if Plex still has
-    the queue; the songs are what plays if it doesn't."""
+    the queue; the songs are what plays if it doesn't. A station of Plekstender's is kept as
+    it was (what it plays, what it has played, how long it had been on)."""
 
     __tablename__ = "saved_sessions"
     __table_args__ = (Index("ix_saved_sessions_user", "user_id", "created_at"),)
@@ -1452,6 +1453,8 @@ class SavedSession(Base):
     position: Mapped[float] = mapped_column(Float)
     # The playing song, then the ones after it: rating_key, title, artist, thumb.
     songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # One of Plekstender's stations playing (a SavedStation): it goes on from where it was.
+    station: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 

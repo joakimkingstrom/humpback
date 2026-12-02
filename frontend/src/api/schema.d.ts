@@ -12838,7 +12838,8 @@ export interface components {
         /**
          * SavedSessionIn
          * @description What's playing, saved for later: the queue and the place in it, and the songs from the
-         *     playing one on (what plays if Plex no longer has the queue).
+         *     playing one on (what plays if Plex no longer has the queue); a station of Plekstender's,
+         *     to carry on.
          */
         SavedSessionIn: {
             /** Label */
@@ -12852,6 +12853,7 @@ export interface components {
             position: number;
             /** Songs */
             songs: components["schemas"]["SessionSong"][];
+            station?: components["schemas"]["SavedStation"] | null;
         };
         /** SavedSessionOut */
         SavedSessionOut: {
@@ -12866,6 +12868,7 @@ export interface components {
             position: number;
             /** Songs */
             songs: components["schemas"]["SessionSong"][];
+            station?: components["schemas"]["SavedStation"] | null;
             /** Id */
             id: number;
             /**
@@ -12878,6 +12881,26 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /**
+         * SavedStation
+         * @description One of Plekstender's stations, as it was when its session was saved: what it plays,
+         *     what it has played (oldest first: it goes on from there) and how long it had been on.
+         */
+        SavedStation: {
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name: string;
+            spec: components["schemas"]["StationSpec"];
+            rules: components["schemas"]["StationRules"];
+            /** Played */
+            played?: number[];
+            /**
+             * Elapsed S
+             * @default 0
+             */
+            elapsed_s: number;
         };
         /** ScrobbleTargetIn */
         ScrobbleTargetIn: {

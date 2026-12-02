@@ -90,3 +90,26 @@ async def test_a_session_needs_its_song(app: FastAPI, plex: FakePlex) -> None:
     body = {**_session(1), "songs": []}
     resp = await owner.post(f"/api/servers/{sid}/player/sessions", json=body, headers=CSRF)
     assert resp.status_code == 422
+
+
+async def test_a_session_keeps_its_station(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/sessions"
+    station = {
+        "id": None,
+        "name": "Your library, tuned",
+        "spec": {"source": {"kind": "library"}, "dj": "arc"},
+        "rules": {"queue": "next", "skip": False, "back": False},
+        "played": [300, 301],
+        "elapsed_s": 1800,
+    }
+    body = {**_session(1), "source": None, "station": station}
+    made = await owner.post(base, json=body, headers=CSRF)
+    assert made.status_code == 201, made.text
+    kept = (await owner.get(base)).json()[0]["station"]
+    assert kept["name"] == "Your library, tuned" and kept["played"] == [300, 301]
+    assert kept["spec"]["dj"] == "arc" and kept["rules"]["skip"] is False
+    assert kept["elapsed_s"] == 1800
+    # Without one, none.
+    await owner.post(base, json=_session(2), headers=CSRF)
+    assert (await owner.get(base)).json()[0]["station"] is None
