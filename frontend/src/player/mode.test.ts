@@ -10,6 +10,8 @@ it("knows Play's pages, the shared ones, and the rest", () => {
   expect(isShared('/library/albums')).toBe(true)
   expect(isShared('/library/albums/12')).toBe(true)
   expect(isShared('/library/artists/7')).toBe(true)
+  expect(isShared('/library/playlists')).toBe(true)
+  expect(isShared('/library/playlists/3/songs')).toBe(true)
   expect(isShared('/library/stats')).toBe(false)
   expect(isShared('/settings/player')).toBe(true)
   expect(isShared('/profile')).toBe(true)

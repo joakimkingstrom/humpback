@@ -34,6 +34,7 @@ const PLAY_NAV = [
   { to: '/library/albums', label: 'Albums', end: true },
   { to: '/library/artists', label: 'Artists', end: true },
   { to: '/play/radios', label: 'Radios' },
+  { to: '/library/playlists', label: 'Playlists' },
   { to: '/settings/player', label: 'Settings', match: '/settings' },
 ]
 
