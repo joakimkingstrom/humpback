@@ -30,6 +30,7 @@ from plekstender.api.schemas import (
     CoverOf,
     HubItemOut,
     HubOut,
+    LevelsOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
@@ -345,6 +346,37 @@ async def item_radio(
     if station is None or not re.match(STATION_PATH, station):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plex has no radio for this one")
     return StationOut(title="Radio", station=station, thumb=None)
+
+
+# A song's levels, by (server, song): they don't change, and every now playing asks.
+_levels: dict[tuple[int, int], list[float]] = {}
+
+
+@router.get("/tracks/{rating_key}/levels", response_model=LevelsOut)
+async def levels(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> LevelsOut:
+    """A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
+    with): none when it hasn't been analysed."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    await visible_track(db, user, us, rating_key)
+    key = (us.server_id, rating_key)
+    if key not in _levels:
+        try:
+            found = await client.levels(rating_key)
+        except PlexError as exc:
+            raise _plex_failed(exc) from exc
+        if len(_levels) > 2000:  # (the oldest go)
+            for old in list(_levels)[:500]:
+                del _levels[old]
+        _levels[key] = found or []
+    return LevelsOut(levels=_levels[key])
 
 
 @router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
