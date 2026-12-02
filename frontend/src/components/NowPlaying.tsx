@@ -22,6 +22,7 @@ import {
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -447,6 +448,9 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
         />
+        <span className="ml-auto pl-2">
+          <MoarButton big />
+        </span>
       </div>
 
       <div className="-ml-3 flex items-center gap-1">

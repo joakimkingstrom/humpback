@@ -30,6 +30,7 @@ import { openNowPlaying } from '../player/nowPlaying'
 import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
+import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -175,6 +176,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <SongText item={item} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
+            <MoarButton />
             <QueueButton player={player} />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
@@ -217,7 +219,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
-      {player.error && <ErrorLine text={player.error} mini={Boolean(mini)} />}
+      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
   )
 }
@@ -497,6 +499,15 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** A passing word ("MOAR! … plays next"), over the bar. */
+function NoteLine({ text, mini }: { text: string; mini: boolean }) {
+  return (
+    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
+      <span className="truncate">{text}</span>
+    </div>
+  )
+}
+
 function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean; alone?: boolean }) {
   return (
     <div
@@ -547,11 +558,11 @@ function QueueButton({ player }: { player: PlayerState }) {
           {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
           <ol>
             {before.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded />
+              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded moar={player.moar.includes(x.item_id)} />
             ))}
-            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now />
+            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now moar={player.moar.includes(player.items[player.index].item_id)} />
             {after.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} />
+              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} moar={player.moar.includes(x.item_id)} />
             ))}
           </ol>
           {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
@@ -593,7 +604,7 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
   )
 }
 
-function QueueRow({ serverId, item, now = false, faded = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean }) {
+function QueueRow({ serverId, item, now = false, faded = false, moar = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean; moar?: boolean }) {
   const src = imageUrl(serverId, item.thumb, 80)
   return (
     <li>
@@ -608,6 +619,7 @@ function QueueRow({ serverId, item, now = false, faded = false }: { serverId: nu
           <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
           <span className="block truncate text-xs text-muted">{item.artist}</span>
         </span>
+        {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
         <span className="text-xs text-muted tabular-nums">{formatDuration(item.duration_ms)}</span>
       </button>
     </li>

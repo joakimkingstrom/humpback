@@ -151,6 +151,17 @@ class PlayerSettings(BaseModel):
     sidebar: bool = Field(
         default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
     )
+    moar_mode: Literal["artist", "alike"] = Field(
+        default="artist",
+        description="MOAR!: another song by the playing artist, or one that sounds like it.",
+    )
+    moar_pick: float = Field(
+        default=0.5,
+        ge=0,
+        le=1,
+        description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
+        "your ratings together).",
+    )
 
 
 class Pin(BaseModel):
@@ -3567,3 +3578,23 @@ class TracklistsOut(BaseModel):
     """Albums' track lists, for the backs of the sleeves in the crate."""
 
     albums: list[AlbumTracklist]
+
+
+# --- MOAR! -------------------------------------------------------------------------------
+
+
+class MoarIn(BaseModel):
+    """The song playing, and the songs already in the queue around it (not picked again)."""
+
+    rating_key: int
+    exclude: list[int] = Field(default_factory=list, max_length=500)
+
+
+class MoarOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+
+
+class MoarSeenOut(BaseModel):
+    count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")

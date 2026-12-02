@@ -39,6 +39,8 @@ function queue(items: Item[], selected = items[0].item_id) {
 }
 
 let served: ReturnType<typeof queue>
+/** Answers for other paths (by the path's end), instead of the queue. */
+const answers = new Map<string, unknown>()
 const requests: { method: string; path: string; body: unknown; player: string | null }[] = []
 
 const fetchMock = vi.fn(async (input: Request) => {
@@ -46,6 +48,7 @@ const fetchMock = vi.fn(async (input: Request) => {
   const body = input.method === 'GET' ? null : await input.clone().json().catch(() => null)
   requests.push({ method: input.method, path: url.pathname, body, player: input.headers.get('x-plekstender-player') })
   if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
+  for (const [end, answer] of answers) if (url.pathname.endsWith(end)) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
   return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
 })
 
@@ -59,6 +62,7 @@ beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   requests.length = 0
+  answers.clear()
   vi.stubGlobal('fetch', fetchMock)
   const proto = HTMLMediaElement.prototype
   Object.defineProperty(proto, 'paused', { configurable: true, get() { return m(this).paused } })
@@ -216,4 +220,28 @@ it('stops after a few songs fail in a row, instead of racing through the queue',
   expect(s.status).toBe('paused')
   expect(s.index).toBeLessThanOrEqual(3)
   expect(s.error).toContain('may be down')
+})
+
+it('MOAR! adds after the playing song, and after the MOAR! songs before it', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // The first: right after the playing song (item 500).
+  answers.set('/player/moar', { rating_key: 310, title: 'Lucky', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds()).toEqual([{ rating_keys: [310], after_item_id: 500 }])
+  expect(e.getPlayerState().moar).toEqual([600])
+  expect(e.getPlayerState().note).toBe('MOAR! Radiohead · “Lucky” plays next')
+  // What's in the queue was left out of the pick.
+  const asked = requests.filter((r) => r.path.endsWith('/player/moar')).map((r) => r.body)
+  expect(asked[0]).toEqual({ rating_key: 300, exclude: [300, 301, 302] })
+  // The second: after the first MOAR! song (item 600), not before it.
+  answers.set('/player/moar', { rating_key: 311, title: 'Airbag', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310, 311], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
+  expect(e.getPlayerState().moar).toEqual([600, 601])
 })
