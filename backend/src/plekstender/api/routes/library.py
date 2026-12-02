@@ -39,6 +39,7 @@ from plekstender.api.schemas import (
     ArtistCover,
     ArtistCoversOut,
     ArtistDetail,
+    ArtistFanartOut,
     ArtistNeighbourOut,
     ArtistNeighboursOut,
     ArtistPage,
@@ -71,9 +72,11 @@ from plekstender.api.schemas import (
 from plekstender.appears_on import credits
 from plekstender.artist_countries import ArtistKey, artist_country, countries_for
 from plekstender.countries import NAMES as COUNTRY_NAMES
+from plekstender.db.instance import get_fanart_api_key
 from plekstender.db.models import (
     Album,
     Artist,
+    ArtistArtwork,
     BandMembers,
     FolderVideo,
     ItemTag,
@@ -1630,7 +1633,12 @@ async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> 
 
 @router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
 async def get_artist(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    tz: TzQuery = "UTC",
 ) -> ArtistDetail:
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Artist, user.id, us)
@@ -1671,10 +1679,24 @@ async def get_artist(
     await _with_covers(db, user.id, us, top_tracks)
     summary = _artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
+    # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
+    from plekstender import artist_art  # (here: it imports the artwork code, which imports this)
+
+    fanart: ArtistFanartOut | None
+    if not (await get_fanart_api_key(db, settings))[0]:
+        fanart = ArtistFanartOut(background=False, logo=False)
+    else:
+        mbid = artist.mbid
+        if not mbid:
+            found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+            mbid = found.mbid if found else None
+        seen = artist_art.known(settings, mbid)
+        fanart = ArtistFanartOut(**seen) if seen is not None else None
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
         art=artist.art,
+        fanart=fanart,
         country=await artist_country(
             db,
             us.server_id,

@@ -969,13 +969,30 @@ export function ArtistPage() {
   )
 }
 
+type HeroArtist = { rating_key: number; title: string; art: string | null; fanart?: Schemas['ArtistFanartOut'] | null }
+
+/** Where Play's artist header's picture comes from, decided before anything's drawn (so the
+ * header doesn't come and go): fanart.tv's background when it has one, else Plex's; none,
+ * no header. */
+export function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+  return a.fanart?.background ? 'fanart' : a.art ? 'plex' : null
+}
+
 /** Play mode's artist header: the artist's fanart.tv background (else Plex's), the logo (else
  * the name), and play and shuffle. Nothing to show: no header. */
-function ArtistHero({ serverId, artist: a }: { serverId: number; artist: { rating_key: number; title: string; art: string | null } }) {
+function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
   const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
-  const [background, setBackground] = useState<'fanart' | 'plex' | null>('fanart')
-  const [logo, setLogo] = useState(true)
+  const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
+  const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
+  // Not asked about yet (fanart.tv): ask now, for next time (and show it, if there's no other).
+  useEffect(() => {
+    if (a.fanart !== null && a.fanart !== undefined) return
+    const probe = new Image()
+    probe.onload = () => setBackground((b) => b ?? 'fanart')
+    probe.src = `${fanart}/background`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
