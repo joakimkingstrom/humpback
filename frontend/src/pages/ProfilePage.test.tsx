@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
 import { CommonSettingsPage, PlayerSettingsPage } from './SettingsTabs'
@@ -96,7 +96,37 @@ describe('Profile', () => {
     expect(await screen.findByRole('radio', { name: /^1-tap/ })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
-    fireEvent.click(screen.getByRole('button', { name: 'Large' }))
+    // Its pages, in a sidebar: the mini player's size is under Layout.
+    const nav = screen.getByRole('navigation', { name: 'Player settings' })
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Playing', 'Fades and skipping', 'Radios and MOAR!', 'Layout', 'Casting', 'Public links'])
+    cleanup()
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/settings/player/layout']}>
+          <Routes>
+            <Route path="/settings/player/:part" element={<PlayerSettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
+  })
+
+  it('fades when Next is held down, and skips at once on a click, unless told otherwise', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/settings/player/fades']}>
+          <Routes>
+            <Route path="/settings/player/:part" element={<PlayerSettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const click = await screen.findByRole('group', { name: 'A click on Next' })
+    expect(within(click).getByRole('button', { name: 'Skips at once' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('group', { name: 'Holding Next down' })).getByRole('button', { name: 'Fades' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(click).getByRole('button', { name: 'Fades' }))
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { skip_fade: true, hold_fade: true } }))
   })
 })
