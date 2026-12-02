@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * sits beside the page instead, and the button shows or hides it there. About and lyrics opens
  * from the bar's button and closes itself after 30 seconds unless it's pinned (its pin, or a
  * double-click). Their widths (and that of the panel in now playing) are dragged at their left
- * edge. All of it is remembered in this browser.
+ * edge; Play's sidebar's, widened, at its right. All of it is remembered in this browser.
  */
 
 export type InfoTab = 'about' | 'lyrics'
@@ -14,7 +14,7 @@ export type Panels = {
   queue: { pinned: boolean; shown: boolean }
   info: { pinned: boolean; shown: boolean; tab: InfoTab }
 }
-export type Sizer = 'queue' | 'info' | 'np'
+export type Sizer = 'queue' | 'info' | 'np' | 'sidebar'
 
 const KEY = 'plekstender.side-panels'
 const WIDTHS_KEY = 'plekstender.side-widths'
@@ -23,6 +23,8 @@ export const WIDTHS: Record<Sizer, { start: number; min: number; max: () => numb
   queue: { start: 340, min: 260, max: () => 560 },
   info: { start: 380, min: 300, max: () => 620 },
   np: { start: 384, min: 320, max: () => Math.min(760, (typeof window === 'undefined' ? 1280 : window.innerWidth) * 0.6) },
+  // (Play's sidebar, widened: dragged at its right edge)
+  sidebar: { start: 240, min: 200, max: () => 420 },
 }
 /** How long About and lyrics stays open unpinned (the line along its top runs down). */
 export const INFO_SECONDS = 30

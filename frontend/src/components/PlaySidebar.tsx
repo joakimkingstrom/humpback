@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
@@ -10,6 +10,8 @@ import { showError, start, startStation, usePlayer } from '../player/engine'
 import { pinFor, usePins, type Pin } from '../player/pins'
 import { itemId, SECTION_NAMES, useSidebar, type Layout, type Section, type SectionId } from '../player/sidebar'
 import { Select } from './Select'
+import { Sizer } from './Sizer'
+import { useWidth } from '../player/sidePanels'
 import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
@@ -19,7 +21,8 @@ import { Tooltip } from './Tooltip'
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
  * what's pinned, the radios and the playlists. Narrowed ("the rail"), it's pictures only.
- * Narrow or wide, and which sections are folded, is kept per browser.
+ * Narrow or wide, how wide (dragged at its right edge), and which sections are folded, is kept
+ * per browser.
  */
 
 const UI_KEY = 'plekstender-play-sidebar'
@@ -49,49 +52,80 @@ type Entry = {
   menu: MenuTarget
 }
 
+/** How long the sidebar takes to narrow or widen (ms). */
+const MOVE_MS = 400
+
 export function PlaySidebar() {
   const { active } = useActiveServer()
   const [ui, setUiState] = useState(loadUi)
   const [editing, setEditing] = useState(false)
+  const width = useWidth('sidebar')
+  // What it shows, as a rail or wide: narrowing, it stays wide (only less of it shows) until
+  // it's as narrow as it goes, so it slides shut the way it slides open.
+  const [railed, setRailed] = useState(ui.rail)
+  const [moving, setMoving] = useState(false)
+  const settle = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(settle.current), [])
   const setUi = (next: Ui) => {
     setUiState(next)
     localStorage.setItem(UI_KEY, JSON.stringify(next))
+  }
+  const narrow = (rail: boolean) => {
+    setUi({ ...ui, rail })
+    window.clearTimeout(settle.current)
+    setMoving(true)
+    if (!rail) setRailed(false)
+    settle.current = window.setTimeout(() => {
+      setRailed(rail)
+      setMoving(false)
+    }, MOVE_MS)
   }
   if (!active || !active.music_section_keys.length) return null
   return (
     <aside
       aria-label="Sidebar"
-      className={`sticky top-14 hidden h-[calc(100dvh-3.5rem)] self-start shrink-0 overflow-y-auto overflow-x-hidden border-r border-border px-2.5 pb-28 pt-2.5 transition-[width] duration-300 md:block ${ui.rail ? 'w-[66px]' : 'w-60'}`}
+      className="side-panel sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
+      style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms` }}
     >
-      <div className={`mb-0.5 flex gap-0.5 ${ui.rail ? 'flex-col items-center' : 'justify-end'}`}>
-        {!ui.rail && (
-          <Tooltip content="Edit the sidebar">
+      {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
+      <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-28 pt-2.5">
+        <div className={`mb-0.5 flex gap-0.5 ${railed ? 'flex-col items-center' : 'justify-end'}`}>
+          {!ui.rail && (
+            <Tooltip content="Edit the sidebar">
+              <button
+                type="button"
+                aria-label="Edit the sidebar"
+                aria-pressed={editing}
+                onClick={() => setEditing(!editing)}
+                className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+              >
+                <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}>
             <button
               type="button"
-              aria-label="Edit the sidebar"
-              aria-pressed={editing}
-              onClick={() => setEditing(!editing)}
-              className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+              aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
+              onClick={() => narrow(!ui.rail)}
+              className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
             >
-              <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+              <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
             </button>
           </Tooltip>
-        )}
-        <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}>
-          <button
-            type="button"
-            aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
-            onClick={() => setUi({ ...ui, rail: !ui.rail })}
-            className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-          >
-            <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
-          </button>
-        </Tooltip>
+        </div>
+        {/* (Wide and moving, as wide as it is wide, so nothing squeezes: it's covered, or shown.) */}
+        <div style={{ width: moving && !railed ? width - 2 * PAD - 1 : undefined }}>
+          <Sidebar serverId={active.id} ui={{ ...ui, rail: railed }} setUi={(next) => setUi({ ...next, rail: ui.rail })} editing={editing && !ui.rail} onDoneEditing={() => setEditing(false)} />
+        </div>
       </div>
-      <Sidebar serverId={active.id} ui={ui} setUi={setUi} editing={editing && !ui.rail} onDoneEditing={() => setEditing(false)} />
     </aside>
   )
 }
+
+/** The narrowed sidebar's width, and its padding (px). */
+const RAIL = 66
+const PAD = 10
 
 function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: number; ui: Ui; setUi: (ui: Ui) => void; editing: boolean; onDoneEditing: () => void }) {
   const navigate = useNavigate()

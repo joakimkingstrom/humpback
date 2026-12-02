@@ -71,6 +71,30 @@ it('folds a section, and narrows (kept in the browser)', async () => {
   expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar')!)).toEqual({ rail: true, shut: { pinned: true } })
 })
 
+it('slides shut showing what it shows wide, then the pictures; widened, it can be made wider', async () => {
+  await show()
+  const radios = await screen.findByRole('region', { name: 'Your radios' })
+  await within(radios).findByText('Library Radio')
+  const aside = document.querySelector<HTMLElement>('aside[aria-label="Sidebar"]')!
+  expect(aside.style.width).toBe('240px')
+  fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
+  expect(aside.style.width).toBe('66px')
+  // (Still as it is wide while it narrows: only less of it shows.)
+  expect(within(radios).getByText('Library Radio')).toBeTruthy()
+  expect(screen.queryByRole('separator', { name: "The sidebar's width" })).toBeNull()
+  await waitFor(() => expect(within(radios).queryByText('Library Radio')).toBeNull())
+  expect(within(radios).getByRole('button', { name: 'Library Radio' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Widen the sidebar' }))
+  expect(within(radios).getByText('Library Radio')).toBeTruthy()
+  const edge = screen.getByRole('separator', { name: "The sidebar's width" })
+  fireEvent.keyDown(edge, { key: 'ArrowRight' })
+  expect(aside.style.width).toBe('264px')
+  expect(JSON.parse(localStorage.getItem('plekstender.side-widths')!)).toEqual({ sidebar: 264 })
+  fireEvent.doubleClick(edge)
+  expect(aside.style.width).toBe('240px')
+})
+
 it('forgets a session', async () => {
   await show()
   const sessions = await screen.findByRole('region', { name: 'Sessions' })

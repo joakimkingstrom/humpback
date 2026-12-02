@@ -278,7 +278,7 @@ input[type='checkbox']:disabled {
 .np-in {
   animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* The progress curve growing out of the line, when a song's comes in. */
+/* Now playing's curve growing out of its line, when a track's comes in. */
 @keyframes np-curve {
   from {
     transform: scaleY(0.05);
@@ -302,12 +302,12 @@ input[type='checkbox']:disabled {
 .np-track {
   stroke: var(--color-border);
   stroke-width: 3px;
-  transition: stroke-width 0.15s, transform 0.15s;
+  transition: stroke-width 0.15s, transform 0.15s, opacity 0.3s;
 }
 .np-played {
   stroke: var(--color-accent);
   stroke-width: 3px;
-  transition: stroke-width 0.15s, transform 0.15s;
+  transition: stroke-width 0.15s, transform 0.15s, opacity 0.3s;
 }
 .np-hot .np-track,
 .np-hot .np-played {
