@@ -42,6 +42,10 @@ it('crossfades plainly without ramps, and not at all when off or on an album', (
 it('fades a skip briefly, and the curves are even', () => {
   expect(skipFade(on)).toEqual({ out: 3, in: 0.3 })
   expect(skipFade({ ...on, onSkip: false })).toBeNull()
+  // A long press: as its own setting says (fading, unless said), for the skip fade's length.
+  expect(skipFade({ ...on, onSkip: false }, 'hold')).toEqual({ out: 3, in: 0.3 })
+  expect(skipFade({ ...on, onSkip: false, onHold: false }, 'hold')).toBeNull()
+  expect(skipFade({ ...on, skipSeconds: 7 })).toEqual({ out: 7, in: 0.3 })
   expect(fadeOut(0)).toBe(1)
   expect(fadeIn(1)).toBe(1)
   expect(fadeOut(0.5) ** 2 + fadeIn(0.5) ** 2).toBeCloseTo(1)

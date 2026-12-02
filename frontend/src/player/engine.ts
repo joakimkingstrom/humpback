@@ -16,7 +16,7 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
-import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions } from './fades'
+import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
 import { fetchRadioNext, specOf, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -422,7 +422,7 @@ function maybeFade(el: HTMLAudioElement) {
 }
 
 /** A skip's fade, when something's playing. */
-const skipping = () => (state.status === 'playing' ? (skipFade(fades) ?? undefined) : undefined)
+const skipping = (press: Press = 'click') => (state.status === 'playing' ? (skipFade(fades, press) ?? undefined) : undefined)
 
 /** Whether this browser plays the song's file as it is (Chrome and Firefox don't play ALAC). */
 export function browserPlays(item: QueueItem): boolean {
@@ -876,9 +876,10 @@ export function canGoBack(): boolean {
   return state.station?.rules.back ?? true
 }
 
-export function next() {
+/** The next song: a click skips or fades into it, and so does a long press, as the settings say. */
+export function next(press: Press = 'click') {
   if (!canSkip()) return
-  void advance(1, skipping())
+  void advance(1, skipping(press))
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */

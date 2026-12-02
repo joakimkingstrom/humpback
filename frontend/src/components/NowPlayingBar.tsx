@@ -32,6 +32,7 @@ import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { CastButton } from './CastButton'
+import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
@@ -369,6 +370,7 @@ function IconButton({
   label,
   tip,
   onClick,
+  onHold,
   pressed,
   disabled = false,
   className = '',
@@ -377,11 +379,14 @@ function IconButton({
   label: string
   tip?: string
   onClick: () => void
+  /** A long press (Next's). */
+  onHold?: () => void
   pressed?: boolean
   disabled?: boolean
   className?: string
   children: ReactNode
 }) {
+  const press = useLongPress(() => !disabled && onClick(), onHold && (() => !disabled && onHold()))
   return (
     <Tooltip content={tip ?? label}>
       <button
@@ -389,7 +394,7 @@ function IconButton({
         aria-label={label}
         aria-pressed={pressed}
         aria-disabled={disabled || undefined}
-        onClick={() => !disabled && onClick()}
+        {...press}
         className={`relative flex size-9 items-center justify-center rounded-full transition-colors ${
           disabled ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
         } ${className}`}
@@ -401,6 +406,7 @@ function IconButton({
 }
 
 function Controls({ player }: { player: PlayerState }) {
+  const settings = usePlayerSettings()
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
     player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this song)' : 'Repeating this song (click: stop)'
@@ -429,9 +435,10 @@ function Controls({ player }: { player: PlayerState }) {
       </Tooltip>
       <IconButton
         label="Next"
-        tip={player.station && !player.station.rules.skip ? 'No skipping on this station' : 'Next'}
+        tip={player.station && !player.station.rules.skip ? 'No skipping on this station' : nextTip(settings)}
         disabled={Boolean(player.station && !player.station.rules.skip)}
-        onClick={next}
+        onClick={() => next('click')}
+        onHold={() => next('hold')}
       >
         <Icon d="m5 4 10 8-10 8V4ZM19 5v14" />
       </IconButton>

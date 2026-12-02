@@ -159,7 +159,16 @@ class PlayerSettings(BaseModel):
     )
     fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
     skip_fade: bool = Field(
-        default=True, description="Skipping crossfades briefly, rather than cutting."
+        default=False,
+        description="A click on Next (and Previous, or a song in the queue) fades into the "
+        "next song, rather than skipping at once.",
+    )
+    hold_fade: bool = Field(
+        default=True,
+        description="A long press on Next fades into the next song, rather than skipping at once.",
+    )
+    skip_fade_seconds: int = Field(
+        default=3, ge=1, le=10, description="How long a fade when you skip takes."
     )
     autoplay: bool = Field(
         default=True,

@@ -26,6 +26,7 @@ import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { backLine, seeded } from '../albumArt'
 import { CastButton } from './CastButton'
+import { nextTip, useLongPress } from './longPress'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
@@ -524,6 +525,7 @@ function Barcode({ seed }: { seed: number }) {
 
 function Info({ serverId, item, player, panel }: { serverId: number; item: QueueItem; player: PlayerState; panel: 'about' | 'lyrics' | null }) {
   const navigate = useNavigate()
+  const settings = usePlayerSettings()
   const lyrics = useLyrics(serverId, item.rating_key)
   const busy = player.status === 'playing' || player.status === 'loading'
   const go = (to: string) => {
@@ -606,7 +608,9 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
         </Tooltip>
         <Control
           label="Next"
-          onClick={next}
+          tip={nextTip(settings)}
+          onClick={() => next('click')}
+          onHold={() => next('hold')}
           d="m5 4 10 8-10 8V4ZM19 5v14"
           off={player.station && !player.station.rules.skip ? 'No skipping on this station' : undefined}
         />
@@ -651,15 +655,16 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
   )
 }
 
-function Control({ label, onClick, d, on, badge, off }: { label: string; onClick: () => void; d: string; on?: boolean; badge?: string; off?: string }) {
+function Control({ label, tip, onClick, onHold, d, on, badge, off }: { label: string; tip?: string; onClick: () => void; onHold?: () => void; d: string; on?: boolean; badge?: string; off?: string }) {
+  const press = useLongPress(() => !off && onClick(), onHold && (() => !off && onHold()))
   return (
-    <Tooltip content={off ?? label}>
+    <Tooltip content={off ?? tip ?? label}>
       <button
         type="button"
         aria-label={label}
         aria-pressed={on}
         aria-disabled={off ? true : undefined}
-        onClick={() => !off && onClick()}
+        {...press}
         className={`relative flex size-11 items-center justify-center rounded-full ${off ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface/60 ${on ? 'text-accent' : 'text-muted hover:text-text'}`}`}
       >
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
