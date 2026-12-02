@@ -8,6 +8,10 @@ export type SharingSettings = Schemas['SharingSettings']
 export type ShareLink = Schemas['ShareLinkOut']
 export type PublicShare = Schemas['PublicShareOut']
 export type Expiry = Schemas['ShareLinkIn']['expiry']
+export type ShareKind = Schemas['ShareLinkIn']['kind']
+
+/** What a link shares, in words. */
+export const SHARE_KINDS: Record<ShareKind, string> = { album: 'An album', song: 'A song', tape: 'A mix tape', cd: 'A CD' }
 
 export const sharingKeys = { settings: ['sharing'] as const, links: (all: boolean) => ['sharing', 'links', all] as const }
 
@@ -30,8 +34,11 @@ export function useShareLinks(all = false) {
   return useQuery({ queryKey: sharingKeys.links(all), queryFn: () => unwrap(api.GET('/api/shares', { params: { query: { all } } })) })
 }
 
-export function makeShareLink(serverId: number, kind: 'album' | 'song', ratingKey: number, expiry: NonNullable<Expiry>): Promise<ShareLink> {
-  return unwrap(api.POST('/api/servers/{server_id}/shares', { params: { path: { server_id: serverId } }, body: { kind, rating_key: ratingKey, expiry } }))
+/** What a mix tape or a CD has (made from a playlist: its id is the link's rating key). */
+export type MixParts = { songs: number[]; look: Schemas['MixLook']; picture: string | null }
+
+export function makeShareLink(serverId: number, kind: ShareKind, ratingKey: number, expiry: NonNullable<Expiry>, mix?: MixParts): Promise<ShareLink> {
+  return unwrap(api.POST('/api/servers/{server_id}/shares', { params: { path: { server_id: serverId } }, body: { kind, rating_key: ratingKey, expiry, ...mix } }))
 }
 
 export function revokeShareLink(id: number): Promise<void> {

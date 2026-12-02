@@ -1,0 +1,96 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MixTapeMakerPage } from './MixTapeMaker'
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+// Twenty-five songs of ten minutes: four a side on a tape (90 minutes), seven on a CD (74).
+const songs = Array.from({ length: 25 }, (_, i) => ({
+  rating_key: 300 + i,
+  title: `Song ${i + 1}`,
+  artist: 'Radiohead',
+  artist_key: 100,
+  album: 'OK Computer',
+  thumb: null,
+  duration_ms: 600_000,
+  rating: null,
+}))
+let made: Record<string, unknown>[] = []
+
+beforeEach(() => {
+  made = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname
+      if (path === '/api/servers')
+        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      if (path === '/api/servers/1/sync')
+        return json({ active: null, last: null, last_sync_at: null, counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      if (path === '/api/servers/1/playlists/12') return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })
+      if (path === '/api/servers/1/playlists/12/songs') return json({ songs, built: true })
+      if (path === '/api/servers/1/playlist-art/presets') return json([])
+      if (path === '/api/sharing')
+        return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000, plays_per_hour: 60 })
+      if (path === '/api/servers/1/shares') {
+        made.push(await input.clone().json())
+        return json({ id: 4, token: 'tok', kind: 'tape', title: 'Drive up the coast', subtitle: null, created_at: '2026-12-02T00:00:00Z', expires_at: null, revoked_at: null, plays: 0, by: 'me' }, 201)
+      }
+      return json({ detail: 'no' }, 404)
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const open = (kind: string) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[`/play/mixtape/12?kind=${kind}`]}>
+        <Routes>
+          <Route path="/play/mixtape/:id" element={<MixTapeMakerPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+const onIt = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).length
+
+it('puts on as many as fit, side A first; a CD holds less', async () => {
+  open('tape')
+  expect(await screen.findByRole('heading', { name: 'Make a mix tape' })).toBeTruthy()
+  expect(onIt()).toBe(8)
+  expect(screen.getByText('Side B', { selector: 'div' })).toBeTruthy()
+  // A CD: what doesn't fit comes off the end.
+  fireEvent.click(screen.getByRole('button', { name: 'A CD' }))
+  expect(onIt()).toBe(7)
+  expect(screen.getByText('Took 1 off the end to fit 74 minutes')).toBeTruthy()
+  // Room for one more only once one's off.
+  fireEvent.click(screen.getByRole('button', { name: 'Put it on' }))
+  expect(screen.getByText(/That won’t fit/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Take Song 1 off' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Put it on' }))
+  expect(onIt()).toBe(7)
+})
+
+it('makes the link with its songs and its look', async () => {
+  open('tape')
+  fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'For the drive. x Sam' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'Marker' }))
+  fireEvent.click(within(screen.getByRole('radiogroup', { name: 'The cassette’s colour' })).getByRole('radio', { name: 'Red' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Make the link' }))
+  const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  await screen.findByLabelText('The link')
+  expect(made).toHaveLength(1)
+  expect(made[0]).toMatchObject({
+    kind: 'tape',
+    rating_key: 12,
+    songs: songs.slice(0, 8).map((s) => s.rating_key),
+    look: { title: 'Drive up the coast', message: 'For the drive. x Sam', hand: 'marker', shell: 'red', sound: 'played' },
+    picture: null,
+  })
+})
