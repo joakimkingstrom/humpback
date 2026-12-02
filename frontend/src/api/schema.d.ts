@@ -12163,6 +12163,13 @@ export interface components {
              */
             cover_colours: boolean;
             /**
+             * Shortcuts
+             * @description Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), by what they do.
+             */
+            shortcuts?: {
+                [key: string]: string;
+            };
+            /**
              * Play Home
              * @description Play mode's home: the widgets shown, in order (None: the standard set).
              */

@@ -19,6 +19,7 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
@@ -295,6 +296,7 @@ export function Layout() {
           <QueueSide />
           <InfoSide />
         </div>
+        <Shortcuts />
         {active && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />

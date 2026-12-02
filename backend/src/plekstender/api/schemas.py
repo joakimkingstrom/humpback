@@ -315,6 +315,12 @@ class Preferences(BaseModel):
         description="The whole app takes its colours from the cover that's playing, changing "
         "slowly from song to song (stopping goes back to the accent chosen).",
     )
+    shortcuts: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=60,
+        description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
+        "by what they do.",
+    )
     play_home: list[str] | None = Field(
         default=None,
         description="Play mode's home: the widgets shown, in order (None: the standard set).",
