@@ -2233,6 +2233,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/moar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Moar Pick
+         * @description The song MOAR! adds after this one, by the person's MOAR! settings (it's remembered,
+         *     and left out for 30 days). 404: nothing new to add.
+         */
+        post: operations["moar_pick_api_servers__server_id__player_moar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/moar/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moar Seen */
+        get: operations["moar_seen_api_servers__server_id__player_moar_seen_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Moar Forget
+         * @description Forget what MOAR! has added (it may pick those again).
+         */
+        delete: operations["moar_forget_api_servers__server_id__player_moar_seen_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/sessions": {
         parameters: {
             query?: never;
@@ -10440,6 +10482,33 @@ export interface components {
             total_artists: number;
             coverage: components["schemas"]["ReleaseCoverageOut"];
         };
+        /**
+         * MoarIn
+         * @description The song playing, and the songs already in the queue around it (not picked again).
+         */
+        MoarIn: {
+            /** Rating Key */
+            rating_key: number;
+            /** Exclude */
+            exclude?: number[];
+        };
+        /** MoarOut */
+        MoarOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+        };
+        /** MoarSeenOut */
+        MoarSeenOut: {
+            /**
+             * Count
+             * @description Songs MOAR! has added in the last 30 days (left out).
+             */
+            count: number;
+        };
         /** MusicBrainzContactIn */
         MusicBrainzContactIn: {
             /** Contact */
@@ -10893,6 +10962,19 @@ export interface components {
              * @default true
              */
             sidebar: boolean;
+            /**
+             * Moar Mode
+             * @description MOAR!: another song by the playing artist, or one that sounds like it.
+             * @default artist
+             * @enum {string}
+             */
+            moar_mode: "artist" | "alike";
+            /**
+             * Moar Pick
+             * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
+             * @default 0.5
+             */
+            moar_pick: number;
         };
         /**
          * PlaylistArt
@@ -17983,6 +18065,101 @@ export interface operations {
                 "application/json": components["schemas"]["TimelineIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moar_pick_api_servers__server_id__player_moar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moar_seen_api_servers__server_id__player_moar_seen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoarSeenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moar_forget_api_servers__server_id__player_moar_seen_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
