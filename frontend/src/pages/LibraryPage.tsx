@@ -23,7 +23,8 @@ import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
-import { errorMessage, type Schemas } from '../api/client'
+import { api, errorMessage, unwrap, type Schemas } from '../api/client'
+import { useQuery } from '@tanstack/react-query'
 import {
   imageUrl,
   useAlbum,
@@ -1219,6 +1220,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <YourListens listens={a.your_listens} showSongs name={a.title} />
         <BandMembers serverId={serverId} artistKey={a.rating_key} />
         <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
+        <SoundsLike serverId={serverId} artistKey={a.rating_key} />
         {a.similar.length > 0 && (
           <Card
             title="Similar artists"
@@ -1375,5 +1377,42 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
         </div>
       </div>
     </>
+  )
+}
+
+/** Artists in the library that sound like this one (Plex's sonic analysis), beside the
+ * similar ones (by listeners): none without the analysis, no card. */
+function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: number }) {
+  const found = useQuery({
+    queryKey: ['servers', serverId, 'library', 'artists', artistKey, 'sounds-like'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/artists/{rating_key}/sounds-like', {
+          params: { path: { server_id: serverId, rating_key: artistKey } },
+        }),
+      ),
+    staleTime: 60 * 60_000,
+  })
+  if (!found.data?.length) return null
+  return (
+    <Card
+      title="Sounds like"
+      action={
+        <InfoNote label="About Sounds like">
+          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are
+          by who listens to them).
+        </InfoNote>
+      }
+    >
+      <ul className="flex flex-wrap gap-2">
+        {found.data.map((s) => (
+          <li key={s.rating_key}>
+            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+              {s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

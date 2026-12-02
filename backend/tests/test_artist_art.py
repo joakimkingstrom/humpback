@@ -53,13 +53,16 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
         await db.commit()
     url = f"/api/servers/{sid}/library/artists/{key}/fanart"
 
-    # No fanart.tv key: nothing.
+    # No fanart.tv key: nothing (and the artist's page knows it, for Play's header).
     assert (await owner.get(f"{url}/background")).status_code == 404
     assert not asked.called
+    page = f"/api/servers/{sid}/library/artists/{key}"
+    assert (await owner.get(page)).json()["fanart"] == {"background": False, "logo": False}
 
     async with get_sessionmaker()() as db:
         await set_fanart_api_key(db, get_settings(), "f" * 32)
         await db.commit()
+    assert (await owner.get(page)).json()["fanart"] is None  # (not asked yet)
     background = await owner.get(f"{url}/background")
     assert background.status_code == 200, background.text
     assert background.headers["content-type"] == "image/jpeg"
@@ -67,9 +70,22 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     assert sorted(fetched) == ["bg-2.jpg", "hd.png"]
     logo = await owner.get(f"{url}/logo")
     assert logo.headers["content-type"] == "image/png"
-    # Kept: fanart.tv isn't asked again (for a month).
+    # Kept: fanart.tv isn't asked again (for a month), and the page knows what's there.
     assert asked.call_count == 1
+    assert (await owner.get(page)).json()["fanart"] == {"background": True, "logo": True}
     assert (await owner.get(f"{url}/poster")).status_code == 422
     assert (
         await owner.get(f"/api/servers/{sid}/library/artists/999999/fanart/logo")
     ).status_code == 404
+
+
+async def test_artists_that_sound_alike(app: FastAPI, plex: FakePlex) -> None:
+    """"Sounds like": Plex's sonic neighbours that are artists in the library, closest first
+    (none without the analysis)."""
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/artists/100/sounds-like"
+    assert (await owner.get(url)).json() == []  # (no analysis: Plex says 404)
+    plex.library.nearest[100] = [300, 102, 100, 101]  # a track, then artists (itself left out)
+    found = (await owner.get(url)).json()
+    assert [a["rating_key"] for a in found] == [102, 101]
+    assert all(a["name"] for a in found)

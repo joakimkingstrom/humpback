@@ -1882,6 +1882,43 @@ async def tracklists(
     )
 
 
+@router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
+async def sounds_like(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[SimilarArtistOut]:
+    """Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+    closest first; none without it. (Similar artists, by listeners, are the artist's own.)"""
+    us = await get_user_server(db, user, server_id)
+    try:
+        found = await server_client(us, cipher, settings, http).nearest(rating_key, limit=40)
+    except PlexError, httpx.HTTPError:
+        return []
+    keys: list[int] = []
+    for item in found:
+        try:
+            key = int(item["ratingKey"])
+        except KeyError, TypeError, ValueError:
+            continue
+        if item.get("type") == "artist" and key != rating_key and key not in keys:
+            keys.append(key)
+    if not keys:
+        return []
+    state, cond, where = visible(Artist, user.id, us)
+    rows = await db.execute(
+        select(Artist.rating_key, Artist.title)
+        .join(state, cond)
+        .where(*where, Artist.rating_key.in_(keys))
+    )
+    names: dict[int, str] = {key: title for key, title in rows}
+    return [SimilarArtistOut(name=names[k], rating_key=k) for k in keys if k in names][:20]
+
+
 @router.get("/library/albums/{rating_key}", response_model=AlbumDetail)
 async def get_album(
     server_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
