@@ -54,6 +54,12 @@ it('has a playlist’s', () => {
   expect(ids(playlist)).toEqual(['play', 'shuffle', 'playlist'])
   // Not in Plex yet: only its page.
   expect(ids({ ...playlist, plexKey: null })).toEqual(['playlist'])
+  // Public links on: make a mix tape of it, or burn a CD.
+  const mix = vi.fn()
+  const items = menuItems(playlist, ctx({ mix }))
+  expect(items.map((i) => i.id)).toEqual(['play', 'shuffle', 'playlist', 'tape', 'cd'])
+  void items.find((i) => i.id === 'cd')!.action()
+  expect(mix).toHaveBeenCalledWith('cd')
 })
 
 it('offers a public link for an album or a song when links are on', () => {

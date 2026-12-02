@@ -108,6 +108,8 @@ export function menuItems(
     togglePin?: () => void
     /** Public links are on: the item to share an album or a song. */
     share?: () => void
+    /** Public links are on: a playlist's items to make a mix tape or burn a CD of it. */
+    mix?: (kind: 'tape' | 'cd') => void
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -133,6 +135,11 @@ export function menuItems(
       add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
     }
     if (ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
+    if (ctx.mix) {
+      const mix = ctx.mix
+      add('tape', 'Make a mix tape', ICONS.tape, () => mix('tape'))
+      add('cd', 'Burn a CD', ICONS.cd, () => mix('cd'))
+    }
     return pin()
   }
   if (t.kind === 'album') {
@@ -182,6 +189,8 @@ const ICONS = {
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
+  tape: 'M4.5 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6.5 19l1.5-3.5h8l1.5 3.5',
+  cd: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M12 6a6 6 0 0 0-6 6',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',

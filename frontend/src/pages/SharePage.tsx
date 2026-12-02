@@ -4,11 +4,13 @@ import { useParams } from 'react-router'
 import { fetchPublicShare, publicCover, publicStream, type PublicShare } from '../api/sharing'
 import { formatDate } from '../format'
 import { Wordmark } from '../components/Layout'
+import { MixPlayer } from '../components/mixtape/MixPlayer'
 
 /**
  * A public link's page (/s/{token}), outside the app and without logging in (as in the Play
- * mockup): like now playing, for an album (its cover turns over to its songs) or a song.
- * Listening only: songs come in ranges from the link, with nothing to download.
+ * mockup): like now playing, for an album (its cover turns over to its songs) or a song; or a
+ * mix tape or a CD, shut in its case until it's opened. Listening only: songs come in ranges
+ * from the link, with nothing to download.
  */
 export function SharePage() {
   const token = useParams().token ?? ''
@@ -25,7 +27,21 @@ export function SharePage() {
         <p className="max-w-sm text-sm text-muted">It may have been revoked, or run out. Ask whoever sent it for a new one.</p>
       </div>
     )
-  return <Player token={token} share={share.data} />
+  const mix = share.data
+  if ((mix.kind === 'tape' || mix.kind === 'cd') && mix.look)
+    return (
+      <MixPlayer
+        kind={mix.kind}
+        look={mix.look}
+        songs={mix.tracks.map((t) => ({ title: t.title, artist: t.artist }))}
+        seconds={mix.tracks.map((t) => (t.duration_ms ?? 0) / 1000)}
+        picture={mix.picture ? publicCover(token, 600) : null}
+        by={mix.by}
+        lasts={mix.expires_at ? `until ${formatDate(mix.expires_at)}` : 'until it’s revoked'}
+        stream={(n) => publicStream(token, n)}
+      />
+    )
+  return <Player token={token} share={mix} />
 }
 
 function clock(seconds: number): string {
