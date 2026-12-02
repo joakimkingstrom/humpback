@@ -378,6 +378,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
+        {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
             <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
@@ -464,6 +465,30 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           />
       </div>
     </div>
+  )
+}
+
+/** A cover (as Cover songs found it): whose song it is, linking to the original on its source. */
+function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
+  const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
+  const body = (
+    <>
+      <svg viewBox="0 0 24 24" className="size-[15px] shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+      </svg>
+      <span className="truncate">
+        A cover · the original by <b className="font-semibold text-text">{cover.artist}</b>
+      </span>
+    </>
+  )
+  const pill = 'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/50 py-1 pl-2.5 pr-3 text-[13px] text-text/80'
+  if (!cover.url) return <div className={pill}>{body}</div>
+  return (
+    <Tooltip content={`The original on ${source}`}>
+      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:bg-surface/80`}>
+        {body}
+      </a>
+    </Tooltip>
   )
 }
 

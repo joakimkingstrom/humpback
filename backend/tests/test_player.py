@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import AlbumColour, PlexServer
+from plekstender.db.models import AlbumColour, PlexServer, SongCover, Track
 from plekstender.player.queues import _in_order, parse_ramp
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
@@ -416,3 +416,24 @@ async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:
         ("album", 201, "Radiohead"),
         ("album", 200, "Radiohead"),
     ]
+
+
+async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> None:
+    """A song Cover songs found to be a cover says whose song it is, in the queue (for now
+    playing's note); one still waiting to hear whose, or not a cover, says nothing."""
+    owner, sid = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        songs = {t.rating_key: t for t in await db.scalars(select(Track))}
+        now = dt.datetime.now(dt.UTC)
+        db.add_all([
+            SongCover(artist_key=songs[302].artist_key, title_norm=songs[302].title_norm,
+                      status="cover", original_artist="Joni Mitchell", original_title="River",
+                      original_url="https://secondhandsongs.com/work/1", checked_at=now),
+            SongCover(artist_key=songs[303].artist_key, title_norm=songs[303].title_norm,
+                      status="cover", original_artist=None, checked_at=now),
+        ])  # fmt: skip
+        await db.commit()
+    queue = await _album_queue(owner, f"/api/servers/{sid}/player/queues")
+    found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
+    assert found[302]["artist"] == "Joni Mitchell" and found[302]["title"] == "River"
+    assert found[303] is None
