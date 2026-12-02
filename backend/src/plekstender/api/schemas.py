@@ -3760,6 +3760,10 @@ class StationSpec(BaseModel):
 class RadioStationIn(StationSpec):
     name: str = Field(min_length=1, max_length=60)
     picture: int = Field(default=0, ge=0, le=100_000, description="Which picture (a seed).")
+    picture_preset: int | None = Field(
+        default=None,
+        description="Its picture's look: a playlist image preset (None: the server's default).",
+    )
     rules: StationRules = Field(default_factory=StationRules)
 
 
