@@ -160,6 +160,8 @@ class FakeLibrary:
         self.bulk_clear_supported = True
         # /library/metadata/{key}/nearest (sonic analysis); missing keys give 404.
         self.nearest: dict[int, list[int]] = {}
+        # /library/sections/{s}/computePath (start, end) → the songs between; else 404.
+        self.paths: dict[tuple[int, int], list[int]] = {}
         # Track files (/library/parts/{key}/1/file.flac) by track key; missing ones give 404.
         self.part_files: dict[int, bytes] = {}
         self.part_requests = 0
@@ -516,6 +518,15 @@ class FakeLibrary:
         found = [self.items[k] for k in self.nearest[key]]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
+    def path_request(self, request: httpx.Request) -> httpx.Response:
+        if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:
+            return httpx.Response(401)
+        ends = (int(request.url.params["startID"]), int(request.url.params["endID"]))
+        if ends not in self.paths:
+            return httpx.Response(404)
+        found = [self.items[k] for k in self.paths[ends]]
+        return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
+
     def refresh_request(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("X-Plex-Token") not in SERVER_TOKENS:
             return httpx.Response(401)
@@ -601,6 +612,9 @@ class FakePlex:
         )
         router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/metadata/\d+/nearest").mock(
             side_effect=self.library.nearest_request
+        )
+        router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/sections/\d+/computePath").mock(
+            side_effect=self.library.path_request
         )
         router.get(f"{SERVER_URI}/status/sessions/history/all").mock(
             side_effect=self.library.history_list

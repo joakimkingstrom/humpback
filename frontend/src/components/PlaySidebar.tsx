@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
 import { usePlaylists, type Playlist } from '../api/playlists'
+import { useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
-import { showError, start, usePlayer } from '../player/engine'
+import { showError, start, startStation, usePlayer } from '../player/engine'
 import { usePins, type Pin } from '../player/pins'
+import { stationColour } from '../player/stations'
 import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
@@ -88,13 +90,24 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
     const play = () => void start(serverId, { kind: 'station', station: key }, title)
     return { id: `station:${key}`, title, subtitle: 'Radio', pic: null, colour: RADIO_COLOURS[i % RADIO_COLOURS.length], play, open: play, menu: { kind: 'station', serverId, station: key, title } }
   }
+  const ours = useRadioStations(serverId).data ?? []
+  const radio = (st: RadioStation): Entry => ({
+    id: `radio:${st.id}`,
+    title: st.name,
+    subtitle: 'Your station',
+    pic: null,
+    colour: stationColour(st.picture),
+    play: () => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }),
+    open: () => navigate(`/play/radios/${st.id}`),
+    menu: { kind: 'radio', serverId, station: st, title: st.name },
+  })
   const playlist = (id: number, title: string, thumb: string | null): Entry => {
     const p = inPlex.find((x) => x.id === id)
     const plexKey = p?.plex_playlist_key ?? null
     const play = () => (plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't in Plex yet.`))
     return { id: `playlist:${id}`, title, subtitle: 'Playlist', pic: picture(serverId, thumb), play, open: play, menu: { kind: 'playlist', serverId, id, plexKey, title, thumb } }
   }
-  const pinned = (p: Pin, i: number): Entry => {
+  const pinned = (p: Pin, i: number): Entry | null => {
     const key = Number(p.key)
     switch (p.kind) {
       case 'album':
@@ -121,6 +134,11 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
       case 'playlist':
         return playlist(key, p.title, p.thumb ?? null)
       default: {
+        // One of your stations (gone: not shown).
+        if (p.key.startsWith('radio:')) {
+          const st = ours.find((x) => `radio:${x.id}` === p.key)
+          return st ? radio(st) : null
+        }
         // (The same colour as in "Your radios".)
         const at = stations.data?.findIndex((x) => x.station === p.key) ?? -1
         return station(p.key, p.title, at >= 0 ? at : i)
@@ -160,11 +178,29 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
           'Sessions',
           sessions.data!.map((s) => <SessionRow key={s.id} serverId={serverId} saved={s} rail={ui.rail} />),
         )}
-      {section('pinned', 'Pinned', pins.length ? pins.map((p, i) => <Item key={`${p.kind}:${p.key}`} entry={pinned(p, i)} rail={ui.rail} />) : empty('Pin artists, albums, playlists and radios from their menus.'))}
+      {section(
+        'pinned',
+        'Pinned',
+        pins.length
+          ? pins.map((p, i) => {
+              const entry = pinned(p, i)
+              return entry && <Item key={`${p.kind}:${p.key}`} entry={entry} rail={ui.rail} />
+            })
+          : empty('Pin artists, albums, playlists and radios from their menus.'),
+      )}
       {section(
         'radios',
         'Your radios',
-        stations.data?.length ? stations.data.map((s, i) => <Item key={s.station} entry={station(s.station, s.title, i)} rail={ui.rail} />) : empty(stations.isPending ? '' : 'Plex has no radios for this library.'),
+        ours.length || stations.data?.length ? (
+          <>
+            {ours.map((st) => (
+              <Item key={`radio:${st.id}`} entry={radio(st)} rail={ui.rail} />
+            ))}
+            {stations.data?.map((s, i) => <Item key={s.station} entry={station(s.station, s.title, i)} rail={ui.rail} />)}
+          </>
+        ) : (
+          empty(stations.isPending ? '' : 'Plex has no radios for this library.')
+        ),
       )}
       {section(
         'playlists',

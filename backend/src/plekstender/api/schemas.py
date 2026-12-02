@@ -9,7 +9,7 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel, Field, field_validator
 
 from plekstender.config import AccessMode
-from plekstender.playlists.definition import Definition
+from plekstender.playlists.definition import Definition, Dials
 from plekstender.playlists.images import PlaylistArt
 
 
@@ -162,6 +162,17 @@ class PlayerSettings(BaseModel):
         le=6,
         description="Plex's radios: how far they roam from where they started (degrees of "
         "separation: 1 close by ... 6 far and wide).",
+    )
+    moar_mode: Literal["artist", "alike"] = Field(
+        default="artist",
+        description="MOAR!: another song by the playing artist, or one that sounds like it.",
+    )
+    moar_pick: float = Field(
+        default=0.5,
+        ge=0,
+        le=1,
+        description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
+        "your ratings together).",
     )
 
 
@@ -1689,6 +1700,9 @@ class QueueItemOut(BaseModel):
     rating_key: int
     colour: str | None = Field(
         default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+    )
+    cover_of: CoverOf | None = Field(
+        default=None, description="A cover (Cover songs): whose song it is."
     )
     title: str
     artist: str | None
@@ -3579,3 +3593,104 @@ class TracklistsOut(BaseModel):
     """Albums' track lists, for the backs of the sleeves in the crate."""
 
     albums: list[AlbumTracklist]
+
+
+# --- radio stations ----------------------------------------------------------------------
+
+
+class StationSource(BaseModel):
+    """Where a station plays from: the whole library, the songs you've forgotten, one of your
+    playlists, or an artist, an album or a song (and the DJ goes on from there)."""
+
+    kind: Literal["library", "rediscover", "playlist", "artist", "album", "song"] = "library"
+    ref: int | None = Field(
+        default=None, description="The playlist's id, or the artist's, album's or song's key."
+    )
+    name: str | None = Field(default=None, max_length=300, description="What it is, in words.")
+
+
+class LeftOut(BaseModel):
+    """Something a station never plays: an artist (by key) or a genre, style or mood (a tag)."""
+
+    kind: Literal["artist", "genre", "style", "mood"]
+    key: int
+    name: str = Field(max_length=300)
+
+
+class StationRules(BaseModel):
+    """For "a real radio": what's shown of the queue, and whether you can skip or go back."""
+
+    queue: Literal["shown", "next", "hidden"] = "shown"
+    skip: bool = True
+    back: bool = True
+
+
+StationDj = Literal["none", "bridge", "arc"]
+
+
+class StationSpec(BaseModel):
+    """What a station plays (all the radio engine needs: a draft can be tried as it is)."""
+
+    source: StationSource = Field(default_factory=StationSource)
+    dj: StationDj = Field(
+        default="bridge",
+        description="none; bridge (a few songs that lead from one to the next when they're far "
+        "apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds "
+        "down).",
+    )
+    left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
+    dials: Dials = Field(default_factory=Dials)
+
+
+class RadioStationIn(StationSpec):
+    name: str = Field(min_length=1, max_length=60)
+    picture: int = Field(default=0, ge=0, le=100_000, description="Which picture (a seed).")
+    rules: StationRules = Field(default_factory=StationRules)
+
+
+class RadioStationOut(RadioStationIn):
+    id: int
+    ready_made: str | None = Field(
+        default=None, description="One of the stations everyone starts with (its kind)."
+    )
+
+
+class RadioNextIn(BaseModel):
+    """The next songs for a station: what it is, what it has played (oldest first, so the
+    last is the song to go on from), and how long it has been on."""
+
+    station: StationSpec
+    history: list[int] = Field(default_factory=list, max_length=500)
+    count: int = Field(default=5, ge=1, le=15)
+    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
+
+
+class RadioSong(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
+
+
+class RadioNextOut(BaseModel):
+    songs: list[RadioSong]
+
+
+# --- MOAR! -------------------------------------------------------------------------------
+
+
+class MoarIn(BaseModel):
+    """The song playing, and the songs already in the queue around it (not picked again)."""
+
+    rating_key: int
+    exclude: list[int] = Field(default_factory=list, max_length=500)
+
+
+class MoarOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+
+
+class MoarSeenOut(BaseModel):
+    count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")

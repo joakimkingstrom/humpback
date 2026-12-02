@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { YourStations } from '../components/RadioStations'
 import { api, errorMessage, unwrap } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl } from '../api/library'
@@ -24,7 +25,16 @@ type Widget = { name: string; about: string; body: (serverId: number) => ReactNo
 
 const WIDGETS: Record<string, Widget> = {
   played: { name: 'Recently played', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
-  radios: { name: 'Your radios', about: "Plex's radios for your library", body: (id) => <Stations serverId={id} /> },
+  radios: {
+    name: 'Your radios',
+    about: "Your stations, and Plex's radios for your library",
+    body: (id) => (
+      <div className="space-y-4">
+        <YourStations serverId={id} />
+        <Stations serverId={id} />
+      </div>
+    ),
+  },
   repeat: { name: 'On repeat', about: 'The songs you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
   artists: { name: "Artists you're into", about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
   albums: { name: 'Albums in rotation', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },

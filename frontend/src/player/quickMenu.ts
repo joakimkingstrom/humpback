@@ -2,7 +2,8 @@ import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
 import { api, ApiError, errorMessage, unwrap } from '../api/client'
 import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
-import { queueSongs, showError, start } from './engine'
+import type { RadioStation } from '../api/radio'
+import { queueSongs, showError, start, startStation } from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -29,6 +30,8 @@ export type MenuTarget =
   | { kind: 'station'; serverId: number; station: string; title: string }
   /** One of Plekstender's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
   | { kind: 'playlist'; serverId: number; id: number; plexKey: number | null; title: string; thumb?: string | null }
+  /** One of your stations (Plekstender's own radio). */
+  | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -115,6 +118,12 @@ export function menuItems(
     add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station }, t.title))
     return pin()
   }
+  if (t.kind === 'radio') {
+    const st = t.station
+    add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
+    if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the station', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
+    return pin()
+  }
   if (t.kind === 'playlist') {
     const key = t.plexKey
     if (key !== null) {
@@ -168,6 +177,7 @@ const ICONS = {
   versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
 }

@@ -1,20 +1,10 @@
 import type { CSSProperties } from 'react'
-import type { Schemas } from '../api/client'
+import { DIALS, NO_DIALS, type DialValues } from '../dials'
 
-export type DialValues = Required<Schemas['Dials']>
-export const NO_DIALS: DialValues = { popularity: 0, rating: 0, energy: 0 }
-
-type DialName = keyof DialValues
-
-/** Each dial's five positions, -2 to 2, as words. */
-const DIALS: { name: DialName; label: string; positions: [string, string, string, string, string] }[] = [
-  { name: 'energy', label: 'Energy', positions: ['Very calm', 'Calmer', 'Any', 'Livelier', 'Loud as hell'] },
-  { name: 'popularity', label: 'Popularity', positions: ['Deep cuts', 'More deep cuts', 'Even', 'More hits', 'The hits'] },
-  { name: 'rating', label: 'Your rating', positions: ['Lower rated', 'Lean lower', 'Even', 'Lean higher', 'Your favourites'] },
-]
+export type { DialValues }
 
 /** One dial: a five-step slider, its ends named, filled from the middle out. */
-function Dial({
+export function Dial({
   label,
   positions,
   value,
