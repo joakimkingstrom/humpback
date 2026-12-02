@@ -30,6 +30,8 @@ import { openNowPlaying } from '../player/nowPlaying'
 import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
+import { DjButton } from './StationTuner'
+import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -175,6 +177,8 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <SongText item={item} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
+            <DjButton />
+            <MoarButton />
             <QueueButton player={player} />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
@@ -217,7 +221,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
-      {player.error && <ErrorLine text={player.error} mini={Boolean(mini)} />}
+      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
   )
 }
@@ -356,6 +360,7 @@ function IconButton({
   tip,
   onClick,
   pressed,
+  disabled = false,
   className = '',
   children,
 }: {
@@ -363,6 +368,7 @@ function IconButton({
   tip?: string
   onClick: () => void
   pressed?: boolean
+  disabled?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -372,9 +378,10 @@ function IconButton({
         type="button"
         aria-label={label}
         aria-pressed={pressed}
-        onClick={onClick}
-        className={`relative flex size-9 items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${
-          pressed ? 'text-accent' : 'text-muted hover:text-text'
+        aria-disabled={disabled || undefined}
+        onClick={() => !disabled && onClick()}
+        className={`relative flex size-9 items-center justify-center rounded-full transition-colors ${
+          disabled ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
         } ${className}`}
       >
         {children}
@@ -392,7 +399,12 @@ function Controls({ player }: { player: PlayerState }) {
       <IconButton label="Shuffle" tip={player.shuffled ? 'Shuffle: on' : 'Shuffle'} pressed={player.shuffled} onClick={() => void toggleShuffle()}>
         <Icon d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
       </IconButton>
-      <IconButton label="Previous" tip="Previous (or back to the start)" onClick={previous}>
+      <IconButton
+        label="Previous"
+        tip={player.station && !player.station.rules.back ? 'No going back on this station' : 'Previous (or back to the start)'}
+        disabled={Boolean(player.station && !player.station.rules.back)}
+        onClick={previous}
+      >
         <Icon d="M19 20 9 12l10-8v16ZM5 19V5" />
       </IconButton>
       <Tooltip content={busy ? 'Pause' : 'Play'}>
@@ -405,7 +417,12 @@ function Controls({ player }: { player: PlayerState }) {
           <PlayPauseGlyph busy={busy} />
         </button>
       </Tooltip>
-      <IconButton label="Next" onClick={next}>
+      <IconButton
+        label="Next"
+        tip={player.station && !player.station.rules.skip ? 'No skipping on this station' : 'Next'}
+        disabled={Boolean(player.station && !player.station.rules.skip)}
+        onClick={next}
+      >
         <Icon d="m5 4 10 8-10 8V4ZM19 5v14" />
       </IconButton>
       <IconButton label="Repeat" tip={repeatTip} pressed={player.repeat !== 'off'} onClick={cycleRepeat}>
@@ -497,6 +514,15 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** A passing word ("MOAR! … plays next"), over the bar. */
+function NoteLine({ text, mini }: { text: string; mini: boolean }) {
+  return (
+    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
+      <span className="truncate">{text}</span>
+    </div>
+  )
+}
+
 function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean; alone?: boolean }) {
   return (
     <div
@@ -532,9 +558,15 @@ function QueueButton({ player }: { player: PlayerState }) {
       document.removeEventListener('keydown', key)
     }
   }, [open])
+  // A station's rules: only the next song (once this one's halfway through), or nothing ahead.
+  const shows = player.station?.rules.queue ?? 'shown'
+  const halfway = player.duration > 0 && player.position >= player.duration / 2
   const before = player.items.slice(Math.max(0, player.index - 12), player.index)
-  const after = player.items.slice(player.index + 1, player.index + 13)
-  const left = player.total - player.index - 1 - after.length
+  const ahead = player.items.slice(player.index + 1, player.index + 13)
+  const after = shows === 'shown' ? ahead : shows === 'next' && halfway ? ahead.slice(0, 1) : []
+  const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
+  const hiddenLine =
+    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next song shows halfway through this one' : null
   return (
     <div ref={box} className="relative">
       <IconButton label="Queue" tip="What's playing next" pressed={open} onClick={() => setOpen((o) => !o)}>
@@ -547,14 +579,16 @@ function QueueButton({ player }: { player: PlayerState }) {
           {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
           <ol>
             {before.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded />
+              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded moar={player.moar.includes(x.item_id)} />
             ))}
-            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now />
+            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now moar={player.moar.includes(player.items[player.index].item_id)} />
             {after.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} />
+              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
             ))}
           </ol>
           {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
+          {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
+          {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ picks more as it goes</p>}
           {sidebar && <SaveSession serverId={player.serverId!} onSaved={() => setOpen(false)} />}
         </div>,
           document.body,
@@ -593,7 +627,7 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
   )
 }
 
-function QueueRow({ serverId, item, now = false, faded = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean }) {
+function QueueRow({ serverId, item, now = false, faded = false, dj = false, moar = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean; dj?: boolean; moar?: boolean }) {
   const src = imageUrl(serverId, item.thumb, 80)
   return (
     <li>
@@ -608,6 +642,12 @@ function QueueRow({ serverId, item, now = false, faded = false }: { serverId: nu
           <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
           <span className="block truncate text-xs text-muted">{item.artist}</span>
         </span>
+        {dj && (
+          <Tooltip content="Put in by the DJ, to lead the way">
+            <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
+          </Tooltip>
+        )}
+        {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
         <span className="text-xs text-muted tabular-nums">{formatDuration(item.duration_ms)}</span>
       </button>
     </li>

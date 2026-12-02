@@ -1,0 +1,175 @@
+"""Plekstender's radio stations (Play → Radios): each person's own, three ready-made, and the
+next songs for one (plekstender.player.radio)."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from fastapi import APIRouter, HTTPException, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.schemas import (
+    RadioNextIn,
+    RadioNextOut,
+    RadioStationIn,
+    RadioStationOut,
+    StationRules,
+    StationSource,
+    StationSpec,
+)
+from plekstender.db.models import RadioStation, UserServer
+from plekstender.player import radio
+from plekstender.playlists.definition import Dials
+
+router = APIRouter(prefix="/api/servers/{server_id}/radio", tags=["radio"])
+
+# The ready-made stations everyone starts with (working names: renamed in one place, here).
+READY_MADE: list[tuple[str, str, int, StationSpec, StationRules]] = [
+    (
+        "library",
+        "Your library, tuned",
+        0,
+        StationSpec(source=StationSource(kind="library"), dj="bridge"),
+        StationRules(),
+    ),
+    (
+        "real",
+        "Real radio",
+        1,
+        StationSpec(source=StationSource(kind="library"), dj="bridge"),
+        StationRules(queue="next", skip=False, back=False),
+    ),
+    (
+        "rediscover",
+        "Rediscover",
+        4,
+        StationSpec(source=StationSource(kind="rediscover"), dj="bridge", dials=Dials(rating=1)),
+        StationRules(),
+    ),
+]
+
+
+def _out(s: RadioStation) -> RadioStationOut:
+    spec = StationSpec.model_validate(s.spec)
+    return RadioStationOut(
+        id=s.id,
+        name=s.name,
+        picture=s.picture,
+        rules=StationRules.model_validate(s.rules),
+        ready_made=s.ready_made,
+        **spec.model_dump(),
+    )
+
+
+def _spec(body: RadioStationIn) -> dict[str, object]:
+    return StationSpec.model_validate(body.model_dump()).model_dump()
+
+
+async def _seed(db: AsyncSession, us: UserServer) -> None:
+    """The ready-made stations, given out once."""
+    if us.stations_seeded_at is not None:
+        return
+    for i, (kind, name, picture, spec, rules) in enumerate(READY_MADE):
+        db.add(
+            RadioStation(
+                user_server_id=us.id,
+                name=name,
+                picture=picture,
+                spec=spec.model_dump(),
+                rules=rules.model_dump(),
+                ready_made=kind,
+                position=i,
+            )
+        )
+    us.stations_seeded_at = dt.datetime.now(dt.UTC)
+    await db.commit()
+
+
+async def _station(db: AsyncSession, us: UserServer, station_id: int) -> RadioStation:
+    found = await db.scalar(
+        select(RadioStation).where(
+            RadioStation.id == station_id, RadioStation.user_server_id == us.id
+        )
+    )
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such station")
+    return found
+
+
+@router.get("/stations", response_model=list[RadioStationOut])
+async def list_stations(server_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
+    us = await get_user_server(db, user, server_id)
+    await _seed(db, us)
+    rows = await db.scalars(
+        select(RadioStation)
+        .where(RadioStation.user_server_id == us.id)
+        .order_by(RadioStation.position, RadioStation.id)
+    )
+    return [_out(s) for s in rows]
+
+
+@router.post("/stations", response_model=RadioStationOut, status_code=status.HTTP_201_CREATED)
+async def create_station(
+    server_id: int, body: RadioStationIn, db: DbDep, user: UserDep
+) -> RadioStationOut:
+    us = await get_user_server(db, user, server_id)
+    await _seed(db, us)
+    last = await db.scalar(
+        select(func.max(RadioStation.position)).where(RadioStation.user_server_id == us.id)
+    )
+    station = RadioStation(
+        user_server_id=us.id,
+        name=body.name,
+        picture=body.picture,
+        spec=_spec(body),
+        rules=body.rules.model_dump(),
+        position=(last or 0) + 1,
+    )
+    db.add(station)
+    await db.commit()
+    return _out(station)
+
+
+@router.put("/stations/{station_id}", response_model=RadioStationOut)
+async def update_station(
+    server_id: int, station_id: int, body: RadioStationIn, db: DbDep, user: UserDep
+) -> RadioStationOut:
+    us = await get_user_server(db, user, server_id)
+    station = await _station(db, us, station_id)
+    station.name = body.name
+    station.picture = body.picture
+    station.spec = _spec(body)
+    station.rules = body.rules.model_dump()
+    await db.commit()
+    return _out(station)
+
+
+@router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_station(server_id: int, station_id: int, db: DbDep, user: UserDep) -> Response:
+    us = await get_user_server(db, user, server_id)
+    await db.delete(await _station(db, us, station_id))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/next", response_model=RadioNextOut)
+async def next_songs(
+    server_id: int,
+    body: RadioNextIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> RadioNextOut:
+    """The next songs for a station (sent as it is, so a draft or changed dials play too),
+    going on from what it has played."""
+    us = await get_user_server(db, user, server_id)
+    client = server_client(us, cipher, settings, http)
+    songs = await radio.next_songs(
+        db, client, us, user.id, body.station, body.history, body.count, body.elapsed_s
+    )
+    return RadioNextOut(songs=songs)

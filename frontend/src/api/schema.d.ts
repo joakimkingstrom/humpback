@@ -2233,6 +2233,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/moar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Moar Pick
+         * @description The song MOAR! adds after this one, by the person's MOAR! settings (it's remembered,
+         *     and left out for 30 days). 404: nothing new to add.
+         */
+        post: operations["moar_pick_api_servers__server_id__player_moar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/moar/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moar Seen */
+        get: operations["moar_seen_api_servers__server_id__player_moar_seen_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Moar Forget
+         * @description Forget what MOAR! has added (it may pick those again).
+         */
+        delete: operations["moar_forget_api_servers__server_id__player_moar_seen_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/sessions": {
         parameters: {
             query?: never;
@@ -2269,6 +2311,63 @@ export interface paths {
          * @description Forget one (resuming one does too, from the client).
          */
         delete: operations["delete_session_api_servers__server_id__player_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stations */
+        get: operations["list_stations_api_servers__server_id__radio_stations_get"];
+        put?: never;
+        /** Create Station */
+        post: operations["create_station_api_servers__server_id__radio_stations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/stations/{station_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Station */
+        put: operations["update_station_api_servers__server_id__radio_stations__station_id__put"];
+        post?: never;
+        /** Delete Station */
+        delete: operations["delete_station_api_servers__server_id__radio_stations__station_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Songs
+         * @description The next songs for a station (sent as it is, so a draft or changed dials play too),
+         *     going on from what it has played.
+         */
+        post: operations["next_songs_api_servers__server_id__radio_next_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5978,6 +6077,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sharing */
+        get: operations["get_sharing_api_sharing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Sharing */
+        put: operations["put_sharing_api_admin_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Share
+         * @description A public link to an album or a song of the user's.
+         */
+        post: operations["make_share_api_servers__server_id__shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shares
+         * @description The links still working: the user's own, or (admins) everyone's.
+         */
+        get: operations["list_shares_api_shares_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Share
+         * @description Revoke a link (its maker's, or anyone's for an admin): it stops working at once.
+         */
+        delete: operations["revoke_share_api_shares__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Share */
+        get: operations["public_share_api_s__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Cover */
+        get: operations["public_cover_api_s__token__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/tracks/{n}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Stream
+         * @description A song on the link, in ranges (listening, not a file to save): within the link's plays
+         *     an hour and its bandwidth a day.
+         */
+        get: operations["public_stream_api_s__token__tracks__n__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9287,6 +9535,21 @@ export interface components {
             /** Last Played At */
             last_played_at: string | null;
         };
+        /**
+         * LeftOut
+         * @description Something a station never plays: an artist (by key) or a genre, style or mood (a tag).
+         */
+        LeftOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "artist" | "genre" | "style" | "mood";
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+        };
         /** LibraryCounts */
         LibraryCounts: {
             /** Artists */
@@ -10440,6 +10703,33 @@ export interface components {
             total_artists: number;
             coverage: components["schemas"]["ReleaseCoverageOut"];
         };
+        /**
+         * MoarIn
+         * @description The song playing, and the songs already in the queue around it (not picked again).
+         */
+        MoarIn: {
+            /** Rating Key */
+            rating_key: number;
+            /** Exclude */
+            exclude?: number[];
+        };
+        /** MoarOut */
+        MoarOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+        };
+        /** MoarSeenOut */
+        MoarSeenOut: {
+            /**
+             * Count
+             * @description Songs MOAR! has added in the last 30 days (left out).
+             */
+            count: number;
+        };
         /** MusicBrainzContactIn */
         MusicBrainzContactIn: {
             /** Contact */
@@ -10911,6 +11201,31 @@ export interface components {
              * @default true
              */
             skip_fade: boolean;
+            /**
+             * Autoplay
+             * @description When what you started ends (an album, a playlist, songs), a radio of the last song carries on.
+             * @default true
+             */
+            autoplay: boolean;
+            /**
+             * Radio Degrees
+             * @description Plex's radios: how far they roam from where they started (degrees of separation: 1 close by ... 6 far and wide).
+             * @default 2
+             */
+            radio_degrees: number;
+            /**
+             * Moar Mode
+             * @description MOAR!: another song by the playing artist, or one that sounds like it.
+             * @default artist
+             * @enum {string}
+             */
+            moar_mode: "artist" | "alike";
+            /**
+             * Moar Pick
+             * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
+             * @default 0.5
+             */
+            moar_pick: number;
         };
         /**
          * PlaylistArt
@@ -11522,6 +11837,40 @@ export interface components {
             is_owner: boolean;
         };
         /**
+         * PublicShareOut
+         * @description What a public link shares (for its page, without logging in).
+         */
+        PublicShareOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Year */
+            year: number | null;
+            /** By */
+            by: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Tracks */
+            tracks: components["schemas"]["PublicTrack"][];
+        };
+        /** PublicTrack */
+        PublicTrack: {
+            /**
+             * N
+             * @description Its place on the link (what plays it).
+             */
+            n: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+        };
+        /**
          * QueueAdd
          * @description Songs to put into the queue, kept in this order: after an item, or at the end.
          */
@@ -11589,6 +11938,8 @@ export interface components {
              * @description Its album cover's main colour (#rrggbb), when worked out.
              */
             colour?: string | null;
+            /** @description A cover (Cover songs): whose song it is. */
+            cover_of?: components["schemas"]["CoverOf"] | null;
             /** Title */
             title: string;
             /** Artist */
@@ -11669,6 +12020,100 @@ export interface components {
         QueueShuffle: {
             /** Shuffle */
             shuffle: boolean;
+        };
+        /**
+         * RadioNextIn
+         * @description The next songs for a station: what it is, what it has played (oldest first, so the
+         *     last is the song to go on from), and how long it has been on.
+         */
+        RadioNextIn: {
+            station: components["schemas"]["StationSpec"];
+            /** History */
+            history?: number[];
+            /**
+             * Count
+             * @default 5
+             */
+            count: number;
+            /**
+             * Elapsed S
+             * @description For the energy arc.
+             * @default 0
+             */
+            elapsed_s: number;
+        };
+        /** RadioNextOut */
+        RadioNextOut: {
+            /** Songs */
+            songs: components["schemas"]["RadioSong"][];
+        };
+        /** RadioSong */
+        RadioSong: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /**
+             * Bridge
+             * @description Put in by the DJ, to lead the way.
+             * @default false
+             */
+            bridge: boolean;
+        };
+        /** RadioStationIn */
+        RadioStationIn: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
+            /** Name */
+            name: string;
+            /**
+             * Picture
+             * @description Which picture (a seed).
+             * @default 0
+             */
+            picture: number;
+            rules?: components["schemas"]["StationRules"];
+        };
+        /** RadioStationOut */
+        RadioStationOut: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
+            /** Name */
+            name: string;
+            /**
+             * Picture
+             * @description Which picture (a seed).
+             * @default 0
+             */
+            picture: number;
+            rules?: components["schemas"]["StationRules"];
+            /** Id */
+            id: number;
+            /**
+             * Ready Made
+             * @description One of the stations everyone starts with (its kind).
+             */
+            ready_made?: string | null;
         };
         /** RateItemOut */
         RateItemOut: {
@@ -12748,6 +13193,51 @@ export interface components {
              */
             claimed: boolean;
         };
+        /** ShareLinkIn */
+        ShareLinkIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "song";
+            /** Rating Key */
+            rating_key: number;
+            /**
+             * Expiry
+             * @default never
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+        };
+        /** ShareLinkOut */
+        ShareLinkOut: {
+            /** Id */
+            id: number;
+            /** Token */
+            token: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Plays */
+            plays: number;
+            /**
+             * By
+             * @description Who made it.
+             */
+            by: string;
+        };
         /** ShareOut */
         ShareOut: {
             /** Name */
@@ -12757,6 +13247,85 @@ export interface components {
              * @description Per year in `years`: the share of matched listens.
              */
             shares: number[];
+        };
+        /** SharingAddress */
+        SharingAddress: {
+            /** Url */
+            url: string;
+            /**
+             * Source
+             * @description APP_URL, Tailscale or EXTRA_ORIGINS.
+             */
+            source: string;
+            /**
+             * Https
+             * @description Links work here (https only).
+             */
+            https: boolean;
+        };
+        /**
+         * SharingOut
+         * @description Public links: whether they're on, where they work, and the admin's settings.
+         */
+        SharingOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Can Enable
+             * @description One of the app's addresses is https.
+             */
+            can_enable: boolean;
+            /** Addresses */
+            addresses: components["schemas"]["SharingAddress"][];
+            /**
+             * Address
+             * @description The address offered first.
+             */
+            address: string | null;
+            /**
+             * Expiry
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+            /** Bandwidth Mb */
+            bandwidth_mb: number | null;
+            /** Plays Per Hour */
+            plays_per_hour: number | null;
+        };
+        /**
+         * SharingSettings
+         * @description The admin's settings for public links.
+         */
+        SharingSettings: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Address
+             * @description Offered first.
+             */
+            address?: string | null;
+            /**
+             * Expiry
+             * @description What a new link offers first.
+             * @default never
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+            /**
+             * Bandwidth Mb
+             * @description Each link, a day (None: no limit).
+             * @default 2000
+             */
+            bandwidth_mb: number | null;
+            /**
+             * Plays Per Hour
+             * @description Each link (None: no limit).
+             * @default 60
+             */
+            plays_per_hour: number | null;
         };
         /** ShrinkCoversIn */
         ShrinkCoversIn: {
@@ -12993,6 +13562,68 @@ export interface components {
             station: string;
             /** Thumb */
             thumb: string | null;
+        };
+        /**
+         * StationRules
+         * @description For "a real radio": what's shown of the queue, and whether you can skip or go back.
+         */
+        StationRules: {
+            /**
+             * Queue
+             * @default shown
+             * @enum {string}
+             */
+            queue: "shown" | "next" | "hidden";
+            /**
+             * Skip
+             * @default true
+             */
+            skip: boolean;
+            /**
+             * Back
+             * @default true
+             */
+            back: boolean;
+        };
+        /**
+         * StationSource
+         * @description Where a station plays from: the whole library, the songs you've forgotten, one of your
+         *     playlists, or an artist, an album or a song (and the DJ goes on from there).
+         */
+        StationSource: {
+            /**
+             * Kind
+             * @default library
+             * @enum {string}
+             */
+            kind: "library" | "rediscover" | "playlist" | "artist" | "album" | "song";
+            /**
+             * Ref
+             * @description The playlist's id, or the artist's, album's or song's key.
+             */
+            ref?: number | null;
+            /**
+             * Name
+             * @description What it is, in words.
+             */
+            name?: string | null;
+        };
+        /**
+         * StationSpec
+         * @description What a station plays (all the radio engine needs: a draft can be tried as it is).
+         */
+        StationSpec: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
         };
         /** StatsActivityOut */
         StatsActivityOut: {
@@ -18018,6 +18649,101 @@ export interface operations {
             };
         };
     };
+    moar_pick_api_servers__server_id__player_moar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moar_seen_api_servers__server_id__player_moar_seen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoarSeenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moar_forget_api_servers__server_id__player_moar_seen_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_sessions_api_servers__server_id__player_sessions_get: {
         parameters: {
             query?: never;
@@ -18102,6 +18828,173 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stations_api_servers__server_id__radio_stations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_station_api_servers__server_id__radio_stations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioStationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_station_api_servers__server_id__radio_stations__station_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                station_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioStationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_station_api_servers__server_id__radio_stations__station_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                station_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_songs_api_servers__server_id__radio_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioNextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioNextOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -24636,6 +25529,255 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LidarrOptionsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sharing_api_sharing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingOut"];
+                };
+            };
+        };
+    };
+    put_sharing_api_admin_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_share_api_servers__server_id__shares_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shares_api_shares_get: {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_api_shares__share_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_share_api_s__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_cover_api_s__token__cover_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_stream_api_s__token__tracks__n__stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

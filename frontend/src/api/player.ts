@@ -94,3 +94,27 @@ export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics
     api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
   )
 }
+
+/** Take an item out of the queue. */
+export function removeFromQueue(serverId: number, queueId: number, itemId: number): Promise<void> {
+  return unwrap(
+    api.DELETE('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}', {
+      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
+    }),
+  ).then(() => undefined)
+}
+
+export type MoarPick = Schemas['MoarOut']
+
+/** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */
+export function fetchMoar(serverId: number, ratingKey: number, exclude: number[]): Promise<MoarPick> {
+  return unwrap(api.POST('/api/servers/{server_id}/player/moar', { params: { path: { server_id: serverId } }, body: { rating_key: ratingKey, exclude: exclude.slice(0, 500) } }))
+}
+
+export function fetchMoarSeen(serverId: number): Promise<number> {
+  return unwrap(api.GET('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then((r) => r.count)
+}
+
+export function forgetMoar(serverId: number): Promise<void> {
+  return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(() => undefined)
+}

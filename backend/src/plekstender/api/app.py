@@ -37,6 +37,7 @@ from plekstender.api.routes import (
     listens,
     live,
     lyrics,
+    moar,
     music_requests,
     new_music,
     notifications,
@@ -44,6 +45,7 @@ from plekstender.api.routes import (
     playlist_art,
     playlists,
     previews,
+    radio,
     ratings,
     releases,
     renames,
@@ -51,6 +53,7 @@ from plekstender.api.routes import (
     saved_sessions,
     scrobblers,
     servers,
+    sharing,
     stats,
     statuses,
     sync,
@@ -140,7 +143,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         playlists,
         playlist_art,
         player,
+        moar,
         saved_sessions,
+        radio,
         previews,
         game,
         gigs,
@@ -174,6 +179,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)
+    app.include_router(sharing.router)
+    app.include_router(sharing.public_router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)

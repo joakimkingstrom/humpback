@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
+import { SharingSettings } from '../components/SharingSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
 import { useTheme } from '../theme'
@@ -63,7 +64,6 @@ export function PlayerSettingsPage() {
           <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
             <span className="font-medium">At most</span>
             <FadeLength value={settings.fade_seconds} disabled={!settings.fades} onSave={(fade_seconds) => put({ fade_seconds })} />
-
           </div>
           <label className="flex items-start gap-3">
             <input type="checkbox" checked={settings.skip_fade} onChange={(e) => put({ skip_fade: e.target.checked })} className="mt-0.5" />
@@ -72,6 +72,29 @@ export function PlayerSettingsPage() {
               <span className="block text-muted">Next, previous or a song in the queue crossfade over a few seconds, rather than cutting.</span>
             </span>
           </label>
+        </div>
+      </Card>
+      <Card title="Radios">
+        <div className="space-y-4">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Autoplay</span>
+              <span className="block text-muted">When what you started ends (an album, a playlist, songs), a radio of its last song carries on.</span>
+            </span>
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>
+              <span className="block font-medium">How far Plex's radios roam</span>
+              <span className="block text-muted">Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.</span>
+            </span>
+            <Segmented
+              label="How far Plex's radios roam"
+              value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
+              options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
+              onChange={(n) => put({ radio_degrees: Number(n) })}
+            />
+          </div>
         </div>
       </Card>
       <Card title="The mini player">
@@ -181,6 +204,10 @@ export function CommonSettingsPage() {
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
         <ServersPage />
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Sharing</h2>
+        <SharingSettings />
       </section>
     </div>
   )

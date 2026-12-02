@@ -6,7 +6,7 @@ import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
-import { setFades } from '../player/engine'
+import { setFades, setPlayerOptions } from '../player/engine'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -116,6 +116,8 @@ export function Layout() {
     () => setFades({ on: playerSettings.fades, seconds: playerSettings.fade_seconds, onSkip: playerSettings.skip_fade }),
     [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade],
   )
+  // The engine follows the player's settings (autoplay, how far Plex's radios roam).
+  useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()

@@ -1,0 +1,306 @@
+"""Public links (plekstender.sharing): the admin's settings, making, listing and revoking links,
+and the routes a link's page uses without logging in (the only ones that work without)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.responses import Response as RawResponse
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from plekstender import sharing
+from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.ratelimit import rate_limit
+from plekstender.api.routes.library import visible
+from plekstender.api.routes.player import stream_file
+from plekstender.api.routes.previews import visible_track
+from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.schemas import (
+    PublicShareOut,
+    PublicTrack,
+    ShareLinkIn,
+    ShareLinkOut,
+    SharingAddress,
+    SharingOut,
+)
+from plekstender.config import Settings
+from plekstender.db.models import Album, Artist, ShareLink, Track, User, UserServer
+from plekstender.plex.tv import PlexError
+
+router = APIRouter(prefix="/api", tags=["sharing"])
+public_router = APIRouter(
+    prefix="/api/s",
+    tags=["sharing"],
+    dependencies=[rate_limit("share-public", limit=600, window=60)],
+)
+
+PUBLIC = {"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store"}
+
+
+def _out(settings: Settings, s: sharing.SharingSettings) -> SharingOut:
+    links = sharing.link_addresses(settings)
+    return SharingOut(
+        enabled=s.enabled and bool(links),
+        can_enable=bool(links),
+        addresses=[
+            SharingAddress(url=url, source=src, https=url.startswith("https://"))
+            for url, src in sharing.addresses(settings)
+        ],
+        address=s.address if s.address in links else (links[0] if links else None),
+        expiry=s.expiry,
+        bandwidth_mb=s.bandwidth_mb,
+        plays_per_hour=s.plays_per_hour,
+    )
+
+
+@router.get("/sharing", response_model=SharingOut)
+async def get_sharing(db: DbDep, _: UserDep, settings: SettingsDep) -> SharingOut:
+    return _out(settings, await sharing.get_settings(db))
+
+
+@router.put("/admin/sharing", response_model=SharingOut)
+async def put_sharing(
+    body: sharing.SharingSettings, db: DbDep, _: AdminDep, settings: SettingsDep
+) -> SharingOut:
+    if body.enabled and not sharing.link_addresses(settings):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Public links need one of the app's addresses to be https.",
+        )
+    await sharing.set_settings(db, body)
+    await db.commit()
+    return _out(settings, body)
+
+
+def _share_out(link: ShareLink, by: str) -> ShareLinkOut:
+    return ShareLinkOut(
+        id=link.id,
+        token=link.token,
+        kind=link.kind,
+        title=link.title,
+        subtitle=link.subtitle,
+        created_at=link.created_at,
+        expires_at=link.expires_at,
+        revoked_at=link.revoked_at,
+        plays=link.plays,
+        by=by,
+    )
+
+
+@router.post(
+    "/servers/{server_id}/shares", response_model=ShareLinkOut, status_code=status.HTTP_201_CREATED
+)
+async def make_share(
+    server_id: int, body: ShareLinkIn, db: DbDep, user: UserDep, settings: SettingsDep
+) -> ShareLinkOut:
+    """A public link to an album or a song of the user's."""
+    if not _out(settings, await sharing.get_settings(db)).enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Public links are off")
+    us = await get_user_server(db, user, server_id)
+    if body.kind == "album":
+        state, cond, where = visible(Album, user.id, us)
+        album = await db.scalar(
+            select(Album).join(state, cond).where(*where, Album.rating_key == body.rating_key)
+        )
+        if album is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
+        title, subtitle = album.title, await _artist(db, us.server_id, album.artist_rating_key)
+    else:
+        track = await visible_track(db, user, us, body.rating_key)
+        title = track.title
+        subtitle = track.original_title or await _artist(db, us.server_id, track.artist_rating_key)
+    link = ShareLink(
+        token=sharing.new_token(),
+        user_id=user.id,
+        user_server_id=us.id,
+        kind=body.kind,
+        rating_key=body.rating_key,
+        title=title,
+        subtitle=subtitle,
+        expires_at=sharing.expires_at(body.expiry),
+    )
+    db.add(link)
+    await db.commit()
+    return _share_out(link, user.username)
+
+
+async def _artist(db: AsyncSession, server_id: int, key: int | None) -> str | None:
+    if key is None:
+        return None
+    artist = await db.get(Artist, (server_id, key))
+    return artist.title if artist else None
+
+
+@router.get("/shares", response_model=list[ShareLinkOut])
+async def list_shares(
+    db: DbDep, user: UserDep, everyone: Annotated[bool, Query(alias="all")] = False
+) -> list[ShareLinkOut]:
+    """The links still working: the user's own, or (admins) everyone's."""
+    now = dt.datetime.now(dt.UTC)
+    query = (
+        select(ShareLink, User.username)
+        .join(User, User.id == ShareLink.user_id)
+        .where(
+            ShareLink.revoked_at.is_(None),
+            (ShareLink.expires_at.is_(None)) | (ShareLink.expires_at > now),
+        )
+        .order_by(ShareLink.created_at.desc())
+    )
+    if not (everyone and user.is_admin):
+        query = query.where(ShareLink.user_id == user.id)
+    return [_share_out(link, by) for link, by in (await db.execute(query)).all()]
+
+
+@router.delete("/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_share(share_id: int, db: DbDep, user: UserDep) -> Response:
+    """Revoke a link (its maker's, or anyone's for an admin): it stops working at once."""
+    link = await db.get(ShareLink, share_id)
+    if link is None or (link.user_id != user.id and not user.is_admin):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such link")
+    link.revoked_at = link.revoked_at or dt.datetime.now(dt.UTC)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- what a link's page uses (no login) -------------------------------------------------------
+
+
+async def _live(db: AsyncSession, settings: Settings, token: str) -> tuple[ShareLink, UserServer]:
+    """The link, if it still works (public links on, not revoked, not expired)."""
+    gone = HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
+    if len(token) > 64 or not _out(settings, await sharing.get_settings(db)).enabled:
+        raise gone
+    link = await db.scalar(select(ShareLink).where(ShareLink.token == token))
+    if link is None or link.revoked_at is not None:
+        raise gone
+    if link.expires_at is not None and link.expires_at <= dt.datetime.now(dt.UTC):
+        raise gone
+    us = await db.get(UserServer, link.user_server_id)
+    if us is None:
+        raise gone
+    return link, us
+
+
+async def _tracks(db: AsyncSession, link: ShareLink, us: UserServer) -> list[Track]:
+    """Its songs, as its maker can see them (an album's in order)."""
+    state, cond, where = visible(Track, link.user_id, us)
+    key = Track.album_rating_key if link.kind == "album" else Track.rating_key
+    rows = await db.scalars(
+        select(Track)
+        .join(state, cond)
+        .where(*where, key == link.rating_key)
+        .order_by(Track.disc.nulls_last(), Track.number.nulls_last(), Track.title)
+    )
+    return list(rows)
+
+
+@public_router.get("/{token}", response_model=PublicShareOut)
+async def public_share(
+    token: str, response: Response, db: DbDep, settings: SettingsDep
+) -> PublicShareOut:
+    link, us = await _live(db, settings, token)
+    tracks = await _tracks(db, link, us)
+    if not tracks:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
+    year = None
+    album_key = link.rating_key if link.kind == "album" else tracks[0].album_rating_key
+    if album_key is not None:
+        album = await db.get(Album, (us.server_id, album_key))
+        year = album.year if album else None
+    by = await db.get(User, link.user_id)
+    response.headers.update(PUBLIC)
+    return PublicShareOut(
+        kind=link.kind,
+        title=link.title,
+        artist=link.subtitle,
+        year=year,
+        by=by.username if by else "Someone",
+        expires_at=link.expires_at,
+        tracks=[
+            PublicTrack(
+                n=i,
+                title=t.title,
+                artist=t.original_title or link.subtitle,
+                duration_ms=t.duration_ms,
+            )
+            for i, t in enumerate(tracks)
+        ],
+    )
+
+
+@public_router.get(
+    "/{token}/cover",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def public_cover(
+    token: str,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    size: Annotated[int, Query(ge=64, le=1600)] = 800,
+) -> RawResponse:
+    link, us = await _live(db, settings, token)
+    if link.kind == "album":
+        album = await db.get(Album, (us.server_id, link.rating_key))
+        thumb = album.thumb if album else None
+    else:
+        track = await db.get(Track, (us.server_id, link.rating_key))
+        album = (
+            await db.get(Album, (us.server_id, track.album_rating_key))
+            if track and track.album_rating_key
+            else None
+        )
+        thumb = (album.thumb if album else None) or (track.thumb if track else None)
+    if not thumb:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
+    try:
+        body, media_type = await server_client(us, cipher, settings, http).photo(thumb, size)
+    except PlexError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover") from exc
+    return RawResponse(body, media_type=media_type, headers=PUBLIC)
+
+
+@public_router.get("/{token}/tracks/{n}/stream", response_class=StreamingResponse)
+async def public_stream(
+    token: str,
+    n: int,
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> StreamingResponse:
+    """A song on the link, in ranges (listening, not a file to save): within the link's plays
+    an hour and its bandwidth a day."""
+    link, us = await _live(db, settings, token)
+    limits = await sharing.get_settings(db)
+    tracks = await _tracks(db, link, us)
+    if not 0 <= n < len(tracks):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such song")
+    if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
+    byte_range = request.headers.get("range")
+    if not byte_range or byte_range.startswith("bytes=0-"):  # a song starting: a play
+        if not sharing.start_play(link.id, limits.plays_per_hour):
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough this hour"
+            )
+        link.plays += 1
+        await db.commit()
+    link_id = link.id
+
+    async def counted(size: int) -> None:
+        sharing.count_bytes(link_id, size)
+
+    # No Plex player: a stranger's listening isn't the maker's (no session, no play).
+    resp = await stream_file(
+        server_client(us, cipher, settings, http), tracks[n], byte_range, None, counted
+    )
+    resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
+    return resp
