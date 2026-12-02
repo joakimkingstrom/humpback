@@ -218,6 +218,58 @@ function wire(deck: Deck, n: number) {
   })
 }
 
+/** Where the playing song is, right now (smoother than the state's position: karaoke's words
+ * fill by it). */
+export function playingTime(): number {
+  return decks ? playing().el.currentTime : state.position
+}
+
+// --- karaoke: the voice quieter (an experiment) ------------------------------------------------
+
+// The middle of the stereo (where the singer usually is) taken out of both sides, the bass and
+// the very top kept. Once the decks go through Web Audio they stay there; off, the cut is 0.
+let voice: { ctx: AudioContext; cuts: GainNode[] } | null = null
+
+/** Turn the voice down (karaoke), or back. Where Web Audio can't, nothing changes. */
+export function setVoiceQuieter(on: boolean) {
+  if (!voice) {
+    if (!on || typeof window === 'undefined' || !('AudioContext' in window)) return
+    try {
+      const ctx = new AudioContext()
+      const cuts = getDecks().map((d) => {
+        const source = ctx.createMediaElementSource(d.el)
+        const split = ctx.createChannelSplitter(2)
+        const merge = ctx.createChannelMerger(2)
+        source.connect(split)
+        split.connect(merge, 0, 0)
+        split.connect(merge, 1, 1)
+        const mid = ctx.createGain()
+        mid.gain.value = 0.5
+        split.connect(mid, 0)
+        split.connect(mid, 1)
+        const low = ctx.createBiquadFilter()
+        low.type = 'highpass'
+        low.frequency.value = 160
+        const high = ctx.createBiquadFilter()
+        high.type = 'lowpass'
+        high.frequency.value = 7000
+        const cut = ctx.createGain()
+        cut.gain.value = 0
+        mid.connect(low).connect(high).connect(cut)
+        cut.connect(merge, 0, 0)
+        cut.connect(merge, 0, 1)
+        merge.connect(ctx.destination)
+        return cut
+      })
+      voice = { ctx, cuts }
+    } catch {
+      return
+    }
+  }
+  if (voice.ctx.state === 'suspended') void voice.ctx.resume()
+  for (const cut of voice.cuts) cut.gain.setTargetAtTime(on ? -1 : 0, voice.ctx.currentTime, 0.08)
+}
+
 function applyVolume() {
   if (!decks) return
   for (const d of decks) {

@@ -21,6 +21,7 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { DjButton } from './StationTuner'
@@ -162,6 +163,7 @@ function View({
       <div
         className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
       >
+        <KaraokeButton serverId={serverId} item={item} />
         <VolumeButton player={player} />
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
@@ -237,6 +239,66 @@ function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: stri
 
 /** The volume, by the buttons at the top (as the mockup has none in the view): hovering shows
  * a slider under it, a click mutes or unmutes, and the arrow keys change it. */
+/** Karaoke and sing-along: a microphone that opens either (or says why it can't: the song has
+ * no timed lyrics). */
+function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const kind = useLyrics(serverId, item.rating_key).data?.kind
+  const can = kind === 'word' || kind === 'synced'
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  const go = (mode: KaraokeMode) => {
+    if (!can) return
+    setOpen(false)
+    openKaraoke(mode)
+  }
+  const choice = (mode: KaraokeMode, name: string, about: string, d: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      aria-disabled={!can}
+      onClick={() => go(mode)}
+      className={`grid w-full grid-cols-[34px_1fr] gap-x-2.5 gap-y-0.5 rounded-[10px] p-2.5 text-left ${can ? 'hover:bg-surface-2' : 'cursor-default opacity-45'}`}
+    >
+      <span className="row-span-2 grid size-[34px] place-items-center rounded-[9px] bg-surface-2 text-accent">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={d} />
+        </svg>
+      </span>
+      <b className="font-semibold">{name}</b>
+      <span className="text-[12.5px] leading-snug text-muted">{about}</span>
+    </button>
+  )
+  return (
+    <div ref={box} className="relative">
+      <RoundButton label="Karaoke and sing-along" onClick={() => setOpen(!open)}>
+        <path d="M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7" />
+      </RoundButton>
+      {open && (
+        <div role="menu" aria-label="Karaoke and sing-along" className="absolute right-0 top-12 w-80 rounded-[14px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.5)] backdrop-blur-md">
+          {choice('karaoke', 'Karaoke', `Full screen, two lines at a time; ${kind === 'synced' ? 'each line fills as it’s sung (this song is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.`, 'M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7')}
+          {choice('sing', 'Sing along', 'Full screen, the lyrics scrolling, the line being sung lighting up.', 'M4 6h10M4 11h14M4 16h8M18 14v6M18 20a2 2 0 1 1-2-2')}
+          {!can && (
+            <p className="mx-2.5 mb-1.5 mt-1 rounded-lg bg-white/5 px-2.5 py-2 text-xs text-muted">
+              {kind === undefined ? 'Looking for its lyrics…' : `${item.title} has no timed lyrics (Plex has none, or only plain ones), so there’s nothing to sing along to.`}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VolumeButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
   const level = player.muted ? 0 : player.volume
