@@ -4,6 +4,7 @@ import { imageUrl } from '../api/library'
 import {
   addToQueue,
   createQueue,
+  fetchItemRadio,
   fetchQueue,
   sendTimeline,
   shuffleQueue,
@@ -320,8 +321,23 @@ async function advance(step: 1 | -1): Promise<void> {
     await windowAround(current()!.item_id, true)
     if (state.items[state.index + 1]) return playIndex(state.index + 1)
     if (state.repeat === 'all' && source && state.serverId !== null) return start(state.serverId, source, state.label)
+    if (await autoplay()) return
   }
   if (step === 1) finish()
+}
+
+/** Autoplay: what you started has ended (not a radio), so a radio of its last song carries
+ * on. Whether it did. */
+async function autoplay(): Promise<boolean> {
+  const item = current()
+  if (!options.autoplay || !item || state.serverId === null || !source || source.kind === 'station') return false
+  try {
+    const radio = await fetchItemRadio(state.serverId, item.rating_key)
+    await start(state.serverId, { kind: 'station', station: radio.station }, `${item.title} radio`)
+    return true
+  } catch {
+    return false // (no radio for it: it just ends)
+  }
 }
 
 function finish() {
@@ -359,9 +375,19 @@ function take(q: Queue, itemId: number | null) {
 
 // --- what the app calls -------------------------------------------------------------------
 
+// The player's settings the engine follows (Settings → Player; kept up to date by the app).
+const options = { autoplay: true, degrees: 2 }
+
+/** The settings the engine follows: autoplay, and how far Plex's radios roam. */
+export function setPlayerOptions(next: { autoplay: boolean; degrees: number }) {
+  Object.assign(options, next)
+}
+
 /** Start playing something: songs, an album, a playlist, an artist or a station. */
 export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
   if (state.status !== 'idle' && current()) timeline('stopped')
+  // Plex's radios roam as far as the setting says.
+  if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
   set({ serverId, status: 'loading', label, error: null })
   try {

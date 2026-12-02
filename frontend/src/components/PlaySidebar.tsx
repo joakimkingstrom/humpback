@@ -85,7 +85,7 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
   const inPlex = (playlists.data ?? []).filter((p) => p.plex_playlist_key !== null)
 
   const station = (key: string, title: string, i: number): Entry => {
-    const play = () => void start(serverId, { kind: 'station', station: key, max_degrees: 2 }, title)
+    const play = () => void start(serverId, { kind: 'station', station: key }, title)
     return { id: `station:${key}`, title, subtitle: 'Radio', pic: null, colour: RADIO_COLOURS[i % RADIO_COLOURS.length], play, open: play, menu: { kind: 'station', serverId, station: key, title } }
   }
   const playlist = (id: number, title: string, thumb: string | null): Entry => {
