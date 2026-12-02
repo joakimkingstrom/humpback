@@ -2,7 +2,7 @@
    jewel case, the card with the songs, the note beside it, a cassette deck's keys. Everything is
    prefixed mt- (it's drawn the same in the maker's preview and on the link's page). */
 
-.mt-hand { font-family: 'Caveat', cursive; }
+.mt-hand { font-family: var(--hand, 'Caveat', cursive); }
 .mt-marker { font-family: 'Permanent Marker', cursive; }
 @keyframes mt-spin { to { transform: rotate(360deg); } }
 
@@ -81,7 +81,7 @@
 .mt-case.is-tape .mt-tshadow { inset: 10px; border-radius: 10px; background: rgba(0,0,0,.55); filter: blur(18px); transform: translate3d(14px, 18px, -1px); }
 .mt-case.is-tape.is-open .mt-tshadow { inset: 10px -270px 10px 10px; transform: translate3d(-270px, 16px, -1px); }
 .mt-case.is-tape .mt-pk { inset: 0; }
-.mt-pk .mt-floor { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(160deg, rgba(86,88,98,.96), rgba(46,47,54,.98)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.mt-pk .mt-floor { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(160deg, color-mix(in srgb, var(--case, #565862) 92%, white), color-mix(in srgb, var(--case, #2e2f36) 80%, black)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
 .mt-pk .mt-floor::before { content: ''; position: absolute; left: 22px; right: 22px; top: 40px; bottom: 40px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
 /* the spindles the hubs sit on: little toothed posts */
 .mt-pk .mt-spd { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
@@ -92,14 +92,14 @@
 .mt-pk .mt-spd i:nth-child(3) { transform: rotateZ(45deg) rotateX(90deg); }
 .mt-pk .mt-spd i:nth-child(4) { transform: rotateZ(135deg) rotateX(90deg); }
 /* the base's walls: clear plastic, seen from both sides */
-.mt-pk .mt-pw { position: absolute; background: linear-gradient(rgba(215,220,230,.32), rgba(215,220,230,.18)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.mt-pk .mt-pw { position: absolute; background: linear-gradient(color-mix(in srgb, var(--case, rgb(215 220 230)) 42%, transparent), color-mix(in srgb, var(--case, rgb(215 220 230)) 26%, transparent)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 .mt-pk .mt-pw.is-t, .mt-pk .mt-pw.is-b { left: 0; width: var(--w); height: var(--tw); transform-origin: 50% 0; transform: rotateX(90deg); }
 .mt-pk .mt-pw.is-t { top: 0; }
 .mt-pk .mt-pw.is-b { top: var(--h); }
 .mt-pk .mt-pw.is-l, .mt-pk .mt-pw.is-r { top: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
 .mt-pk .mt-pw.is-l { left: 0; }
 .mt-pk .mt-pw.is-r { left: var(--w); }
-.mt-case.is-tape .mt-pin { position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f3f4f7, #9da1aa); transform: translateZ(var(--tw)); }
+.mt-case.is-tape .mt-pin { position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--case, #f3f4f7) 60%, white), var(--case, #9da1aa)); transform: translateZ(var(--tw)); }
 .mt-case.is-tape .mt-pin.is-t { top: 6px; }
 .mt-case.is-tape .mt-pin.is-b { bottom: 6px; }
 /* the lid: turns on the pins, and carries the card and the tape */
@@ -155,13 +155,16 @@
 
 /* the card's front, and its inside (the songs, by hand, on ruled paper) */
 .mt-jfront { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
-.mt-jfront img { width: 100%; height: 56%; object-fit: cover; display: block; }
+.mt-jfront img { width: 100%; height: 56%; object-fit: cover; display: block; border-bottom: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+/* the picture over the whole front, the writing on a band of the paper over it */
+.mt-jfront.is-full img { position: absolute; inset: 0; height: 100%; border: 0; }
+.mt-jfront.is-full .mt-words { position: absolute; inset: auto 0 0; padding-top: 10px; background: color-mix(in srgb, var(--paper) 90%, transparent); border-top: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 .mt-jfront .mt-words { flex: 1; min-height: 0; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .mt-jfront .mt-ttl { font-size: 42px; line-height: 1; font-weight: 700; overflow-wrap: anywhere; }
 .mt-jfront .mt-sub { font-size: 22px; opacity: .85; margin-top: 4px; }
 /* a CD's booklet stops short of the spine: the ribbed strip shows through the clear lid there */
 .mt-case.is-cd .mt-jfront { left: 8.5%; box-shadow: -1px 0 0 rgba(0,0,0,.35); }
-.mt-case.is-cd .mt-jfront .mt-ttl { font-family: 'Permanent Marker', cursive; font-size: 30px; font-weight: 400; }
+.mt-case.is-cd .mt-jfront .mt-ttl { font-family: var(--hand, 'Permanent Marker', cursive); font-size: 30px; font-weight: 400; }
 .mt-case.is-tape .mt-jfront img { height: 52%; }
 .mt-case.is-tape .mt-jfront .mt-words { padding: 8px 16px 12px; }
 .mt-case.is-tape .mt-jfront .mt-ttl { font-size: 36px; }
@@ -181,7 +184,7 @@
 .mt-disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); animation: mt-spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
 .is-spinning .mt-disc { animation-play-state: running; }
 .mt-disc .mt-dw { position: absolute; left: 14%; right: 14%; top: 14%; transform: rotate(-7deg); text-align: center; color: var(--ink); }
-.mt-disc .mt-dw b { display: block; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; }
+.mt-disc .mt-dw b { display: block; font-family: var(--hand, 'Permanent Marker', cursive); font-weight: 400; font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; }
 .mt-disc .mt-dw span { display: block; font-family: 'Caveat', cursive; font-size: 19px; margin-top: 2px; }
 .mt-dsheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); background: conic-gradient(from 25deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.4) 25deg, rgba(255,255,255,0) 55deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.3) 210deg, rgba(255,255,255,0) 240deg); mix-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
 

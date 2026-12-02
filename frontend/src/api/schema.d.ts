@@ -11051,10 +11051,11 @@ export interface components {
             hand: "caveat" | "marker" | "apple" | "indie" | "shadows" | "reenie";
             /**
              * Shell
+             * @description A tape: the cassette's and its case's colour (clear: none).
              * @default cream
              * @enum {string}
              */
-            shell: "cream" | "black" | "smoke" | "red" | "blue";
+            shell: "clear" | "cream" | "black" | "smoke" | "red" | "blue";
             /**
              * Disc
              * @default silver
@@ -11063,16 +11064,23 @@ export interface components {
             disc: "silver" | "gold" | "white";
             /**
              * Paper
+             * @description The card's and the note's paper: one of the papers, or a colour (#rrggbb).
              * @default cream
-             * @enum {string}
              */
-            paper: "white" | "cream" | "kraft" | "blue";
+            paper: string;
             /**
              * Ink
+             * @description The pen: one of the pens, or a colour (#rrggbb).
              * @default blue
+             */
+            ink: string;
+            /**
+             * Cover
+             * @description The picture: above the writing, or over the whole front.
+             * @default half
              * @enum {string}
              */
-            ink: "black" | "blue" | "red" | "green";
+            cover: "half" | "full";
             /**
              * Sound
              * @description A tape: how worn it sounds (whoever listens can turn it off).
