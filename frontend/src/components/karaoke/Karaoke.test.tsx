@@ -14,6 +14,10 @@ vi.mock('../../player/engine', () => ({
   toggle: vi.fn(),
 }))
 
+let casting = { available: true, connected: false, device: null as string | null, own: true }
+const tell = vi.fn()
+vi.mock('../../player/cast', () => ({ useCast: () => casting, tellReceiver: (m: unknown) => tell(m) }))
+
 const { Karaoke } = await import('./Karaoke')
 const { openKaraoke } = await import('../../player/karaoke')
 
@@ -21,6 +25,8 @@ const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, head
 let lyrics: unknown
 beforeEach(() => {
   time = 12
+  casting = { available: true, connected: false, device: null, own: true }
+  tell.mockClear()
   lyrics = {
     kind: 'word',
     lines: [
@@ -74,4 +80,30 @@ it('sing along, and a song with no timed lyrics', async () => {
   act(() => openKaraoke('sing'))
   expect(await screen.findByText('No lyrics to sing to')).toBeTruthy()
   expect(screen.getByText('Portishead · Roads')).toBeTruthy() // (up next)
+})
+
+it('casting to Plekstender’s receiver: the TV gets the lines (and lets go of them on leaving)', async () => {
+  casting = { available: true, connected: true, device: 'Living room', own: true }
+  show()
+  act(() => openKaraoke('karaoke'))
+  await screen.findByText('me')
+  const sent = tell.mock.calls.map(([m]) => m).find((m) => m.lines?.length)
+  expect(sent).toMatchObject({ type: 'karaoke', mode: 'karaoke', ratingKey: 300, byWord: true, nudge: 0, size: 1 })
+  expect(sent.lines[0]).toMatchObject({ t: 11, text: 'Give me a reason', words: [{ t: 11, e: 11.5, text: 'Give' }, {}, {}, {}] })
+  // (the voice is cut in the browser: no use on the TV)
+  expect(screen.queryByRole('button', { name: 'Quieter' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics later' }))
+  expect(tell).toHaveBeenLastCalledWith(expect.objectContaining({ nudge: 0.25 }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sing along' }))
+  expect(tell).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'sing' }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(tell).toHaveBeenLastCalledWith({ type: 'karaoke', mode: null })
+})
+
+it("casting to Google's receiver: nothing for the TV", async () => {
+  casting = { available: true, connected: true, device: 'Living room', own: false }
+  show()
+  act(() => openKaraoke('karaoke'))
+  await screen.findByText('me')
+  expect(tell).not.toHaveBeenCalled()
 })

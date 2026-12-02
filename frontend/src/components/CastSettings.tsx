@@ -32,7 +32,7 @@ export function CastSettings() {
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           In Chrome, Play can cast to a Chromecast on the same network. Without an app of your own, Google's default receiver plays the music with its own simple
-          screen. With Plekstender's receiver, the TV shows Plekstender: the cover, what's playing, and (later) karaoke.
+          screen. With Plekstender's receiver, the TV shows Plekstender: the cover, what's playing, and karaoke and sing-along when they're open.
         </p>
         {cast.data.app_id ? (
           <Notice tone="info">Plekstender’s receiver is set up (app {cast.data.app_id}).</Notice>

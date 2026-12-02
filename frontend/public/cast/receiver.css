@@ -6,7 +6,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0d; col
 #idle b { font-size: 6vh; font-weight: 800; letter-spacing: -.02em; }
 #idle span { color: rgba(241,239,233,.6); font-size: 2.4vh; }
 #np { position: absolute; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6vw; padding: 0 8vw; }
-#np[hidden], #idle[hidden], #karaoke[hidden] { display: none; }
+#np[hidden], #idle[hidden], #karaoke[hidden], #sing[hidden] { display: none; }
 #cover { width: 58vh; height: 58vh; object-fit: cover; border-radius: 1.4vh; box-shadow: 0 4vh 10vh rgba(0,0,0,.55); background: rgba(255,255,255,.06); }
 .meta small { font-size: 1.7vh; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(241,239,233,.6); }
 .meta h1 { font-size: 7vh; line-height: 1.04; font-weight: 800; letter-spacing: -.02em; margin: 1.6vh 0 1.2vh; }
@@ -16,15 +16,41 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0d; col
 .times { display: flex; justify-content: space-between; max-width: 60vh; margin-top: 1vh; font-size: 1.8vh; color: rgba(241,239,233,.6); font-variant-numeric: tabular-nums; }
 .bug { position: absolute; top: 4vh; right: 4vw; font-size: 1.5vh; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.45); }
 
-/* karaoke, as on the computer: two lines low down, each word filling as it's sung */
+/* karaoke and sing-along, as on the computer (frontend/src/components/karaoke/karaoke.css) */
+body { --size: 1; }
 body.karaoke #bg { filter: none; opacity: 1; animation: kb 26s ease-in-out infinite alternate; }
 body.karaoke .shade { background: radial-gradient(120% 80% at 50% 30%, rgba(0,0,0,.15), rgba(0,0,0,.55) 70%), linear-gradient(transparent 45%, rgba(0,0,0,.78)); }
+body.sing #bg { filter: blur(4vh) saturate(1.2); opacity: 1; }
+body.sing .shade { background: rgba(8,8,12,.58); }
+body.karaoke .bug, body.sing .bug { opacity: .5; }
 @keyframes kb { from { transform: scale(1.06) translate(-1.5%, -1%); } to { transform: scale(1.22) translate(1.5%, 1.5%); } }
-#karaoke { position: absolute; left: 6%; right: 6%; bottom: 11%; display: grid; gap: 2vh; text-align: center; }
-.kline { font-size: 6vh; line-height: 1.12; font-weight: 800; letter-spacing: -.01em; min-height: 1.12em; transition: opacity .35s; }
+#karaoke, #sing { position: absolute; inset: 0; }
+
+.klines { position: absolute; left: 6%; right: 6%; bottom: 11%; display: grid; gap: calc(2vh * var(--size)); text-align: center; }
+.kline { font-size: calc(6vh * var(--size)); line-height: 1.12; font-weight: 800; letter-spacing: -.01em; min-height: 1.12em; transition: opacity .35s, transform .35s cubic-bezier(.2,.8,.2,1); }
 .kline.waiting { opacity: .78; }
-.kline .w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 .25vh 0 rgba(0,0,0,.55); }
-.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #f2ad45; clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 .25vh 0 rgba(60,30,0,.6); }
+.kline.gone { opacity: 0; transform: translateY(1vh); }
+.kline .w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 .25vh 0 rgba(0,0,0,.55), 0 0 2.6vh rgba(0,0,0,.45); }
+.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #f2ad45; clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 .25vh 0 rgba(60,30,0,.6), 0 0 2vh rgba(242,173,69,.45); }
 .dots { height: 2.4vh; display: flex; justify-content: center; gap: 1.6vh; }
-.dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #f2ad45; transition: opacity .25s; }
-.dots i.off { opacity: 0; }
+.dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #f2ad45; box-shadow: 0 0 1.3vh rgba(242,173,69,.7); transition: opacity .25s, transform .25s; }
+.dots i.off { opacity: 0; transform: scale(.4); }
+.kinst { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: calc(2.9vh * var(--size)); font-weight: 600; color: rgba(255,255,255,.7); transition: opacity .5s; opacity: 0; }
+.kinst.on { opacity: 1; }
+.kinst small { display: block; font-size: 1.6vh; font-weight: 500; color: rgba(255,255,255,.5); margin-top: .7vh; }
+.kcard { position: absolute; left: 0; right: 0; top: 34%; text-align: center; transition: opacity .9s, transform .9s cubic-bezier(.2,.8,.2,1); }
+.kcard small { font-size: 1.5vh; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #f2ad45; }
+.kcard h2 { font-size: 8vh; line-height: 1; font-weight: 800; margin: 1.3vh 0 1.1vh; letter-spacing: -.02em; text-shadow: 0 .4vh 3vh rgba(0,0,0,.5); }
+.kcard p { margin: 0; font-size: 2.5vh; color: rgba(255,255,255,.8); }
+.kcard.gone { opacity: 0; transform: translateY(-1.8vh); }
+
+.srows { position: absolute; left: 10%; right: 10%; top: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+.srow { font-size: calc(3.8vh * var(--size)); line-height: 1.25; font-weight: 700; padding: calc(1.1vh * var(--size)) 0; color: rgba(255,255,255,.42); transition: color .5s, transform .5s cubic-bezier(.2,.8,.2,1); transform-origin: left center; text-shadow: 0 .2vh 2vh rgba(0,0,0,.4); }
+.srow.past { color: rgba(255,255,255,.26); }
+.srow.cur { color: #fff; transform: scale(1.18); }
+.srow .sw { transition: color .25s; }
+.srow.cur .sw { color: rgba(255,255,255,.5); }
+.srow.cur .sw.sung { color: #fff; text-shadow: 0 0 2.4vh rgba(255,255,255,.35); }
+.srow.gap { letter-spacing: .3em; }
+.srow.gap.cur { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { imageUrl, useArtist } from '../../api/library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
+import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
 import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
 import { Tooltip } from '../Tooltip'
@@ -11,7 +12,8 @@ import './karaoke.css'
  * Karaoke and sing-along, full screen (as in docs/mockups/karaoke.html): the album's cover and
  * the artist's other covers panning and zooming behind; karaoke's two lines taking turns, each
  * word filling as it's sung (by the line: the line fills); sing-along's lyrics scrolling, the
- * line being sung lighting up. A mouse move shows the controls; Esc leaves.
+ * line being sung lighting up. A mouse move shows the controls; Esc leaves. Casting to
+ * Plekstender's receiver, the TV shows it too (timed to what the TV plays).
  */
 export function Karaoke() {
   const mode = useKaraoke()
@@ -41,6 +43,9 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   const lines = useMemo(() => timeline(lyrics.data, player.duration || Infinity), [lyrics.data, player.duration])
   const t = useClock() + nudge
   const covers = useCovers(serverId, item)
+  const tv = useCast()
+  const byWord = lyrics.data?.kind === 'word'
+  useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, ratingKey: item.rating_key, lines, byWord, nudge, size })
 
   // Full screen while it's open (and the voice back as it was after).
   useEffect(() => {
@@ -102,7 +107,7 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
           )}
         </div>
       ) : mode === 'karaoke' ? (
-        <KaraokeLines key={item.item_id} lines={lines} t={t} item={item} byWord={lyrics.data?.kind === 'word'} />
+        <KaraokeLines key={item.item_id} lines={lines} t={t} item={item} byWord={byWord} />
       ) : (
         <SingAlong key={item.item_id} lines={lines} t={t} />
       )}
@@ -146,21 +151,26 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
           </div>
           {!none && (
             <div className="ko-glass flex items-center gap-2.5 rounded-[14px] px-2.5 py-2">
-              <span className="ko-lbl">Voice</span>
-              <span className="ko-try">Try</span>
-              <div className="ko-seg is-small bg-white/5" role="group" aria-label="Voice">
-                <Tooltip content="The song as it is">
-                  <button type="button" aria-pressed={!quieter} onClick={() => (setQuieter(false), setVoiceQuieter(false))}>
-                    As it is
-                  </button>
-                </Tooltip>
-                <Tooltip content="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some songs better than others.">
-                  <button type="button" aria-pressed={quieter} onClick={() => (setQuieter(true), setVoiceQuieter(true))}>
-                    Quieter
-                  </button>
-                </Tooltip>
-              </div>
-              <span className="mx-1 w-px self-stretch bg-white/10" />
+              {/* (the voice is cut here, in the browser: not on the TV) */}
+              {!tv.connected && (
+                <>
+                  <span className="ko-lbl">Voice</span>
+                  <span className="ko-try">Try</span>
+                  <div className="ko-seg is-small bg-white/5" role="group" aria-label="Voice">
+                    <Tooltip content="The song as it is">
+                      <button type="button" aria-pressed={!quieter} onClick={() => (setQuieter(false), setVoiceQuieter(false))}>
+                        As it is
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some songs better than others.">
+                      <button type="button" aria-pressed={quieter} onClick={() => (setQuieter(true), setVoiceQuieter(true))}>
+                        Quieter
+                      </button>
+                    </Tooltip>
+                  </div>
+                  <span className="mx-1 w-px self-stretch bg-white/10" />
+                </>
+              )}
               <span className="ko-lbl">Lyrics</span>
               <Tooltip content="The lyrics a quarter of a second earlier">
                 <button type="button" className="ko-ib" aria-label="Lyrics earlier" onClick={() => setNudge((n) => Math.round((n - 0.25) * 100) / 100)}>
@@ -189,6 +199,27 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
         </div>
       </div>
     </div>
+  )
+}
+
+const ms = (s: number) => Math.round(s * 1000) / 1000
+
+/** The lines to Plekstender's receiver, whenever they change (it times them itself, to what it
+ * plays); closing, it goes back to what's playing. */
+function useOnTv(on: boolean, k: { mode: KaraokeMode; ratingKey: number; lines: Line[]; byWord: boolean; nudge: number; size: number }) {
+  const { mode, ratingKey, lines, byWord, nudge, size } = k
+  const sent = useRef(false)
+  useEffect(() => {
+    if (!on) return
+    sent.current = true
+    const timed = lines.map((l) => ({ t: ms(l.t), e: ms(l.e), text: l.text, words: l.words.map((w) => ({ t: ms(w.t), e: ms(w.e), text: w.text })) }))
+    tellReceiver({ type: 'karaoke', mode, ratingKey, lines: timed, byWord, nudge, size })
+  }, [on, mode, ratingKey, lines, byWord, nudge, size])
+  useEffect(
+    () => () => {
+      if (sent.current) tellReceiver({ type: 'karaoke', mode: null })
+    },
+    [],
   )
 }
 
