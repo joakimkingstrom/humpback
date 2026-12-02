@@ -691,6 +691,8 @@ function clock(seconds: number): string {
 /** The song's progress: press or drag anywhere on it; arrow keys. Drawn as the song's curve
  * (its loudness along it, mirrored, as Plexamp does) when Plex has analysed it, else a line. */
 function Progress({ player }: { player: PlayerState }) {
+  // A station that can't be skipped can't be jumped ahead in either: the curve only shows.
+  const locked = Boolean(player.station && !player.station.rules.skip)
   const line = useRef<HTMLDivElement>(null)
   const clip = useId()
   const [drag, setDrag] = useState<number | null>(null)
@@ -717,9 +719,10 @@ function Progress({ player }: { player: PlayerState }) {
         aria-valuemax={Math.round(length)}
         aria-valuenow={Math.round(shown)}
         aria-valuetext={`${clock(shown)} of ${clock(length)}`}
-        className={`group relative flex cursor-pointer touch-none items-center ${curve ? 'h-10' : 'h-5'}`}
+        aria-readonly={locked || undefined}
+        className={`group relative flex touch-none items-center ${locked ? 'cursor-default' : 'cursor-pointer'} ${curve ? 'h-10' : 'h-5'}`}
         onPointerDown={(e) => {
-          if (!length) return
+          if (!length || locked) return
           e.currentTarget.setPointerCapture(e.pointerId)
           setDrag(at(e.clientX))
           seek(at(e.clientX))
@@ -738,7 +741,7 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
-        {hover !== null && (
+        {hover !== null && !locked && (
           // Where a click would go: a line, with the time there.
           <span data-testid="hover-mark" className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80" style={{ left: `${hover * 100}%` }}>
             <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">{clock(hover * length)}</span>

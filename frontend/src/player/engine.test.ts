@@ -340,6 +340,10 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   e.previous()
   await flush()
   expect(playingSrc(e)).toBe(300)
+  // Nor moving within the song: not ahead, not back.
+  e.seek(60)
+  expect(e.getPlayerState().position).toBe(0)
+  expect(e.canSeek(60)).toBe(false)
   // As it plays on, more come, at the end of the queue, going on from what it has played.
   answers.set('/radio/next', { songs: [radioSong(304)] })
   served = queue(songs([300, 301, 302, 303, 304]))

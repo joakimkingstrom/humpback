@@ -99,11 +99,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
-  // The song's curve along the top edge, as in now playing (the line again in the mini
-  // player's ring, and while there's none).
+  // The song's curve along the top edge, as in now playing, while the pointer's on it (else the
+  // plain line, as in the mini player's ring, and while there's no curve).
   const levels = useLevels(player.serverId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
-  const curved = Boolean(curve) && !isMini && !mini
+  const curved = Boolean(curve) && !isMini && !mini && hot
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -490,6 +490,8 @@ function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: bool
  * the line grows under the pointer and shows the times; press anywhere on it, or drag, to
  * move through the song; arrow keys too. */
 function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean) => void }) {
+  // A station that can't be skipped can't be jumped ahead in either: the line only shows.
+  const locked = Boolean(player.station && !player.station.rules.skip)
   const line = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
@@ -500,7 +502,7 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
     return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * length
   }
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!length || e.button !== 0) return
+    if (!length || e.button !== 0 || locked) return
     e.currentTarget.setPointerCapture(e.pointerId)
     setDrag(at(e))
     if (length) seek(at(e))
@@ -515,7 +517,8 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
       aria-valuemax={Math.round(length)}
       aria-valuenow={Math.round(shown)}
       aria-valuetext={`${clock(shown)} of ${clock(length)}`}
-      className="absolute inset-x-0 -top-2 h-4 cursor-pointer touch-none"
+      aria-readonly={locked || undefined}
+      className={`absolute inset-x-0 -top-2 h-4 touch-none ${locked ? 'cursor-default' : 'cursor-pointer'}`}
       onPointerEnter={() => onHot(true)}
       onPointerDown={down}
       onPointerMove={(e) => {
@@ -536,7 +539,7 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
-      {hover !== null && length > 0 && (
+      {hover !== null && length > 0 && !locked && (
         // Where a click would go: a ball, as the volume's.
         <span
           data-testid="hover-mark"

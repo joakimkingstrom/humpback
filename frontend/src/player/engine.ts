@@ -895,8 +895,15 @@ export function jumpTo(itemId: number) {
   if (i >= 0) void playIndex(i, { fade: skipping() })
 }
 
+/** Whether the song can be moved to there: a station that can't be skipped can't be jumped
+ * ahead in either, and one that can't go back, not back. */
+export function canSeek(to: number): boolean {
+  return to > state.position ? canSkip() : to < state.position ? canGoBack() : true
+}
+
 export function seek(seconds: number) {
   const to = Math.max(0, Math.min(seconds, state.duration || seconds))
+  if (!canSeek(to)) return
   if (remote) {
     remote.seek(to)
     heard = { t: to, at: performance.now() }
