@@ -26,7 +26,7 @@ import { initCast } from '../player/cast'
 import { Karaoke } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { Tooltip } from './Tooltip'
-import { explorePath, leavePlay, usePlayMode } from '../player/mode'
+import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 
 /** Play mode's own nav (its albums and artists are the library's pages, shown in Play). */
 const PLAY_NAV = [
@@ -34,6 +34,7 @@ const PLAY_NAV = [
   { to: '/library/albums', label: 'Albums', end: true },
   { to: '/library/artists', label: 'Artists', end: true },
   { to: '/play/radios', label: 'Radios' },
+  { to: '/library/playlists', label: 'Playlists' },
   { to: '/settings/player', label: 'Settings', match: '/settings' },
 ]
 
@@ -82,10 +83,12 @@ function ModeSwitch({ play }: { play: boolean }) {
         <Tooltip content="Back to Explore: the rest of the app">
         <button
           type="button"
-          onClick={() => {
-            leavePlay()
-            navigate(explorePath())
-          }}
+          onClick={() =>
+            switchMode(() => {
+              leavePlay()
+              navigate(explorePath())
+            })
+          }
           className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
         >
           <span aria-hidden>←</span> Explore
@@ -98,7 +101,7 @@ function ModeSwitch({ play }: { play: boolean }) {
     <Tooltip content="Play: the player">
       <button
         type="button"
-        onClick={() => navigate('/play')}
+        onClick={() => switchMode(() => navigate('/play'))}
         className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -198,11 +201,12 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
       <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+        {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
+        <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
-          <nav className="hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
             {nav.map((item) => (
               <NavLink
                 key={item.to}
@@ -217,10 +221,10 @@ export function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <ModeSwitch play={play} />
             <HeaderSearch />
+            <ModeSwitch play={play} />
             <ThemeMenu />
-            <NotificationBell isAdmin={me.is_admin} />
+            {!play && <NotificationBell isAdmin={me.is_admin} />}
             <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
               <Avatar url={me.thumb_url} name={me.username} />
             </NavLink>
@@ -260,10 +264,14 @@ export function Layout() {
           </div>
         )}
         <div className="flex flex-1">
-          {play && playerSettings.sidebar && <PlaySidebar />}
+          {play && playerSettings.sidebar && (
+            <div className="mode-fade mode-in shrink-0">
+              <PlaySidebar />
+            </div>
+          )}
           <main
             key={play ? 'play' : 'explore'}
-            className={`mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+            className={`mode-fade mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
               focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
             }`}
           >
