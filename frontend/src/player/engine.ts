@@ -218,7 +218,63 @@ function wire(deck: Deck, n: number) {
   })
 }
 
+// --- casting: a remote player (a Chromecast) instead of the decks ------------------------------
+
+/** What casting does (player/cast.ts): a song to play there, and the usual. */
+export type Remote = {
+  load: (item: QueueItem, at: number, autoplay: boolean) => Promise<void>
+  play: () => void
+  pause: () => void
+  seek: (seconds: number) => void
+  volume: (volume: number, muted: boolean) => void
+}
+
+let remote: Remote | null = null
+
+export function isCasting(): boolean {
+  return remote !== null
+}
+
+/** Hand playing over to a TV, or back: the same song, the same place, playing if it was (back
+ * here, paused: whoever stopped casting may be anywhere). */
+export async function setRemote(next: Remote | null): Promise<void> {
+  const wasPlaying = state.status === 'playing' || state.status === 'loading'
+  const at = remote || !decks ? state.position : playing().el.currentTime
+  if (next && decks) {
+    dropFading()
+    for (const d of decks)
+      if (!d.el.paused) {
+        if (d === playing()) ownPause = true
+        d.el.pause()
+      }
+  }
+  remote = next
+  if (!current()) return
+  if (next) next.volume(state.volume, state.muted)
+  await playIndex(state.index, { at, autoplay: Boolean(next) && wasPlaying })
+}
+
+/** The TV says where it is. */
+export function remoteTime(seconds: number) {
+  if (remote) set({ position: seconds })
+}
+
+/** The TV says what it's doing. */
+export function remoteState(what: 'playing' | 'paused' | 'buffering') {
+  if (!remote) return
+  const status = what === 'buffering' ? 'loading' : what
+  if (status === state.status) return
+  set({ status })
+  timeline(what)
+}
+
+/** The TV played the song to its end. */
+export function remoteEnded() {
+  if (remote) void songEnded()
+}
+
 function applyVolume() {
+  if (remote) remote.volume(state.volume, state.muted)
   if (!decks) return
   for (const d of decks) {
     d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain))
@@ -332,6 +388,19 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
   if (!browserPlays(item)) {
     set({ index, error: `This browser can't play ${item.title} (${(item.codec ?? '').toUpperCase()}): skipped.` })
     return advance(1)
+  }
+  if (remote) {
+    set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
+    mediaSession(item)
+    remember()
+    await windowAround(item.item_id)
+    void topUp()
+    try {
+      await remote.load(item, at, autoplay)
+    } catch (error) {
+      set({ status: 'paused', error: errorMessage(error) })
+    }
+    return
   }
   const old = playing()
   // A fade: the song before goes on, fading out, on its deck, while this one comes in on the other.
@@ -698,12 +767,14 @@ export function showNote(text: string) {
 }
 
 export function pause() {
+  if (remote) return remote.pause()
   dropFading()
   playing().el.pause()
 }
 
 export function resume() {
   if (!current()) return
+  if (remote) return remote.play()
   stopAudio()
   const deck = playing()
   if (deck.itemId !== current()!.item_id) return void playIndex(state.index, { at: state.position })
@@ -744,9 +815,12 @@ export function jumpTo(itemId: number) {
 }
 
 export function seek(seconds: number) {
-  const deck = playing()
   const to = Math.max(0, Math.min(seconds, state.duration || seconds))
-  if (deck.itemId === current()?.item_id) deck.el.currentTime = to
+  if (remote) remote.seek(to)
+  else {
+    const deck = playing()
+    if (deck.itemId === current()?.item_id) deck.el.currentTime = to
+  }
   set({ position: to })
   timeline(state.status === 'playing' ? 'playing' : 'paused')
 }
