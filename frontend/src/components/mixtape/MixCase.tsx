@@ -147,6 +147,8 @@ export function MixCase({
       <div className="mt-tray">
         <i className="mt-notch" />
         <i className="mt-notch" />
+        <i className="mt-hinge is-top" aria-hidden />
+        <i className="mt-hinge is-bottom" aria-hidden />
         <div className="mt-discwrap">
           <div className="mt-disc">
             <div className="mt-dw">

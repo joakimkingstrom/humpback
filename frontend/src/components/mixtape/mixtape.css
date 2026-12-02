@@ -23,15 +23,21 @@
 .mt-case .mt-fr::after, .mt-case .mt-bk::after { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14), inset 0 0 0 8px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.16) 38%, transparent 46%); pointer-events: none; }
 .mt-case .mt-bk::after { background: linear-gradient(245deg, transparent 30%, rgba(255,255,255,.14) 38%, transparent 46%); }
 .mt-case .mt-tray { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.1)), rgba(52,54,60,.82); box-shadow: inset 0 0 0 7px rgba(255,255,255,.1), inset 0 0 0 8px rgba(0,0,0,.3), 0 24px 60px rgba(0,0,0,.45); display: grid; place-items: center; }
-/* the hinge, where the lid meets the base (two pins, one at each end of the spine) */
-.mt-case .mt-tray::after { content: ''; position: absolute; z-index: 3; left: -6px; top: 2.5%; width: 11px; height: 24px; border-radius: 4px; background: linear-gradient(90deg, rgba(225,227,233,.55), rgba(225,227,233,.25)); box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 calc(var(--h) * .95 - 24px) 0 0 rgba(225,227,233,.4); }
-/* a jewel case's tray: the disc's round well (a little right of the spine), a finger notch each side, the toothed hub */
-.mt-case.is-cd .mt-tray { --dx: 10px; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, #19191c 0 6%, #121214 6%); }
+/* the hinge, as the jewel case's 3D model has it: a knuckle at each end of the spine, inside the
+   case's outline (not sticking out), the lid's pin turning in the base's round hole */
+.mt-case.is-cd .mt-hinge { position: absolute; z-index: 3; left: 1px; width: 15px; height: 20px; border-radius: 7px 4px 4px 7px; background: radial-gradient(circle at 7px 50%, rgba(20,20,24,.85) 0 2.2px, rgba(255,255,255,.55) 2.8px 3.6px, transparent 4.2px), linear-gradient(90deg, rgba(235,237,242,.6), rgba(205,208,215,.3)); box-shadow: 0 0 0 1px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35); pointer-events: none; }
+.mt-case.is-cd .mt-hinge.is-top { top: 3px; }
+.mt-case.is-cd .mt-hinge.is-bottom { bottom: 3px; }
+/* a jewel case's tray: the ribbed strip down the spine side (12 of its 142 mm), the disc's round
+   well in the rest (so a little right of the middle), a finger notch each side, the toothed hub */
+.mt-case.is-cd .mt-tray { --dx: 12px; --strip: 8.5%; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, transparent calc(var(--strip) - 1px), rgba(255,255,255,.12) calc(var(--strip) - 1px) var(--strip), rgba(0,0,0,.5) var(--strip) calc(var(--strip) + 1px), transparent calc(var(--strip) + 1px)), repeating-linear-gradient(90deg, #0a0a0c 0 2px, #2e2e33 2px 3px) 0 0 / var(--strip) 100% no-repeat, #121214; }
 .mt-case.is-cd .mt-tray::before { content: ''; position: absolute; left: calc(50% + var(--dx)); top: 50%; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #0b0b0d 0 22%, transparent 23%), repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
 .mt-case.is-cd .mt-discwrap { width: 85%; transform: translateX(var(--dx)); }
 .mt-case.is-cd .mt-notch { position: absolute; top: 50%; width: 26px; height: 46px; margin-top: -23px; border-radius: 50%; background: #070708; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
-.mt-case.is-cd .mt-notch:first-child { left: calc(50% + var(--dx) - 157px - 13px); }
-.mt-case.is-cd .mt-notch:nth-child(2) { left: calc(50% + var(--dx) + 157px - 13px); }
+.mt-case.is-cd .mt-notch { width: 16px; }
+/* (cut into the tray: the left one from the ribbed strip's edge, the right one from the case's) */
+.mt-case.is-cd .mt-notch:first-child { left: var(--strip); border-radius: 0 50% 50% 0; }
+.mt-case.is-cd .mt-notch:nth-child(2) { right: 7px; border-radius: 50% 0 0 50%; }
 /* and the lid's tabs that hold the booklet, at its open edge */
 .mt-case.is-cd .mt-bk::before { content: ''; position: absolute; z-index: 2; left: 5px; top: 9%; width: 9px; height: 30px; border-radius: 2px; background: rgba(230,232,238,.32); box-shadow: 0 calc(var(--h) * .82 - 30px) 0 rgba(230,232,238,.32); pointer-events: none; }
 /* the disc's shadow: one of its own, not a filter (a filter gets drawn over the lid as it opens) */
@@ -126,8 +132,9 @@
 .mt-jfront .mt-words { flex: 1; min-height: 0; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .mt-jfront .mt-ttl { font-size: 42px; line-height: 1; font-weight: 700; overflow-wrap: anywhere; }
 .mt-jfront .mt-sub { font-size: 22px; opacity: .85; margin-top: 4px; }
+/* a CD's booklet stops short of the spine: the ribbed strip shows through the clear lid there */
+.mt-case.is-cd .mt-jfront { left: 8.5%; box-shadow: -1px 0 0 rgba(0,0,0,.35); }
 .mt-case.is-cd .mt-jfront .mt-ttl { font-family: 'Permanent Marker', cursive; font-size: 30px; font-weight: 400; }
-.mt-case.is-cd .mt-jfront { border-left: 14px solid rgba(0,0,0,.18); }
 .mt-case.is-tape .mt-jfront img { height: 52%; }
 .mt-case.is-tape .mt-jfront .mt-words { padding: 8px 16px 12px; }
 .mt-case.is-tape .mt-jfront .mt-ttl { font-size: 36px; }
