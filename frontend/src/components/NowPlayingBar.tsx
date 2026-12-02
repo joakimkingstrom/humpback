@@ -30,6 +30,7 @@ import { openNowPlaying } from '../player/nowPlaying'
 import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
+import { startCasting, stopCasting, useCast } from '../player/cast'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
@@ -180,6 +181,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
             <DjButton />
             <MoarButton />
             <QueueButton player={player} />
+            <BarCast />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
               <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
@@ -354,6 +356,23 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
 }
 
 // --- the controls -------------------------------------------------------------------------
+
+/** Casting (where it's available): the TV it's on, or pick one. */
+function BarCast() {
+  const cast = useCast()
+  if (!cast.available) return null
+  return (
+    <IconButton
+      label={cast.connected ? `Stop casting to ${cast.device ?? 'the TV'}` : 'Cast'}
+      tip={cast.connected ? `Casting to ${cast.device ?? 'a TV'}: stop` : 'Play it on a TV (Chromecast)'}
+      pressed={cast.connected}
+      className={cast.connected ? 'text-accent' : ''}
+      onClick={() => (cast.connected ? stopCasting() : void startCasting().catch(() => undefined))}
+    >
+      <Icon d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01" />
+    </IconButton>
+  )
+}
 
 function IconButton({
   label,

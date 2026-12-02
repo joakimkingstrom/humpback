@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
+import { CastSettings } from '../components/CastSettings'
 import { SharingSettings } from '../components/SharingSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
@@ -209,6 +210,7 @@ export function CommonSettingsPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Sharing</h2>
         <SharingSettings />
       </section>
+      <CastSettings />
     </div>
   )
 }

@@ -21,6 +21,7 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { startCasting, stopCasting, useCast } from '../player/cast'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
@@ -164,6 +165,7 @@ function View({
         className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
       >
         <KaraokeButton serverId={serverId} item={item} />
+        <CastButton />
         <VolumeButton player={player} />
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
@@ -296,6 +298,27 @@ function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }
         </div>
       )}
     </div>
+  )
+}
+
+/** Casting to a TV (in Chrome, with a Chromecast about): pick one, or stop. */
+function CastButton() {
+  const cast = useCast()
+  if (!cast.available) return null
+  return (
+    <Tooltip content={cast.connected ? `Casting to ${cast.device ?? 'a TV'}: stop` : 'Play it on a TV (Chromecast)'}>
+      <button
+        type="button"
+        aria-label={cast.connected ? `Stop casting to ${cast.device ?? 'the TV'}` : 'Cast'}
+        aria-pressed={cast.connected}
+        onClick={() => (cast.connected ? stopCasting() : void startCasting().catch(() => undefined))}
+        className={`flex size-10 items-center justify-center rounded-full backdrop-blur ${cast.connected ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted hover:bg-surface/80 hover:text-text'}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01" />
+        </svg>
+      </button>
+    </Tooltip>
   )
 }
 

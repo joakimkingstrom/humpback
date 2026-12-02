@@ -430,3 +430,36 @@ it('resuming something else lets a station go', async () => {
   expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', station: null, dj: [] })
   expect(e.playingStation()).toBeNull()
 })
+
+it('casts: the TV plays each song, here goes quiet, and taking it back picks up where it was', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  const local = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  ;(local as unknown as { currentTime: number }).currentTime = 42
+  const tv = { load: vi.fn(async () => undefined), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), volume: vi.fn() }
+  await e.setRemote(tv)
+  expect(local.paused).toBe(true)
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 300 }), 42, true)
+  expect(e.isCasting()).toBe(true)
+  // The TV's word goes.
+  e.remoteState('playing')
+  e.remoteTime(50)
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', position: 50 })
+  e.pause()
+  expect(tv.pause).toHaveBeenCalled()
+  e.seek(80)
+  expect(tv.seek).toHaveBeenLastCalledWith(80)
+  e.setVolume(0.5)
+  expect(tv.volume).toHaveBeenLastCalledWith(0.5, false)
+  // A song ends there: the next goes to the TV.
+  e.remoteEnded()
+  await flush()
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 301 }), 0, true)
+  // Back here: the same song and place, paused.
+  e.remoteTime(12)
+  await e.setRemote(null)
+  expect(e.isCasting()).toBe(false)
+  expect(e.getPlayerState()).toMatchObject({ index: 1, position: 12, status: 'paused' })
+})

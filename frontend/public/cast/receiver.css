@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0d; color: #f1efe9; font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif; }
+#bg { position: absolute; inset: -10%; background-size: cover; background-position: center; filter: blur(70px) saturate(1.25); opacity: .75; transition: background-image 1s; }
+.shade { position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 40%, rgba(11,11,13,.35), rgba(11,11,13,.82)); }
+#idle { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; }
+#idle b { font-size: 6vh; font-weight: 800; letter-spacing: -.02em; }
+#idle span { color: rgba(241,239,233,.6); font-size: 2.4vh; }
+#np { position: absolute; inset: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6vw; padding: 0 8vw; }
+#np[hidden], #idle[hidden], #karaoke[hidden] { display: none; }
+#cover { width: 58vh; height: 58vh; object-fit: cover; border-radius: 1.4vh; box-shadow: 0 4vh 10vh rgba(0,0,0,.55); background: rgba(255,255,255,.06); }
+.meta small { font-size: 1.7vh; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(241,239,233,.6); }
+.meta h1 { font-size: 7vh; line-height: 1.04; font-weight: 800; letter-spacing: -.02em; margin: 1.6vh 0 1.2vh; }
+.meta p { font-size: 3vh; margin: 0 0 4vh; color: rgba(241,239,233,.75); }
+.bar { height: .6vh; border-radius: .3vh; background: rgba(255,255,255,.16); overflow: hidden; max-width: 60vh; }
+.bar i { display: block; height: 100%; width: 0; background: #f2ad45; }
+.times { display: flex; justify-content: space-between; max-width: 60vh; margin-top: 1vh; font-size: 1.8vh; color: rgba(241,239,233,.6); font-variant-numeric: tabular-nums; }
+.bug { position: absolute; top: 4vh; right: 4vw; font-size: 1.5vh; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+
+/* karaoke, as on the computer: two lines low down, each word filling as it's sung */
+body.karaoke #bg { filter: none; opacity: 1; animation: kb 26s ease-in-out infinite alternate; }
+body.karaoke .shade { background: radial-gradient(120% 80% at 50% 30%, rgba(0,0,0,.15), rgba(0,0,0,.55) 70%), linear-gradient(transparent 45%, rgba(0,0,0,.78)); }
+@keyframes kb { from { transform: scale(1.06) translate(-1.5%, -1%); } to { transform: scale(1.22) translate(1.5%, 1.5%); } }
+#karaoke { position: absolute; left: 6%; right: 6%; bottom: 11%; display: grid; gap: 2vh; text-align: center; }
+.kline { font-size: 6vh; line-height: 1.12; font-weight: 800; letter-spacing: -.01em; min-height: 1.12em; transition: opacity .35s; }
+.kline.waiting { opacity: .78; }
+.kline .w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 .25vh 0 rgba(0,0,0,.55); }
+.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #f2ad45; clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 .25vh 0 rgba(60,30,0,.6); }
+.dots { height: 2.4vh; display: flex; justify-content: center; gap: 1.6vh; }
+.dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #f2ad45; transition: opacity .25s; }
+.dots i.off { opacity: 0; }

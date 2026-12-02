@@ -21,6 +21,8 @@ import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
 import { PlaySidebar } from './PlaySidebar'
 import { QuickMenu } from './QuickMenu'
+import { useCastSettings } from '../api/cast'
+import { initCast } from '../player/cast'
 import { Karaoke } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { Tooltip } from './Tooltip'
@@ -119,6 +121,12 @@ export function Layout() {
   )
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
+  // Casting (in Chrome): ready once we know whose receiver it is.
+  const cast = useCastSettings(Boolean(me))
+  const appId = cast.data?.app_id ?? null
+  useEffect(() => {
+    if (cast.isSuccess) void initCast(appId)
+  }, [cast.isSuccess, appId])
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
