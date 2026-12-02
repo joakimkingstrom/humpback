@@ -432,7 +432,7 @@ function Controls({ player }: { player: PlayerState }) {
           type="button"
           aria-label={busy ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="mx-1 flex size-11 items-center justify-center rounded-full bg-text text-bg transition-transform hover:scale-105"
+          className="mx-1 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
         >
           <PlayPauseGlyph busy={busy} />
         </button>
