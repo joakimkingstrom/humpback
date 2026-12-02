@@ -159,6 +159,7 @@ function View({
       <div
         className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
       >
+        <VolumeButton player={player} />
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
         </RoundButton>
@@ -229,6 +230,68 @@ function fly(a: DOMRect, b: DOMRect, src: string, big: HTMLElement, easing: stri
     img.remove()
     big.style.visibility = ''
   }
+}
+
+/** The volume, by the buttons at the top (as the mockup has none in the view): hovering shows
+ * a slider under it, a click mutes or unmutes, and the arrow keys change it. */
+function VolumeButton({ player }: { player: PlayerState }) {
+  const [open, setOpen] = useState(false)
+  const level = player.muted ? 0 : player.volume
+  const icon =
+    level === 0
+      ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6'
+      : level < 0.5
+        ? 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7'
+        : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={player.muted ? 'Unmute' : 'Mute'}
+        aria-pressed={player.muted}
+        onClick={toggleMute}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setVolume(player.volume + 0.05)
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setVolume(player.volume - 0.05)
+          else return
+          e.preventDefault()
+        }}
+        className={`flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={icon} />
+        </svg>
+      </button>
+      {/* Straight under it, upright. (Its top padding bridges the gap, so the pointer can move
+          down onto it.) The slider is a level one turned upright: up is louder. */}
+      <div className={`absolute left-1/2 top-full -translate-x-1/2 pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <div className="flex w-10 flex-col items-center gap-2 rounded-full bg-surface/80 pb-3 pt-4 shadow-lg backdrop-blur">
+          <div className="relative h-32 w-5">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={level}
+              aria-label="Volume"
+              aria-orientation="vertical"
+              tabIndex={open ? 0 : -1}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="absolute left-1/2 top-1/2 w-32 -translate-x-1/2 -translate-y-1/2 -rotate-90"
+              style={{ '--fill': `${level * 100}%` } as CSSProperties}
+            />
+          </div>
+          <span className="text-[10px] text-muted tabular-nums">{Math.round(level * 100)}</span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -447,21 +510,6 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
         />
-      </div>
-
-      <div className="-ml-3 flex items-center gap-1">
-          <Control label={player.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} d={player.muted || player.volume === 0 ? 'M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6' : 'M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'} />
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={player.muted ? 0 : player.volume}
-            aria-label="Volume"
-            onChange={(e) => setVolume(Number(e.target.value))}
-            className="w-40"
-            style={{ '--fill': `${(player.muted ? 0 : player.volume) * 100}%` } as CSSProperties}
-          />
       </div>
     </div>
   )
