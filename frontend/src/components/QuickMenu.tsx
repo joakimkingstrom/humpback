@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate } from 'react-router'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
+import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { usePlayer } from '../player/engine'
 import { pinFor, usePins } from '../player/pins'
@@ -116,9 +117,27 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     }
   }, [])
 
-  const thumb = 'thumb' in t && t.thumb ? imageUrl(t.serverId, t.thumb, 96) : null
+  // Its picture: a station's own, a playlist's image (already an address of ours), or Plex's.
+  const thumb =
+    t.kind === 'radio'
+      ? stationPicture(t.serverId, t.station, 96)
+      : 'thumb' in t && t.thumb
+        ? t.thumb.startsWith('/api/')
+          ? t.thumb
+          : imageUrl(t.serverId, t.thumb, 96)
+        : null
   const sub =
-    t.kind === 'album' ? (t.artist ?? 'Album') : t.kind === 'song' ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Song' : t.kind === 'artist' ? 'Artist' : 'Radio'
+    t.kind === 'album'
+      ? (t.artist ?? 'Album')
+      : t.kind === 'song'
+        ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Song'
+        : t.kind === 'artist'
+          ? 'Artist'
+          : t.kind === 'playlist'
+            ? 'Playlist'
+            : t.kind === 'radio'
+              ? 'Your station'
+              : 'Radio'
   return (
     <div
       ref={box}
@@ -131,7 +150,14 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
         {thumb ? (
           <img src={thumb} alt="" className={`size-10 shrink-0 object-cover ${t.kind === 'artist' ? 'rounded-full' : 'rounded'}`} />
         ) : (
-          <span className="size-10 shrink-0 rounded bg-surface-2" aria-hidden />
+          // (Plex's own radios have no picture: a radio's sign.)
+          <span className="flex size-10 shrink-0 items-center justify-center rounded bg-surface-2 text-muted" aria-hidden>
+            {(t.kind === 'station' || t.kind === 'radio') && (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
+              </svg>
+            )}
+          </span>
         )}
         <div className="min-w-0">
           <b className="block truncate font-semibold">{t.title}</b>
