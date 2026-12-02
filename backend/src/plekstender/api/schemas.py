@@ -1678,6 +1678,9 @@ class QueueItemOut(BaseModel):
     colour: str | None = Field(
         default=None, description="Its album cover's main colour (#rrggbb), when worked out."
     )
+    cover_of: CoverOf | None = Field(
+        default=None, description="A cover (Cover songs): whose song it is."
+    )
     title: str
     artist: str | None
     album: str | None

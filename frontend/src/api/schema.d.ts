@@ -11571,6 +11571,8 @@ export interface components {
              * @description Its album cover's main colour (#rrggbb), when worked out.
              */
             colour?: string | null;
+            /** @description A cover (Cover songs): whose song it is. */
+            cover_of?: components["schemas"]["CoverOf"] | null;
             /** Title */
             title: string;
             /** Artist */
