@@ -603,9 +603,10 @@ function TrackList({
                     ? openQuickMenu(songTarget(t), e.currentTarget)
                     : void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
                 }
-                className="text-text hover:text-accent"
+                // (Round, in the accent colour: as the preview button was.)
+                className="flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm transition-transform hover:scale-110"
               >
-                <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+                <svg viewBox="0 0 12 12" className="ml-px size-2.5" aria-hidden>
                   <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
                 </svg>
               </button>
