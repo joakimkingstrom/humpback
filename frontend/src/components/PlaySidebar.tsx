@@ -4,11 +4,10 @@ import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
 import { usePlaylists, type Playlist } from '../api/playlists'
-import { useRadioStations, type RadioStation } from '../api/radio'
+import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
 import { showError, start, startStation, usePlayer } from '../player/engine'
 import { usePins, type Pin } from '../player/pins'
-import { stationColour } from '../player/stations'
 import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
@@ -95,8 +94,7 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
     id: `radio:${st.id}`,
     title: st.name,
     subtitle: 'Your station',
-    pic: null,
-    colour: stationColour(st.picture),
+    pic: stationPicture(serverId, st, 120),
     play: () => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }),
     open: () => navigate(`/play/radios/${st.id}`),
     menu: { kind: 'radio', serverId, station: st, title: st.name },

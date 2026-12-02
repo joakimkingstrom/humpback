@@ -2373,6 +2373,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/radio/stations/{station_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Station Picture
+         * @description A station's picture: its name in its playlist image look (drawn once, then kept).
+         */
+        get: operations["station_picture_api_servers__server_id__radio_stations__station_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/radio/next": {
         parameters: {
             query?: never;
@@ -12182,6 +12202,11 @@ export interface components {
              * @default 0
              */
             picture: number;
+            /**
+             * Picture Preset
+             * @description Its picture's look: a playlist image preset (None: the server's default).
+             */
+            picture_preset?: number | null;
             rules?: components["schemas"]["StationRules"];
         };
         /** RadioStationOut */
@@ -12205,6 +12230,11 @@ export interface components {
              * @default 0
              */
             picture: number;
+            /**
+             * Picture Preset
+             * @description Its picture's look: a playlist image preset (None: the server's default).
+             */
+            picture_preset?: number | null;
             rules?: components["schemas"]["StationRules"];
             /** Id */
             id: number;
@@ -19122,6 +19152,47 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_picture_api_servers__server_id__radio_stations__station_id__picture_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                station_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

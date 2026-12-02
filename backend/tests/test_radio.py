@@ -1,16 +1,20 @@
-"""Plekstender's radio: the stations (three ready-made, given out once), and the engine's next
+"""Plekstender's radio: the stations (three ready-made, given out once, each with a picture in
+a playlist image look), and the engine's next
 songs (never one already played, what's left out stays out, the bridge's songs leading the
 way, the energy arc)."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 
 from plekstender.player.radio import arc_energy, bridge_length, evenly
+from plekstender.playlists import images
 from tests.fakes import CSRF, FakePlex
+from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
 from tests.test_sync import owner_with_library
 
 
@@ -104,3 +108,33 @@ async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex) -> None:
     assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
     assert songs[0]["bridge"] is True and len(songs) >= 2
     assert 300 not in {s["rating_key"] for s in songs}
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("bundled_font")
+async def test_a_station_has_a_picture(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def font_file(*_args: Any) -> Path:
+        return tmp_path / "unused.ttf"  # (Pillow's own font is drawn instead)
+
+    monkeypatch.setattr(images, "font_file", font_file)
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/radio/stations"
+    station = (await owner.get(url)).json()[0]
+    assert station["picture_preset"] is None  # (the server's default look)
+    picture = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert picture.status_code == 200, picture.text
+    assert picture.content[:2] == b"\xff\xd8"  # (a JPEG)
+    # Drawn once, then kept: the same again.
+    assert (await owner.get(f"{url}/{station['id']}/picture?size=200")).content == picture.content
+
+    # In another look.
+    looks = (await owner.get(f"/api/servers/{sid}/playlist-art/presets")).json()
+    other = next(p for p in looks if not p["is_default"])
+    body = {**station, "picture_preset": other["id"], "picture": 7}
+    edited = await owner.put(f"{url}/{station['id']}", json=body, headers=CSRF)
+    assert edited.json()["picture_preset"] == other["id"]
+    again = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert again.status_code == 200 and again.content != picture.content
+    assert (await owner.get(f"{url}/999999/picture")).status_code == 404

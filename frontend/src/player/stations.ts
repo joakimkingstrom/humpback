@@ -21,11 +21,6 @@ export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   song: 'A song',
 }
 
-/** The pictures' colours (a station's `picture` picks one). */
-export const STATION_COLOURS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#8b5cf6', '#e24a8d']
-
-export const stationColour = (picture: number) => STATION_COLOURS[Math.abs(picture) % STATION_COLOURS.length]
-
 /** What it plays from, in words. */
 export function sourceText(spec: StationSpec): string {
   const s = spec.source

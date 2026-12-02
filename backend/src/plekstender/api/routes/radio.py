@@ -1,15 +1,20 @@
-"""Plekstender's radio stations (Play → Radios): each person's own, three ready-made, and the
-next songs for one (plekstender.player.radio)."""
+"""Plekstender's radio stations (Play → Radios): each person's own, three ready-made, their
+pictures (in a playlist image look), and the next songs for one (plekstender.player.radio)."""
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import Response as RawResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.routes.playlist_art import artist_mbid, sample_covers
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     RadioNextIn,
@@ -20,8 +25,10 @@ from plekstender.api.schemas import (
     StationSource,
     StationSpec,
 )
-from plekstender.db.models import RadioStation, UserServer
+from plekstender.db.models import PlaylistArtPreset, RadioStation, UserServer
 from plekstender.player import radio
+from plekstender.playlists import images
+from plekstender.playlists.artwork import ArtStyle
 from plekstender.playlists.definition import Dials
 
 router = APIRouter(prefix="/api/servers/{server_id}/radio", tags=["radio"])
@@ -58,6 +65,7 @@ def _out(s: RadioStation) -> RadioStationOut:
         id=s.id,
         name=s.name,
         picture=s.picture,
+        picture_preset=s.picture_preset,
         rules=StationRules.model_validate(s.rules),
         ready_made=s.ready_made,
         **spec.model_dump(),
@@ -124,6 +132,7 @@ async def create_station(
         user_server_id=us.id,
         name=body.name,
         picture=body.picture,
+        picture_preset=body.picture_preset,
         spec=_spec(body),
         rules=body.rules.model_dump(),
         position=(last or 0) + 1,
@@ -141,10 +150,69 @@ async def update_station(
     station = await _station(db, us, station_id)
     station.name = body.name
     station.picture = body.picture
+    station.picture_preset = body.picture_preset
     station.spec = _spec(body)
     station.rules = body.rules.model_dump()
     await db.commit()
     return _out(station)
+
+
+@router.get(
+    "/stations/{station_id}/picture",
+    response_class=RawResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
+)
+async def station_picture(
+    server_id: int,
+    station_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    size: Annotated[int, Query(ge=120, le=1000)] = 300,
+) -> RawResponse:
+    """A station's picture: its name in its playlist image look (drawn once, then kept)."""
+    us = await get_user_server(db, user, server_id)
+    station = await _station(db, us, station_id)
+    preset = (
+        await db.get(PlaylistArtPreset, station.picture_preset) if station.picture_preset else None
+    )
+    if preset is None or preset.server_id != us.server_id:
+        preset = await images.default_preset(db, us.server_id)
+    style = ArtStyle.model_validate(preset.style)
+    key = hashlib.sha256(
+        json.dumps([style.model_dump(mode="json"), station.name, station.picture, size]).encode()
+    ).hexdigest()[:32]
+    folder = settings.data_dir / "station-images"
+    path = folder / f"{key}.jpg"
+    headers = {"Cache-Control": "private, max-age=86400"}
+    if path.exists():
+        return RawResponse(path.read_bytes(), media_type="image/jpeg", headers=headers)
+    covers: list[bytes] = []
+    photo: bytes | None = None
+    if style.background == "covers":
+        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
+    elif style.background == "artist":
+        mbid = await artist_mbid(db, us.server_id, None)
+        urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
+        url = images.pick(urls, station.picture)
+        photo = await images.picture(http, url) if url else None
+    try:
+        jpeg, _ = await images.make(
+            http,
+            settings,
+            style,
+            station.name,
+            seed=station.picture,
+            side=size,
+            pictures=images.Pictures(covers=covers, photo=photo),
+        )
+    except images.IMAGE_ERRORS as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture") from exc
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(jpeg)
+    return RawResponse(jpeg, media_type="image/jpeg", headers=headers)
 
 
 @router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)

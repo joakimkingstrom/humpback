@@ -1,18 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useLibraryAlbums, useTags } from '../api/library'
+import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylists, usePlaylistSearch } from '../api/playlists'
 import { createStation, deleteStation, radioKeys, updateStation, useRadioStations, type RadioStationIn, type StationSpec } from '../api/radio'
 import { Dial } from '../components/DjDials'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
+import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { DIALS, NO_DIALS } from '../dials'
 import { startStation } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, rulesText, SOURCE_NAMES, sourceText, STATION_COLOURS, stationColour } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, rulesText, SOURCE_NAMES, sourceText } from '../player/stations'
 
 /**
  * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
@@ -26,6 +28,7 @@ type LeftOut = StationSpec['left_out'][number]
 const BLANK: RadioStationIn = {
   name: 'New station',
   picture: 0,
+  picture_preset: null,
   source: { kind: 'library' },
   dj: 'bridge',
   left_out: [],
@@ -52,7 +55,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
   const [d, setD] = useState<RadioStationIn>(() => ({
     name: start.name,
     // (A new one gets a picture at random.)
-    picture: id === null ? Math.floor(Math.random() * STATION_COLOURS.length) : start.picture,
+    picture: id === null ? Math.floor(Math.random() * 100_000) : start.picture,
+    picture_preset: start.picture_preset ?? null,
     source: start.source,
     dj: start.dj,
     left_out: start.left_out,
@@ -111,21 +115,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
             />
           </Field>
-          <Field title="Picture">
-            <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
-              {STATION_COLOURS.map((colour, i) => (
-                <button
-                  key={colour}
-                  type="button"
-                  role="radio"
-                  aria-checked={d.picture === i}
-                  aria-label={`Picture ${i + 1}`}
-                  onClick={() => put({ picture: i })}
-                  className={`size-14 rounded-lg ${d.picture === i ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}
-                  style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
-                />
-              ))}
-            </div>
+          <Field title="Picture" about="Its name, in one of the playlist image looks.">
+            <PicturePick serverId={serverId} name={d.name} seed={d.picture} preset={d.picture_preset} onChange={(patch) => put(patch)} />
           </Field>
           <Field title="Plays from" about="Where it starts; the DJ goes on from there.">
             <Segmented
@@ -201,13 +192,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           </div>
         </form>
         <aside className="space-y-3 self-start lg:sticky lg:top-20">
-          <div
-            className="flex aspect-square w-full flex-col justify-end rounded-xl p-4 text-white shadow"
-            style={{ background: `radial-gradient(120% 90% at 20% 10%, ${stationColour(d.picture)}, #111 85%)` }}
-          >
-            <span className="font-display text-2xl font-bold leading-tight">{d.name || 'A station'}</span>
-            <span className="text-xs opacity-75">Radio</span>
-          </div>
+          <StationArt serverId={serverId} name={d.name || 'A station'} seed={d.picture} preset={d.picture_preset} />
           <ul className="space-y-1.5 text-sm">
             <li>{sourceText(d)}</li>
             <li className="text-muted">{DJ_NAMES[d.dj]}</li>
@@ -224,6 +209,70 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
         </aside>
       </div>
     </div>
+  )
+}
+
+/** The look it's drawn in: the chosen preset, or the server's default. */
+function useLook(serverId: number, preset: number | null): ArtPreset | null {
+  const presets = useArtPresets(serverId).data ?? []
+  return presets.find((p) => p.id === preset) ?? presets.find((p) => p.is_default) ?? presets[0] ?? null
+}
+
+const art = (look: ArtPreset, name: string, seed: number, size: number) => ({ style: look.style, title: name || 'A station', seed, size, name_on_image: true })
+
+/** The name once typing pauses (each change of it draws the pictures again). */
+function useSettled(name: string): string {
+  const [settled, setSettled] = useState(name)
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(name), 400)
+    return () => window.clearTimeout(t)
+  }, [name])
+  return settled
+}
+
+/** The picture as it'll be: its name in its look. */
+function StationArt({ serverId, name: typed, seed, preset }: { serverId: number; name: string; seed: number; preset: number | null }) {
+  const name = useSettled(typed)
+  const look = useLook(serverId, preset)
+  const image = useArtPreview(serverId, look ? art(look, name, seed, 600) : null)
+  return (
+    <div className="aspect-square w-full overflow-hidden rounded-xl bg-surface-2 shadow">
+      {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
+    </div>
+  )
+}
+
+/** Its look (one of the playlist image presets), and another picture in it. */
+function PicturePick({ serverId, name: typed, seed, preset, onChange }: { serverId: number; name: string; seed: number; preset: number | null; onChange: (patch: { picture?: number; picture_preset?: number | null }) => void }) {
+  const name = useSettled(typed)
+  const presets = useArtPresets(serverId).data ?? []
+  const look = useLook(serverId, preset)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
+        {presets.map((p) => (
+          <LookTile key={p.id} serverId={serverId} look={p} name={name} seed={seed} on={look?.id === p.id} onPick={() => onChange({ picture_preset: p.is_default ? null : p.id })} />
+        ))}
+      </div>
+      <Tooltip content="Another picture, in the same look">
+        <Button variant="ghost" size="sm" aria-label="Another picture" onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}>
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </Button>
+      </Tooltip>
+    </div>
+  )
+}
+
+function LookTile({ serverId, look, name, seed, on, onPick }: { serverId: number; look: ArtPreset; name: string; seed: number; on: boolean; onPick: () => void }) {
+  const image = useArtPreview(serverId, art(look, name, seed, 240))
+  return (
+    <Tooltip content={look.name}>
+      <button type="button" role="radio" aria-checked={on} aria-label={look.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ${on ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}>
+        {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
+      </button>
+    </Tooltip>
   )
 }
 
