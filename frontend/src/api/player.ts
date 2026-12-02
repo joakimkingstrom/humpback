@@ -95,6 +95,15 @@ export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics
   )
 }
 
+/** Take an item out of the queue. */
+export function removeFromQueue(serverId: number, queueId: number, itemId: number): Promise<void> {
+  return unwrap(
+    api.DELETE('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}', {
+      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
+    }),
+  ).then(() => undefined)
+}
+
 export type MoarPick = Schemas['MoarOut']
 
 /** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */

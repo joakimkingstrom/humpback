@@ -9,19 +9,32 @@ import { Tooltip } from '../components/Tooltip'
 import { start, usePlayer } from '../player/engine'
 import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
+import { YourStations } from '../components/RadioStations'
 
 /** Play mode's radios: the stations Plex offers for the library. */
 export function PlayRadiosPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
   return (
-    <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold tracking-tight">Radios</h1>
-      <p className="max-w-2xl text-sm text-muted">
-        Plex's radios for your library. Your own stations (a source, a DJ, what to leave out, and how it plays) come with
-        the radio editor.
-      </p>
-      <Stations serverId={active!.id} large />
+    <div className="space-y-8">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-bold tracking-tight">Radios</h1>
+        <Link to="/play/radios/new" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong">
+          New station
+        </Link>
+      </div>
+      <section className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">Your stations</h2>
+        <p className="max-w-2xl text-sm text-muted">
+          Plekstender's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it
+          plays (the DJ button).
+        </p>
+        <YourStations serverId={active!.id} large add />
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-display text-lg font-semibold">Plex's own</h2>
+        <Stations serverId={active!.id} large />
+      </section>
     </div>
   )
 }

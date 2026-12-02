@@ -2316,6 +2316,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/radio/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stations */
+        get: operations["list_stations_api_servers__server_id__radio_stations_get"];
+        put?: never;
+        /** Create Station */
+        post: operations["create_station_api_servers__server_id__radio_stations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/stations/{station_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Station */
+        put: operations["update_station_api_servers__server_id__radio_stations__station_id__put"];
+        post?: never;
+        /** Delete Station */
+        delete: operations["delete_station_api_servers__server_id__radio_stations__station_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Songs
+         * @description The next songs for a station (sent as it is, so a draft or changed dials play too),
+         *     going on from what it has played.
+         */
+        post: operations["next_songs_api_servers__server_id__radio_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -9329,6 +9386,21 @@ export interface components {
             /** Last Played At */
             last_played_at: string | null;
         };
+        /**
+         * LeftOut
+         * @description Something a station never plays: an artist (by key) or a genre, style or mood (a tag).
+         */
+        LeftOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "artist" | "genre" | "style" | "mood";
+            /** Key */
+            key: number;
+            /** Name */
+            name: string;
+        };
         /** LibraryCounts */
         LibraryCounts: {
             /** Artists */
@@ -11736,6 +11808,100 @@ export interface components {
             /** Shuffle */
             shuffle: boolean;
         };
+        /**
+         * RadioNextIn
+         * @description The next songs for a station: what it is, what it has played (oldest first, so the
+         *     last is the song to go on from), and how long it has been on.
+         */
+        RadioNextIn: {
+            station: components["schemas"]["StationSpec"];
+            /** History */
+            history?: number[];
+            /**
+             * Count
+             * @default 5
+             */
+            count: number;
+            /**
+             * Elapsed S
+             * @description For the energy arc.
+             * @default 0
+             */
+            elapsed_s: number;
+        };
+        /** RadioNextOut */
+        RadioNextOut: {
+            /** Songs */
+            songs: components["schemas"]["RadioSong"][];
+        };
+        /** RadioSong */
+        RadioSong: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /**
+             * Bridge
+             * @description Put in by the DJ, to lead the way.
+             * @default false
+             */
+            bridge: boolean;
+        };
+        /** RadioStationIn */
+        RadioStationIn: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
+            /** Name */
+            name: string;
+            /**
+             * Picture
+             * @description Which picture (a seed).
+             * @default 0
+             */
+            picture: number;
+            rules?: components["schemas"]["StationRules"];
+        };
+        /** RadioStationOut */
+        RadioStationOut: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
+            /** Name */
+            name: string;
+            /**
+             * Picture
+             * @description Which picture (a seed).
+             * @default 0
+             */
+            picture: number;
+            rules?: components["schemas"]["StationRules"];
+            /** Id */
+            id: number;
+            /**
+             * Ready Made
+             * @description One of the stations everyone starts with (its kind).
+             */
+            ready_made?: string | null;
+        };
         /** RateItemOut */
         RateItemOut: {
             /** Rating Key */
@@ -13059,6 +13225,68 @@ export interface components {
             station: string;
             /** Thumb */
             thumb: string | null;
+        };
+        /**
+         * StationRules
+         * @description For "a real radio": what's shown of the queue, and whether you can skip or go back.
+         */
+        StationRules: {
+            /**
+             * Queue
+             * @default shown
+             * @enum {string}
+             */
+            queue: "shown" | "next" | "hidden";
+            /**
+             * Skip
+             * @default true
+             */
+            skip: boolean;
+            /**
+             * Back
+             * @default true
+             */
+            back: boolean;
+        };
+        /**
+         * StationSource
+         * @description Where a station plays from: the whole library, the songs you've forgotten, one of your
+         *     playlists, or an artist, an album or a song (and the DJ goes on from there).
+         */
+        StationSource: {
+            /**
+             * Kind
+             * @default library
+             * @enum {string}
+             */
+            kind: "library" | "rediscover" | "playlist" | "artist" | "album" | "song";
+            /**
+             * Ref
+             * @description The playlist's id, or the artist's, album's or song's key.
+             */
+            ref?: number | null;
+            /**
+             * Name
+             * @description What it is, in words.
+             */
+            name?: string | null;
+        };
+        /**
+         * StationSpec
+         * @description What a station plays (all the radio engine needs: a draft can be tried as it is).
+         */
+        StationSpec: {
+            source?: components["schemas"]["StationSource"];
+            /**
+             * Dj
+             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @default bridge
+             * @enum {string}
+             */
+            dj: "none" | "bridge" | "arc";
+            /** Left Out */
+            left_out?: components["schemas"]["LeftOut"][];
+            dials?: components["schemas"]["Dials"];
         };
         /** StatsActivityOut */
         StatsActivityOut: {
@@ -18263,6 +18491,173 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stations_api_servers__server_id__radio_stations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_station_api_servers__server_id__radio_stations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioStationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_station_api_servers__server_id__radio_stations__station_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                station_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioStationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioStationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_station_api_servers__server_id__radio_stations__station_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                station_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_songs_api_servers__server_id__radio_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioNextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioNextOut"];
+                };
             };
             /** @description Validation Error */
             422: {
