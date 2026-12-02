@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Plekstender's Chromecast receiver (frontend/src/player/cast.ts casts to it): what's playing,
+     big, for the TV; and karaoke, when it's open on the computer. Register this page's https
+     address in Google's Cast developer console (Settings → Common → Casting says how). -->
+<title>Plekstender</title>
+<link rel="stylesheet" href="receiver.css">
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body>
+<audio id="audio"></audio>
+<div id="bg" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+<div id="idle"><b>Plekstender</b><span>Ready to play</span></div>
+<main id="np" hidden>
+  <img id="cover" alt="">
+  <div class="meta">
+    <small id="from">Playing from Plekstender</small>
+    <h1 id="title"></h1>
+    <p id="artist"></p>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="times"><span id="at">0:00</span><span id="left"></span></div>
+  </div>
+</main>
+<section id="karaoke" hidden>
+  <div class="dots" id="dots"><i></i><i></i><i></i></div>
+  <div class="kline" id="k0"></div>
+  <div class="kline" id="k1"></div>
+</section>
+<div class="bug" id="bug">Plekstender</div>
+<script src="receiver.js"></script>
+</body>
+</html>
