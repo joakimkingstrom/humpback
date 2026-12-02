@@ -165,7 +165,8 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     made = await owner.post(url, json={**tape, "look": custom}, headers=CSRF)
     assert made.status_code == 201, made.text
     again = (await stranger.get(f"/api/s/{made.json()['token']}")).json()["look"]
-    assert (again["paper"], again["ink"], again["cover"], again["shell"]) == ("#e8d5f0", "purple", "full", "clear")
+    chosen = (again["paper"], again["ink"], again["cover"], again["shell"])
+    assert chosen == ("#e8d5f0", "purple", "full", "clear")
     bad = await owner.post(url, json={**tape, "look": {**look, "paper": "red; x"}}, headers=CSRF)
     assert bad.status_code == 422
     assert page["picture"] is True
