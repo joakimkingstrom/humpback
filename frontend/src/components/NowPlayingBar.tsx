@@ -547,6 +547,14 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
+      {hover !== null && length > 0 && (
+        // Where a click would go: a ball, as the volume's.
+        <span
+          data-testid="hover-mark"
+          className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow"
+          style={{ left: `${(hover / length) * 100}%` }}
+        />
+      )}
       {(hover !== null || drag !== null) && length > 0 && (
         <div className="pointer-events-none absolute -top-5 flex w-full justify-between px-3 text-[11px] text-muted tabular-nums">
           <span>{clock(shown)}</span>

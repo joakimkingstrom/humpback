@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum, useArtist } from '../api/library'
-import { fetchLevels, fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { fetchLyrics, useLevels, type Lyrics, type QueueItem } from '../api/player'
 import { countryFlag, countryName } from '../places'
 import {
   current,
@@ -705,13 +705,9 @@ function Progress({ player }: { player: PlayerState }) {
   const length = player.duration
   const shown = drag ?? player.position
   const item = player.items[player.index]
-  const levels = useQuery({
-    queryKey: ['player', player.serverId, 'levels', item?.rating_key],
-    queryFn: () => fetchLevels(player.serverId!, item!.rating_key),
-    enabled: !!item && player.serverId !== null,
-    staleTime: Infinity,
-    retry: false,
-  })
+  const levels = useLevels(player.serverId, item?.rating_key)
+  // Where the pointer is along it (a line there).
+  const [hover, setHover] = useState<number | null>(null)
   const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
@@ -737,10 +733,12 @@ function Progress({ player }: { player: PlayerState }) {
           seek(at(e.clientX))
         }}
         onPointerMove={(e) => {
+          if (length) setHover(at(e.clientX) / length)
           if (drag === null) return
           setDrag(at(e.clientX))
           seek(at(e.clientX))
         }}
+        onPointerLeave={() => setHover(null)}
         onPointerUp={() => setDrag(null)}
         onPointerCancel={() => setDrag(null)}
         onKeyDown={(e) => {
@@ -748,6 +746,12 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
+        {hover !== null && (
+          // Where a click would go: a line, with the time there.
+          <span data-testid="hover-mark" className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80" style={{ left: `${hover * 100}%` }}>
+            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">{clock(hover * length)}</span>
+          </span>
+        )}
         {curve ? (
           <svg key={item?.item_id} viewBox="0 0 1000 2" preserveAspectRatio="none" className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]" aria-hidden>
             <defs>
@@ -757,7 +761,6 @@ function Progress({ player }: { player: PlayerState }) {
             </defs>
             <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
             <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
-            <rect x={done * 1000 - 1.5} width={3} height={2} className="fill-text opacity-0 transition-opacity group-hover:opacity-80" />
           </svg>
         ) : (
           <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
