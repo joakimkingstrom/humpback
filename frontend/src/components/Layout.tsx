@@ -6,6 +6,7 @@ import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
+import { setFades } from '../player/engine'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -110,6 +111,11 @@ export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
   const playerSettings = usePlayerSettings()
+  // The engine follows the fade settings.
+  useEffect(
+    () => setFades({ on: playerSettings.fades, seconds: playerSettings.fade_seconds, onSkip: playerSettings.skip_fade }),
+    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade],
+  )
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()

@@ -248,7 +248,7 @@ const DEFAULT_PREFERENCES: Schemas["Preferences"] = {
 };
 
 export type PlayerSettings = Schemas["PlayerSettings"];
-const DEFAULT_PLAYER: PlayerSettings = { tap: "one", mini_size: "m", cover_side: "left", track_list: "flip", sidebar: true };
+const DEFAULT_PLAYER: PlayerSettings = { tap: "one", mini_size: "m", cover_side: "left", track_list: "flip", sidebar: true, fades: true, fade_seconds: 15, skip_fade: true };
 
 /** The player's settings (Settings → Player), with their defaults. */
 export function usePlayerSettings(): PlayerSettings {

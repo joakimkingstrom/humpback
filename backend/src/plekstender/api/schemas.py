@@ -151,6 +151,16 @@ class PlayerSettings(BaseModel):
     sidebar: bool = Field(
         default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
     )
+    fades: bool = Field(
+        default=True,
+        description="Sweet fades: each song fades into the next, overlapping its quiet ending "
+        "with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay "
+        "gapless.",
+    )
+    fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    skip_fade: bool = Field(
+        default=True, description="Skipping crossfades briefly, rather than cutting."
+    )
 
 
 class Pin(BaseModel):

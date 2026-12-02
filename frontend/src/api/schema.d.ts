@@ -10893,6 +10893,24 @@ export interface components {
              * @default true
              */
             sidebar: boolean;
+            /**
+             * Fades
+             * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay gapless.
+             * @default true
+             */
+            fades: boolean;
+            /**
+             * Fade Seconds
+             * @description The longest a fade is.
+             * @default 15
+             */
+            fade_seconds: number;
+            /**
+             * Skip Fade
+             * @description Skipping crossfades briefly, rather than cutting.
+             * @default true
+             */
+            skip_fade: boolean;
         };
         /**
          * PlaylistArt

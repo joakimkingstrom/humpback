@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from 'react'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
 import { ThemeOptions } from '../components/ThemeOptions'
@@ -47,6 +48,32 @@ export function PlayerSettingsPage() {
           </span>
         </label>
       </Card>
+      <Card title="Fades">
+        <div className="space-y-4 text-sm">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Sweet fades</span>
+              <span className="block text-muted">
+                Each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness analysis), so the music hardly dips and
+                nothing loud is cut off. Without that analysis it's a plain crossfade. Songs that follow each other on an album stay gapless.
+              </span>
+            </span>
+          </label>
+          <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+            <span className="font-medium">At most</span>
+            <FadeLength value={settings.fade_seconds} disabled={!settings.fades} onSave={(fade_seconds) => put({ fade_seconds })} />
+
+          </div>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={settings.skip_fade} onChange={(e) => put({ skip_fade: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Fade when you skip</span>
+              <span className="block text-muted">Next, previous or a song in the queue crossfade over a few seconds, rather than cutting.</span>
+            </span>
+          </label>
+        </div>
+      </Card>
       <Card title="The mini player">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted">Its size, when you make the bar small (the button at the bar's right end).</span>
@@ -63,6 +90,36 @@ export function PlayerSettingsPage() {
         </div>
       </Card>
     </div>
+  )
+}
+
+/** The fade length: moved freely, saved when let go. */
+function FadeLength({ value, disabled, onSave }: { value: number; disabled: boolean; onSave: (seconds: number) => void }) {
+  const [moving, setMoving] = useState<number | null>(null)
+  const shown = moving ?? value
+  const done = () => {
+    if (moving !== null && moving !== value) onSave(moving)
+    setMoving(null)
+  }
+  return (
+    <>
+      <input
+        type="range"
+        min={5}
+        max={30}
+        step={1}
+        value={shown}
+        disabled={disabled}
+        aria-label="The longest a fade is"
+        onChange={(e) => setMoving(Number(e.target.value))}
+        onPointerUp={done}
+        onKeyUp={done}
+        onBlur={done}
+        className="w-48"
+        style={{ '--fill': `${((shown - 5) / 25) * 100}%` } as CSSProperties}
+      />
+      <span className="tabular-nums text-muted">{shown} seconds</span>
+    </>
   )
 }
 
