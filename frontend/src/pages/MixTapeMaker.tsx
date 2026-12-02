@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { moved } from '../reorder'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylist, usePlaylistSongs } from '../api/playlists'
@@ -13,7 +14,8 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, HANDS, INKS, minutes, PAPERS, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, HANDS, INKS, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import { ColorPicker, FilePicker } from '../components/controls'
 
 /**
  * Make a mix tape or burn a CD (as in the Play mockup): from one of your playlists, as many of
@@ -49,17 +51,47 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
   const [look, setLook] = useState<MixLook>(() => ({ ...DEFAULT_LOOK, title: name.slice(0, 28) }))
   const [picked, setPicked] = useState<Song[]>(() => fill(all, firstKind, secs))
   const [adding, setAdding] = useState<string>('')
-  const [picture, setPicture] = useState<number | null>(null) // a preset's id
+  const [picture, setPicture] = useState<number | 'own' | null>(null) // a preset's id, or one's own
+  const [colours, setColours] = useState<string[] | null>(null) // (a preset's, changed)
+  const [uploaded, setUploaded] = useState<string | null>(null) // one's own, as a data: URL
+  const own = async (file: File) => {
+    try {
+      setUploaded(await squared(file))
+      setPicture('own')
+    } catch {
+      setNotice("That picture can't be read")
+    }
+  }
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100_000))
   const [notice, setNotice] = useState<string | null>(null)
   const [trying, setTrying] = useState(false)
   const [sharingIt, setSharingIt] = useState(false)
   const put = (patch: Partial<MixLook>) => setLook((x) => ({ ...x, ...patch }))
+  // Moving a track: dragged by its handle, it goes where the pointer is in the list.
+  const list = useRef<HTMLOListElement>(null)
+  const [dragging, setDragging] = useState<number | null>(null)
+  const grab = (song: Song, e: ReactPointerEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    setDragging(song.rating_key)
+    const move = (ev: PointerEvent) => {
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
+      const at = rows.findIndex((r) => ev.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
+      setPicked((now) => moved(now, song, at === -1 ? now.length - 1 : at > now.indexOf(song) ? at - 1 : at))
+    }
+    const up = () => {
+      setDragging(null)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const tape = kind === 'tape'
   const seconds = picked.map(secs)
   const preset = presets.data?.find((p) => p.id === picture) ?? null
-  const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed) : null)
-  const pictureUrl = preset ? (chosen.data?.image ?? null) : null
+  const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed, colours) : null)
+  const pictureUrl = picture === 'own' ? uploaded : preset ? (chosen.data?.image ?? null) : null
   const rest = all.filter((s) => !picked.some((p) => p.rating_key === s.rating_key))
   const split = tape ? sideSplit(seconds) : seconds.length
   const sideA = seconds.slice(0, split).reduce((a, x) => a + x, 0)
@@ -93,7 +125,20 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
     return () => window.clearTimeout(t)
   }, [notice])
 
-  const ready = look.title.trim() !== '' && picked.length > 0 && (!preset || pictureUrl !== null)
+  const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null)
+  const actions = (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <Button variant="ghost" onClick={() => navigate(-1)}>
+        Cancel
+      </Button>
+      <Button onClick={() => setTrying(true)} disabled={!ready}>
+        Open it as they will
+      </Button>
+      <Button variant="primary" onClick={() => setSharingIt(true)} disabled={!ready || !sharing.data?.enabled}>
+        Make the link
+      </Button>
+    </div>
+  )
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -102,7 +147,7 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
             ←
           </Button>
         </Tooltip>
-        <h1 className="font-display text-3xl font-bold tracking-tight">{tape ? 'Make a mix tape' : 'Burn a CD'}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight">{tape ? 'Record a mix tape' : 'Burn a CD'}</h1>
       </div>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_22rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
@@ -118,8 +163,16 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
             />
           </Field>
           <Field title="Written on it" about={`In handwriting, on the card${tape ? ' and the cassette' : ' and the disc'}.`}>
-            <input type="text" value={look.title} maxLength={28} onChange={(e) => put({ title: e.target.value })} aria-label="Title" className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
-            <input type="text" value={look.note} maxLength={40} onChange={(e) => put({ note: e.target.value })} aria-label="Underneath" placeholder="Underneath (winter 2026 · love, Sam)" className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
+            <input type="text" value={look.title} maxLength={28} onChange={(e) => put({ title: e.target.value })} aria-label="Title" placeholder="To William" className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
+            <textarea
+              value={look.note}
+              maxLength={100}
+              rows={2}
+              onChange={(e) => put({ note: e.target.value.replace(/\n/g, ' ') })}
+              aria-label="Underneath"
+              placeholder="Listen to Tommy with a candle burning, and you will see your entire future."
+              className="w-full max-w-md resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+            />
           </Field>
           <Field title="A note beside it" about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}>
             <textarea value={look.message} maxLength={240} rows={4} onChange={(e) => put({ message: e.target.value })} aria-label="The note" className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
@@ -132,10 +185,10 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
                     aria-checked={look.hand === k}
                     aria-label={label}
                     onClick={() => put({ hand: k })}
-                    className={`w-full truncate rounded-lg bg-[#fbf8f1] px-1.5 py-2 text-center leading-tight ring-1 ring-border ${look.hand === k ? 'ring-2 ring-accent' : ''}`}
-                    style={{ fontFamily: `'${family}', cursive`, fontSize: Math.round(size * 0.78), fontWeight: weight, color: INKS[look.ink][0] }}
+                    className={`w-full truncate rounded-lg px-1.5 py-2 text-center leading-tight ring-1 ring-border ${look.hand === k ? 'ring-2 ring-accent' : ''}`}
+                    style={{ fontFamily: `'${family}', cursive`, fontSize: Math.round(size * 0.78), fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) }}
                   >
-                    {look.message.trim().split('\n').at(-1)?.slice(0, 18) || 'Love, Sam'}
+                    {look.message.trim().split('\n').at(-1)?.slice(0, 18) || 'Love, Anita'}
                   </button>
                 </Tooltip>
               ))}
@@ -161,9 +214,15 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
                 </>
               )}
               <span>Paper</span>
-              <Swatches label="The paper" value={look.paper} set={PAPERS} onChange={(paper) => put({ paper })} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Swatches label="The paper" value={look.paper} set={PAPERS} onChange={(paper) => put({ paper })} />
+                <ColorPicker label="Your own paper" value={paperOf(look.paper)} onChange={(paper) => put({ paper })} />
+              </div>
               <span>Pen</span>
-              <Swatches label="The pen" value={look.ink} set={INKS} onChange={(ink) => put({ ink })} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Swatches label="The pen" value={look.ink} set={INKS} onChange={(ink) => put({ ink })} />
+                <ColorPicker label="Your own pen" value={inkOf(look.ink)} onChange={(ink) => put({ ink })} />
+              </div>
               <span className="self-start pt-3">Picture</span>
               <div className="flex flex-wrap items-center gap-2">
                 <div role="radiogroup" aria-label="The picture" className="flex flex-wrap gap-2">
@@ -173,11 +232,38 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
                     aria-checked={picture === null}
                     onClick={() => setPicture(null)}
                     className={`grid size-14 place-items-center rounded-lg text-xs ring-1 ring-border ${picture === null ? 'ring-2 ring-accent' : ''}`}
-                    style={{ background: PAPERS[look.paper][0], color: INKS[look.ink][0] }}
+                    style={{ background: paperOf(look.paper), color: inkOf(look.ink) }}
                   >
                     None
                   </button>
-                  {presets.data?.map((p) => <PresetPick key={p.id} serverId={serverId} preset={p} seed={seed} on={picture === p.id} onPick={() => setPicture(p.id)} />)}
+                  {presets.data?.map((p) => (
+                    <PresetPick
+                      key={p.id}
+                      serverId={serverId}
+                      preset={p}
+                      seed={seed}
+                      colours={picture === p.id ? colours : null}
+                      on={picture === p.id}
+                      onPick={() => {
+                        setPicture(p.id)
+                        setColours(null)
+                      }}
+                    />
+                  ))}
+                  {uploaded && (
+                    <Tooltip content="Your own picture">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={picture === 'own'}
+                        aria-label="Your own picture"
+                        onClick={() => setPicture('own')}
+                        className={`size-14 overflow-hidden rounded-lg ring-1 ring-border ${picture === 'own' ? 'ring-2 ring-accent' : ''}`}
+                      >
+                        <img src={uploaded} alt="" className="size-full object-cover" />
+                      </button>
+                    </Tooltip>
+                  )}
                 </div>
                 {(presets.data?.length ?? 0) > 0 && (
                   <Tooltip content="Other pictures, in the same looks">
@@ -190,16 +276,62 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
                 )}
               </div>
             </div>
+            {preset && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                <span className="w-[6rem]">Its colours</span>
+                {(colours ?? preset.style.colors ?? []).slice(0, 3).map((c, i) => (
+                  <ColorPicker
+                    key={i}
+                    label={`The picture's colour ${i + 1}`}
+                    value={c}
+                    onChange={(hex) => setColours((colours ?? preset.style.colors ?? []).map((x, j) => (j === i ? hex : x)))}
+                  />
+                ))}
+              </div>
+            )}
+            <FilePicker accept="image/*" label="Your own picture" hint="A photo or an image: it's made square" onFile={(file) => void own(file)} />
+            {picture !== null && (
+              <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+                <span className="w-[6rem]">The picture</span>
+                <Segmented
+                  label="Where the picture goes"
+                  value={look.cover}
+                  options={[
+                    ['half', 'Above the writing'],
+                    ['full', 'Over the whole front'],
+                  ]}
+                  onChange={(cover) => put({ cover })}
+                />
+              </div>
+            )}
           </Field>
           <Field
             title="The songs"
             about={`${rest.length ? `${name} has ${all.length} songs: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
           >
-            <ol className="grid gap-px">
+            <ol ref={list} className="grid gap-px">
               {picked.map((s, i) => (
-                <li key={s.rating_key}>
+                <li key={s.rating_key} data-row>
                   {tape && i === split && <div className="px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted">Side B</div>}
-                  <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2">
+                  <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}>
+                    <Tooltip content="Drag to move it (or the arrow keys)">
+                      <button
+                        type="button"
+                        aria-label={`Move ${s.title}`}
+                        onPointerDown={(e) => grab(s, e)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                            e.preventDefault()
+                            setPicked(moved(picked, s, i + (e.key === 'ArrowUp' ? -1 : 1)))
+                          }
+                        }}
+                        className="flex size-6 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-text active:cursor-grabbing"
+                      >
+                        <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                          {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+                        </svg>
+                      </button>
+                    </Tooltip>
                     <span className="w-5 text-right text-muted tabular-nums">{i + 1}</span>
                     <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
                     <span className="min-w-0 flex-1 truncate">
@@ -248,23 +380,15 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
             {notice && <p className="text-sm text-warn">{notice}</p>}
           </Field>
           {!sharing.data?.enabled && <Notice tone="info">Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Common).</Notice>}
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-            <span className="flex-1" />
-            <Button variant="ghost" onClick={() => navigate(-1)}>
-              Cancel
-            </Button>
-            <Button onClick={() => setTrying(true)} disabled={!ready}>
-              Open it as they will
-            </Button>
-            <Button variant="primary" onClick={() => setSharingIt(true)} disabled={!ready || !sharing.data?.enabled}>
-              Make the link
-            </Button>
-          </div>
+          {/* (Narrow windows: no preview beside it, so the buttons are here.) */}
+          <div className="border-t border-border pt-4 xl:hidden">{actions}</div>
         </form>
         <aside className="hidden xl:block">
-          <div className="mt-preview sticky top-4 pt-4">
+          {/* (Below the header as it scrolls along: none of it cut off.) */}
+          <div className="mt-preview sticky top-16 pt-12">
             <MixCase kind={kind} look={look} songs={songsOn} seconds={seconds} picture={pictureUrl} where="maker" />
             <MixNote look={look} mini />
+            {actions}
           </div>
         </aside>
       </div>
@@ -304,11 +428,40 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
   )
 }
 
-const previewOf = (preset: ArtPreset, seed: number) => ({ style: preset.style, title: 'Mix', seed, size: 600, name_on_image: false })
+const previewOf = (preset: ArtPreset, seed: number, colours: string[] | null = null) => ({
+  style: colours ? { ...preset.style, colors: colours } : preset.style,
+  title: 'Mix',
+  seed,
+  size: 600,
+  name_on_image: false,
+})
 
-/** A playlist image look, as a picture for the mix. */
-function PresetPick({ serverId, preset, seed, on, onPick }: { serverId: number; preset: ArtPreset; seed: number; on: boolean; onPick: () => void }) {
-  const image = useArtPreview(serverId, previewOf(preset, seed))
+/** A picture of one's own, made square (600 px, the middle of it) as a data: URL. */
+function squared(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight)
+      const c = document.createElement('canvas')
+      c.width = c.height = 600
+      const g = c.getContext('2d')
+      if (!g || !side) return reject(new Error('unreadable'))
+      g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 600, 600)
+      URL.revokeObjectURL(url)
+      resolve(c.toDataURL('image/jpeg', 0.88))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('unreadable'))
+    }
+    img.src = url
+  })
+}
+
+/** A playlist image look, as a picture for the mix (in its own colours, once changed). */
+function PresetPick({ serverId, preset, seed, colours, on, onPick }: { serverId: number; preset: ArtPreset; seed: number; colours: string[] | null; on: boolean; onPick: () => void }) {
+  const image = useArtPreview(serverId, previewOf(preset, seed, colours))
   return (
     <Tooltip content={preset.name}>
       <button type="button" role="radio" aria-checked={on} aria-label={preset.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}>
