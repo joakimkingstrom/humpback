@@ -246,6 +246,13 @@ input[type='checkbox']:disabled {
 .mode-in {
   animation: mode-in 0.35s ease-out;
 }
+/* changing modes: the page (and the nav, the sidebar) fade out first */
+.mode-fade {
+  transition: opacity 0.2s ease;
+}
+.mode-out .mode-fade {
+  opacity: 0;
+}
 @keyframes mode-in {
   from {
     opacity: 0;
@@ -733,4 +740,11 @@ body.sizing .side-panel {
   to {
     transform: scaleX(0);
   }
+}
+
+/* The bar with the song's curve along its top: the plain line steps aside (it's back for the
+   mini player's ring) */
+.np-curved .np-track,
+.np-curved .np-played {
+  opacity: 0;
 }

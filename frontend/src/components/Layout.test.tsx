@@ -14,6 +14,7 @@ function renderAt(path: string) {
           <Route element={<Layout />}>
             <Route path="/" element={<p>Home page</p>} />
             <Route path="/library/rate" element={<p>Rate page</p>} />
+            <Route path="/play" element={<p>Play home</p>} />
           </Route>
           <Route path="/login" element={<p>Login page</p>} />
         </Routes>
@@ -50,5 +51,19 @@ describe('Layout', () => {
     phone(false)
     renderAt('/')
     expect(await screen.findByText('Home page')).toBeInTheDocument()
+  })
+
+  it('Play: its own nav (with Playlists), search before the way back, no bell', async () => {
+    const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn(async () => json()))
+    phone(false)
+    renderAt('/play')
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Play' })
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Albums', 'Artists', 'Radios', 'Playlists', 'Settings'])
+    const search = screen.getByRole('combobox', { name: 'Search the library' })
+    const back = screen.getByRole('button', { name: /Explore/ })
+    expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
   })
 })

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
 export type QueueItem = Schemas['QueueItemOut']
@@ -93,6 +94,18 @@ export function fetchLevels(serverId: number, ratingKey: number): Promise<number
   return unwrap(
     api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
   ).then((r) => r.levels)
+}
+
+/** A song's loudness curve, for the progress lines (none while it loads, or when Plex has
+ * none). */
+export function useLevels(serverId: number | null, ratingKey: number | undefined) {
+  return useQuery({
+    queryKey: ['player', serverId, 'levels', ratingKey],
+    queryFn: () => fetchLevels(serverId!, ratingKey!),
+    enabled: ratingKey !== undefined && serverId !== null,
+    staleTime: Infinity,
+    retry: false,
+  })
 }
 
 /** A song's lyrics (timed by the word or the line, plain, or none). */

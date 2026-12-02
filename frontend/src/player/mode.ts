@@ -13,7 +13,7 @@ import { useLocation } from 'react-router'
 
 const MODE_KEY = 'plekstender-play-mode'
 const BACK_KEY = 'plekstender-explore-path'
-const SHARED = [/^\/library\/albums(\/\d+)?$/, /^\/library\/artists(\/\d+)?$/, /^\/settings(\/.*)?$/, /^\/profile$/]
+const SHARED = [/^\/library\/albums(\/\d+)?$/, /^\/library\/artists(\/\d+)?$/, /^\/library\/playlists(\/.*)?$/, /^\/settings(\/.*)?$/, /^\/profile$/]
 
 export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/')
 export const isShared = (path: string) => SHARED.some((r) => r.test(path))
@@ -45,4 +45,16 @@ export function explorePath(): string {
 /** Leaving Play for a shared page shows it in Explore. */
 export function leavePlay() {
   localStorage.setItem(MODE_KEY, '0')
+}
+
+/** Changing modes: what's on screen fades out, then the other mode fades in (`.mode-in`). */
+export const MODE_FADE_MS = 200
+export function switchMode(go: () => void) {
+  const root = document.documentElement
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go()
+  root.classList.add('mode-out')
+  window.setTimeout(() => {
+    go()
+    root.classList.remove('mode-out')
+  }, MODE_FADE_MS)
 }

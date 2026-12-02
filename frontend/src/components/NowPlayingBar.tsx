@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
-import type { QueueItem } from '../api/player'
+import { useLevels, type QueueItem } from '../api/player'
+import { heights, rise } from '../player/levels'
 import {
   current,
   cycleRepeat,
@@ -23,9 +24,9 @@ import { formatLabel } from '../player/format'
 import { openNowPlaying } from '../player/nowPlaying'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
-import { startCasting, stopCasting, useCast } from '../player/cast'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
 import { QueueList } from './QueuePanel'
+import { CastButton } from './CastButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
@@ -97,6 +98,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
+  // The song's curve along the top edge, as in now playing (the line again in the mini
+  // player's ring, and while there's none).
+  const levels = useLevels(player.serverId, item.rating_key)
+  const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
+  const curved = Boolean(curve) && !isMini && !mini
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -177,7 +183,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
             <MoarButton />
             <InfoButton />
             <QueueButton player={player} />
-            <BarCast />
+            <CastButton />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
               <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
@@ -214,10 +220,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           </div>
         )}
       </div>
-      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''}`} width="1" height="1" aria-hidden>
+      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''} ${curved ? 'np-curved' : ''}`} width="1" height="1" aria-hidden>
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
+      {curved && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
@@ -252,7 +259,8 @@ function SongText({ item }: { item: QueueItem }) {
 }
 
 /** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
-function FormatBadge({ item }: { item: QueueItem }) {
+/** The file's format; a click shows the signal path (in the bar and in now playing). */
+export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
@@ -265,7 +273,7 @@ function FormatBadge({ item }: { item: QueueItem }) {
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          className={`rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide tabular-nums ${
+          className={`rounded border px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[18px]' : 'text-[10px]'} ${
             open ? 'border-accent text-accent' : 'border-border text-muted hover:border-muted hover:text-text'
           }`}
         >
@@ -326,7 +334,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       ref={box}
       role="dialog"
       aria-label="Signal path"
-      className="fixed z-40 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      className="fixed z-50 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
@@ -352,23 +360,6 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
 }
 
 // --- the controls -------------------------------------------------------------------------
-
-/** Casting (where it's available): the TV it's on, or pick one. */
-function BarCast() {
-  const cast = useCast()
-  if (!cast.available) return null
-  return (
-    <IconButton
-      label={cast.connected ? `Stop casting to ${cast.device ?? 'the TV'}` : 'Cast'}
-      tip={cast.connected ? `Casting to ${cast.device ?? 'a TV'}: stop` : 'Play it on a TV (Chromecast)'}
-      pressed={cast.connected}
-      className={cast.connected ? 'text-accent' : ''}
-      onClick={() => (cast.connected ? stopCasting() : void startCasting().catch(() => undefined))}
-    >
-      <Icon d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01" />
-    </IconButton>
-  )
-}
 
 function IconButton({
   label,
@@ -430,7 +421,7 @@ function Controls({ player }: { player: PlayerState }) {
           type="button"
           aria-label={busy ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="mx-1 flex size-11 items-center justify-center rounded-full bg-text text-bg transition-transform hover:scale-105"
+          className="mx-1 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
         >
           <PlayPauseGlyph busy={busy} />
         </button>
@@ -465,6 +456,28 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 }
 
 // --- the progress line --------------------------------------------------------------------
+
+/** The song's curve rising from the bar's top edge (one way: now playing's is mirrored):
+ * played in the accent colour; taller under the pointer. */
+function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
+  const clip = useId()
+  return (
+    <svg
+      viewBox="0 0 1000 1"
+      preserveAspectRatio="none"
+      className={`pointer-events-none absolute inset-x-0 top-0 w-full origin-bottom -translate-y-full transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-5' : 'h-3'}`}
+      aria-hidden
+    >
+      <defs>
+        <clipPath id={clip}>
+          <rect width={Math.min(1, done) * 1000} height={1} />
+        </clipPath>
+      </defs>
+      <path d={curve} className="fill-text/25" />
+      <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+    </svg>
+  )
+}
 
 /** The progress line's hit area along the bar's top edge (the line itself is the frame's):
  * the line grows under the pointer and shows the times; press anywhere on it, or drag, to
@@ -516,6 +529,14 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
+      {hover !== null && length > 0 && (
+        // Where a click would go: a ball, as the volume's.
+        <span
+          data-testid="hover-mark"
+          className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow"
+          style={{ left: `${(hover / length) * 100}%` }}
+        />
+      )}
       {(hover !== null || drag !== null) && length > 0 && (
         <div className="pointer-events-none absolute -top-5 flex w-full justify-between px-3 text-[11px] text-muted tabular-nums">
           <span>{clock(shown)}</span>

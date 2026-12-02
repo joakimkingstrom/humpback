@@ -1,7 +1,8 @@
 /**
  * The progress curve (as Plexamp draws it): a song's loudness along it, from Plex's analysis,
- * shaped for drawing. Plex gives one level per point (dB); the curve is drawn mirrored above
- * and below the line, loud parts tall, quiet ones low, the quietest still a sliver.
+ * shaped for drawing. Plex gives one level per point (dB); now playing draws the curve mirrored
+ * above and below the line, the bar's rises from its top edge; loud parts tall, quiet ones
+ * low, the quietest still a sliver.
  */
 
 /** How far below the song's loudest a level still shows (dB). */
@@ -26,4 +27,13 @@ export function outline(h: number[], width = h.length): string {
   const top = h.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${(1 - v).toFixed(3)}`)
   const bottom = h.map((_, k) => h.length - 1 - k).map((i) => `L${x(i)} ${(1 + h[i]).toFixed(3)}`)
   return `${top.join('')}${bottom.join('')}Z`
+}
+
+/** The curve one way only (the bar's, rising from its top edge): an SVG path for heights in
+ * a box `width` wide and 1 tall, the line along the bottom. */
+export function rise(h: number[], width = h.length): string {
+  if (!h.length) return ''
+  const step = width / Math.max(1, h.length - 1)
+  const top = h.map((v, i) => `L${(i * step).toFixed(2)} ${(1 - v).toFixed(3)}`)
+  return `M0 1${top.join('')}L${width} 1Z`
 }
