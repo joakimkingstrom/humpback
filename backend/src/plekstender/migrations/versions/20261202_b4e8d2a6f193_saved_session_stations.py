@@ -3,7 +3,7 @@
 A saved session keeps a station of Plekstender's that was playing, to carry it on.
 
 Revision ID: b4e8d2a6f193
-Revises: f5c1a8e3b276
+Revises: a7c3e91b4d58
 Create Date: 2026-12-02 14:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "b4e8d2a6f193"
-down_revision: str | None = "f5c1a8e3b276"
+down_revision: str | None = "a7c3e91b4d58"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
