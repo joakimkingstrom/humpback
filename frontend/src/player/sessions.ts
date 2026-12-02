@@ -1,10 +1,12 @@
 import { deleteSession, postSession, type SavedSession } from '../api/sessions'
-import { current, getPlayerState, playingSource, resumeSession, stop } from './engine'
+import { NO_DIALS } from '../dials'
+import { current, getPlayerState, playingSource, playingStation, resumeSession, stop, type StationSnapshot } from './engine'
 
 /**
  * Sessions (Play): "Save this session" keeps what's playing for later (a week): Plex's queue,
  * the song and the place in it, and the songs from there on. The music stops. Resuming carries
- * on Plex's queue if Plex still has it (a radio goes on), or plays the saved songs.
+ * on Plex's queue if Plex still has it (a radio goes on), or plays the saved songs; a station of
+ * Plekstender's goes on from where it was.
  */
 
 const KEEP_SONGS = 50
@@ -22,6 +24,7 @@ export async function saveThisSession(): Promise<SavedSession> {
     item_id: item.item_id,
     position: Math.floor(s.position),
     songs: s.items.slice(s.index, s.index + KEEP_SONGS).map((x) => ({ rating_key: x.rating_key, title: x.title, artist: x.artist, thumb: x.thumb })),
+    station: playingStation(),
   })
   stop()
   return saved
@@ -36,12 +39,27 @@ export async function resumeSaved(serverId: number, saved: SavedSession): Promis
     label: saved.label ?? null,
     source: saved.source ?? null,
     songs: saved.songs.map((x) => x.rating_key),
+    station: stationOf(saved.station),
   })
   await deleteSession(serverId, saved.id).catch(() => undefined)
 }
 
+/** A saved station, with what's left out filled in. */
+function stationOf(st: SavedSession['station']): StationSnapshot | null {
+  if (!st) return null
+  return {
+    id: st.id ?? null,
+    name: st.name,
+    spec: { source: { kind: 'library', ...st.spec.source }, dj: st.spec.dj ?? 'bridge', left_out: st.spec.left_out ?? [], dials: { ...NO_DIALS, ...st.spec.dials } },
+    rules: { queue: st.rules.queue ?? 'shown', skip: st.rules.skip ?? true, back: st.rules.back ?? true },
+    played: st.played ?? [],
+    elapsed_s: st.elapsed_s ?? 0,
+  }
+}
+
 /** What it was, in a word or two: "Radio", "An album"… */
-export function sessionKind(saved: Pick<SavedSession, 'source'>): string {
+export function sessionKind(saved: Pick<SavedSession, 'source' | 'station'>): string {
+  if (saved.station) return 'A station'
   switch (saved.source?.kind) {
     case 'station':
       return 'A radio'
