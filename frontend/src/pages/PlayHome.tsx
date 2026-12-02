@@ -9,7 +9,10 @@ import { useRediscover, useStatsOverview } from '../api/stats'
 import { MoreButton } from '../components/QuickMenu'
 import { Tooltip } from '../components/Tooltip'
 import { Dialog } from '../components/Dialog'
+import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
+import { useLiveSettings, useLiveShows } from '../api/live'
+import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { start, usePlayer } from '../player/engine'
 import { openQuickMenu, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
@@ -56,6 +59,8 @@ const WIDGETS: Record<string, Widget> = {
   albums: { name: 'Albums in rotation', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
   rediscover: { name: 'Rediscover', about: "Songs you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
   added: { name: 'Recently added', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
+  yearago: { name: 'A year ago', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
+  gigs: { name: 'Gigs coming up', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
 export function PlayHomePage() {
@@ -560,5 +565,50 @@ function Radios({ serverId }: { serverId: number }) {
       <YourStations serverId={serverId} large={large} />
       <Stations serverId={serverId} large={large} />
     </div>
+  )
+}
+
+/** What you played this week last year: its albums, most played first. */
+function YearAgo({ serverId }: { serverId: number }) {
+  const n = TILES[useSize()]
+  const then = useStatsOverview('yearago', serverId)
+  if (then.isPending) return <Spinner />
+  const albums = (then.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
+  if (!albums.length) return <Empty text="Nothing played this week last year." />
+  return (
+    <Row>
+      {albums.map((a) => (
+        <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }} />
+      ))}
+    </Row>
+  )
+}
+
+/** Gigs coming up near you by the artists you listen to (Explore's gigs); the ones you've got
+ * tickets for first. */
+function Gigs({ serverId }: { serverId: number }) {
+  const n = GIGS[useSize()]
+  const settings = useLiveSettings()
+  const shows = useLiveShows({}, false)
+  if (settings.isPending || shows.isPending) return <Spinner />
+  if (!settings.data?.place_name)
+    return (
+      <p className="text-sm text-muted">
+        Set your place on{' '}
+        <Link to="/gigs" className="text-accent hover:underline">
+          Gigs
+        </Link>{' '}
+        (in Explore) to see gigs near you by the artists you listen to.
+      </p>
+    )
+  const list = (shows.data?.shows ?? []).filter((show) => !isOver(show))
+  const ordered = [...list.filter((x) => x.got_ticket), ...list.filter((x) => !x.got_ticket)].slice(0, n)
+  if (!ordered.length) return <Empty text="No gigs found near you yet." />
+  return (
+    <ul className="-mx-3 divide-y divide-border">
+      {ordered.map((show) => (
+        <GigRow key={show.id} show={show} serverId={serverId} />
+      ))}
+    </ul>
   )
 }

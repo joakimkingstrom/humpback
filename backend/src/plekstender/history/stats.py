@@ -17,7 +17,7 @@ from plekstender.sync.parse import normalise_artist, normalise_title
 
 # Last.fm listens have no duration; listening time counts them at a typical song length.
 ASSUMED_DURATION_MS = 215_000
-RANGE_PATTERN = r"^(7d|30d|365d|all|y\d{4})$"
+RANGE_PATTERN = r"^(7d|30d|365d|all|y\d{4}|yearago)$"
 
 Bucket = Literal["day", "week", "month"]
 
@@ -43,7 +43,8 @@ class Period:
 
 
 def resolve_period(key: str, tz: ZoneInfo, now: dt.datetime | None = None) -> Period:
-    """A range key ("7d", "30d", "365d", "y2024", "all") as times in the user's zone."""
+    """A range key ("7d", "30d", "365d", "y2024", "all", "yearago": this week a year ago,
+    the seven days around today's date last year) as times in the user's zone."""
     now = now or dt.datetime.now(dt.UTC)
     local_now = now.astimezone(tz)
     today = dt.datetime.combine(local_now.date(), dt.time(), tz)
@@ -61,6 +62,9 @@ def resolve_period(key: str, tz: ZoneInfo, now: dt.datetime | None = None) -> Pe
         return Period(key, start, end, dt.datetime(year - 1, 1, 1, tzinfo=tz), "week")
     if key == "all":
         return Period(key, None, now, None, "month")
+    if key == "yearago":
+        ago = today - dt.timedelta(days=365)
+        return Period(key, ago - dt.timedelta(days=3), ago + dt.timedelta(days=4), None, "day")
     raise StatsError(f"Unknown range {key!r}.")
 
 
