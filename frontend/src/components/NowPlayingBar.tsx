@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
-import type { QueueItem } from '../api/player'
+import { useLevels, type QueueItem } from '../api/player'
+import { heights, outline } from '../player/levels'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
 import {
@@ -102,6 +103,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
+  // The song's curve along the top edge, as in now playing (the line again in the mini
+  // player's ring, and while there's none).
+  const levels = useLevels(player.serverId, item.rating_key)
+  const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
+  const curved = Boolean(curve) && !isMini && !mini
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -218,10 +224,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           </div>
         )}
       </div>
-      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''}`} width="1" height="1" aria-hidden>
+      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''} ${curved ? 'np-curved' : ''}`} width="1" height="1" aria-hidden>
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
+      {curved && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
@@ -467,6 +474,28 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 }
 
 // --- the progress line --------------------------------------------------------------------
+
+/** The song's curve along the bar's top edge (above and below it, as in now playing): played
+ * in the accent colour; taller under the pointer. */
+function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
+  const clip = useId()
+  return (
+    <svg
+      viewBox="0 0 1000 2"
+      preserveAspectRatio="none"
+      className={`pointer-events-none absolute inset-x-0 top-0 w-full -translate-y-1/2 transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-6' : 'h-3.5'}`}
+      aria-hidden
+    >
+      <defs>
+        <clipPath id={clip}>
+          <rect width={Math.min(1, done) * 1000} height={2} />
+        </clipPath>
+      </defs>
+      <path d={curve} className="fill-text/25" />
+      <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+    </svg>
+  )
+}
 
 /** The progress line's hit area along the bar's top edge (the line itself is the frame's):
  * the line grows under the pointer and shows the times; press anywhere on it, or drag, to
