@@ -16,6 +16,7 @@ import {
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
+import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions } from './fades'
 import { fetchRadioNext, specOf, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -147,14 +148,15 @@ export function current(): QueueItem | null {
 
 // --- the decks ----------------------------------------------------------------------------
 
-type Deck = { el: HTMLAudioElement; itemId: number | null }
+// `gain` is the deck's fade (0 to 1), under the volume.
+type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number }
 let decks: [Deck, Deck] | null = null
 let live = 0 // which deck is playing
 
 function makeDeck(): Deck {
   const el = new Audio()
   el.preload = 'auto'
-  return { el, itemId: null }
+  return { el, itemId: null, gain: 1 }
 }
 
 function getDecks(): [Deck, Deck] {
@@ -180,7 +182,8 @@ function wire(deck: Deck, n: number) {
   el.addEventListener('timeupdate', () => {
     if (!mine()) return
     set({ position: el.currentTime })
-    if (Number.isFinite(el.duration) && el.duration - el.currentTime < PRELOAD_LEFT_S) preloadNext()
+    if (Number.isFinite(el.duration) && el.duration - el.currentTime < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
+    maybeFade(el)
     positionToMediaSession()
   })
   el.addEventListener('durationchange', () => {
@@ -218,10 +221,74 @@ function wire(deck: Deck, n: number) {
 function applyVolume() {
   if (!decks) return
   for (const d of decks) {
-    d.el.volume = state.volume
+    d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain))
     d.el.muted = state.muted
   }
 }
+
+// --- fades (phase 4: sweet fades, and when you skip) ------------------------------------------
+
+let fades: FadeOptions = { on: true, seconds: 15, onSkip: true }
+
+/** The fade settings the engine follows (Settings → Player; kept up to date by the app). */
+export function setFades(next: FadeOptions) {
+  fades = next
+}
+
+const ramps = new Map<Deck, ReturnType<typeof setInterval>>()
+
+/** A deck's fade over `seconds`, along `curve` (progress 0 to 1 → level), then `done`. */
+function ramp(deck: Deck, seconds: number, curve: (p: number) => number, done?: () => void) {
+  stopRamp(deck)
+  const t0 = Date.now()
+  const step = () => {
+    const p = seconds > 0 ? (Date.now() - t0) / (seconds * 1000) : 1
+    deck.gain = curve(p)
+    applyVolume()
+    if (p >= 1) {
+      stopRamp(deck)
+      done?.()
+    }
+  }
+  ramps.set(deck, setInterval(step, 50))
+  step()
+}
+
+function stopRamp(deck: Deck) {
+  const t = ramps.get(deck)
+  if (t !== undefined) clearInterval(t)
+  ramps.delete(deck)
+}
+
+/** Let go of a deck (its song stops, its fade ends). */
+function release(deck: Deck) {
+  stopRamp(deck)
+  deck.el.pause()
+  deck.el.removeAttribute('src')
+  deck.itemId = null
+  deck.gain = 1
+}
+
+/** The song before, still fading out under the playing one: gone (paused or stopped). */
+function dropFading() {
+  if (!decks) return
+  for (const d of decks) if (d !== playing() && ramps.has(d)) release(d)
+}
+
+/** Near its end, the playing song fades into the next (if it's loaded and they aren't gapless
+ * on an album). */
+function maybeFade(el: HTMLAudioElement) {
+  if (!fades.on || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
+  const now = current()
+  const next = state.items[state.index + 1]
+  if (!now || !next || spare().itemId !== next.item_id) return
+  const plan = fadePlan(now, next, fades)
+  if (!plan || el.duration - el.currentTime > plan.start) return
+  void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in } })
+}
+
+/** A skip's fade, when something's playing. */
+const skipping = () => (state.status === 'playing' ? (skipFade(fades) ?? undefined) : undefined)
 
 /** Whether this browser plays the song's file as it is (Chrome and Firefox don't play ALAC). */
 export function browserPlays(item: QueueItem): boolean {
@@ -257,7 +324,7 @@ function load(deck: Deck, item: QueueItem, at = 0) {
 
 /** Play the song at `index` in `items` (from `at` seconds), on the deck that has it loaded if
  * one does. */
-async function playIndex(index: number, { at = 0, autoplay = true } = {}): Promise<void> {
+async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?: number; autoplay?: boolean; fade?: { out: number; in: number } } = {}): Promise<void> {
   const item = state.items[index]
   if (!item) return
   const before = current()
@@ -267,16 +334,23 @@ async function playIndex(index: number, { at = 0, autoplay = true } = {}): Promi
     return advance(1)
   }
   const old = playing()
-  if (spare().itemId === item.item_id) live = 1 - live // already loaded: hand over
+  // A fade: the song before goes on, fading out, on its deck, while this one comes in on the other.
+  const crossing = Boolean(fade && autoplay && !old.el.paused && old.itemId !== null && old.itemId !== item.item_id)
+  if (spare().itemId === item.item_id || crossing) live = 1 - live // (already loaded: hand over)
   const deck = playing()
-  if (!old.el.paused) {
-    ownPause = deck === old
-    old.el.pause()
+  if (crossing) {
+    const from = old.gain
+    ramp(old, fade!.out, (p) => from * fadeOut(p), () => old !== playing() && release(old))
+  } else {
+    if (!old.el.paused) {
+      ownPause = deck === old
+      old.el.pause()
+    }
+    if (deck !== old) release(old)
   }
-  if (deck !== old) {
-    old.el.removeAttribute('src')
-    old.itemId = null
-  }
+  stopRamp(deck)
+  deck.gain = crossing ? 0 : 1
+  applyVolume()
   set({ index, position: at, duration: (item.duration_ms ?? 0) / 1000, status: autoplay ? 'loading' : 'paused' })
   load(deck, item, at)
   mediaSession(item)
@@ -285,6 +359,7 @@ async function playIndex(index: number, { at = 0, autoplay = true } = {}): Promi
   void topUp()
   if (autoplay) {
     stopAudio() // (a preview playing stops)
+    if (crossing) ramp(deck, fade!.in, fadeIn)
     try {
       await deck.el.play()
     } catch {
@@ -338,16 +413,16 @@ async function cantPlay(): Promise<void> {
 }
 
 /** On by `step` songs; at the end of the queue, round again (repeat all) or stop. */
-async function advance(step: 1 | -1): Promise<void> {
+async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promise<void> {
   const next = state.index + step
-  if (state.items[next]) return playIndex(next)
+  if (state.items[next]) return playIndex(next, { fade })
   if (step === 1 && state.items.length && state.index >= 0) {
     // Maybe the window just ends here: read more around the playing song.
     await windowAround(current()!.item_id, true)
-    if (state.items[state.index + 1]) return playIndex(state.index + 1)
+    if (state.items[state.index + 1]) return playIndex(state.index + 1, { fade })
     if (state.station) {
       await topUp(true)
-      if (state.items[state.index + 1]) return playIndex(state.index + 1)
+      if (state.items[state.index + 1]) return playIndex(state.index + 1, { fade })
     }
     if (state.repeat === 'all' && source && state.serverId !== null) return start(state.serverId, source, state.label)
     if (await autoplay()) return
@@ -597,6 +672,7 @@ export function showNote(text: string) {
 }
 
 export function pause() {
+  dropFading()
   playing().el.pause()
 }
 
@@ -625,20 +701,20 @@ export function canGoBack(): boolean {
 
 export function next() {
   if (!canSkip()) return
-  void advance(1)
+  void advance(1, skipping())
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */
 export function previous() {
   if (!canGoBack()) return
   if (state.position > 3 || state.index <= 0) return seek(0)
-  void playIndex(state.index - 1)
+  void playIndex(state.index - 1, { fade: skipping() })
 }
 
 export function jumpTo(itemId: number) {
   const i = state.items.findIndex((x) => x.item_id === itemId)
   if ((i > state.index && !canSkip()) || (i < state.index && !canGoBack())) return
-  if (i >= 0) void playIndex(i)
+  if (i >= 0) void playIndex(i, { fade: skipping() })
 }
 
 export function seek(seconds: number) {
@@ -681,13 +757,7 @@ export async function toggleShuffle() {
 /** Stop and close the player (the bar goes). */
 export function stop() {
   if (current()) timeline('stopped')
-  if (decks) {
-    for (const d of decks) {
-      d.el.pause()
-      d.el.removeAttribute('src')
-      d.itemId = null
-    }
-  }
+  if (decks) for (const d of decks) release(d)
   source = null
   radioPlayed = []
   radioIds = []

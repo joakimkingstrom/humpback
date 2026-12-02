@@ -223,6 +223,75 @@ it('stops after a few songs fail in a row, instead of racing through the queue',
   expect(s.error).toContain('may be down')
 })
 
+/** The two decks' elements (made by the engine), the playing one first. */
+function elements() {
+  return [...new Set((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts as HTMLMediaElement[])]
+}
+
+it('fades a song into the next near its end, and lets the old one go once faded', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  // Two songs from different albums (an album's are played gapless).
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_rating_key: 200 + i })) as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 2, onSkip: true })
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    first.currentTime = 199
+    first.dispatchEvent(new Event('timeupdate')) // (loads the next song, and it's time to fade)
+    await flush()
+    expect(playingSrc(e)).toBe(301)
+    expect(first.paused).toBe(false) // still playing, fading out
+    vi.advanceTimersByTime(1000)
+    expect(first.volume).toBeLessThan(0.8)
+    expect(first.volume).toBeGreaterThan(0)
+    vi.advanceTimersByTime(1200)
+    expect(first.paused).toBe(true) // faded out, let go
+    expect(first.getAttribute('src')).toBeNull()
+    const second = elements().find((x) => x !== first)!
+    expect(second.volume).toBeCloseTo(0.8)
+  } finally {
+    vi.useRealTimers()
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
+it('crossfades briefly when you skip', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  e.setFades({ on: true, seconds: 15, onSkip: true })
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    e.next()
+    await flush()
+    expect(playingSrc(e)).toBe(301)
+    expect(first.paused).toBe(false) // the song skipped fades out…
+    vi.advanceTimersByTime(3100)
+    expect(first.paused).toBe(true) // …over 3 seconds
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("cuts straight over when skip fades are off", async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setFades({ on: true, seconds: 15, onSkip: false })
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  const first = elements()[0]
+  e.next()
+  await flush()
+  // The same deck plays the next song at once; nothing else is still sounding.
+  expect(first.src).toContain('/tracks/301/stream')
+  expect(elements().filter((x) => !x.paused)).toEqual([first])
+})
+
 it('autoplays a radio of the last song when an album ends, roaming as far as set', async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
