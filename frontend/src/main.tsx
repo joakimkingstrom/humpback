@@ -39,6 +39,7 @@ import { ScoresPage } from './pages/ScoresPage'
 import { TastePage } from './pages/TastePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
 import { CommonSettingsPage, PlayerSettingsPage } from './pages/SettingsTabs'
+import { SharePage } from './pages/SharePage'
 import { StationEditorPage } from './pages/StationEditor'
 import { JobsPage } from './pages/JobsPage'
 import { NewMusicSettingsPage } from './pages/NewMusicSettingsPage'
@@ -62,6 +63,8 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // A public link's page: outside the app, without logging in.
+  { path: '/s/:token', element: <SharePage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
   {
     element: <Layout />,

@@ -106,6 +106,8 @@ export function menuItems(
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
     togglePin?: () => void
+    /** Public links are on: the item to share an album or a song. */
+    share?: () => void
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -143,6 +145,7 @@ export function menuItems(
     add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
+    if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
     return pin()
   }
   if (t.kind === 'artist') {
@@ -165,6 +168,7 @@ export function menuItems(
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
   if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
+  if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
   return items
 }
 
@@ -177,6 +181,7 @@ const ICONS = {
   versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',

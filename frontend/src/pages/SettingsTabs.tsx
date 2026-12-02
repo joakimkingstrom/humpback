@@ -1,5 +1,6 @@
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
+import { SharingSettings } from '../components/SharingSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
 import { useTheme } from '../theme'
@@ -147,6 +148,10 @@ export function CommonSettingsPage() {
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
         <ServersPage />
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Sharing</h2>
+        <SharingSettings />
       </section>
     </div>
   )

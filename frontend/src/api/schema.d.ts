@@ -6077,6 +6077,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sharing */
+        get: operations["get_sharing_api_sharing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Sharing */
+        put: operations["put_sharing_api_admin_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Share
+         * @description A public link to an album or a song of the user's.
+         */
+        post: operations["make_share_api_servers__server_id__shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shares
+         * @description The links still working: the user's own, or (admins) everyone's.
+         */
+        get: operations["list_shares_api_shares_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Share
+         * @description Revoke a link (its maker's, or anyone's for an admin): it stops working at once.
+         */
+        delete: operations["revoke_share_api_shares__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Share */
+        get: operations["public_share_api_s__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Cover */
+        get: operations["public_cover_api_s__token__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/tracks/{n}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Stream
+         * @description A song on the link, in ranges (listening, not a file to save): within the link's plays
+         *     an hour and its bandwidth a day.
+         */
+        get: operations["public_stream_api_s__token__tracks__n__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11670,6 +11819,40 @@ export interface components {
             is_owner: boolean;
         };
         /**
+         * PublicShareOut
+         * @description What a public link shares (for its page, without logging in).
+         */
+        PublicShareOut: {
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Year */
+            year: number | null;
+            /** By */
+            by: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Tracks */
+            tracks: components["schemas"]["PublicTrack"][];
+        };
+        /** PublicTrack */
+        PublicTrack: {
+            /**
+             * N
+             * @description Its place on the link (what plays it).
+             */
+            n: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+        };
+        /**
          * QueueAdd
          * @description Songs to put into the queue, kept in this order: after an item, or at the end.
          */
@@ -12992,6 +13175,51 @@ export interface components {
              */
             claimed: boolean;
         };
+        /** ShareLinkIn */
+        ShareLinkIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "song";
+            /** Rating Key */
+            rating_key: number;
+            /**
+             * Expiry
+             * @default never
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+        };
+        /** ShareLinkOut */
+        ShareLinkOut: {
+            /** Id */
+            id: number;
+            /** Token */
+            token: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Plays */
+            plays: number;
+            /**
+             * By
+             * @description Who made it.
+             */
+            by: string;
+        };
         /** ShareOut */
         ShareOut: {
             /** Name */
@@ -13001,6 +13229,85 @@ export interface components {
              * @description Per year in `years`: the share of matched listens.
              */
             shares: number[];
+        };
+        /** SharingAddress */
+        SharingAddress: {
+            /** Url */
+            url: string;
+            /**
+             * Source
+             * @description APP_URL, Tailscale or EXTRA_ORIGINS.
+             */
+            source: string;
+            /**
+             * Https
+             * @description Links work here (https only).
+             */
+            https: boolean;
+        };
+        /**
+         * SharingOut
+         * @description Public links: whether they're on, where they work, and the admin's settings.
+         */
+        SharingOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Can Enable
+             * @description One of the app's addresses is https.
+             */
+            can_enable: boolean;
+            /** Addresses */
+            addresses: components["schemas"]["SharingAddress"][];
+            /**
+             * Address
+             * @description The address offered first.
+             */
+            address: string | null;
+            /**
+             * Expiry
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+            /** Bandwidth Mb */
+            bandwidth_mb: number | null;
+            /** Plays Per Hour */
+            plays_per_hour: number | null;
+        };
+        /**
+         * SharingSettings
+         * @description The admin's settings for public links.
+         */
+        SharingSettings: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Address
+             * @description Offered first.
+             */
+            address?: string | null;
+            /**
+             * Expiry
+             * @description What a new link offers first.
+             * @default never
+             * @enum {string}
+             */
+            expiry: "never" | "1" | "7" | "30";
+            /**
+             * Bandwidth Mb
+             * @description Each link, a day (None: no limit).
+             * @default 2000
+             */
+            bandwidth_mb: number | null;
+            /**
+             * Plays Per Hour
+             * @description Each link (None: no limit).
+             * @default 60
+             */
+            plays_per_hour: number | null;
         };
         /** ShrinkCoversIn */
         ShrinkCoversIn: {
@@ -25204,6 +25511,255 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LidarrOptionsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sharing_api_sharing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingOut"];
+                };
+            };
+        };
+    };
+    put_sharing_api_admin_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_share_api_servers__server_id__shares_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shares_api_shares_get: {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_api_shares__share_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_share_api_s__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_cover_api_s__token__cover_get: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_stream_api_s__token__tracks__n__stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

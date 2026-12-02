@@ -3595,6 +3595,65 @@ class TracklistsOut(BaseModel):
     albums: list[AlbumTracklist]
 
 
+# --- public links -------------------------------------------------------------------------
+
+
+class SharingAddress(BaseModel):
+    url: str
+    source: str = Field(description="APP_URL, Tailscale or EXTRA_ORIGINS.")
+    https: bool = Field(description="Links work here (https only).")
+
+
+class SharingOut(BaseModel):
+    """Public links: whether they're on, where they work, and the admin's settings."""
+
+    enabled: bool
+    can_enable: bool = Field(description="One of the app's addresses is https.")
+    addresses: list[SharingAddress]
+    address: str | None = Field(description="The address offered first.")
+    expiry: Literal["never", "1", "7", "30"]
+    bandwidth_mb: int | None
+    plays_per_hour: int | None
+
+
+class ShareLinkIn(BaseModel):
+    kind: Literal["album", "song"]
+    rating_key: int
+    expiry: Literal["never", "1", "7", "30"] = "never"
+
+
+class ShareLinkOut(BaseModel):
+    id: int
+    token: str
+    kind: str
+    title: str
+    subtitle: str | None
+    created_at: dt.datetime
+    expires_at: dt.datetime | None
+    revoked_at: dt.datetime | None
+    plays: int
+    by: str = Field(description="Who made it.")
+
+
+class PublicTrack(BaseModel):
+    n: int = Field(description="Its place on the link (what plays it).")
+    title: str
+    artist: str | None
+    duration_ms: int | None
+
+
+class PublicShareOut(BaseModel):
+    """What a public link shares (for its page, without logging in)."""
+
+    kind: str
+    title: str
+    artist: str | None
+    year: int | None
+    by: str
+    expires_at: dt.datetime | None
+    tracks: list[PublicTrack]
+
+
 # --- radio stations ----------------------------------------------------------------------
 
 
