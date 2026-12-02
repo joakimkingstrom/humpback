@@ -48,7 +48,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
       )}
       {a && (
         <section className="relative">
-          {picture && <ArtistPicture serverId={serverId} artistKey={a.rating_key} fallback={picture} />}
+          <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
           <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
           <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
             <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline">
@@ -141,7 +141,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
       )}
       {a && (
         <p className="relative text-xs text-muted">
-          The bio from Plex{band.length ? '; the members from MusicBrainz' : ''}; the picture from fanart.tv when it has one.
+          The bio from Plex{band.length ? '; the members from MusicBrainz' : ''}; the picture from fanart.tv when Plex has none.
         </p>
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
@@ -149,14 +149,17 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   )
 }
 
-/** The artist's picture: fanart.tv's background when it has one, else Plex's. */
-function ArtistPicture({ serverId, artistKey, fallback }: { serverId: number; artistKey: number; fallback: string }) {
-  const [src, setSrc] = useState(`/api/servers/${serverId}/library/artists/${artistKey}/fanart/background`)
+/** The artist's picture: Plex's when it has one, else fanart.tv's background; nothing when
+ * neither has one. */
+function ArtistPicture({ serverId, artistKey, plex }: { serverId: number; artistKey: number; plex: string | null }) {
+  const fanart = `/api/servers/${serverId}/library/artists/${artistKey}/fanart/background`
+  const [src, setSrc] = useState<string | null>(plex ?? fanart)
+  if (!src) return null
   return (
     <img
       src={src}
       alt=""
-      onError={() => src !== fallback && setSrc(fallback)}
+      onError={() => setSrc(src === fanart ? null : fanart)}
       className="-mx-5 -mt-1 mb-4 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
     />
   )
