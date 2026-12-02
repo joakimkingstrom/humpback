@@ -652,6 +652,9 @@ class TrackOut(BaseModel):
     album_rating_key: int | None
     album_title: str | None
     album_thumb: str | None
+    artist_rating_key: int | None = Field(
+        default=None, description="The album's artist (Plex's grandparent), for the song's menu."
+    )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
     cover_of: CoverOf | None = Field(
@@ -1498,6 +1501,7 @@ class RediscoverSongOut(BaseModel):
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = Field(description="Hidden from Rediscover (only listed when asked for).")
+    artist_rating_key: int | None = Field(default=None, description="The album's artist.")
 
 
 class RediscoverListOut(BaseModel):

@@ -569,6 +569,7 @@ function TrackList({
     artist: t.original_title,
     album: t.album_title,
     albumKey: t.album_rating_key,
+    artistKey: t.artist_rating_key,
     thumb: t.album_thumb,
     songs: tracks.map((x) => x.rating_key),
   })

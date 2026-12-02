@@ -12616,6 +12616,11 @@ export interface components {
              * @description Hidden from Rediscover (only listed when asked for).
              */
             hidden: boolean;
+            /**
+             * Artist Rating Key
+             * @description The album's artist.
+             */
+            artist_rating_key?: number | null;
         };
         /** ReleaseArtistOut */
         ReleaseArtistOut: {
@@ -14529,6 +14534,16 @@ export interface components {
             rating_key: number | null;
             /** Thumb */
             thumb: string | null;
+            /**
+             * Track Rating Key
+             * @description Tracks: the song itself in the library (one release of it).
+             */
+            track_rating_key?: number | null;
+            /**
+             * Artist Rating Key
+             * @description Tracks: the album's artist in the library.
+             */
+            artist_rating_key?: number | null;
         };
         /** TrackFileOut */
         TrackFileOut: {
@@ -14599,6 +14614,11 @@ export interface components {
             album_title: string | null;
             /** Album Thumb */
             album_thumb: string | null;
+            /**
+             * Artist Rating Key
+             * @description The album's artist (Plex's grandparent), for the song's menu.
+             */
+            artist_rating_key?: number | null;
             /**
              * Listens
              * @description Your listens of this song (all sources).
