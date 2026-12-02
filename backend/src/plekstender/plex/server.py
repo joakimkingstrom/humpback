@@ -544,6 +544,21 @@ class PlexServerClient:
         Plexamp does, so Plex shows it in Now Playing and counts the play."""
         await self._request("/:/timeline", params=params, player=player)
 
+    async def sonic_path(self, section_key: str, start: int, end: int) -> list[dict[str, Any]]:
+        """The songs that lead sonically from one song to another (in order, the two ends
+        included where Plex includes them), as Plexamp's DJs ask for them (needs Plex Pass
+        sonic analysis; otherwise empty or 404)."""
+        data = await self._get(
+            f"/library/sections/{section_key}/computePath",
+            params={
+                "startID": start,
+                "endID": end,
+                "excludeElements": "Media,Genre,Mood,Style",
+            },
+        )
+        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
+        return items
+
     async def nearest(self, rating_key: int, limit: int = 30) -> list[dict[str, Any]]:
         """Sonically similar items (needs Plex Pass sonic analysis; otherwise empty or 404)."""
         data = await self._get(

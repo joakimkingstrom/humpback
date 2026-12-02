@@ -48,6 +48,29 @@ export function PlayerSettingsPage() {
           </span>
         </label>
       </Card>
+      <Card title="Radios">
+        <div className="space-y-4">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Autoplay</span>
+              <span className="block text-muted">When what you started ends (an album, a playlist, songs), a radio of its last song carries on.</span>
+            </span>
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>
+              <span className="block font-medium">How far Plex's radios roam</span>
+              <span className="block text-muted">Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.</span>
+            </span>
+            <Segmented
+              label="How far Plex's radios roam"
+              value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
+              options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
+              onChange={(n) => put({ radio_degrees: Number(n) })}
+            />
+          </div>
+        </div>
+      </Card>
       <Card title="The mini player">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted">Its size, when you make the bar small (the button at the bar's right end).</span>

@@ -3,7 +3,7 @@
 Public links to an album or a song (plekstender.sharing).
 
 Revision ID: f5c1a8e3b276
-Revises: c4a8e2f61d07
+Revises: e2b7c94d1a38
 Create Date: 2026-12-02 03:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f5c1a8e3b276"
-down_revision: str | None = "c4a8e2f61d07"
+down_revision: str | None = "e2b7c94d1a38"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

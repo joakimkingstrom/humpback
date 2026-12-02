@@ -6,6 +6,7 @@ import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
+import { setPlayerOptions } from '../player/engine'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -110,6 +111,8 @@ export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
   const playerSettings = usePlayerSettings()
+  // The engine follows the player's settings (autoplay, how far Plex's radios roam).
+  useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()

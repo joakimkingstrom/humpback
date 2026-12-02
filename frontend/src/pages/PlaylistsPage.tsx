@@ -24,7 +24,8 @@ import {
   type SeedTrack,
 } from '../api/playlists'
 import { Dialog } from '../components/Dialog'
-import { DjDials, NO_DIALS, type DialValues } from '../components/DjDials'
+import { DjDials, type DialValues } from '../components/DjDials'
+import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { Segmented } from '../components/Segmented'

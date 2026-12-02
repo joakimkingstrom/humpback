@@ -40,6 +40,7 @@ import { TastePage } from './pages/TastePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
 import { CommonSettingsPage, PlayerSettingsPage } from './pages/SettingsTabs'
 import { SharePage } from './pages/SharePage'
+import { StationEditorPage } from './pages/StationEditor'
 import { JobsPage } from './pages/JobsPage'
 import { NewMusicSettingsPage } from './pages/NewMusicSettingsPage'
 import { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } from './pages/SettingsPage'
@@ -103,6 +104,7 @@ const router = createBrowserRouter([
       },
       { path: 'play', element: <PlayHomePage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
+      { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'library/artists/:key', element: <ArtistPage /> },
       { path: 'library/albums/:key', element: <AlbumPage /> },
       { path: 'library/tags/:id', element: <TagPage /> },
