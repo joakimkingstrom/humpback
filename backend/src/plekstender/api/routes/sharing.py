@@ -1,16 +1,21 @@
-"""Public links (plekstender.sharing): the admin's settings, making, listing and revoking links,
-and the routes a link's page uses without logging in (the only ones that work without)."""
+"""Public links (plekstender.sharing): the admin's settings, making, listing and revoking links
+(to an album, a song, a mix tape or a CD), and the routes a link's page uses without logging
+in (the only ones that work without)."""
 
 from __future__ import annotations
 
+import asyncio
+import base64
+import binascii
 import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import Response as RawResponse
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from plekstender import sharing
 from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
@@ -20,6 +25,7 @@ from plekstender.api.routes.player import stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    MixLook,
     PublicShareOut,
     PublicTrack,
     ShareLinkIn,
@@ -27,8 +33,9 @@ from plekstender.api.schemas import (
     SharingAddress,
     SharingOut,
 )
+from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.config import Settings
-from plekstender.db.models import Album, Artist, ShareLink, Track, User, UserServer
+from plekstender.db.models import Album, Artist, Playlist, ShareLink, Track, User, UserServer
 from plekstender.plex.tv import PlexError
 
 router = APIRouter(prefix="/api", tags=["sharing"])
@@ -101,7 +108,20 @@ async def make_share(
     if not _out(settings, await sharing.get_settings(db)).enabled:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Public links are off")
     us = await get_user_server(db, user, server_id)
-    if body.kind == "album":
+    songs: list[int] | None = None
+    picture: bytes | None = None
+    if body.kind in ("tape", "cd"):
+        if body.look is None or not body.songs:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs songs and a look"
+            )
+        playlist = await db.get(Playlist, body.rating_key)
+        if playlist is None or playlist.user_server_id != us.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
+        songs = await _mix_songs(db, user, us, body.kind, body.songs)
+        picture = await _picture(body.picture) if body.picture else None
+        title, subtitle = body.look.title, body.look.note or None
+    elif body.kind == "album":
         state, cond, where = visible(Album, user.id, us)
         album = await db.scalar(
             select(Album).join(state, cond).where(*where, Album.rating_key == body.rating_key)
@@ -122,10 +142,64 @@ async def make_share(
         title=title,
         subtitle=subtitle,
         expires_at=sharing.expires_at(body.expiry),
+        songs=songs,
+        look=body.look.model_dump() if songs and body.look else None,
+        picture=picture,
     )
     db.add(link)
     await db.commit()
     return _share_out(link, user.username)
+
+
+async def _mix_songs(
+    db: AsyncSession, user: User, us: UserServer, kind: str, keys: list[int]
+) -> list[int]:
+    """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
+    if len(set(keys)) != len(keys):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A song is on it twice")
+    state, cond, where = visible(Track, user.id, us)
+    found = dict(
+        (
+            await db.execute(
+                select(Track.rating_key, func.coalesce(Track.duration_ms, 0))
+                .join(state, cond)
+                .where(*where, Track.rating_key.in_(keys))
+            )
+        ).all()
+    )
+    if len(found) != len(keys):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "A song wasn't found")
+    if not sharing.mix_fits("cd" if kind == "cd" else "tape", [found[k] for k in keys]):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Those don't fit on a CD (74 minutes)"
+            if kind == "cd"
+            else "Those don't fit on a tape (45 minutes a side)",
+        )
+    return keys
+
+
+async def _picture(data_url: str) -> bytes:
+    """A mix's picture (a playlist image's preview, as a data: URL): a square JPEG."""
+    bad = HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That picture can't be read")
+    head, _, data = data_url.partition(",")
+    if not head.startswith("data:image/") or not head.endswith(";base64"):
+        raise bad
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except binascii.Error as exc:
+        raise bad from exc
+
+    def square() -> bytes:
+        from PIL import Image, ImageOps
+
+        img = open_image(raw).convert("RGB")
+        return to_jpeg(ImageOps.fit(img, (600, 600), Image.Resampling.LANCZOS), quality=88)
+
+    try:
+        return await asyncio.to_thread(square)
+    except ImageError as exc:
+        raise bad from exc
 
 
 async def _artist(db: AsyncSession, server_id: int, key: int | None) -> str | None:
@@ -186,8 +260,14 @@ async def _live(db: AsyncSession, settings: Settings, token: str) -> tuple[Share
 
 
 async def _tracks(db: AsyncSession, link: ShareLink, us: UserServer) -> list[Track]:
-    """Its songs, as its maker can see them (an album's in order)."""
+    """Its songs, as its maker can see them (an album's in order, a mix's as it was made)."""
     state, cond, where = visible(Track, link.user_id, us)
+    if link.songs is not None:
+        rows = await db.scalars(
+            select(Track).join(state, cond).where(*where, Track.rating_key.in_(link.songs))
+        )
+        found = {t.rating_key: t for t in rows}
+        return [found[k] for k in link.songs if k in found]
     key = Track.album_rating_key if link.kind == "album" else Track.rating_key
     rows = await db.scalars(
         select(Track)
@@ -208,11 +288,32 @@ async def public_share(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     year = None
     album_key = link.rating_key if link.kind == "album" else tracks[0].album_rating_key
-    if album_key is not None:
+    if album_key is not None and link.songs is None:
         album = await db.get(Album, (us.server_id, album_key))
         year = album.year if album else None
     by = await db.get(User, link.user_id)
     response.headers.update(PUBLIC)
+    if link.songs is not None:  # a mix: each song's own artist
+        artists = await _artists(db, us.server_id, tracks)
+        return PublicShareOut(
+            kind=link.kind,
+            title=link.title,
+            artist=link.subtitle,
+            year=None,
+            by=by.username if by else "Someone",
+            expires_at=link.expires_at,
+            tracks=[
+                PublicTrack(
+                    n=i, title=t.title, artist=artists.get(t.rating_key), duration_ms=t.duration_ms
+                )
+                for i, t in enumerate(tracks)
+            ],
+            look=MixLook.model_validate(link.look or {"title": link.title}),
+            picture=await db.scalar(
+                select(ShareLink.picture.is_not(None)).where(ShareLink.id == link.id)
+            )
+            or False,
+        )
     return PublicShareOut(
         kind=link.kind,
         title=link.title,
@@ -232,6 +333,26 @@ async def public_share(
     )
 
 
+async def _artists(db: AsyncSession, server_id: int, tracks: list[Track]) -> dict[int, str]:
+    """Each song's artist, as it's credited (its own credit, or its artist's name)."""
+    keys = {t.artist_rating_key for t in tracks if t.artist_rating_key is not None}
+    names = dict(
+        (
+            await db.execute(
+                select(Artist.rating_key, Artist.title).where(
+                    Artist.server_id == server_id, Artist.rating_key.in_(keys)
+                )
+            )
+        ).all()
+    )
+    out: dict[int, str] = {}
+    for t in tracks:
+        name = t.original_title or names.get(t.artist_rating_key or -1)
+        if name:
+            out[t.rating_key] = name
+    return out
+
+
 @public_router.get(
     "/{token}/cover",
     response_class=RawResponse,
@@ -246,6 +367,13 @@ async def public_cover(
     size: Annotated[int, Query(ge=64, le=1600)] = 800,
 ) -> RawResponse:
     link, us = await _live(db, settings, token)
+    if link.songs is not None:  # a mix: its own picture, if it has one
+        picture = await db.scalar(
+            select(ShareLink).options(undefer(ShareLink.picture)).where(ShareLink.id == link.id)
+        )
+        if picture is None or picture.picture is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No picture")
+        return RawResponse(picture.picture, media_type="image/jpeg", headers=PUBLIC)
     if link.kind == "album":
         album = await db.get(Album, (us.server_id, link.rating_key))
         thumb = album.thumb if album else None
