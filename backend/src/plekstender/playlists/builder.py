@@ -255,7 +255,7 @@ async def matching_songs(
         if _passes(r, d)
     ]
     if d.dials.energy and d.order == "random":
-        await _add_energy(db, server_id, songs)
+        await add_energy(db, server_id, songs)
         if abs(d.dials.energy) == 2:  # the far ends: not songs clearly the other way
             way = 1 if d.dials.energy > 0 else -1
             songs = [s for s in songs if s.energy is None or s.energy * way > -FAR_END]
@@ -267,7 +267,7 @@ async def matching_songs(
     return songs
 
 
-async def _add_energy(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
+async def add_energy(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
     keys = [k for s in songs for k in (s.rating_key, s.album_key, s.artist_key) if k is not None]
     found = await energies(db, server_id, keys)
     for s in songs:

@@ -136,6 +136,8 @@ class UserServer(TimestampMixin, Base):
     connection_kind: Mapped[str] = mapped_column(String(16))  # local | remote | relay
     music_section_keys: Mapped[list[str]] = mapped_column(default=list)
     last_connected_at: Mapped[dt.datetime | None]
+    # When the ready-made radio stations were given out (once: deleting one keeps it gone).
+    stations_seeded_at: Mapped[dt.datetime | None]
 
     user: Mapped[User] = relationship(back_populates="servers")
     server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")
@@ -1450,4 +1452,23 @@ class SavedSession(Base):
     position: Mapped[float] = mapped_column(Float)
     # The playing song, then the ones after it: rating_key, title, artist, thumb.
     songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class RadioStation(Base):
+    """A radio station of someone's (Play → Radios): what it plays (a StationSpec: source,
+    DJ, what it leaves out, dials), its name and picture, and its "real radio" rules. A few
+    come ready-made (ready_made says which); plekstender.player.radio plays them."""
+
+    __tablename__ = "radio_stations"
+    __table_args__ = (Index("ix_radio_stations_user_server", "user_server_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    picture: Mapped[int] = mapped_column(default=0)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    rules: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    ready_made: Mapped[str | None] = mapped_column(String(16))
+    position: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
