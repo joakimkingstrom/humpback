@@ -345,14 +345,15 @@ _SEARCH_ARTISTS = """
 _SEARCH_TRACKS = """
     SELECT DISTINCT ON (t.artist_rating_key, t.title_norm)
            t.rating_key, t.title, coalesce(t.original_title, ar.title) AS artist,
-           al.thumb, t.popularity
+           al.thumb, t.popularity, t.duration_ms
     FROM tracks t
     JOIN user_item_state s
       ON s.user_id = :user_id AND s.server_id = t.server_id AND s.rating_key = t.rating_key
     LEFT JOIN albums al ON al.server_id = t.server_id AND al.rating_key = t.album_rating_key
     LEFT JOIN artists ar ON ar.server_id = t.server_id AND ar.rating_key = t.artist_rating_key
     WHERE t.server_id = :server_id AND t.section_key = ANY(:sections)
-      AND t.title ILIKE :like ESCAPE '\\'
+      AND (t.title ILIKE :like ESCAPE '\\'
+           OR (:artists_too AND coalesce(t.original_title, ar.title) ILIKE :like ESCAPE '\\'))
     ORDER BY t.artist_rating_key, t.title_norm, al.year NULLS LAST
 """
 
@@ -363,9 +364,19 @@ def _like(q: str) -> str:
 
 
 async def search(
-    db: AsyncSession, *, user_id: int, server_id: int, sections: list[str], q: str
+    db: AsyncSession,
+    *,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    q: str,
+    artists_too: bool = False,
+    limit: int = 12,
 ) -> tuple[list[Any], list[Any]]:
+    """Artists by name, and tracks by title (or, `artists_too`, by their artist's name too),
+    the most popular first."""
     params = {
+        "artists_too": artists_too,
         "user_id": user_id,
         "server_id": server_id,
         "sections": sections,
@@ -374,7 +385,7 @@ async def search(
     }
     artists = (await db.execute(text(_SEARCH_ARTISTS), params)).all()
     tracks = (await db.execute(text(_SEARCH_TRACKS), params)).all()
-    tracks = sorted(tracks, key=lambda t: -(t.popularity or 0))[:12]
+    tracks = sorted(tracks, key=lambda t: -(t.popularity or 0))[:limit]
     return list(artists), tracks
 
 

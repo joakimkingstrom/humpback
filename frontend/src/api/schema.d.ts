@@ -3837,6 +3837,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/mixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Mixes
+         * @description The person's mixes, the latest changed first.
+         */
+        get: operations["list_mixes_api_servers__server_id__mixes_get"];
+        put?: never;
+        /**
+         * Keep Mix
+         * @description Keep a mix, to come back to.
+         */
+        post: operations["keep_mix_api_servers__server_id__mixes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/mixes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Songs
+         * @description Songs to put on a mix, by title or artist, the most popular first, with their lengths.
+         */
+        get: operations["search_songs_api_servers__server_id__mixes_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/mixes/{mix_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mix */
+        get: operations["get_mix_api_servers__server_id__mixes__mix_id__get"];
+        /** Change Mix */
+        put: operations["change_mix_api_servers__server_id__mixes__mix_id__put"];
+        post?: never;
+        /**
+         * Delete Mix
+         * @description Throw a mix away (a link already made from it keeps working).
+         */
+        delete: operations["delete_mix_api_servers__server_id__mixes__mix_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/mixes/{mix_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mix Picture File */
+        get: operations["mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/files/duplicates": {
         parameters: {
             query?: never;
@@ -11020,6 +11103,65 @@ export interface components {
             total_artists: number;
             coverage: components["schemas"]["ReleaseCoverageOut"];
         };
+        /** MixDetail */
+        MixDetail: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tape" | "cd";
+            /** Title */
+            title: string;
+            look: components["schemas"]["MixLook"];
+            /**
+             * Count
+             * @description Songs on it.
+             */
+            count: number;
+            /** Playlist Id */
+            playlist_id: number | null;
+            /** Picture */
+            picture: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Songs
+             * @description In order; ones that are gone are left out.
+             */
+            songs: components["schemas"]["MixSongOut"][];
+        };
+        /**
+         * MixIn
+         * @description A mix tape or a CD as it's left, to come back to.
+         */
+        MixIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tape" | "cd";
+            look: components["schemas"]["MixLook"];
+            /**
+             * Songs
+             * @description In order.
+             */
+            songs: number[];
+            /**
+             * Playlist Id
+             * @description Made from it (None: from scratch).
+             */
+            playlist_id?: number | null;
+            /**
+             * Picture
+             * @description Its picture (a data: URL); None keeps the one it has, "" takes it off.
+             */
+            picture?: string | null;
+        };
         /**
          * MixLook
          * @description How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
@@ -11088,6 +11230,46 @@ export interface components {
              * @enum {string}
              */
             sound: "chrome" | "played" | "loved";
+        };
+        /** MixOut */
+        MixOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tape" | "cd";
+            /** Title */
+            title: string;
+            look: components["schemas"]["MixLook"];
+            /**
+             * Count
+             * @description Songs on it.
+             */
+            count: number;
+            /** Playlist Id */
+            playlist_id: number | null;
+            /** Picture */
+            picture: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** MixSongOut */
+        MixSongOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
         };
         /**
          * MoarIn
@@ -13480,6 +13662,8 @@ export interface components {
             artist: string | null;
             /** Thumb */
             thumb: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
         };
         /** SeenLiveArtist */
         SeenLiveArtist: {
@@ -13676,7 +13860,10 @@ export interface components {
              * @enum {string}
              */
             kind: "album" | "song" | "tape" | "cd";
-            /** Rating Key */
+            /**
+             * Rating Key
+             * @description The album or song; a mix's playlist (its id), or 0 for one made from scratch.
+             */
             rating_key: number;
             /**
              * Expiry
@@ -21944,6 +22131,242 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TagChangeSetOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mixes_api_servers__server_id__mixes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_mix_api_servers__server_id__mixes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_songs_api_servers__server_id__mixes_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeedTrack"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mix_api_servers__server_id__mixes__mix_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                mix_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_mix_api_servers__server_id__mixes__mix_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                mix_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mix_api_servers__server_id__mixes__mix_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                mix_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                mix_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

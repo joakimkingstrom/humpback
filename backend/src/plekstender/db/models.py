@@ -1485,6 +1485,26 @@ class ShareLink(Base):
     picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
 
 
+class Mix(Base):
+    """A mix tape or a CD someone is making (Play → Playlists → Your mix tapes): kept to come
+    back to, as it was left: its look (a MixLook), its songs in order, its picture, and the
+    playlist it was made from (none: made from scratch)."""
+
+    __tablename__ = "mixes"
+    __table_args__ = (Index("ix_mixes_user_server", "user_server_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # tape | cd
+    title: Mapped[str] = mapped_column(Text)
+    look: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    songs: Mapped[list[int]] = mapped_column(JSONB)
+    playlist_id: Mapped[int | None] = mapped_column(ForeignKey("playlists.id", ondelete="SET NULL"))
+    picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
 class RadioStation(Base):
     """A radio station of someone's (Play → Radios): what it plays (a StationSpec: source,
     DJ, what it leaves out, dials), its name and picture, and its "real radio" rules. A few

@@ -114,11 +114,12 @@ async def make_share(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs songs and a look"
             )
-        playlist = await db.get(Playlist, body.rating_key)
-        if playlist is None or playlist.user_server_id != us.id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
-        songs = await _mix_songs(db, user, us, body.kind, body.songs)
-        picture = await _picture(body.picture) if body.picture else None
+        if body.rating_key:  # (made from a playlist; 0: from scratch)
+            playlist = await db.get(Playlist, body.rating_key)
+            if playlist is None or playlist.user_server_id != us.id:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
+        songs = await mix_songs(db, user, us, body.kind, body.songs)
+        picture = await mix_picture(body.picture) if body.picture else None
         title, subtitle = body.look.title, body.look.note or None
     elif body.kind == "album":
         state, cond, where = visible(Album, user.id, us)
@@ -150,7 +151,7 @@ async def make_share(
     return _share_out(link, user.username)
 
 
-async def _mix_songs(
+async def mix_songs(
     db: AsyncSession, user: User, us: UserServer, kind: str, keys: list[int]
 ) -> list[int]:
     """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
@@ -178,7 +179,7 @@ async def _mix_songs(
     return keys
 
 
-async def _picture(data_url: str) -> bytes:
+async def mix_picture(data_url: str) -> bytes:
     """A mix's picture (a playlist image's preview, as a data: URL): a square JPEG."""
     bad = HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That picture can't be read")
     head, _, data = data_url.partition(",")

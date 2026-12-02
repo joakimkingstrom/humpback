@@ -17,9 +17,11 @@ const songs = Array.from({ length: 25 }, (_, i) => ({
   rating: null,
 }))
 let made: Record<string, unknown>[] = []
+let kept: Record<string, unknown>[] = []
 
 beforeEach(() => {
   made = []
+  kept = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -33,6 +35,15 @@ beforeEach(() => {
       if (path === '/api/servers/1/playlist-art/presets') return json([])
       if (path === '/api/sharing')
         return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000 })
+      if (path === '/api/servers/1/mixes/search')
+        return json([{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }])
+      if (path === '/api/servers/1/mixes' && input.method === 'POST') {
+        const body = await input.clone().json()
+        kept.push(body)
+        return json({ id: 31, kind: body.kind, title: body.look.title, look: body.look, count: body.songs.length, playlist_id: body.playlist_id, picture: false, updated_at: '2026-12-03T00:00:00Z', songs: [] }, 201)
+      }
+      if (path === '/api/servers/1/mixes/31')
+        return json({ id: 31, kind: 'cd', title: 'To William', look: { title: 'To William', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', sound: 'played' }, count: 1, playlist_id: null, picture: false, updated_at: '2026-12-03T00:00:00Z', songs: [{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }] })
       if (path === '/api/servers/1/shares') {
         made.push(await input.clone().json())
         return json({ id: 4, token: 'tok', kind: 'tape', title: 'Drive up the coast', subtitle: null, created_at: '2026-12-02T00:00:00Z', expires_at: null, revoked_at: null, plays: 0, by: 'me' }, 201)
@@ -46,12 +57,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const open = (kind: string) =>
+const open = (kind: string, at = `/play/mixtape/12?kind=${kind}`) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[`/play/mixtape/12?kind=${kind}`]}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/play/mixtape/:id" element={<MixTapeMakerPage />} />
+          <Route path="/play/mixtape/saved/:mix" element={<MixTapeMakerPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -93,6 +105,26 @@ it('makes the link with its songs and its look', async () => {
     look: { title: 'Drive up the coast', message: 'For the drive. x Sam', hand: 'marker', shell: 'red', sound: 'played' },
     picture: null,
   })
+})
+
+it('records one from scratch: tracks found anywhere, then kept to come back to', async () => {
+  open('tape', '/play/mixtape/new?kind=tape')
+  expect(await screen.findByRole('heading', { name: /mix tape/ })).toBeTruthy()
+  expect(screen.queryAllByRole('button', { name: /^Take .* off$/ })).toHaveLength(0)
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Find a track to put on' }), { target: { value: 'glory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Put Glory Box on' }))
+  expect(screen.getByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'To William' } })
+  fireEvent.click(screen.getAllByRole('button', { name: 'Keep it' })[0])
+  expect(await screen.findByText(/^Kept: it’s in Playlists/)).toBeTruthy()
+  expect(kept[0]).toMatchObject({ kind: 'tape', songs: [900], playlist_id: null, look: { title: 'To William' } })
+})
+
+it('opens a kept one as it was left', async () => {
+  open('cd', '/play/mixtape/saved/31')
+  expect(await screen.findByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
+  expect(screen.getByLabelText('Title')).toHaveValue('To William')
+  expect(screen.getAllByRole('button', { name: 'Keep the changes' }).length).toBeGreaterThan(0)
 })
 
 it('moves a track, takes a colour of its own, and puts the picture over the whole front', async () => {

@@ -68,7 +68,13 @@ def _artist(r: Any) -> SeedArtist:
 
 
 def _track(r: Any) -> SeedTrack:
-    return SeedTrack(rating_key=r.rating_key, title=r.title, artist=r.artist, thumb=r.thumb)
+    return SeedTrack(
+        rating_key=r.rating_key,
+        title=r.title,
+        artist=r.artist,
+        thumb=r.thumb,
+        duration_ms=getattr(r, "duration_ms", None),
+    )
 
 
 def _scope(us: UserServer) -> dict[str, Any]:
