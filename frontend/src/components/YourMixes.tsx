@@ -2,13 +2,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { deleteMix, mixKeys, mixPicture, useMixes, type Mix } from '../api/mixes'
-import { INKS, PAPERS } from '../player/mixtape'
+import { inkOf, paperOf } from '../player/mixtape'
 import { showError } from '../player/engine'
 import { Tooltip } from './Tooltip'
-
-// A named paper or pen, or (a colour of one's own) the colour itself.
-const paperOf = (v: string) => (PAPERS as Record<string, [string, string]>)[v]?.[0] ?? v
-const inkOf = (v: string) => (INKS as Record<string, [string, string]>)[v]?.[0] ?? v
 
 /** Playlists → Your mix tapes: the mix tapes and CDs kept to come back to (a click opens one
  * to carry on), and recording one from scratch. */
