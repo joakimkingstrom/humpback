@@ -953,12 +953,13 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
 export function ArtistPage() {
   const { blocker, active } = useLibraryServer()
   const key = Number(useParams().key)
+  const play = usePlayMode()
   if (blocker) return blocker
   return (
     <>
       <ArtistView serverId={active!.id} artistKey={key} />
-      {/* Edits to this artist's files, with undo (server owners). */}
-      {active!.is_owner && (
+      {/* Edits to this artist's files, with undo (server owners; Explore: Play is for playing). */}
+      {active!.is_owner && !play && (
         <div className="mt-4 space-y-4">
           <ArtistFiles serverId={active!.id} artistKey={key} />
           <ArtistNfo serverId={active!.id} artistKey={key} />
@@ -1258,11 +1259,13 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
 export function AlbumPage() {
   const { blocker, active } = useLibraryServer()
   const key = Number(useParams().key)
+  const play = usePlayMode()
   if (blocker) return blocker
   return (
     <>
       <AlbumView serverId={active!.id} albumKey={key} />
-      {active!.is_owner && (
+      {/* (Explore only: Play is for playing.) */}
+      {active!.is_owner && !play && (
         <div className="mt-4">
           <AlbumFiles serverId={active!.id} albumKey={key} />
         </div>
