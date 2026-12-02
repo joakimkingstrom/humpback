@@ -268,22 +268,26 @@ function VolumeButton({ player }: { player: PlayerState }) {
           <path d={icon} />
         </svg>
       </button>
-      {/* (Its top padding bridges the gap, so the pointer can move down onto it.) */}
-      <div className={`absolute right-0 top-full pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-        <div className="flex items-center gap-3 rounded-full bg-surface/80 px-4 py-2 shadow-lg backdrop-blur">
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={level}
-            aria-label="Volume"
-            tabIndex={open ? 0 : -1}
-            onChange={(e) => setVolume(Number(e.target.value))}
-            className="w-36"
-            style={{ '--fill': `${level * 100}%` } as CSSProperties}
-          />
-          <span className="w-9 text-right text-xs text-muted tabular-nums">{Math.round(level * 100)}%</span>
+      {/* Straight under it, upright. (Its top padding bridges the gap, so the pointer can move
+          down onto it.) The slider is a level one turned upright: up is louder. */}
+      <div className={`absolute left-1/2 top-full -translate-x-1/2 pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <div className="flex w-10 flex-col items-center gap-2 rounded-full bg-surface/80 pb-3 pt-4 shadow-lg backdrop-blur">
+          <div className="relative h-32 w-5">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={level}
+              aria-label="Volume"
+              aria-orientation="vertical"
+              tabIndex={open ? 0 : -1}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="absolute left-1/2 top-1/2 w-32 -translate-x-1/2 -translate-y-1/2 -rotate-90"
+              style={{ '--fill': `${level * 100}%` } as CSSProperties}
+            />
+          </div>
+          <span className="text-[10px] text-muted tabular-nums">{Math.round(level * 100)}</span>
         </div>
       </div>
     </div>
