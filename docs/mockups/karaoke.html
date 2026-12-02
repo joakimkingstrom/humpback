@@ -243,7 +243,12 @@ button { font: inherit; color: inherit; }
 
   // ---------- state ----------
   const S = { view: 'karaoke', lyrics: 'word', at: 0, running: true, menu: false, voice: 'as', nudge: 0, size: 1 }
-  for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = k === 'at' || k === 'nudge' || k === 'size' ? +v : v
+  // A link can open a state: only the known values are taken (anything else is ignored).
+  const ALLOWED = { view: ['np', 'karaoke', 'sing', 'tv'], lyrics: ['word', 'line', 'none'], voice: ['as', 'low'] }
+  for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
+    if (k in ALLOWED) { if (ALLOWED[k].includes(v)) S[k] = v }
+    else if (k === 'at' || k === 'nudge' || k === 'size') { const n = Number(v); if (Number.isFinite(n)) S[k] = Math.max(-600, Math.min(600, n)) }
+  }
   let LINES = withWords(S.lyrics === 'word')
 
   // ---------- the strip ----------
