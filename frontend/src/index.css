@@ -261,6 +261,14 @@ input[type='checkbox']:disabled {
 .np-in {
   animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* The progress curve growing out of the line, when a song's comes in. */
+@keyframes np-curve {
+  from {
+    transform: scaleY(0.05);
+    opacity: 0.4;
+  }
+}
+
 @keyframes np-in {
   from {
     transform: translateY(100%);

@@ -2079,6 +2079,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Levels
+         * @description A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
+         *     with): none when it hasn't been analysed.
+         */
+        get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/tracks/{rating_key}/lyrics": {
         parameters: {
             query?: never;
@@ -9549,6 +9570,15 @@ export interface components {
             key: number;
             /** Name */
             name: string;
+        };
+        /**
+         * LevelsOut
+         * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
+         *     its end; empty when Plex hasn't analysed it.
+         */
+        LevelsOut: {
+            /** Levels */
+            levels: number[];
         };
         /** LibraryCounts */
         LibraryCounts: {
@@ -18451,6 +18481,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    levels_api_servers__server_id__player_tracks__rating_key__levels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelsOut"];
                 };
             };
             /** @description Validation Error */

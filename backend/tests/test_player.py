@@ -367,6 +367,38 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
     ]
 
 
+async def test_levels(app: FastAPI, plex: FakePlex) -> None:
+    """A song's loudness along it, from Plex's analysis of its audio stream (asked once);
+    none when it hasn't been analysed."""
+    owner, sid = await owner_with_library(app, plex)
+    track = plex.library.items[300]
+    part = track["Media"][0]["Part"][0]
+    plex.library.details[300] = {
+        "Media": [{"Part": [{**part, "Stream": [{"streamType": 2, "id": 7300, "codec": "flac"}]}]}]
+    }
+    asked: list[str] = []
+
+    def levels(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.url.path}?{request.url.query.decode()}")
+        if not request.url.path.startswith("/library/streams/7300/"):
+            return httpx.Response(404)
+        values = [{"v": -40.5}, {"v": "-12.25"}, {"v": -6}]
+        return httpx.Response(200, json={"MediaContainer": {"size": 3, "Level": values}})
+
+    plex.router.get(url__regex=r".*/library/streams/\d+/levels").mock(side_effect=levels)
+    url = f"/api/servers/{sid}/player/tracks/300/levels"
+    resp = await owner.get(url)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"levels": [-40.5, -12.25, -6.0]}
+    assert asked == ["/library/streams/7300/levels?subsample=128"]
+    await owner.get(url)
+    assert len(asked) == 1  # (kept)
+    # No audio stream with an id (or nothing analysed): none.
+    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/levels")
+    assert none.json() == {"levels": []}
+    assert (await owner.get(f"/api/servers/{sid}/player/tracks/999/levels")).status_code == 404
+
+
 async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
     """A song's lyrics, from its lyrics stream on Plex; none when it has none."""
     owner, sid = await owner_with_library(app, plex)

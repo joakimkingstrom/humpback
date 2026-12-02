@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum, useArtist } from '../api/library'
-import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { fetchLevels, fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
 import { countryFlag, countryName } from '../places'
 import {
   current,
@@ -21,6 +21,7 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
@@ -581,12 +582,24 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** The song's progress: press or drag anywhere on it; arrow keys. */
+/** The song's progress: press or drag anywhere on it; arrow keys. Drawn as the song's curve
+ * (its loudness along it, mirrored, as Plexamp does) when Plex has analysed it, else a line. */
 function Progress({ player }: { player: PlayerState }) {
   const line = useRef<HTMLDivElement>(null)
+  const clip = useId()
   const [drag, setDrag] = useState<number | null>(null)
   const length = player.duration
   const shown = drag ?? player.position
+  const item = player.items[player.index]
+  const levels = useQuery({
+    queryKey: ['player', player.serverId, 'levels', item?.rating_key],
+    queryFn: () => fetchLevels(player.serverId!, item!.rating_key),
+    enabled: !!item && player.serverId !== null,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
+  const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
     const r = line.current!.getBoundingClientRect()
     return Math.max(0, Math.min(1, (x - r.left) / r.width)) * length
@@ -602,7 +615,7 @@ function Progress({ player }: { player: PlayerState }) {
         aria-valuemax={Math.round(length)}
         aria-valuenow={Math.round(shown)}
         aria-valuetext={`${clock(shown)} of ${clock(length)}`}
-        className="group relative flex h-5 cursor-pointer touch-none items-center"
+        className={`group relative flex cursor-pointer touch-none items-center ${curve ? 'h-10' : 'h-5'}`}
         onPointerDown={(e) => {
           if (!length) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -621,13 +634,23 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
-        <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${length ? (shown / length) * 100 : 0}%` }} />
-          <div
-            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"
-            style={{ left: `${length ? (shown / length) * 100 : 0}%` }}
-          />
-        </div>
+        {curve ? (
+          <svg key={item?.item_id} viewBox="0 0 1000 2" preserveAspectRatio="none" className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]" aria-hidden>
+            <defs>
+              <clipPath id={clip}>
+                <rect width={done * 1000} height={2} />
+              </clipPath>
+            </defs>
+            <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
+            <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+            <rect x={done * 1000 - 1.5} width={3} height={2} className="fill-text opacity-0 transition-opacity group-hover:opacity-80" />
+          </svg>
+        ) : (
+          <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} />
+            <div className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100" style={{ left: `${done * 100}%` }} />
+          </div>
+        )}
       </div>
       <div className="mt-1 flex justify-between text-xs text-muted tabular-nums">
         <span>{clock(shown)}</span>

@@ -1772,6 +1772,13 @@ class LyricLineOut(BaseModel):
     words: list[LyricWordOut] = Field(description="Each word's time, when the file has them.")
 
 
+class LevelsOut(BaseModel):
+    """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
+    its end; empty when Plex hasn't analysed it."""
+
+    levels: list[float]
+
+
 class LyricsOut(BaseModel):
     """A song's lyrics: timed by the word, by the line, plain, or none."""
 

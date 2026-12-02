@@ -88,6 +88,13 @@ export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Sta
 
 export type Lyrics = Schemas['LyricsOut']
 
+/** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
+export function fetchLevels(serverId: number, ratingKey: number): Promise<number[]> {
+  return unwrap(
+    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+  ).then((r) => r.levels)
+}
+
 /** A song's lyrics (timed by the word or the line, plain, or none). */
 export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
   return unwrap(
