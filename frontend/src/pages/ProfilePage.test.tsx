@@ -98,7 +98,7 @@ describe('Profile', () => {
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
     // Its pages, in a sidebar: the mini player's size is under Layout.
     const nav = screen.getByRole('navigation', { name: 'Player settings' })
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Playing', 'Fades and skipping', 'Radios and MOAR!', 'Layout', 'Casting', 'Public links'])
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Playing', 'Fades and skipping', 'Radios and MOAR!', 'Layout', 'Casting', 'Public links', 'Keyboard shortcuts'])
     cleanup()
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

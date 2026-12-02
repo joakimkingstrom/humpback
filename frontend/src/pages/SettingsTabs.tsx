@@ -5,6 +5,7 @@ import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from
 import { Segmented } from '../components/Segmented'
 import { CastSettings } from '../components/CastSettings'
 import { SharingSettings } from '../components/SharingSettings'
+import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
 import { useTheme } from '../theme'
@@ -19,6 +20,7 @@ export const PLAYER_PAGES = [
   { slug: 'layout', label: 'Layout' },
   { slug: 'casting', label: 'Casting' },
   { slug: 'links', label: 'Public links' },
+  { slug: 'shortcuts', label: 'Keyboard shortcuts' },
 ] as const
 type PlayerPage = (typeof PLAYER_PAGES)[number]['slug']
 
@@ -51,6 +53,7 @@ export function PlayerSettingsPage() {
         {page === 'layout' && <Layout />}
         {page === 'casting' && <CastSettings />}
         {page === 'links' && <SharingSettings />}
+        {page === 'shortcuts' && <ShortcutSettings />}
       </div>
     </div>
   )
