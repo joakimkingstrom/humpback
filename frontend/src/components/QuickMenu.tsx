@@ -68,6 +68,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () => onShare({ serverId: t.serverId, kind: t.kind === 'album' ? 'album' : 'song', ratingKey: t.key, title: t.title, subtitle: t.artist })
         : undefined,
+    mix: sharing.data?.enabled && t.kind === 'playlist' ? (kind) => navigate(`/play/mixtape/${t.id}?kind=${kind}`) : undefined,
     pinned: pin ? pins.isPinned(pin) : false,
     togglePin: sidebar && pin ? () => pins.toggle(pin) : undefined,
     playing: player.status !== 'idle' && player.serverId === t.serverId,

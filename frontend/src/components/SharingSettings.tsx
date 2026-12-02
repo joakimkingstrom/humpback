@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useMe } from '../api/hooks'
-import { EXPIRIES, revokeShareLink, saveSharing, sharingKeys, useShareLinks, useSharing, type Sharing } from '../api/sharing'
+import { EXPIRIES, revokeShareLink, saveSharing, SHARE_KINDS, sharingKeys, useShareLinks, useSharing, type ShareKind, type Sharing } from '../api/sharing'
 import { formatDate } from '../format'
 import { Select } from './Select'
 import { Card, Notice, Spinner } from './ui'
@@ -129,7 +129,7 @@ function Links({ all }: { all: boolean }) {
                   {l.title}
                 </b>
                 <span className="text-xs text-muted">
-                  {l.kind === 'album' ? 'An album' : 'A song'}
+                  {SHARE_KINDS[l.kind as ShareKind] ?? l.kind}
                   {all ? ` · ${l.by}` : ''} · {l.plays} {l.plays === 1 ? 'play' : 'plays'} · {l.expires_at ? `until ${formatDate(l.expires_at)}` : 'until revoked'}
                 </span>
               </span>

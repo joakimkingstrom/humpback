@@ -10704,6 +10704,67 @@ export interface components {
             coverage: components["schemas"]["ReleaseCoverageOut"];
         };
         /**
+         * MixLook
+         * @description How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
+         *     handwritings), its colours, and (a tape) how it sounds.
+         */
+        MixLook: {
+            /**
+             * Title
+             * @description On the card, the tape, the disc.
+             */
+            title: string;
+            /**
+             * Note
+             * @description Written underneath.
+             * @default
+             */
+            note: string;
+            /**
+             * Message
+             * @description A note beside it when it's opened; empty: none.
+             * @default
+             */
+            message: string;
+            /**
+             * Hand
+             * @default caveat
+             * @enum {string}
+             */
+            hand: "caveat" | "marker" | "apple" | "indie" | "shadows" | "reenie";
+            /**
+             * Shell
+             * @default cream
+             * @enum {string}
+             */
+            shell: "cream" | "black" | "smoke" | "red" | "blue";
+            /**
+             * Disc
+             * @default silver
+             * @enum {string}
+             */
+            disc: "silver" | "gold" | "white";
+            /**
+             * Paper
+             * @default cream
+             * @enum {string}
+             */
+            paper: "white" | "cream" | "kraft" | "blue";
+            /**
+             * Ink
+             * @default blue
+             * @enum {string}
+             */
+            ink: "black" | "blue" | "red" | "green";
+            /**
+             * Sound
+             * @description A tape: how worn it sounds (whoever listens can turn it off).
+             * @default played
+             * @enum {string}
+             */
+            sound: "chrome" | "played" | "loved";
+        };
+        /**
          * MoarIn
          * @description The song playing, and the songs already in the queue around it (not picked again).
          */
@@ -11855,6 +11916,14 @@ export interface components {
             expires_at: string | null;
             /** Tracks */
             tracks: components["schemas"]["PublicTrack"][];
+            /** @description A mix tape's or a CD's. */
+            look?: components["schemas"]["MixLook"] | null;
+            /**
+             * Picture
+             * @description A mix with a picture (at /cover).
+             * @default false
+             */
+            picture: boolean;
         };
         /** PublicTrack */
         PublicTrack: {
@@ -13216,13 +13285,17 @@ export interface components {
              */
             claimed: boolean;
         };
-        /** ShareLinkIn */
+        /**
+         * ShareLinkIn
+         * @description An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
+         *     with its songs (in order) and its look.
+         */
         ShareLinkIn: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "album" | "song";
+            kind: "album" | "song" | "tape" | "cd";
             /** Rating Key */
             rating_key: number;
             /**
@@ -13231,6 +13304,14 @@ export interface components {
              * @enum {string}
              */
             expiry: "never" | "1" | "7" | "30";
+            /** Songs */
+            songs?: number[] | null;
+            look?: components["schemas"]["MixLook"] | null;
+            /**
+             * Picture
+             * @description A mix's picture (a playlist image, as a data: URL, from its preview).
+             */
+            picture?: string | null;
         };
         /** ShareLinkOut */
         ShareLinkOut: {

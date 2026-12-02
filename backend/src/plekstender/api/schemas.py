@@ -3640,10 +3640,40 @@ class SharingOut(BaseModel):
     plays_per_hour: int | None
 
 
+class MixLook(BaseModel):
+    """How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
+    handwritings), its colours, and (a tape) how it sounds."""
+
+    title: str = Field(min_length=1, max_length=28, description="On the card, the tape, the disc.")
+    note: str = Field(default="", max_length=40, description="Written underneath.")
+    message: str = Field(
+        default="", max_length=240, description="A note beside it when it's opened; empty: none."
+    )
+    hand: Literal["caveat", "marker", "apple", "indie", "shadows", "reenie"] = "caveat"
+    shell: Literal["cream", "black", "smoke", "red", "blue"] = "cream"
+    disc: Literal["silver", "gold", "white"] = "silver"
+    paper: Literal["white", "cream", "kraft", "blue"] = "cream"
+    ink: Literal["black", "blue", "red", "green"] = "blue"
+    sound: Literal["chrome", "played", "loved"] = Field(
+        default="played",
+        description="A tape: how worn it sounds (whoever listens can turn it off).",
+    )
+
+
 class ShareLinkIn(BaseModel):
-    kind: Literal["album", "song"]
+    """An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
+    with its songs (in order) and its look."""
+
+    kind: Literal["album", "song", "tape", "cd"]
     rating_key: int
     expiry: Literal["never", "1", "7", "30"] = "never"
+    songs: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    look: MixLook | None = None
+    picture: str | None = Field(
+        default=None,
+        max_length=1_000_000,
+        description="A mix's picture (a playlist image, as a data: URL, from its preview).",
+    )
 
 
 class ShareLinkOut(BaseModel):
@@ -3676,6 +3706,8 @@ class PublicShareOut(BaseModel):
     by: str
     expires_at: dt.datetime | None
     tracks: list[PublicTrack]
+    look: MixLook | None = Field(default=None, description="A mix tape's or a CD's.")
+    picture: bool = Field(default=False, description="A mix with a picture (at /cover).")
 
 
 # --- radio stations ----------------------------------------------------------------------

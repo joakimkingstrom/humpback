@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
     SmallInteger,
@@ -24,7 +25,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -1459,8 +1460,10 @@ class SavedSession(Base):
 
 
 class ShareLink(Base):
-    """A public link to an album or a song (plekstender.sharing): its token, whose it is, what
-    it shares (with its name, as it was), when it ends, and how often it's been played."""
+    """A public link to an album or a song, or a mix tape or a CD (plekstender.sharing): its
+    token, whose it is, what it shares (with its name, as it was), when it ends, and how often
+    it's been played. A mix tape or a CD (made from a playlist: rating_key is the playlist's id)
+    has its songs, its look (a MixLook) and maybe a picture."""
 
     __tablename__ = "share_links"
     __table_args__ = (Index("ix_share_links_user", "user_id"),)
@@ -1477,6 +1480,9 @@ class ShareLink(Base):
     expires_at: Mapped[dt.datetime | None]
     revoked_at: Mapped[dt.datetime | None]
     plays: Mapped[int] = mapped_column(default=0)
+    songs: Mapped[list[int] | None] = mapped_column(JSONB)
+    look: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
 
 
 class RadioStation(Base):
