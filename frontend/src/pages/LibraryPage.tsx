@@ -1134,6 +1134,13 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   if (artist.isPending) return <Spinner />
   if (artist.isError) return <Notice tone="error">{errorMessage(artist.error)}</Notice>
   const a = artist.data
+  const flag = a.country && countryFlag(a.country) && (
+    <Tooltip content={countryName(a.country)}>
+      <span role="img" aria-label={`From ${countryName(a.country)}`} className={`shrink-0 leading-tight ${play ? 'text-2xl' : 'text-3xl'}`}>
+        {countryFlag(a.country)}
+      </span>
+    </Tooltip>
+  )
   const releases = (
     <Releases
       serverId={serverId}
@@ -1160,20 +1167,17 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
         </div>
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex items-start justify-between gap-3">
+          {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
+              flag sits on the rating's row.) */}
+          <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
-              <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />
+              {!play && <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />}
             </div>
-            {a.country && countryFlag(a.country) && (
-              <Tooltip content={countryName(a.country)}>
-                <span role="img" aria-label={`From ${countryName(a.country)}`} className="shrink-0 text-3xl leading-tight">
-                  {countryFlag(a.country)}
-                </span>
-              </Tooltip>
-            )}
+            {!play && flag}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            {play && flag}
             <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
             {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top songs"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
