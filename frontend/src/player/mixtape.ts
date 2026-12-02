@@ -16,6 +16,7 @@ export const CD_S = 74 * 60
 
 /** The cassette's shell: its face, and its edges. */
 export const SHELLS: Record<MixLook['shell'], [string, string, string]> = {
+  clear: ['#d9dde3', '#a9b0ba', 'Clear'],
   cream: ['#e9e1cf', '#b8ad96', 'Cream'],
   black: ['#1d1d20', '#3b3b42', 'Black'],
   smoke: ['#5b6068', '#33363c', 'Smoke'],
@@ -23,13 +24,26 @@ export const SHELLS: Record<MixLook['shell'], [string, string, string]> = {
   blue: ['#2f5f9e', '#1d3f6c', 'Blue'],
 }
 export const DISCS: Record<MixLook['disc'], [string, string]> = { silver: ['#d4d8dd', 'Silver'], gold: ['#d9bf74', 'Gold'], white: ['#eeede8', 'White'] }
-export const PAPERS: Record<MixLook['paper'], [string, string]> = {
+/** The papers and pens to pick from (a colour of one's own is kept as #rrggbb). */
+export const PAPERS: Record<string, [string, string]> = {
   white: ['#f6f4ee', 'White'],
   cream: ['#efe3c6', 'Cream'],
   kraft: ['#c9a878', 'Kraft'],
   blue: ['#dbe6ee', 'Blue'],
+  rose: ['#f0d9d8', 'Rose'],
 }
-export const INKS: Record<MixLook['ink'], [string, string]> = { black: ['#22222a', 'Black'], blue: ['#1f3a93', 'Blue'], red: ['#b3261e', 'Red'], green: ['#1e6b45', 'Green'] }
+export const INKS: Record<string, [string, string]> = {
+  black: ['#22222a', 'Black'],
+  blue: ['#1f3a93', 'Blue'],
+  red: ['#b3261e', 'Red'],
+  green: ['#1e6b45', 'Green'],
+  purple: ['#5b2a86', 'Purple'],
+}
+const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
+/** The paper's colour: a named one, or one's own. */
+export const paperOf = (paper: string) => (isHex(paper) ? paper : (PAPERS[paper] ?? PAPERS.cream)[0])
+/** The pen's colour: a named one, or one's own. */
+export const inkOf = (ink: string) => (isHex(ink) ? ink : (INKS[ink] ?? INKS.blue)[0])
 /** The note's handwriting: the font, its name, its size and weight. */
 export const HANDS: Record<MixLook['hand'], [string, string, number, number]> = {
   caveat: ['Caveat', 'Caveat', 27, 600],
@@ -46,7 +60,7 @@ export const TAPE_SOUNDS: Record<MixLook['sound'], [string, string]> = {
   loved: ['A well-loved one', 'Fuzzy, wobbly, hissy; the odd dropout'],
 }
 
-export const DEFAULT_LOOK: MixLook = { title: '', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', sound: 'played' }
+export const DEFAULT_LOOK: MixLook = { title: '', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', cover: 'half', sound: 'played' }
 
 /** How many songs go on side A: as many as fit in its 45 minutes. */
 export function sideSplit(seconds: number[]): number {

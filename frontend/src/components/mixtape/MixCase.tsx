@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
-import { DISCS, HANDS, INKS, PAPERS, SHELLS, sideSplit, type MixKind, type MixLook } from '../../player/mixtape'
+import { DISCS, HANDS, inkOf, paperOf, SHELLS, sideSplit, type MixKind, type MixLook } from '../../player/mixtape'
 import '@fontsource/caveat/600.css'
 import '@fontsource/caveat/700.css'
 import '@fontsource/permanent-marker/400.css'
@@ -56,9 +56,13 @@ export function MixCase({
 }) {
   const tape = kind === 'tape'
   const vars = {
-    '--paper': PAPERS[look.paper][0],
-    '--ink': INKS[look.ink][0],
+    '--paper': paperOf(look.paper),
+    '--ink': inkOf(look.ink),
     '--cedge': SHELLS[look.shell][0],
+    // (The tape's case takes the cassette's colour: clear, none.)
+    ...(look.shell !== 'clear' ? { '--case': SHELLS[look.shell][0] } : {}),
+    // The handwriting: on the card, the cassette and the disc, as on the note.
+    '--hand': `'${HANDS[look.hand][0]}', cursive`,
     '--dtop': DISCS[look.disc][0],
     ...(slide ? { '--sx': `${slide.x}px`, '--sy': `${slide.y}px`, '--sr': `${slide.r}deg` } : {}),
   } as CSSProperties
@@ -78,7 +82,7 @@ export function MixCase({
       }
     : {}
   const front = (
-    <div className="mt-jfront">
+    <div className={`mt-jfront ${look.cover === 'full' && picture ? 'is-full' : ''}`}>
       {picture && <img src={picture} alt="" draggable={false} />}
       <div className="mt-words">
         <div className="mt-ttl mt-hand">{look.title}</div>
@@ -235,8 +239,8 @@ function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs:
  * tape wound on them. */
 function Cassette({ look, side, wound, where }: { look: MixLook; side: 'A' | 'B'; wound: number; where: string }) {
   const [body, edge] = SHELLS[look.shell]
-  const ink = INKS[look.ink][0]
-  const paper = PAPERS[look.paper][0]
+  const ink = inkOf(look.ink)
+  const paper = paperOf(look.paper)
   const clip = `mt-win-${where}-${side}`
   const screws = [
     [16, 16],
@@ -302,7 +306,7 @@ export function MixNote({ look, mini = false }: { look: MixLook; mini?: boolean 
   if (!look.message.trim()) return null
   const [family, , size, weight] = HANDS[look.hand]
   return (
-    <div className={`mt-note ${mini ? 'is-mini' : ''}`} style={{ fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: INKS[look.ink][0] }}>
+    <div className={`mt-note ${mini ? 'is-mini' : ''}`} style={{ fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) }}>
       {look.message}
     </div>
   )

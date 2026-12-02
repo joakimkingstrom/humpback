@@ -160,6 +160,14 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
         ("Paranoid Android", "Radiohead"),
     ]
     assert page["look"]["hand"] == "shadows" and page["look"]["sound"] == "played"
+    # Its own colours (a custom paper, a pen), and the picture over the whole front.
+    custom = {**look, "paper": "#e8d5f0", "ink": "purple", "cover": "full", "shell": "clear"}
+    made = await owner.post(url, json={**tape, "look": custom}, headers=CSRF)
+    assert made.status_code == 201, made.text
+    again = (await stranger.get(f"/api/s/{made.json()['token']}")).json()["look"]
+    assert (again["paper"], again["ink"], again["cover"], again["shell"]) == ("#e8d5f0", "purple", "full", "clear")
+    bad = await owner.post(url, json={**tape, "look": {**look, "paper": "red; x"}}, headers=CSRF)
+    assert bad.status_code == 422
     assert page["picture"] is True
     cover = await stranger.get(f"/api/s/{link['token']}/cover")
     assert cover.status_code == 200 and cover.content[:2] == b"\xff\xd8"  # (a JPEG)

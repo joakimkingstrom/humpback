@@ -3697,15 +3697,28 @@ class MixLook(BaseModel):
     handwritings), its colours, and (a tape) how it sounds."""
 
     title: str = Field(min_length=1, max_length=28, description="On the card, the tape, the disc.")
-    note: str = Field(default="", max_length=40, description="Written underneath.")
+    note: str = Field(default="", max_length=100, description="Written underneath.")
     message: str = Field(
         default="", max_length=240, description="A note beside it when it's opened; empty: none."
     )
     hand: Literal["caveat", "marker", "apple", "indie", "shadows", "reenie"] = "caveat"
-    shell: Literal["cream", "black", "smoke", "red", "blue"] = "cream"
+    shell: Literal["clear", "cream", "black", "smoke", "red", "blue"] = Field(
+        default="cream", description="A tape: the cassette's and its case's colour (clear: none)."
+    )
     disc: Literal["silver", "gold", "white"] = "silver"
-    paper: Literal["white", "cream", "kraft", "blue"] = "cream"
-    ink: Literal["black", "blue", "red", "green"] = "blue"
+    paper: str = Field(
+        default="cream",
+        pattern=r"^(white|cream|kraft|blue|rose|#[0-9a-fA-F]{6})$",
+        description="The card's and the note's paper: one of the papers, or a colour (#rrggbb).",
+    )
+    ink: str = Field(
+        default="blue",
+        pattern=r"^(black|blue|red|green|purple|#[0-9a-fA-F]{6})$",
+        description="The pen: one of the pens, or a colour (#rrggbb).",
+    )
+    cover: Literal["half", "full"] = Field(
+        default="half", description="The picture: above the writing, or over the whole front."
+    )
     sound: Literal["chrome", "played", "loved"] = Field(
         default="played",
         description="A tape: how worn it sounds (whoever listens can turn it off).",
