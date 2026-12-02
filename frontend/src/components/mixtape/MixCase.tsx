@@ -143,25 +143,38 @@ export function MixCase({
     )
   }
   return (
+    // The jewel case in 3D (as its model): the base an open box (the tray its floor, clear walls,
+    // the tray's black spine on the left), the lid a plate with flanges along its top and bottom,
+    // turning on thin arms at their spine ends, pinned into the base's sides.
     <div className={`mt-case is-cd ${open ? 'is-open' : ''}`} style={vars} {...props}>
-      <div className="mt-tray">
-        <i className="mt-notch" />
-        <i className="mt-notch" />
-        <i className="mt-hinge is-top" aria-hidden />
-        <i className="mt-hinge is-bottom" aria-hidden />
-        <div className="mt-discwrap">
-          <div className="mt-disc">
-            <div className="mt-dw">
-              <b>{look.title}</b>
-              {look.note && <span>{look.note}</span>}
+      <div className="mt-cshadow" />
+      <div className="mt-cdb">
+        <div className="mt-tray">
+          <i className="mt-notch" />
+          <i className="mt-notch" />
+          <div className="mt-discwrap">
+            <div className="mt-disc">
+              <div className="mt-dw">
+                <b>{look.title}</b>
+                {look.note && <span>{look.note}</span>}
+              </div>
             </div>
+            <div className="mt-dsheen" />
           </div>
-          <div className="mt-dsheen" />
         </div>
+        <div className="mt-cw is-t" />
+        <div className="mt-cw is-b" />
+        <div className="mt-cw is-r" />
+        <div className="mt-cw is-l" />
       </div>
       <div className="mt-lid">
         <div className="mt-fr">{front}</div>
         <div className="mt-bk">{list}</div>
+        <div className="mt-cf is-t" />
+        <div className="mt-cf is-b" />
+        <div className="mt-cf is-r" />
+        <i className="mt-arm is-t" />
+        <i className="mt-arm is-b" />
       </div>
     </div>
   )
