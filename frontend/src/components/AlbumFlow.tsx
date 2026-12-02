@@ -553,12 +553,13 @@ export function AlbumFlow({
       studios.set(a.rating_key, a.studio ?? null)
     }
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
-  const backOf = (a: FlowAlbum): string | null => {
-    const key = `${serverId}:${a.rating_key}`
+  // (Flipped and brought close, it's drawn three times as big: its text sharp.)
+  const backOf = (a: FlowAlbum, big = false): string | null => {
+    const key = `${serverId}:${a.rating_key}${big ? ':big' : ''}`
     if (backCache.has(key)) return backCache.get(key)!
     const colour = colours.get(a.rating_key)
     if (!colour || !listsSettled) return null
-    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null, studio: studios.get(a.rating_key) })
+    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null, studio: studios.get(a.rating_key), scale: big ? 3 : 1 })
     if (url) backCache.set(key, url)
     return url
   }
@@ -751,7 +752,7 @@ export function AlbumFlow({
                 wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
                 sealed={mode === 'crate' && Boolean(albums[i]) && !a.plays}
                 colour={colours.get(a.rating_key) ?? null}
-                back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a) : null}
+                back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a, flipped === i) : null}
                 register={register}
                 onColour={onColour}
               />

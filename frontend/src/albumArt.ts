@@ -102,6 +102,7 @@ export function sleeveBack({
   year,
   tracks,
   studio = null,
+  scale = 1,
 }: {
   seed: number
   colour: Rgb
@@ -110,11 +111,14 @@ export function sleeveBack({
   year: number | null | undefined
   tracks: BackTrack[] | null
   studio?: string | null
+  /** Drawn this many times bigger (the same layout): sharp when it's shown big, flipped. */
+  scale?: number
 }): string | null {
-  const made = canvas()
-  const out = canvas()
+  const made = canvas(400 * scale)
+  const out = canvas(400 * scale)
   if (!made || !out) return null
   const [c, g] = made
+  g.scale(scale, scale)
   const r = seeded(seed * 2711 + 99)
   g.fillStyle = rgb(colour, 0.85)
   g.fillRect(0, 0, 400, 400)
@@ -168,7 +172,7 @@ export function sleeveBack({
   for (let x = 304; x < 374; x += 2) if (r() > 0.4) g.fillRect(x, 337, r() > 0.7 ? 2 : 1, 32)
 
   const [o, og] = out
-  og.translate(400, 0)
+  og.translate(400 * scale, 0)
   og.scale(-1, 1)
   og.drawImage(c, 0, 0)
   return o.toDataURL('image/jpeg', 0.85)
