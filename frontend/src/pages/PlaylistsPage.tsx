@@ -1,3 +1,4 @@
+import { YourMixes } from '../components/YourMixes'
 import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
@@ -184,6 +185,7 @@ function Playlists({ serverId }: { serverId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList serverId={serverId} view={view} />
+      <YourMixes serverId={serverId} />
     </div>
   )
 }

@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylist, usePlaylistSongs } from '../api/playlists'
+import { keepMix, mixKeys, mixPicture, useMix, useMixSearch } from '../api/mixes'
+import { useQueryClient } from '@tanstack/react-query'
+import { errorMessage } from '../api/client'
 import { streamUrl } from '../api/player'
 import { useSharing } from '../api/sharing'
 import { Artwork } from '../components/library'
@@ -23,10 +26,15 @@ import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, HANDS, INKS, minutes, PAPERS, ro
  */
 export function MixTapeMakerPage() {
   const { active, blocker } = useLibraryServer()
-  const id = Number(useParams().id)
+  const { id, mix } = useParams()
   const [params] = useSearchParams()
   if (blocker) return blocker
-  return <Loaded serverId={active?.id ?? 0} id={id} kind={params.get('kind') === 'cd' ? 'cd' : 'tape'} />
+  const serverId = active?.id ?? 0
+  const kind = params.get('kind') === 'cd' ? 'cd' : 'tape'
+  // Three ways in: a playlist's songs, from scratch (/new), or one kept to come back to.
+  if (mix) return <Saved serverId={serverId} id={Number(mix)} />
+  if (id === 'new') return <Maker serverId={serverId} playlistId={null} name={null} all={[]} kind={kind} />
+  return <Loaded serverId={serverId} id={Number(id)} kind={kind} />
 }
 
 function Loaded({ serverId, id, kind }: { serverId: number; id: number; kind: MixKind }) {
@@ -34,22 +42,72 @@ function Loaded({ serverId, id, kind }: { serverId: number; id: number; kind: Mi
   const songs = usePlaylistSongs(serverId, id, playlist.data?.last_built_at)
   if (playlist.isPending || songs.isPending) return <Spinner />
   if (!playlist.data || !songs.data) return <Notice tone="error">There's no such playlist.</Notice>
-  if (!songs.data.songs.length) return <Notice tone="info">{playlist.data.name} has no songs yet: build it first.</Notice>
   return <Maker serverId={serverId} playlistId={id} name={playlist.data.name} all={songs.data.songs} kind={kind} />
+}
+
+/** A mix kept to come back to: as it was left (its picture as one's own). */
+function Saved({ serverId, id }: { serverId: number; id: number }) {
+  const mix = useMix(serverId, id)
+  const [picture, setPicture] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!mix.data) return
+    if (!mix.data.picture) return setPicture(null)
+    void fetch(mixPicture(serverId, id))
+      .then((r) => r.blob())
+      .then((b) => new Promise<string>((ok) => {
+        const reader = new FileReader()
+        reader.onload = () => ok(String(reader.result))
+        reader.readAsDataURL(b)
+      }))
+      .then(setPicture, () => setPicture(null))
+  }, [mix.data, serverId, id])
+  if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">There's no such mix.</Notice> : <Spinner />
+  if (!mix.data) return <Notice tone="error">There's no such mix.</Notice>
+  return (
+    <Maker
+      serverId={serverId}
+      playlistId={mix.data.playlist_id}
+      name={null}
+      all={mix.data.songs}
+      kind={mix.data.kind}
+      saved={{ id, look: mix.data.look, songs: mix.data.songs, picture }}
+    />
+  )
 }
 
 type Song = { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms: number | null }
 const secs = (s: Song) => (s.duration_ms ?? 0) / 1000
 
-function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId: number; playlistId: number; name: string; all: Song[]; kind: MixKind }) {
+function Maker({
+  serverId,
+  playlistId,
+  name,
+  all,
+  kind: firstKind,
+  saved,
+}: {
+  serverId: number
+  /** The playlist it's made from (null: from scratch). */
+  playlistId: number | null
+  name: string | null
+  all: Song[]
+  kind: MixKind
+  saved?: { id: number; look: MixLook; songs: Song[]; picture: string | null }
+}) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const sharing = useSharing()
   const presets = useArtPresets(serverId)
   const [kind, setKind] = useState<MixKind>(firstKind)
-  const [look, setLook] = useState<MixLook>(() => ({ ...DEFAULT_LOOK, title: name.slice(0, 28) }))
-  const [picked, setPicked] = useState<Song[]>(() => fill(all, firstKind, secs))
+  const [look, setLook] = useState<MixLook>(() => saved?.look ?? { ...DEFAULT_LOOK, title: (name ?? '').slice(0, 28) })
+  const [picked, setPicked] = useState<Song[]>(() => saved?.songs ?? fill(all, firstKind, secs))
+  // Kept to come back to: its id, and whether what's here is kept as it is.
+  const [mixId, setMixId] = useState<number | null>(saved?.id ?? null)
+  const [keeping, setKeeping] = useState(false)
+  const [kept, setKept] = useState<string | null>(null)
   const [adding, setAdding] = useState<string>('')
-  const [picture, setPicture] = useState<number | null>(null) // a preset's id
+  const [picture, setPicture] = useState<number | 'own' | null>(saved?.picture ? 'own' : null) // a preset's id, or one's own
+  const [uploaded] = useState<string | null>(saved?.picture ?? null)
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100_000))
   const [notice, setNotice] = useState<string | null>(null)
   const [trying, setTrying] = useState(false)
@@ -59,7 +117,34 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
   const seconds = picked.map(secs)
   const preset = presets.data?.find((p) => p.id === picture) ?? null
   const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed) : null)
-  const pictureUrl = preset ? (chosen.data?.image ?? null) : null
+  const pictureUrl = picture === 'own' ? uploaded : preset ? (chosen.data?.image ?? null) : null
+  // Songs found anywhere in the library, to put on.
+  const [query, setQuery] = useState('')
+  const found = useMixSearch(serverId, query)
+  const putFound = (s: { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
+    if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
+    const song = { rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null }
+    if (!fits(kind, [...seconds, secs(song)])) {
+      setNotice(picked.length >= 20 ? 'That’s 20 songs: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      return
+    }
+    setPicked([...picked, song])
+    setNotice(null)
+  }
+  const keep = async () => {
+    setKeeping(true)
+    try {
+      const out = await keepMix(serverId, { kind, look, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
+      setMixId(out.id)
+      setKept('Kept: it’s in Playlists → Your mix tapes')
+      void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
+      if (mixId === null) navigate(`/play/mixtape/saved/${out.id}`, { replace: true })
+    } catch (e) {
+      setNotice(errorMessage(e))
+    } finally {
+      setKeeping(false)
+    }
+  }
   const rest = all.filter((s) => !picked.some((p) => p.rating_key === s.rating_key))
   const split = tape ? sideSplit(seconds) : seconds.length
   const sideA = seconds.slice(0, split).reduce((a, x) => a + x, 0)
@@ -93,7 +178,7 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
     return () => window.clearTimeout(t)
   }, [notice])
 
-  const ready = look.title.trim() !== '' && picked.length > 0 && (!preset || pictureUrl !== null)
+  const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null)
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -106,7 +191,7 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
       </div>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,40rem)_22rem]">
         <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
-          <Field title="A mix tape or a CD" about={`From ${name}. A cassette holds 90 minutes (45 a side), a CD-R 74.`}>
+          <Field title="A mix tape or a CD" about={`${name ? `From ${name}. ` : ''}A cassette holds 90 minutes (45 a side), a CD-R 74.`}>
             <Segmented
               label="A mix tape or a CD"
               value={kind}
@@ -193,8 +278,42 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
           </Field>
           <Field
             title="The songs"
-            about={`${rest.length ? `${name} has ${all.length} songs: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
+            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it (at most 20).'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
           >
+            {/* Any track in the library, found by its title or its artist. */}
+            <div className="relative max-w-md">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find a track or an artist"
+                aria-label="Find a track to put on"
+                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              />
+              {query.trim().length >= 2 && (
+                <ul role="listbox" aria-label="Found" className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1">
+                  {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
+                  {found.data?.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nothing found.</li>}
+                  {found.data?.map((s) => (
+                    <li key={s.rating_key} role="option" aria-selected={false} className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-sm hover:bg-surface-2">
+                      <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {s.artist && <span className="text-muted">{s.artist} · </span>}
+                        {s.title}
+                      </span>
+                      <span className="text-xs text-muted tabular-nums">{minutes((s.duration_ms ?? 0) / 1000)}</span>
+                      <Tooltip content="Put it on">
+                        <button type="button" aria-label={`Put ${s.title} on`} onClick={() => putFound(s)} className="rounded-md p-1 text-muted hover:bg-surface hover:text-text">
+                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                            <path d="M12 5v14M5 12h14" />
+                          </svg>
+                        </button>
+                      </Tooltip>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <ol className="grid gap-px">
               {picked.map((s, i) => (
                 <li key={s.rating_key}>
@@ -247,11 +366,19 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
             )}
             {notice && <p className="text-sm text-warn">{notice}</p>}
           </Field>
+          {kept && (
+            <p role="status" className="text-sm text-accent">
+              {kept}
+            </p>
+          )}
           {!sharing.data?.enabled && <Notice tone="info">Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Common).</Notice>}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <span className="flex-1" />
             <Button variant="ghost" onClick={() => navigate(-1)}>
               Cancel
+            </Button>
+            <Button busy={keeping} onClick={() => void keep()} disabled={!look.title.trim()}>
+              {mixId === null ? 'Keep it' : 'Keep the changes'}
             </Button>
             <Button onClick={() => setTrying(true)} disabled={!ready}>
               Open it as they will
@@ -294,7 +421,7 @@ function Maker({ serverId, playlistId, name, all, kind: firstKind }: { serverId:
         <ShareDialog
           serverId={serverId}
           kind={kind}
-          ratingKey={playlistId}
+          ratingKey={playlistId ?? 0}
           title={look.title}
           mix={{ songs: picked.map((s) => s.rating_key), look, picture: pictureUrl }}
           onClose={() => setSharingIt(false)}
