@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
@@ -7,7 +7,9 @@ import { usePlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
 import { showError, start, startStation, usePlayer } from '../player/engine'
-import { usePins, type Pin } from '../player/pins'
+import { pinFor, usePins, type Pin } from '../player/pins'
+import { itemId, SECTION_NAMES, useSidebar, type Layout, type Section, type SectionId } from '../player/sidebar'
+import { Select } from './Select'
 import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
@@ -50,6 +52,7 @@ type Entry = {
 export function PlaySidebar() {
   const { active } = useActiveServer()
   const [ui, setUiState] = useState(loadUi)
+  const [editing, setEditing] = useState(false)
   const setUi = (next: Ui) => {
     setUiState(next)
     localStorage.setItem(UI_KEY, JSON.stringify(next))
@@ -60,7 +63,20 @@ export function PlaySidebar() {
       aria-label="Sidebar"
       className={`sticky top-14 hidden h-[calc(100dvh-3.5rem)] self-start shrink-0 overflow-y-auto overflow-x-hidden border-r border-border px-2.5 pb-28 pt-2.5 transition-[width] duration-300 md:block ${ui.rail ? 'w-[66px]' : 'w-60'}`}
     >
-      <div className={`mb-0.5 flex ${ui.rail ? 'justify-center' : 'justify-end'}`}>
+      <div className={`mb-0.5 flex gap-0.5 ${ui.rail ? 'flex-col items-center' : 'justify-end'}`}>
+        {!ui.rail && (
+          <Tooltip content="Edit the sidebar">
+            <button
+              type="button"
+              aria-label="Edit the sidebar"
+              aria-pressed={editing}
+              onClick={() => setEditing(!editing)}
+              className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+            >
+              <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+            </button>
+          </Tooltip>
+        )}
         <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}>
           <button
             type="button"
@@ -72,14 +88,15 @@ export function PlaySidebar() {
           </button>
         </Tooltip>
       </div>
-      <Sidebar serverId={active.id} ui={ui} setUi={setUi} />
+      <Sidebar serverId={active.id} ui={ui} setUi={setUi} editing={editing && !ui.rail} onDoneEditing={() => setEditing(false)} />
     </aside>
   )
 }
 
-function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui: Ui) => void }) {
+function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: number; ui: Ui; setUi: (ui: Ui) => void; editing: boolean; onDoneEditing: () => void }) {
   const navigate = useNavigate()
-  const { pins } = usePins()
+  const { pins, toggle: togglePin } = usePins()
+  const side = useSidebar()
   const sessions = useSavedSessions(serverId)
   const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
   const playlists = usePlaylists(serverId)
@@ -103,7 +120,8 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
     const p = inPlex.find((x) => x.id === id)
     const plexKey = p?.plex_playlist_key ?? null
     const play = () => (plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't in Plex yet.`))
-    return { id: `playlist:${id}`, title, subtitle: 'Playlist', pic: picture(serverId, thumb), play, open: play, menu: { kind: 'playlist', serverId, id, plexKey, title, thumb } }
+    const pic = picture(serverId, thumb ?? (p ? playlistPicture(serverId, p) : null))
+    return { id: `playlist:${id}`, title, subtitle: 'Playlist', pic, play, open: play, menu: { kind: 'playlist', serverId, id, plexKey, title, thumb: thumb ?? pic } }
   }
   const pinned = (p: Pin, i: number): Entry | null => {
     const key = Number(p.key)
@@ -144,68 +162,142 @@ function Sidebar({ serverId, ui, setUi }: { serverId: number; ui: Ui; setUi: (ui
     }
   }
 
-  const section = (key: string, title: string, body: ReactNode) => {
-    const shut = Boolean(ui.shut[key])
+  const pinnedIds = new Set(pins.map(itemId))
+  const hidden = new Set(side.layout.hidden)
+  // Pinned, a thing leaves its own section; taken off (a swipe right), it's not shown.
+  const keep = (e: Entry | null): e is Entry => e !== null && !pinnedIds.has(e.id) && !hidden.has(e.id)
+  const swipes = (e: Entry, inPinned: boolean) => {
+    const pin = pinFor(e.menu)
+    return inPinned
+      ? { onRemove: () => pin && togglePin(pin), removes: 'Unpin' }
+      : { onRemove: () => side.takeOff(e.id), removes: 'Take it off', onPin: pin ? () => togglePin(pin) : undefined }
+  }
+  const row = (e: Entry, inPinned = false) => <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned)} />
+
+  const body: Record<SectionId, { items: ReactNode[]; empty: string; add?: { label: string; to: string } }> = {
+    sessions: { items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} serverId={serverId} saved={x} rail={ui.rail} />), empty: '' },
+    pinned: {
+      items: pins.flatMap((p, i) => {
+        const e = pinned(p, i)
+        return e ? [row({ ...e, id: itemId(p) }, true)] : []
+      }),
+      empty: 'Pin artists, albums, playlists and radios from their menus, or swipe one left.',
+    },
+    recent: {
+      items: side.recent
+        .map((p, i) => {
+          const e = pinned(p, i)
+          return e && { ...e, id: itemId(p) }
+        })
+        .filter(keep)
+        .map((e) => row(e)),
+      empty: 'The albums, playlists and radios you play.',
+    },
+    radios: {
+      items: [...ours.map(radio), ...(stations.data ?? []).map((x, i) => station(x.station, x.title, i))].filter(keep).map((e) => row(e)),
+      empty: stations.isPending ? '' : 'Plex has no radios for this library.',
+      add: { label: 'A new station', to: '/play/radios/new' },
+    },
+    playlists: {
+      items: inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))).filter(keep).map((e) => row(e)),
+      empty: playlists.isPending ? '' : 'No playlists in Plex yet.',
+      add: { label: 'A new playlist', to: '/library/playlists/new' },
+    },
+  }
+
+  const section = (s: Section) => {
+    const { items, empty, add } = body[s.id]
+    if (s.id === 'sessions' && !items.length) return null
+    const title = SECTION_NAMES[s.id]
+    const shut = Boolean(ui.shut[s.id])
+    const shown = s.count ? items.slice(0, s.count) : items
     return (
-      <section key={key} aria-label={title}>
+      <section key={s.id} aria-label={title}>
         <div className={`mt-2.5 flex items-center ${ui.rail ? 'mt-2 border-t border-border pt-1.5' : ''}`}>
           <Tooltip content={ui.rail ? title : null} className="flex-1">
             <button
               type="button"
               aria-expanded={!shut}
               aria-label={ui.rail ? title : undefined}
-              onClick={() => setUi({ ...ui, shut: { ...ui.shut, [key]: !shut } })}
+              onClick={() => setUi({ ...ui, shut: { ...ui.shut, [s.id]: !shut } })}
               className={`flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${ui.rail ? 'justify-center' : ''}`}
             >
               <Icon d="m6 9 6 6 6-6" className={`size-3.5 transition-transform ${shut ? '-rotate-90' : ''}`} />
               {!ui.rail && <span className="truncate">{title}</span>}
             </button>
           </Tooltip>
+          {add && !ui.rail && (
+            <Tooltip content={add.label}>
+              <button type="button" aria-label={add.label} onClick={() => navigate(add.to)} className="flex size-6 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text">
+                <Icon d="M12 5v14M5 12h14" className="size-3.5" />
+              </button>
+            </Tooltip>
+          )}
         </div>
-        {!shut && <div className="grid gap-px">{body}</div>}
+        {!shut && <div className="grid gap-px">{shown.length ? shown : !ui.rail && empty && <p className="px-2 pb-2 pt-1 text-xs text-muted">{empty}</p>}</div>}
       </section>
     )
   }
-  const empty = (text: string) => !ui.rail && <p className="px-2 pb-2 pt-1 text-xs text-muted">{text}</p>
 
   return (
     <>
-      {(sessions.data?.length ?? 0) > 0 &&
-        section(
-          'sessions',
-          'Sessions',
-          sessions.data!.map((s) => <SessionRow key={s.id} serverId={serverId} saved={s} rail={ui.rail} />),
-        )}
-      {section(
-        'pinned',
-        'Pinned',
-        pins.length
-          ? pins.map((p, i) => {
-              const entry = pinned(p, i)
-              return entry && <Item key={`${p.kind}:${p.key}`} entry={entry} rail={ui.rail} />
-            })
-          : empty('Pin artists, albums, playlists and radios from their menus.'),
-      )}
-      {section(
-        'radios',
-        'Your radios',
-        ours.length || stations.data?.length ? (
-          <>
-            {ours.map((st) => (
-              <Item key={`radio:${st.id}`} entry={radio(st)} rail={ui.rail} />
-            ))}
-            {stations.data?.map((s, i) => <Item key={s.station} entry={station(s.station, s.title, i)} rail={ui.rail} />)}
-          </>
-        ) : (
-          empty(stations.isPending ? '' : 'Plex has no radios for this library.')
-        ),
-      )}
-      {section(
-        'playlists',
-        'Playlists',
-        inPlex.length ? inPlex.map((p) => <Item key={p.id} entry={playlist(p.id, p.name, playlistPicture(serverId, p))} rail={ui.rail} />) : empty(playlists.isPending ? '' : 'No playlists in Plex yet.'),
-      )}
+      {editing && <SidebarEditor layout={side.layout} onChange={side.setSections} onPutBack={side.putBack} onDone={onDoneEditing} />}
+      {side.layout.sections.filter((s) => s.shown).map(section)}
     </>
+  )
+}
+
+/** Edit the sidebar: which sections show, in what order, and how many items each. */
+function SidebarEditor({ layout, onChange, onPutBack, onDone }: { layout: Layout; onChange: (next: Section[]) => void; onPutBack: () => void; onDone: () => void }) {
+  const list = layout.sections
+  const put = (i: number, patch: Partial<Section>) => onChange(list.map((s, k) => (k === i ? { ...s, ...patch } : s)))
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...list]
+    ;[next[i], next[i + by]] = [next[i + by], next[i]]
+    onChange(next)
+  }
+  const counts = [
+    { value: 0, label: 'All' },
+    ...[3, 5, 10, 20].map((n) => ({ value: n, label: String(n) })),
+  ]
+  return (
+    <div role="group" aria-label="Edit the sidebar" className="mb-2 rounded-xl border border-border bg-surface p-2 text-sm">
+      <p className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">The sidebar</p>
+      <ul className="grid gap-1">
+        {list.map((s, i) => (
+          <li key={s.id} className="flex items-center gap-1.5">
+            <label className="flex min-w-0 flex-1 items-center gap-1.5">
+              <input type="checkbox" checked={s.shown} onChange={(e) => put(i, { shown: e.target.checked })} />
+              <span className="truncate text-[13px]">{SECTION_NAMES[s.id]}</span>
+            </label>
+            {s.id !== 'sessions' && (
+              <Select label={`How many in ${SECTION_NAMES[s.id]}`} value={s.count ?? 0} options={counts} onChange={(n) => put(i, { count: n || null })} />
+            )}
+            <span className="flex shrink-0 flex-col">
+              <button type="button" aria-label={`${SECTION_NAMES[s.id]} up`} disabled={i === 0} onClick={() => move(i, -1)} className="flex h-3.5 w-5 items-center justify-center rounded text-muted hover:text-text disabled:opacity-30">
+                <Icon d="m6 15 6-6 6 6" className="size-3" />
+              </button>
+              <button type="button" aria-label={`${SECTION_NAMES[s.id]} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)} className="flex h-3.5 w-5 items-center justify-center rounded text-muted hover:text-text disabled:opacity-30">
+                <Icon d="m6 9 6 6 6-6" className="size-3" />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 px-1 text-xs text-muted">Swipe an item right to take it off, left to pin it.</p>
+      <div className="mt-2 flex items-center justify-between gap-2 px-1">
+        {layout.hidden.length > 0 ? (
+          <button type="button" onClick={onPutBack} className="text-xs text-accent hover:underline">
+            Put back the {layout.hidden.length} taken off
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" onClick={onDone} className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent hover:bg-accent-strong">
+          Done
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -222,9 +314,56 @@ function playlistPicture(serverId: number, p: Playlist): string | null {
   return covers[0] ?? null
 }
 
-function Item({ entry: e, rail }: { entry: Entry; rail: boolean }) {
+/** How far a swipe goes before it counts (px). */
+const SWIPE = 64
+
+function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { entry: Entry; rail: boolean; onRemove?: () => void; removes?: string; onPin?: () => void }) {
   const menu = useMenuOpeners(e.menu)
   const player = usePlayer()
+  // A swipe (a finger, or the mouse held down and dragged): right takes it off, left pins it.
+  const [dx, setDx] = useState(0)
+  const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
+  const dragged = useRef(false)
+  const swipes = Boolean(onRemove || onPin)
+  const down = (ev: ReactPointerEvent) => {
+    if (ev.button !== 0) return
+    drag.current = { x: ev.clientX, y: ev.clientY, on: false, id: ev.pointerId }
+    dragged.current = false
+  }
+  const move = (ev: ReactPointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const x = ev.clientX - d.x
+    if (!d.on) {
+      if (Math.abs(ev.clientY - d.y) > 10) return void (drag.current = null) // (scrolling)
+      if (Math.abs(x) < 8) return
+      d.on = true
+      try {
+        ;(ev.currentTarget as HTMLElement).setPointerCapture?.(d.id)
+      } catch {
+        // (a pointer that's gone already: the swipe follows it anyway, while it's on the row)
+      }
+    }
+    dragged.current = true
+    setDx(Math.max(onPin ? -120 : 0, Math.min(onRemove ? 120 : 0, x)))
+  }
+  const up = () => {
+    const d = drag.current
+    drag.current = null
+    if (d?.on) {
+      if (dx > SWIPE) onRemove?.()
+      else if (dx < -SWIPE) onPin?.()
+    }
+    setDx(0)
+  }
+  // (The click that ends a swipe isn't one.)
+  const click = (ev: ReactMouseEvent, then: () => void) => {
+    if (dragged.current) {
+      dragged.current = false
+      return
+    }
+    if (!menu.tapped(ev)) then()
+  }
   const playing = player.status !== 'idle' && player.label === e.title
   const shape = e.round ? 'rounded-full' : 'rounded-[5px]'
   const pic = (
@@ -247,14 +386,32 @@ function Item({ entry: e, rail }: { entry: Entry; rail: boolean }) {
       </Tooltip>
     )
   return (
-    <div className="group relative flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-surface-2" onContextMenu={menu.onContextMenu}>
+    <div className="relative overflow-hidden rounded-lg">
+      {dx !== 0 && (
+        <span
+          aria-hidden
+          className={`absolute inset-0 flex items-center px-3 text-[11px] font-semibold uppercase tracking-wider ${dx > 0 ? 'justify-start bg-surface-2 text-muted' : 'justify-end bg-accent/20 text-accent'} ${Math.abs(dx) > SWIPE ? 'opacity-100' : 'opacity-60'}`}
+        >
+          {dx > 0 ? removes : 'Pin it'}
+        </span>
+      )}
+      <div
+        data-testid={swipes ? 'swipe-row' : undefined}
+        className={`group relative flex min-w-0 touch-pan-y items-center gap-2.5 rounded-lg bg-bg px-1.5 py-1 hover:bg-surface-2 ${dx === 0 ? 'transition-transform' : ''}`}
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        onContextMenu={menu.onContextMenu}
+        onPointerDown={swipes ? down : undefined}
+        onPointerMove={swipes ? move : undefined}
+        onPointerUp={up}
+        onPointerCancel={up}
+      >
       <span className="relative">
         {pic}
         {!menu.twoTap && (
           <button
             type="button"
             aria-label={`Play ${e.title}`}
-            onClick={e.play}
+            onClick={(ev) => click(ev, e.play)}
             className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${e.round ? 'rounded-full' : 'rounded-[5px]'}`}
           >
             <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
@@ -263,14 +420,27 @@ function Item({ entry: e, rail }: { entry: Entry; rail: boolean }) {
           </button>
         )}
       </span>
-      <button type="button" onClick={(ev) => menu.tapped(ev) || e.open()} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={(ev) => click(ev, e.open)} className="min-w-0 flex-1 text-left">
         <span className={`block truncate text-[13px] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
         {e.subtitle && <span className="block truncate text-[11.5px] text-muted">{e.subtitle}</span>}
       </button>
+      {playing && <Bars moving={player.status === 'playing'} />}
       <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
         <MoreButton target={e.menu} className="size-7" />
       </span>
+      </div>
     </div>
+  )
+}
+
+/** What's playing: three little bars, moving while it plays. */
+function Bars({ moving }: { moving: boolean }) {
+  return (
+    <span aria-label="Playing" role="img" className={`flex h-3.5 shrink-0 items-end gap-[2px] ${moving ? 'play-bars' : ''}`}>
+      {[0, 1, 2].map((k) => (
+        <i key={k} className="block w-[3px] rounded-sm bg-accent" style={{ height: `${[60, 100, 40][k]}%`, animationDelay: `${k * -0.35}s` }} />
+      ))}
+    </span>
   )
 }
 

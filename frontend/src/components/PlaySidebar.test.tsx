@@ -108,3 +108,51 @@ it("shows a radio's and a playlist's picture in its menu", async () => {
   expect(menu.querySelector('img')?.getAttribute('src')).toBe('/api/servers/1/playlists/4/image?v=abc')
   expect(within(menu).getByText('Playlist')).toBeTruthy()
 })
+
+it('shows what was played lately, takes a pinned one out of its own section, and swipes', async () => {
+  const saved: Record<string, unknown>[] = []
+  const playlists = [
+    { id: 4, name: 'Rainy Sunday', plex_playlist_key: 900, art: null, last_result: { covers: [] } },
+    { id: 5, name: 'Road trip', plex_playlist_key: 901, art: null, last_result: { covers: [] } },
+  ]
+  let prefs: Record<string, unknown> = {
+    play_pins: [{ kind: 'playlist', key: '5', title: 'Road trip', subtitle: 'Playlist', thumb: null }],
+    play_recent: [{ kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack', thumb: null }],
+  }
+  const base = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const req = input as Request
+    const url = new URL(req.url).pathname
+    if (url === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
+    if (url === '/api/auth/me/preferences') {
+      prefs = await req.json()
+      saved.push(prefs)
+      return json({ id: 1, username: 'me', preferences: prefs })
+    }
+    if (url.endsWith('/playlists')) return json(playlists)
+    return base(input)
+  })
+  await show()
+  expect(await within(await screen.findByRole('region', { name: 'Recently played' })).findByText('Mezzanine')).toBeTruthy()
+  // Road trip is pinned: in Pinned, not in Playlists too.
+  const lists = await screen.findByRole('region', { name: 'Playlists' })
+  await within(lists).findByText('Rainy Sunday')
+  expect(within(lists).queryByText('Road trip')).toBeNull()
+  expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
+  // A swipe right takes Rainy Sunday off the sidebar.
+  const row = within(lists).getByText('Rainy Sunday').closest('[data-testid=swipe-row]')!
+  fireEvent.pointerDown(row, { button: 0, clientX: 10, clientY: 10, pointerId: 1 })
+  fireEvent.pointerMove(row, { clientX: 40, clientY: 10, pointerId: 1 })
+  fireEvent.pointerMove(row, { clientX: 110, clientY: 11, pointerId: 1 })
+  fireEvent.pointerUp(row, { clientX: 110, clientY: 11, pointerId: 1 })
+  await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] } | undefined)?.hidden).toEqual(['playlist:4']))
+  // The plus buttons, and the sidebar's own editor.
+  expect(screen.getByRole('button', { name: 'A new station' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'A new playlist' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
+  const editor = screen.getByRole('group', { name: 'Edit the sidebar' })
+  fireEvent.click(within(editor).getByRole('checkbox', { name: 'Recently played' }))
+  await waitFor(() => expect((saved.at(-1)?.play_sidebar as { sections: { id: string; shown: boolean }[] }).sections.find((s) => s.id === 'recent')?.shown).toBe(false))
+  fireEvent.click(within(editor).getByRole('button', { name: /Put back the 1 taken off/ }))
+  await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] }).hidden).toEqual([]))
+})
