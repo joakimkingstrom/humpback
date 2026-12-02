@@ -1647,6 +1647,10 @@ class PlaylistIn(BaseModel):
     )
 
 
+class PlaylistAddIn(BaseModel):
+    rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
+
+
 class PlaylistOut(BaseModel):
     id: int
     name: str

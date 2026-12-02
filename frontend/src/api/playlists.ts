@@ -202,3 +202,23 @@ export function useSetSpotifyApp() {
     onSuccess: (data) => qc.setQueryData(['admin', 'spotify'], data),
   })
 }
+
+/** Songs onto the end of a playlist (the menu's "Add to a playlist"). */
+export function addToPlaylist(serverId: number, id: number, ratingKeys: number[]): Promise<Playlist> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/playlists/{playlist_id}/songs', {
+      params: { path: { server_id: serverId, playlist_id: id } },
+      body: { rating_keys: ratingKeys },
+    }),
+  )
+}
+
+/** A new playlist of just these songs, in this order (the menu's "A new playlist…"). */
+export function newPlaylistOf(serverId: number, name: string, ratingKeys: number[]): Promise<Playlist> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/playlists', {
+      params: { path: { server_id: serverId } },
+      body: { name, definition: { tracks: ratingKeys, order: 'listed', limit: null, forgotten: false, all_covers: false, whole_library: false }, schedule: 'manual' },
+    }),
+  )
+}
