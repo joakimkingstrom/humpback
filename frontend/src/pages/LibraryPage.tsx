@@ -557,6 +557,7 @@ function TrackList({
 }) {
   const lyricsIcons = useLyricsIcons()
   const previews = useTrackPreviews()
+  const play = usePlayMode()
   const [versionsOf, setVersionsOf] = useState<Schemas['TrackOut'] | null>(null)
   const player = usePlayer()
   const nowKey = player.serverId === serverId ? (player.items[player.index]?.rating_key ?? null) : null
@@ -569,6 +570,7 @@ function TrackList({
     artist: t.original_title,
     album: t.album_title,
     albumKey: t.album_rating_key,
+    artistKey: t.artist_rating_key,
     thumb: t.album_thumb,
     songs: tracks.map((x) => x.rating_key),
   })
@@ -608,7 +610,8 @@ function TrackList({
               </button>
             </Tooltip>
           </span>
-          {previews && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
+          {/* (Play: the preview is in the song's menu instead.) */}
+          {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this song">

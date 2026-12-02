@@ -408,3 +408,30 @@ async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     # Someone else's playlist isn't found.
     friend, _ = await sign_in(app, plex, "friend-token")
     assert (await friend.get(f"{base}/{created['id']}/songs")).status_code in (403, 404)
+
+
+async def test_adding_songs_to_a_playlist(app: FastAPI, plex: FakePlex) -> None:
+    """The menu's "Add to a playlist": on the end in Plex at once (no rebuild, its order
+    stays), and kept by later refreshes; ones it has or you can't see are left out."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/playlists"
+    body = {"name": "Mine", "definition": {"artists": [100], "order": "popular"}}
+    created = (await owner.post(base, json=body, headers=CSRF)).json()
+    [built] = await run_queued_builds()
+    items = plex.library.playlists[built.plex_playlist_key]["items"]
+    assert items == [301, 300, 303]
+
+    add = f"{base}/{created['id']}/songs"
+    resp = await owner.post(add, json={"rating_keys": [304, 300, 304]}, headers=CSRF)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["definition"]["tracks"] == [304, 300]  # (in Plex: only the new one)
+    assert plex.library.playlists[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    assert resp.json()["status"] == "ok"  # nothing rebuilt
+    # Again: nothing new, nothing sent.
+    again = await owner.post(add, json={"rating_keys": [304]}, headers=CSRF)
+    assert again.status_code == 200
+    assert plex.library.playlists[built.plex_playlist_key]["items"] == [301, 300, 303, 304]
+    missing = await owner.post(add, json={"rating_keys": [999_999]}, headers=CSRF)
+    assert missing.status_code == 404
+    other = await owner.post(f"{base}/9999/songs", json={"rating_keys": [304]}, headers=CSRF)
+    assert other.status_code == 404

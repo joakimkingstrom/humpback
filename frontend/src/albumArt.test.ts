@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backRows, GLARES, glarePosition, glareStyle, plasticKind, SLEEVE_TYPES, SLEEVES, WEAR, wearLevel, wearName, wearRank } from './albumArt'
+import { backLine, backRows, GLARES, glarePosition, glareStyle, plasticKind, SLEEVE_TYPES, SLEEVES, WEAR, wearLevel, wearName, wearRank } from './albumArt'
 
 it('wears none of the lower half of the albums played, and builds from the middle', () => {
   expect(wearLevel(1, 0)).toBe(0) // played once: the least
@@ -73,5 +73,13 @@ describe('backRows', () => {
   it('stops at what fits', () => {
     expect(backRows(80)).toHaveLength(34)
     expect(backRows(0)).toEqual([])
+  })
+})
+
+describe('the line by the barcode', () => {
+  it('is the record label and the year (no ℗: the label may be wrong), else a made-up number', () => {
+    expect(backLine(201, 'Virgin', 1998)).toBe('VIRGIN  ·  1998')
+    expect(backLine(201, '  ', 1998)).toBe('PLX-201  ·  1998')
+    expect(backLine(201, null, null)).toBe('PLX-201')
   })
 })

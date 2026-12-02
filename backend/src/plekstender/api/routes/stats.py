@@ -62,6 +62,8 @@ def _top_out(item: stats.Top) -> TopItemOut:
         previous_rank=item.previous_rank,
         rating_key=item.rating_key,
         thumb=item.thumb,
+        track_rating_key=item.track_key,
+        artist_rating_key=item.artist_rating_key,
     )
 
 

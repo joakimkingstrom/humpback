@@ -81,6 +81,8 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     assert [t["rating_key"] for t in found[0]["tracks"]] == [
         t["rating_key"] for t in album["tracks"]
     ]
+    # With the record label, as the album has it.
+    assert found[0]["studio"] == album["studio"]
     too_many = {"albums": list(range(61))}
     assert (
         await owner.get(f"/api/servers/{sid}/library/tracklists", params=too_many)

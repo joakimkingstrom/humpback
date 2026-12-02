@@ -156,7 +156,27 @@ let live = 0 // which deck is playing
 function makeDeck(): Deck {
   const el = new Audio()
   el.preload = 'auto'
+  el.setAttribute('x-webkit-airplay', 'allow') // (Safari: it can go to AirPlay)
   return { el, itemId: null, gain: 1 }
+}
+
+/** On one deck only: AirPlay (Safari) takes one audio element, so while it's on every song
+ * plays on that one (no gapless or fades between songs). */
+let oneDeck = false
+export function setOneDeck(on: boolean) {
+  oneDeck = on
+  if (on && decks) {
+    const other = spare()
+    if (other.el.paused) release(other)
+  }
+}
+
+/** The decks' audio elements (made if they aren't yet), and the one playing. */
+export function deckElements(): HTMLAudioElement[] {
+  return getDecks().map((d) => d.el)
+}
+export function playingElement(): HTMLAudioElement {
+  return playing().el
 }
 
 function getDecks(): [Deck, Deck] {
@@ -463,8 +483,8 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
   }
   const old = playing()
   // A fade: the song before goes on, fading out, on its deck, while this one comes in on the other.
-  const crossing = Boolean(fade && autoplay && !old.el.paused && old.itemId !== null && old.itemId !== item.item_id)
-  if (spare().itemId === item.item_id || crossing) live = 1 - live // (already loaded: hand over)
+  const crossing = !oneDeck && Boolean(fade && autoplay && !old.el.paused && old.itemId !== null && old.itemId !== item.item_id)
+  if (!oneDeck && (spare().itemId === item.item_id || crossing)) live = 1 - live // (already loaded: hand over)
   const deck = playing()
   if (crossing) {
     const from = old.gain
@@ -497,6 +517,7 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
 }
 
 function preloadNext() {
+  if (oneDeck) return
   const next = state.items[state.index + 1]
   if (!next || spare().itemId === next.item_id || !browserPlays(next)) return
   load(spare(), next)

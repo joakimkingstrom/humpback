@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
-import { imageUrl, useAlbum, useArtist } from '../api/library'
-import { fetchLevels, fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
-import { countryFlag, countryName } from '../places'
+import { imageUrl, useAlbum } from '../api/library'
+import { useLevels, type QueueItem } from '../api/player'
 import {
   current,
   cycleRepeat,
@@ -21,12 +19,17 @@ import {
   type PlayerState,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
-import { startCasting, stopCasting, useCast } from '../player/cast'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { useWidth } from '../player/sidePanels'
+import { About, LyricsView, useLyrics } from './AboutLyrics'
+import { Sizer } from './Sizer'
+import { backLine, seeded } from '../albumArt'
+import { CastButton } from './CastButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
+import { FormatBadge } from './NowPlayingBar'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -146,7 +149,9 @@ function View({
     })
   }, [right])
 
-  // The panel slides out with what it showed (and shows nothing until it's first opened).
+  // The panel slides out with what it showed (and shows nothing until it's first opened); its
+  // width is dragged at its left edge.
+  const pw = useWidth('np')
   const [shownTab, setShownTab] = useState(panel)
   if (panel && panel !== shownTab) setShownTab(panel)
   const fullscreen = () => {
@@ -162,14 +167,15 @@ function View({
       </div>
 
       <div
-        className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
+        className="side-panel absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw + 16 : 16 }}
       >
         <KaraokeButton serverId={serverId} item={item} />
-        <CastButton />
         <VolumeButton player={player} />
         <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
           <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
         </RoundButton>
+        <CastButton round />
         <RoundButton label="Full screen" onClick={fullscreen}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </RoundButton>
@@ -179,7 +185,8 @@ function View({
       </div>
 
       <div
-        className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${panel ? 'pr-[26rem]' : ''} ${right ? 'flex-row-reverse' : ''}`}
+        className={`side-panel mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${right ? 'flex-row-reverse' : ''}`}
+        style={panel ? { paddingRight: pw + 32 } : undefined}
       >
         <div
           ref={coverBox}
@@ -188,26 +195,29 @@ function View({
           {/* (Another album: the cover's the right way up again.) */}
           <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
         </div>
-        <div ref={infoBox} className="relative min-w-[20rem] max-w-md flex-1">
+        {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
+        <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
           <Info serverId={serverId} item={item} player={player} panel={panel} />
         </div>
       </div>
 
-      <Tooltip
-        content={panel ? 'Close the panel' : 'About and lyrics'}
-        className={`absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[24rem]' : 'right-0'}`}
+      <div
+        className="side-panel absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw : 0 }}
       >
-        <button
-          type="button"
-          aria-label={panel ? 'Close the panel' : 'About and lyrics'}
-          onClick={() => setPanel(panel ? null : 'about')}
-          className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
-        >
-          <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-            <path d="m15 6-6 6 6 6" />
-          </svg>
-        </button>
-      </Tooltip>
+        <Tooltip content={panel ? 'Close the panel' : 'About and lyrics'}>
+          <button
+            type="button"
+            aria-label={panel ? 'Close the panel' : 'About and lyrics'}
+            onClick={() => setPanel(panel ? null : 'about')}
+            className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
+          >
+            <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+              <path d="m15 6-6 6 6 6" />
+            </svg>
+          </button>
+        </Tooltip>
+      </div>
       {shownTab && <Panel serverId={serverId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
     </div>
   )
@@ -302,26 +312,6 @@ function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }
 }
 
 /** Casting to a TV (in Chrome, with a Chromecast about): pick one, or stop. */
-function CastButton() {
-  const cast = useCast()
-  if (!cast.available) return null
-  return (
-    <Tooltip content={cast.connected ? `Casting to ${cast.device ?? 'a TV'}: stop` : 'Play it on a TV (Chromecast)'}>
-      <button
-        type="button"
-        aria-label={cast.connected ? `Stop casting to ${cast.device ?? 'the TV'}` : 'Cast'}
-        aria-pressed={cast.connected}
-        onClick={() => (cast.connected ? stopCasting() : void startCasting().catch(() => undefined))}
-        className={`flex size-10 items-center justify-center rounded-full backdrop-blur ${cast.connected ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted hover:bg-surface/80 hover:text-text'}`}
-      >
-        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01" />
-        </svg>
-      </button>
-    </Tooltip>
-  )
-}
-
 function VolumeButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
   const level = player.muted ? 0 : player.volume
@@ -508,7 +498,32 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           )
         })}
       </ol>
+      {fromAlbum && album.data && (
+        // As on a sleeve's back (Stage and crate): the record label and the year, and a barcode.
+        <div className={`mt-3 flex items-end justify-between gap-4 pt-3 ${sleeve ? '' : 'border-t border-border'}`}>
+          <span className={`min-w-0 truncate text-[11px] tracking-wide ${muted}`}>{backLine(album.data.rating_key, album.data.studio, album.data.year)}</span>
+          <Barcode seed={album.data.rating_key} />
+        </div>
+      )}
     </div>
+  )
+}
+
+/** A barcode (drawn: the album's own isn't known), the same for an album each time. */
+function Barcode({ seed }: { seed: number }) {
+  const bars = useMemo(() => {
+    const r = seeded(seed * 2711 + 99)
+    const out: { x: number; w: number }[] = []
+    for (let x = 2; x < 72; x += 2) if (r() > 0.4) out.push({ x, w: r() > 0.7 ? 2 : 1 })
+    return out
+  }, [seed])
+  return (
+    <svg viewBox="0 0 76 40" className="h-8 w-[61px] shrink-0 rounded-[2px]" aria-hidden>
+      <rect width="76" height="40" fill="#f4f1ea" />
+      {bars.map((b) => (
+        <rect key={b.x} x={b.x} y={3} width={b.w} height={32} fill="#111" />
+      ))}
+    </svg>
   )
 }
 
@@ -529,7 +544,6 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
-        {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
             <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
@@ -551,14 +565,15 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             </>
           )}
         </p>
-        <div className="mt-3 flex items-center gap-2">
-          {label && <span className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted tabular-nums">{label}</span>}
+        <div className="mt-3 flex min-w-0 items-center gap-2">
+          {label && <FormatBadge item={item} big />}
+          {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
               <button
                 type="button"
                 onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
-                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold tracking-wide text-muted hover:text-text"
+                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold leading-[18px] tracking-wide text-muted hover:text-text"
               >
                 {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
               </button>
@@ -582,7 +597,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             type="button"
             aria-label={busy ? 'Pause' : 'Play'}
             onClick={toggle}
-            className="mx-1 flex size-16 items-center justify-center rounded-full bg-text text-bg shadow-lg transition-transform hover:scale-105"
+            className="mx-1 flex size-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong transition-transform hover:scale-105"
           >
             {busy ? (
               <svg viewBox="0 0 24 24" className="size-7" aria-hidden>
@@ -623,19 +638,20 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
-      <svg viewBox="0 0 24 24" className="size-[15px] shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
       </svg>
       <span className="truncate">
-        A cover · the original by <b className="font-semibold text-text">{cover.artist}</b>
+        A cover · the original by <b className="font-semibold">{cover.artist}</b>
       </span>
     </>
   )
-  const pill = 'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-surface/50 py-1 pl-2.5 pr-3 text-[13px] text-text/80'
+  // (As the format's pill beside it: no louder.)
+  const pill = 'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
   if (!cover.url) return <div className={pill}>{body}</div>
   return (
     <Tooltip content={`The original on ${source}`}>
-      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:bg-surface/80`}>
+      <a href={cover.url} target="_blank" rel="noreferrer" className={`${pill} hover:border-muted hover:text-text`}>
         {body}
       </a>
     </Tooltip>
@@ -676,13 +692,9 @@ function Progress({ player }: { player: PlayerState }) {
   const length = player.duration
   const shown = drag ?? player.position
   const item = player.items[player.index]
-  const levels = useQuery({
-    queryKey: ['player', player.serverId, 'levels', item?.rating_key],
-    queryFn: () => fetchLevels(player.serverId!, item!.rating_key),
-    enabled: !!item && player.serverId !== null,
-    staleTime: Infinity,
-    retry: false,
-  })
+  const levels = useLevels(player.serverId, item?.rating_key)
+  // Where the pointer is along it (a line there).
+  const [hover, setHover] = useState<number | null>(null)
   const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
@@ -708,10 +720,12 @@ function Progress({ player }: { player: PlayerState }) {
           seek(at(e.clientX))
         }}
         onPointerMove={(e) => {
+          if (length) setHover(at(e.clientX) / length)
           if (drag === null) return
           setDrag(at(e.clientX))
           seek(at(e.clientX))
         }}
+        onPointerLeave={() => setHover(null)}
         onPointerUp={() => setDrag(null)}
         onPointerCancel={() => setDrag(null)}
         onKeyDown={(e) => {
@@ -719,6 +733,12 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
+        {hover !== null && (
+          // Where a click would go: a line, with the time there.
+          <span data-testid="hover-mark" className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80" style={{ left: `${hover * 100}%` }}>
+            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">{clock(hover * length)}</span>
+          </span>
+        )}
         {curve ? (
           <svg key={item?.item_id} viewBox="0 0 1000 2" preserveAspectRatio="none" className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]" aria-hidden>
             <defs>
@@ -728,7 +748,6 @@ function Progress({ player }: { player: PlayerState }) {
             </defs>
             <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
             <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
-            <rect x={done * 1000 - 1.5} width={3} height={2} className="fill-text opacity-0 transition-opacity group-hover:opacity-80" />
           </svg>
         ) : (
           <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
@@ -747,18 +766,17 @@ function Progress({ player }: { player: PlayerState }) {
 
 // --- About and Lyrics ------------------------------------------------------------------------
 
-function useLyrics(serverId: number, ratingKey: number) {
-  return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
-}
-
 function Panel({ serverId, item, player, tab, open }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics'; open: boolean }) {
+  const pw = useWidth('np')
   return (
     <aside
-      className={`absolute inset-y-0 right-0 z-10 flex w-[24rem] flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      className={`absolute inset-y-0 right-0 z-10 flex flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      style={{ width: pw }}
       aria-label="About and lyrics"
       aria-hidden={!open}
       inert={!open}
     >
+      {open && <Sizer which="np" label="The width of About and lyrics" />}
       <div role="tablist" className="flex gap-1 p-3 pr-12">
         {(['about', 'lyrics'] as const).map((t) => (
           <button
@@ -777,106 +795,5 @@ function Panel({ serverId, item, player, tab, open }: { serverId: number; item: 
         {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
       </div>
     </aside>
-  )
-}
-
-function About({ serverId, item }: { serverId: number; item: QueueItem }) {
-  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
-  const album = useAlbum(serverId, item.album_rating_key ?? 0)
-  const navigate = useNavigate()
-  const a = item.artist_rating_key ? artist.data : undefined
-  const al = item.album_rating_key ? album.data : undefined
-  return (
-    <div className="space-y-6 text-sm leading-relaxed">
-      {a && (
-        <section>
-          <h3 className="mb-2 flex items-center gap-2 font-display text-xl font-bold">
-            {a.title}
-            {a.country && countryFlag(a.country) && (
-              <span role="img" aria-label={`From ${countryName(a.country)}`}>
-                {countryFlag(a.country)}
-              </span>
-            )}
-          </h3>
-          {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
-          {a.similar.length > 0 && (
-            <div className="mt-4">
-              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar artists</h4>
-              <div className="flex flex-wrap gap-1.5">
-                {a.similar.slice(0, 10).map((s) =>
-                  s.rating_key ? (
-                    <button
-                      key={s.name}
-                      type="button"
-                      onClick={() => {
-                        closeNowPlaying()
-                        navigate(`/library/artists/${s.rating_key}`)
-                      }}
-                      className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
-                    >
-                      {s.name}
-                    </button>
-                  ) : (
-                    <span key={s.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
-                      {s.name}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-      {al?.summary && (
-        <section>
-          <h3 className="mb-2 font-display text-lg font-bold">{al.title}</h3>
-          <p className="whitespace-pre-line text-muted">{al.summary}</p>
-        </section>
-      )}
-      {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
-    </div>
-  )
-}
-
-/** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
- * as they're sung when the file has them; a click on a line goes there. */
-function LyricsView({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
-  const lyrics = useLyrics(serverId, item.rating_key)
-  const box = useRef<HTMLOListElement>(null)
-  const ms = player.position * 1000
-  const lines = lyrics.data?.lines ?? []
-  const timed = lyrics.data?.kind === 'word' || lyrics.data?.kind === 'synced'
-  let now = -1
-  if (timed) for (let i = 0; i < lines.length; i++) if ((lines[i].time_ms ?? 0) <= ms) now = i
-  useEffect(() => {
-    // The panel's list scrolls (not the page: scrollIntoView would shift the whole view).
-    const el = box.current?.children[now] as HTMLElement | undefined
-    const scroller = box.current?.parentElement
-    if (now < 0 || !el || !scroller) return
-    scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
-  }, [now])
-  if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
-  if (!lines.length) return <p className="text-muted">No lyrics for this song in its files or in Plex.</p>
-  return (
-    <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
-      {lines.map((line, i) => (
-        <li key={i}>
-          <button
-            type="button"
-            disabled={!timed}
-            onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
-            className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
-          >
-            {line.words.length && i === now
-              ? line.words.map((w, j) => (
-                  <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
-                    {w.text}{' '}
-                  </span>
-                ))
-              : line.text || '♪'}
-          </button>
-        </li>
-      ))}
-    </ol>
   )
 }

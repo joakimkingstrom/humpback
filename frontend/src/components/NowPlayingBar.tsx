@@ -1,23 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
-import type { QueueItem } from '../api/player'
-import { sessionKeys } from '../api/sessions'
-import { formatDuration } from '../format'
+import { useLevels, type QueueItem } from '../api/player'
+import { heights, rise } from '../player/levels'
 import {
   current,
   cycleRepeat,
   dismissError,
-  jumpTo,
   next,
   previous,
   restore,
   seek,
   setVolume,
-  showError,
   stop,
   toggle,
   toggleMute,
@@ -27,10 +22,11 @@ import {
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { openNowPlaying } from '../player/nowPlaying'
-import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
-import { startCasting, stopCasting, useCast } from '../player/cast'
+import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
+import { QueueList } from './QueuePanel'
+import { CastButton } from './CastButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
@@ -102,6 +98,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
+  // The song's curve along the top edge, as in now playing (the line again in the mini
+  // player's ring, and while there's none).
+  const levels = useLevels(player.serverId, item.rating_key)
+  const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
+  const curved = Boolean(curve) && !isMini && !mini
 
   const paint = (g: Geometry) => {
     shape.current = g
@@ -180,8 +181,9 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <div className="flex flex-1 items-center justify-end gap-1">
             <DjButton />
             <MoarButton />
+            <InfoButton />
             <QueueButton player={player} />
-            <BarCast />
+            <CastButton />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
               <Icon d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
@@ -218,10 +220,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           </div>
         )}
       </div>
-      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''}`} width="1" height="1" aria-hidden>
+      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''} ${curved ? 'np-curved' : ''}`} width="1" height="1" aria-hidden>
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
+      {curved && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
     </section>
@@ -256,7 +259,8 @@ function SongText({ item }: { item: QueueItem }) {
 }
 
 /** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
-function FormatBadge({ item }: { item: QueueItem }) {
+/** The file's format; a click shows the signal path (in the bar and in now playing). */
+export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
@@ -269,7 +273,7 @@ function FormatBadge({ item }: { item: QueueItem }) {
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          className={`rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide tabular-nums ${
+          className={`rounded border px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[18px]' : 'text-[10px]'} ${
             open ? 'border-accent text-accent' : 'border-border text-muted hover:border-muted hover:text-text'
           }`}
         >
@@ -330,7 +334,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
       ref={box}
       role="dialog"
       aria-label="Signal path"
-      className="fixed z-40 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
+      className="fixed z-50 w-80 rounded-xl border border-border bg-surface p-4 text-sm shadow-2xl"
       style={{ visibility: 'hidden', left: 0, top: 0 }}
     >
       <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Signal path</h2>
@@ -357,27 +361,11 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
 
 // --- the controls -------------------------------------------------------------------------
 
-/** Casting (where it's available): the TV it's on, or pick one. */
-function BarCast() {
-  const cast = useCast()
-  if (!cast.available) return null
-  return (
-    <IconButton
-      label={cast.connected ? `Stop casting to ${cast.device ?? 'the TV'}` : 'Cast'}
-      tip={cast.connected ? `Casting to ${cast.device ?? 'a TV'}: stop` : 'Play it on a TV (Chromecast)'}
-      pressed={cast.connected}
-      className={cast.connected ? 'text-accent' : ''}
-      onClick={() => (cast.connected ? stopCasting() : void startCasting().catch(() => undefined))}
-    >
-      <Icon d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01" />
-    </IconButton>
-  )
-}
-
 function IconButton({
   label,
   tip,
   onClick,
+  onDoubleClick,
   pressed,
   disabled = false,
   className = '',
@@ -385,7 +373,8 @@ function IconButton({
 }: {
   label: string
   tip?: string
-  onClick: () => void
+  onClick: (e?: ReactMouseEvent) => void
+  onDoubleClick?: () => void
   pressed?: boolean
   disabled?: boolean
   className?: string
@@ -398,7 +387,8 @@ function IconButton({
         aria-label={label}
         aria-pressed={pressed}
         aria-disabled={disabled || undefined}
-        onClick={() => !disabled && onClick()}
+        onClick={(e) => !disabled && onClick(e)}
+        onDoubleClick={() => !disabled && onDoubleClick?.()}
         className={`relative flex size-9 items-center justify-center rounded-full transition-colors ${
           disabled ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
         } ${className}`}
@@ -431,7 +421,7 @@ function Controls({ player }: { player: PlayerState }) {
           type="button"
           aria-label={busy ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="mx-1 flex size-11 items-center justify-center rounded-full bg-text text-bg transition-transform hover:scale-105"
+          className="mx-1 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
         >
           <PlayPauseGlyph busy={busy} />
         </button>
@@ -466,6 +456,28 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 }
 
 // --- the progress line --------------------------------------------------------------------
+
+/** The song's curve rising from the bar's top edge (one way: now playing's is mirrored):
+ * played in the accent colour; taller under the pointer. */
+function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
+  const clip = useId()
+  return (
+    <svg
+      viewBox="0 0 1000 1"
+      preserveAspectRatio="none"
+      className={`pointer-events-none absolute inset-x-0 top-0 w-full origin-bottom -translate-y-full transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-5' : 'h-3'}`}
+      aria-hidden
+    >
+      <defs>
+        <clipPath id={clip}>
+          <rect width={Math.min(1, done) * 1000} height={1} />
+        </clipPath>
+      </defs>
+      <path d={curve} className="fill-text/25" />
+      <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+    </svg>
+  )
+}
 
 /** The progress line's hit area along the bar's top edge (the line itself is the frame's):
  * the line grows under the pointer and shows the times; press anywhere on it, or drag, to
@@ -517,6 +529,14 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
+      {hover !== null && length > 0 && (
+        // Where a click would go: a ball, as the volume's.
+        <span
+          data-testid="hover-mark"
+          className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow"
+          style={{ left: `${(hover / length) * 100}%` }}
+        />
+      )}
       {(hover !== null || drag !== null) && length > 0 && (
         <div className="pointer-events-none absolute -top-5 flex w-full justify-between px-3 text-[11px] text-muted tabular-nums">
           <span>{clock(shown)}</span>
@@ -558,10 +578,11 @@ function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean;
 
 // --- the queue ----------------------------------------------------------------------------
 
+/** The queue: a click shows it (a popover, or beside the page once pinned); a double-click
+ * pins it there. */
 function QueueButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
-  // (Saved sessions are in Play's sidebar.)
-  const { sidebar } = usePlayerSettings()
+  const { queue } = usePanels()
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -577,99 +598,57 @@ function QueueButton({ player }: { player: PlayerState }) {
       document.removeEventListener('keydown', key)
     }
   }, [open])
-  // A station's rules: only the next song (once this one's halfway through), or nothing ahead.
-  const shows = player.station?.rules.queue ?? 'shown'
-  const halfway = player.duration > 0 && player.position >= player.duration / 2
-  const before = player.items.slice(Math.max(0, player.index - 12), player.index)
-  const ahead = player.items.slice(player.index + 1, player.index + 13)
-  const after = shows === 'shown' ? ahead : shows === 'next' && halfway ? ahead.slice(0, 1) : []
-  const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
-  const hiddenLine =
-    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next song shows halfway through this one' : null
+  // Pinned, the popover gives way to the side.
+  useEffect(() => {
+    if (queue.pinned) setOpen(false)
+  }, [queue.pinned])
+  const side = queue.pinned && queue.shown
+  const tip = side ? 'Hide the queue (it stays pinned)' : queue.pinned ? 'The queue (pinned to the side)' : "What's playing next (double-click to pin it to the side)"
   return (
     <div ref={box} className="relative">
-      <IconButton label="Queue" tip="What's playing next" pressed={open} onClick={() => setOpen((o) => !o)}>
+      <IconButton
+        label="Queue"
+        tip={tip}
+        pressed={open || side}
+        onClick={(e) => {
+          if ((e?.detail ?? 1) > 1) return // (the second click of a double-click pins it)
+          if (queue.pinned) showQueue(!queue.shown)
+          else setOpen((o) => !o)
+        }}
+        onDoubleClick={() => pinQueue(true)}
+      >
         <Icon d="M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3" />
       </IconButton>
       {open &&
         // (In the page, not the bar: the bar's blur would keep it inside the bar.)
         createPortal(
-        <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
-          {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
-          <ol>
-            {before.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded moar={player.moar.includes(x.item_id)} />
-            ))}
-            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now moar={player.moar.includes(player.items[player.index].item_id)} />
-            {after.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
-            ))}
-          </ol>
-          {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
-          {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
-          {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ picks more as it goes</p>}
-          {sidebar && <SaveSession serverId={player.serverId!} onSaved={() => setOpen(false)} />}
-        </div>,
+          <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+            <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
+          </div>,
           document.body,
         )}
     </div>
   )
 }
 
-/** "Save this session": what's playing, for later (Play's sidebar, a week); the music stops. */
-function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => void }) {
-  const qc = useQueryClient()
-  const [busy, setBusy] = useState(false)
+/** About and lyrics beside the page: a click opens it (it closes after 30 seconds); a
+ * double-click pins it. */
+function InfoButton() {
+  const { info } = usePanels()
+  const tip = info.shown ? `Hide About and lyrics${info.pinned ? ' (it stays pinned)' : ''}` : info.pinned ? 'About and lyrics (pinned)' : 'About and lyrics (double-click to pin it)'
   return (
-    <div className="sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          try {
-            await saveThisSession()
-            onSaved()
-          } catch (error) {
-            showError(errorMessage(error))
-          } finally {
-            setBusy(false)
-            void qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
-          }
-        }}
-        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text disabled:opacity-60"
-      >
-        <Icon d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-6h8v6" />
-        Save this session
-      </button>
-    </div>
-  )
-}
-
-function QueueRow({ serverId, item, now = false, faded = false, dj = false, moar = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean; dj?: boolean; moar?: boolean }) {
-  const src = imageUrl(serverId, item.thumb, 80)
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => !now && jumpTo(item.item_id)}
-        aria-current={now ? 'true' : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 ${faded ? 'opacity-55' : ''} ${now ? 'bg-surface-2' : ''}`}
-      >
-        {src ? <img src={src} alt="" className="size-8 shrink-0 rounded object-cover" /> : <span className="size-8 shrink-0 rounded bg-surface-2" />}
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
-          <span className="block truncate text-xs text-muted">{item.artist}</span>
-        </span>
-        {dj && (
-          <Tooltip content="Put in by the DJ, to lead the way">
-            <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
-          </Tooltip>
-        )}
-        {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
-        <span className="text-xs text-muted tabular-nums">{formatDuration(item.duration_ms)}</span>
-      </button>
-    </li>
+    <IconButton
+      label="About and lyrics"
+      tip={tip}
+      pressed={info.shown}
+      onClick={(e) => {
+        if ((e?.detail ?? 1) > 1) return
+        showInfo(!info.shown)
+      }}
+      onDoubleClick={() => showInfo(true, true)}
+    >
+      <Icon d="M4 5h16v14H4zM14 5v14M7 9h4M7 12h4M7 15h2" />
+    </IconButton>
   )
 }
 

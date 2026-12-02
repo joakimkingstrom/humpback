@@ -926,6 +926,7 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         album_rating_key=track.album_rating_key,
         album_title=album.title if album else None,
         album_thumb=album.thumb if album else None,
+        artist_rating_key=track.artist_rating_key,
     )
 
 
@@ -1813,7 +1814,8 @@ async def tracklists(
     user: UserDep,
     albums: Annotated[list[int], Query(max_length=60)],
 ) -> TracklistsOut:
-    """The track lists of these albums (titles, lengths, disc and number), in album order:
+    """The track lists of these albums (titles, lengths, disc and number) and their record
+    labels, in album order:
     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
     flipped album's back plays)."""
     us = await get_user_server(db, user, server_id)
@@ -1842,9 +1844,16 @@ async def tracklists(
                 rating_key=key, title=title, duration_ms=duration_ms, disc=disc, number=number
             )
         )
+    # (The record label too, for the back.)
+    labels = await db.execute(
+        select(Album.rating_key, Album.studio).where(
+            Album.server_id == us.server_id, Album.rating_key.in_(list(found))
+        )
+    )
+    studios: dict[int, str | None] = {key: studio for key, studio in labels}
     return TracklistsOut(
         albums=[
-            AlbumTracklist(rating_key=k, tracks=found[k])
+            AlbumTracklist(rating_key=k, studio=studios.get(k) or None, tracks=found[k])
             for k in dict.fromkeys(albums)
             if k in found
         ]

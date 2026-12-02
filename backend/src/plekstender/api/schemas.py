@@ -658,6 +658,9 @@ class TrackOut(BaseModel):
     album_rating_key: int | None
     album_title: str | None
     album_thumb: str | None
+    artist_rating_key: int | None = Field(
+        default=None, description="The album's artist (Plex's grandparent), for the song's menu."
+    )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
     cover_of: CoverOf | None = Field(
@@ -1012,6 +1015,12 @@ class TopItemOut(BaseModel):
     previous_rank: int | None = Field(description="Rank in the previous period, if played.")
     rating_key: int | None = Field(description="Library artist / album (for tracks: album).")
     thumb: str | None
+    track_rating_key: int | None = Field(
+        default=None, description="Tracks: the song itself in the library (one release of it)."
+    )
+    artist_rating_key: int | None = Field(
+        default=None, description="Tracks: the album's artist in the library."
+    )
 
 
 class StatsOverviewOut(BaseModel):
@@ -1504,6 +1513,7 @@ class RediscoverSongOut(BaseModel):
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = Field(description="Hidden from Rediscover (only listed when asked for).")
+    artist_rating_key: int | None = Field(default=None, description="The album's artist.")
 
 
 class RediscoverListOut(BaseModel):
@@ -1641,6 +1651,10 @@ class PlaylistIn(BaseModel):
         default_factory=lambda: PlaylistArt(kind="preset"),
         description="Its image in Plex: the server's default preset unless said otherwise.",
     )
+
+
+class PlaylistAddIn(BaseModel):
+    rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
 
 
 class PlaylistOut(BaseModel):
@@ -3623,6 +3637,7 @@ class TracklistTrack(BaseModel):
 
 class AlbumTracklist(BaseModel):
     rating_key: int
+    studio: str | None = Field(default=None, description="The record label, as Plex has it.")
     tracks: list[TracklistTrack]
 
 

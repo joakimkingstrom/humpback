@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -433,6 +434,75 @@ async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
     }
     none = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
     assert none.json() == {"kind": "none", "lines": []}
+
+
+async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """With the music folder mapped, a song's own lyrics first (a word-synced Lyricsfile, which
+    Plex doesn't read); Plex's only when the files have nothing timed."""
+    from sqlalchemy import update
+
+    from plekstender.db.models import MediaFile
+
+    owner, sid = await owner_with_library(app, plex)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "01 Rain.lyricsfile.yaml").write_text(
+        "version: '1.0'\n"
+        "lines:\n"
+        "  - start_ms: 1000\n"
+        "    text: Rain down\n"
+        "    words:\n"
+        "      - {start_ms: 1000, text: 'Rain '}\n"
+        "      - {start_ms: 1500, text: down}\n"
+        "  - start_ms: 4000\n"
+        "    text: On me\n"
+    )
+    (tmp_path / "a" / "02 Plain.txt").write_text("Just words\n")
+    async with get_sessionmaker()() as db:
+        server = await db.scalar(select(PlexServer))
+        assert server is not None
+        await db.execute(update(PlexServer).values(local_path_prefix=str(tmp_path)))
+        for key, name in ((300, "a/01 Rain.flac"), (301, "a/02 Plain.flac")):
+            db.add(
+                MediaFile(
+                    server_id=server.id, path=name, size=1, mtime=1.0, tags={}, rating_key=key
+                )
+            )
+        await db.commit()
+    asked = plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
+        return_value=httpx.Response(200, text="[00:02.00]From Plex")
+    )
+    plex.library.details[301] = {
+        "Media": [
+            {
+                "Part": [
+                    {
+                        **plex.library.items[301]["Media"][0]["Part"][0],
+                        "Stream": [
+                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9301"}
+                        ],
+                    }
+                ]
+            }
+        ]
+    }
+
+    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
+    assert resp.json() == {
+        "kind": "word",
+        "lines": [
+            {
+                "time_ms": 1000,
+                "text": "Rain down",
+                "words": [{"time_ms": 1000, "text": "Rain"}, {"time_ms": 1500, "text": "down"}],
+            },
+            {"time_ms": 4000, "text": "On me", "words": []},
+        ],
+    }
+    assert not asked.called
+    # Only plain words in the files: Plex's timed ones are better.
+    resp = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
+    assert resp.json()["kind"] == "synced"
+    assert asked.called
 
 
 async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:
