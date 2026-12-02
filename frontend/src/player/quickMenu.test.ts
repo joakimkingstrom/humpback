@@ -55,3 +55,12 @@ it('has a playlist’s', () => {
   // Not in Plex yet: only its page.
   expect(ids({ ...playlist, plexKey: null })).toEqual(['playlist'])
 })
+
+it('offers a public link for an album or a song when links are on', () => {
+  const share = vi.fn()
+  expect(ids(album, ctx({ share }))).toContain('share')
+  expect(ids(song, ctx({ share }))).toContain('share')
+  expect(ids(album)).not.toContain('share')
+  menuItems(song, ctx({ share })).find((i) => i.id === 'share')!.action()
+  expect(share).toHaveBeenCalled()
+})

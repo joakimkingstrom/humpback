@@ -6,6 +6,8 @@ import { usePlayer } from '../player/engine'
 import { pinFor, usePins } from '../player/pins'
 import { closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
+import { ShareDialog } from './ShareDialog'
+import { useSharing } from '../api/sharing'
 
 /** A "…" button that opens the menu (1-tap mode; none in 2-tap). */
 export function MoreButton({ target, className = '' }: { target: MenuTarget; className?: string }) {
@@ -38,15 +40,19 @@ export function MoreButton({ target, className = '' }: { target: MenuTarget; cla
 export function QuickMenu() {
   const current = useOpenMenu()
   const [versionsOf, setVersionsOf] = useState<{ serverId: number; key: number; title: string } | null>(null)
+  const [shareOf, setShareOf] = useState<Shared | null>(null)
   return (
     <>
-      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} />}
+      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} />}
       {versionsOf && <SongVersions serverId={versionsOf.serverId} ratingKey={versionsOf.key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />}
+      {shareOf && <ShareDialog {...shareOf} onClose={() => setShareOf(null)} />}
     </>
   )
 }
 
-function Menu({ at, onVersions }: { at: Open; onVersions: (v: { serverId: number; key: number; title: string }) => void }) {
+type Shared = { serverId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
+
+function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverId: number; key: number; title: string }) => void; onShare: (s: Shared) => void }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -56,7 +62,12 @@ function Menu({ at, onVersions }: { at: Open; onVersions: (v: { serverId: number
   const { sidebar } = usePlayerSettings()
   const pins = usePins()
   const pin = pinFor(t)
+  const sharing = useSharing()
   const items = menuItems(t, {
+    share:
+      sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
+        ? () => onShare({ serverId: t.serverId, kind: t.kind === 'album' ? 'album' : 'song', ratingKey: t.key, title: t.title, subtitle: t.artist })
+        : undefined,
     pinned: pin ? pins.isPinned(pin) : false,
     togglePin: sidebar && pin ? () => pins.toggle(pin) : undefined,
     playing: player.status !== 'idle' && player.serverId === t.serverId,
