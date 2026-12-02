@@ -1,23 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
-import { sessionKeys } from '../api/sessions'
-import { formatDuration } from '../format'
 import {
   current,
   cycleRepeat,
   dismissError,
-  jumpTo,
   next,
   previous,
   restore,
   seek,
   setVolume,
-  showError,
   stop,
   toggle,
   toggleMute,
@@ -27,10 +21,11 @@ import {
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { openNowPlaying } from '../player/nowPlaying'
-import { saveThisSession } from '../player/sessions'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { startCasting, stopCasting, useCast } from '../player/cast'
+import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
+import { QueueList } from './QueuePanel'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { Tooltip } from './Tooltip'
@@ -180,6 +175,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <div className="flex flex-1 items-center justify-end gap-1">
             <DjButton />
             <MoarButton />
+            <InfoButton />
             <QueueButton player={player} />
             <BarCast />
             <Volume player={player} />
@@ -378,6 +374,7 @@ function IconButton({
   label,
   tip,
   onClick,
+  onDoubleClick,
   pressed,
   disabled = false,
   className = '',
@@ -385,7 +382,8 @@ function IconButton({
 }: {
   label: string
   tip?: string
-  onClick: () => void
+  onClick: (e?: ReactMouseEvent) => void
+  onDoubleClick?: () => void
   pressed?: boolean
   disabled?: boolean
   className?: string
@@ -398,7 +396,8 @@ function IconButton({
         aria-label={label}
         aria-pressed={pressed}
         aria-disabled={disabled || undefined}
-        onClick={() => !disabled && onClick()}
+        onClick={(e) => !disabled && onClick(e)}
+        onDoubleClick={() => !disabled && onDoubleClick?.()}
         className={`relative flex size-9 items-center justify-center rounded-full transition-colors ${
           disabled ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
         } ${className}`}
@@ -558,10 +557,11 @@ function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean;
 
 // --- the queue ----------------------------------------------------------------------------
 
+/** The queue: a click shows it (a popover, or beside the page once pinned); a double-click
+ * pins it there. */
 function QueueButton({ player }: { player: PlayerState }) {
   const [open, setOpen] = useState(false)
-  // (Saved sessions are in Play's sidebar.)
-  const { sidebar } = usePlayerSettings()
+  const { queue } = usePanels()
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -577,99 +577,57 @@ function QueueButton({ player }: { player: PlayerState }) {
       document.removeEventListener('keydown', key)
     }
   }, [open])
-  // A station's rules: only the next song (once this one's halfway through), or nothing ahead.
-  const shows = player.station?.rules.queue ?? 'shown'
-  const halfway = player.duration > 0 && player.position >= player.duration / 2
-  const before = player.items.slice(Math.max(0, player.index - 12), player.index)
-  const ahead = player.items.slice(player.index + 1, player.index + 13)
-  const after = shows === 'shown' ? ahead : shows === 'next' && halfway ? ahead.slice(0, 1) : []
-  const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
-  const hiddenLine =
-    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next song shows halfway through this one' : null
+  // Pinned, the popover gives way to the side.
+  useEffect(() => {
+    if (queue.pinned) setOpen(false)
+  }, [queue.pinned])
+  const side = queue.pinned && queue.shown
+  const tip = side ? 'Hide the queue (it stays pinned)' : queue.pinned ? 'The queue (pinned to the side)' : "What's playing next (double-click to pin it to the side)"
   return (
     <div ref={box} className="relative">
-      <IconButton label="Queue" tip="What's playing next" pressed={open} onClick={() => setOpen((o) => !o)}>
+      <IconButton
+        label="Queue"
+        tip={tip}
+        pressed={open || side}
+        onClick={(e) => {
+          if ((e?.detail ?? 1) > 1) return // (the second click of a double-click pins it)
+          if (queue.pinned) showQueue(!queue.shown)
+          else setOpen((o) => !o)
+        }}
+        onDoubleClick={() => pinQueue(true)}
+      >
         <Icon d="M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3" />
       </IconButton>
       {open &&
         // (In the page, not the bar: the bar's blur would keep it inside the bar.)
         createPortal(
-        <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
-          {player.label && <div className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{player.label}</div>}
-          <ol>
-            {before.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded moar={player.moar.includes(x.item_id)} />
-            ))}
-            <QueueRow serverId={player.serverId!} item={player.items[player.index]} now moar={player.moar.includes(player.items[player.index].item_id)} />
-            {after.map((x) => (
-              <QueueRow key={x.item_id} serverId={player.serverId!} item={x} dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
-            ))}
-          </ol>
-          {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
-          {hiddenLine && <p className="px-2 pt-2 text-xs text-muted">{hiddenLine}</p>}
-          {player.station && shows === 'shown' && <p className="px-2 pt-2 text-xs text-muted">The DJ picks more as it goes</p>}
-          {sidebar && <SaveSession serverId={player.serverId!} onSaved={() => setOpen(false)} />}
-        </div>,
+          <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+            <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
+          </div>,
           document.body,
         )}
     </div>
   )
 }
 
-/** "Save this session": what's playing, for later (Play's sidebar, a week); the music stops. */
-function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => void }) {
-  const qc = useQueryClient()
-  const [busy, setBusy] = useState(false)
+/** About and lyrics beside the page: a click opens it (it closes after 30 seconds); a
+ * double-click pins it. */
+function InfoButton() {
+  const { info } = usePanels()
+  const tip = info.shown ? `Hide About and lyrics${info.pinned ? ' (it stays pinned)' : ''}` : info.pinned ? 'About and lyrics (pinned)' : 'About and lyrics (double-click to pin it)'
   return (
-    <div className="sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          try {
-            await saveThisSession()
-            onSaved()
-          } catch (error) {
-            showError(errorMessage(error))
-          } finally {
-            setBusy(false)
-            void qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
-          }
-        }}
-        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text disabled:opacity-60"
-      >
-        <Icon d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-6h8v6" />
-        Save this session
-      </button>
-    </div>
-  )
-}
-
-function QueueRow({ serverId, item, now = false, faded = false, dj = false, moar = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean; dj?: boolean; moar?: boolean }) {
-  const src = imageUrl(serverId, item.thumb, 80)
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => !now && jumpTo(item.item_id)}
-        aria-current={now ? 'true' : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 ${faded ? 'opacity-55' : ''} ${now ? 'bg-surface-2' : ''}`}
-      >
-        {src ? <img src={src} alt="" className="size-8 shrink-0 rounded object-cover" /> : <span className="size-8 shrink-0 rounded bg-surface-2" />}
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
-          <span className="block truncate text-xs text-muted">{item.artist}</span>
-        </span>
-        {dj && (
-          <Tooltip content="Put in by the DJ, to lead the way">
-            <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
-          </Tooltip>
-        )}
-        {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
-        <span className="text-xs text-muted tabular-nums">{formatDuration(item.duration_ms)}</span>
-      </button>
-    </li>
+    <IconButton
+      label="About and lyrics"
+      tip={tip}
+      pressed={info.shown}
+      onClick={(e) => {
+        if ((e?.detail ?? 1) > 1) return
+        showInfo(!info.shown)
+      }}
+      onDoubleClick={() => showInfo(true, true)}
+    >
+      <Icon d="M4 5h16v14H4zM14 5v14M7 9h4M7 12h4M7 15h2" />
+    </IconButton>
   )
 }
 

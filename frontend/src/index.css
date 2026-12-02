@@ -713,3 +713,24 @@ input[type='range'].accent-range:focus-visible {
   pointer-events: none;
   will-change: transform;
 }
+
+/* dragging a panel's width (components/Sizer.tsx): the pointer stays a resize one, nothing gets
+   selected, and the panels follow at once */
+body.sizing,
+body.sizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.sizing .side-panel {
+  transition: none !important;
+}
+
+/* About and lyrics beside the page, unpinned: the line along its top runs down, then it closes */
+.info-timer {
+  animation: info-timer 30s linear forwards;
+}
+@keyframes info-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
