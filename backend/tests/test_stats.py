@@ -128,6 +128,8 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
         3,  # the remaster counts as the same song
         200,
     )
+    # The song itself (one release of it) and its artist, for playing it and its menu.
+    assert top_track["track_rating_key"] in {300, 310} and top_track["artist_rating_key"] == 100
     assert (week["current_streak"], week["longest_streak"]) == (4, 4)
 
     everything = (await owner.get("/api/stats/overview", params={"range": "all"})).json()

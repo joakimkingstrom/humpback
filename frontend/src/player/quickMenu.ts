@@ -75,7 +75,8 @@ export function useMenuOpeners(target: MenuTarget) {
 
 // --- what's in it -----------------------------------------------------------------------------
 
-export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void> }
+/** `more`: it opens a page of the menu (it stays open) rather than doing something. */
+export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean }
 
 /** A song's, an album's or an artist's radio: the station Plex keeps for it (as Plexamp
  * starts one). */
@@ -88,7 +89,7 @@ async function radio(serverId: number, key: number, title: string) {
   }
 }
 
-async function albumSongs(serverId: number, key: number): Promise<number[]> {
+export async function albumSongs(serverId: number, key: number): Promise<number[]> {
   const album = await unwrap(api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }))
   return album.tracks.map((t) => t.rating_key)
 }
@@ -110,10 +111,17 @@ export function menuItems(
     share?: () => void
     /** Public links are on: a playlist's items to make a mix tape or burn a CD of it. */
     mix?: (kind: 'tape' | 'cd') => void
+    /** A song's 40-second preview (Play has no preview button on its rows), and whether it's
+     * playing now (the item stops it). */
+    preview?: () => void
+    previewing?: boolean
+    /** Songs and albums: the page of your playlists to add it to. */
+    addTo?: () => void
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
-  const add = (id: string, label: string, icon: string, action: () => void | Promise<void>) => items.push({ id, label, icon, action })
+  const add = (id: string, label: string, icon: string, action: () => void | Promise<void>, more = false) => items.push({ id, label, icon, action, more })
+  const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
   const pin = () => {
     if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
     return items
@@ -150,6 +158,7 @@ export function menuItems(
       add('queue', 'Add to the queue', ICONS.queue, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'end', t.title))
     }
     add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+    addTo()
     if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
@@ -172,7 +181,9 @@ export function menuItems(
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
   add('radio', 'Song radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+  if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
+  addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
   if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
   if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
@@ -181,6 +192,10 @@ export function menuItems(
 
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
+  // A preview: a note (not a play icon: the song's own play button is beside it).
+  note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  stop: 'M6 6h12v12H6z',
+  listAdd: 'M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6',
   shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
   next: 'M3 6h12M3 12h12M3 18h7M17 13l4 3-4 3z',
   queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',

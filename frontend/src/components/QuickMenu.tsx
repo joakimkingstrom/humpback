@@ -2,12 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate } from 'react-router'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
+import { stationPicture } from '../api/radio'
+import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { usePlayer } from '../player/engine'
 import { pinFor, usePins } from '../player/pins'
-import { closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
+import { albumSongs, closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 import { ShareDialog } from './ShareDialog'
 import { useSharing } from '../api/sharing'
+import { useQueryClient } from '@tanstack/react-query'
+import { errorMessage } from '../api/client'
+import { addToPlaylist, newPlaylistOf, playlistKeys, usePlaylists } from '../api/playlists'
 
 /** A "…" button that opens the menu (1-tap mode; none in 2-tap). */
 export function MoreButton({ target, className = '' }: { target: MenuTarget; className?: string }) {
@@ -63,7 +68,12 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
   const pins = usePins()
   const pin = pinFor(t)
   const sharing = useSharing()
+  const audio = useAudio()
+  const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
+  // Its pages: the actions, or the playlists to add it to.
+  const [page, setPage] = useState<'main' | 'addto'>('main')
   const items = menuItems(t, {
+    addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
         ? () => onShare({ serverId: t.serverId, kind: t.kind === 'album' ? 'album' : 'song', ratingKey: t.key, title: t.title, subtitle: t.artist })
@@ -74,6 +84,8 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     playing: player.status !== 'idle' && player.serverId === t.serverId,
     path: pathname,
     versions: (versions.data?.versions.length ?? 0) > 1,
+    preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
+    previewing,
     go: (to) => navigate(to),
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
   })
@@ -87,7 +99,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     el.style.top = `${Math.max(8, at.y + height > window.innerHeight - 8 ? at.y - height - 8 : at.y)}px`
     el.style.visibility = 'visible'
     el.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
-  }, [at, items.length])
+  }, [at, items.length, page])
   useEffect(() => {
     const away = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) closeQuickMenu()
@@ -111,9 +123,27 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     }
   }, [])
 
-  const thumb = 'thumb' in t && t.thumb ? imageUrl(t.serverId, t.thumb, 96) : null
+  // Its picture: a station's own, a playlist's image (already an address of ours), or Plex's.
+  const thumb =
+    t.kind === 'radio'
+      ? stationPicture(t.serverId, t.station, 96)
+      : 'thumb' in t && t.thumb
+        ? t.thumb.startsWith('/api/')
+          ? t.thumb
+          : imageUrl(t.serverId, t.thumb, 96)
+        : null
   const sub =
-    t.kind === 'album' ? (t.artist ?? 'Album') : t.kind === 'song' ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Song' : t.kind === 'artist' ? 'Artist' : 'Radio'
+    t.kind === 'album'
+      ? (t.artist ?? 'Album')
+      : t.kind === 'song'
+        ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Song'
+        : t.kind === 'artist'
+          ? 'Artist'
+          : t.kind === 'playlist'
+            ? 'Playlist'
+            : t.kind === 'radio'
+              ? 'Your station'
+              : 'Radio'
   return (
     <div
       ref={box}
@@ -126,41 +156,140 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
         {thumb ? (
           <img src={thumb} alt="" className={`size-10 shrink-0 object-cover ${t.kind === 'artist' ? 'rounded-full' : 'rounded'}`} />
         ) : (
-          <span className="size-10 shrink-0 rounded bg-surface-2" aria-hidden />
+          // (Plex's own radios have no picture: a radio's sign.)
+          <span className="flex size-10 shrink-0 items-center justify-center rounded bg-surface-2 text-muted" aria-hidden>
+            {(t.kind === 'station' || t.kind === 'radio') && (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
+              </svg>
+            )}
+          </span>
         )}
         <div className="min-w-0">
           <b className="block truncate font-semibold">{t.title}</b>
           <span className="block truncate text-xs text-muted">{sub}</span>
         </div>
       </div>
-      {items.map((item) => (
-        <Item
-          key={item.id}
-          icon={item.icon}
-          onClick={() => {
-            closeQuickMenu()
-            void item.action()
-          }}
-        >
-          {item.label}
-        </Item>
-      ))}
+      {page === 'addto' && (t.kind === 'song' || t.kind === 'album') ? (
+        <AddTo target={t} onBack={() => setPage('main')} />
+      ) : (
+        items.map((item) => (
+          <Item
+            key={item.id}
+            icon={item.icon}
+            more={item.more}
+            onClick={() => {
+              if (!item.more) closeQuickMenu()
+              void item.action()
+            }}
+          >
+            {item.label}
+          </Item>
+        ))
+      )}
     </div>
   )
 }
 
-function Item({ icon, onClick, children }: { icon: string; onClick: () => void; children: ReactNode }) {
+/** "Add to a playlist": your playlists (a click adds it, then the menu closes), or a new one
+ * of just this. */
+function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'song' | 'album' }>; onBack: () => void }) {
+  const qc = useQueryClient()
+  const lists = usePlaylists(t.serverId)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const songs = () => (t.kind === 'song' ? Promise.resolve([t.key]) : albumSongs(t.serverId, t.key))
+  const run = async (to: string, add: (keys: number[]) => Promise<unknown>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await add(await songs())
+      void qc.invalidateQueries({ queryKey: playlistKeys.all(t.serverId) })
+      setDone(to)
+      window.setTimeout(closeQuickMenu, 1100)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (done)
+    return (
+      <p role="status" className="flex items-center gap-2 px-2 py-2 text-sm">
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        <span className="min-w-0 truncate">Added to {done}</span>
+      </p>
+    )
+  return (
+    <>
+      <Item icon="m15 18-6-6 6-6" more={false} onClick={onBack}>
+        Back
+      </Item>
+      <div className="my-1 border-t border-border" />
+      <div className="max-h-64 overflow-y-auto">
+        {lists.isPending && <p className="px-2 py-1.5 text-xs text-muted">Looking for your playlists…</p>}
+        {(lists.data ?? []).map((p) => (
+          <Item key={p.id} icon="M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6" more={false} disabled={busy} onClick={() => void run(p.name, (keys) => addToPlaylist(t.serverId, p.id, keys))}>
+            <span className="min-w-0 flex-1 truncate">{p.name}</span>
+          </Item>
+        ))}
+      </div>
+      {naming ? (
+        <form
+          className="flex gap-1.5 px-1 py-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const n = name.trim()
+            if (n) void run(n, (keys) => newPlaylistOf(t.serverId, n, keys))
+          }}
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={200}
+            placeholder="Its name"
+            aria-label="The new playlist's name"
+            className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-sm outline-none focus:border-accent"
+          />
+          <button type="submit" disabled={busy || !name.trim()} className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+            Make it
+          </button>
+        </form>
+      ) : (
+        <Item icon="M12 5v14M5 12h14" more={false} onClick={() => setNaming(true)}>
+          A new playlist…
+        </Item>
+      )}
+      {error && <p className="px-2 pb-1 text-xs text-danger">{error}</p>}
+    </>
+  )
+}
+
+function Item({ icon, onClick, more = false, disabled = false, children }: { icon: string; onClick: () => void; more?: boolean; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
       role="menuitem"
+      aria-haspopup={more ? 'menu' : undefined}
+      disabled={disabled}
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2"
+      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50"
     >
       <svg viewBox="0 0 24 24" className="size-[17px] shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={icon} />
       </svg>
       {children}
+      {more && (
+        <svg viewBox="0 0 24 24" className="ml-auto size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      )}
     </button>
   )
 }

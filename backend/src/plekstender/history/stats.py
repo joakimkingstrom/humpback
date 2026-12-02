@@ -121,6 +121,9 @@ class Top:
     previous_rank: int | None = None
     rating_key: int | None = None
     thumb: str | None = None
+    # Tracks: the song itself (rating_key is its album), and the album's artist.
+    track_key: int | None = None
+    artist_rating_key: int | None = None
 
 
 _GROUPS: dict[str, tuple[Any, ...]] = {
@@ -270,6 +273,8 @@ async def link_library(
             album_artist.c.title,
             Track.album_rating_key,
             Album.thumb,
+            Track.rating_key,
+            Track.artist_rating_key,
         )
         .join(UserItemState, and_(visible, UserItemState.rating_key == Track.rating_key))
         .outerjoin(
@@ -286,13 +291,17 @@ async def link_library(
         .where(Track.server_id == server_id, Track.title_norm.in_({i.keys[1] for i in items}))
         .order_by(Track.album_rating_key)
     )
-    tracks: dict[tuple[str, ...], tuple[int | None, str | None]] = {}
-    for title_norm, original, artist, album_key, thumb in track_rows.all():
+    tracks: dict[tuple[str, ...], tuple[int | None, str | None, int, int | None]] = {}
+    for title_norm, original, artist, album_key, thumb, key, artist_key in track_rows.all():
         for name in (original, artist):
             if name:
-                tracks.setdefault((normalise_artist(name), title_norm), (album_key, thumb))
+                tracks.setdefault(
+                    (normalise_artist(name), title_norm), (album_key, thumb, key, artist_key)
+                )
     for item in items:
-        item.rating_key, item.thumb = tracks.get(item.keys, (None, None))
+        found = tracks.get(item.keys)
+        if found:
+            item.rating_key, item.thumb, item.track_key, item.artist_rating_key = found
 
 
 async def listening_days(db: AsyncSession, user_id: int, tz: ZoneInfo) -> list[dt.date]:

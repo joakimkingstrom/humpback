@@ -1667,7 +1667,13 @@ export interface paths {
          */
         get: operations["playlist_songs_api_servers__server_id__playlists__playlist_id__songs_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Songs
+         * @description Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
+         *     Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
+         *     a refresh keeps them. Songs it already has, or that you can't see, are left out.
+         */
+        post: operations["add_songs_api_servers__server_id__playlists__playlist_id__songs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11479,6 +11485,14 @@ export interface components {
              */
             moar_pick: number;
         };
+        /** PlaylistAddIn */
+        PlaylistAddIn: {
+            /**
+             * Rating Keys
+             * @description Songs, in order.
+             */
+            rating_keys: number[];
+        };
         /**
          * PlaylistArt
          * @description A playlist's image: a preset (the server's default, or the gigs' one, unless one is
@@ -12624,6 +12638,11 @@ export interface components {
              * @description Hidden from Rediscover (only listed when asked for).
              */
             hidden: boolean;
+            /**
+             * Artist Rating Key
+             * @description The album's artist.
+             */
+            artist_rating_key?: number | null;
         };
         /** ReleaseArtistOut */
         ReleaseArtistOut: {
@@ -14537,6 +14556,16 @@ export interface components {
             rating_key: number | null;
             /** Thumb */
             thumb: string | null;
+            /**
+             * Track Rating Key
+             * @description Tracks: the song itself in the library (one release of it).
+             */
+            track_rating_key?: number | null;
+            /**
+             * Artist Rating Key
+             * @description Tracks: the album's artist in the library.
+             */
+            artist_rating_key?: number | null;
         };
         /** TrackFileOut */
         TrackFileOut: {
@@ -14607,6 +14636,11 @@ export interface components {
             album_title: string | null;
             /** Album Thumb */
             album_thumb: string | null;
+            /**
+             * Artist Rating Key
+             * @description The album's artist (Plex's grandparent), for the song's menu.
+             */
+            artist_rating_key?: number | null;
             /**
              * Listens
              * @description Your listens of this song (all sources).
@@ -17846,6 +17880,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaylistSongsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_songs_api_servers__server_id__playlists__playlist_id__songs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                playlist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistOut"];
                 };
             };
             /** @description Validation Error */
