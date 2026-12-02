@@ -23,7 +23,6 @@ beforeEach(() => {
           address: 'https://music.example.org',
           expiry: '7',
           bandwidth_mb: 2000,
-          plays_per_hour: 60,
         })
       if (url === '/api/servers/1/shares') {
         made.push(await input.clone().json())

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
-import time
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -38,9 +37,6 @@ class SharingSettings(BaseModel):
     expiry: Expiry = Field(default="never", description="What a new link offers first.")
     bandwidth_mb: int | None = Field(
         default=2000, ge=10, le=1_000_000, description="Each link, a day (None: no limit)."
-    )
-    plays_per_hour: int | None = Field(
-        default=60, ge=1, le=10_000, description="Each link (None: no limit)."
     )
 
 
@@ -113,7 +109,6 @@ def mix_fits(kind: Literal["tape", "cd"], durations: list[int]) -> bool:
 # --- the allowances, counted in the web app -------------------------------------------------
 
 _bytes: dict[tuple[int, str], int] = {}  # (link, day) → bytes sent
-_plays: dict[int, list[float]] = {}  # link → when each play started (the last hour)
 
 
 def _day() -> str:
@@ -133,19 +128,6 @@ def count_bytes(link_id: int, n: int) -> None:
             del _bytes[k]
 
 
-def start_play(link_id: int, per_hour: int | None) -> bool:
-    """A play starting (a song's first bytes): whether the link has plays left this hour."""
-    now = time.monotonic()
-    recent = [t for t in _plays.get(link_id, []) if now - t < 3600]
-    if per_hour is not None and len(recent) >= per_hour:
-        _plays[link_id] = recent
-        return False
-    recent.append(now)
-    _plays[link_id] = recent
-    return True
-
-
 def forget_counts() -> None:
     """(For tests.)"""
     _bytes.clear()
-    _plays.clear()

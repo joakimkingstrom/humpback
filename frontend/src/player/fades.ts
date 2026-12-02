@@ -10,7 +10,11 @@ import type { QueueItem } from '../api/player'
  * Skipping crossfades too, briefly, so the change isn't abrupt.
  */
 
-export type FadeOptions = { on: boolean; seconds: number; onSkip: boolean }
+/** `onSkip`: a click on Next (Previous, a song in the queue) fades; `onHold`: a long press on
+ * Next does; `skipSeconds`: how long those take. */
+export type FadeOptions = { on: boolean; seconds: number; onSkip: boolean; onHold?: boolean; skipSeconds?: number }
+/** How Next was pressed. */
+export type Press = 'click' | 'hold'
 export type FadePlan = { start: number; out: number; in: number }
 
 type Ramp = number[][]
@@ -57,9 +61,10 @@ export function fadePlan(from: QueueItem, to: QueueItem, opts: FadeOptions): Fad
   return { start: overlap, out: overlap, in: Math.min(overlap, Math.max(0.5, overlap - intro)) }
 }
 
-/** A skip's fade (out, and in). None: off. */
-export function skipFade(opts: FadeOptions): { out: number; in: number } | null {
-  return opts.onSkip ? { out: Math.min(SKIP_OUT_S, Math.max(1, opts.seconds)), in: SKIP_IN_S } : null
+/** A skip's fade (out, and in), by how Next was pressed. None: it skips at once. */
+export function skipFade(opts: FadeOptions, press: Press = 'click'): { out: number; in: number } | null {
+  const fades = press === 'hold' ? (opts.onHold ?? true) : opts.onSkip
+  return fades ? { out: Math.max(1, Math.min(10, opts.skipSeconds ?? SKIP_OUT_S)), in: SKIP_IN_S } : null
 }
 
 /** Equal-power curves (the sum sounds even): a fade's level at progress p (0 to 1). */

@@ -121,8 +121,15 @@ export function Layout() {
   const playerSettings = usePlayerSettings()
   // The engine follows the fade settings.
   useEffect(
-    () => setFades({ on: playerSettings.fades, seconds: playerSettings.fade_seconds, onSkip: playerSettings.skip_fade }),
-    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade],
+    () =>
+      setFades({
+        on: playerSettings.fades,
+        seconds: playerSettings.fade_seconds,
+        onSkip: playerSettings.skip_fade,
+        onHold: playerSettings.hold_fade,
+        skipSeconds: playerSettings.skip_fade_seconds,
+      }),
+    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
   )
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])

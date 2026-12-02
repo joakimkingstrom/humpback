@@ -60,7 +60,6 @@ def _out(settings: Settings, s: sharing.SharingSettings) -> SharingOut:
         address=s.address if s.address in links else (links[0] if links else None),
         expiry=s.expiry,
         bandwidth_mb=s.bandwidth_mb,
-        plays_per_hour=s.plays_per_hour,
     )
 
 
@@ -404,8 +403,8 @@ async def public_stream(
     http: HttpDep,
     cipher: CipherDep,
 ) -> StreamingResponse:
-    """A song on the link, in ranges (listening, not a file to save): within the link's plays
-    an hour and its bandwidth a day."""
+    """A song on the link, in ranges (listening, not a file to save): within the link's
+    bandwidth a day."""
     link, us = await _live(db, settings, token)
     limits = await sharing.get_settings(db)
     tracks = await _tracks(db, link, us)
@@ -415,10 +414,6 @@ async def public_stream(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")
     if not byte_range or byte_range.startswith("bytes=0-"):  # a song starting: a play
-        if not sharing.start_play(link.id, limits.plays_per_hour):
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough this hour"
-            )
         link.plays += 1
         await db.commit()
     link_id = link.id

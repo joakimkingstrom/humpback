@@ -159,7 +159,16 @@ class PlayerSettings(BaseModel):
     )
     fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
     skip_fade: bool = Field(
-        default=True, description="Skipping crossfades briefly, rather than cutting."
+        default=False,
+        description="A click on Next (and Previous, or a song in the queue) fades into the "
+        "next song, rather than skipping at once.",
+    )
+    hold_fade: bool = Field(
+        default=True,
+        description="A long press on Next fades into the next song, rather than skipping at once.",
+    )
+    skip_fade_seconds: int = Field(
+        default=3, ge=1, le=10, description="How long a fade when you skip takes."
     )
     autoplay: bool = Field(
         default=True,
@@ -403,6 +412,22 @@ class AdminUserIn(BaseModel):
 class WorkerHealth(BaseModel):
     healthy: bool
     last_heartbeat: dt.datetime | None
+
+
+class AboutOut(BaseModel):
+    version: str = Field(description="e.g. 0.2.212; ends in -staging or -dev for those builds.")
+    channel: Literal["release", "staging", "dev"]
+    commit: str | None
+    source_url: str
+    releases_url: str
+
+
+class LatestReleaseOut(BaseModel):
+    version: str = Field(description="The newest release on GitHub, e.g. 0.2.300.")
+    url: str = Field(description="Its release notes.")
+    published_at: dt.datetime | None
+    newer: bool = Field(description="Newer than the version running.")
+    checked_at: dt.datetime
 
 
 class HealthOut(BaseModel):
@@ -3665,7 +3690,6 @@ class SharingOut(BaseModel):
     address: str | None = Field(description="The address offered first.")
     expiry: Literal["never", "1", "7", "30"]
     bandwidth_mb: int | None
-    plays_per_hour: int | None
 
 
 class MixLook(BaseModel):

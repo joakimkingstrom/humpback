@@ -139,7 +139,13 @@ const ELSEWHERE: Group = {
       end: true,
       keywords: 'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
     },
-    { to: '/settings/player', label: 'Player', keywords: 'play 1-tap 2-tap tap quick menu mini player size' },
+    { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu' },
+    { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
+    { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'autoplay radio degrees roam moar' },
+    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'sidebar mini player size cover side track list flip' },
+    { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
+    { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+    { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
     {
       to: '/profile',
       label: 'Your profile',
@@ -197,7 +203,14 @@ export function SettingsLayout() {
     `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
   const subLink = ({ isActive }: { isActive: boolean }) =>
     `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
-  const tab = pathname === '/settings' || pathname === '/settings/' ? 'common' : pathname.startsWith('/settings/player') ? 'player' : 'app'
+  const tab =
+    pathname === '/settings' || pathname === '/settings/'
+      ? 'common'
+      : pathname.startsWith('/settings/player')
+        ? 'player'
+        : pathname.startsWith('/settings/about')
+          ? 'about'
+          : 'app'
   const tabs = (
     <SettingsTabsNav tab={tab} />
   )
@@ -273,12 +286,15 @@ export function SettingsLayout() {
   )
 }
 
-/** App (this app's settings, as they were), Player, and Common (what both use). */
-function SettingsTabsNav({ tab }: { tab: 'app' | 'player' | 'common' }) {
-  const tabs: ['app' | 'player' | 'common', string, string][] = [
+type Tab = 'app' | 'player' | 'common' | 'about'
+
+/** App (this app's settings, as they were), Player, Common (what both use), and About. */
+function SettingsTabsNav({ tab }: { tab: Tab }) {
+  const tabs: [Tab, string, string][] = [
     ['app', 'App', '/settings/scrobbling'],
     ['player', 'Player', '/settings/player'],
     ['common', 'Common', '/settings'],
+    ['about', 'About', '/settings/about'],
   ]
   return (
     <nav aria-label="Settings tabs" className="mb-6 flex gap-6 border-b border-border">

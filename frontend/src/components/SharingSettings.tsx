@@ -11,11 +11,6 @@ const BANDWIDTH: { value: number; label: string }[] = [
   { value: 0, label: 'No limit' },
   ...[100, 250, 500, 1000, 2000, 5000, 10_000, 25_000, 50_000, 100_000].map((mb) => ({ value: mb, label: `${mb >= 1000 ? `${mb / 1000} GB` : `${mb} MB`} a day` })),
 ]
-const PLAYS: { value: number; label: string }[] = [
-  { value: 0, label: 'No limit' },
-  { value: 60, label: '60 an hour' },
-  { value: 20, label: '20 an hour' },
-]
 
 /** Settings → Common → Sharing: public links (an admin turns them on; everyone sees and can
  * revoke their own). */
@@ -36,7 +31,7 @@ function AdminSharing({ value }: { value: Sharing }) {
     const next = { ...value, ...patch }
     setError(null)
     try {
-      const saved = await saveSharing({ enabled: next.enabled, address: next.address, expiry: next.expiry, bandwidth_mb: next.bandwidth_mb, plays_per_hour: next.plays_per_hour })
+      const saved = await saveSharing({ enabled: next.enabled, address: next.address, expiry: next.expiry, bandwidth_mb: next.bandwidth_mb })
       qc.setQueryData(sharingKeys.settings, saved)
     } catch (e) {
       setError(errorMessage(e))
@@ -93,11 +88,6 @@ function AdminSharing({ value }: { value: Sharing }) {
                 <span className="text-xs text-muted">Each link. An hour of CD-quality FLAC is about 600 MB.</span>
               </span>
               <Select label="Bandwidth" value={value.bandwidth_mb ?? 0} options={BANDWIDTH} onChange={(mb) => void put({ bandwidth_mb: mb || null })} />
-              <span>
-                <span className="block font-medium">Plays</span>
-                <span className="text-xs text-muted">Each link, so one can't be hammered.</span>
-              </span>
-              <Select label="Plays" value={value.plays_per_hour ?? 0} options={PLAYS} onChange={(n) => void put({ plays_per_hour: n || null })} />
             </div>
             <Links all />
           </>
