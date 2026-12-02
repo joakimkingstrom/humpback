@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
-import { imageUrl, useAlbum, useArtist } from '../api/library'
-import { fetchLyrics, useLevels, type Lyrics, type QueueItem } from '../api/player'
-import { countryFlag, countryName } from '../places'
+import { imageUrl, useAlbum } from '../api/library'
+import { useLevels, type QueueItem } from '../api/player'
 import {
   current,
   cycleRepeat,
@@ -24,6 +22,9 @@ import { formatLabel } from '../player/format'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
+import { useWidth } from '../player/sidePanels'
+import { About, LyricsView, useLyrics } from './AboutLyrics'
+import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
@@ -149,7 +150,9 @@ function View({
     })
   }, [right])
 
-  // The panel slides out with what it showed (and shows nothing until it's first opened).
+  // The panel slides out with what it showed (and shows nothing until it's first opened); its
+  // width is dragged at its left edge.
+  const pw = useWidth('np')
   const [shownTab, setShownTab] = useState(panel)
   if (panel && panel !== shownTab) setShownTab(panel)
   const fullscreen = () => {
@@ -165,7 +168,8 @@ function View({
       </div>
 
       <div
-        className={`absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[25rem]' : 'right-4'}`}
+        className="side-panel absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw + 16 : 16 }}
       >
         <KaraokeButton serverId={serverId} item={item} />
         <VolumeButton player={player} />
@@ -182,7 +186,8 @@ function View({
       </div>
 
       <div
-        className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${panel ? 'pr-[26rem]' : ''} ${right ? 'flex-row-reverse' : ''}`}
+        className={`side-panel mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${right ? 'flex-row-reverse' : ''}`}
+        style={panel ? { paddingRight: pw + 32 } : undefined}
       >
         <div
           ref={coverBox}
@@ -197,21 +202,23 @@ function View({
         </div>
       </div>
 
-      <Tooltip
-        content={panel ? 'Close the panel' : 'About and lyrics'}
-        className={`absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${panel ? 'right-[24rem]' : 'right-0'}`}
+      <div
+        className="side-panel absolute top-1/2 z-20 -translate-y-1/2 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw : 0 }}
       >
-        <button
-          type="button"
-          aria-label={panel ? 'Close the panel' : 'About and lyrics'}
-          onClick={() => setPanel(panel ? null : 'about')}
-          className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
-        >
-          <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-            <path d="m15 6-6 6 6 6" />
-          </svg>
-        </button>
-      </Tooltip>
+        <Tooltip content={panel ? 'Close the panel' : 'About and lyrics'}>
+          <button
+            type="button"
+            aria-label={panel ? 'Close the panel' : 'About and lyrics'}
+            onClick={() => setPanel(panel ? null : 'about')}
+            className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
+          >
+            <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+              <path d="m15 6-6 6 6 6" />
+            </svg>
+          </button>
+        </Tooltip>
+      </div>
       {shownTab && <Panel serverId={serverId} item={item} player={player} tab={panel ?? shownTab} open={panel !== null} />}
     </div>
   )
@@ -764,18 +771,17 @@ function Progress({ player }: { player: PlayerState }) {
 
 // --- About and Lyrics ------------------------------------------------------------------------
 
-function useLyrics(serverId: number, ratingKey: number) {
-  return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
-}
-
 function Panel({ serverId, item, player, tab, open }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics'; open: boolean }) {
+  const pw = useWidth('np')
   return (
     <aside
-      className={`absolute inset-y-0 right-0 z-10 flex w-[24rem] flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      className={`absolute inset-y-0 right-0 z-10 flex flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      style={{ width: pw }}
       aria-label="About and lyrics"
       aria-hidden={!open}
       inert={!open}
     >
+      {open && <Sizer which="np" label="The width of About and lyrics" />}
       <div role="tablist" className="flex gap-1 p-3 pr-12">
         {(['about', 'lyrics'] as const).map((t) => (
           <button
@@ -794,106 +800,5 @@ function Panel({ serverId, item, player, tab, open }: { serverId: number; item: 
         {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
       </div>
     </aside>
-  )
-}
-
-function About({ serverId, item }: { serverId: number; item: QueueItem }) {
-  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
-  const album = useAlbum(serverId, item.album_rating_key ?? 0)
-  const navigate = useNavigate()
-  const a = item.artist_rating_key ? artist.data : undefined
-  const al = item.album_rating_key ? album.data : undefined
-  return (
-    <div className="space-y-6 text-sm leading-relaxed">
-      {a && (
-        <section>
-          <h3 className="mb-2 flex items-center gap-2 font-display text-xl font-bold">
-            {a.title}
-            {a.country && countryFlag(a.country) && (
-              <span role="img" aria-label={`From ${countryName(a.country)}`}>
-                {countryFlag(a.country)}
-              </span>
-            )}
-          </h3>
-          {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
-          {a.similar.length > 0 && (
-            <div className="mt-4">
-              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar artists</h4>
-              <div className="flex flex-wrap gap-1.5">
-                {a.similar.slice(0, 10).map((s) =>
-                  s.rating_key ? (
-                    <button
-                      key={s.name}
-                      type="button"
-                      onClick={() => {
-                        closeNowPlaying()
-                        navigate(`/library/artists/${s.rating_key}`)
-                      }}
-                      className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
-                    >
-                      {s.name}
-                    </button>
-                  ) : (
-                    <span key={s.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
-                      {s.name}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-      {al?.summary && (
-        <section>
-          <h3 className="mb-2 font-display text-lg font-bold">{al.title}</h3>
-          <p className="whitespace-pre-line text-muted">{al.summary}</p>
-        </section>
-      )}
-      {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
-    </div>
-  )
-}
-
-/** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
- * as they're sung when the file has them; a click on a line goes there. */
-function LyricsView({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
-  const lyrics = useLyrics(serverId, item.rating_key)
-  const box = useRef<HTMLOListElement>(null)
-  const ms = player.position * 1000
-  const lines = lyrics.data?.lines ?? []
-  const timed = lyrics.data?.kind === 'word' || lyrics.data?.kind === 'synced'
-  let now = -1
-  if (timed) for (let i = 0; i < lines.length; i++) if ((lines[i].time_ms ?? 0) <= ms) now = i
-  useEffect(() => {
-    // The panel's list scrolls (not the page: scrollIntoView would shift the whole view).
-    const el = box.current?.children[now] as HTMLElement | undefined
-    const scroller = box.current?.parentElement
-    if (now < 0 || !el || !scroller) return
-    scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
-  }, [now])
-  if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
-  if (!lines.length) return <p className="text-muted">No lyrics for this song in its files or in Plex.</p>
-  return (
-    <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
-      {lines.map((line, i) => (
-        <li key={i}>
-          <button
-            type="button"
-            disabled={!timed}
-            onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
-            className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
-          >
-            {line.words.length && i === now
-              ? line.words.map((w, j) => (
-                  <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
-                    {w.text}{' '}
-                  </span>
-                ))
-              : line.text || '♪'}
-          </button>
-        </li>
-      ))}
-    </ol>
   )
 }

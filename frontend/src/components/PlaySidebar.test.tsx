@@ -77,3 +77,34 @@ it('forgets a session', async () => {
   fireEvent.click(within(sessions).getAllByRole('button', { name: /^Forget the session/ })[0])
   await waitFor(() => expect(calls).toContain('DELETE /api/servers/1/player/sessions/2'))
 })
+
+it("shows a radio's and a playlist's picture in its menu", async () => {
+  const station = { id: 7, name: 'Sunday morning', picture: 'preset', picture_preset: 'dusk', source: { kind: 'library' }, dj: null, dials: {}, leave_out: {}, rules: { queue: 'shown', skip: true, back: true } }
+  const playlist = { id: 4, name: 'Rainy Sunday', plex_playlist_key: 900, art: { applied: 'abc' }, last_result: { covers: [] } }
+  const base = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const url = new URL((input as Request).url).pathname
+    if (url.endsWith('/radio/stations')) return json([station])
+    if (url.endsWith('/playlists')) return json([playlist])
+    return base(input)
+  })
+  const { QuickMenu } = await import('./QuickMenu')
+  const { PlaySidebar } = await import('./PlaySidebar')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PlaySidebar />
+        <QuickMenu />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.contextMenu(await within(await screen.findByRole('region', { name: 'Your radios' })).findByText('Sunday morning'))
+  let menu = await screen.findByRole('menu', { name: 'Sunday morning' })
+  expect(menu.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/servers\/1\/radio\/stations\/7\/picture\?size=96/)
+  expect(within(menu).getByText('Your station')).toBeTruthy()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  fireEvent.contextMenu(await within(screen.getByRole('region', { name: 'Playlists' })).findByText('Rainy Sunday'))
+  menu = await screen.findByRole('menu', { name: 'Rainy Sunday' })
+  expect(menu.querySelector('img')?.getAttribute('src')).toBe('/api/servers/1/playlists/4/image?v=abc')
+  expect(within(menu).getByText('Playlist')).toBeTruthy()
+})

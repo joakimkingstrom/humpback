@@ -1,10 +1,10 @@
-import { useRef, type PointerEvent } from 'react'
+import { useRef, type MouseEvent, type PointerEvent } from 'react'
 
 /** How long a press is a long one (ms). */
 export const HOLD_MS = 450
 
 /** A click, or (held down) a long press: Next's skip or fade. Without `onHold`, just the click. */
-export function useLongPress(onClick: () => void, onHold?: () => void) {
+export function useLongPress(onClick: (e?: MouseEvent) => void, onHold?: () => void) {
   const timer = useRef(0)
   const held = useRef(false)
   const stop = () => window.clearTimeout(timer.current)
@@ -23,12 +23,12 @@ export function useLongPress(onClick: () => void, onHold?: () => void) {
     onPointerLeave: stop,
     onPointerCancel: stop,
     // (The click that ends a long press isn't a click as well.)
-    onClick: () => {
+    onClick: (e: MouseEvent) => {
       if (held.current) {
         held.current = false
         return
       }
-      onClick()
+      onClick(e)
     },
   }
 }

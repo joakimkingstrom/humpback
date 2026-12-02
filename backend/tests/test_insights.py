@@ -201,6 +201,7 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
     back = (await owner.get("/api/stats/rediscover", params={"server_id": sid})).json()
     assert [s["title"] for s in back["disliked"]["items"]] == ["Karma Police"]
     assert [s["title"] for s in back["forgotten"]["items"]] == ["Glory Box"]
+    assert back["forgotten"]["items"][0]["artist_rating_key"] == 101  # (for its menu)
     other = await owner.put(f"/api/stats/rediscover/hidden/304?server_id={sid + 9}", headers=CSRF)
     assert other.status_code == 404
 

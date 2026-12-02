@@ -381,7 +381,7 @@ function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: num
   )
 }
 
-type Song = { key: number; title: string; artist: string | null; album: string | null; albumKey: number | null; thumb: string | null; note?: string }
+type Song = { key: number; title: string; artist: string | null; album: string | null; albumKey: number | null; artistKey?: number | null; thumb: string | null; note?: string }
 
 /** Songs in two columns: a click plays them from there; right click (or …) for the menu. */
 function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; label: string }) {
@@ -390,7 +390,7 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
   return (
     <ol className="grid gap-x-6 sm:grid-cols-2">
       {songs.map((s, i) => {
-        const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
+        const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
           <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" onContextMenu={(e) => {
             e.preventDefault()
@@ -425,13 +425,14 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
 function OnRepeat({ serverId }: { serverId: number }) {
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
-  const songs = (month.data?.top_tracks ?? []).filter((t) => t.rating_key).slice(0, 8)
+  // (A top song's rating_key is its album's: the song itself is track_rating_key.)
+  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key).slice(0, 8)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
       serverId={serverId}
       label="On repeat"
-      songs={songs.map((t) => ({ key: t.rating_key!, title: t.name, artist: t.artist, album: null, albumKey: null, thumb: t.thumb, note: `${t.listens}×` }))}
+      songs={songs.map((t) => ({ key: t.track_rating_key!, title: t.name, artist: t.artist, album: null, albumKey: t.rating_key, artistKey: t.artist_rating_key, thumb: t.thumb, note: `${t.listens}×` }))}
     />
   )
 }
@@ -445,7 +446,7 @@ function Rediscover({ serverId }: { serverId: number }) {
     <Songs
       serverId={serverId}
       label="Rediscover"
-      songs={songs.map((t) => ({ key: t.rating_key, title: t.title, artist: t.artist, album: t.album, albumKey: t.album_rating_key, thumb: t.thumb }))}
+      songs={songs.map((t) => ({ key: t.rating_key, title: t.title, artist: t.artist, album: t.album, albumKey: t.album_rating_key, artistKey: t.artist_rating_key, thumb: t.thumb }))}
     />
   )
 }

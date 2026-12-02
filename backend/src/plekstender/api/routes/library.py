@@ -926,6 +926,7 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         album_rating_key=track.album_rating_key,
         album_title=album.title if album else None,
         album_thumb=album.thumb if album else None,
+        artist_rating_key=track.artist_rating_key,
     )
 
 

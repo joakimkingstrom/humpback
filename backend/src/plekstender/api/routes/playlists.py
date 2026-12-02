@@ -18,6 +18,7 @@ from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.library import visible
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    PlaylistAddIn,
     PlaylistDetail,
     PlaylistImportIn,
     PlaylistImportMatch,
@@ -52,6 +53,9 @@ from plekstender.plex.tv import PlexError
 from plekstender.worker import ACTIVE, enqueue_playlist_build
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlists", tags=["playlists"])
+
+# The most songs a playlist always has (Definition.tracks).
+MAX_ALWAYS = 2000
 
 PREVIEW_SONGS = 100
 # Seeds asked for sonically similar items (each is one request to Plex).
@@ -345,6 +349,63 @@ async def update_playlist(
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
     _apply(playlist, body)
     return await _save_and_build(db, playlist)
+
+
+@router.post("/{playlist_id}/songs", response_model=PlaylistOut)
+async def add_songs(
+    server_id: int,
+    playlist_id: int,
+    body: PlaylistAddIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> PlaylistOut:
+    """Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
+    Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
+    a refresh keeps them. Songs it already has, or that you can't see, are left out."""
+    us = await get_user_server(db, user, server_id)
+    playlist = await _get(db, us, playlist_id)
+    if playlist.status == "running":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
+    state, cond, where = visible(Track, user.id, us)
+    seen = set(
+        await db.scalars(
+            select(Track.rating_key)
+            .join(state, cond)
+            .where(*where, Track.rating_key.in_(body.rating_keys))
+        )
+    )
+    if not seen:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Song not found")
+    definition = Definition.model_validate(playlist.definition)
+    new = [k for k in dict.fromkeys(body.rating_keys) if k in seen and k not in definition.tracks]
+    if len(definition.tracks) + len(new) > MAX_ALWAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"A playlist can always have at most {MAX_ALWAYS:,} songs.",
+        )
+    if not new:
+        return _out(playlist)
+    definition.tracks = [*definition.tracks, *new]
+    playlist.definition = definition.model_dump()
+    if playlist.plex_playlist_key is None:
+        # Not in Plex yet: build it (with them).
+        return await _save_and_build(db, playlist)
+    client = server_client(us, cipher, settings, http)
+    try:
+        # (Only those it hasn't got: one may be in it already, by its rules.)
+        there = set(await client.playlist_rating_keys(playlist.plex_playlist_key))
+        if missing := [k for k in new if k not in there]:
+            await client.add_to_playlist(
+                playlist.plex_playlist_key, us.server.machine_identifier, missing
+            )
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't take them: {exc}") from exc
+    await db.commit()
+    await db.refresh(playlist)
+    return _out(playlist)
 
 
 @router.post("/{playlist_id}/build", response_model=PlaylistOut)
