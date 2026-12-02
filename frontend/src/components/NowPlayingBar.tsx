@@ -98,11 +98,11 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
-  // The song's curve along the top edge, as in now playing (the line again in the mini
-  // player's ring, and while there's none).
+  // The song's curve along the top edge, as in now playing, while the pointer's on it (else the
+  // plain line, as in the mini player's ring, and while there's no curve).
   const levels = useLevels(player.serverId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
-  const curved = Boolean(curve) && !isMini && !mini
+  const curved = Boolean(curve) && !isMini && !mini && hot
 
   const paint = (g: Geometry) => {
     shape.current = g
