@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate } from 'react-router'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
+import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { usePlayer } from '../player/engine'
 import { pinFor, usePins } from '../player/pins'
 import { closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
@@ -63,6 +64,8 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
   const pins = usePins()
   const pin = pinFor(t)
   const sharing = useSharing()
+  const audio = useAudio()
+  const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
   const items = menuItems(t, {
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
@@ -74,6 +77,8 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     playing: player.status !== 'idle' && player.serverId === t.serverId,
     path: pathname,
     versions: (versions.data?.versions.length ?? 0) > 1,
+    preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
+    previewing,
     go: (to) => navigate(to),
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
   })

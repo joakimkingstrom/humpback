@@ -110,6 +110,10 @@ export function menuItems(
     share?: () => void
     /** Public links are on: a playlist's items to make a mix tape or burn a CD of it. */
     mix?: (kind: 'tape' | 'cd') => void
+    /** A song's 40-second preview (Play has no preview button on its rows), and whether it's
+     * playing now (the item stops it). */
+    preview?: () => void
+    previewing?: boolean
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -172,6 +176,7 @@ export function menuItems(
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
   add('radio', 'Song radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+  if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
   if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
@@ -181,6 +186,9 @@ export function menuItems(
 
 const ICONS = {
   play: 'M7 4.5v15l13-7.5z',
+  // A preview: a note (not a play icon: the song's own play button is beside it).
+  note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  stop: 'M6 6h12v12H6z',
   shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
   next: 'M3 6h12M3 12h12M3 18h7M17 13l4 3-4 3z',
   queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',

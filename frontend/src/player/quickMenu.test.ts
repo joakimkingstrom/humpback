@@ -70,3 +70,13 @@ it('offers a public link for an album or a song when links are on', () => {
   menuItems(song, ctx({ share })).find((i) => i.id === 'share')!.action()
   expect(share).toHaveBeenCalled()
 })
+
+it('previews a song from its menu (Play has no preview button on its rows), and stops it', () => {
+  const preview = vi.fn()
+  const items = menuItems(song, ctx({ preview }))
+  expect(items.find((i) => i.id === 'preview')?.label).toBe('Play a preview')
+  void items.find((i) => i.id === 'preview')!.action()
+  expect(preview).toHaveBeenCalled()
+  expect(menuItems(song, ctx({ preview, previewing: true })).find((i) => i.id === 'preview')?.label).toBe('Stop the preview')
+  expect(ids(album, ctx({ preview }))).not.toContain('preview')
+})
