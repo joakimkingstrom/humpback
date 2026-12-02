@@ -224,6 +224,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_tabs": [],
         "square_covers": False,
         "cover_colours": False,
+        "shortcuts": {},
         "play_home": None,
         "play_home_sizes": {},
     }
@@ -269,6 +270,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "cover_tabs": [],
         "square_covers": False,
         "cover_colours": False,
+        "shortcuts": {},
         "play_home": None,
         "play_home_sizes": {},
     }

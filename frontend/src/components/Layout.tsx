@@ -19,6 +19,7 @@ import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
 import { NowPlayingBar } from './NowPlayingBar'
+import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { QuickMenu } from './QuickMenu'
 import { useCastSettings } from '../api/cast'
@@ -292,6 +293,7 @@ export function Layout() {
           <QueueSide />
           <InfoSide />
         </div>
+        <Shortcuts />
         <NowPlayingBar />
         <QuickMenu />
         <NowPlaying />
