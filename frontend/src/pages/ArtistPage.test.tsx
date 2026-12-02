@@ -260,4 +260,26 @@ describe('Artist page', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByRole('link', { name: /artist:/ })).not.toBeInTheDocument()
   })
+
+  it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
+    localStorage.setItem('plekstender-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), fanart: { background: true, logo: false } })
+      if (path === '/api/servers/1/library/artists/99/sounds-like') return json([{ name: 'Massive Attack', rating_key: 140 }])
+      return base(input)
+    })
+    renderArtist(99)
+    const hero = await screen.findByText('Portishead', { selector: 'span' })
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/library/artists/99/fanart/background')
+    expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
+    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('plays')
+    // Sounds like (by sound), beside Similar artists (by listeners).
+    const sounds = await screen.findByRole('heading', { name: 'Sounds like' })
+    expect(within(sounds.closest('section') ?? sounds.parentElement!.parentElement!).getByRole('link', { name: 'Massive Attack' })).toHaveAttribute('href', '/library/artists/140')
+    localStorage.removeItem('plekstender-play-mode')
+  })
 })

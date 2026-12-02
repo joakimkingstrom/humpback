@@ -39,6 +39,7 @@ from plekstender.api.schemas import (
     ArtistCover,
     ArtistCoversOut,
     ArtistDetail,
+    ArtistFanartOut,
     ArtistNeighbourOut,
     ArtistNeighboursOut,
     ArtistPage,
@@ -71,9 +72,11 @@ from plekstender.api.schemas import (
 from plekstender.appears_on import credits
 from plekstender.artist_countries import ArtistKey, artist_country, countries_for
 from plekstender.countries import NAMES as COUNTRY_NAMES
+from plekstender.db.instance import get_fanart_api_key
 from plekstender.db.models import (
     Album,
     Artist,
+    ArtistArtwork,
     BandMembers,
     FolderVideo,
     ItemTag,
@@ -389,6 +392,49 @@ LETTER_SORTS = ("artist", "title")
 DECADE_SORTS = ("newest", "oldest")
 
 
+# A letter with at least this many albums gets narrower jumps (at most this many of them).
+PARTS_FROM = 20
+MOST_PARTS = 10
+
+
+def _folded(name: object) -> str:
+    """A name's letters and digits, upper case and without accents ("Lá Roux" -> "LAROUX")."""
+    plain = unicodedata.normalize("NFKD", str(name or "")).upper()
+    return "".join(c for c in plain if "A" <= c <= "Z" or "0" <= c <= "9")
+
+
+def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
+    """The narrower jumps under one letter, from its albums' names (with their positions, in
+    order): by their first two letters; one of those holding over half of them is split by the
+    first three instead. At most the ten biggest, in order; none for a letter with few albums,
+    or when there'd be only one."""
+    if len(names) < PARTS_FROM:
+        return []
+
+    def group(items: list[tuple[int, str]], depth: int) -> dict[str, list[tuple[int, str]]]:
+        found: dict[str, list[tuple[int, str]]] = {}
+        for position, name in items:
+            found.setdefault(name[:depth] or name, []).append((position, name))
+        return found
+
+    items = [(p, _folded(n)) for p, n in names]
+    groups = group(items, 2)
+    big = max(groups, key=lambda k: len(groups[k]))
+    if len(groups[big]) * 2 > len(items) and len(big) == 2:
+        deeper = group(groups.pop(big), 3)
+        if len(deeper) > 1:
+            groups.update(deeper)
+        else:
+            groups[big] = next(iter(deeper.values()))
+    if len(groups) < 2:
+        return []
+    kept = sorted(groups.items(), key=lambda kv: -len(kv[1]))[:MOST_PARTS]
+    return [
+        AlbumIndexEntry(label=label, position=found[0][0], count=len(found))
+        for label, found in sorted(kept, key=lambda kv: kv[1][0][0])
+    ]
+
+
 def _letter(name: object) -> str:
     """The letter a name is listed under: its first, without accents; "#" for a number or
     anything else (symbols, other scripts)."""
@@ -439,15 +485,21 @@ async def album_index(
     # Each label where its first album is (one that comes up again, as "#" can, counts for
     # the first).
     entries: dict[str, AlbumIndexEntry] = {}
+    names: dict[str, list[tuple[int, object]]] = {}
     for position, (value,) in enumerate(rows):
         if sort in LETTER_SORTS:
             label = _letter(value)
+            names.setdefault(label, []).append((position, value))
         else:
             label = f"{value // 10 * 10}s" if isinstance(value, int) and value else "?"
         if label in entries:
             entries[label].count += 1
         else:
             entries[label] = AlbumIndexEntry(label=label, position=position, count=1)
+    # A letter with many albums: narrower jumps under it (not "#": numbers and symbols).
+    for label, found in names.items():
+        if label != "#":
+            entries[label].parts = letter_parts(found)
     return list(entries.values())
 
 
@@ -1630,7 +1682,12 @@ async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> 
 
 @router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
 async def get_artist(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    tz: TzQuery = "UTC",
 ) -> ArtistDetail:
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Artist, user.id, us)
@@ -1671,10 +1728,24 @@ async def get_artist(
     await _with_covers(db, user.id, us, top_tracks)
     summary = _artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
+    # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
+    from plekstender import artist_art  # (here: it imports the artwork code, which imports this)
+
+    fanart: ArtistFanartOut | None
+    if not (await get_fanart_api_key(db, settings))[0]:
+        fanart = ArtistFanartOut(background=False, logo=False)
+    else:
+        mbid = artist.mbid
+        if not mbid:
+            found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+            mbid = found.mbid if found else None
+        seen = artist_art.known(settings, mbid)
+        fanart = ArtistFanartOut(**seen) if seen is not None else None
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
         art=artist.art,
+        fanart=fanart,
         country=await artist_country(
             db,
             us.server_id,
@@ -1858,6 +1929,43 @@ async def tracklists(
             if k in found
         ]
     )
+
+
+@router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
+async def sounds_like(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[SimilarArtistOut]:
+    """Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+    closest first; none without it. (Similar artists, by listeners, are the artist's own.)"""
+    us = await get_user_server(db, user, server_id)
+    try:
+        found = await server_client(us, cipher, settings, http).nearest(rating_key, limit=40)
+    except PlexError, httpx.HTTPError:
+        return []
+    keys: list[int] = []
+    for item in found:
+        try:
+            key = int(item["ratingKey"])
+        except KeyError, TypeError, ValueError:
+            continue
+        if item.get("type") == "artist" and key != rating_key and key not in keys:
+            keys.append(key)
+    if not keys:
+        return []
+    state, cond, where = visible(Artist, user.id, us)
+    rows = await db.execute(
+        select(Artist.rating_key, Artist.title)
+        .join(state, cond)
+        .where(*where, Artist.rating_key.in_(keys))
+    )
+    names: dict[int, str] = {key: title for key, title in rows}
+    return [SimilarArtistOut(name=names[k], rating_key=k) for k in keys if k in names][:20]
 
 
 @router.get("/library/albums/{rating_key}", response_model=AlbumDetail)

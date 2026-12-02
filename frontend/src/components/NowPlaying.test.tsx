@@ -76,3 +76,52 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
 })
+
+it('About, as in the mockup: facts, members, the album with its stars, your plays and rating; and a swipe opens it', async () => {
+  const base = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const url = new URL((input as Request).url).pathname
+    if (url.endsWith('/members'))
+      return json({
+        status: 'done',
+        members: [
+          { mbid: 'a', name: 'Thom Yorke', instruments: ['vocals', 'guitar'], begin: '1985', end: null, current: true, founder: true, rating_key: null, bio: null, page_url: null, photo: null, photo_page: null },
+          { mbid: 'b', name: 'Jonny Greenwood', instruments: ['guitar'], begin: '1986', end: null, current: true, founder: false, rating_key: null, bio: null, page_url: null, photo: null, photo_page: null },
+        ],
+      })
+    if (url.includes('/library/artists/'))
+      return json({ rating_key: 100, title: 'Radiohead', country: 'GB', summary: 'An English band.', similar: [], art: null, thumb: null, tags: [{ id: 1, kind: 'genre', name: 'Alternative' }] })
+    if (url.includes('/library/albums/'))
+      return json({ rating_key: 200, title: 'OK Computer', year: 1997, summary: 'The third album.', critic_rating: 9, plays: 23, user_rating: 9, tracks: [] })
+    return base(input)
+  })
+  const { NowPlaying } = await import('./NowPlaying')
+  const engine = await import('../player/engine')
+  const view = await import('../player/nowPlaying')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlaying />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  act(() => view.openNowPlaying())
+  const dialog = screen.getByRole('dialog', { name: 'Now playing' })
+  // A swipe in from the right edge opens it.
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1400 })
+  fireEvent.pointerDown(dialog, { button: 0, clientX: 1390, clientY: 300 })
+  fireEvent.pointerUp(dialog, { clientX: 1250, clientY: 305 })
+  const panel = document.querySelector<HTMLElement>('aside[aria-label="About and lyrics"]')!
+  expect(panel).not.toHaveAttribute('aria-hidden', 'true')
+  expect(await within(panel).findByText('Thom Yorke')).toBeTruthy()
+  expect(within(panel).getByText('1985')).toBeTruthy() // formed
+  expect(within(panel).getByText('United Kingdom')).toBeTruthy()
+  expect(within(panel).getByText('Alternative')).toBeTruthy()
+  expect(within(panel).getByText(/played 23 times here · your rating/)).toBeTruthy()
+  expect(within(panel).getAllByRole('img', { name: '4.5 out of 5 stars' }).length).toBe(2) // (the critics', yours)
+  // A swipe right on it closes it.
+  fireEvent.pointerDown(dialog, { button: 0, clientX: 1200, clientY: 300 })
+  fireEvent.pointerUp(dialog, { clientX: 1320, clientY: 302 })
+  expect(document.querySelector('aside[aria-label="About and lyrics"]')).toHaveAttribute('aria-hidden', 'true')
+})

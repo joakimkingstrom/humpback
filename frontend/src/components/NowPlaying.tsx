@@ -153,6 +153,7 @@ function View({
   // The panel slides out with what it showed (and shows nothing until it's first opened); its
   // width is dragged at its left edge.
   const pw = useWidth('np')
+  const swipe = useRef<{ x: number; y: number; open: boolean } | null>(null)
   const [shownTab, setShownTab] = useState(panel)
   if (panel && panel !== shownTab) setShownTab(panel)
   const fullscreen = () => {
@@ -161,7 +162,30 @@ function View({
   }
 
   return (
-    <div ref={root} role="dialog" aria-label="Now playing" aria-modal="true" className="np-full fixed inset-0 z-40 overflow-hidden text-text">
+    <div
+      ref={root}
+      role="dialog"
+      aria-label="Now playing"
+      aria-modal="true"
+      className="np-full fixed inset-0 z-40 overflow-hidden text-text"
+      onPointerDown={(e) => {
+        // A swipe in from the right edge (a finger, or the mouse) opens About and lyrics; on
+        // the panel, a swipe right closes it.
+        if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, [role=slider], [role=separator]')) return
+        const fromEdge = window.innerWidth - e.clientX < 32
+        const onPanel = Boolean(panel) && window.innerWidth - e.clientX < pw
+        if (fromEdge || onPanel) swipe.current = { x: e.clientX, y: e.clientY, open: !panel }
+      }}
+      onPointerUp={(e) => {
+        const sw = swipe.current
+        swipe.current = null
+        if (!sw) return
+        const dx = e.clientX - sw.x
+        if (Math.abs(e.clientY - sw.y) > Math.abs(dx)) return
+        if (sw.open && dx < -60) setPanel('about')
+        else if (!sw.open && dx > 60) setPanel(null)
+      }}
+    >
       <div className="absolute inset-0 -z-10 bg-bg" aria-hidden>
         {art && <img src={art} alt="" className="size-full scale-125 object-cover opacity-80 blur-[70px] saturate-125" />}
         <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_30%_40%,color-mix(in_srgb,var(--color-bg)_35%,transparent),color-mix(in_srgb,var(--color-bg)_78%,transparent))]" />
