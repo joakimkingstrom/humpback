@@ -425,13 +425,14 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
 function OnRepeat({ serverId }: { serverId: number }) {
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
-  const songs = (month.data?.top_tracks ?? []).filter((t) => t.rating_key).slice(0, 8)
+  // (A top song's rating_key is its album's: the song itself is track_rating_key.)
+  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key).slice(0, 8)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
       serverId={serverId}
       label="On repeat"
-      songs={songs.map((t) => ({ key: t.rating_key!, title: t.name, artist: t.artist, album: null, albumKey: null, thumb: t.thumb, note: `${t.listens}×` }))}
+      songs={songs.map((t) => ({ key: t.track_rating_key!, title: t.name, artist: t.artist, album: null, albumKey: t.rating_key, artistKey: t.artist_rating_key, thumb: t.thumb, note: `${t.listens}×` }))}
     />
   )
 }

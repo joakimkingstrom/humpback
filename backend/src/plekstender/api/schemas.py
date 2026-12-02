@@ -1009,6 +1009,12 @@ class TopItemOut(BaseModel):
     previous_rank: int | None = Field(description="Rank in the previous period, if played.")
     rating_key: int | None = Field(description="Library artist / album (for tracks: album).")
     thumb: str | None
+    track_rating_key: int | None = Field(
+        default=None, description="Tracks: the song itself in the library (one release of it)."
+    )
+    artist_rating_key: int | None = Field(
+        default=None, description="Tracks: the album's artist in the library."
+    )
 
 
 class StatsOverviewOut(BaseModel):
