@@ -1,11 +1,17 @@
-"""Lyrics for the player: read from Plex (a song's lyrics are a stream of its file, an LRC or a
-text file) and made into lines, timed by the line or (enhanced LRC) by the word."""
+"""Lyrics for the player, made into lines timed by the line or (enhanced LRC, a word-synced
+Lyricsfile) by the word: from the song's own files when the music folder is mapped (a
+Lyricsfile, an LRC or text file beside it, or its tags: Plex doesn't read Lyricsfiles, and
+may not have the rest), else from Plex (a song's lyrics are a stream of its file)."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
+
+from plekstender.tags import embedded_lyrics
+from plekstender.tags.lyrics_kinds import LYRICSFILE, MAX_BYTES, parse_lyricsfile, sidecar_path
 
 TIME = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
 WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")
@@ -73,3 +79,68 @@ def parse(text: str) -> tuple[Kind, list[Line]]:
     while text_lines and not text_lines[-1].text:
         text_lines.pop()
     return ("plain" if text_lines else "none"), text_lines
+
+
+# --- from the song's own files --------------------------------------------------------------------
+
+RANK: tuple[Kind, ...] = ("word", "synced", "plain", "none")
+
+
+def _ms_of(value: Any) -> int | None:
+    return round(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
+
+
+def from_lyricsfile(text: str) -> tuple[Kind, list[Line]]:
+    """A Lyricsfile (YAML: `lines`, each with `start_ms`, `text` and, word-synced, `words`
+    with theirs; or `plain`) into lines."""
+    doc = parse_lyricsfile(text)
+    if doc is None:
+        return "none", []
+    lines: list[Line] = []
+    for raw in doc.get("lines") or []:
+        if not isinstance(raw, dict):
+            continue
+        start = _ms_of(raw.get("start_ms"))
+        if start is None:
+            continue
+        words = [
+            Word(t, str(w.get("text") or "").strip())
+            for w in raw.get("words") or []
+            if isinstance(w, dict) and (t := _ms_of(w.get("start_ms"))) is not None
+        ]
+        words = [w for w in words if w.text]
+        body = str(raw.get("text") or "").strip() or " ".join(w.text for w in words)
+        lines.append(Line(max(0, start), body, words))
+    if lines:
+        lines.sort(key=lambda line: line.time_ms or 0)
+        return ("word" if any(line.words for line in lines) else "synced"), lines
+    plain = doc.get("plain")
+    if isinstance(plain, str) and plain.strip():
+        return parse(plain)
+    return "none", []
+
+
+def _read(path: Path) -> str | None:
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
+            return None
+        return path.read_text("utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def from_files(root: Path, media_path: str) -> tuple[Kind, list[Line]]:
+    """The best lyrics a song has in its own files (blocking: reads the disk)."""
+    found: list[tuple[Kind, list[Line]]] = []
+    if text := _read(root / sidecar_path(media_path, LYRICSFILE)):
+        found.append(from_lyricsfile(text))
+    for suffix in (".lrc", ".txt"):
+        if text := _read(root / sidecar_path(media_path, suffix)):
+            found.append(parse(text))
+    try:
+        if text := embedded_lyrics.read(root / media_path):
+            found.append(parse(text))
+    except embedded_lyrics.LyricsError:
+        pass
+    found = [f for f in found if f[0] != "none"]
+    return min(found, key=lambda f: RANK.index(f[0])) if found else ("none", [])

@@ -7,11 +7,12 @@ so Plex shows it in Now Playing and counts its plays as it does Plexamp's.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
@@ -43,7 +44,11 @@ from plekstender.api.schemas import (
     StationOut,
     TimelineIn,
 )
-from plekstender.db.models import AlbumColour, SongCover, Track, UserServer
+from plekstender.db.models import AlbumColour, MediaFile, PlexServer, SongCover, Track, UserServer
+from plekstender.player.lyrics import RANK
+from plekstender.player.lyrics import Kind as LyricsKind
+from plekstender.player.lyrics import Line as LyricLine
+from plekstender.player.lyrics import from_files as lyrics_from_files
 from plekstender.player.lyrics import parse as parse_lyrics
 from plekstender.player.queues import (
     Queue,
@@ -389,16 +394,25 @@ async def lyrics(
     http: HttpDep,
     cipher: CipherDep,
 ) -> LyricsOut:
-    """A song's lyrics, from Plex: timed by the word or the line (LRC), or plain."""
+    """A song's lyrics, timed by the word or the line, or plain: from its own files when the
+    music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
+    from Plex."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     await visible_track(db, user, us, rating_key)
-    try:
-        text = await client.lyrics(rating_key)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-    if text is None:
+    kind, lines = await _file_lyrics(db, us.server_id, rating_key)
+    if kind not in ("word", "synced"):
+        try:
+            text = await client.lyrics(rating_key)
+        except PlexError as exc:
+            if kind == "none":
+                raise _plex_failed(exc) from exc
+            text = None
+        if text is not None:
+            plex_kind, plex_lines = parse_lyrics(text)
+            if RANK.index(plex_kind) < RANK.index(kind):
+                kind, lines = plex_kind, plex_lines
+    if kind == "none":
         return LyricsOut(kind="none", lines=[])
-    kind, lines = parse_lyrics(text)
     return LyricsOut(
         kind=kind,
         lines=[
@@ -410,6 +424,25 @@ async def lyrics(
             for line in lines
         ],
     )
+
+
+async def _file_lyrics(
+    db: AsyncSession, server_id: int, rating_key: int
+) -> tuple[LyricsKind, list[LyricLine]]:
+    """The song's lyrics from its own files, when the music folder is mapped and the song's
+    file is known."""
+    server = await db.get(PlexServer, server_id)
+    if server is None or not server.local_path_prefix:
+        return "none", []
+    path = await db.scalar(
+        select(MediaFile.path)
+        .where(MediaFile.server_id == server_id, MediaFile.rating_key == rating_key)
+        .order_by(MediaFile.id)
+        .limit(1)
+    )
+    if path is None:
+        return "none", []
+    return await asyncio.to_thread(lyrics_from_files, Path(server.local_path_prefix), path)
 
 
 # --- play queues ------------------------------------------------------------------------
