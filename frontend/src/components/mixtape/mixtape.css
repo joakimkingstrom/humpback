@@ -9,29 +9,62 @@
 .mt-case { --w: 280px; --h: 440px; --ease-case: cubic-bezier(.6, .05, .3, 1); position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s var(--ease-case); cursor: pointer; outline: none; }
 .mt-case:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 12px; }
 .mt-case.is-cd { --w: 350px; --h: 310px; }
-/* The jewel case is drawn flat, in order (the tray, then the lid), with its own perspective for
-   the lid's swing: sorted in 3D, the browser drew part of the tray (and the disc) over the lid. */
-.mt-case.is-cd { transform-style: flat; perspective: 1400px; perspective-origin: 50% 40%; }
 .mt-page .mt-case.is-cd { zoom: 1.62; } /* (to the tape's scale, 4 px a millimetre: a jewel case is 142 × 125 mm) */
 .mt-case:not(.is-open):hover { transform: translateY(-4px); }
 .mt-case.is-open { transform: translateX(calc(var(--w) / 2)) rotateX(14deg); cursor: default; }
-.mt-case .mt-lid { position: absolute; inset: 0; z-index: 2; transform-origin: left center; transform-style: preserve-3d; transition: transform 1.1s var(--ease-case); }
-.mt-case.is-open .mt-lid { transform: translateX(-6px) rotateY(-174deg); }
-.mt-case .mt-lid > div { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px; overflow: hidden; }
-.mt-case .mt-lid .mt-bk { transform: rotateY(180deg); }
+/* ---------- the jewel case, in 3D, as its model (an ultimate CD/DVD case's STLs; 2.46 px a
+   millimetre here): the base an open box (the tray its floor, clear walls, the tray's black
+   spine on the left), the lid a thin plate with flanges along its top and bottom that hang over
+   the base, turning on two thin arms at their spine ends, pinned into the base's sides. Open,
+   it lies flat beside the base, inside up. */
+.mt-case.is-cd { --tw: 16px; --lw: 4px; --lf: 6px; --px: 9px; transform: rotateX(20deg) rotateY(20deg) rotateZ(2deg); }
+.mt-case.is-cd:not(.is-open):hover { transform: rotateX(20deg) rotateY(20deg) rotateZ(2deg) translateZ(14px); }
+.mt-case.is-cd.is-open { transform: translateX(calc(var(--w) / 2 - var(--px))) rotateX(26deg); }
+.mt-case.is-cd > *, .mt-case.is-cd .mt-cdb, .mt-case.is-cd .mt-lid { position: absolute; transform-style: preserve-3d; }
+.mt-case.is-cd .mt-cshadow { inset: 10px; border-radius: 10px; background: rgba(0,0,0,.55); filter: blur(18px); transform: translate3d(14px, 18px, -1px); }
+.mt-case.is-cd.is-open .mt-cshadow { inset: 10px calc(var(--px) * 2) 10px calc(10px - var(--w) + var(--px) * 2); transform: translate3d(0, 16px, -1px); }
+.mt-case.is-cd .mt-cdb { inset: 0; }
+/* the base's walls: clear, but for the tray's black spine */
+.mt-cdb .mt-cw { position: absolute; background: linear-gradient(rgba(215,220,230,.3), rgba(215,220,230,.16)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.mt-cdb .mt-cw.is-t, .mt-cdb .mt-cw.is-b { left: 0; width: var(--w); height: var(--tw); transform-origin: 50% 0; transform: rotateX(90deg); }
+.mt-cdb .mt-cw.is-t { top: 0; }
+.mt-cdb .mt-cw.is-b { top: var(--h); }
+.mt-cdb .mt-cw.is-l, .mt-cdb .mt-cw.is-r { top: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+.mt-cdb .mt-cw.is-l { left: 0; background: linear-gradient(90deg, #17171a, #0c0c0e); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.mt-cdb .mt-cw.is-r { left: var(--w); }
+/* the lid: turns about the arms' pins (at the base's mid-height, a little in from the spine) */
+.mt-case.is-cd .mt-lid { inset: 0; transform-origin: var(--px) 50% calc(var(--tw) / -2); transform: translateZ(var(--tw)); transition: transform 1.2s var(--ease-case); }
+.mt-case.is-cd.is-open .mt-lid { transform: translateZ(var(--tw)) rotateY(-180deg); }
+.mt-case.is-cd .mt-lid > div { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mt-case.is-cd .mt-lid .mt-fr, .mt-case.is-cd .mt-lid .mt-bk { inset: 0; border-radius: 6px; overflow: hidden; }
+.mt-case.is-cd .mt-lid .mt-fr { transform: translateZ(var(--lw)); }
+.mt-case.is-cd .mt-lid .mt-bk { transform: rotateY(180deg); }
+/* (the shadow is the case's own, below it: not the faces') */
+.mt-case.is-cd .mt-lid .mt-fr, .mt-case.is-cd .mt-tray { box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+/* its flanges, hanging over the base's top and bottom (and a lip at its open edge) */
+.mt-lid .mt-cf { background: linear-gradient(rgba(220,225,235,.4), rgba(220,225,235,.24)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.mt-lid .mt-cf.is-t, .mt-lid .mt-cf.is-b { left: 0; width: var(--w); height: calc(var(--lw) + var(--lf)); transform-origin: 50% 0; transform: translateZ(calc(var(--lf) * -1)) rotateX(90deg); }
+.mt-lid .mt-cf.is-t { top: -1px; }
+.mt-lid .mt-cf.is-b { top: calc(var(--h) + 1px); }
+.mt-lid .mt-cf.is-r { top: 0; left: calc(var(--w) + 1px); width: var(--lw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+/* the arms: thin, outside the base's sides at the spine end, each down to its pin */
+.mt-lid .mt-arm { position: absolute; left: 0; width: calc(var(--px) * 2); height: calc(var(--tw) / 2 + var(--lw)); transform-origin: 50% 0; transform: translateZ(calc(var(--tw) / -2)) rotateX(90deg); border-radius: 0 0 var(--px) var(--px); background: radial-gradient(circle at var(--px) var(--px), rgba(30,30,34,.9) 0 2px, rgba(240,242,246,.75) 2.5px 3.5px, transparent 4px), linear-gradient(rgba(232,235,241,.62), rgba(205,209,217,.45)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+.mt-lid .mt-arm.is-t { top: -2px; }
+.mt-lid .mt-arm.is-b { top: calc(var(--h) + 2px); }
 .mt-case .mt-fr { box-shadow: 0 24px 60px rgba(0,0,0,.5); }
 .mt-case .mt-fr::after, .mt-case .mt-bk::after { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14), inset 0 0 0 8px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.16) 38%, transparent 46%); pointer-events: none; }
 .mt-case .mt-bk::after { background: linear-gradient(245deg, transparent 30%, rgba(255,255,255,.14) 38%, transparent 46%); }
 .mt-case .mt-tray { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.1)), rgba(52,54,60,.82); box-shadow: inset 0 0 0 7px rgba(255,255,255,.1), inset 0 0 0 8px rgba(0,0,0,.3), 0 24px 60px rgba(0,0,0,.45); display: grid; place-items: center; }
-/* the hinge, where the lid meets the base (two pins, one at each end of the spine) */
-.mt-case .mt-tray::after { content: ''; position: absolute; z-index: 3; left: -6px; top: 2.5%; width: 11px; height: 24px; border-radius: 4px; background: linear-gradient(90deg, rgba(225,227,233,.55), rgba(225,227,233,.25)); box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 calc(var(--h) * .95 - 24px) 0 0 rgba(225,227,233,.4); }
-/* a jewel case's tray: the disc's round well (a little right of the spine), a finger notch each side, the toothed hub */
-.mt-case.is-cd .mt-tray { --dx: 10px; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, #19191c 0 6%, #121214 6%); }
+/* a jewel case's tray: the ribbed strip down the spine side (12 of its 142 mm), the disc's round
+   well in the rest (so a little right of the middle), a finger notch each side, the toothed hub */
+.mt-case.is-cd .mt-tray { --dx: 12px; --strip: 8.5%; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, transparent calc(var(--strip) - 1px), rgba(255,255,255,.12) calc(var(--strip) - 1px) var(--strip), rgba(0,0,0,.5) var(--strip) calc(var(--strip) + 1px), transparent calc(var(--strip) + 1px)), repeating-linear-gradient(90deg, #0a0a0c 0 2px, #2e2e33 2px 3px) 0 0 / var(--strip) 100% no-repeat, #121214; }
 .mt-case.is-cd .mt-tray::before { content: ''; position: absolute; left: calc(50% + var(--dx)); top: 50%; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #0b0b0d 0 22%, transparent 23%), repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
 .mt-case.is-cd .mt-discwrap { width: 85%; transform: translateX(var(--dx)); }
 .mt-case.is-cd .mt-notch { position: absolute; top: 50%; width: 26px; height: 46px; margin-top: -23px; border-radius: 50%; background: #070708; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
-.mt-case.is-cd .mt-notch:first-child { left: calc(50% + var(--dx) - 157px - 13px); }
-.mt-case.is-cd .mt-notch:nth-child(2) { left: calc(50% + var(--dx) + 157px - 13px); }
+.mt-case.is-cd .mt-notch { width: 16px; }
+/* (cut into the tray: the left one from the ribbed strip's edge, the right one from the case's) */
+.mt-case.is-cd .mt-notch:first-child { left: var(--strip); border-radius: 0 50% 50% 0; }
+.mt-case.is-cd .mt-notch:nth-child(2) { right: 7px; border-radius: 50% 0 0 50%; }
 /* and the lid's tabs that hold the booklet, at its open edge */
 .mt-case.is-cd .mt-bk::before { content: ''; position: absolute; z-index: 2; left: 5px; top: 9%; width: 9px; height: 30px; border-radius: 2px; background: rgba(230,232,238,.32); box-shadow: 0 calc(var(--h) * .82 - 30px) 0 rgba(230,232,238,.32); pointer-events: none; }
 /* the disc's shadow: one of its own, not a filter (a filter gets drawn over the lid as it opens) */
@@ -126,8 +159,9 @@
 .mt-jfront .mt-words { flex: 1; min-height: 0; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .mt-jfront .mt-ttl { font-size: 42px; line-height: 1; font-weight: 700; overflow-wrap: anywhere; }
 .mt-jfront .mt-sub { font-size: 22px; opacity: .85; margin-top: 4px; }
+/* a CD's booklet stops short of the spine: the ribbed strip shows through the clear lid there */
+.mt-case.is-cd .mt-jfront { left: 8.5%; box-shadow: -1px 0 0 rgba(0,0,0,.35); }
 .mt-case.is-cd .mt-jfront .mt-ttl { font-family: 'Permanent Marker', cursive; font-size: 30px; font-weight: 400; }
-.mt-case.is-cd .mt-jfront { border-left: 14px solid rgba(0,0,0,.18); }
 .mt-case.is-tape .mt-jfront img { height: 52%; }
 .mt-case.is-tape .mt-jfront .mt-words { padding: 8px 16px 12px; }
 .mt-case.is-tape .mt-jfront .mt-ttl { font-size: 36px; }
