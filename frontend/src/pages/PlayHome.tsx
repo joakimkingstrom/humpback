@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { YourStations } from '../components/RadioStations'
 import { api, errorMessage, unwrap } from '../api/client'
@@ -8,7 +8,8 @@ import { imageUrl } from '../api/library'
 import { useRediscover, useStatsOverview } from '../api/stats'
 import { MoreButton } from '../components/QuickMenu'
 import { Tooltip } from '../components/Tooltip'
-import { Notice, Spinner } from '../components/ui'
+import { Dialog } from '../components/Dialog'
+import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { start, usePlayer } from '../player/engine'
 import { openQuickMenu, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
@@ -17,23 +18,38 @@ import { shownWidgets, STANDARD } from '../player/home'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
- * edited on the page: the pencil, then drag a widget by its handle, hide it, or add one; Done,
- * or back to the standard set. Saved to the account.
+ * edited on the page: the pencil, then add a widget (at the top), drag one by its handle,
+ * size it (S, M, L), hide it; Done, or Reset (asked first). Each in its own card. Saved to the
+ * account.
  */
 
 type Widget = { name: string; about: string; body: (serverId: number) => ReactNode }
+
+/** A widget's size: how many things it shows, and how big. */
+export type Size = 's' | 'm' | 'l'
+const SizeOf = createContext<Size>('m')
+const useSize = () => useContext(SizeOf)
+/** Covers in a row (small: more, smaller; large: fewer, bigger), and songs in a list. */
+const TILES: Record<Size, number> = { s: 8, m: 6, l: 4 }
+const SONGS: Record<Size, number> = { s: 4, m: 8, l: 12 }
+const GIGS: Record<Size, number> = { s: 2, m: 4, l: 8 }
+const COLUMNS: Record<Size, string> = {
+  s: 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-8',
+  m: 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6',
+  l: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4',
+}
+const SIZES: [Size, string, string][] = [
+  ['s', 'S', 'Small'],
+  ['m', 'M', 'Medium'],
+  ['l', 'L', 'Large'],
+]
 
 const WIDGETS: Record<string, Widget> = {
   played: { name: 'Recently played', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
   radios: {
     name: 'Your radios',
     about: "Your stations, and Plex's radios for your library",
-    body: (id) => (
-      <div className="space-y-4">
-        <YourStations serverId={id} />
-        <Stations serverId={id} />
-      </div>
-    ),
+    body: (id) => <Radios serverId={id} />,
   },
   repeat: { name: 'On repeat', about: 'The songs you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
   artists: { name: "Artists you're into", about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
@@ -48,13 +64,21 @@ export function PlayHomePage() {
   const save = useSetPreferences()
   const [editing, setEditing] = useState(false)
   const [order, setOrder] = useState<string[] | null>(null) // (while editing)
+  const [sized, setSized] = useState<Record<string, Size> | null>(null) // (while editing)
+  const [resetting, setResetting] = useState(false)
   if (blocker) return blocker
   const serverId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
   const shown = order ?? saved
+  const sizes = sized ?? me.data?.preferences?.play_home_sizes ?? {}
   const put = (next: string[]) => {
     setOrder(next)
     save.mutate({ play_home: next })
+  }
+  const resize = (id: string, size: Size) => {
+    const next = { ...sizes, [id]: size }
+    setSized(next)
+    save.mutate({ play_home_sizes: next })
   }
   return (
     <div>
@@ -62,21 +86,17 @@ export function PlayHomePage() {
         <h1 className="font-display text-3xl font-bold tracking-tight">Home</h1>
         {editing ? (
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setOrder(STANDARD)
-                save.mutate({ play_home: null })
-              }}
-              className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text"
-            >
-              Back to the standard set
-            </button>
+            <Tooltip content="Back to the standard widgets, at their standard sizes">
+              <button type="button" onClick={() => setResetting(true)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text">
+                Reset
+              </button>
+            </Tooltip>
             <button
               type="button"
               onClick={() => {
                 setEditing(false)
                 setOrder(null)
+                setSized(null)
               }}
               className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong"
             >
@@ -90,6 +110,7 @@ export function PlayHomePage() {
               aria-label="Change what's here"
               onClick={() => {
                 setOrder(saved)
+                setSized(sizes)
                 setEditing(true)
               }}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
@@ -101,8 +122,31 @@ export function PlayHomePage() {
           </Tooltip>
         )}
       </div>
-      <WidgetList serverId={serverId} shown={shown} editing={editing} onChange={put} />
-      {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([...shown, id])} />}
+      {/* (Added at the top, where it's seen.) */}
+      {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
+      <WidgetList serverId={serverId} shown={shown} sizes={sizes} editing={editing} onChange={put} onResize={resize} />
+      {resetting && (
+        <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
+          <div className="space-y-4 text-sm">
+            <p>Your widgets go back to the standard set, in the standard order and sizes.</p>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => {
+                  setOrder(STANDARD)
+                  setSized({})
+                  save.mutate({ play_home: null, play_home_sizes: {} })
+                  setResetting(false)
+                }}
+              >
+                Reset
+              </Button>
+              <Button variant="secondary" onClick={() => setResetting(false)}>
+                Keep mine
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {!editing && shown.length === 0 && (
         <p className="text-sm text-muted">Nothing here: the pencil adds widgets.</p>
       )}
@@ -111,7 +155,21 @@ export function PlayHomePage() {
 }
 
 /** The widgets, in order; while editing, each one dragged by its handle (the others making room). */
-function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; shown: string[]; editing: boolean; onChange: (next: string[]) => void }) {
+function WidgetList({
+  serverId,
+  shown,
+  sizes,
+  editing,
+  onChange,
+  onResize,
+}: {
+  serverId: number
+  shown: string[]
+  sizes: Record<string, Size>
+  editing: boolean
+  onChange: (next: string[]) => void
+  onResize: (id: string, size: Size) => void
+}) {
   const list = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null)
   const before = useRef(new Map<string, number>())
@@ -222,7 +280,24 @@ function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; 
               )}
               <h2 className="font-display text-xl font-bold tracking-tight">{w.name}</h2>
               {editing && (
-                <Tooltip content={`Hide ${w.name}`} className="ml-auto">
+                <div className="ml-auto flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label={`${w.name}'s size`}>
+                  {SIZES.map(([v, short, long]) => (
+                    <Tooltip key={v} content={long}>
+                      <button
+                        type="button"
+                        aria-label={long}
+                        aria-pressed={(sizes[id] ?? 'm') === v}
+                        onClick={() => onResize(id, v)}
+                        className={`h-6 w-7 rounded-md text-xs font-semibold ${(sizes[id] ?? 'm') === v ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                      >
+                        {short}
+                      </button>
+                    </Tooltip>
+                  ))}
+                </div>
+              )}
+              {editing && (
+                <Tooltip content={`Hide ${w.name}`}>
                   <button
                     type="button"
                     aria-label={`Hide ${w.name}`}
@@ -236,7 +311,9 @@ function WidgetList({ serverId, shown, editing, onChange }: { serverId: number; 
                 </Tooltip>
               )}
             </div>
-            <div className={editing ? 'pointer-events-none opacity-80' : ''}>{w.body(serverId)}</div>
+            <div className={editing ? 'pointer-events-none opacity-80' : ''}>
+              <SizeOf.Provider value={sizes[id] ?? 'm'}>{w.body(serverId)}</SizeOf.Provider>
+            </div>
           </section>
         )
       })}
@@ -274,7 +351,7 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
   }, [open])
   if (!hidden.length) return null
   return (
-    <div ref={box} className="relative mt-6">
+    <div ref={box} className="relative mb-5">
       <button
         type="button"
         aria-expanded={open}
@@ -314,10 +391,13 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
 
 // --- the widgets -------------------------------------------------------------------------------
 
-const Row = ({ children }: { children: ReactNode }) => <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6">{children}</ul>
+function Row({ children }: { children: ReactNode }) {
+  return <ul className={`grid gap-4 ${COLUMNS[useSize()]}`}>{children}</ul>
+}
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
 
 function RecentlyPlayed({ serverId }: { serverId: number }) {
+  const n = TILES[useSize()]
   const hubs = useQuery({
     queryKey: ['player', serverId, 'hubs'],
     queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/hubs', { params: { path: { server_id: serverId } } })),
@@ -325,7 +405,7 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
   })
   if (hubs.isPending) return <Spinner />
   if (hubs.isError) return <Notice tone="error">{errorMessage(hubs.error)}</Notice>
-  const albums = (hubs.data.find((h) => h.id === 'music.recent.played')?.items ?? []).filter((i) => i.kind === 'album').slice(0, 6)
+  const albums = (hubs.data.find((h) => h.id === 'music.recent.played')?.items ?? []).filter((i) => i.kind === 'album').slice(0, n)
   if (!albums.length) return <Empty text="Nothing played lately." />
   return (
     <Row>
@@ -337,9 +417,10 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
 }
 
 function TopAlbums({ serverId }: { serverId: number }) {
+  const n = TILES[useSize()]
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
-  const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, 6)
+  const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this month yet." />
   return (
     <Row>
@@ -351,9 +432,10 @@ function TopAlbums({ serverId }: { serverId: number }) {
 }
 
 function TopArtists({ serverId }: { serverId: number }) {
+  const n = TILES[useSize()]
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
-  const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, 6)
+  const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!artists.length) return <Empty text="Nobody played this month yet." />
   return (
     <Row>
@@ -424,9 +506,10 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
 }
 
 function OnRepeat({ serverId }: { serverId: number }) {
+  const n = SONGS[useSize()]
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
-  const songs = (month.data?.top_tracks ?? []).filter((t) => t.rating_key).slice(0, 8)
+  const songs = (month.data?.top_tracks ?? []).filter((t) => t.rating_key).slice(0, n)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
@@ -438,9 +521,10 @@ function OnRepeat({ serverId }: { serverId: number }) {
 }
 
 function Rediscover({ serverId }: { serverId: number }) {
+  const n = SONGS[useSize()]
   const found = useRediscover(serverId)
   if (found.isPending) return <Spinner />
-  const songs = (found.data?.forgotten.items ?? []).slice(0, 8)
+  const songs = (found.data?.forgotten.items ?? []).slice(0, n)
   if (!songs.length) return <Empty text="Nothing to rediscover: you've been playing your favourites." />
   return (
     <Songs
@@ -452,9 +536,10 @@ function Rediscover({ serverId }: { serverId: number }) {
 }
 
 function RecentlyAdded({ serverId }: { serverId: number }) {
+  const n = TILES[useSize()]
   const recent = useQuery({
-    queryKey: ['servers', serverId, 'library', 'recent', 'album'],
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/recent', { params: { path: { server_id: serverId }, query: { kind: 'album', limit: 6 } } })),
+    queryKey: ['servers', serverId, 'library', 'recent', 'album', n],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/recent', { params: { path: { server_id: serverId }, query: { kind: 'album', limit: n } } })),
   })
   if (recent.isPending) return <Spinner />
   if (!Array.isArray(recent.data) || !recent.data.length) return <Empty text="Nothing new yet." />
@@ -464,5 +549,16 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
         <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }} />
       ))}
     </Row>
+  )
+}
+
+/** Your stations and Plex's radios (bigger tiles when large). */
+function Radios({ serverId }: { serverId: number }) {
+  const large = useSize() === 'l'
+  return (
+    <div className="space-y-4">
+      <YourStations serverId={serverId} large={large} />
+      <Stations serverId={serverId} large={large} />
+    </div>
   )
 }

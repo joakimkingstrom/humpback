@@ -223,6 +223,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "play_home": None,
+        "play_home_sizes": {},
     }
     saved = await owner.put("/api/auth/me/preferences", json={"accent": "#3e63dd"}, headers=CSRF)
     assert saved.status_code == 200
@@ -265,6 +266,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "square_covers": False,
         "cover_colours": False,
         "play_home": None,
+        "play_home_sizes": {},
     }
     # Another browser: a new session for the same account sees it.
     again, _ = await sign_in(app, plex, "owner-token")
