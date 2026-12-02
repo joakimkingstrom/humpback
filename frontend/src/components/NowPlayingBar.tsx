@@ -5,7 +5,7 @@ import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
-import { heights, outline } from '../player/levels'
+import { heights, rise } from '../player/levels'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
 import {
@@ -106,7 +106,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   // The song's curve along the top edge, as in now playing (the line again in the mini
   // player's ring, and while there's none).
   const levels = useLevels(player.serverId, item.rating_key)
-  const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
+  const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
   const curved = Boolean(curve) && !isMini && !mini
 
   const paint = (g: Geometry) => {
@@ -458,20 +458,20 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 
 // --- the progress line --------------------------------------------------------------------
 
-/** The song's curve along the bar's top edge (above and below it, as in now playing): played
- * in the accent colour; taller under the pointer. */
+/** The song's curve rising from the bar's top edge (one way: now playing's is mirrored):
+ * played in the accent colour; taller under the pointer. */
 function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
   const clip = useId()
   return (
     <svg
-      viewBox="0 0 1000 2"
+      viewBox="0 0 1000 1"
       preserveAspectRatio="none"
-      className={`pointer-events-none absolute inset-x-0 top-0 w-full -translate-y-1/2 transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-6' : 'h-3.5'}`}
+      className={`pointer-events-none absolute inset-x-0 top-0 w-full origin-bottom -translate-y-full transition-[height] duration-150 animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] ${hot ? 'h-5' : 'h-3'}`}
       aria-hidden
     >
       <defs>
         <clipPath id={clip}>
-          <rect width={Math.min(1, done) * 1000} height={2} />
+          <rect width={Math.min(1, done) * 1000} height={1} />
         </clipPath>
       </defs>
       <path d={curve} className="fill-text/25" />
