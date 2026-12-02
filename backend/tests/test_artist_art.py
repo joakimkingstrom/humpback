@@ -80,7 +80,7 @@ async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
 
 
 async def test_artists_that_sound_alike(app: FastAPI, plex: FakePlex) -> None:
-    """"Sounds like": Plex's sonic neighbours that are artists in the library, closest first
+    """Sounds like: Plex's sonic neighbours that are artists in the library, closest first
     (none without the analysis)."""
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/library/artists/100/sounds-like"

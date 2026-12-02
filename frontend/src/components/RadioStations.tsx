@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { startStation, usePlayer } from '../player/engine'
 import { stationLine } from '../player/stations'
@@ -6,7 +6,7 @@ import { Tooltip } from './Tooltip'
 import { Spinner } from './ui'
 
 /** Your stations (Plekstender's own radio), as tiles: a click plays, the pencil edits. */
-export function YourStations({ serverId, large = false, add = false }: { serverId: number; large?: boolean; add?: boolean }) {
+export function YourStations({ serverId, large = false }: { serverId: number; large?: boolean }) {
   const stations = useRadioStations(serverId)
   if (stations.isPending) return <Spinner />
   const list = stations.data ?? []
@@ -17,19 +17,6 @@ export function YourStations({ serverId, large = false, add = false }: { serverI
           <StationTile serverId={serverId} station={st} />
         </li>
       ))}
-      {add && (
-        <li>
-          <Link
-            to="/play/radios/new"
-            className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm font-medium text-muted hover:border-muted hover:text-text"
-          >
-            <span aria-hidden className="text-2xl leading-none">
-              +
-            </span>
-            New station
-          </Link>
-        </li>
-      )}
     </ul>
   )
 }
