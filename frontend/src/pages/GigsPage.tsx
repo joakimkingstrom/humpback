@@ -32,6 +32,7 @@ import { Select } from '../components/Select'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { localDate } from '../live'
 import { countryName } from '../places'
+import { useConfirm } from '../components/Confirm'
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -301,6 +302,7 @@ function GigList({ gigs }: { gigs: Gig[] }) {
 function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
   const [editing, setEditing] = useState(false)
   const remove = useDeleteGig()
+  const [ask, asking] = useConfirm()
   const day = localDate(gig.date)
   const where = [gig.venue, gig.city, gig.country ? countryName(gig.country) : null].filter(Boolean).join(' · ')
   return (
@@ -338,10 +340,11 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
           variant="ghost"
           busy={remove.isPending}
           aria-label={`Delete the gig on ${gig.date}`}
-          onClick={() => window.confirm('Delete this gig?') && remove.mutate(gig.id)}
+          onClick={() => ask({ title: 'Delete this gig?', yes: 'Delete', danger: true, then: () => remove.mutate(gig.id) })}
         >
           Delete
         </Button>
+        {asking}
       </div>
     </li>
   )
@@ -394,7 +397,7 @@ function filledIn(found: SetlistLookup): string {
   const acts = found.artists.length
   return (
     `Filled in from setlist.fm: ${acts} ${acts === 1 ? 'artist' : 'artists'}` +
-    (songs ? ` and ${songs} ${songs === 1 ? 'song' : 'songs'} played` : '') +
+    (songs ? ` and ${songs} ${songs === 1 ? 'track' : 'tracks'} played` : '') +
     '. Check it over, then save.'
   )
 }
@@ -514,7 +517,7 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
                       </span>
                     </span>
                     <span className="shrink-0 text-xs text-muted">
-                      {lookup.isPending && picked === r.url ? <Spinner small /> : r.songs ? `${r.songs} songs` : 'No setlist'}
+                      {lookup.isPending && picked === r.url ? <Spinner small /> : r.songs ? `${r.songs} tracks` : 'No setlist'}
                     </span>
                   </button>
                 </li>
@@ -683,8 +686,8 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
           <div className="text-sm sm:col-span-2">
             <p className="font-medium">Setlists</p>
             <p className="text-muted">
-              {setlists.map((s) => `${s.artist} (${s.songs.length} ${s.songs.length === 1 ? 'song' : 'songs'})`).join(', ')}. The
-              songs in your library are marked as seen live.{' '}
+              {setlists.map((s) => `${s.artist} (${s.songs.length} ${s.songs.length === 1 ? 'track' : 'tracks'})`).join(', ')}. The
+              tracks in your library are marked as seen live.{' '}
               <button type="button" className="text-accent hover:underline" onClick={() => setSetlists([])}>
                 Remove
               </button>

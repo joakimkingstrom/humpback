@@ -3,7 +3,6 @@ import { api, unwrap, type Schemas } from './client'
 
 export type MusicRequest = Schemas['RequestOut']
 export type MusicPermission = Schemas['MusicPermission']
-export type RequestSearchResult = Schemas['SearchResultOut']
 
 const keys = {
   me: ['requests', 'me'] as const,

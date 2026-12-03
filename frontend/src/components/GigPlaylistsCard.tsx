@@ -26,7 +26,7 @@ const OPTIONS: ['before' | 'after', string, string][] = [
   [
     'before',
     'Before a gig',
-    "For gigs you've starred, from a month before: the songs the artists have been playing lately (their recent setlists), refreshed weekly until the gig.",
+    "For gigs you've starred, from a month before: the tracks the artists have been playing lately (their recent setlists), refreshed weekly until the gig.",
   ],
   [
     'after',
@@ -55,7 +55,7 @@ export function GigPlaylistsCard() {
     <Card title="Gig playlists">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Playlists in Plex made from setlists on setlist.fm, with the songs your library has, in the order they're
+          Playlists in Plex made from setlists on setlist.fm, with the tracks your library has, in the order they're
           played.
         </p>
         {made.data && !made.data.setlistfm && (
@@ -131,10 +131,10 @@ export function GigPlaylistsCard() {
                 ) : (
                   <span className="min-w-0 truncate text-muted">
                     {p.kind === 'before' ? 'Before' : 'After'} the gig on {formatDate(p.gig_date)}:{' '}
-                    {p.songs === 0 ? 'none of its songs are in your library' : 'deleted'}
+                    {p.songs === 0 ? 'none of its tracks are in your library' : 'deleted'}
                   </span>
                 )}
-                {p.playlist_id && <span className="shrink-0 text-xs text-muted">{p.songs} songs</span>}
+                {p.playlist_id && <span className="shrink-0 text-xs text-muted">{p.songs} tracks</span>}
               </li>
             ))}
           </ul>

@@ -148,7 +148,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   const different = tracks.filter((t) => t.differences.length > 0).length
   const withFiles = tracks.filter((t) => t.file_id && !t.error)
   const canEdit = Boolean(summary.data?.tag_editing) && withFiles.length > 0
-  const differ = different ? `${different} of ${tracks.length} songs differ from Plex` : 'Same as Plex'
+  const differ = different ? `${different} of ${tracks.length} tracks differ from Plex` : 'Same as Plex'
   return (
     <div className="space-y-4">
     {renaming && (
@@ -211,7 +211,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
           <Link to="/settings/files/scan" className="text-accent underline">
             Settings → Music files → Folder scan
           </Link>
-          ) to see the tags in these songs' files.
+          ) to see the tags in these tracks' files.
         </p>
       ) : (
         <div className="-mx-5 overflow-x-auto px-5">
@@ -231,7 +231,7 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
                 <tr key={t.rating_key} className="align-top">
                   {t.file === null || t.error ? (
                     <td colSpan={COLUMNS.length + 1} className="px-2 py-2 text-muted">
-                      {show(t.plex.title)}: {t.error ?? 'no file found for this song (is it in the music folder?)'}
+                      {show(t.plex.title)}: {t.error ?? 'no file found for this track (is it in the music folder?)'}
                     </td>
                   ) : (
                     <>

@@ -40,6 +40,13 @@ def test_periods_follow_the_users_time_zone() -> None:
     assert (everything.start, everything.previous_start, everything.bucket) == (None, None, "month")
     with pytest.raises(StatsError):
         resolve_period("y2031", LONDON, now)
+    # This week a year ago (Play home's "A year ago"): the seven days around the date.
+    ago = resolve_period("yearago", LONDON, now)
+    assert (ago.start, ago.end, ago.previous_start) == (
+        dt.datetime(2025, 11, 15, tzinfo=LONDON),
+        dt.datetime(2025, 11, 22, tzinfo=LONDON),
+        None,
+    )
 
 
 def test_streaks() -> None:
@@ -128,6 +135,8 @@ async def test_overview_and_activity(app: FastAPI, plex: FakePlex) -> None:
         3,  # the remaster counts as the same song
         200,
     )
+    # The song itself (one release of it) and its artist, for playing it and its menu.
+    assert top_track["track_rating_key"] in {300, 310} and top_track["artist_rating_key"] == 100
     assert (week["current_streak"], week["longest_streak"]) == (4, 4)
 
     everything = (await owner.get("/api/stats/overview", params={"range": "all"})).json()

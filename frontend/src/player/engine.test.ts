@@ -1,0 +1,596 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+/**
+ * The engine against a fake server (fetch) and fake audio elements (jsdom has no playback):
+ * playing makes them fire `playing`, pausing fires `pause`, and a test ends a song with
+ * `ended`.
+ */
+
+type Item = { item_id: number; rating_key: number; title: string; codec: string; duration_ms: number; bit_depth?: number; sampling_rate?: number; gain?: number; peak?: number }
+
+const songs = (keys: number[], first = 500): Item[] =>
+  keys.map((k, i) => ({ item_id: first + i, rating_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
+
+function queue(items: Item[], selected = items[0].item_id) {
+  return {
+    queue_id: 77,
+    version: 1,
+    selected_item_id: selected,
+    total: items.length,
+    shuffled: false,
+    items: items.map((x) => ({
+      artist: 'Radiohead',
+      album: 'OK Computer',
+      album_rating_key: 200,
+      artist_rating_key: 100,
+      thumb: null,
+      container: 'flac',
+      bitrate: 900,
+      sampling_rate: 44100,
+      bit_depth: 16,
+      loudness: -9,
+      gain: -3,
+      peak: 1,
+      start_ramp: [],
+      end_ramp: [],
+      ...x,
+    })),
+  }
+}
+
+let served: ReturnType<typeof queue>
+/** Answers for other paths (by the path's end), instead of the queue. */
+const answers = new Map<string, unknown>()
+const requests: { method: string; path: string; body: unknown; player: string | null }[] = []
+
+const fetchMock = vi.fn(async (input: Request) => {
+  const url = new URL(input.url)
+  const body = input.method === 'GET' ? null : await input.clone().json().catch(() => null)
+  requests.push({ method: input.method, path: url.pathname, body, player: input.headers.get('x-plekstender-player') })
+  if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
+  for (const [end, answer] of answers) if (url.pathname.endsWith(end)) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+  return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
+})
+
+const media = new WeakMap<HTMLMediaElement, { paused: boolean; time: number }>()
+const m = (el: HTMLMediaElement) => {
+  if (!media.has(el)) media.set(el, { paused: true, time: 0 })
+  return media.get(el)!
+}
+
+beforeEach(() => {
+  vi.resetModules()
+  localStorage.clear()
+  requests.length = 0
+  answers.clear()
+  vi.stubGlobal('fetch', fetchMock)
+  const proto = HTMLMediaElement.prototype
+  Object.defineProperty(proto, 'paused', { configurable: true, get() { return m(this).paused } })
+  Object.defineProperty(proto, 'currentTime', {
+    configurable: true,
+    get() { return m(this).time },
+    set(v: number) { m(this).time = v },
+  })
+  Object.defineProperty(proto, 'readyState', { configurable: true, get: () => 4 })
+  proto.play = vi.fn(function (this: HTMLMediaElement) {
+    m(this).paused = false
+    this.dispatchEvent(new Event('playing'))
+    return Promise.resolve()
+  })
+  proto.pause = vi.fn(function (this: HTMLMediaElement) {
+    if (m(this).paused) return
+    m(this).paused = true
+    this.dispatchEvent(new Event('pause'))
+  })
+  proto.canPlayType = vi.fn((type: string) => (type.includes('alac') ? '' : 'probably')) as never
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+async function engine() {
+  return import('./engine')
+}
+
+/** The audio element that's playing (the one whose song is the current one). */
+function playingSrc(e: Awaited<ReturnType<typeof engine>>) {
+  return e.getPlayerState().items[e.getPlayerState().index]?.rating_key
+}
+
+it('plays an album, hands over to the next song, and tells Plex', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
+  expect(create.body).toEqual({ kind: 'album', key: 200, shuffle: false })
+  expect(create.player).toMatch(/^[A-Za-z0-9-]{8,64}$/)
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', index: 0, label: 'OK Computer', serverId: 5 })
+  const audio = document.querySelectorAll('audio') // (not in the page: the engine keeps its own)
+  expect(audio).toHaveLength(0)
+  expect(requests.some((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'playing')).toBe(true)
+
+  // The song ends: the next one plays, and Plex hears the first one stopped at its end.
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  expect(el.src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  el.dispatchEvent(new Event('ended'))
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  const stopped = requests.filter((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'stopped')
+  expect(stopped[0].body).toMatchObject({ rating_key: 300, time_ms: 200_000, queue_id: 77, item_id: 500 })
+})
+
+it('goes back a song early on, and to the start of the song later', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301, 302] })
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  e.seek(30)
+  e.previous()
+  expect(e.getPlayerState().position).toBe(0)
+  expect(playingSrc(e)).toBe(301)
+  e.previous()
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+})
+
+it('repeats a song, and stops at the end of the queue (autoplay off)', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: false, albums: 'next', degrees: 2 })
+  await e.start(5, { kind: 'album', key: 200 })
+  e.cycleRepeat()
+  e.cycleRepeat()
+  expect(e.getPlayerState().repeat).toBe('one')
+  const el = () => (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el().dispatchEvent(new Event('ended'))
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  e.cycleRepeat() // off
+  e.next()
+  await flush()
+  el().dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ status: 'paused', index: 1 })
+})
+
+it("converts a track the browser can't play, and follows the quality chosen", async () => {
+  served = queue([
+    ...songs([300]),
+    { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 },
+    { item_id: 601, rating_key: 302, title: 'Hi-res', codec: 'flac', bit_depth: 24, sampling_rate: 96000, duration_ms: 1000 },
+  ])
+  const e = await engine()
+  const { setQuality } = await import('./quality')
+  await e.start(5, { kind: 'album', key: 200 })
+  const playingEl = () => (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  expect(playingEl().src).not.toContain('&t=') // (a FLAC this browser plays: as it is)
+  e.next()
+  await flush()
+  // ALAC isn't skipped any more: it's converted to FLAC, lossless.
+  expect(playingSrc(e)).toBe(301)
+  expect(e.getPlayerState().error).toBeNull()
+  expect(playingEl().src).toContain('/tracks/301/stream?player=')
+  expect(playingEl().src).toContain('&t=flac')
+  // CD quality: the hi-res FLAC comes down to 16-bit at 48 kHz's family (96 kHz: 48).
+  setQuality({ home: 'cd', mobile: 'cd' })
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(302)
+  expect(playingEl().src).toContain('&t=cd48')
+  setQuality({ home: 'original', mobile: 'original' })
+})
+
+it('stops and closes, and comes back paused after a reload', async () => {
+  served = queue(songs([300, 301, 302]))
+  let e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  e.next()
+  await flush()
+  e.seek(42)
+  e.pause()
+  const kept = JSON.parse(localStorage.getItem('plekstender-player')!)
+  expect(kept).toMatchObject({ serverId: 5, queueId: 77, itemId: 501, position: 42, label: 'OK Computer' })
+
+  // A reload: the same queue, at the same song and place, paused.
+  vi.resetModules()
+  served = queue(songs([300, 301, 302]), 501)
+  e = await engine()
+  await e.restore()
+  expect(e.getPlayerState()).toMatchObject({ status: 'paused', index: 1, position: 42, queueId: 77 })
+
+  e.stop()
+  expect(e.getPlayerState()).toMatchObject({ status: 'idle', items: [], serverId: null })
+  expect(JSON.parse(localStorage.getItem('plekstender-player')!).queueId).toBeUndefined()
+})
+
+it('tries a song again once before skipping it', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('error')) // a moment's failure: the same song again
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  expect(e.getPlayerState().error).toBeNull()
+  el.dispatchEvent(new Event('error')) // and again: skipped
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  expect(e.getPlayerState().error).toContain("Song 300 couldn't be played")
+})
+
+it('stops after a few songs fail in a row, instead of racing through the queue', async () => {
+  served = queue(songs([300, 301, 302, 303, 304, 305]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  HTMLMediaElement.prototype.play = vi.fn(function (this: HTMLMediaElement) {
+    this.dispatchEvent(new Event('error'))
+    return Promise.resolve()
+  })
+  // The next song fails, and the two after it: it stops there, and says why.
+  e.next()
+  for (let i = 0; i < 6; i++) await flush()
+  const s = e.getPlayerState()
+  expect(s.status).toBe('paused')
+  expect(s.index).toBeLessThanOrEqual(3)
+  expect(s.error).toContain('may be down')
+})
+
+/** The two decks' elements (made by the engine), the playing one first. */
+function elements() {
+  return [...new Set((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts as HTMLMediaElement[])]
+}
+
+it('fades a song into the next near its end, and lets the old one go once faded', async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 200 })
+  // Two songs from different albums (an album's are played gapless).
+  served = queue(songs([300, 301]).map((s, i) => ({ ...s, album_rating_key: 200 + i })) as Item[])
+  const e = await engine()
+  e.setFades({ on: true, seconds: 2, onSkip: true })
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    first.currentTime = 199
+    first.dispatchEvent(new Event('timeupdate')) // (loads the next song, and it's time to fade)
+    await flush()
+    expect(playingSrc(e)).toBe(301)
+    expect(first.paused).toBe(false) // still playing, fading out
+    vi.advanceTimersByTime(1000)
+    expect(first.volume).toBeLessThan(0.8)
+    expect(first.volume).toBeGreaterThan(0)
+    vi.advanceTimersByTime(1200)
+    expect(first.paused).toBe(true) // faded out, let go
+    expect(first.getAttribute('src')).toBeNull()
+    const second = elements().find((x) => x !== first)!
+    expect(second.volume).toBeCloseTo(0.8)
+  } finally {
+    vi.useRealTimers()
+    delete (HTMLMediaElement.prototype as { duration?: number }).duration
+  }
+})
+
+it('crossfades briefly when you skip', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  e.setFades({ on: true, seconds: 15, onSkip: true })
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    const first = elements()[0]
+    e.next()
+    await flush()
+    expect(playingSrc(e)).toBe(301)
+    expect(first.paused).toBe(false) // the song skipped fades out…
+    vi.advanceTimersByTime(3100)
+    expect(first.paused).toBe(true) // …over 3 seconds
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("cuts straight over when skip fades are off", async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setFades({ on: true, seconds: 15, onSkip: false })
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  const first = elements()[0]
+  e.next()
+  await flush()
+  // The same deck plays the next song at once; nothing else is still sounding.
+  expect(first.src).toContain('/tracks/301/stream')
+  expect(elements().filter((x) => !x.paused)).toEqual([first])
+})
+
+it('autoplays a radio of the last song when an album ends, roaming as far as set', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: true, albums: 'radio', degrees: 4 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  answers.set('/player/radio/301', { title: 'Radio', station: '/library/sections/3/stations/3/301/abc', thumb: null })
+  const play = HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>
+  for (let i = 0; i < 2; i++) {
+    ;(play.mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+    await flush()
+    await flush()
+  }
+  const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
+  expect(made.at(-1)).toEqual({ kind: 'station', station: '/library/sections/3/stations/3/301/abc', max_degrees: 4, shuffle: false })
+  expect(e.getPlayerState().label).toBe('Song 301 radio')
+})
+
+it("autoplays the artist's next album when an album ends, and marks it as autoplay's", async () => {
+  served = queue(songs([300]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  expect(e.getPlayerState().autoplayed).toBe(false)
+  answers.set('/player/albums/200/neighbour', { rating_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
+  ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  const asked = requests.find((r) => r.path.endsWith('/neighbour'))
+  expect(asked).toBeTruthy()
+  const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
+  expect(made.at(-1)).toMatchObject({ kind: 'album', key: 201 })
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer OKNOTOK', autoplayed: true })
+})
+
+it("doesn't autoplay after tracks picked one by one", async () => {
+  served = queue(songs([300]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  await e.start(5, { kind: 'songs', rating_keys: [300] })
+  await flush()
+  ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  await flush()
+  expect(requests.some((r) => r.path.includes('/player/radio/') || r.path.endsWith('/neighbour'))).toBe(false)
+  expect(e.getPlayerState().status).toBe('paused')
+})
+
+it("doesn't autoplay when it's off", async () => {
+  served = queue(songs([300]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: false, albums: 'next', degrees: 2 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  await flush()
+  expect(requests.some((r) => r.path.includes('/player/radio/'))).toBe(false)
+  expect(e.getPlayerState().status).toBe('paused')
+})
+
+const radioSong = (k: number, bridge = false) => ({ rating_key: k, title: `Song ${k}`, artist: 'Radiohead', bridge })
+const library = { source: { kind: 'library' as const }, dj: 'bridge' as const, left_out: [], dials: { popularity: 0, rating: 0, energy: 0 } }
+
+it('plays a station, keeps a few songs ahead, and keeps to its rules', async () => {
+  // Its first songs (the second one put in by the DJ).
+  answers.set('/radio/next', { songs: [radioSong(300), radioSong(301, true), radioSong(302), radioSong(303)] })
+  served = queue(songs([300, 301, 302, 303]))
+  const e = await engine()
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'next', skip: false, back: false } })
+  await flush()
+  const create = requests.find((r) => r.method === 'POST' && r.path.endsWith('/player/queues'))!
+  expect(create.body).toEqual({ kind: 'songs', rating_keys: [300, 301, 302, 303], shuffle: false })
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Real radio', dj: [501] })
+  // No skipping, no going back.
+  e.next()
+  e.previous()
+  await flush()
+  expect(playingSrc(e)).toBe(300)
+  // Nor moving within the song: not ahead, not back.
+  e.seek(60)
+  expect(e.getPlayerState().position).toBe(0)
+  expect(e.canSeek(60)).toBe(false)
+  // Nor shuffling or repeating: it plays on as a radio does.
+  e.cycleRepeat()
+  await e.toggleShuffle()
+  expect(e.getPlayerState()).toMatchObject({ repeat: 'off', shuffled: false })
+  expect(requests.some((r) => r.path.endsWith('/shuffle'))).toBe(false)
+  // As it plays on, more come, at the end of the queue, going on from what it has played.
+  answers.set('/radio/next', { songs: [radioSong(304)] })
+  served = queue(songs([300, 301, 302, 303, 304]))
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { history: number[]; count: number })
+  expect(asked.at(-1)!.history.slice(0, 4)).toEqual([300, 301, 302, 303])
+  const added = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(added.at(-1)).toEqual({ rating_keys: [304], after_item_id: null })
+})
+
+it("turns a station's dials: the songs it picked further ahead are replaced", async () => {
+  answers.set('/radio/next', { songs: [300, 301, 302, 303].map((k) => radioSong(k)) })
+  served = queue(songs([300, 301, 302, 303]))
+  const e = await engine()
+  await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
+  await flush()
+  answers.set('/radio/next', { songs: [radioSong(310), radioSong(311)] })
+  await e.tuneStation({ popularity: 2, rating: 0, energy: 0 })
+  // The next song stays; the two after it go.
+  const removed = requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))
+  expect(removed).toEqual(['502', '503'])
+  expect(e.getPlayerState().station!.spec.dials.popularity).toBe(2)
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).at(-1)!.body as { station: { dials: { popularity: number } } }
+  expect(asked.station.dials.popularity).toBe(2)
+})
+
+it('MOAR! adds after the playing song, and after the MOAR! songs before it', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // The first: right after the playing song (item 500).
+  answers.set('/player/moar', { rating_key: 310, title: 'Lucky', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds()).toEqual([{ rating_keys: [310], after_item_id: 500 }])
+  expect(e.getPlayerState().moar).toEqual([600])
+  expect(e.getPlayerState().note).toBe('MOAR! Radiohead · “Lucky” plays next')
+  // What's in the queue was left out of the pick.
+  const asked = requests.filter((r) => r.path.endsWith('/player/moar')).map((r) => r.body)
+  expect(asked[0]).toEqual({ rating_key: 300, exclude: [300, 301, 302] })
+  // The second: after the first MOAR! song (item 600), not before it.
+  answers.set('/player/moar', { rating_key: 311, title: 'Airbag', artist: 'Radiohead' })
+  served = queue([...songs([300]), ...songs([310, 311], 600), ...songs([301, 302], 501)])
+  await e.moar()
+  expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
+  expect(e.getPlayerState().moar).toEqual([600, 601])
+})
+
+it('a DJ on what plays: its tracks go in after each of yours as it starts, not after its own', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // Picked while the first plays: it starts there, on the way to the next of yours.
+  answers.set('/radio/dj', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
+  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
+  e.setGuestDj('gemini')
+  await flush()
+  await flush()
+  const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
+  expect(asked()).toEqual([{ dj: 'gemini', after: 300, next: 301, avoid: [300, 301, 302] }])
+  const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds()).toEqual([{ rating_keys: [320], after_item_id: 500 }])
+  expect(e.getPlayerState().dj).toEqual([600])
+  expect(localStorage.getItem('plekstender-guest-dj')).toBe('gemini')
+
+  // The DJ's own track plays: nothing goes in after it. Then yours: the DJ's again.
+  const ended = () => ((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  ended()
+  await flush()
+  expect(playingSrc(e)).toBe(320)
+  expect(asked()).toHaveLength(1)
+  answers.set('/radio/dj', { songs: [] })
+  ended()
+  await flush()
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  expect(asked().at(-1)).toMatchObject({ dj: 'gemini', after: 301, next: 302 })
+  expect(adds()).toHaveLength(1) // (it had nothing to add this time)
+
+  // Off: no more.
+  e.setGuestDj(null)
+  expect(localStorage.getItem('plekstender-guest-dj')).toBeNull()
+})
+
+it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {
+  served = queue(songs([302, 303]), 502)
+  const e = await engine()
+  const station = { id: 9, name: 'Your library, tuned', spec: { ...library, dj: 'arc' as const }, rules: { queue: 'next' as const, skip: false, back: false }, played: [300, 301, 302, 303], elapsed_s: 1200 }
+  await e.resumeSession(5, { queueId: 55, itemId: 502, position: 30, label: 'Your library, tuned', source: null, songs: [302, 303], station })
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', label: 'Your library, tuned', station: { name: 'Your library, tuned', rules: { skip: false } } })
+  // Its rules still hold.
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(302)
+  // On to the next song, it keeps a few ahead again, going on from its history and its arc.
+  answers.set('/radio/next', { songs: [radioSong(310)] })
+  served = queue(songs([302, 303, 310]), 503)
+  const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  el.dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  const asked = requests.filter((r) => r.path.endsWith('/radio/next')).map((r) => r.body as { history: number[]; elapsed_s: number })
+  expect(asked.at(-1)!.history.slice(0, 4)).toEqual([300, 301, 302, 303])
+  expect(asked.at(-1)!.elapsed_s).toBeGreaterThanOrEqual(1200)
+  // And saving it again keeps it.
+  expect(e.playingStation()).toMatchObject({ name: 'Your library, tuned', played: expect.arrayContaining([300, 310]) })
+})
+
+it('resuming something else lets a station go', async () => {
+  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.startStation(5, { id: 9, name: 'Real radio', spec: library, rules: { queue: 'shown', skip: true, back: true } })
+  await flush()
+  served = queue(songs([400, 401], 600))
+  await e.resumeSession(5, { queueId: 56, itemId: 600, position: 0, label: 'OK Computer', source: { kind: 'album', key: 200 }, songs: [400, 401] })
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', station: null, dj: [] })
+  expect(e.playingStation()).toBeNull()
+})
+
+it('casts: the TV plays each song, here goes quiet, and taking it back picks up where it was', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  const local = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  ;(local as unknown as { currentTime: number }).currentTime = 42
+  const tv = { load: vi.fn(async () => undefined), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), volume: vi.fn() }
+  await e.setRemote(tv)
+  expect(local.paused).toBe(true)
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 300 }), 42, true)
+  expect(e.isCasting()).toBe(true)
+  // The TV's word goes.
+  e.remoteState('playing')
+  e.remoteTime(50)
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', position: 50 })
+  e.pause()
+  expect(tv.pause).toHaveBeenCalled()
+  e.seek(80)
+  expect(tv.seek).toHaveBeenLastCalledWith(80)
+  e.setVolume(0.5)
+  expect(tv.volume).toHaveBeenLastCalledWith(0.5, false)
+  // A song ends there: the next goes to the TV.
+  e.remoteEnded()
+  await flush()
+  expect(tv.load).toHaveBeenLastCalledWith(expect.objectContaining({ rating_key: 301 }), 0, true)
+  // Back here: the same song and place, paused.
+  e.remoteTime(12)
+  await e.setRemote(null)
+  expect(e.isCasting()).toBe(false)
+  expect(e.getPlayerState()).toMatchObject({ index: 1, position: 12, status: 'paused' })
+})
+
+it('plays each track as its now-playing screen while on AirPlay, from where it was', async () => {
+  served = queue(songs([300, 301]))
+  answers.set('/airplay', { base: 'http://music.local/api/cast/tv/KEY' })
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  const deck = () => e.playingElement()
+  expect(deck().src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  await e.setAirPlayScreen(true)
+  await flush()
+  // A lossless file (FLAC): the screen with its sound as ALAC.
+  expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/300.mp4?l=1')
+  expect(requests.filter((r) => r.path.endsWith('/airplay'))).toHaveLength(1)
+  e.next()
+  await flush()
+  expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/301.mp4?l=1')
+  // Off again: the stream, as before.
+  await e.setAirPlayScreen(false)
+  expect(deck().src).toContain('/api/servers/5/player/tracks/301/stream?player=')
+})
+
+it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {
+  served = queue([
+    { item_id: 600, rating_key: 300, title: 'Loud', codec: 'flac', duration_ms: 1000, gain: -6.0206, peak: 1 },
+    { item_id: 601, rating_key: 301, title: 'Quiet', codec: 'flac', duration_ms: 1000, gain: 6, peak: 0.5 },
+  ])
+  const e = await engine()
+  e.setFades({ on: false, seconds: 15, onSkip: false }) // (no fade in to wait for)
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  const el = () => e.playingElement()
+  expect(el().volume).toBeCloseTo(0.8, 5) // (the player's volume)
+  e.setLevelling({ on: true, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
+  expect(el().volume).toBeCloseTo(0.4, 3) // (-6 dB)
+  e.next()
+  await flush()
+  expect(el().volume).toBeCloseTo(0.8, 5) // (it can't be turned up this way)
+  e.setLevelling({ on: false, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
+})

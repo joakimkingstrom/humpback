@@ -206,7 +206,7 @@ Requests after using Phases 1–4 on the real library. Notes in italics are how 
 - The lightbox blurs what's behind it.
 - PWA install, offline shell (service worker keeps the app shell; an offline banner, and a "can't be reached" screen instead of signing you out)
 - M3U8 playlist exports (each playlist's last build: Plex's file paths or relative to the music folder)
-- Docs and published images (GHCR: amd64 + arm64 after CI passes on main; compose can use them via PLEKSTENDER_IMAGE)
+- Docs and published images (GHCR: amd64 + arm64 after CI passes on main; compose runs them: `latest` by default, another tag or a local build via PLEKSTENDER_IMAGE)
 
 ## Previews and "Guess the intro"
 
@@ -605,6 +605,83 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Approving** sends the album to Lidarr, monitored and searched for (its artist added unmonitored if new), or the artist with the albums chosen; without Lidarr it's marked done (admins add it by hand). If Lidarr refuses, the request is *failed*, with why.
 - **Downloads** (`check_downloads`, the worker every 15 minutes): approved albums Lidarr has every track of are *downloaded*, with their size on disk, which the gigabyte limit counts, and the person who asked (or added it) is told. One removed from Lidarr is *failed*. Lidarr's errors now carry its status code (`LidarrError.status`), so a missing album is told from Lidarr being down.
 - **Notifications**: admins have one, "N music requests waiting", updated as they come and go, and gone when none wait; the person asking hears when theirs is approved, declined, done or failed.
+
+## Quality and transcoding (3 Dec)
+
+- **Choosing:** Settings → Player → Playing has a quality for Wi-Fi and wired and one for mobile data: Original, CD quality (FLAC 16-bit), or AAC at 320, 256, 192, 128 or 96 kbps. Mobile data is only known where the browser says so (`navigator.connection.type === 'cellular'`: Chrome on Android); elsewhere the first is used. Shared links have the admin's cap (Settings → Player → Public links → Quality).
+- **What's converted** (`player/quality.ts`, from the queue item's codec, bitrate, rate and depth): a lossy file within the bitrate stays as it is; anything above it becomes AAC at it. CD quality turns hi-res (over 16 bits or 48 kHz, and DSD) into FLAC 16-bit at 44.1 or 48 kHz, by the file's family of rates. A format the browser can't play is converted whatever the quality: lossless (ALAC in Chrome and Firefox, WavPack, APE) to FLAC as it is, DSD to FLAC 24/88.2, lossy (WMA…) to AAC. These used to be skipped.
+- **How:** the player adds `&t=<target>` to the stream's address. The server converts the whole track once with ffmpeg (`player/transcode.py`, read from Plex like previews: piped, or downloaded first for MP4s with their index at the end; the token never on a command line), keeps it under `DATA_DIR/transcodes` (3 GB, least recently used removed by the cleanup job), and serves it in byte ranges, so seeking and gapless handovers work as for the file itself. A track takes a second or two; the next one is converted while this one plays (the spare deck loads it).
+- **Shared links:** the server picks, from the file's average bitrate (size ÷ length): within the cap it's sent as it is, above it converted (AAC at the cap, or CD quality); fewer bytes count against the link's bandwidth.
+- **The signal path** says "Converted by Plekstender to …", and its summary why (your quality, or the browser can't play the format).
+
+## AirPlay to an Apple TV: the now-playing screen (3 Dec)
+
+- An Apple TV plays what Safari hands it by **fetching the address itself**: it can't sign in, and its player needs byte ranges (found with a spike: a plain file server without ranges kept it spinning; HLS and ranged MP4 both played; a canvas captured as video doesn't AirPlay at all). A HomePod is sent the sound by Safari, so anything works there.
+- So while AirPlay is on (`webkitcurrentplaybacktargetiswirelesschanged`), the player asks once for a **grant** (`POST /api/servers/{id}/airplay`: an HMAC key to the person's library for 12 hours, `casting.sign_grant`, kept apart from a track's cast link) and plays each track from `/api/cast/tv/{grant}/{rating_key}.mp4` (`?l=1` for a lossless file): reloaded where it was when AirPlay starts, and back to the stream when it stops.
+- That's the track as a **still video** (`player/screen.py`): a 1080p picture (the cover big and blurred behind, the title, the artist and the album, in Bricolage Grotesque from Google Fonts, or Pillow's own font without it), its sound as ALAC (lossless) or AAC 256, at 44.1/48 kHz (AirPlay's rates). The picture is encoded once as a 10-second clip (10 fps, so the track ends within a tenth of a second of its length), which the track then loops with `-c:v copy`: a 5-minute track takes about 1 s of CPU and a brief ~250 MB for the clip, then ~0.5 s (ALAC) or ~5 s (AAC) for the sound in under 30 MB, about 10 MB (CD-quality ALAC) to 40 MB (hi-res ALAC) on disk, cached with the transcodes. A speaker just plays its sound.
+
+## Casting: plekstender.com's receiver (3 Dec)
+
+- A Cast app is tied to one receiver page, not to an instance, so one receiver serves everyone: `https://plekstender.com/cast/receiver.html`, registered and published with Google once (`casting.HOSTED_APP_ID`, 31F5A9DE, published). The website's deploy copies the receiver (`frontend/public/cast/`) from the latest release, so it follows releases; it's self-contained (everything arrives in Cast messages: the track and cover as each instance's signed links, karaoke's lines), so it needs nothing from plekstender.com but its files.
+- Settings → Player → Casting (admins) chooses the receiver: **Plekstender's** (the default: nothing to set up, but the Chromecast needs to reach plekstender.com and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
+- Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
+
+## The TV window (3 Dec)
+
+- Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Centre → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).
+- It plays nothing itself: the player (`player/tv.ts`, answered from Layout) tells it on a BroadcastChannel what's playing, where (four times a second, with the time it was sent: the TV window runs the clock on in between) and karaoke's lines, nudge and size. The TV window says hello every 2 s and goodbye when it closes, so the player only talks while one is open. The server does nothing extra.
+
+## Mix tapes: only the time, and any handwriting (3 Dec)
+
+- A mix holds as many tracks as fit: 45 minutes a side on a tape, 74 minutes on a CD (no track limit any more; the API takes up to 500 as a sanity bound). The card's track list shrinks its lines (down to 8 px) to fit a long one.
+- The note's handwriting can be any font offered in Settings' Handwriting group, besides the six that come with the app (`look.hand` = `font:<family>`). The browser gets its file from this server, never from Google: `GET /api/artwork/fonts/file?family=` (signed in, offered fonts only) in the maker, `GET /api/s/{token}/font` (the link's own font, only while it's offered) on a shared mix's page; loaded with `FontFace`.
+
+## Tracks: each song once (3 Dec)
+
+- Play's Tracks page lists each song once: the tracks are grouped by song (the track artist, `tracks.artist_key`, and the title without any bracketed or dashed suffix, `tracks.title_core` = `sync.parse.core_title`, as Song versions has it; set by each sync, filled by migration `c4f8a1d2e905` for the library already mirrored, indexed with the server and artist). The filters apply first; then, per song, the oldest release (then the most played) is the row, with how many versions there are (`row_number()` and `count()` over the song). Sorting and paging go by those rows. `versions=all` lists every track as before.
+- A row with more versions has a count and a chevron by its title: it opens to show the others under it, indented, with every column (`versions_of=<rating_key>`: the song's tracks, oldest first); a double-click plays that version on its own. The table's rows are laid out with the opened versions pushing the rest down (one row height, so still only what's in view is drawn).
+- The Listeners column is called Popularity, as in Plex (it's Plex's `ratingCount`).
+
+## Loudness levelling and downmixing (3 Dec)
+
+- Settings → Player → Playing → Loudness levelling, as Plexamp has it: on or off, a preamp (−12 to +12 dB on ReplayGain's −18 LUFS reference), a limiter (on by default), headroom (without the limiter), a DSD gain (DSD is quiet as PCM), and downmixing multichannel files to stereo. Saved with the player's settings.
+- The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
+- In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
+
+## The demo (3 Dec)
+
+- demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
+- In the demo, tracks really play: each is a silent WAV of its length, made in the browser, so time moves on, tracks end and the next one starts, lyrics and karaoke follow. Queues are built as asked (an album's tracks, the tracks given, a dozen from anywhere for a radio or a station) and changed as asked (MOAR!, the DJ, moving, shuffling); any other change is answered as done and forgotten on reload.
+- Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to plekstender.com.
+
+## Your other playlists in Plex (3 Dec)
+
+- Playlists made in Plex or Plexamp, or imported from a file or a link (those are made straight in Plex), now show in Play: in the sidebar's Playlists section after Plekstender's own, and under "In Plex" on the Playlists page. `GET /api/servers/{id}/playlists/plex` reads the person's audio playlists from Plex (with their own token) and leaves out the ones that are Plekstender's (`playlists.plex_playlist_key`). Their pictures are Plex's (`/playlists/{key}/composite/…`, now allowed by the image proxy).
+- They play as a Plex play queue of the playlist (as Plekstender's own do), can be pinned and show in Recently played: a pin's key is `plex:<key>` for these.
+- **Bring into Plekstender** (not in Play; regular playlists only): `POST …/playlists/plex/{key}/adopt` makes a Plekstender playlist of the same Plex playlist (same key, nothing written to Plex): its tracks in their order as the always-included tracks, listed order, no limit, no image of Plekstender's (Plex's stays), refreshed by hand. Then it's edited like any other. A smart playlist is kept up to date by Plex, so it only plays.
+
+## Autoplay, as Plexamp has it (3 Dec)
+
+- Settings → Player → Playing has **Autoplay**: on or off, **After an album** (the artist's next album, the one before, or a radio of its last track; `autoplay_albums`, default next) and **Add to Recently played** (`autoplay_recent`, default off).
+- It carries on after an album, a playlist, an artist or a mix; not after tracks picked one by one (a `songs` queue) nor a radio. After an album, `GET …/player/albums/{key}/neighbour?direction=next|previous` finds the artist's album after or before it by release date (`albums.released`, else 1 January of its year; ones with neither are left out), among the albums the person can see. Anything else, and an album with none there, gets a radio of the last track, as before.
+- What autoplay starts is marked (`autoplayed` in the player's state), so Recently played leaves it out unless the setting says otherwise.
+
+## Mix tapes: sides of your own; links' numbers (4 Dec)
+
+- A tape's sides are the maker's: tracks go on side A or side B (the switch by the search; when one is full they go on the other), and are dragged between the sides (or moved with the arrow keys past a side's end) without the others changing side. `MixLook.side_a` keeps how many are on side A (None: mixes from before, as many as fit in 45 minutes). The maker, the case's card and the player number each side from 1. The server checks each side against its 45 minutes when a mix is saved or its link made.
+- A playlist image look of album covers ("Record shop") uses the mix's own albums: the preview is sent the tracks (`ArtPreviewIn.songs`) and takes their albums' covers, each once, in order (up to nine).
+- The note beside the tape sits just past what's on the table (`--reach`, from the middle of the stage, for a tape or a CD, open or not), not at the window's edge, and gets wider as there's more to read.
+- A link's numbers, for its maker (Mixes → Share, and admins' list): opens (once per person per half hour), when it was last opened, plays, time listened (the page counts the seconds something plays, by the clock, and posts them every half minute and as it's left: `POST /api/s/{token}/listened`, at most 60 s a time), what it has sent (`share_links.bytes_sent`, added up as each stream ends), and how many different addresses opened it from which countries. Addresses aren't kept: `share_visitors` has an HMAC of the address keyed by the app's secret and the link (so it can't be reversed by trying addresses without the key, nor matched across links), and the country from the local DB-IP lookup. They go with the link.
+- Revoke takes the link off the list at once; if the server says no, it comes back with the reason.
+
+## Not recording; DJs and stations spread out (4 Dec)
+
+- **Listening history** (Settings → Player → Playing, `PlayerSettings.history`, on by default): off, the server doesn't pass the player's timeline on to Plex, so nothing played is recorded: no play in Plex's history, none in Plekstender's (it comes from Plex's), nothing scrobbled. For trying a staging build, or listening privately. The play bar has a button for it on a staging build (a version ending in `-staging`), and on any build while it's off.
+- **Spread** (`player/variety.py`), for the Plex DJs on whatever plays and for Plekstender's stations:
+  - What was heard lately (Plex's `lastViewedAt`, or a listen in the history) is less likely: ×0.08 within 2 days, ×0.25 within a week, ×0.55 within a fortnight.
+  - Of the tracks that sound like one (gemini, freeze, contempo's closest, a station's next), one of the closest five is drawn (closer more likely), not always the closest: Plex's answers are the same every time. Along a sonic path (bridge, stretch), one from each stretch of it rather than fixed points.
+  - The DJ on what plays makes artists already in the queue window (and the track's own) less likely (×0.3); a station keeps an artist away for 5 tracks (was 3).
+  - Popularity leans by its square root (groupie, contempo's fallback): a hit isn't picked a hundred times as often as an album track.
 
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).

@@ -12,6 +12,7 @@ import {
 } from '../api/hooks'
 import { SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
+import { useConfirm } from '../components/Confirm'
 
 const KIND_LABEL: Record<string, string> = {
   local: 'Local network',
@@ -59,6 +60,7 @@ function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
 function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   const connect = useConnectServer()
   const disconnect = useDisconnectServer()
+  const [ask, asking] = useConfirm()
   return (
     <Card
       title={
@@ -81,14 +83,13 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
             <Button
               variant="danger"
               busy={disconnect.isPending}
-              onClick={() => {
-                if (window.confirm(`Disconnect ${server.name} from Plekstender?`)) {
-                  disconnect.mutate(server.id)
-                }
-              }}
+              onClick={() =>
+                ask({ title: `Disconnect ${server.name}?`, body: 'Plekstender stops using this server.', yes: 'Disconnect', danger: true, then: () => disconnect.mutate(server.id) })
+              }
             >
               Disconnect
             </Button>
+            {asking}
           </div>
         </div>
       }

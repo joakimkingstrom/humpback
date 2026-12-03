@@ -1,0 +1,242 @@
+/* Mix tapes and burned CDs (as in the Play mockup): the cassette in its 3D case, the CD in its
+   jewel case, the card with the songs, the note beside it, a cassette deck's keys. Everything is
+   prefixed mt- (it's drawn the same in the maker's preview and on the link's page). */
+
+.mt-hand { font-family: var(--hand, 'Caveat', cursive); }
+.mt-marker { font-family: 'Permanent Marker', cursive; }
+@keyframes mt-spin { to { transform: rotate(360deg); } }
+
+.mt-case { --w: 280px; --h: 440px; --ease-case: cubic-bezier(.6, .05, .3, 1); position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s var(--ease-case); cursor: pointer; outline: none; }
+.mt-case:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 12px; }
+.mt-case.is-cd { --w: 350px; --h: 310px; }
+.mt-page .mt-case.is-cd { zoom: 1.62; } /* (to the tape's scale, 4 px a millimetre: a jewel case is 142 × 125 mm) */
+.mt-case:not(.is-open):hover { transform: translateY(-4px); }
+.mt-case.is-open { transform: translateX(calc(var(--w) / 2)) rotateX(14deg); cursor: default; }
+/* ---------- the jewel case, in 3D, as its model (an ultimate CD/DVD case's STLs; 2.46 px a
+   millimetre here): the base an open box (the tray its floor, clear walls, the tray's black
+   spine on the left), the lid a thin plate with flanges along its top and bottom that hang over
+   the base, turning on two thin arms at their spine ends, pinned into the base's sides. Open,
+   it lies flat beside the base, inside up. */
+.mt-case.is-cd { --tw: 16px; --lw: 4px; --lf: 6px; --px: 9px; transform: rotateX(20deg) rotateY(20deg) rotateZ(2deg); }
+.mt-case.is-cd:not(.is-open):hover { transform: rotateX(20deg) rotateY(20deg) rotateZ(2deg) translateZ(14px); }
+.mt-case.is-cd.is-open { transform: translateX(calc(var(--w) / 2 - var(--px))) rotateX(26deg); }
+.mt-case.is-cd > *, .mt-case.is-cd .mt-cdb, .mt-case.is-cd .mt-lid { position: absolute; transform-style: preserve-3d; }
+.mt-case.is-cd .mt-cshadow { inset: 10px; border-radius: 10px; background: rgba(0,0,0,.55); filter: blur(18px); transform: translate3d(14px, 18px, -1px); }
+.mt-case.is-cd.is-open .mt-cshadow { inset: 10px calc(var(--px) * 2) 10px calc(10px - var(--w) + var(--px) * 2); transform: translate3d(0, 16px, -1px); }
+.mt-case.is-cd .mt-cdb { inset: 0; }
+/* the base's walls: clear, but for the tray's black spine */
+.mt-cdb .mt-cw { position: absolute; background: linear-gradient(rgba(215,220,230,.3), rgba(215,220,230,.16)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.mt-cdb .mt-cw.is-t, .mt-cdb .mt-cw.is-b { left: 0; width: var(--w); height: var(--tw); transform-origin: 50% 0; transform: rotateX(90deg); }
+.mt-cdb .mt-cw.is-t { top: 0; }
+.mt-cdb .mt-cw.is-b { top: var(--h); }
+.mt-cdb .mt-cw.is-l, .mt-cdb .mt-cw.is-r { top: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+.mt-cdb .mt-cw.is-l { left: 0; background: linear-gradient(90deg, #17171a, #0c0c0e); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.mt-cdb .mt-cw.is-r { left: var(--w); }
+/* the lid: turns about the arms' pins (at the base's mid-height, a little in from the spine) */
+.mt-case.is-cd .mt-lid { inset: 0; transform-origin: var(--px) 50% calc(var(--tw) / -2); transform: translateZ(var(--tw)); transition: transform 1.2s var(--ease-case); }
+.mt-case.is-cd.is-open .mt-lid { transform: translateZ(var(--tw)) rotateY(-180deg); }
+.mt-case.is-cd .mt-lid > div { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mt-case.is-cd .mt-lid .mt-fr, .mt-case.is-cd .mt-lid .mt-bk { inset: 0; border-radius: 6px; overflow: hidden; }
+.mt-case.is-cd .mt-lid .mt-fr { transform: translateZ(var(--lw)); }
+.mt-case.is-cd .mt-lid .mt-bk { transform: rotateY(180deg); }
+/* (the shadow is the case's own, below it: not the faces') */
+.mt-case.is-cd .mt-lid .mt-fr, .mt-case.is-cd .mt-tray { box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+/* its flanges, hanging over the base's top and bottom (and a lip at its open edge) */
+.mt-lid .mt-cf { background: linear-gradient(rgba(220,225,235,.4), rgba(220,225,235,.24)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.mt-lid .mt-cf.is-t, .mt-lid .mt-cf.is-b { left: 0; width: var(--w); height: calc(var(--lw) + var(--lf)); transform-origin: 50% 0; transform: translateZ(calc(var(--lf) * -1)) rotateX(90deg); }
+.mt-lid .mt-cf.is-t { top: -1px; }
+.mt-lid .mt-cf.is-b { top: calc(var(--h) + 1px); }
+.mt-lid .mt-cf.is-r { top: 0; left: calc(var(--w) + 1px); width: var(--lw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+/* the arms: thin, outside the base's sides at the spine end, each down to its pin */
+.mt-lid .mt-arm { position: absolute; left: 0; width: calc(var(--px) * 2); height: calc(var(--tw) / 2 + var(--lw)); transform-origin: 50% 0; transform: translateZ(calc(var(--tw) / -2)) rotateX(90deg); border-radius: 0 0 var(--px) var(--px); background: radial-gradient(circle at var(--px) var(--px), rgba(30,30,34,.9) 0 2px, rgba(240,242,246,.75) 2.5px 3.5px, transparent 4px), linear-gradient(rgba(232,235,241,.62), rgba(205,209,217,.45)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+.mt-lid .mt-arm.is-t { top: -2px; }
+.mt-lid .mt-arm.is-b { top: calc(var(--h) + 2px); }
+.mt-case .mt-fr { box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.mt-case .mt-fr::after, .mt-case .mt-bk::after { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14), inset 0 0 0 8px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.16) 38%, transparent 46%); pointer-events: none; }
+.mt-case .mt-bk::after { background: linear-gradient(245deg, transparent 30%, rgba(255,255,255,.14) 38%, transparent 46%); }
+.mt-case .mt-tray { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.1)), rgba(52,54,60,.82); box-shadow: inset 0 0 0 7px rgba(255,255,255,.1), inset 0 0 0 8px rgba(0,0,0,.3), 0 24px 60px rgba(0,0,0,.45); display: grid; place-items: center; }
+/* a jewel case's tray: the ribbed strip down the spine side (12 of its 142 mm), the disc's round
+   well in the rest (so a little right of the middle), a finger notch each side, the toothed hub */
+.mt-case.is-cd .mt-tray { --dx: 12px; --strip: 8.5%; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, transparent calc(var(--strip) - 1px), rgba(255,255,255,.12) calc(var(--strip) - 1px) var(--strip), rgba(0,0,0,.5) var(--strip) calc(var(--strip) + 1px), transparent calc(var(--strip) + 1px)), repeating-linear-gradient(90deg, #0a0a0c 0 2px, #2e2e33 2px 3px) 0 0 / var(--strip) 100% no-repeat, #121214; }
+.mt-case.is-cd .mt-tray::before { content: ''; position: absolute; left: calc(50% + var(--dx)); top: 50%; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #0b0b0d 0 22%, transparent 23%), repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
+.mt-case.is-cd .mt-discwrap { width: 85%; transform: translateX(var(--dx)); }
+.mt-case.is-cd .mt-notch { position: absolute; top: 50%; width: 26px; height: 46px; margin-top: -23px; border-radius: 50%; background: #070708; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.mt-case.is-cd .mt-notch { width: 16px; }
+/* (cut into the tray: the left one from the ribbed strip's edge, the right one from the case's) */
+.mt-case.is-cd .mt-notch:first-child { left: var(--strip); border-radius: 0 50% 50% 0; }
+.mt-case.is-cd .mt-notch:nth-child(2) { right: 7px; border-radius: 50% 0 0 50%; }
+/* and the lid's tabs that hold the booklet, at its open edge */
+.mt-case.is-cd .mt-bk::before { content: ''; position: absolute; z-index: 2; left: 5px; top: 9%; width: 9px; height: 30px; border-radius: 2px; background: rgba(230,232,238,.32); box-shadow: 0 calc(var(--h) * .82 - 30px) 0 rgba(230,232,238,.32); pointer-events: none; }
+/* the disc's shadow: one of its own, not a filter (a filter gets drawn over the lid as it opens) */
+.mt-case.is-cd .mt-discwrap::before { content: ''; position: absolute; inset: 1%; border-radius: 50%; box-shadow: 0 6px 12px rgba(0,0,0,.5); }
+
+/* ---------- the tape's case, in 3D, as a real one: the base is an open box with the two spindles;
+   the lid (the card's front outside, the card's inside, with the songs, in it) holds the cassette
+   under a clear ledge along the hinge. Open, the lid lies flat with the tape in it; the tape slides
+   out from under the ledge, off the lid, onto the table; it turns over as a cassette does. */
+.mt-case.is-tape { --tw: 30px; --lw: 30px; --cw: 26px; transform: rotateX(22deg) rotateY(24deg) rotateZ(3deg); }
+.mt-case.is-tape:not(.is-open):hover { transform: rotateX(22deg) rotateY(24deg) rotateZ(3deg) translateZ(14px); }
+.mt-case.is-tape.is-open { transform: translateX(330px) rotateX(30deg); }
+.mt-case.is-tape > *, .mt-case.is-tape .mt-pk, .mt-case.is-tape .mt-lid3, .mt-case.is-tape .mt-c3, .mt-case.is-tape .mt-c3flip { position: absolute; transform-style: preserve-3d; }
+.mt-case.is-tape .mt-tshadow { inset: 10px; border-radius: 10px; background: rgba(0,0,0,.55); filter: blur(18px); transform: translate3d(14px, 18px, -1px); }
+.mt-case.is-tape.is-open .mt-tshadow { inset: 10px -270px 10px 10px; transform: translate3d(-270px, 16px, -1px); }
+.mt-case.is-tape .mt-pk { inset: 0; }
+.mt-pk .mt-floor { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(160deg, color-mix(in srgb, var(--case, #565862) 92%, white), color-mix(in srgb, var(--case, #2e2f36) 80%, black)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.mt-pk .mt-floor::before { content: ''; position: absolute; left: 22px; right: 22px; top: 40px; bottom: 40px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+/* the spindles the hubs sit on: little toothed posts */
+.mt-pk .mt-spd { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+.mt-pk .mt-spd::before { content: ''; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 70%); }
+.mt-pk .mt-spd i { position: absolute; left: -7px; top: 0; width: 14px; height: 15px; transform-origin: 50% 0; background: linear-gradient(rgba(210,214,224,.75), rgba(160,164,176,.8)); clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%); }
+.mt-pk .mt-spd i:nth-child(1) { transform: rotateX(90deg); }
+.mt-pk .mt-spd i:nth-child(2) { transform: rotateZ(90deg) rotateX(90deg); }
+.mt-pk .mt-spd i:nth-child(3) { transform: rotateZ(45deg) rotateX(90deg); }
+.mt-pk .mt-spd i:nth-child(4) { transform: rotateZ(135deg) rotateX(90deg); }
+/* the base's walls: clear plastic, seen from both sides */
+.mt-pk .mt-pw { position: absolute; background: linear-gradient(color-mix(in srgb, var(--case, rgb(215 220 230)) 42%, transparent), color-mix(in srgb, var(--case, rgb(215 220 230)) 26%, transparent)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.mt-pk .mt-pw.is-t, .mt-pk .mt-pw.is-b { left: 0; width: var(--w); height: var(--tw); transform-origin: 50% 0; transform: rotateX(90deg); }
+.mt-pk .mt-pw.is-t { top: 0; }
+.mt-pk .mt-pw.is-b { top: var(--h); }
+.mt-pk .mt-pw.is-l, .mt-pk .mt-pw.is-r { top: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+.mt-pk .mt-pw.is-l { left: 0; }
+.mt-pk .mt-pw.is-r { left: var(--w); }
+.mt-case.is-tape .mt-pin { position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--case, #f3f4f7) 60%, white), var(--case, #9da1aa)); transform: translateZ(var(--tw)); }
+.mt-case.is-tape .mt-pin.is-t { top: 6px; }
+.mt-case.is-tape .mt-pin.is-b { bottom: 6px; }
+/* the lid: turns on the pins, and carries the card and the tape */
+.mt-case.is-tape .mt-lid3 { inset: 0; transform-origin: 0 50% 0; transform: translateZ(var(--tw)); transition: transform 1.2s var(--ease-case); }
+.mt-case.is-tape.is-open .mt-lid3 { transform: translateZ(var(--tw)) rotateY(-180deg); }
+.mt-lid3 > div { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mt-lid3 .mt-lo { inset: 0; transform: translateZ(var(--lw)); border-radius: 5px; overflow: hidden; }
+.mt-lid3 .mt-lo::after { content: ''; position: absolute; inset: 0; border-radius: 5px; box-shadow: inset 0 0 0 6px rgba(255,255,255,.13), inset 0 0 0 7px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.18) 38%, transparent 46%); }
+.mt-lid3 .mt-li { inset: 0; transform: rotateY(180deg); border-radius: 5px; background: rgba(200,205,215,.2); }
+/* the card's inside (the songs), under the tape: it reads the right way once the lid's open */
+.mt-case.is-tape .mt-lid3 .mt-jlist { inset: 9px; border-radius: 3px; transform: translateZ(-1px) rotateY(180deg); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.mt-lid3 .mt-le { background: linear-gradient(rgba(215,220,230,.42), rgba(215,220,230,.26)); }
+/* (each edge stands up from its side, facing out: top and left turn one way, bottom and right the other) */
+.mt-lid3 .mt-le.is-t, .mt-lid3 .mt-le.is-b { left: 0; width: var(--w); height: var(--lw); }
+.mt-lid3 .mt-le.is-t { top: 0; transform-origin: 50% 0; transform: rotateX(90deg); }
+.mt-lid3 .mt-le.is-b { top: calc(var(--h) - var(--lw)); transform-origin: 50% 100%; transform: rotateX(-90deg); }
+.mt-lid3 .mt-le.is-r { top: 0; height: var(--h); width: var(--lw); left: calc(var(--w) - var(--lw)); transform-origin: 100% 50%; transform: rotateY(90deg); }
+/* the spine, written on: seen when the case is shut (open, it's in the fold) */
+.mt-lid3 .mt-spine3 { top: 0; left: 0; width: calc(var(--lw) + var(--tw)); height: var(--h); transform-origin: 0 50%; transform: translateZ(calc(var(--tw) * -1)) rotateY(-90deg); transition: opacity .2s; }
+.mt-case.is-tape.is-open .mt-lid3 .mt-spine3 { opacity: 0; }
+.mt-lid3 .mt-spine3 b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink); writing-mode: vertical-rl; font-size: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+/* the ledge along the hinge that the tape slides in under (it keeps it in when the case is open) */
+.mt-lid3 .mt-ledge { left: 0; top: 0; width: 104px; height: var(--h); transform: translateZ(calc((var(--cw) + 3px) * -1)) rotateY(180deg); backface-visibility: visible !important; background: linear-gradient(90deg, rgba(232,236,244,.5), rgba(232,236,244,.36)); clip-path: polygon(0 26px, 26px 0, 100% 0, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+.mt-lid3 .mt-lwall { left: 0; top: 0; width: calc(var(--cw) + 3px); height: var(--h); transform-origin: 0 50%; transform: rotateY(90deg); backface-visibility: visible !important; background: linear-gradient(90deg, rgba(225,230,240,.34), rgba(225,230,240,.22)); clip-path: polygon(0 0, 100% 26px, 100% calc(100% - 26px), 0 100%); }
+.mt-lid3 .mt-ledge::after { content: ''; position: absolute; left: 3px; top: 26px; bottom: 26px; width: 2px; background: rgba(255,255,255,.75); box-shadow: 0 0 6px rgba(255,255,255,.3); }
+/* the cassette: a block, side A and side B, its edges in the shell's colour; in the lid until it slides out */
+.mt-case.is-tape .mt-c3 { left: 50%; top: 50%; width: 400px; height: 256px; margin: -128px 0 0 -200px; transform: translateZ(-2px) rotateY(180deg) rotate(-90deg); }
+.mt-case.is-tape.is-out .mt-c3 { animation: mt-tapeout 1.15s cubic-bezier(.35, .1, .25, 1) forwards; }
+@keyframes mt-tapeout {
+  0% { translate: 0 0 0; rotate: z 0deg; }
+  45% { translate: 300px 0 -4px; rotate: z -20deg; }
+  100% { translate: var(--sx) var(--sy) calc(var(--tw) + 2px); rotate: z var(--sr); }
+}
+.mt-c3 .mt-csh { position: absolute; inset: 6px; border-radius: 14px; background: rgba(0,0,0,.6); filter: blur(12px); transform: translate3d(8px, 10px, -1px); opacity: 0; transition: opacity .6s; }
+.mt-case.is-tape.is-out .mt-c3 .mt-csh { opacity: 1; transition-delay: .6s; }
+.mt-c3flip { inset: 0; transform-origin: 50% 50% calc(var(--cw) / 2); }
+.mt-c3flip > * { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mt-c3flip .mt-ca, .mt-c3flip .mt-cb { inset: 0; }
+.mt-c3flip .mt-ca { transform: translateZ(var(--cw)); }
+.mt-c3flip .mt-cb { transform: rotateY(180deg); }
+.mt-c3flip .mt-cass { width: 100%; height: 100%; display: block; }
+.mt-c3flip .mt-ce { background: var(--cedge); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+.mt-c3flip .mt-ce.is-t, .mt-c3flip .mt-ce.is-b { left: 7px; width: calc(100% - 14px); height: var(--cw); }
+.mt-c3flip .mt-ce.is-t { top: 2px; transform-origin: 50% 0; transform: rotateX(90deg); filter: brightness(1.1); }
+.mt-c3flip .mt-ce.is-b { top: calc(100% - var(--cw) - 2px); transform-origin: 50% 100%; transform: rotateX(-90deg); filter: brightness(.8); background: linear-gradient(90deg, transparent 0 34%, rgba(0,0,0,.55) 34% 36%, transparent 36% 47%, rgba(0,0,0,.55) 47% 53%, transparent 53% 64%, rgba(0,0,0,.55) 64% 66%, transparent 66%), var(--cedge); }
+.mt-c3flip .mt-ce.is-l, .mt-c3flip .mt-ce.is-r { top: 7px; height: calc(100% - 14px); width: var(--cw); }
+.mt-c3flip .mt-ce.is-l { left: 2px; transform-origin: 0 50%; transform: rotateY(-90deg); filter: brightness(.9); }
+.mt-c3flip .mt-ce.is-r { left: calc(100% - var(--cw) - 2px); transform-origin: 100% 50%; transform: rotateY(90deg); filter: brightness(.95); }
+.mt-cass .mt-reel { animation: mt-spin 2.6s linear infinite; animation-play-state: paused; transform-box: view-box; }
+.is-play .mt-cass .mt-reel, .is-ff .mt-cass .mt-reel, .is-rew .mt-cass .mt-reel { animation-play-state: running; }
+.is-ff .mt-cass .mt-reel, .is-rew .mt-cass .mt-reel { animation-duration: .32s; }
+.is-rew .mt-cass .mt-reel { animation-direction: reverse; }
+
+/* the card's front, and its inside (the songs, by hand, on ruled paper) */
+.mt-jfront { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+.mt-jfront img { width: 100%; height: 56%; object-fit: cover; display: block; border-bottom: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+/* the picture over the whole front, the writing on a band of the paper over it */
+.mt-jfront.is-full img, .mt-case.is-tape .mt-jfront.is-full img { position: absolute; inset: 0; height: 100%; border: 0; }
+.mt-jfront.is-full .mt-words { position: absolute; inset: auto 0 0; padding-top: 10px; background: color-mix(in srgb, var(--paper) 90%, transparent); border-top: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.mt-jfront .mt-words { flex: 1; min-height: 0; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.mt-jfront .mt-ttl { font-size: 42px; line-height: 1; font-weight: 700; overflow-wrap: anywhere; }
+.mt-jfront .mt-sub { font-size: 22px; opacity: .85; margin-top: 4px; }
+/* a CD's booklet stops short of the spine: the ribbed strip shows through the clear lid there */
+.mt-case.is-cd .mt-jfront { left: 8.5%; box-shadow: -1px 0 0 rgba(0,0,0,.35); }
+.mt-case.is-cd .mt-jfront .mt-ttl { font-family: var(--hand, 'Permanent Marker', cursive); font-size: 30px; font-weight: 400; }
+.mt-case.is-tape .mt-jfront img { height: 52%; }
+.mt-case.is-tape .mt-jfront .mt-words { padding: 8px 16px 12px; }
+.mt-case.is-tape .mt-jfront .mt-ttl { font-size: 36px; }
+.mt-jlist { position: absolute; inset: 0; padding: 14px 16px; background: var(--paper); color: var(--ink); font-family: 'Caveat', cursive; overflow: hidden; }
+.mt-jlist .mt-cols { display: grid; grid-template-columns: 1fr; font-size: calc(var(--lh) * .7); line-height: var(--lh); }
+.mt-jlist .mt-cols.is-two { grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.mt-jlist ol, .mt-jlist h6 { background: repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px), color-mix(in srgb, var(--ink) 14%, transparent) calc(var(--lh) - 1px) var(--lh)); }
+.mt-jlist h6 { margin: 0; font: inherit; font-size: calc(var(--lh) * .8); font-weight: 700; text-decoration: underline; }
+.mt-jlist ol { margin: 0; padding: 0; list-style: none; counter-reset: n var(--from, 0); }
+.mt-jlist li { counter-increment: n; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; }
+.mt-jlist li::before { content: counter(n) '. '; opacity: .7; }
+.mt-jlist li.is-now { background: linear-gradient(transparent 52%, rgba(255, 214, 0, .55) 52%, rgba(255, 214, 0, .55) 90%, transparent 90%); font-weight: 700; }
+.mt-jlist li button { all: unset; cursor: pointer; }
+.mt-jlist li button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.mt-cass { width: 92%; display: block; }
+.mt-discwrap { position: relative; width: 88%; aspect-ratio: 1; }
+/* (No masks nor blend modes on the disc: Safari draws such a thing over the closed lid, out
+   of its depth. Its hole is the background's own transparent middle.) */
+.mt-disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); animation: mt-spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
+.is-spinning .mt-disc { animation-play-state: running; }
+.mt-disc .mt-dw { position: absolute; left: 14%; right: 14%; top: 14%; transform: rotate(-7deg); text-align: center; color: var(--ink); }
+.mt-disc .mt-dw b { display: block; font-family: var(--hand, 'Permanent Marker', cursive); font-weight: 400; font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; }
+.mt-disc .mt-dw span { display: block; font-family: 'Caveat', cursive; font-size: 19px; margin-top: 2px; }
+.mt-dsheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 25deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.18) 25deg, rgba(255,255,255,0) 55deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.13) 210deg, rgba(255,255,255,0) 240deg); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+
+/* a cassette deck's keys */
+.mt-keys { display: flex; gap: 6px; }
+.mt-key { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 54px; height: 42px; padding: 0 12px; border-radius: 6px; background: linear-gradient(#3c3c42, #2a2a2f); color: #e9e6df; box-shadow: 0 4px 0 #111113, inset 0 1px 0 rgba(255,255,255,.12); transition: transform .06s, box-shadow .06s, color .1s; }
+.mt-key:hover { color: #fff; }
+.mt-key:active, .mt-key.is-down { transform: translateY(4px); box-shadow: 0 0 0 #111113, inset 0 2px 4px rgba(0,0,0,.55); background: #252529; }
+.mt-key.is-down { color: var(--color-accent); }
+.mt-key svg { width: 17px; height: 17px; }
+.mt-key span { font-size: 12px; font-weight: 600; }
+.mt-key:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.mt-counter { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: .08em; color: rgba(241,239,233,.6); }
+
+/* the note beside it: a piece of paper on the table, in handwriting */
+.mt-note { box-sizing: border-box; width: var(--nw, 250px); padding: 22px 22px 26px; background: #fbf8f1; line-height: 1.25; white-space: pre-wrap; overflow-wrap: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.45); clip-path: polygon(0 1%, 22% 0, 48% 1.2%, 73% .2%, 100% 1%, 99.4% 100%, 70% 99%, 41% 100%, 15% 99.2%, 0 100%); }
+.mt-note.is-mini { width: min(var(--nw, 220px), 340px); padding: 16px 18px 20px; transform: rotate(-2deg) scale(.86); transform-origin: top center; margin-top: -8px; }
+/* (Beside what's on the table: past the case, or the case and the tape out of it, not off at the window's edge.) */
+.mt-page .mt-note { position: absolute; z-index: 5; left: min(calc(50% - 165px + var(--reach, 300px)), calc(100% - 40px - var(--nw, 250px))); top: 50%; transition: left .9s cubic-bezier(.2, .8, .2, 1); transform: translateY(-58%) rotate(3deg); animation: mt-note .9s cubic-bezier(.2, .8, .2, 1) .25s both; }
+@keyframes mt-note { from { opacity: 0; transform: translateY(-50%) rotate(8deg) translateX(30px); } }
+/* (A phone: the note first, at the top, the case under it.) */
+.mt-page.is-column .mt-note { position: relative; left: auto; top: auto; max-width: calc(100vw - 48px); transform: rotate(2deg); transition: none; animation: mt-note-col .9s cubic-bezier(.2, .8, .2, 1) .2s both; }
+.mt-page.is-column .mt-case.is-cd { zoom: 1; }
+.mt-page.is-column .mt-case.is-tape.is-open { transform: translateX(140px) rotateX(30deg); }
+@keyframes mt-note-col { from { opacity: 0; transform: rotate(6deg) translateY(16px); } }
+.mt-below span { animation: mt-below 1.6s ease-in-out infinite; }
+@keyframes mt-below { 50% { transform: translateY(6px); } }
+
+/* the switch for the tape's sound */
+.mt-snd { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; padding: 4px 11px 4px 6px; border-radius: 999px; font-size: 12px; color: rgba(241,239,233,.6); border: 1px solid rgba(255,255,255,.14); }
+.mt-snd i { width: 26px; height: 15px; border-radius: 99px; background: rgba(255,255,255,.18); position: relative; transition: background .2s; }
+.mt-snd i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.mt-snd[aria-pressed="true"] { color: #f1efe9; }
+.mt-snd[aria-pressed="true"] i { background: var(--color-accent); }
+.mt-snd[aria-pressed="true"] i::after { transform: translateX(11px); }
+.mt-snd:hover { border-color: rgba(255,255,255,.3); }
+.mt-snd:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* the maker's preview: the case, smaller */
+.mt-preview { perspective: 1600px; display: grid; justify-items: center; gap: 14px; }
+.mt-preview .mt-case { transform: scale(.74); transform-origin: top center; margin-bottom: calc(var(--h) * -.26); cursor: default; }
+.mt-preview .mt-case:hover { transform: scale(.74); }
+.mt-preview .mt-case.is-tape, .mt-preview .mt-case.is-tape:hover { transform: scale(.74) rotateX(18deg) rotateY(22deg); }
+/* (the CD too, turned as a tape is: as it is when it's hovered on the link's page, without
+   being hovered, and no bigger then) */
+.mt-preview .mt-case.is-cd:not(.is-open), .mt-preview .mt-case.is-cd:not(.is-open):hover { transform: scale(.74) rotateX(20deg) rotateY(20deg) rotateZ(2deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-case, .mt-case .mt-lid, .mt-case.is-tape .mt-lid3 { transition-duration: .01s; }
+  .mt-case.is-tape.is-out .mt-c3 { animation-duration: .01s; }
+  .mt-page .mt-note { animation: none; }
+  .mt-below span { animation: none; }
+}

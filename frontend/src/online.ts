@@ -21,7 +21,8 @@ export function useOnline(): boolean {
 
 /** Keep the app shell for offline use (production builds; see public/sw.js). */
 export function registerServiceWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  // (Not in the demo: nothing of it is worth keeping offline.)
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'demo' || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Not available (e.g. plain http on a LAN address): the app works without it.

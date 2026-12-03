@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Plekstender's Chromecast receiver (frontend/src/player/cast.ts casts to it): what's playing,
+     big, for the TV; and karaoke, when it's open on the computer. Served at plekstender.com for
+     everyone (the website copies it from each release), and here for an admin who registers
+     their own (Settings → Player → Casting says how). Older instances talk to the newest copy:
+     keep its messages backward compatible. -->
+<title>Plekstender</title>
+<link rel="stylesheet" href="receiver.css">
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body>
+<audio id="audio"></audio>
+<div id="bg" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+<div id="idle"><b>Plekstender</b><span>Ready to play</span></div>
+<main id="np" hidden>
+  <img id="cover" alt="">
+  <div class="meta">
+    <small id="from">Playing from Plekstender</small>
+    <h1 id="title"></h1>
+    <p id="artist"></p>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="times"><span id="at">0:00</span><span id="left"></span></div>
+  </div>
+</main>
+<section id="karaoke" hidden>
+  <div class="kcard" id="kcard"><small id="kby">Karaoke</small><h2 id="ktitle"></h2><p id="kartist"></p></div>
+  <div class="kinst" id="kinst"></div>
+  <div class="klines">
+    <div class="dots" id="dots"><i></i><i></i><i></i></div>
+    <div class="kline" id="k0"></div>
+    <div class="kline" id="k1"></div>
+  </div>
+</section>
+<section id="sing" hidden><div class="srows" id="srows"></div></section>
+<div class="bug" id="bug">Plekstender</div>
+<script src="karaoke.js"></script>
+<script src="receiver.js"></script>
+</body>
+</html>

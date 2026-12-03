@@ -8,10 +8,12 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
-import { glarePosition, glareStyle, isSpecialEdition, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import { start as play } from '../player/engine'
+import { backRows, glarePosition, glareStyle, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, vinylOf, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -45,7 +47,7 @@ const placeholder = (index: number): FlowAlbum => ({ rating_key: -1 - index, tit
 const LOOK = {
   stageAngle: 66, stageSpread: 0.85, stageGap: 0.11, stageDepth: 0.45, stagePersp: 2.6,
   crateLean: 3, crateFall: 90, crateGap: 0.05, crateEye: 1.1, cratePersp: 4.5, crateBehind: 30,
-  crateStand: 2.8, crateJitter: 0.6, crateEdge: 0.012, crateAway: 0.03, cratePile: 0.2,
+  crateStand: 2.8, crateJitter: 0.6, crateEdge: 0.012, crateAway: 0.1, cratePile: 0.2,
   ease: 160,
   flipLift: 0.9, flipMargin: 0.04, flipLiftCrate: 1.2, flipMs: 900, slideOut: 0.55, lpTurn: 90, doubleClick: 260,
 } // prettier-ignore
@@ -56,8 +58,9 @@ const TURN = 0.55
 
 /** Albums drawn either side of the current one (the rest aren't, so a big list stays fast). */
 const AROUND: Record<FlowMode, [number, number]> = { stage: [8, 8], crate: [7, LOOK.crateBehind] }
-/** A wide Stage: the window's width, less a margin either side, up to this (so it stays a
- * stage on the widest monitors). */
+/** A wide Stage: the page's whole width (between the sidebar and the panels beside the page:
+ * Layout's `data-page-area`), less a margin either side, up to this (so it stays a stage on
+ * the widest monitors). */
 const WIDE_MAX = 2000
 const WIDE_MARGIN = 16
 /** Albums asked for at once for the backs' track lists. */
@@ -116,7 +119,7 @@ export function AlbumFlow({
   /** Told which positions are in view, to fetch the albums there. */
   want?: (from: number, to: number) => void
   /** Where each letter (or decade) starts, for jumping to it. */
-  index?: { label: string; position: number }[]
+  index?: IndexEntry[]
   /** Off on an artist's own page. */
   showArtist?: boolean
   /** A name for this list (its page and filters): the album it was on is remembered under
@@ -160,6 +163,8 @@ export function AlbumFlow({
   /** Where to go once the open album has flipped back (it goes back first). */
   const pendingTo = useRef<number | null>(null)
   const [flipped, setFlipped] = useState<number | null>(null)
+  /** All the way round (its songs can be played from its back). */
+  const [turned, setTurned] = useState(false)
   const lpRef = useRef<HTMLDivElement>(null)
   const albumsRef = useRef(albums)
   const frame = useRef(0)
@@ -178,13 +183,14 @@ export function AlbumFlow({
   const measure = useCallback(() => {
     const stage = stageRef.current
     if (!stage) return
-    // Wide: out of the page's column to the window's width (centred in the window).
+    // Wide: out of the page's column to the page's whole width (centred in it), not over the
+    // sidebar or the panels beside the page.
     const outer = outerRef.current
     if (mode === 'stage' && wide && outer) {
-      const page = document.documentElement.clientWidth
-      const width = Math.max(outer.clientWidth, Math.min(WIDE_MAX, page - 2 * WIDE_MARGIN))
+      const area = outer.closest('[data-page-area]')?.getBoundingClientRect() ?? { left: 0, width: document.documentElement.clientWidth }
+      const width = Math.max(outer.clientWidth, Math.min(WIDE_MAX, area.width - 2 * WIDE_MARGIN))
       stage.style.width = `${width}px`
-      stage.style.marginLeft = `${(page - width) / 2 - outer.getBoundingClientRect().left}px`
+      stage.style.marginLeft = `${area.left + (area.width - width) / 2 - outer.getBoundingClientRect().left}px`
     } else {
       stage.style.width = ''
       stage.style.marginLeft = ''
@@ -386,6 +392,7 @@ export function AlbumFlow({
   const unflip = useCallback(() => {
     if (flipAt.current === null) return
     flipTo.current = 0
+    setTurned(false)
     if (reduced) {
       flipAmt.current = 0
       flipAt.current = null
@@ -406,6 +413,7 @@ export function AlbumFlow({
     setFlipped(at)
     if (reduced) {
       flipAmt.current = flipTo.current
+      setTurned(true)
       place()
     } else kick()
   }, [kick, reduced, place, unflip])
@@ -449,7 +457,10 @@ export function AlbumFlow({
         // Steady in time, so out and back take the same (the easing is in how each part is drawn).
         const dir = Math.sign(flipTo.current - flipAmt.current)
         flipAmt.current += reduced ? flipTo.current - flipAmt.current : (dir * dt) / LOOK.flipMs
-        if ((flipTo.current - flipAmt.current) * dir <= 0) flipAmt.current = flipTo.current
+        if ((flipTo.current - flipAmt.current) * dir <= 0) {
+          flipAmt.current = flipTo.current
+          if (flipTo.current > 0) setTurned(true)
+        }
       }
       place()
       if (flipAmt.current === 0 && flipTo.current === 0 && flipAt.current !== null) {
@@ -488,6 +499,9 @@ export function AlbumFlow({
     if (!outer || typeof ResizeObserver === 'undefined') return
     const resized = new ResizeObserver(again)
     resized.observe(outer)
+    // (The page's width changes when a panel beside it opens, though the column may not.)
+    const area = outer.closest('[data-page-area]')
+    if (area) resized.observe(area)
     window.addEventListener('resize', again)
     const themed = new MutationObserver(again)
     themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
@@ -532,14 +546,20 @@ export function AlbumFlow({
     place()
   }, [listsSettled, place])
   const tracks = new Map<number, { title: string; duration_ms?: number | null }[]>()
-  for (const q of lists) for (const a of q.data?.albums ?? []) tracks.set(a.rating_key, a.tracks)
+  const studios = new Map<number, string | null>()
+  for (const q of lists)
+    for (const a of q.data?.albums ?? []) {
+      tracks.set(a.rating_key, a.tracks)
+      studios.set(a.rating_key, a.studio ?? null)
+    }
   /** An album's back, once its colour and track list are known (drawn once, then kept). */
-  const backOf = (a: FlowAlbum): string | null => {
-    const key = `${serverId}:${a.rating_key}`
+  // (Flipped and brought close, it's drawn three times as big: its text sharp.)
+  const backOf = (a: FlowAlbum, big = false): string | null => {
+    const key = `${serverId}:${a.rating_key}${big ? ':big' : ''}`
     if (backCache.has(key)) return backCache.get(key)!
     const colour = colours.get(a.rating_key)
     if (!colour || !listsSettled) return null
-    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null })
+    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null, studio: studios.get(a.rating_key), scale: big ? 3 : 1 })
     if (url) backCache.set(key, url)
     return url
   }
@@ -653,6 +673,12 @@ export function AlbumFlow({
       go(pos.current + s.v * 140)
     } else if (s.on !== null) {
       if (s.on !== goal.current) return go(s.on)
+      // Turned over: a click turns it back (not only Esc).
+      if (flipTo.current > 0) {
+        window.clearTimeout(openTimer.current)
+        lastClick.current = null
+        return unflip()
+      }
       // On the one in front: a click opens it, a double click flips it. So a click waits
       // a moment to see if another follows.
       const now = performance.now()
@@ -678,6 +704,7 @@ export function AlbumFlow({
     go(pos.current)
   }
 
+  const sleeveOf = useCallback((i: number) => parts.current.get(i)?.el?.querySelector<HTMLElement>('.flow-sleeve') ?? null, [])
   const register = useCallback((i: number, part: keyof Parts, node: HTMLElement | null) => {
     if (part === 'el') {
       if (node) parts.current.set(i, { ...parts.current.get(i), el: node })
@@ -704,7 +731,30 @@ export function AlbumFlow({
   const rank = wearRank(album.play_rank)
 
   return (
-    <div ref={outerRef} className="space-y-4">
+    // (isolate: the albums' own layers, and the buttons over them, stay under the bar, the
+    // panels and now playing.)
+    <div ref={outerRef} className="isolate space-y-4">
+      {/* Moving through them, above them: the slider, then the A–Z. */}
+      <div className="grid justify-items-center gap-1.5">
+        <div className="flex w-full max-w-xl items-center gap-3">
+          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, last)}
+            value={current}
+            onChange={(e) => go(Number(e.target.value))}
+            aria-label="Move through the albums"
+            className="min-w-0 flex-1"
+            style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
+          />
+          <StepButton label="Next album" disabled={current === last} onClick={() => go(goal.current + 1)} />
+          <span className="whitespace-nowrap text-xs text-muted tabular-nums">
+            {formatCount(current + 1)} of {formatCount(total)}
+          </span>
+        </div>
+        {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
+      </div>
       <div
         ref={stageRef}
         role="region"
@@ -729,7 +779,7 @@ export function AlbumFlow({
                 wear={mode === 'crate' ? wearLevel(a.plays, a.play_rank) : 0}
                 sealed={mode === 'crate' && Boolean(albums[i]) && !a.plays}
                 colour={colours.get(a.rating_key) ?? null}
-                back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a) : null}
+                back={(mode === 'crate' || flipped === i) && albums[i] ? backOf(a, flipped === i) : null}
                 register={register}
                 onColour={onColour}
               />
@@ -738,7 +788,7 @@ export function AlbumFlow({
           {flipped !== null && albums[flipped] && (
             // The flipped album's record: black, or in colour for a special edition.
             <div ref={lpRef} aria-hidden className="flow-lp" style={{ visibility: 'hidden' }}>
-              <div style={{ background: vinylLook(albums[flipped]!.rating_key, isSpecialEdition(albums[flipped]!.title)) }}>
+              <div style={{ background: recordLook(albums[flipped]!) }}>
                 <div className="flow-label" style={{ background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR), inset: `${labelInset(recordInches(albums[flipped]!.release_type))}%` }}>
                   <div className="absolute inset-[44%] rounded-full bg-black/85" />
                 </div>
@@ -746,6 +796,17 @@ export function AlbumFlow({
             </div>
           )}
         </div>
+        {turned && flipped !== null && albums[flipped] && (
+          <BackSongs
+            key={albums[flipped]!.rating_key}
+            serverId={serverId}
+            album={albums[flipped]!}
+            tracks={tracks.get(albums[flipped]!.rating_key) ?? []}
+            sleeve={sleeveOf}
+            index={flipped}
+            stage={stageRef}
+          />
+        )}
         {mode === 'stage' && onWide && (
           <Tooltip content={wide ? 'Back to the page’s width' : 'Wider: the window’s width'} className="absolute bottom-3 right-3 z-[5000]">
             <button
@@ -804,31 +865,13 @@ export function AlbumFlow({
           )}
         </p>
         {loaded && <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />}
-        <div className="mt-1 flex w-full max-w-xl items-center gap-3">
-          <StepButton label="Previous album" disabled={current === 0} onClick={() => go(goal.current - 1)} back />
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, last)}
-            value={current}
-            onChange={(e) => go(Number(e.target.value))}
-            aria-label="Move through the albums"
-            className="min-w-0 flex-1"
-            style={{ '--fill': `${last > 0 ? (current / last) * 100 : 0}%` } as CSSProperties}
-          />
-          <StepButton label="Next album" disabled={current === last} onClick={() => go(goal.current + 1)} />
-          <span className="whitespace-nowrap text-xs text-muted tabular-nums">
-            {formatCount(current + 1)} of {formatCount(total)}
-          </span>
-        </div>
-        {index && index.length > 1 && <JumpTo index={index} current={current} onJump={go} />}
       </div>
       {asking && (
         <Dialog title="Open the album, or flip it?" onClose={() => answer(null)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
             <p>
               A click opens the album’s page. A <strong>double click</strong> flips the cover round to its back showing its track list (the{' '}
-              <kbd className="rounded border border-border px-1">F</kbd> key does too; <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
+              <kbd className="rounded border border-border px-1">F</kbd> key does too; a click, <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
               <kbd className="rounded border border-border px-1">Esc</kbd> flips it back).
             </p>
             <div className="flex flex-wrap gap-2">
@@ -940,34 +983,142 @@ const Sleeve = memo(function Sleeve({
   )
 })
 
+/** A flipped album's songs, over its back where they're drawn: a click plays the album from that
+ * song. (The back is a picture; these sit on its rows.) */
+/** The album's record, as it's pressed (vinylOf): black, or coloured. */
+function recordLook(a: FlowAlbum): string {
+  const pressed = vinylOf(a.rating_key, a.title, a.year)
+  return vinylLook(a.rating_key, pressed.coloured, pressed.kind)
+}
+
+function BackSongs({
+  serverId,
+  album,
+  tracks,
+  sleeve,
+  index,
+  stage,
+}: {
+  serverId: number
+  album: FlowAlbum
+  tracks: { title: string; rating_key?: number }[]
+  sleeve: (index: number) => HTMLElement | null
+  index: number
+  stage: RefObject<HTMLDivElement | null>
+}) {
+  const [box, setBox] = useState<{ left: number; top: number; side: number } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = sleeve(index)
+      const within = stage.current?.getBoundingClientRect()
+      if (!el || !within) return setBox(null)
+      const r = el.getBoundingClientRect()
+      setBox({ left: r.left - within.left, top: r.top - within.top, side: r.width })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [sleeve, index, stage])
+  if (!box) return null
+  const pct = (n: number) => `${(n / 400) * 100}%`
+  return (
+    // (Only its tracks take a click: anywhere else on the back reaches the album, turning it
+    // back to its front.)
+    <div className="pointer-events-none absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its tracks`}>
+      {backRows(tracks.length).map(({ k, x, y, row, width }) => {
+        const t = tracks[k]
+        if (t.rating_key === undefined) return null
+        return (
+          <button
+            key={k}
+            type="button"
+            role="listitem"
+            aria-label={`Play ${t.title}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => void play(serverId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
+            className="pointer-events-auto absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+            style={{ left: pct(x - 5), top: pct(y - 12), width: pct(width + 8), height: pct(Math.max(14, row - 1)) }}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
 const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 
 /** Letters (or decades) to jump to: A to Z with the ones nothing starts with dimmed, or the
  * decades there are; the one the album in front is under is lit. */
-function JumpTo({ index, current, onJump }: { index: { label: string; position: number }[]; current: number; onJump: (position: number) => void }) {
-  const at = new Map(index.map((e) => [e.label, e.position]))
+type IndexEntry = { label: string; position: number; parts?: { label: string; position: number }[] }
+
+/** How long the pointer rests on a letter before its narrower jumps pop out (ms). */
+const PARTS_AFTER = 1000
+
+function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: number; onJump: (position: number) => void }) {
+  const at = new Map(index.map((e) => [e.label, e]))
   const letters = index.every((e) => e.label.length === 1)
   const labels = letters ? [...(at.has('#') ? ['#'] : []), ...LETTERS] : index.map((e) => e.label)
   // The one in front is under the last that starts at or before it.
   const here = index.reduce<string | null>((found, e) => (e.position <= current ? e.label : found), null)
+  // A letter with many albums: resting on it a moment pops out its narrower jumps (LA, LE…).
+  const [open, setOpen] = useState<string | null>(null)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const rest = (label: string) => {
+    window.clearTimeout(timer.current)
+    if (open) return setOpen(at.get(label)?.parts?.length ? label : null)
+    if (at.get(label)?.parts?.length) timer.current = window.setTimeout(() => setOpen(label), PARTS_AFTER)
+  }
+  const leave = () => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setOpen(null), 300)
+  }
+  const parts = open ? (at.get(open)?.parts ?? []) : []
   return (
-    <nav aria-label="Jump to" className="flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1">
+    <nav aria-label="Jump to" className="relative flex max-w-full flex-wrap justify-center gap-x-0.5 gap-y-1" onMouseLeave={leave}>
       {labels.map((label) => {
-        const position = at.get(label)
+        const entry = at.get(label)
+        const position = entry?.position
         return (
-          <button
-            key={label}
-            type="button"
-            disabled={position === undefined}
-            aria-label={`Jump to ${label}`}
-            aria-current={label === here ? 'true' : undefined}
-            onClick={() => position !== undefined && onJump(position)}
-            className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
-              label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
-            }`}
-          >
-            {label}
-          </button>
+          <span key={label} className="relative">
+            <button
+              type="button"
+              disabled={position === undefined}
+              aria-label={`Jump to ${label}`}
+              aria-current={label === here ? 'true' : undefined}
+              aria-expanded={entry?.parts?.length ? open === label : undefined}
+              onMouseEnter={() => rest(label)}
+              onClick={() => position !== undefined && onJump(position)}
+              className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
+                label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
+              }`}
+            >
+              {label}
+            </button>
+            {open === label && parts.length > 0 && (
+              <span
+                role="group"
+                aria-label={`Within ${label}`}
+                onMouseEnter={() => window.clearTimeout(timer.current)}
+                className="absolute left-1/2 top-full z-30 mt-1 flex -translate-x-1/2 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-xl"
+              >
+                {parts.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-label={`Jump to ${p.label}`}
+                    onClick={() => {
+                      onJump(p.position)
+                      setOpen(null)
+                    }}
+                    className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
         )
       })}
     </nav>

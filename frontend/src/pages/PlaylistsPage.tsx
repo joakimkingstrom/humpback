@@ -2,6 +2,9 @@ import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { NewButton } from '../components/NewButton'
+import { usePlayMode } from '../player/mode'
+import { start } from '../player/engine'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl, useTags } from '../api/library'
@@ -9,8 +12,10 @@ import {
   fetchTagArtists,
   useDeletePlaylist,
   usePlaylist,
+  useAdoptPlexPlaylist,
   usePlaylists,
   usePlaylistSearch,
+  usePlexPlaylists,
   usePlaylistSongs,
   usePreview,
   useRebuildPlaylist,
@@ -19,12 +24,14 @@ import {
   type Definition,
   type Playlist,
   type PlaylistDetail,
+  type PlexPlaylist,
   type Schedule,
   type SeedArtist,
   type SeedTrack,
 } from '../api/playlists'
 import { Dialog } from '../components/Dialog'
-import { DjDials, NO_DIALS, type DialValues } from '../components/DjDials'
+import { DjDials, type DialValues } from '../components/DjDials'
+import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { Segmented } from '../components/Segmented'
@@ -48,12 +55,12 @@ const COVERS: { value: CoversRule; label: string }[] = [
 ]
 const LYRICS: { value: LyricsRule; label: string }[] = [
   { value: 'any', label: 'With or without lyrics' },
-  { value: 'with', label: 'Only songs with lyrics' },
+  { value: 'with', label: 'Only tracks with lyrics' },
   { value: 'synced', label: 'Only synced lyrics' },
   { value: 'word', label: 'Only word-synced lyrics' },
 ]
 const FRESH_DAYS = [7, 14, 30, 60, 90].map((n) => ({ value: n, label: `${n} days` }))
-const FRESH_SONGS = [1, 2, 3, 5, 10].map((n) => ({ value: n, label: n === 1 ? 'song' : `${n} songs` }))
+const FRESH_SONGS = [1, 2, 3, 5, 10].map((n) => ({ value: n, label: n === 1 ? 'track' : `${n} tracks` }))
 type Op = 'AND' | 'OR'
 
 const SCHEDULES: { value: Schedule; label: string }[] = [
@@ -88,7 +95,7 @@ export function PlaylistsPage() {
   return (
     <>
       <p className="mb-4 text-sm text-muted">
-        Playlists built from artists, songs, and genres, saved to Plex under your own account.
+        Playlists built from artists, tracks, and genres, saved to Plex under your own account.
       </p>
       {blocker ?? <Playlists serverId={active!.id} />}
     </>
@@ -147,12 +154,12 @@ function SetlistMissing({ playlist }: { playlist: Playlist }) {
   const setlist = (playlist.display as { setlist?: SetlistDisplay } | null)?.setlist
   if (!setlist) return null
   const count = setlist.missing_count ?? setlist.missing.length
-  if (count === 0) return <p className="text-xs text-muted">Every song from the setlists is in your library.</p>
+  if (count === 0) return <p className="text-xs text-muted">Every track from the setlists is in your library.</p>
   const artists = new Set(setlist.missing.map((m) => m.artist)).size
   return (
     <details className="text-xs text-muted">
       <summary className="cursor-pointer hover:text-text">
-        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} songs {count === 1 ? "isn't" : "aren't"} in your library
+        {formatCount(count)} of the setlists' {formatCount(setlist.songs)} tracks {count === 1 ? "isn't" : "aren't"} in your library
       </summary>
       <ul className="mt-1 space-y-0.5 pl-4">
         {setlist.missing.map((m) => (
@@ -183,6 +190,7 @@ function Playlists({ serverId }: { serverId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList serverId={serverId} view={view} />
+      <PlexPlaylists serverId={serverId} />
     </div>
   )
 }
@@ -250,6 +258,13 @@ const ICONS = {
     </>
   ),
   delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
+  adopt: (
+    <>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M5 19h14" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -269,6 +284,78 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[name]}
     </svg>
+  )
+}
+
+/** Your other playlists in Plex (made in Plex or Plexamp, or imported from a file or a link):
+ * to play, and (not in Play) a regular one brought into Plekstender to edit. */
+function PlexPlaylists({ serverId }: { serverId: number }) {
+  const found = usePlexPlaylists(serverId)
+  const adopt = useAdoptPlexPlaylist(serverId)
+  const play = usePlayMode()
+  const [error, setError] = useState<string | null>(null)
+  if (!found.data?.length) return null
+  const button = 'grid size-8 place-items-center rounded-md hover:bg-white/15 disabled:opacity-40'
+  return (
+    <section className="space-y-3" aria-labelledby="plex-playlists">
+      <div>
+        <h2 id="plex-playlists" className="font-display text-lg font-bold">
+          In Plex
+        </h2>
+        <p className="text-sm text-muted">Your other playlists in Plex: made in Plex or Plexamp, or imported.</p>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Playlists in Plex">
+        {found.data.map((p: PlexPlaylist) => {
+          const pic = imageUrl(serverId, p.picture, 400)
+          const go = () => void start(serverId, { kind: 'playlist', key: p.key }, p.title)
+          return (
+            <li key={p.key} className="group relative overflow-hidden rounded-2xl bg-surface-2">
+              <button type="button" onClick={go} aria-label={`Play ${p.title}`} className="block w-full">
+                {pic ? (
+                  <img src={pic} alt="" loading="lazy" className="aspect-square w-full object-cover transition-opacity group-hover:opacity-90" />
+                ) : (
+                  <span className="flex aspect-square items-center justify-center text-muted" aria-hidden>
+                    <NoteIcon className="size-1/4" />
+                  </span>
+                )}
+              </button>
+              <div className="absolute right-2 top-2 flex gap-0.5 rounded-lg bg-black/55 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+                <Tooltip content="Play">
+                  <button type="button" aria-label={`Play ${p.title}`} onClick={go} className={button}>
+                    <Icon name="play" />
+                  </button>
+                </Tooltip>
+                {!play && !p.smart && (
+                  <Tooltip content="Bring into Plekstender, to edit here (the same playlist: nothing changes in Plex)">
+                    <button
+                      type="button"
+                      aria-label={`Bring ${p.title} into Plekstender`}
+                      disabled={adopt.isPending}
+                      onClick={() => {
+                        setError(null)
+                        adopt.mutate(p.key, { onError: (e) => setError(errorMessage(e)) })
+                      }}
+                      className={button}
+                    >
+                      {adopt.isPending && adopt.variables === p.key ? <Spinner small /> : <Icon name="adopt" />}
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-8 text-white">
+                <h3 className="truncate text-sm font-semibold">{p.title}</h3>
+                <p className="text-xs text-white/80">
+                  {p.smart ? 'Smart · ' : ''}
+                  {formatCount(p.tracks)} {p.tracks === 1 ? 'track' : 'tracks'}
+                  {p.duration_ms ? ` · ${formatListeningTime(p.duration_ms)}` : ''}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -326,7 +413,7 @@ function PlaylistActions({
 
 /** "42 songs · 2 h 51 min" */
 function songsAndLength(result: Result) {
-  return `${formatCount(result.count ?? 0)} ${result.count === 1 ? 'song' : 'songs'} · ${formatListeningTime(result.duration_ms ?? 0)}`
+  return `${formatCount(result.count ?? 0)} ${result.count === 1 ? 'track' : 'tracks'} · ${formatListeningTime(result.duration_ms ?? 0)}`
 }
 
 /** What doesn't fit on a card: the description, the setlists' songs, when it's rebuilt, the
@@ -390,6 +477,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
 
 function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) {
   const playlists = usePlaylists(serverId)
+  const play = usePlayMode()
   const [deleting, setDeleting] = useState<Playlist | null>(null)
   const [info, setInfo] = useState<Playlist | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -404,12 +492,8 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
         <p className="text-sm text-muted">
           {playlists.data.length === 0 ? '' : `${formatCount(playlists.data.length)} playlists`}
         </p>
-        <Link
-          to="/library/playlists/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
-        >
-          + New playlist
-        </Link>
+        {/* (Play: at the top right, by the page's name, as Radios' New station is.) */}
+        {!play && <NewButton to="/library/playlists/new" label="New playlist" />}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {playlists.data.length === 0 ? (
@@ -417,8 +501,8 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
           <div className="space-y-2 text-sm">
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
-              Start from a few artists, songs, or a genre, add similar artists, then keep only what you rate highly or each
-              artist's best-known songs. Playlists are saved to Plex, so they show up in Plexamp, and can refresh
+              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each
+              artist's best-known tracks. Playlists are saved to Plex, so they show up in Plexamp, and can refresh
               themselves daily, weekly, or monthly.
             </p>
           </div>
@@ -491,7 +575,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                           <span className="inline-flex items-center gap-1.5">
                             <NoteIcon />
-                            {formatCount(result.count)} {result.count === 1 ? 'song' : 'songs'}
+                            {formatCount(result.count)} {result.count === 1 ? 'track' : 'tracks'}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
                             <Icon name="clock" />
@@ -625,10 +709,10 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           <Notice tone="error">{errorMessage(songs.error)}</Notice>
         ) : songs.data.songs.length === 0 ? (
           <p className="text-sm text-muted">
-            {songs.data.built ? 'No songs in it: its rules match none right now.' : 'Not built yet: its songs show here once it’s in Plex.'}
+            {songs.data.built ? 'No tracks in it: its rules match none right now.' : 'Not built yet: its tracks show here once it’s in Plex.'}
           </p>
         ) : (
-          <ol className="-my-2 divide-y divide-border" aria-label="Songs">
+          <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
             {songs.data.songs.map((s, i) => (
               <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
                 <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
@@ -813,7 +897,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
     if (fromRediscover) return { ...start, name: 'Forgotten favourites', schedule: 'weekly' }
     // From the word cloud (Library → Stats): songs about a word, refreshed weekly.
     const word = !initial ? params.get('word')?.trim() : null
-    if (word) return { ...start, titleWords: [word], name: `Songs about ${word}`, schedule: 'weekly' }
+    if (word) return { ...start, titleWords: [word], name: `Tracks about ${word}`, schedule: 'weekly' }
     return start
   })
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -887,7 +971,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             <span>
               <span className="font-medium">Your forgotten favourites</span>
               <span className="block text-xs text-muted">
-                Songs you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so songs
+                Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks
                 you play drop out and new ones come in.
               </span>
             </span>
@@ -929,7 +1013,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                   <span>· the top</span>
                   <Select
                     size="sm"
-                    label="Songs from each album"
+                    label="Tracks from each album"
                     value={draft.newAlbums.per_album}
                     options={FRESH_SONGS}
                     onChange={(per_album) => set({ newAlbums: { ...draft.newAlbums!, per_album } })}
@@ -938,7 +1022,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 </div>
               ) : (
                 <span className="block text-xs text-muted">
-                  Each recently added album's most popular songs, so you hear what's new. Found again at each refresh.
+                  Each recently added album's most popular tracks, so you hear what's new. Found again at each refresh.
                 </span>
               )}
             </div>
@@ -955,9 +1039,9 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               }
             />
             <span>
-              <span className="font-medium">Every cover song</span>
+              <span className="font-medium">Every cover</span>
               <span className="block text-xs text-muted">
-                Every song in the library that's a cover of someone else's (Settings → Services → Cover songs finds them).
+                Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them).
                 Found again at each refresh, so newly found covers come in.
               </span>
             </span>
@@ -979,7 +1063,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             <span>
               <span className="font-medium">Your whole library</span>
               <span className="block text-xs text-muted">
-                Every song, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the
+                Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the
                 hits or the deep cuts, and towards your favourites.
               </span>
             </span>
@@ -988,7 +1072,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Words in the title">
               {draft.titleWords.map((w) => (
                 <Chip key={w} label={`Remove “${w}”`} onRemove={() => set({ titleWords: draft.titleWords.filter((x) => x !== w) })}>
-                  Songs with “{w}” in the title
+                  Tracks with “{w}” in the title
                 </Chip>
               ))}
             </ul>
@@ -1036,7 +1120,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             <div className="flex flex-wrap items-center gap-3">
               <Select label="Refresh" value={draft.schedule} options={SCHEDULES} onChange={(schedule) => set({ schedule })} />
               <p className="text-xs text-muted">
-                A refresh picks the songs again and replaces them in the same Plex playlist.
+                A refresh picks the tracks again and replaces them in the same Plex playlist.
               </p>
             </div>
             {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
@@ -1109,8 +1193,8 @@ function StartFrom({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-          placeholder="Search artists and songs"
-          aria-label="Search artists and songs"
+          placeholder="Search artists and tracks"
+          aria-label="Search artists and tracks"
           className="min-w-0 flex-1 basis-56 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
         />
         <Select label="Genre, style, or mood" className="max-w-full" value={0} options={tagOptions} onChange={(id) => void pickTag(id)} />
@@ -1132,7 +1216,7 @@ function StartFrom({
                   <ResultRow key={a.rating_key} serverId={serverId} thumb={a.thumb} title={a.title} round onAdd={() => onArtist(a)} label={`Add ${a.title}`} />
                 ))}
               </ResultGroup>
-              <ResultGroup title="Songs">
+              <ResultGroup title="Tracks">
                 {results.data.tracks.map((t) => (
                   <ResultRow
                     key={t.rating_key}
@@ -1219,7 +1303,7 @@ function Chip({ children, onRemove, label }: { children: ReactNode; onRemove: ()
 
 function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set: (patch: Partial<Draft>) => void }) {
   if (draft.artists.length === 0 && draft.tracks.length === 0)
-    return hasFinder(draft) ? null : <p className="mt-3 text-sm text-muted">Nothing chosen yet. Artists bring all their songs; songs are always included.</p>
+    return hasFinder(draft) ? null : <p className="mt-3 text-sm text-muted">Nothing chosen yet. Artists bring all their tracks; tracks are always included.</p>
   return (
     <div className="mt-4 space-y-3">
       {draft.artists.length > 0 && (
@@ -1350,7 +1434,7 @@ function Suggestions({
             </SuggestionRow>
           )}
           {sonicTracks.length > 0 && (
-            <SuggestionRow title="Sonically similar songs">
+            <SuggestionRow title="Sonically similar tracks">
               {sonicTracks.map((t) => (
                 <AddChip key={t.rating_key} onAdd={() => onTrack(t)} label={`Add ${t.title}`}>
                   {t.artist && <span className="opacity-70">{t.artist} ·</span>}
@@ -1401,7 +1485,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
               checked={draft.includeUnrated}
               onChange={(e) => set({ includeUnrated: e.target.checked })}
             />
-            Include unrated songs
+            Include unrated tracks
           </label>
         )}
       </RuleRow>
@@ -1412,19 +1496,19 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           onChange={(topPercent) => set({ topPercent })}
           options={TOP_PERCENT.map((p) => ({
             value: p,
-            label: p === 0 ? 'All songs' : `Each artist's top ${p}%`,
+            label: p === 0 ? 'All tracks' : `Each artist's top ${p}%`,
           }))}
         />
       </RuleRow>
       <RuleRow label="Covers">
         <Select label="Covers" value={draft.covers} onChange={(covers) => set({ covers })} options={COVERS} />
         {draft.covers !== 'any' && (
-          <span className="text-xs text-muted">Songs found to be covers (Settings → Services → Cover songs).</span>
+          <span className="text-xs text-muted">Tracks found to be covers (Settings → Services → Cover tracks).</span>
         )}
       </RuleRow>
       <RuleRow label="Lyrics">
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
-        {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the songs’ files (or next to them).</span>}
+        {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the tracks’ files (or next to them).</span>}
       </RuleRow>
       {both && (
         <RuleRow label="Combine">
@@ -1444,7 +1528,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           label="Size"
           value={draft.limit}
           onChange={(limit) => set({ limit })}
-          options={LIMITS.map((n) => ({ value: n, label: n === 0 ? 'Every matching song' : `Up to ${n} songs` }))}
+          options={LIMITS.map((n) => ({ value: n, label: n === 0 ? 'Every matching track' : `Up to ${n} tracks` }))}
         />
       </RuleRow>
       <RuleRow label="Sort">
@@ -1468,7 +1552,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         limited={draft.limit > 0}
       />
       <p className="text-xs text-muted">
-        Songs released more than once (remasters, compilations) count once. Chosen songs are always kept.
+        Tracks released more than once (remasters, compilations) count once. Chosen tracks are always kept.
       </p>
     </div>
   )
@@ -1502,7 +1586,7 @@ function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag
         </span>
       ))}
       <Select
-        label="Only songs with a genre, style, or mood"
+        label="Only tracks with a genre, style, or mood"
         size="sm"
         value={0}
         onChange={(id) => {
@@ -1525,18 +1609,18 @@ function Preview({ serverId, definition }: { serverId: number; definition: Defin
   return (
     <Card title="Preview" action={preview.isFetching ? <Spinner small /> : undefined}>
       {definition === null ? (
-        <p className="text-sm text-muted">Choose some artists or songs to see what the playlist will hold.</p>
+        <p className="text-sm text-muted">Choose some artists or tracks to see what the playlist will hold.</p>
       ) : preview.isPending ? (
         <Spinner />
       ) : preview.isError ? (
         <Notice tone="error">{errorMessage(preview.error)}</Notice>
       ) : preview.data.count === 0 ? (
-        <p className="text-sm text-muted">No songs match. Loosen the rules or add more artists.</p>
+        <p className="text-sm text-muted">No tracks match. Loosen the rules or add more artists.</p>
       ) : (
         <div className="space-y-3">
           <div>
             <p className="font-display text-2xl font-bold">
-              {formatCount(preview.data.count)} songs
+              {formatCount(preview.data.count)} tracks
             </p>
             <p className="text-sm text-muted">
               {formatListeningTime(preview.data.duration_ms)} · {formatCount(preview.data.artists)}{' '}

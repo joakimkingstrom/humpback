@@ -17,7 +17,7 @@ from plekstender.sync.parse import normalise_artist, normalise_title
 
 # Last.fm listens have no duration; listening time counts them at a typical song length.
 ASSUMED_DURATION_MS = 215_000
-RANGE_PATTERN = r"^(7d|30d|365d|all|y\d{4})$"
+RANGE_PATTERN = r"^(7d|30d|365d|all|y\d{4}|yearago)$"
 
 Bucket = Literal["day", "week", "month"]
 
@@ -43,7 +43,8 @@ class Period:
 
 
 def resolve_period(key: str, tz: ZoneInfo, now: dt.datetime | None = None) -> Period:
-    """A range key ("7d", "30d", "365d", "y2024", "all") as times in the user's zone."""
+    """A range key ("7d", "30d", "365d", "y2024", "all", "yearago": this week a year ago,
+    the seven days around today's date last year) as times in the user's zone."""
     now = now or dt.datetime.now(dt.UTC)
     local_now = now.astimezone(tz)
     today = dt.datetime.combine(local_now.date(), dt.time(), tz)
@@ -61,6 +62,9 @@ def resolve_period(key: str, tz: ZoneInfo, now: dt.datetime | None = None) -> Pe
         return Period(key, start, end, dt.datetime(year - 1, 1, 1, tzinfo=tz), "week")
     if key == "all":
         return Period(key, None, now, None, "month")
+    if key == "yearago":
+        ago = today - dt.timedelta(days=365)
+        return Period(key, ago - dt.timedelta(days=3), ago + dt.timedelta(days=4), None, "day")
     raise StatsError(f"Unknown range {key!r}.")
 
 
@@ -121,6 +125,9 @@ class Top:
     previous_rank: int | None = None
     rating_key: int | None = None
     thumb: str | None = None
+    # Tracks: the song itself (rating_key is its album), and the album's artist.
+    track_key: int | None = None
+    artist_rating_key: int | None = None
 
 
 _GROUPS: dict[str, tuple[Any, ...]] = {
@@ -270,6 +277,8 @@ async def link_library(
             album_artist.c.title,
             Track.album_rating_key,
             Album.thumb,
+            Track.rating_key,
+            Track.artist_rating_key,
         )
         .join(UserItemState, and_(visible, UserItemState.rating_key == Track.rating_key))
         .outerjoin(
@@ -286,13 +295,17 @@ async def link_library(
         .where(Track.server_id == server_id, Track.title_norm.in_({i.keys[1] for i in items}))
         .order_by(Track.album_rating_key)
     )
-    tracks: dict[tuple[str, ...], tuple[int | None, str | None]] = {}
-    for title_norm, original, artist, album_key, thumb in track_rows.all():
+    tracks: dict[tuple[str, ...], tuple[int | None, str | None, int, int | None]] = {}
+    for title_norm, original, artist, album_key, thumb, key, artist_key in track_rows.all():
         for name in (original, artist):
             if name:
-                tracks.setdefault((normalise_artist(name), title_norm), (album_key, thumb))
+                tracks.setdefault(
+                    (normalise_artist(name), title_norm), (album_key, thumb, key, artist_key)
+                )
     for item in items:
-        item.rating_key, item.thumb = tracks.get(item.keys, (None, None))
+        found = tracks.get(item.keys)
+        if found:
+            item.rating_key, item.thumb, item.track_key, item.artist_rating_key = found
 
 
 async def listening_days(db: AsyncSession, user_id: int, tz: ZoneInfo) -> list[dt.date]:

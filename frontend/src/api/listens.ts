@@ -11,7 +11,7 @@ export const SOURCES: Record<ListenSource, string> = {
 
 const PAGE = 50
 
-export const listenKeys = {
+const listenKeys = {
   all: ['listens'] as const,
   summary: ['listens', 'summary'] as const,
   list: ['listens', 'list'] as const,

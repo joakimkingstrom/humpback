@@ -1,0 +1,523 @@
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { NavLink, useNavigate, useParams } from 'react-router'
+import { Select } from '../components/Select'
+import { QUALITIES, type Quality } from '../player/quality'
+import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
+import { Segmented } from '../components/Segmented'
+import { Switch } from '../components/Switch'
+import { CastSettings } from '../components/CastSettings'
+import { SharingSettings } from '../components/SharingSettings'
+import { ShortcutSettings } from '../components/ShortcutSettings'
+import { ThemeOptions } from '../components/ThemeOptions'
+import { Card } from '../components/ui'
+import { useTheme } from '../theme'
+import { AppearancePage } from './SettingsPage'
+import { ServersPage } from './ServersPage'
+
+/** Settings → Player's pages (a sidebar, as App's has): what the player does, each its own page. */
+const PLAYER_PAGES = [
+  { slug: 'playing', label: 'Playing' },
+  { slug: 'fades', label: 'Fades and skipping' },
+  { slug: 'radios', label: 'Radios and MOAR!' },
+  { slug: 'layout', label: 'Layout' },
+  { slug: 'casting', label: 'Casting' },
+  { slug: 'links', label: 'Public links' },
+  { slug: 'shortcuts', label: 'Keyboard shortcuts' },
+] as const
+type PlayerPage = (typeof PLAYER_PAGES)[number]['slug']
+
+/** Settings → Player: how the player behaves (as in the Play mockup's Player tab), a page for
+ * each part, chosen in the sidebar. */
+export function PlayerSettingsPage() {
+  const { part } = useParams()
+  const navigate = useNavigate()
+  const page: PlayerPage = PLAYER_PAGES.find((p) => p.slug === part)?.slug ?? 'playing'
+  const title = PLAYER_PAGES.find((p) => p.slug === page)!.label
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
+  return (
+    <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+      <nav aria-label="Player settings" className="hidden lg:block">
+        {PLAYER_PAGES.map((p) => (
+          <NavLink key={p.slug} to={`/settings/player/${p.slug}`} className={() => link({ isActive: p.slug === page })}>
+            {p.label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="min-w-0">
+        <div className="mb-4 lg:hidden">
+          <Select label="Player settings" value={page} options={PLAYER_PAGES.map((p) => ({ value: p.slug, label: p.label }))} onChange={(slug) => navigate(`/settings/player/${slug}`)} />
+        </div>
+        <h2 className="mb-4 hidden text-lg font-semibold lg:block">{title}</h2>
+        {page === 'playing' && <Playing />}
+        {page === 'fades' && <Fades />}
+        {page === 'radios' && <Radios />}
+        {page === 'layout' && <Layout />}
+        {page === 'casting' && <CastSettings />}
+        {page === 'links' && <SharingSettings />}
+        {page === 'shortcuts' && <ShortcutSettings />}
+      </div>
+    </div>
+  )
+}
+
+function usePut() {
+  const settings = usePlayerSettings()
+  const save = useSetPreferences()
+  return [settings, (patch: Partial<PlayerSettings>) => save.mutate({ player: { ...settings, ...patch } })] as const
+}
+
+function Playing() {
+  const [settings, put] = usePut()
+  const taps: [PlayerSettings['tap'], string, string][] = [
+    ['one', '1-tap', "A cover's play button plays it, and its … opens the quick menu (play next, radio, go to the artist…)."],
+    ['two', '2-tap', 'A click on a cover or a track opens the quick menu, and the choice is the second tap. No play or … buttons.'],
+  ]
+  return (
+    <div className="space-y-6">
+      <Card title="Tapping a cover">
+        <div role="radiogroup" aria-label="Tapping a cover" className="grid gap-3 sm:grid-cols-2">
+          {taps.map(([value, name, about]) => (
+            <label
+              key={value}
+              className={`cursor-pointer rounded-xl border p-3 text-sm ${settings.tap === value ? 'border-accent bg-accent/10' : 'border-border hover:border-muted'}`}
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <input type="radio" name="tap" value={value} checked={settings.tap === value} onChange={() => put({ tap: value })} />
+                {name}
+              </span>
+              <span className="mt-1.5 block text-muted">{about}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
+      </Card>
+      <Card title="Listening history">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Record what plays</span>
+            <span className="block text-muted">
+              What you play goes into Plex&rsquo;s history, and from there into Plekstender&rsquo;s and any scrobbling (ListenBrainz, Last.fm). Off:
+              nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar
+              says so.
+            </span>
+          </span>
+        </label>
+      </Card>
+      <Card title="Autoplay">
+        <div className="space-y-4 text-sm">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">On</span>
+              <span className="block text-muted">
+                When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by one, nor a radio
+                (it goes on by itself).
+              </span>
+            </span>
+          </label>
+          <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
+            <span>
+              <span id="autoplay-albums" className="block font-medium">
+                After an album
+              </span>
+              <span className="block text-muted">Anything else (and an album with none after it): a radio of its last track.</span>
+            </span>
+            <Segmented
+              label="After an album"
+              value={settings.autoplay_albums}
+              options={[
+                ['next', 'Their next album'],
+                ['previous', 'The one before'],
+                ['radio', 'A radio'],
+              ]}
+              onChange={(autoplay_albums) => put({ autoplay_albums })}
+              size="sm"
+            />
+          </div>
+          <label className={`flex items-start gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
+            <input
+              type="checkbox"
+              checked={settings.autoplay_recent}
+              disabled={!settings.autoplay}
+              onChange={(e) => put({ autoplay_recent: e.target.checked })}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">Add to Recently played</span>
+              <span className="block text-muted">What autoplay starts goes into Play&rsquo;s Recently played, as what you start does.</span>
+            </span>
+          </label>
+          <p className="text-xs text-muted">The artist&rsquo;s next album is the one released after it (1970&rsquo;s, then 1971&rsquo;s).</p>
+        </div>
+      </Card>
+      <Card title="Quality">
+        <div className="space-y-4 text-sm">
+          <p className="text-muted">
+            How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD quality),
+            and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track once, a second or
+            two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+          </p>
+          {(
+            [
+              ['quality', 'quality-home', 'On Wi-Fi and wired'],
+              ['quality_mobile', 'quality-mobile', 'On mobile data'],
+            ] as const
+          ).map(([key, id, name]) => (
+            <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+              <span id={id} className="font-medium">
+                {name}
+              </span>
+              <Select<Quality> labelledBy={id} size="sm" value={settings[key]} options={QUALITIES} onChange={(value) => put({ [key]: value })} />
+            </div>
+          ))}
+          <p className="text-xs text-muted">
+            Only some browsers say when they&rsquo;re on mobile data (Chrome on Android does; Safari doesn&rsquo;t). Where one can&rsquo;t tell, the
+            first is used.
+          </p>
+        </div>
+      </Card>
+      <Levelling settings={settings} put={put} />
+    </div>
+  )
+}
+
+const DB = (from: number, to: number, sign = true) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i).map((v) => ({ value: v, label: `${sign && v > 0 ? '+' : ''}${v} dB` }))
+
+/** Loudness levelling (as Plexamp has it), and downmixing to stereo. */
+function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  const row = (id: string, name: string, about: string, control: ReactNode, dim = false) => (
+    <div className={`flex items-start justify-between gap-4 ${dim ? 'opacity-50' : ''}`}>
+      <span className="min-w-0">
+        <span id={id} className="block font-medium">
+          {name}
+        </span>
+        <span className="block text-xs text-muted">{about}</span>
+      </span>
+      <span className="shrink-0">{control}</span>
+    </div>
+  )
+  const on = settings.loudness
+  return (
+    <Card title="Loudness levelling">
+      <div className="space-y-4 text-sm">
+        {row('lv-on', 'Loudness levelling', 'Every track at the same loudness, from Plex’s analysis of it. An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.', <Switch on={on} onChange={(loudness) => put({ loudness })} labelledBy="lv-on" />)}
+        {row('lv-pre', 'Preamp', 'How much louder than the reference level (ReplayGain’s −18 LUFS) to play.', <Select<number> labelledBy="lv-pre" size="sm" value={settings.preamp_db} options={DB(-12, 12)} onChange={(preamp_db) => put({ preamp_db })} />, !on)}
+        {row('lv-lim', 'Limiter', 'Catches the peaks of a track that’s turned up, so nothing clips.', <Switch on={settings.limiter} onChange={(limiter) => put({ limiter })} labelledBy="lv-lim" disabled={!on} />, !on)}
+        {row('lv-head', 'Headroom', 'Without the limiter: turns everything down a little, so the loudest tracks have room before they clip.', <Select<number> labelledBy="lv-head" size="sm" value={-settings.headroom_db} options={DB(-12, 0)} onChange={(v) => put({ headroom_db: -v })} />, !on || settings.limiter)}
+        {row('lv-dsd', 'DSD gain', 'Added to DSD files, which are quiet once they’re turned into PCM to play.', <Select<number> labelledBy="lv-dsd" size="sm" value={settings.dsd_gain_db} options={DB(0, 12)} onChange={(dsd_gain_db) => put({ dsd_gain_db })} />)}
+        {row('lv-down', 'Downmix to stereo', 'Multichannel files (5.1 and the like) played as stereo, the centre and the surrounds folded into left and right.', <Switch on={settings.downmix} onChange={(downmix) => put({ downmix })} labelledBy="lv-down" />)}
+        <p className="text-xs text-muted">
+          In Safari, levelling only turns tracks down (so AirPlay keeps working), and on an iPhone or iPad the volume can’t be changed by a page at all. Casting
+          plays at the TV’s own level.
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+/** MOAR! by the artist: from the deep cuts to the favourites (saved a moment after it stops). */
+function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  const [pick, setPick] = useState(settings.moar_pick)
+  useEffect(() => {
+    if (pick === settings.moar_pick) return
+    const t = setTimeout(() => put({ moar_pick: pick }), 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick])
+  const byArtist = settings.moar_mode === 'artist'
+  return (
+    <div className={`mt-4 text-sm ${byArtist ? '' : 'opacity-50'}`}>
+      <span className="block font-medium">More by the artist: which tracks</span>
+      <span className="mt-2 flex items-center gap-3 text-xs text-muted">
+        <span>Deep cuts</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={pick}
+          disabled={!byArtist}
+          aria-label="Deep cuts to favourites"
+          onChange={(e) => setPick(Number(e.target.value))}
+          className="min-w-0 flex-1"
+          style={{ '--fill': `${pick * 100}%` } as CSSProperties}
+        />
+        <span>Favourites</span>
+      </span>
+      <span className="mt-1 block text-xs text-muted">How popular a track is (Last.fm) and how you’ve rated it, together.</span>
+    </div>
+  )
+}
+
+function Fades() {
+  const [settings, put] = usePut()
+  const ways: ['skip' | 'fade', string][] = [
+    ['skip', 'Skips at once'],
+    ['fade', 'Fades'],
+  ]
+  return (
+    <div className="space-y-6">
+      <Card title="Between tracks">
+        <div className="space-y-4 text-sm">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={settings.fades} onChange={(e) => put({ fades: e.target.checked })} className="mt-0.5" />
+            <span>
+              <span className="font-medium">Sweet fades</span>
+              <span className="block text-muted">
+                Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness analysis), so the music hardly dips and
+                nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each other on an album stay gapless.
+              </span>
+            </span>
+          </label>
+          <div className={`flex flex-wrap items-center gap-3 ${settings.fades ? '' : 'opacity-50'}`}>
+            <span className="font-medium">At most</span>
+            <FadeLength value={settings.fade_seconds} min={5} max={30} label="The longest a fade is" disabled={!settings.fades} onSave={(fade_seconds) => put({ fade_seconds })} />
+          </div>
+        </div>
+      </Card>
+      <Card title="When you skip">
+        <div className="space-y-4 text-sm">
+          {(
+            [
+              ['A click on Next', 'Previous, and picking a track in the queue, do the same.', 'skip_fade'],
+              ['Holding Next down', 'A long press on Next, in the bar or in now playing.', 'hold_fade'],
+            ] as const
+          ).map(([name, about, key]) => (
+            <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                <span className="block font-medium">{name}</span>
+                <span className="block text-muted">{about}</span>
+              </span>
+              <Segmented label={name} value={settings[key] ? 'fade' : 'skip'} options={ways} onChange={(v) => put({ [key]: v === 'fade' })} />
+            </div>
+          ))}
+          <div className={`flex flex-wrap items-center gap-3 ${settings.skip_fade || settings.hold_fade ? '' : 'opacity-50'}`}>
+            <span className="font-medium">Its fade takes</span>
+            <FadeLength
+              value={settings.skip_fade_seconds}
+              min={1}
+              max={10}
+              label="How long a fade when you skip takes"
+              disabled={!settings.skip_fade && !settings.hold_fade}
+              onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
+            />
+          </div>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function Radios() {
+  const [settings, put] = usePut()
+  return (
+    <div className="space-y-6">
+      <Card title="Radios">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>
+              <span className="block font-medium">How far Plex's radios roam</span>
+              <span className="block text-muted">Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.</span>
+            </span>
+            <Segmented
+              label="How far Plex's radios roam"
+              value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
+              options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
+              onChange={(n) => put({ radio_degrees: Number(n) })}
+            />
+          </div>
+        </div>
+      </Card>
+      <Card title="MOAR!">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-muted">
+            One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station
+            or DJ carries on as it was: the DJ doesn't play off it.
+          </span>
+          <Segmented
+            label="What MOAR! adds"
+            value={settings.moar_mode}
+            options={[
+              ['artist', 'More by the artist'],
+              ['alike', 'Something that sounds like it'],
+            ]}
+            onChange={(moar_mode) => put({ moar_mode })}
+          />
+        </div>
+        <MoarPick settings={settings} put={put} />
+      </Card>
+    </div>
+  )
+}
+
+function Layout() {
+  const [settings, put] = usePut()
+  const row = (name: string, about: string, control: ReactNode) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <span>
+        <span className="block font-medium">{name}</span>
+        <span className="block text-muted">{about}</span>
+      </span>
+      {control}
+    </div>
+  )
+  return (
+    <div className="space-y-6">
+      <Card title="Play mode">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={settings.sidebar} onChange={(e) => put({ sidebar: e.target.checked })} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Sidebar</span>
+            <span className="block text-muted">
+              Beside the page: your saved sessions, what you've pinned (from the menus of artists, albums, playlists and radios), your radios and your playlists.
+            </span>
+          </span>
+        </label>
+      </Card>
+      <Card title="Now playing">
+        <div className="space-y-4">
+          {row(
+            'The cover',
+            'Which side of the screen it sits on.',
+            <Segmented
+              label="The cover in now playing"
+              value={settings.cover_side}
+              options={[
+                ['left', 'On the left'],
+                ['right', 'On the right'],
+              ]}
+              onChange={(cover_side) => put({ cover_side })}
+            />,
+          )}
+          {row(
+            'The track list',
+            'A click on the big cover shows it.',
+            <Segmented
+              label="The track list"
+              value={settings.track_list}
+              options={[
+                ['flip', 'Turns the cover over'],
+                ['fade', 'Fades in'],
+              ]}
+              onChange={(track_list) => put({ track_list })}
+            />,
+          )}
+        </div>
+      </Card>
+      <Card title="The mini player">
+        {row(
+          'Its size',
+          'When you make the bar small (the button at its right end).',
+          <Segmented
+            label="The mini player's size"
+            value={settings.mini_size}
+            options={[
+              ['s', 'Small'],
+              ['m', 'Medium'],
+              ['l', 'Large'],
+            ]}
+            onChange={(mini_size) => put({ mini_size })}
+          />,
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** The fade length: moved freely, saved when let go. */
+function FadeLength({ value, min, max, label, disabled, onSave }: { value: number; min: number; max: number; label: string; disabled: boolean; onSave: (seconds: number) => void }) {
+  const [moving, setMoving] = useState<number | null>(null)
+  const shown = moving ?? value
+  const done = () => {
+    if (moving !== null && moving !== value) onSave(moving)
+    setMoving(null)
+  }
+  return (
+    <>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={shown}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(e) => setMoving(Number(e.target.value))}
+        onPointerUp={done}
+        onKeyUp={done}
+        onBlur={done}
+        className="w-48"
+        style={{ '--fill': `${((shown - min) / (max - min)) * 100}%` } as CSSProperties}
+      />
+      <span className="tabular-nums text-muted">
+        {shown} second{shown === 1 ? '' : 's'}
+      </span>
+    </>
+  )
+}
+
+/** Settings → Common: what both Play and Explore use: the theme and the look, and the Plex
+ * server. (Public links and casting are the Player's.) */
+export function CommonSettingsPage() {
+  const me = useMe()
+  const save = useSetPreferences()
+  const [theme, setChoice, choice] = useTheme()
+  const prefs = me.data?.preferences
+  return (
+    <div className="space-y-8">
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+          <ThemeOptions />
+          <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={Boolean(prefs?.theme)}
+              onChange={(e) => {
+                // The account keeps light or dark: the system's is each device's own.
+                if (e.target.checked && choice === 'system') setChoice(theme)
+                save.mutate({ theme: e.target.checked ? theme : null })
+              }}
+            />
+            <span>
+              <span className="font-medium">Use this theme on all your devices</span>
+              <span className="block text-xs text-muted">
+                Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now).
+                Off: each browser keeps its own.
+              </span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={prefs?.cover_colours === true}
+              onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">Colours from what's playing</span>
+              <span className="block text-xs text-muted">
+                The whole app takes its colours from the cover that's playing: the accent, and a tint of the background,
+                changing slowly from track to track. Pausing keeps them; stopping goes back to your own.
+              </span>
+            </span>
+          </label>
+          </Card>
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
+        <AppearancePage />
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
+        <ServersPage />
+      </section>
+    </div>
+  )
+}

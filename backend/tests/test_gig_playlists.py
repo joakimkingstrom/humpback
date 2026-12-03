@@ -27,11 +27,15 @@ from tests.fakes import CSRF, FakePlex
 from tests.test_playlists import run_queued_builds
 from tests.test_sync import owner_with_library
 
-TODAY = dt.datetime.now(dt.UTC).date()
+
+def today() -> dt.date:
+    """Today (UTC), as the server has it when asked: worked out each time, not when the file
+    is loaded, so a run that crosses midnight doesn't count yesterday as today."""
+    return dt.datetime.now(dt.UTC).date()
 
 
 def day(n: int) -> str:
-    return (TODAY + dt.timedelta(days=n)).strftime("%d-%m-%Y")
+    return (today() + dt.timedelta(days=n)).strftime("%d-%m-%Y")
 
 
 def setlist(artist: str, date: str, *songs: str | dict[str, Any]) -> dict[str, Any]:
@@ -123,14 +127,14 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
             LiveShow(
                 user_id=user_id, source="jambase", source_id="jambase:9", name="Radiohead",
                 festival=False, status="scheduled", venue="The O2", city="London", country="GB",
-                fetched_at=now, start_date=TODAY + dt.timedelta(days=10), starred_at=now,
+                fetched_at=now, start_date=today() + dt.timedelta(days=10), starred_at=now,
                 artists=[{"name": "Radiohead", "headliner": True, "server_id": sid, "rating_key": 100}],
                 performers=[{"name": "Radiohead", "headliner": True}],
             )
         )  # fmt: skip
         db.add(
             Gig(
-                user_id=user_id, date=TODAY - dt.timedelta(days=2), venue="Royal Albert Hall",
+                user_id=user_id, date=today() - dt.timedelta(days=2), venue="Royal Albert Hall",
                 city="London", artists=[{"name": "Portishead", "server_id": sid, "rating_key": 101}],
             )
         )  # fmt: skip
@@ -298,14 +302,14 @@ async def test_deleting_old_gig_playlists(
                 db.add(
                     GigPlaylist(
                         user_id=user_id, kind="after", ref=name, playlist_id=playlist.id,
-                        gig_date=TODAY - dt.timedelta(days=days_ago), songs=1,
+                        gig_date=today() - dt.timedelta(days=days_ago), songs=1,
                         made_at=now, refreshed_at=now,
                     )
                 )  # fmt: skip
         # A gig a few days ago, its playlist not made yet.
         db.add(
             Gig(
-                user_id=user_id, date=TODAY - dt.timedelta(days=4), venue="Royal Albert Hall",
+                user_id=user_id, date=today() - dt.timedelta(days=4), venue="Royal Albert Hall",
                 city="London", artists=[{"name": "Portishead", "server_id": sid, "rating_key": 101}],
             )
         )  # fmt: skip
@@ -339,8 +343,8 @@ async def test_deleting_old_gig_playlists(
     assert in_plex["recent"] in plex.library.playlists and in_plex["mine"] in plex.library.playlists
     items = (await owner.get("/api/gigs/playlists")).json()["items"]
     assert [(p["gig_date"], p["playlist_id"]) for p in items] == [
-        ((TODAY - dt.timedelta(days=5)).isoformat(), ids["recent"]),
-        ((TODAY - dt.timedelta(days=20)).isoformat(), None),
+        ((today() - dt.timedelta(days=5)).isoformat(), ids["recent"]),
+        ((today() - dt.timedelta(days=20)).isoformat(), None),
     ]
 
     # A gig older than the setting isn't looked up for a playlist only to delete it.

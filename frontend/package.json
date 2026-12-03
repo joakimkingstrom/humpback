@@ -1,7 +1,7 @@
 {
   "name": "plekstender-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,12 +11,21 @@
     "test": "vitest run",
     "preview": "vite preview",
     "gen:api": "cd ../backend && uv run plekstender openapi > openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 ../backend/openapi.json -o src/api/schema.d.ts",
-    "brand:sync": "cp ../branding/favicon.svg ../branding/favicon.ico ../branding/plekstender-loader.svg ../branding/icons/apple-touch-icon.png ../branding/icons/icon-192.png ../branding/icons/icon-512.png ../branding/icons/icon-maskable-512.png public/brand/"
+    "brand:sync": "cp ../branding/favicon.svg ../branding/favicon.ico ../branding/plekstender-loader.svg ../branding/icons/apple-touch-icon.png ../branding/icons/icon-192.png ../branding/icons/icon-512.png ../branding/icons/icon-maskable-512.png public/brand/",
+    "screenshots": "node scripts/screenshots/shoot.mjs",
+    "build:demo": "vite build --config vite.demo.config.ts --mode demo"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/homemade-apple": "^5.3.0",
+    "@fontsource/indie-flower": "^5.3.0",
+    "@fontsource/permanent-marker": "^5.3.0",
+    "@fontsource/reenie-beanie": "^5.3.0",
+    "@fontsource/shadows-into-light": "^5.3.0",
     "@tanstack/react-query": "^5.108.4",
     "d3-geo": "3.1.2",
+    "flag-icons": "^7.6.0",
     "maplibre-gl": "6.19.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
@@ -43,7 +52,7 @@
     "topojson-server": "3.0.1",
     "topojson-simplify": "3.0.3",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6",
+    "vite": "^8.4.0",
     "vitest": "^5.1.2"
   }
 }

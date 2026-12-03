@@ -159,18 +159,20 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
             ),
           )}
         </div>
-        <label className="flex items-center justify-between gap-2 text-xs text-muted">
-          Sort
-          <select
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <span id="artwork-sort">Sort</span>
+          <Select<ArtistSort>
+            labelledBy="artwork-sort"
+            size="sm"
             value={sort}
-            onChange={(e) => setSort(e.target.value as ArtistSort)}
-            className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-text"
-          >
-            <option value="name">Name</option>
-            <option value="added">Recently added</option>
-            <option value="changed">Recently changed</option>
-          </select>
-        </label>
+            onChange={setSort}
+            options={[
+              { value: 'name', label: 'Name' },
+              { value: 'added', label: 'Recently added' },
+              { value: 'changed', label: 'Recently changed' },
+            ]}
+          />
+        </div>
         <BulkStatus serverId={serverId} todo={counts.none ?? 0} />
         {artists.isPending ? (
           <Spinner small />

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isSpecialEdition, labelInset, recordInches, sleeveScale, vinylLook } from './albumArt'
+import { isSpecialEdition, labelInset, recordInches, sleeveScale, vinylLook, vinylOf } from './albumArt'
 
 it('presses albums on 12 inches, EPs and demos on 10, and singles on 7', () => {
   expect(recordInches('Album')).toBe(12)
@@ -43,4 +43,27 @@ it('keeps the label the same real size on every record', () => {
   expect(100 - 2 * labelInset(7)).toBeCloseTo((32 * 12) / 7)
   // Its real width: share of the record times the record's inches is the same.
   for (const inches of [12, 10, 7]) expect(((100 - 2 * labelInset(inches)) / 100) * inches).toBeCloseTo(3.84)
+})
+
+it('presses about half of the last couple of decades on coloured vinyl, and a few older ones in one colour', () => {
+  const share = (year: number | null) => {
+    const pressed = Array.from({ length: 4000 }, (_, i) => vinylOf(10_000 + i * 97, 'An Album', year))
+    return { coloured: pressed.filter((p) => p.coloured).length / pressed.length, kinds: new Set(pressed.filter((p) => p.coloured).map((p) => p.kind)) }
+  }
+  const recent = share(2015)
+  expect(recent.coloured).toBeGreaterThan(0.44)
+  expect(recent.coloured).toBeLessThan(0.56)
+  expect(recent.kinds).toEqual(new Set([undefined])) // (any kind)
+  const early = share(2002)
+  expect(early.coloured).toBeGreaterThan(0.2)
+  expect(early.coloured).toBeLessThan(0.3)
+  for (const year of [1975, null]) {
+    const old = share(year)
+    expect(old.coloured).toBeGreaterThan(0.03)
+    expect(old.coloured).toBeLessThan(0.1)
+    expect(old.kinds).toEqual(new Set([0])) // (one colour only)
+  }
+  // The same every time for an album; a special edition always coloured.
+  expect(vinylOf(42, 'An Album', 2015)).toEqual(vinylOf(42, 'An Album', 2015))
+  expect(vinylOf(42, 'OK Computer (Remastered)', 1997).coloured).toBe(true)
 })

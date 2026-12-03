@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { FlowMode } from '../albumViews'
 import { AlbumFlow } from './AlbumFlow'
 
@@ -182,6 +182,43 @@ it('jumps to a letter, lighting the one the album in front is under', () => {
   expect(screen.getByRole('button', { name: 'Jump to B' })).not.toHaveAttribute('aria-current')
 })
 
+it('pops out the narrower jumps under a letter with many albums, a moment after resting on it', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/library/albums']}>
+        <Routes>
+          <Route
+            path="/library/albums"
+            element={
+              <AlbumFlow
+                serverId={1}
+                albums={listOf(albums)}
+                total={120}
+                mode="crate"
+                index={[
+                  { label: 'B', position: 0 },
+                  { label: 'L', position: 12, parts: [{ label: 'LAB', position: 12 }, { label: 'LAC', position: 30 }, { label: 'LE', position: 44 }] },
+                ]}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const l = screen.getByRole('button', { name: 'Jump to L' })
+  fireEvent.mouseEnter(l)
+  expect(screen.queryByRole('group', { name: 'Within L' })).toBeNull() // (not straight away)
+  act(() => vi.advanceTimersByTime(1000))
+  const within = screen.getByRole('group', { name: 'Within L' })
+  expect([...within.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['LAB', 'LAC', 'LE'])
+  fireEvent.click(screen.getByRole('button', { name: 'Jump to LAC' }))
+  expect(screen.getByText('31 of 120')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Within L' })).toBeNull()
+})
+
 it('has no letters to jump to without an index (the sorts that have none)', () => {
   renderFlow()
   expect(screen.queryByRole('navigation', { name: 'Jump to' })).toBeNull()
@@ -200,7 +237,7 @@ it('explains the first click: a click opens the album, a double click flips it',
   click(front())
   const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
   expect(dialog).toHaveTextContent(/double click/)
-  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; F again or Esc flips it back).')
+  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; a click, F again or Esc flips it back).')
   fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
   expect(screen.getByText('the album page')).toBeInTheDocument()
   expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
@@ -348,4 +385,19 @@ it('stands smaller sleeves on the same floor in the crate (scaled about the foot
   const transform = (stage('as a crate of records').querySelector<HTMLElement>('[data-index="0"]') as HTMLElement).style.transform
   expect(transform).toMatch(/scale\(0\.58/)
   expect(transform).not.toMatch(/translateY\(/)
+})
+
+it('turns a flipped album back to its front with a click on its back (its tracks still play)', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+  // The back's track list takes clicks on its tracks only: the rest of it reaches the album.
+  const list = await screen.findByRole('list', { name: /its tracks/ })
+  expect(list.className).toContain('pointer-events-none')
+  for (const b of within(list).queryAllByRole('listitem')) expect(b.className).toContain('pointer-events-auto')
+  click(front())
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  expect(screen.queryByText('the album page')).toBeNull() // (turned back, not opened)
+  localStorage.clear()
 })

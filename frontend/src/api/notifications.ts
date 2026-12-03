@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, type Schemas } from './client'
+import { api, unwrap } from './client'
 
-export type AppNotification = Schemas['NotificationOut']
 const KEY = ['notifications'] as const
 
 export function useNotifications() {

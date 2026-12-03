@@ -49,7 +49,7 @@ it('turns gig playlists on and off, and lists the ones made', async () => {
   expect(await screen.findByRole('checkbox', { name: /After a gig/ })).toBeChecked()
   expect(before).not.toBeChecked()
   expect(await screen.findByRole('link', { name: 'Radiohead pre-gig playlist' })).toHaveAttribute('href', '/library/playlists/7')
-  expect(screen.getByText(/none of its songs are in your library/)).toBeInTheDocument()
+  expect(screen.getByText(/none of its tracks are in your library/)).toBeInTheDocument()
 
   // Turning one on saves it, and asks for the playlists now rather than within the hour.
   fireEvent.click(before)

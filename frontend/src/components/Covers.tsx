@@ -31,7 +31,7 @@ function SongLink({
   if (ratingKey && versions > 1)
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className="hover:text-text hover:underline" title="Every version of this song">
+        <button type="button" onClick={() => setOpen(true)} className="hover:text-text hover:underline" title="Every version of this track">
           {title}
         </button>
         {open && <SongVersions serverId={serverId} ratingKey={ratingKey} title={title} onClose={() => setOpen(false)} />}
@@ -96,7 +96,7 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
               versions={cover.original_versions ?? 0}
             />
           ) : (
-            <button type="button" onClick={() => setChoosing(true)} className="hover:text-text hover:underline" title="Songs with this title in the library">
+            <button type="button" onClick={() => setChoosing(true)} className="hover:text-text hover:underline" title="Tracks with this title in the library">
               {cover.title}
             </button>
           ))}
@@ -117,7 +117,7 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
   const chosen = songs.some((s) => s.original)
   return (
     <Dialog
-      title={title ? `Songs called “${title}”` : 'Songs with this title'}
+      title={title ? `Tracks called “${title}”` : 'Tracks with this title'}
       subtitle={found.data?.can_choose ? 'In the library, by other artists: choose the one this is a cover of.' : 'In the library, by other artists.'}
       onClose={onClose}
     >
@@ -126,10 +126,10 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
       ) : found.isError ? (
         <Notice tone="error">{errorMessage(found.error)}</Notice>
       ) : songs.length === 0 ? (
-        <p className="text-sm text-muted">No other artist’s song with this title in the library.</p>
+        <p className="text-sm text-muted">No other artist’s track with this title in the library.</p>
       ) : (
         <div className="space-y-3">
-          <ul className="divide-y divide-border" aria-label="Songs with this title">
+          <ul className="divide-y divide-border" aria-label="Tracks with this title">
             {songs.map((s) => (
               <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
                 <Artwork serverId={serverId} path={s.album_thumb} title={s.album_title ?? s.title} size={96} className="size-10 shrink-0 rounded" />

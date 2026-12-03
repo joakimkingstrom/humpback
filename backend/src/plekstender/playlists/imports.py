@@ -95,7 +95,7 @@ def parse_csv(text: str) -> tuple[str | None, list[Entry]]:
     title_col, artist_col = column(TITLE), column(ARTIST)
     if not title_col or not artist_col:
         raise PlaylistFileError(
-            "The CSV needs a header row with the song title and artist columns."
+            "The CSV needs a header row with the track title and artist columns."
         )
     album_col, ms_col, s_col, name_col = (
         column(ALBUM),
@@ -218,7 +218,7 @@ def parse(filename: str, text: str) -> tuple[str | None, list[Entry]]:
     else:
         name, entries = parse_csv(text)
     if not entries:
-        raise PlaylistFileError("No songs found in that file.")
+        raise PlaylistFileError("No tracks found in that file.")
     if name is None:
         stem = PurePosixPath(filename.replace("\\", "/")).stem.strip()
         name = stem or None

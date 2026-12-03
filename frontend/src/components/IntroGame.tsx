@@ -5,7 +5,7 @@ import { ARTIST_BONUS, PENALTY, SHOW_ARTIST, useGameSettings, type Feedback, typ
 import { Artwork } from './library'
 import { Button } from './ui'
 
-const WHAT: Record<GameMode, string> = { track: 'the song', album: 'the album it’s from', artist: 'the artist' }
+const WHAT: Record<GameMode, string> = { track: 'the track', album: 'the album it’s from', artist: 'the artist' }
 
 /**
  * Before the first round on a phone: how the game works, and a Start button. (The tap also
@@ -36,13 +36,13 @@ export function GameIntro({
         <span className="text-accent">♪</span> Guess the intro
       </h2>
       <p className="text-sm">
-        A song from your library starts playing with its card hidden. Name {WHAT[mode]} before the time runs out.
+        A track from your library starts playing with its card hidden. Name {WHAT[mode]} before the time runs out.
       </p>
       <ul className="space-y-2 text-sm text-muted">
         <li>
           <span className="font-semibold text-text">Type to guess.</span>{' '}
           {mode === 'track'
-            ? 'Pick the artist first to narrow it down to their songs, or type the title.'
+            ? 'Pick the artist first to narrow it down to their tracks, or type the title.'
             : mode === 'album'
               ? 'Pick the album from the suggestions.'
               : 'Pick the artist from the suggestions.'}
@@ -92,7 +92,7 @@ export function RoundClock({ elapsed, length, loading }: { elapsed: number; leng
           style={loading ? undefined : { width: `${(left / length) * 100}%` }}
         />
       </div>
-      <p className="text-right text-xs tabular-nums text-muted">{loading ? 'Getting the song…' : `${Math.ceil(left)} s`}</p>
+      <p className="text-right text-xs tabular-nums text-muted">{loading ? 'Getting the track…' : `${Math.ceil(left)} s`}</p>
     </div>
   )
 }
@@ -183,7 +183,7 @@ export function GuessBox({
   const nameResults = mode === 'track' && artist ? [] : text.length >= 2 ? (names.data ?? []) : []
   const songResults = mode === 'track' && (artist !== null || text.length >= songsFrom) ? (songs.data ?? []) : []
   const placeholder =
-    mode === 'artist' ? 'Which artist is it?' : mode === 'album' ? 'Which album is it?' : artist ? `A song by ${artist.title}…` : 'Artist or song…'
+    mode === 'artist' ? 'Which artist is it?' : mode === 'album' ? 'Which album is it?' : artist ? `A track by ${artist.title}…` : 'Artist or track…'
   // No pictures in the suggestions: a cover (even blurred on the card) gives the answer away.
   const pictures = false
 
@@ -203,7 +203,7 @@ export function GuessBox({
               picture={pictures}
               disabled={checking}
               onPick={pick}
-              hint={mode === 'track' ? 'songs →' : undefined}
+              hint={mode === 'track' ? 'tracks →' : undefined}
             />
           ))}
           {songResults.map((item) => (
@@ -233,7 +233,7 @@ export function GuessBox({
       <p role="status" className={`text-xs ${feedback ? (feedback.tone === 'good' ? 'text-ok' : 'text-danger') : 'text-muted'}`}>
         {feedback?.text ??
           (mode === 'track' && !artist && text.length >= 2 && text.length < songsFrom
-            ? "Pick the artist, or type more of the song's title."
+            ? "Pick the artist, or type more of the track's title."
             : '\u00a0')}
       </p>
       <div className="flex items-center gap-2 text-xs">

@@ -88,7 +88,7 @@ export function TastePage() {
 
       <Card title="When your music is from">
         {t.decades.length === 0 ? (
-          <p className="text-sm text-muted">None of the songs you've played could be found in this library with a release year.</p>
+          <p className="text-sm text-muted">None of the tracks you've played could be found in this library with a release year.</p>
         ) : (
           <>
             {latest && (
@@ -117,7 +117,7 @@ export function TastePage() {
               </>
             )}
             <p className="mt-3 text-xs text-muted">
-              A song's release year is the earliest year of the albums it's on in your library, so a remaster counts from
+              A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from
               the original. Based on {formatShare(withYear, totalListens)} of your listens.
             </p>
           </>

@@ -68,10 +68,10 @@ export function AlbumLyricsIcon({ lyrics }: { lyrics: Schemas['AlbumSummary']['l
   const all = some >= songs
   const label =
     some === 0
-      ? 'No lyrics in its songs’ files'
+      ? 'No lyrics in its tracks’ files'
       : all
-        ? `Lyrics for all ${formatCount(songs)} songs`
-        : `Lyrics for ${formatCount(some)} of ${formatCount(songs)} songs`
+        ? `Lyrics for all ${formatCount(songs)} tracks`
+        : `Lyrics for ${formatCount(some)} of ${formatCount(songs)} tracks`
   return (
     <Tooltip content={label} className="shrink-0">
       <span

@@ -77,7 +77,12 @@ async def test_track_lists_for_the_crate(app: FastAPI, plex: FakePlex) -> None:
     assert [a["rating_key"] for a in found] == asked[:2]
     album = (await owner.get(f"/api/servers/{sid}/library/albums/{keys['OK Computer']}")).json()
     assert [t["title"] for t in found[0]["tracks"]] == [t["title"] for t in album["tracks"]]
-    assert set(found[0]["tracks"][0]) == {"title", "duration_ms", "disc", "number"}
+    assert set(found[0]["tracks"][0]) == {"rating_key", "title", "duration_ms", "disc", "number"}
+    assert [t["rating_key"] for t in found[0]["tracks"]] == [
+        t["rating_key"] for t in album["tracks"]
+    ]
+    # With the record label, as the album has it.
+    assert found[0]["studio"] == album["studio"]
     too_many = {"albums": list(range(61))}
     assert (
         await owner.get(f"/api/servers/{sid}/library/tracklists", params=too_many)
@@ -132,3 +137,23 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
         "OK Computer OKNOTOK": (3, 0.5),
         "Secret Album": (0, None),
     }
+
+
+def test_narrower_jumps_under_a_letter() -> None:
+    """A letter with many albums: the two-letter starts that exist; one holding over half of
+    them is split by three letters; at most ten, in order; few albums: none."""
+    from plekstender.api.routes.library import letter_parts
+
+    few = [(i, f"Lucky {i}") for i in range(5)]
+    assert letter_parts(few) == []
+    names = (
+        [f"La{c} album" for c in "bbbcdddfghhkmnp"]  # 15 under LA…, 75 % of them
+        + ["Lemon", "Lido", "Lódz Beat", "Lyre", "Lune"]
+    )
+    parts = letter_parts([(i, n) for i, n in enumerate(sorted(names, key=str.upper))])
+    labels = [p.label for p in parts]
+    assert labels[:3] == ["LAB", "LAC", "LAD"] and "LO" in labels and "LA" not in labels
+    assert len(parts) <= 10
+    assert [p.position for p in parts] == sorted(p.position for p in parts)
+    lab = parts[0]
+    assert (lab.position, lab.count) == (0, 3)

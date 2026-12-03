@@ -36,11 +36,11 @@ export function SongSources({
       return next
     })
   return (
-    <Card title="Where the songs come from">
-      <ol className="space-y-1.5" aria-label="Songs by release">
+    <Card title="Where the tracks come from">
+      <ol className="space-y-1.5" aria-label="Tracks by release">
         {sources.map((s) => {
           const name = s.artist && s.artist !== albumArtist ? `${s.artist} · ${s.title}` : s.title
-          const label = `${formatCount(s.songs)} ${s.songs === 1 ? 'song' : 'songs'} from ${name}${s.year ? ` (${s.year})` : ''}`
+          const label = `${formatCount(s.songs)} ${s.songs === 1 ? 'track' : 'tracks'} from ${name}${s.year ? ` (${s.year})` : ''}`
           const shown = open.has(s.rating_key)
           const songs = `${id}-${s.rating_key}`
           return (
@@ -84,7 +84,7 @@ export function SongSources({
                 </Tooltip>
               </div>
               {shown && (
-                <ol id={songs} aria-label={`Songs from ${name}`} className="mb-2 mt-1 space-y-0.5 px-1 text-sm">
+                <ol id={songs} aria-label={`Tracks from ${name}`} className="mb-2 mt-1 space-y-0.5 px-1 text-sm">
                   {s.tracks.map((t) => (
                     <li key={t.rating_key} className="flex gap-2">
                       <span className="min-w-8 shrink-0 whitespace-nowrap text-right text-xs leading-5 text-muted tabular-nums">
@@ -101,10 +101,10 @@ export function SongSources({
       </ol>
       {unmatched > 0 && (
         <p className="mt-3 text-xs text-muted">
-          {formatCount(unmatched)} of {formatCount(total)} songs{' '}
+          {formatCount(unmatched)} of {formatCount(total)} tracks{' '}
           {compilation
             ? 'aren’t on another album, EP, or single in the library (only on compilations, or on releases you don’t have).'
-            : 'aren’t on one of the artist’s studio releases in the library (covers, new songs, or releases you don’t have).'}
+            : 'aren’t on one of the artist’s studio releases in the library (covers, new tracks, or releases you don’t have).'}
         </p>
       )}
     </Card>

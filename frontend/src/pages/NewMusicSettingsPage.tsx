@@ -8,9 +8,9 @@ import { formatRelative } from '../format'
 type Write = NonNullable<NewMusicChoice['lyrics_write']>
 const NO_WRITE: Write = { sidecar: false, lyricsfile: false, embedded: false, overwrite: false }
 const WRITES: [keyof Write, string][] = [
-  ['sidecar', 'A .lrc (synced) or .txt next to each song'],
-  ['lyricsfile', 'A .lyricsfile.yaml next to each song'],
-  ['embedded', 'In each song’s tags (plain lyrics)'],
+  ['sidecar', 'A .lrc (synced) or .txt next to each track'],
+  ['lyricsfile', 'A .lyricsfile.yaml next to each track'],
+  ['embedded', 'In each track’s tags (plain lyrics)'],
   ['overwrite', 'Replace lyrics the files already have'],
 ]
 
@@ -64,7 +64,7 @@ function NewMusicCard({ serverId }: { serverId: number }) {
           />
           <Choice
             label="Lyrics for new albums"
-            hint="Looked up on LRCLIB for every new song."
+            hint="Looked up on LRCLIB for every new track."
             checked={choice.lyrics}
             onChange={(lyrics) => set({ lyrics, lyrics_write: lyrics && !choice.lyrics_write ? { ...NO_WRITE, sidecar: true } : choice.lyrics_write })}
             problem={!now.folder_ready ? 'Needs the music folder: set it up on Settings → Music files.' : null}

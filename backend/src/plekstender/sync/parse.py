@@ -177,6 +177,7 @@ def track_row(item: Item, server_id: int, section_key: str, seen: dt.datetime) -
         "popularity": _int(item.get("ratingCount")),
         "original_title": item.get("originalTitle"),
         "title_norm": normalise_title(title),
+        "title_core": core_title(title),
         "artist_key": normalise_artist(
             str(item.get("originalTitle") or item.get("grandparentTitle") or "")
         ),

@@ -23,7 +23,7 @@ export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: 
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its
-          songs are matched to your library; you choose which go in, and it’s made in Plex under your account. Or paste a
+          tracks are matched to your library; you choose which go in, and it’s made in Plex under your account. Or paste a
           public Spotify or Tidal playlist’s link.
         </p>
         <FilePicker
@@ -51,7 +51,7 @@ export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: 
             Read it
           </Button>
         </form>
-        {latest.isPending && <p className="text-muted">Matching the songs…</p>}
+        {latest.isPending && <p className="text-muted">Matching the tracks…</p>}
         {latest.isError && <Notice tone="error">{errorMessage(latest.error)}</Notice>}
         {latest.data && <Review key={latest.submittedAt} serverId={serverId} data={latest.data} />}
       </div>
@@ -69,16 +69,16 @@ function Review({ serverId, data }: { serverId: number; data: PlaylistImportPrev
   if (create.data)
     return (
       <Notice>
-        Made “{name}” in Plex with {create.data.songs} {create.data.songs === 1 ? 'song' : 'songs'}.
+        Made “{name}” in Plex with {create.data.songs} {create.data.songs === 1 ? 'track' : 'tracks'}.
       </Notice>
     )
   return (
     <div className="space-y-3">
       <p>
-        <strong>{data.matched}</strong> of {data.total} songs are in your library.
+        <strong>{data.matched}</strong> of {data.total} tracks are in your library.
       </p>
       {found.length > 0 && (
-        <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border" aria-label="Songs found">
+        <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border" aria-label="Tracks found">
           {found.map((s) => {
             const m = s.match!
             return (
@@ -137,7 +137,7 @@ function Review({ serverId, data }: { serverId: number; data: PlaylistImportPrev
           <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2" />
         </label>
         <Button type="submit" variant="primary" disabled={!keys.length || !name.trim()} busy={create.isPending}>
-          Make it in Plex ({keys.length} {keys.length === 1 ? 'song' : 'songs'})
+          Make it in Plex ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})
         </Button>
       </form>
       {create.isError && <Notice tone="error">{errorMessage(create.error)}</Notice>}

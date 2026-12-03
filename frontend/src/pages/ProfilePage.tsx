@@ -4,11 +4,8 @@ import { api, errorMessage, unwrap } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
-import { ThemeOptions } from '../components/ThemeOptions'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
-import { useTheme } from '../theme'
-import { AppearancePage } from './SettingsPage'
 
 function useProfile() {
   return useQuery({ queryKey: ['me', 'profile'], queryFn: () => unwrap(api.GET('/api/auth/me/profile')) })
@@ -31,7 +28,6 @@ export function ProfilePage() {
   const me = useMe()
   const profile = useProfile()
   const save = useSetPreferences()
-  const [theme, setChoice, choice] = useTheme()
   const qc = useQueryClient()
   if (profile.isPending || me.isPending) return <Spinner />
   if (profile.isError) return <Notice tone="error">{errorMessage(profile.error)}</Notice>
@@ -78,34 +74,13 @@ export function ProfilePage() {
             {p.servers.length === 0 && <li className="text-muted">None yet.</li>}
           </ul>
         </Card>
-        <Card title="Theme">
-          <ThemeOptions />
-          <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={Boolean(prefs?.theme)}
-              onChange={(e) => {
-                // The account keeps light or dark: the system's is each device's own.
-                if (e.target.checked && choice === 'system') setChoice(theme)
-                save.mutate({ theme: e.target.checked ? theme : null })
-              }}
-            />
-            <span>
-              <span className="font-medium">Use this theme on all your devices</span>
-              <span className="block text-xs text-muted">
-                Saved to your account, so every device you sign in on follows it (System becomes the theme it shows
-                now). Off: each browser keeps its own.
-              </span>
-            </span>
-          </label>
+        <Card title="Theme and appearance" action={<Link to="/settings" className="text-sm text-accent hover:underline">Settings → Common</Link>}>
+          <p className="text-sm text-muted">
+            The theme, the accent colour and the covers behind the pages are in Settings → Common, with the Plex server:
+            what both Play and Explore use.
+          </p>
         </Card>
         <GigPlaylistsCard />
-      </div>
-
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
-      <div className="mb-4">
-        <AppearancePage />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -129,7 +104,7 @@ export function ProfilePage() {
         </Card>
         <Card title="Lyrics icons">
           <Toggle
-            label="Show which songs have lyrics"
+            label="Show which tracks have lyrics"
             checked={prefs?.lyrics_icons ?? false}
             onChange={(lyrics_icons) =>
               save.mutate(
@@ -139,17 +114,17 @@ export function ProfilePage() {
               )
             }
           >
-            A small icon on songs (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of
+            A small icon on tracks (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of
             their songs), from what the music files have. Needs the music folder read on Settings → Music files.
           </Toggle>
         </Card>
-        <Card title="Song previews">
+        <Card title="Track previews">
           <Toggle
-            label="A play button on every song"
+            label="A play button on every track"
             checked={prefs?.track_previews ?? false}
             onChange={(track_previews) => save.mutate({ track_previews })}
           >
-            On album and artist pages, a button before each song that plays 40 seconds of it (from where the music
+            On album and artist pages, a button before each track that plays 40 seconds of it (from where the music
             starts), as on Rate.
           </Toggle>
         </Card>

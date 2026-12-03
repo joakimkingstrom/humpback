@@ -5,7 +5,22 @@
  */
 
 export type Rgb = [number, number, number]
-export type BackTrack = { title: string; duration_ms?: number | null }
+export type BackTrack = { title: string; duration_ms?: number | null; rating_key?: number }
+
+/** Where a sleeve back's songs are, on its 400 × 400 face as it reads (two sides; rows shrink
+ * to fit, and a long list ends with how many more): each song's place, its baseline, and the
+ * row it has (to click on a flipped album's back). */
+export function backRows(count: number): { k: number; side: 0 | 1; at: number; x: number; y: number; row: number; width: number }[] {
+  const room = 232
+  const shown = Math.min(count, 2 * Math.floor(room / 13))
+  const rowsPerSide = Math.max(1, Math.ceil(shown / 2))
+  const row = Math.min(33, room / rowsPerSide)
+  return Array.from({ length: shown }, (_, k) => {
+    const side = k < rowsPerSide ? 0 : 1
+    const at = side ? k - rowsPerSide : k
+    return { k, side, at, x: 36 + side * 176, y: 98 + at * row, row, width: 160 }
+  })
+}
 
 /** A seeded random number generator (the same album always looks the same). */
 export function seeded(seed: number): () => number {
@@ -67,9 +82,15 @@ function fit(g: CanvasRenderingContext2D, text: string, width: number): string {
   return t + '…'
 }
 
+/** The line by the barcode: the record label (as Plex has it: no ℗, it may be wrong) and the
+ * year; without a label, a made-up catalogue number. */
+export function backLine(seed: number, studio: string | null | undefined, year: number | null | undefined): string {
+  return [studio?.trim() ? studio.trim().toUpperCase() : `PLX-${seed}`, year].filter(Boolean).join('  ·  ')
+}
+
 /**
  * The back of a sleeve: the cover's main colour, a pattern, the track list in two sides,
- * the year and a catalogue number, and a barcode. Mirrored left to right: seen from behind
+ * the record label (Plex's, else a made-up catalogue number) and the year, and a barcode. Mirrored left to right: seen from behind
  * as the record lies it's flipped top to bottom too, which together reads upside down, as a
  * fallen record's back would.
  */
@@ -80,6 +101,8 @@ export function sleeveBack({
   artist,
   year,
   tracks,
+  studio = null,
+  scale = 1,
 }: {
   seed: number
   colour: Rgb
@@ -87,11 +110,15 @@ export function sleeveBack({
   artist: string | null | undefined
   year: number | null | undefined
   tracks: BackTrack[] | null
+  studio?: string | null
+  /** Drawn this many times bigger (the same layout): sharp when it's shown big, flipped. */
+  scale?: number
 }): string | null {
-  const made = canvas()
-  const out = canvas()
+  const made = canvas(400 * scale)
+  const out = canvas(400 * scale)
   if (!made || !out) return null
   const [c, g] = made
+  g.scale(scale, scale)
   const r = seeded(seed * 2711 + 99)
   g.fillStyle = rgb(colour, 0.85)
   g.fillRect(0, 0, 400, 400)
@@ -112,17 +139,10 @@ export function sleeveBack({
   g.fillText(fit(g, title, 352), 24, 49)
 
   const list = tracks ?? []
-  // Two sides; rows shrink to fit, and a long list ends with how many more.
-  const room = 232
-  const shown = Math.min(list.length, 2 * Math.floor(room / 13))
-  const rowsPerSide = Math.max(1, Math.ceil(shown / 2))
-  const row = Math.min(33, room / rowsPerSide)
-  const lengths = row >= 24
-  for (let k = 0; k < shown; k++) {
-    const side = k < rowsPerSide ? 0 : 1
-    const at = side ? k - rowsPerSide : k
-    const x = 36 + side * 176
-    const y = 98 + at * row
+  const rows = backRows(list.length)
+  const shown = rows.length
+  for (const { k, side, at, x, y, row } of rows) {
+    const lengths = row >= 24
     if (at === 0) {
       g.fillStyle = 'rgba(255,255,255,.55)'
       g.font = '600 9px Inter, system-ui, sans-serif'
@@ -145,14 +165,14 @@ export function sleeveBack({
   }
   g.fillStyle = 'rgba(255,255,255,.6)'
   g.font = '400 9.5px Inter, system-ui, sans-serif'
-  g.fillText(`PLX-${seed}${year ? `  ·  ℗ ${year}` : ''}`, 24, 352)
+  g.fillText(fit(g, backLine(seed, studio, year), 260), 24, 352)
   g.fillStyle = '#f4f1ea'
   g.fillRect(300, 334, 78, 44)
   g.fillStyle = '#111'
   for (let x = 304; x < 374; x += 2) if (r() > 0.4) g.fillRect(x, 337, r() > 0.7 ? 2 : 1, 32)
 
   const [o, og] = out
-  og.translate(400, 0)
+  og.translate(400 * scale, 0)
   og.scale(-1, 1)
   og.drawImage(c, 0, 0)
   return o.toDataURL('image/jpeg', 0.85)
@@ -191,7 +211,7 @@ export function wearRank(rank: number | null | undefined): string | null {
 }
 
 /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
-export function mixed(seed: number): () => number {
+function mixed(seed: number): () => number {
   let h = Math.floor(seed) | 0
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
@@ -585,6 +605,19 @@ const SPECIAL = /remaster|deluxe|anniversary|expanded|limited|special edition|co
  * ones pressed on coloured vinyl. */
 export const isSpecialEdition = (title: string) => SPECIAL.test(title)
 
+/** How an album's record is pressed: black, or coloured (and which way: `kind` 0 one colour, 1
+ * splattered, 2 a pinwheel; none: any). Coloured vinyl is mostly a thing of the last couple of
+ * decades: about half the records from 2006 on, a quarter of those from the early 2000s, and
+ * now and then an older one, in one colour only. A special edition (a remaster, a deluxe…) is
+ * always coloured. The same every time for the album. */
+export function vinylOf(seed: number, title: string, year: number | null | undefined): { coloured: boolean; kind?: number } {
+  if (isSpecialEdition(title)) return { coloured: true }
+  const roll = mixed(seed * 7919 + 5)()
+  if (year != null && year >= 2006) return { coloured: roll < 0.5 }
+  if (year != null && year >= 2000) return { coloured: roll < 0.25 }
+  return roll < 0.0625 ? { coloured: true, kind: 0 } : { coloured: false }
+}
+
 const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
 const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
 
@@ -598,7 +631,7 @@ const splatCache = new Map<number, string | null>()
 /** Colour vinyl splatter, as pressed: the colour bursts out from the label in drops and streaks,
  * clumped and uneven, densest near the middle, on a solid, a clear, a white or a dark base.
  * Drawn once per album. */
-export function splatter(seed: number): string | null {
+function splatter(seed: number): string | null {
   if (splatCache.has(seed)) return splatCache.get(seed)!
   const S = 480
   const R = S / 2
@@ -715,7 +748,7 @@ function hslRgb(h: number, sat: number, l: number): [number, number, number] {
 
 /** A pinwheel, as pressed: two to four wedges of distinct colour (often with white or clear
  * between), curving out from the label, with only a thin soft edge where they meet. */
-export function pinwheel(seed: number): string | null {
+function pinwheel(seed: number): string | null {
   if (pinCache.has(seed)) return pinCache.get(seed)!
   const S = 360
   const R = S / 2

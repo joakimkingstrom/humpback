@@ -93,3 +93,18 @@ describe('Library and Gigs', () => {
     expect(screen.getByText('at /library/playlists/7')).toBeInTheDocument()
   })
 })
+
+describe('Play: the library lists', () => {
+  afterEach(() => localStorage.clear())
+
+  it('Artists and Albums are the whole width as they are (no button for it); Playlists makes a new one', async () => {
+    localStorage.setItem('plekstender-play-mode', '1')
+    renderAt('/library/artists')
+    expect(await screen.findByRole('heading', { name: 'Artists' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'The whole width' })).toBeNull()
+    cleanup()
+    localStorage.setItem('plekstender-play-mode', '1')
+    renderAt('/library/playlists')
+    expect(await screen.findByRole('link', { name: 'New playlist' })).toBeTruthy()
+  })
+})

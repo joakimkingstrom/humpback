@@ -2,6 +2,7 @@ import { fontPreviewUrl, useFonts } from '../api/artwork'
 import type { ArtStyle } from '../api/playlistArt'
 import { BACKGROUNDS, coloursUsed } from '../artStyles'
 import { Segmented } from './Segmented'
+import { ColorPicker } from './controls'
 
 const PATTERNS: [ArtStyle['pattern'], string][] = [
   ['stripes', 'Stripes'],
@@ -32,15 +33,7 @@ export function ColourPickers({ style, onChange }: { style: ArtStyle; onChange: 
   return (
     <div className="flex flex-wrap gap-4">
       {colours.slice(0, Math.max(used, 1)).map((c, i) => (
-        <label key={i} className="inline-flex">
-          <input
-            type="color"
-            value={c}
-            aria-label={`Colour ${i + 1}`}
-            onChange={(e) => onChange(colours.map((x, j) => (j === i ? e.target.value : x)))}
-            className="h-8 w-10 cursor-pointer rounded-md border border-border bg-transparent p-0"
-          />
-        </label>
+        <ColorPicker key={i} value={c} label={`Colour ${i + 1}`} onChange={(hex) => onChange(colours.map((x, j) => (j === i ? hex : x)))} />
       ))}
     </div>
   )
@@ -88,7 +81,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       ) : (
         <p className="text-xs text-muted">
           {style.background === 'covers'
-            ? 'The album covers of the playlist’s songs, nine of them, darkened a little.'
+            ? 'The album covers of the playlist’s tracks, nine of them, darkened a little.'
             : 'A photo of the playlist’s artist from fanart.tv, picked at random (or chosen for a playlist). Without one, a gradient.'}
         </p>
       )}
@@ -115,13 +108,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       <div className="flex flex-wrap gap-5">
         <Field label="Text">
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="color"
-              value={style.text_color}
-              aria-label="Text colour"
-              onChange={(e) => set({ text_color: e.target.value })}
-              className="h-8 w-10 cursor-pointer rounded-md border border-border bg-transparent p-0"
-            />
+            <ColorPicker value={style.text_color} label="Text colour" onChange={(text_color) => set({ text_color })} />
             <Segmented label="Text size" value={style.text_size} options={SIZES} onChange={(text_size) => set({ text_size })} />
             <Segmented label="Letters" value={style.text_case} options={CASES} onChange={(text_case) => set({ text_case })} />
           </div>

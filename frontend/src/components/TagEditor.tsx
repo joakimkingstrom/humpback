@@ -95,11 +95,11 @@ export function TagEditor({
         {ALBUM_FIELDS.map((field) => (
           <label key={field} className="block text-sm">
             <span className="mb-1 block font-medium">
-              {FIELD_LABELS[field]} <span className="font-normal text-muted">(every song)</span>
+              {FIELD_LABELS[field]} <span className="font-normal text-muted">(every track)</span>
             </span>
             <input
               value={draft.album[field] ?? common(files, field)}
-              placeholder={common(files, field) ? undefined : 'Differs per song'}
+              placeholder={common(files, field) ? undefined : 'Differs per track'}
               onChange={(e) => setAlbum(field, e.target.value)}
               className={input}
             />
@@ -121,7 +121,7 @@ export function TagEditor({
               <span className="mb-1 block font-medium">{FIELD_LABELS[field]}</span>
               <input
                 value={draft.album[field] ?? common(files, field)}
-                placeholder={common(files, field) ? undefined : files.some((f) => f.tags[field]) ? 'Differs per song' : 'None'}
+                placeholder={common(files, field) ? undefined : files.some((f) => f.tags[field]) ? 'Differs per track' : 'None'}
                 onChange={(e) => setAlbum(field, e.target.value)}
                 className={`${input} ${field.startsWith('musicbrainz_') ? 'font-mono text-xs' : ''}`}
               />

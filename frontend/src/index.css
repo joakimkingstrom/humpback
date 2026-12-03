@@ -37,6 +37,51 @@
   --font-display: 'Bricolage Grotesque', var(--font-sans);
 }
 
+/* Colours from what's playing: these are registered as colours, so a change of song glides from
+   one cover's colours to the next (only while that's on: switching theme stays instant). */
+@property --color-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f2ad45;
+}
+@property --color-accent-strong {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f6c06d;
+}
+@property --color-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #17181c;
+}
+@property --color-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f2025;
+}
+@property --color-surface-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #292a30;
+}
+@property --color-border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #34353c;
+}
+:root.cover-colours {
+  transition:
+    --color-accent 2.5s ease,
+    --color-accent-strong 2.5s ease,
+    --color-bg 2.5s ease,
+    --color-surface 2.5s ease,
+    --color-surface-2 2.5s ease,
+    --color-border 2.5s ease;
+}
+:root.cover-colours.theme-now {
+  transition: none;
+}
+
 :root[data-theme='light'] {
   --color-bg: #f7f5f0;
   --color-surface: #ffffff;
@@ -107,6 +152,16 @@ body {
 
 /* --- Site-styled form controls (instead of browser defaults) ---------------------------- */
 
+/* Selected text and the text cursor in the app's colours, not the browser's (as in the Play
+   mockup: nothing looks like the browser's). */
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  color: var(--color-text);
+}
+:root {
+  caret-color: var(--color-accent);
+}
+
 /* Scrollbars: thin, in the border colour. */
 * {
   scrollbar-width: thin;
@@ -156,9 +211,111 @@ input[type='checkbox']:checked {
 input[type='checkbox']:checked::after {
   transform: scale(1);
 }
+/* Radio buttons, in the app's colours too (nothing of the browser's). */
+input[type='radio'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  border: 1.5px solid var(--color-muted);
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  cursor: pointer;
+  transition: border-color 120ms;
+}
+input[type='radio']::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  transform: scale(0);
+  transition: transform 120ms;
+}
+input[type='radio']:checked {
+  border-color: var(--color-accent);
+}
+input[type='radio']:checked::after {
+  transform: scale(1);
+}
+input[type='radio']:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 input[type='checkbox']:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+/* Now playing's About and Lyrics panel slides in from the right. */
+/* Play mode and Explore fade into each other. */
+.mode-in {
+  animation: mode-in 0.35s ease-out;
+}
+/* changing modes: the page (and the nav, the sidebar) fade out first */
+.mode-fade {
+  transition: opacity 0.2s ease;
+}
+.mode-out .mode-fade {
+  opacity: 0;
+}
+@keyframes mode-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-in {
+    animation: none;
+  }
+}
+
+/* The now-playing bar slides up from the foot of the page as it appears. */
+.np-in {
+  animation: np-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Now playing's curve growing out of its line, when a track's comes in. */
+@keyframes np-curve {
+  from {
+    transform: scaleY(0.05);
+    opacity: 0.4;
+  }
+}
+
+@keyframes np-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-in {
+    animation: none;
+  }
+}
+
+/* The progress line (straight along the bar's top, or a ring round the mini player's cover):
+   the track, and the played part over it; both grow under the pointer. */
+.np-track {
+  stroke: var(--color-border);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s, opacity 0.3s;
+}
+.np-played {
+  stroke: var(--color-accent);
+  stroke-width: 3px;
+  transition: stroke-width 0.15s, transform 0.15s, opacity 0.3s;
+}
+.np-hot .np-track,
+.np-hot .np-played {
+  stroke-width: 7px;
+  transform: translateY(2px);
 }
 
 /* Range sliders: a thin track filled up to the thumb (--fill is set by the Slider). */
@@ -400,6 +557,23 @@ input[type='number']::-webkit-outer-spin-button {
   backdrop-filter: blur(var(--page-blur, 0px));
   mask-image: linear-gradient(to right, transparent, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent);
 }
+/* The side panels' own blur (Play's sidebar, the queue, About and lyrics), as strong as the
+   page's, fading out towards the page rather than stopping at a hard edge. A layer of its own
+   behind what's in the panel (which needs `isolate`), so the fade isn't the panel's text's. */
+.side-blur {
+  --fade-x: 3rem;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(var(--page-blur, 0px));
+}
+.side-blur.to-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x)), transparent);
+}
+.side-blur.to-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-x)), transparent);
+}
 
 /* A slider whose whole line is the accent colour, with a round knob (more specific than the
    sliders above, which fill up to the knob). */
@@ -575,4 +749,91 @@ input[type='range'].accent-range:focus-visible {
   border-radius: 1px;
   pointer-events: none;
   will-change: transform;
+}
+
+/* dragging a panel's width (components/Sizer.tsx): the pointer stays a resize one, nothing gets
+   selected, and the panels follow at once */
+body.sizing,
+body.sizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.sizing .side-panel {
+  transition: none !important;
+}
+
+/* About and lyrics beside the page, unpinned: the line along its top runs down, then it closes */
+.info-timer {
+  animation: info-timer 30s linear forwards;
+}
+@keyframes info-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* The bar with the song's curve along its top: the plain line steps aside (it's back for the
+   mini player's ring) */
+.np-curved .np-track,
+.np-curved .np-played {
+  opacity: 0;
+}
+
+/* Now-playing bars: flat at the bottom while paused; while playing each bar
+   bounces on its own uneven loop, so together they never look in step. */
+.play-bars i {
+  transform-origin: bottom;
+  transform: scaleY(0.15);
+  transition: transform 0.25s ease-out;
+}
+.play-bars[data-moving] i {
+  animation: play-bar-a 1.3s ease-in-out infinite;
+}
+.play-bars[data-moving] i:nth-child(2) {
+  animation-name: play-bar-b;
+  animation-duration: 0.95s;
+}
+.play-bars[data-moving] i:nth-child(3) {
+  animation-name: play-bar-c;
+  animation-duration: 1.7s;
+}
+@keyframes play-bar-a {
+  0%, 100% { transform: scaleY(0.5); }
+  20% { transform: scaleY(0.95); }
+  45% { transform: scaleY(0.3); }
+  70% { transform: scaleY(0.8); }
+  85% { transform: scaleY(0.4); }
+}
+@keyframes play-bar-b {
+  0%, 100% { transform: scaleY(0.9); }
+  30% { transform: scaleY(0.35); }
+  55% { transform: scaleY(1); }
+  80% { transform: scaleY(0.55); }
+}
+@keyframes play-bar-c {
+  0%, 100% { transform: scaleY(0.35); }
+  15% { transform: scaleY(0.7); }
+  40% { transform: scaleY(0.45); }
+  60% { transform: scaleY(1); }
+  85% { transform: scaleY(0.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-bars[data-moving] i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+  .play-bars[data-moving] i:nth-child(2) {
+    transform: scaleY(1);
+  }
+  .play-bars[data-moving] i:nth-child(3) {
+    transform: scaleY(0.4);
+  }
+}
+
+/* A page with previous and next arrows at its sides (an artist's, an album's), in Play: room
+   for them inside the page, which has no margin outside it. */
+@media (min-width: 768px) {
+  main[data-steps] {
+    padding-inline: 4rem;
+  }
 }

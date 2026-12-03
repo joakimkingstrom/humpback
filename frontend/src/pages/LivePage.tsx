@@ -27,6 +27,7 @@ import { Button, Card, Notice, Spinner } from '../components/ui'
 import { formatRelative } from '../format'
 import { describePeriod, followCount, localDate } from '../live'
 import { GigRow } from '../components/GigRow'
+import { useConfirm } from '../components/Confirm'
 
 const DISTANCES = [25, 50, 100, 200, 500, 1000]
 type Range = 'all' | '30' | '90' | 'new' | 'starred' | 'tickets'
@@ -135,6 +136,7 @@ function Summary({ settings, onEdit }: { settings: LiveSettings; onEdit: () => v
 function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onDone: () => void; onCancel?: () => void }) {
   const save = useSaveLiveSettings()
   const forget = useForgetLiveSettings()
+  const [ask, asking] = useConfirm()
   const [place, setPlace] = useState<Place | null>(
     settings.place_name && settings.latitude != null && settings.longitude != null
       ? { name: settings.place_name, latitude: settings.latitude, longitude: settings.longitude, country: null }
@@ -333,11 +335,20 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
             <Button
               variant="ghost"
               busy={forget.isPending}
-              onClick={() => window.confirm('Forget your place, the gigs, and your starred gigs?') && forget.mutate(undefined, { onSuccess: onDone })}
+              onClick={() =>
+                ask({
+                  title: 'Forget your place?',
+                  body: 'Your place, the gigs found near it, and your starred gigs all go.',
+                  yes: 'Forget my place',
+                  danger: true,
+                  then: () => forget.mutate(undefined, { onSuccess: onDone }),
+                })
+              }
             >
               Forget my place
             </Button>
           )}
+          {asking}
         </div>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
       </div>
@@ -523,6 +534,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
 function CalendarCard() {
   const status = useCalendarAddress()
   const make = useNewCalendarAddress()
+  const [ask, asking] = useConfirm()
   const [copied, setCopied] = useState(false)
   const url = make.data?.url
   const made = status.data?.created_at
@@ -575,10 +587,11 @@ function CalendarCard() {
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
             <Button
               busy={make.isPending}
-              onClick={() => window.confirm('Make a new address? The old one stops working.') && make.mutate()}
+              onClick={() => ask({ title: 'Make a new address?', body: 'The old one stops working.', yes: 'New address', then: () => make.mutate() })}
             >
               New address
             </Button>
+            {asking}
           </div>
         ) : (
           <div className="space-y-2">

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GameSettingsPage } from './GameSettingsPage'
@@ -33,7 +33,10 @@ describe('GameSettingsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '20 s' }))
     fireEvent.click(screen.getByRole('button', { name: 'Deep cuts' }))
     fireEvent.click(screen.getByRole('button', { name: "Don't tell me" }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Playlist name' }), { target: { value: 'Road trip' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Playlist name' }), { target: { value: 'road' } })
+    // One of your playlists, picked from those matching what's typed.
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Your playlists' })).getByRole('button', { name: 'Road trip' }))
+    expect(screen.getByRole('textbox', { name: 'Playlist name' })).toHaveValue('Road trip')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(async () => {
       const put = fetch.mock.calls.find(([r]) => r.method === 'PUT')

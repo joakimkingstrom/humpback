@@ -171,7 +171,7 @@ describe('Artist page', () => {
     localStorage.clear()
   })
 
-  it('lists the albums by others they appear on, with their songs there', async () => {
+  it('lists the albums by others they appear on, with their tracks there', async () => {
     renderArtist()
     const card = (await screen.findByRole('heading', { name: 'Appears on' })).closest('section')!
     expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
@@ -179,7 +179,7 @@ describe('Artist page', () => {
     expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
   })
 
-  it('says whose song a cover is, artist first, linking to them in the library', async () => {
+  it('says whose track a cover is, artist first, linking to them in the library', async () => {
     renderArtist(99)
     const artistLink = await screen.findByRole('link', { name: 'Isaac Hayes' })
     expect(artistLink).toHaveAttribute('href', '/library/artists/150')
@@ -190,7 +190,7 @@ describe('Artist page', () => {
     expect(screen.getByRole('link', { name: 'This cover on SecondHandSongs' })).toHaveAttribute('href', 'https://secondhandsongs.com/performance/2')
   })
 
-  it('lists the artist’s covers, and their songs covered by others', async () => {
+  it('lists the artist’s covers, and their tracks covered by others', async () => {
     renderArtist(100)
     const theirs = await screen.findByRole('list', { name: 'Their covers' })
     expect(theirs).toHaveTextContent('Lucky · 2017')
@@ -204,7 +204,7 @@ describe('Artist page', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  it('says who a compilation’s cover is by (artist, then song), as the covers card of Various Artists', async () => {
+  it('says who a compilation’s cover is by (artist, then track), as the covers card of Various Artists', async () => {
     renderArtist(104)
     const covers = await screen.findByRole('list', { name: 'Covers' })
     expect(covers).toHaveTextContent('Johnny Cash · Hurt · 2005')
@@ -212,12 +212,12 @@ describe('Artist page', () => {
     expect(covers).toHaveTextContent('Cover of Nine Inch Nails · Hurt')
   })
 
-  it('lists the songs a cover with no original artist may be of, to choose the original', async () => {
+  it('lists the tracks a cover with no original artist may be of, to choose the original', async () => {
     renderArtist(100)
     const theirs = await screen.findByRole('list', { name: 'Their covers' })
     // No original artist (as MusicBrainz's covers): the title opens the library's songs of it.
     fireEvent.click(within(theirs).getByRole('button', { name: 'Lucky Day' }))
-    const songs = await screen.findByRole('list', { name: 'Songs with this title' })
+    const songs = await screen.findByRole('list', { name: 'Tracks with this title' })
     expect(songs).toHaveTextContent('The Unknowns · Lucky Day')
     fireEvent.click(within(songs).getByRole('button', { name: 'This is the original' }))
     await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200 }]))
@@ -259,5 +259,41 @@ describe('Artist page', () => {
     expect(await screen.findByRole('heading', { name: 'Radiohead' })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByRole('link', { name: /artist:/ })).not.toBeInTheDocument()
+  })
+
+  it('in Play: Plex’s picture first in the header, fanart.tv’s only without one', async () => {
+    localStorage.setItem('plekstender-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), art: '/library/metadata/99/art/1', fanart: { background: true, logo: false } })
+      return base(input)
+    })
+    renderArtist(99)
+    const hero = await screen.findByText('Portishead', { selector: 'span' })
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600')
+  })
+
+  it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
+    localStorage.setItem('plekstender-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), fanart: { background: true, logo: false } })
+      if (path === '/api/servers/1/library/artists/99/sounds-like') return json([{ name: 'Massive Attack', rating_key: 140 }])
+      return base(input)
+    })
+    renderArtist(99)
+    const hero = await screen.findByText('Portishead', { selector: 'span' })
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/library/artists/99/fanart/background')
+    expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
+    expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('plays')
+    // Sounds like (by sound), beside Similar artists (by listeners).
+    const sounds = await screen.findByRole('heading', { name: 'Sounds like' })
+    expect(within(sounds.closest('section') ?? sounds.parentElement!.parentElement!).getByRole('link', { name: 'Massive Attack' })).toHaveAttribute('href', '/library/artists/140')
+    localStorage.removeItem('plekstender-play-mode')
   })
 })

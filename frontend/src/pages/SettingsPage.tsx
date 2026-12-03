@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import { ColorPicker, Stepper } from '../components/controls'
 import { BRAND, PRESETS } from '../accent'
 import { Tooltip } from '../components/Tooltip'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useLibrarySettings, useMe, usePopularityPreview, useSetPreferences, useUpdateLibrarySettings } from '../api/hooks'
 import { useActiveServer } from '../api/library'
@@ -20,6 +20,7 @@ import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
 import { Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCompact } from '../format'
+import { useConfirm } from '../components/Confirm'
 
 /** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
  * the words people would look for). */
@@ -27,7 +28,7 @@ type Section = { to: string; label: string; end?: boolean; keywords?: string; ch
 
 /** Settings → Music files, a page each ('' is the main one). */
 const FILES_PARTS = [
-  { slug: '', title: 'Folder and tools', keywords: "music folder path mount artist.jpg Plex's metadata into the files cover songs into the files artwork in the files embed covers shrink" },
+  { slug: '', title: 'Folder and tools', keywords: "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink" },
   { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
   { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
   { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
@@ -59,7 +60,6 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     {
       name: 'You',
       sections: [
-        { to: '/settings', label: 'Servers', end: true, keywords: 'Plex server connect reconnect disconnect music library' },
         { to: '/settings/scrobbling', label: 'Scrobbling', keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays' },
         { to: '/settings/listening', label: 'Listening history', keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete' },
         { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
@@ -104,7 +104,7 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
       name: 'Admin',
       sections: [
         { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr' },
-        { to: '/settings/library', label: 'Library tuning', keywords: 'popularity Last.fm listeners top songs sync schedule' },
+        { to: '/settings/library', label: 'Library tuning', keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule' },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
         {
           to: '/settings/fonts',
@@ -135,9 +135,23 @@ const ELSEWHERE: Group = {
   name: 'Elsewhere',
   sections: [
     {
+      to: '/settings',
+      label: 'Common: theme, appearance, Plex server',
+      end: true,
+      keywords: 'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
+    },
+    { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu autoplay next album recently played quality history scrobble private record staging' },
+    { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
+    { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'radio degrees roam moar deep cuts favourites' },
+    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'song songs track tracks sidebar mini player size cover side track list flip' },
+    { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
+    { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+    { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
+    { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
+    {
       to: '/profile',
       label: 'Your profile',
-      keywords: 'theme light dark appearance background album covers blur accent colour lyrics icons song previews play button achievements phone start page',
+      keywords: 'song songs track tracks notifications lyrics icons track previews play button achievements phone start page',
     },
   ],
 }
@@ -191,9 +205,30 @@ export function SettingsLayout() {
     `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
   const subLink = ({ isActive }: { isActive: boolean }) =>
     `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
+  const tab =
+    pathname === '/settings' || pathname === '/settings/'
+      ? 'common'
+      : pathname.startsWith('/settings/player')
+        ? 'player'
+        : pathname.startsWith('/settings/about')
+          ? 'about'
+          : 'app'
+  const tabs = (
+    <SettingsTabsNav tab={tab} />
+  )
+  if (tab !== 'app') {
+    return (
+      <>
+        <PageTitle>Settings</PageTitle>
+        {tabs}
+        <Outlet />
+      </>
+    )
+  }
   return (
     <>
       <PageTitle>Settings</PageTitle>
+      {tabs}
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label="Settings" className="hidden lg:block">
           <SettingsSearch
@@ -250,6 +285,32 @@ export function SettingsLayout() {
         </div>
       </div>
     </>
+  )
+}
+
+type Tab = 'app' | 'player' | 'common' | 'about'
+
+/** App (this app's settings, as they were), Player, Common (what both use), and About. */
+function SettingsTabsNav({ tab }: { tab: Tab }) {
+  const tabs: [Tab, string, string][] = [
+    ['app', 'App', '/settings/scrobbling'],
+    ['player', 'Player', '/settings/player'],
+    ['common', 'Common', '/settings'],
+    ['about', 'About', '/settings/about'],
+  ]
+  return (
+    <nav aria-label="Settings tabs" className="mb-6 flex gap-6 border-b border-border">
+      {tabs.map(([id, label, to]) => (
+        <Link
+          key={id}
+          to={to}
+          aria-current={tab === id ? 'page' : undefined}
+          className={`-mb-px border-b-2 px-1 pb-2 text-[15px] font-semibold ${tab === id ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   )
 }
 
@@ -389,6 +450,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
 export function OfferedFonts() {
   const fonts = useFonts()
   const { remove, reset } = useEditFonts()
+  const [ask, asking] = useConfirm()
   const [sample, setSample] = useState('')
   const error = remove.error ?? reset.error
   const total = (fonts.data ?? []).reduce((n, g) => n + g.fonts.length, 0)
@@ -396,15 +458,18 @@ export function OfferedFonts() {
     <Card
       title={`Offered (${total})`}
       action={
+        <>
+        {asking}
         <Button
           variant="ghost"
           busy={reset.isPending}
-          onClick={() => {
-            if (window.confirm('Go back to the default list of 44 fonts?')) reset.mutate()
-          }}
+          onClick={() =>
+            ask({ title: 'Restore the default fonts?', body: 'The list goes back to the standard 44 fonts.', yes: 'Restore defaults', then: () => reset.mutate() })
+          }
         >
           Restore defaults
         </Button>
+        </>
       }
     >
       <div className="space-y-5 text-sm">
@@ -728,8 +793,8 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
             />
             <NumberField
               label="Artist popularity"
-              help="Sum of the artist's most popular songs. Remasters and other releases of the same song count once."
-              suffix="top songs"
+              help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
+              suffix="top tracks"
               value={form.artist_top_n}
               limits={LIMITS.artist_top_n}
               onChange={set('artist_top_n')}
@@ -785,7 +850,7 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
     <Card title="Top artists preview">
       <p className="mb-4 text-sm text-muted">
         Your most popular artists{active ? ` on ${active.name}` : ''} when counting their top{' '}
-        {Number.isInteger(artistTopN) ? artistTopN : '…'} songs.
+        {Number.isInteger(artistTopN) ? artistTopN : '…'} tracks.
         {changed && ' Arrows show the change from the current ranking.'}
       </p>
       {!active && <Notice>Connect a server and sync it to see a preview.</Notice>}
@@ -907,7 +972,7 @@ function CoverTagsCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
-    <Card title="Cover songs into the files">
+    <Card title="Covers into the files">
       <p className="mb-3 text-sm text-muted">
         For songs found to be covers (Settings → Services → Cover songs), write whose song it is into the files: the
         “Original artist” tag, which Picard and many players show. Only files that say something else are changed,

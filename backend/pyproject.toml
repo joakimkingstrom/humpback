@@ -1,7 +1,7 @@
 [project]
 name = "plekstender"
-version = "0.1.0"
-description = "Plekstender: a helper app for Plex & Plexamp music libraries"
+version = "0.2.0"
+description = "Plekstender: a Plex client and self-hosted companion app for Plex & Plexamp music libraries"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",

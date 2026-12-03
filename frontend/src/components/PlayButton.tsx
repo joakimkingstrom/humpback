@@ -29,7 +29,7 @@ export function PlayButton({
   const loading = mine && audio.status === 'loading'
   const playing = mine && audio.status === 'playing'
   return (
-    <Tooltip content={playing ? 'Stop' : kind && kind !== 'track' ? 'Play one of the most popular songs' : 'Play a preview'}>
+    <Tooltip content={playing ? 'Stop' : kind && kind !== 'track' ? 'Play one of the most popular tracks' : 'Play a preview'}>
       <button
         type="button"
         aria-label={playing ? `Stop ${title}` : `Play a preview of ${title}`}
@@ -57,8 +57,9 @@ export function PlayButton({
             <rect x="2" y="2" width="8" height="8" rx="1" fill="currentColor" />
           </svg>
         ) : (
-          <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
-            <path d="M3 1.8v8.4L10 6z" fill="currentColor" />
+          // A note, not a play icon: a song's own play button is often beside it.
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
           </svg>
         )}
       </button>

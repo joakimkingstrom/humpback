@@ -153,6 +153,9 @@ async def test_image_proxy(app: FastAPI, plex: FakePlex) -> None:
     assert ok.status_code == 200
     assert ok.headers["content-type"] == "image/jpeg"
     assert ok.headers["cache-control"].startswith("private")
+    # A mix's picture (Plex's composite of covers) too.
+    mix = await owner.get(url, params={"path": "/library/metadata/9100/composite/1700000000"})
+    assert mix.status_code == 200
 
     for bad in ("https://evil.example/x.jpg", "/library/metadata/100/thumb/../../x", "/:/prefs"):
         assert (await owner.get(url, params={"path": bad})).status_code == 400

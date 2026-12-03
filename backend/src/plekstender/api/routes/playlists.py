@@ -18,6 +18,7 @@ from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.library import visible
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    PlaylistAddIn,
     PlaylistDetail,
     PlaylistImportIn,
     PlaylistImportMatch,
@@ -31,6 +32,7 @@ from plekstender.api.schemas import (
     PlaylistSong,
     PlaylistSongsOut,
     PlaylistSuggestionsOut,
+    PlexPlaylistOut,
     SeedArtist,
     SeedTrack,
     SpotifyImportIn,
@@ -47,11 +49,15 @@ from plekstender.playlists.service import (
     remove_from_plex,
     select_songs,
     summarise,
+    utcnow,
 )
 from plekstender.plex.tv import PlexError
 from plekstender.worker import ACTIVE, enqueue_playlist_build
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlists", tags=["playlists"])
+
+# The most songs a playlist always has (Definition.tracks).
+MAX_ALWAYS = 2000
 
 PREVIEW_SONGS = 100
 # Seeds asked for sonically similar items (each is one request to Plex).
@@ -64,7 +70,13 @@ def _artist(r: Any) -> SeedArtist:
 
 
 def _track(r: Any) -> SeedTrack:
-    return SeedTrack(rating_key=r.rating_key, title=r.title, artist=r.artist, thumb=r.thumb)
+    return SeedTrack(
+        rating_key=r.rating_key,
+        title=r.title,
+        artist=r.artist,
+        thumb=r.thumb,
+        duration_ms=getattr(r, "duration_ms", None),
+    )
 
 
 def _scope(us: UserServer) -> dict[str, Any]:
@@ -212,6 +224,111 @@ async def list_playlists(server_id: int, db: DbDep, user: UserDep) -> list[Playl
     return [_out(p) for p in rows]
 
 
+def _int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except TypeError, ValueError:
+        return None
+
+
+@router.get("/plex", response_model=list[PlexPlaylistOut])
+async def plex_playlists(
+    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> list[PlexPlaylistOut]:
+    """Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+    above): made in Plex or Plexamp, or imported from a file or a link."""
+    us = await get_user_server(db, user, server_id)
+    ours = set(
+        await db.scalars(
+            select(Playlist.plex_playlist_key).where(
+                Playlist.user_server_id == us.id, Playlist.plex_playlist_key.is_not(None)
+            )
+        )
+    )
+    try:
+        found = await _client(settings, http, us).audio_playlists()
+    except PlaylistError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+    out = []
+    for p in found:
+        key = _int(p.get("ratingKey"))
+        if key is None or key in ours or not p.get("title"):
+            continue
+        out.append(
+            PlexPlaylistOut(
+                key=key,
+                title=str(p["title"]),
+                summary=p.get("summary") or None,
+                smart=bool(p.get("smart")),
+                tracks=_int(p.get("leafCount")) or 0,
+                duration_ms=_int(p.get("duration")),
+                picture=p.get("thumb") or p.get("composite") or None,
+            )
+        )
+    return sorted(out, key=lambda x: x.title.casefold())
+
+
+@router.post("/plex/{key}/adopt", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
+async def adopt_plex_playlist(
+    server_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> PlaylistOut:
+    """Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+    is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
+    us = await get_user_server(db, user, server_id)
+    if await db.scalar(
+        select(Playlist.id).where(
+            Playlist.user_server_id == us.id, Playlist.plex_playlist_key == key
+        )
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Plekstender already.")
+    try:
+        client = _client(settings, http, us)
+        found = next(
+            (p for p in await client.audio_playlists() if _int(p.get("ratingKey")) == key), None
+        )
+        if found is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
+        if found.get("smart"):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "A smart playlist is kept up to date by Plex: play it as it is.",
+            )
+        keys = list(dict.fromkeys(await client.playlist_rating_keys(key)))
+    except PlaylistError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+    if not keys:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist is empty.")
+    if len(keys) > MAX_ALWAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"That playlist is too long to bring in (at most {MAX_ALWAYS:,} tracks).",
+        )
+    definition = Definition(tracks=keys, order="listed", limit=None)
+    songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
+    playlist = Playlist(
+        user_server_id=us.id,
+        name=str(found["title"])[:200],
+        description=(found.get("summary") or "").strip() or None,
+        definition=definition.model_dump(),
+        display={},
+        schedule="manual",
+        plex_playlist_key=key,
+        status="ok",
+        last_result={**summarise(songs), "matched": matched},
+        song_keys=[s.rating_key for s in songs],
+        last_built_at=utcnow(),
+        art={"kind": "none"},
+    )
+    db.add(playlist)
+    await db.commit()
+    await db.refresh(playlist)
+    return _out(playlist)
+
+
 @router.get(
     "/{playlist_id}/image",
     response_class=Response,
@@ -345,6 +462,63 @@ async def update_playlist(
         raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
     _apply(playlist, body)
     return await _save_and_build(db, playlist)
+
+
+@router.post("/{playlist_id}/songs", response_model=PlaylistOut)
+async def add_songs(
+    server_id: int,
+    playlist_id: int,
+    body: PlaylistAddIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> PlaylistOut:
+    """Add songs to a playlist (the menu's "Add to a playlist"): they go on the end of it in
+    Plex now (nothing's rebuilt, so its order stays), and among the songs it always has, so
+    a refresh keeps them. Songs it already has, or that you can't see, are left out."""
+    us = await get_user_server(db, user, server_id)
+    playlist = await _get(db, us, playlist_id)
+    if playlist.status == "running":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This playlist is being built; try again.")
+    state, cond, where = visible(Track, user.id, us)
+    seen = set(
+        await db.scalars(
+            select(Track.rating_key)
+            .join(state, cond)
+            .where(*where, Track.rating_key.in_(body.rating_keys))
+        )
+    )
+    if not seen:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    definition = Definition.model_validate(playlist.definition)
+    new = [k for k in dict.fromkeys(body.rating_keys) if k in seen and k not in definition.tracks]
+    if len(definition.tracks) + len(new) > MAX_ALWAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"A playlist can always have at most {MAX_ALWAYS:,} tracks.",
+        )
+    if not new:
+        return _out(playlist)
+    definition.tracks = [*definition.tracks, *new]
+    playlist.definition = definition.model_dump()
+    if playlist.plex_playlist_key is None:
+        # Not in Plex yet: build it (with them).
+        return await _save_and_build(db, playlist)
+    client = server_client(us, cipher, settings, http)
+    try:
+        # (Only those it hasn't got: one may be in it already, by its rules.)
+        there = set(await client.playlist_rating_keys(playlist.plex_playlist_key))
+        if missing := [k for k in new if k not in there]:
+            await client.add_to_playlist(
+                playlist.plex_playlist_key, us.server.machine_identifier, missing
+            )
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't take them: {exc}") from exc
+    await db.commit()
+    await db.refresh(playlist)
+    return _out(playlist)
 
 
 @router.post("/{playlist_id}/build", response_model=PlaylistOut)
@@ -489,7 +663,7 @@ async def preview_spotify(
     except spotify.SpotifyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not entries:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no songs.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
     return await _preview(db, user.id, us, name, entries)
 
 
@@ -519,7 +693,7 @@ async def preview_tidal(
     except tidal.TidalError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not songs:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no songs.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
     return await _preview(db, user.id, us, name, [imports.Entry(*song) for song in songs])
 
 
@@ -550,7 +724,7 @@ async def create_import(
     keys = [k for k in body.rating_keys if k in allowed]
     if not keys:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those songs are in the library."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those tracks are in the library."
         )
     try:
         client = _client(settings, http, us)

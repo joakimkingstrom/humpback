@@ -1,20 +1,10 @@
 import type { CSSProperties } from 'react'
-import type { Schemas } from '../api/client'
+import { DIALS, NO_DIALS, type DialValues } from '../dials'
 
-export type DialValues = Required<Schemas['Dials']>
-export const NO_DIALS: DialValues = { popularity: 0, rating: 0, energy: 0 }
-
-type DialName = keyof DialValues
-
-/** Each dial's five positions, -2 to 2, as words. */
-const DIALS: { name: DialName; label: string; positions: [string, string, string, string, string] }[] = [
-  { name: 'energy', label: 'Energy', positions: ['Very calm', 'Calmer', 'Any', 'Livelier', 'Loud as hell'] },
-  { name: 'popularity', label: 'Popularity', positions: ['Deep cuts', 'More deep cuts', 'Even', 'More hits', 'The hits'] },
-  { name: 'rating', label: 'Your rating', positions: ['Lower rated', 'Lean lower', 'Even', 'Lean higher', 'Your favourites'] },
-]
+export type { DialValues }
 
 /** One dial: a five-step slider, its ends named, filled from the middle out. */
-function Dial({
+export function Dial({
   label,
   positions,
   value,
@@ -99,8 +89,8 @@ export function DjDials({
         {!shuffled
           ? 'The dials lean a shuffled pick: choose Shuffle to use them.'
           : !limited && any
-            ? 'With every matching song in, only the far ends of Energy change anything: choose a size to let the dials pick.'
-            : 'They lean the pick rather than filter it, so a few others still mix in. Energy comes from the moods, styles and genres Plex has for each song, its album and its artist; at its far ends, songs clearly the other way are left out.'}
+            ? 'With every matching track in, only the far ends of Energy change anything: choose a size to let the dials pick.'
+            : 'They lean the pick rather than filter it, so a few others still mix in. Energy comes from the moods, styles and genres Plex has for each track, its album and its artist; at its far ends, tracks clearly the other way are left out.'}
       </p>
     </section>
   )

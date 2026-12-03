@@ -85,6 +85,31 @@ it('edits a preset (text size, font) and saves it', async () => {
   })
 })
 
+it('asks the server for one picture of the name (the small ones are it, smaller), and again when it was too busy', async () => {
+  let busy = 2
+  const real = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation(async (input: Request) => {
+    if (new URL(input.url).pathname === '/api/servers/1/playlist-art/preview' && busy > 0) {
+      busy--
+      return new Response(JSON.stringify({ detail: 'Too many requests' }), { status: 429, headers: { 'content-type': 'application/json' } })
+    }
+    return real(input)
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PlaylistImagesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('2 rows, letters 132 px tall of 1000', {}, { timeout: 8000 })).toBeInTheDocument()
+  expect(screen.queryByText('Too many requests')).toBeNull()
+  // The name (once: the big one and the two small ones), and the three other names.
+  const sent = await Promise.all(calls('/api/servers/1/playlist-art/preview', 'POST').map((r) => r.clone().json()))
+  const named = new Set(sent.filter((b) => b.size === 600 || b.size === 160 || b.size === 120).map((b) => `${b.title}:${b.size}`))
+  expect([...named].every((x) => x.endsWith(':600'))).toBe(true)
+}, 15_000)
+
 it('makes another preset the default, and keeps defaults from being deleted', async () => {
   renderPage()
   expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled()

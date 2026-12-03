@@ -74,7 +74,7 @@ function renderDialog(canWrite = true) {
 
 it('suggests the copy to keep, leaves unchecked groups alone, and moves the rest', async () => {
   renderDialog()
-  expect(await screen.findByText('2 songs are here more than once.')).toBeInTheDocument()
+  expect(await screen.findByText('2 tracks are here more than once.')).toBeInTheDocument()
   expect(screen.getByText('Same recording · 97% alike')).toBeInTheDocument()
   expect(screen.getByText('Same name and length; not compared by sound')).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Keep Radiohead\/OK Computer\/02 Paranoid Android\.flac/ })).toBeChecked()

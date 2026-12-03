@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { GLARES, glarePosition, glareStyle, plasticKind, SLEEVE_TYPES, SLEEVES, WEAR, wearLevel, wearName, wearRank } from './albumArt'
+import { describe, expect, it } from 'vitest'
+import { backLine, backRows, GLARES, glarePosition, glareStyle, plasticKind, SLEEVE_TYPES, SLEEVES, WEAR, wearLevel, wearName, wearRank } from './albumArt'
 
 it('wears none of the lower half of the albums played, and builds from the middle', () => {
   expect(wearLevel(1, 0)).toBe(0) // played once: the least
@@ -61,4 +61,25 @@ it('slides the reflection with where the album stands, within the sleeve', () =>
 
 it('starts wear above the lower 60 % of the albums played', () => {
   expect(WEAR).toEqual({ from: 0.6, heavy: 0.9, worst: 0.98 })
+})
+
+describe('backRows', () => {
+  it('lays the songs out in two sides, as the back draws them', () => {
+    const rows = backRows(6)
+    expect(rows.map((r) => r.side)).toEqual([0, 0, 0, 1, 1, 1])
+    expect(rows[3]).toMatchObject({ k: 3, at: 0, x: 212, y: 98 })
+    expect(rows[1].y - rows[0].y).toBe(rows[0].row)
+  })
+  it('stops at what fits', () => {
+    expect(backRows(80)).toHaveLength(34)
+    expect(backRows(0)).toEqual([])
+  })
+})
+
+describe('the line by the barcode', () => {
+  it('is the record label and the year (no ℗: the label may be wrong), else a made-up number', () => {
+    expect(backLine(201, 'Virgin', 1998)).toBe('VIRGIN  ·  1998')
+    expect(backLine(201, '  ', 1998)).toBe('PLX-201  ·  1998')
+    expect(backLine(201, null, null)).toBe('PLX-201')
+  })
 })

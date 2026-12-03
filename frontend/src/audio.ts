@@ -89,7 +89,7 @@ export function interrupted(e: unknown): boolean {
   return e instanceof Error && e.name === 'AbortError'
 }
 
-export function previewInfo(serverId: number, ratingKey: number): Promise<Preview> {
+function previewInfo(serverId: number, ratingKey: number): Promise<Preview> {
   return unwrap(
     api.GET('/api/servers/{server_id}/tracks/{rating_key}/preview', {
       params: { path: { server_id: serverId, rating_key: ratingKey } },
@@ -97,10 +97,19 @@ export function previewInfo(serverId: number, ratingKey: number): Promise<Previe
   )
 }
 
+const previewStarts = new Set<() => void>()
+
+/** Called when a preview starts (the player pauses: one sound at a time). */
+export function onPreviewPlay(f: () => void): () => void {
+  previewStarts.add(f)
+  return () => previewStarts.delete(f)
+}
+
 /** Play a prepared clip from where its music starts, for `seconds` (default: the clip).
  * The start goes in the URL (`#t=`), and play() is called straight away: iOS doesn't load
  * media until it's asked to play, so waiting for metadata first would never finish. */
 export async function playClip(key: string, preview: Preview, seconds?: number): Promise<void> {
+  previewStarts.forEach((f) => f())
   const el = element()
   set({ key, status: 'loading', error: null })
   if (unlocking) await unlocking
@@ -155,7 +164,7 @@ export function sampleKey(serverId: number, mode: GameMode, ratingKey: number) {
 
 export function stopAudio() {
   audio?.pause()
-  set({ key: null, status: 'idle' })
+  if (state.key !== null || state.status !== 'idle') set({ key: null, status: 'idle' })
 }
 
 export function useAudio(): State {

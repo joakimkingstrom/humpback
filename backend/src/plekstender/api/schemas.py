@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from typing import Any, Literal, get_args
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from plekstender.config import AccessMode
-from plekstender.playlists.definition import Definition
+from plekstender.player.transcode import Quality
+from plekstender.playlists.definition import Definition, Dials
 from plekstender.playlists.images import PlaylistArt
 
 
@@ -131,6 +132,200 @@ class BackgroundCover(BaseModel):
     artist_rating_key: int | None = None
 
 
+class PlayerSettings(BaseModel):
+    """The player's settings (Settings → Player), per account."""
+
+    tap: Literal["one", "two"] = Field(
+        default="one",
+        description="1-tap: a cover's play button plays it and its … opens the quick menu. "
+        "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
+    )
+    mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
+    cover_side: Literal["left", "right"] = Field(
+        default="left", description="Now playing: the cover on the left or the right."
+    )
+    track_list: Literal["flip", "fade"] = Field(
+        default="flip",
+        description="Now playing: a click on the cover turns it over to the track list, or "
+        "fades it in.",
+    )
+    sidebar: bool = Field(
+        default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
+    )
+    fades: bool = Field(
+        default=True,
+        description="Sweet fades: each song fades into the next, overlapping its quiet ending "
+        "with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay "
+        "gapless.",
+    )
+    fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    skip_fade: bool = Field(
+        default=False,
+        description="A click on Next (and Previous, or a song in the queue) fades into the "
+        "next song, rather than skipping at once.",
+    )
+    hold_fade: bool = Field(
+        default=True,
+        description="A long press on Next fades into the next song, rather than skipping at once.",
+    )
+    skip_fade_seconds: int = Field(
+        default=3, ge=1, le=10, description="How long a fade when you skip takes."
+    )
+    autoplay: bool = Field(
+        default=True,
+        description="When what you started ends (an album, a playlist, an artist, a mix; not "
+        "tracks picked one by one), something carries on: see autoplay_albums.",
+    )
+    autoplay_albums: Literal["next", "previous", "radio"] = Field(
+        default="next",
+        description="After an album: the artist's next album (by release date), their "
+        "previous one, or a radio of its last track. Anything else, and an album with none "
+        "before or after it: a radio of the last track.",
+    )
+    history: bool = Field(
+        default=True,
+        description="What plays here goes into Plex's history (and from there into Plekstender's "
+        "and any scrobbling). Off: nothing played here is recorded, for trying things out (a "
+        "staging build) or listening privately.",
+    )
+    autoplay_recent: bool = Field(
+        default=False,
+        description="Whether what autoplay starts goes into Play's Recently played.",
+    )
+    radio_degrees: int = Field(
+        default=2,
+        ge=1,
+        le=6,
+        description="Plex's radios: how far they roam from where they started (degrees of "
+        "separation: 1 close by ... 6 far and wide).",
+    )
+    moar_mode: Literal["artist", "alike"] = Field(
+        default="artist",
+        description="MOAR!: another song by the playing artist, or one that sounds like it.",
+    )
+    quality: Quality = Field(
+        default="original",
+        description="How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC "
+        "16-bit), or AAC at a bitrate. Higher files are converted.",
+    )
+    quality_mobile: Quality = Field(
+        default="original",
+        description="The same on mobile data (where the browser says so: Chrome on Android; "
+        "elsewhere `quality` is used).",
+    )
+    loudness: bool = Field(
+        default=False,
+        description="Loudness levelling: each track played at the same loudness (Plex's "
+        "analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the "
+        "album's).",
+    )
+    preamp_db: int = Field(
+        default=0, ge=-12, le=12, description="Levelling: dB to add to the reference level."
+    )
+    limiter: bool = Field(
+        default=True,
+        description="Levelling: a limiter at the end, so a track turned up never clips.",
+    )
+    dsd_gain_db: int = Field(
+        default=0, ge=0, le=12, description="dB added to DSD files (they're quiet as PCM)."
+    )
+    headroom_db: int = Field(
+        default=0,
+        ge=0,
+        le=12,
+        description="Levelling without the limiter: dB everything is turned down, so the "
+        "loudest have room before they clip.",
+    )
+    downmix: bool = Field(default=False, description="Multichannel files (5.1…) played as stereo.")
+    moar_pick: float = Field(
+        default=0.5,
+        ge=0,
+        le=1,
+        description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
+        "your ratings together).",
+    )
+
+
+SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]
+
+
+class SidebarSection(BaseModel):
+    id: SidebarSectionId
+    shown: bool = True
+    count: int | None = Field(
+        default=None, ge=1, le=50, description="At most this many items (None: all of them)."
+    )
+
+
+def _sidebar_sections() -> list[SidebarSection]:
+    return [
+        SidebarSection(id="sessions"),
+        SidebarSection(id="pinned"),
+        SidebarSection(id="recent", count=5),
+        SidebarSection(id="radios"),
+        SidebarSection(id="playlists"),
+    ]
+
+
+class SidebarLayout(BaseModel):
+    """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+    items each), and the items taken off it (a swipe right)."""
+
+    sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
+    hidden: list[str] = Field(
+        default_factory=list,
+        max_length=300,
+        description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+
+
+class Pin(BaseModel):
+    """Something pinned to Play's sidebar, with what the sidebar shows for it."""
+
+    kind: Literal["album", "artist", "playlist", "station"]
+    key: str = Field(
+        min_length=1,
+        max_length=300,
+        description="The album's, artist's or Plex playlist's rating key, or a station's key.",
+    )
+    title: str = Field(max_length=500)
+    subtitle: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
+
+
+TrackColumnId = Literal[
+    "number",
+    "title",
+    "artist",
+    "album",
+    "year",
+    "length",
+    "plays",
+    "last_played",
+    "rating",
+    "added",
+    "popularity",
+    "genre",
+    "format",
+    "size",
+    "lyrics",
+    "cover",
+]
+
+
+class TracksColumn(BaseModel):
+    id: TrackColumnId
+    width: int = Field(ge=40, le=800, description="In pixels.")
+
+
+class TracksView(BaseModel):
+    """Play's Tracks page, as each person has it."""
+
+    columns: list[TracksColumn] = Field(min_length=1, max_length=15)  # (each column once)
+    sort: str = Field(default="artist", max_length=20)
+    desc: bool = False
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -158,6 +353,16 @@ class Preferences(BaseModel):
         default=None, description="Light or dark on every device; None: each browser's own choice."
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
+    player: PlayerSettings = Field(default_factory=PlayerSettings)
+    play_pins: list[Pin] = Field(
+        default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
+    )
+    play_recent: list[Pin] = Field(
+        default_factory=list,
+        max_length=30,
+        description="Play's sidebar: the albums, playlists and radios played lately, newest first.",
+    )
+    play_sidebar: SidebarLayout = Field(default_factory=lambda: SidebarLayout())
     background: BackgroundSettings = Field(default_factory=BackgroundSettings)
     lyrics_icons: bool = Field(
         default=False,
@@ -188,6 +393,33 @@ class Preferences(BaseModel):
         default=False,
         description="Album covers: crop a cover chosen by hand to a square, unless unticked "
         "(best matches always are).",
+    )
+    cover_colours: bool = Field(
+        default=False,
+        description="The whole app takes its colours from the cover that's playing, changing "
+        "slowly from track to track (stopping goes back to the accent chosen).",
+    )
+    shortcuts: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=60,
+        description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
+        "by what they do.",
+    )
+    play_home: list[str] | None = Field(
+        default=None,
+        description="Play mode's home: the widgets shown, in order (None: the standard set).",
+        max_length=40,
+    )
+    tracks_view: TracksView | None = Field(
+        default=None,
+        description="Play's Tracks page: its columns (in order, with their widths) and sort; "
+        "None: as it comes.",
+    )
+    play_home_sizes: dict[str, Literal["s", "m", "l"]] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's size (small, medium, large; medium unless "
+        "said), by widget.",
+        max_length=40,
     )
 
 
@@ -314,6 +546,22 @@ class AdminUserIn(BaseModel):
 class WorkerHealth(BaseModel):
     healthy: bool
     last_heartbeat: dt.datetime | None
+
+
+class AboutOut(BaseModel):
+    version: str = Field(description="e.g. 0.2.212; ends in -staging or -dev for those builds.")
+    channel: Literal["release", "staging", "dev"]
+    commit: str | None
+    source_url: str
+    releases_url: str
+
+
+class LatestReleaseOut(BaseModel):
+    version: str = Field(description="The newest release on GitHub, e.g. 0.2.300.")
+    url: str = Field(description="Its release notes.")
+    published_at: dt.datetime | None
+    newer: bool = Field(description="Newer than the version running.")
+    checked_at: dt.datetime
 
 
 class HealthOut(BaseModel):
@@ -511,6 +759,11 @@ class AlbumIndexEntry(BaseModel):
     label: str = Field(description='A letter ("A"…"Z", "#"), or a decade ("1990s", "?").')
     position: int = Field(description="Where the first album under it is in the list.")
     count: int = Field(description="Albums under it.")
+    parts: list[AlbumIndexEntry] = Field(
+        default_factory=list,
+        description="A letter with many albums: at most ten narrower jumps under it that exist "
+        '("LA", "LE"…, or "LAB", "LAC"… where one holds most of it), in order.',
+    )
 
 
 class AlbumListPage(BaseModel):
@@ -569,6 +822,9 @@ class TrackOut(BaseModel):
     album_rating_key: int | None
     album_title: str | None
     album_thumb: str | None
+    artist_rating_key: int | None = Field(
+        default=None, description="The album's artist (Plex's grandparent), for the song's menu."
+    )
     listens: int = Field(default=0, description="Your listens of this song (all sources).")
     seen_live: int = Field(default=0, description="Gigs you've been to where it was played.")
     cover_of: CoverOf | None = Field(
@@ -578,6 +834,61 @@ class TrackOut(BaseModel):
         default=None,
         description="The best lyrics its files have (word-synced, synced, plain, instrumental "
         "or none); None: the lyrics icons preference is off, or its files haven't been read.",
+    )
+
+
+class TrackCover(BaseModel):
+    artist: str | None
+    title: str | None
+
+
+class TrackRow(BaseModel):
+    """A row on Play's Tracks page: everything its columns can show."""
+
+    rating_key: int
+    title: str
+    artist: str | None = Field(description="The track's own artist, else its album's.")
+    artist_rating_key: int | None = Field(description="The album's artist.")
+    album_title: str | None
+    album_rating_key: int | None
+    album_thumb: str | None
+    year: int | None = Field(description="Its album's year.")
+    disc: int | None
+    number: int | None
+    duration_ms: int | None
+    plays: int
+    last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
+    user_rating: float | None = Field(description="0-10, as Plex has it.")
+    added_at: dt.datetime | None
+    popularity: int | None = Field(
+        description="Popularity: Last.fm listeners, as Plex has them (Plex's popularity)."
+    )
+    genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
+    format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
+    size: int | None = Field(description="Its file's size in bytes.")
+    lyrics: LyricsKind | None = Field(
+        description="The best lyrics its files have; None: its files haven't been read."
+    )
+    versions: int = Field(
+        default=1,
+        description="Listed once per song: how many versions it has (live, demo, remastered "
+        "...), this one among them; 1 when there's only it, or every version is listed.",
+    )
+    cover_of: TrackCover | None = Field(
+        default=None,
+        description="A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked "
+        "up when an admin turned cover songs on); None: not known as one.",
+    )
+
+
+class TrackListPage(BaseModel):
+    items: list[TrackRow]
+    total: int
+    offset: int
+    limit: int
+    formats: list[str] = Field(
+        default_factory=list,
+        description="The file types in the library, for the filter (on the first page only).",
     )
 
 
@@ -715,6 +1026,11 @@ class ArtistCoversOut(BaseModel):
     )
 
 
+class ArtistFanartOut(BaseModel):
+    background: bool
+    logo: bool
+
+
 class ArtistDetail(ArtistSummary):
     summary: str | None
     art: str | None
@@ -723,6 +1039,11 @@ class ArtistDetail(ArtistSummary):
         description="Where they're from: an ISO 3166 code (Plex's, else MusicBrainz's).",
     )
     tags: list[TagOut]
+    fanart: ArtistFanartOut | None = Field(
+        default=None,
+        description="What fanart.tv has for it (Play's header), as far as is known already "
+        "(None: not asked yet; nothing at all without a fanart.tv key).",
+    )
     similar: list[SimilarArtistOut]
     albums: list[AlbumSummary]
     top_tracks: list[TrackOut]
@@ -923,6 +1244,12 @@ class TopItemOut(BaseModel):
     previous_rank: int | None = Field(description="Rank in the previous period, if played.")
     rating_key: int | None = Field(description="Library artist / album (for tracks: album).")
     thumb: str | None
+    track_rating_key: int | None = Field(
+        default=None, description="Tracks: the song itself in the library (one release of it)."
+    )
+    artist_rating_key: int | None = Field(
+        default=None, description="Tracks: the album's artist in the library."
+    )
 
 
 class StatsOverviewOut(BaseModel):
@@ -1415,6 +1742,7 @@ class RediscoverSongOut(BaseModel):
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = Field(description="Hidden from Rediscover (only listed when asked for).")
+    artist_rating_key: int | None = Field(default=None, description="The album's artist.")
 
 
 class RediscoverListOut(BaseModel):
@@ -1501,6 +1829,7 @@ class SeedTrack(BaseModel):
     title: str
     artist: str | None
     thumb: str | None
+    duration_ms: int | None = None
 
 
 class PlaylistSearchOut(BaseModel):
@@ -1552,6 +1881,10 @@ class PlaylistIn(BaseModel):
         default_factory=lambda: PlaylistArt(kind="preset"),
         description="Its image in Plex: the server's default preset unless said otherwise.",
     )
+
+
+class PlaylistAddIn(BaseModel):
+    rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
 
 
 class PlaylistOut(BaseModel):
@@ -1615,6 +1948,220 @@ class PreviewOut(BaseModel):
     url: str = Field(description="The clip (AAC in MP4, 40 seconds).")
     start_ms: int = Field(description="Where the music starts in the clip (after silence).")
     quiet_intro: bool = Field(description="Silent or near-silent for 8 seconds or more.")
+
+
+# --- the player (Play mode) ---------------------------------------------------------------
+
+
+class QueueItemOut(BaseModel):
+    """A song in a play queue, with what the player needs for fades and level matching."""
+
+    item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
+    rating_key: int
+    colour: str | None = Field(
+        default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+    )
+    cover_of: CoverOf | None = Field(
+        default=None, description="A cover (Cover songs): whose song it is."
+    )
+    title: str
+    artist: str | None
+    album: str | None
+    album_rating_key: int | None
+    artist_rating_key: int | None
+    duration_ms: int | None
+    thumb: str | None
+    user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
+    codec: str | None
+    container: str | None
+    bitrate: int | None = Field(description="kbps.")
+    sampling_rate: int | None
+    bit_depth: int | None
+    loudness: float | None = Field(description="Integrated loudness, LUFS.")
+    gain: float | None = Field(description="The gain to the reference level, dB.")
+    peak: float | None
+    album_gain: float | None = Field(
+        default=None, description="Its album's gain to the reference level, dB (Plex's)."
+    )
+    album_peak: float | None = Field(default=None, description="Its album's peak (Plex's).")
+    start_ramp: list[list[float]] = Field(
+        description="The intro's level rising: (dB, seconds from the start) pairs."
+    )
+    end_ramp: list[list[float]] = Field(
+        description="The ending's level falling: (dB, seconds back from the end) pairs."
+    )
+
+
+class QueueOut(BaseModel):
+    queue_id: int
+    version: int
+    selected_item_id: int | None
+    total: int
+    shuffled: bool
+    items: list[QueueItemOut] = Field(description="Part of the queue, in order.")
+
+
+PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
+# A Plex mix's key (its tracks), as Plex gives it: a library path, with a query at most.
+MIX_PATH = r"^/(library|playlists|hubs)/[A-Za-z0-9/_.,-]+(\?[A-Za-z0-9=&%_.,:-]*)?$"
+
+
+class PlexMixOut(BaseModel):
+    """One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it."""
+
+    title: str
+    key: str = Field(description="Its tracks, as Plex gives them (to play, or keep).")
+    subtitle: str | None = None
+    thumb: str | None = Field(default=None, description="Its picture (Plex's, often four covers).")
+
+
+STATION_PATH = (
+    r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+(/\d+/[A-Za-z0-9-]+)?$"
+    r"|^/library/metadata/\d+/station/[A-Za-z0-9_-]+$"
+)
+
+
+class AlbumNeighbourOut(BaseModel):
+    """The artist's album before or after one, by release date (for autoplay)."""
+
+    rating_key: int
+    title: str
+    year: int | None
+
+
+class StationOut(BaseModel):
+    """A radio station Plex offers for the library (started with kind "station")."""
+
+    title: str
+    station: str = Field(description="Its key, for starting it.")
+    thumb: str | None
+
+
+class LyricWordOut(BaseModel):
+    time_ms: int
+    text: str
+
+
+class LyricLineOut(BaseModel):
+    time_ms: int | None = Field(description="When it's sung (None: untimed lyrics).")
+    text: str
+    words: list[LyricWordOut] = Field(description="Each word's time, when the file has them.")
+
+
+class LevelsOut(BaseModel):
+    """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
+    its end; empty when Plex hasn't analysed it."""
+
+    levels: list[float]
+
+
+class LyricsOut(BaseModel):
+    """A song's lyrics: timed by the word, by the line, plain, or none."""
+
+    kind: Literal["word", "synced", "plain", "none"]
+    lines: list[LyricLineOut]
+
+
+class HubItemOut(BaseModel):
+    kind: Literal["album", "artist", "track"]
+    rating_key: int
+    title: str
+    subtitle: str | None
+    thumb: str | None
+
+
+class HubOut(BaseModel):
+    """One of Plex's home hubs for the library (e.g. "music.recent.played")."""
+
+    id: str = Field(description="Plex's hub identifier, without the library's number.")
+    title: str
+    items: list[HubItemOut]
+
+
+class QueueCreate(BaseModel):
+    """What to play: songs (in this order), an album, a playlist, an artist, a station, or one
+    of Plex's mixes."""
+
+    kind: Literal["songs", "album", "playlist", "artist", "station", "mix"]
+    rating_keys: list[int] = Field(default_factory=list, max_length=500)
+    key: int | None = Field(default=None, description="The album, playlist or artist.")
+    station: str | None = Field(
+        default=None, pattern=STATION_PATH, description="A station's key, as Plex gives it."
+    )
+    max_degrees: int | None = Field(
+        default=None, ge=1, le=6, description="A station's degrees of separation."
+    )
+    mix: str | None = Field(
+        default=None, pattern=MIX_PATH, max_length=500, description="A Plex mix's key."
+    )
+    shuffle: bool = False
+    start_rating_key: int | None = Field(default=None, description="Start at this song.")
+
+
+class QueueAdd(BaseModel):
+    """Songs to put into the queue, kept in this order: after an item, or at the end."""
+
+    rating_keys: list[int] = Field(min_length=1, max_length=100)
+    after_item_id: int | None = Field(default=None, description="None: at the end.")
+
+
+class QueueShuffle(BaseModel):
+    shuffle: bool
+
+
+class SessionSong(BaseModel):
+    rating_key: int
+    title: str = Field(max_length=500)
+    artist: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
+
+
+class SavedStation(BaseModel):
+    """One of Plekstender's stations, as it was when its session was saved: what it plays,
+    what it has played (oldest first: it goes on from there) and how long it had been on."""
+
+    id: int | None = None
+    name: str = Field(max_length=60)
+    spec: StationSpec
+    rules: StationRules
+    played: list[int] = Field(default_factory=list, max_length=500)
+    elapsed_s: int = Field(default=0, ge=0)
+
+
+class SavedSessionIn(BaseModel):
+    """What's playing, saved for later: the queue and the place in it, and the songs from the
+    playing one on (what plays if Plex no longer has the queue); a station of Plekstender's,
+    to carry on."""
+
+    label: str | None = Field(default=None, max_length=500)
+    source: QueueCreate | None = None
+    queue_id: int
+    item_id: int
+    position: float = Field(ge=0)
+    songs: list[SessionSong] = Field(min_length=1, max_length=100)
+    station: SavedStation | None = None
+
+
+class SavedSessionOut(SavedSessionIn):
+    id: int
+    created_at: dt.datetime
+    expires_at: dt.datetime
+
+
+class QueueMove(BaseModel):
+    after_item_id: int | None = Field(description="None: to the start.")
+
+
+class TimelineIn(BaseModel):
+    """What the player is doing, for Plex (Now Playing, and counting the play)."""
+
+    queue_id: int
+    item_id: int
+    rating_key: int
+    queue_version: int = 1
+    state: Literal["buffering", "playing", "paused", "stopped"]
+    time_ms: int = Field(ge=0)
+    duration_ms: int = Field(ge=0)
 
 
 GameMode = Literal["track", "album", "artist"]
@@ -2749,6 +3296,19 @@ class PlaylistImportIn(BaseModel):
     rating_keys: list[int] = Field(min_length=1, max_length=5000)
 
 
+class PlexPlaylistOut(BaseModel):
+    """One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+    imported from a file or a link)."""
+
+    key: int
+    title: str
+    summary: str | None = None
+    smart: bool = Field(description="A smart playlist: Plex keeps it up to date.")
+    tracks: int
+    duration_ms: int | None = None
+    picture: str | None = Field(default=None, description="Its image's path in Plex.")
+
+
 class PlaylistImportOut(BaseModel):
     plex_playlist_key: int
     songs: int
@@ -3341,6 +3901,7 @@ class TailscaleIn(BaseModel):
 
 
 class TracklistTrack(BaseModel):
+    rating_key: int
     title: str
     duration_ms: int | None
     disc: int | None
@@ -3349,6 +3910,7 @@ class TracklistTrack(BaseModel):
 
 class AlbumTracklist(BaseModel):
     rating_key: int
+    studio: str | None = Field(default=None, description="The record label, as Plex has it.")
     tracks: list[TracklistTrack]
 
 
@@ -3356,3 +3918,313 @@ class TracklistsOut(BaseModel):
     """Albums' track lists, for the backs of the sleeves in the crate."""
 
     albums: list[AlbumTracklist]
+
+
+# --- public links -------------------------------------------------------------------------
+
+
+class SharingAddress(BaseModel):
+    url: str
+    source: str = Field(description="APP_URL, Tailscale or EXTRA_ORIGINS.")
+    https: bool = Field(description="Links work here (https only).")
+
+
+class SharingOut(BaseModel):
+    """Public links: whether they're on, where they work, and the admin's settings."""
+
+    enabled: bool
+    can_enable: bool = Field(description="One of the app's addresses is https.")
+    addresses: list[SharingAddress]
+    address: str | None = Field(description="The address offered first.")
+    expiry: Literal["never", "1", "7", "30"]
+    bandwidth_mb: int | None
+    quality: Quality = Field(description="The most a link sends; above it, converted.")
+
+
+class MixLook(BaseModel):
+    """How a mix tape or a CD looks: what's written on it, the note beside it (in one of the
+    handwritings), its colours, and (a tape) how it sounds."""
+
+    title: str = Field(min_length=1, max_length=28, description="On the card, the tape, the disc.")
+    note: str = Field(default="", max_length=100, description="Written underneath.")
+    message: str = Field(
+        default="", max_length=240, description="A note beside it when it's opened; empty: none."
+    )
+    hand: str = Field(
+        default="caveat",
+        pattern=r"^(caveat|marker|apple|indie|shadows|reenie|font:[A-Za-z0-9][A-Za-z0-9 ]{0,63})$",
+        description="One of the six handwritings that come with the app, or font:<family>: one "
+        "of the fonts offered in Settings (its Handwriting group).",
+    )
+    shell: Literal["clear", "cream", "black", "smoke", "red", "blue"] = Field(
+        default="cream", description="A tape: the cassette's and its case's colour (clear: none)."
+    )
+    disc: Literal["silver", "gold", "white"] = "silver"
+    paper: str = Field(
+        default="cream",
+        pattern=r"^(white|cream|kraft|blue|rose|#[0-9a-fA-F]{6})$",
+        description="The card's and the note's paper: one of the papers, or a colour (#rrggbb).",
+    )
+    ink: str = Field(
+        default="blue",
+        pattern=r"^(black|blue|red|green|purple|#[0-9a-fA-F]{6})$",
+        description="The pen: one of the pens, or a colour (#rrggbb).",
+    )
+    cover: Literal["half", "full"] = Field(
+        default="half", description="The picture: above the writing, or over the whole front."
+    )
+    sound: Literal["chrome", "played", "loved"] = Field(
+        default="played",
+        description="A tape: how worn it sounds (whoever listens can turn it off).",
+    )
+    side_a: int | None = Field(
+        default=None,
+        ge=0,
+        le=500,
+        description="A tape: how many of its tracks are on side A (the rest on side B). None: "
+        "as many as fit in side A's 45 minutes (mixes made before the sides were chosen).",
+    )
+
+
+MIX_PICTURE_MAX = 3_000_000  # a mix's picture, as a data: URL (kept, or on its link)
+
+
+class MixIn(BaseModel):
+    """A mix tape or a CD as it's left, to come back to."""
+
+    kind: Literal["tape", "cd"]
+    look: MixLook
+    songs: list[int] = Field(
+        max_length=500, description="In order (as many as fit: only the time counts)."
+    )
+    playlist_id: int | None = Field(default=None, description="Made from it (None: from scratch).")
+    picture: str | None = Field(
+        default=None,
+        max_length=MIX_PICTURE_MAX,
+        description='Its picture (a data: URL); None keeps the one it has, "" takes it off.',
+    )
+
+
+class MixSongOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    thumb: str | None
+    duration_ms: int | None
+
+
+class MixOut(BaseModel):
+    id: int
+    kind: Literal["tape", "cd"]
+    title: str
+    look: MixLook
+    count: int = Field(description="Songs on it.")
+    playlist_id: int | None
+    picture: bool
+    updated_at: dt.datetime
+
+
+class MixDetail(MixOut):
+    songs: list[MixSongOut] = Field(description="In order; ones that are gone are left out.")
+
+
+class ShareLinkIn(BaseModel):
+    """An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
+    with its songs (in order) and its look."""
+
+    kind: Literal["album", "song", "tape", "cd"]
+    rating_key: int = Field(
+        description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
+    )
+    expiry: Literal["never", "1", "7", "30"] = "never"
+    songs: list[int] | None = Field(default=None, min_length=1, max_length=500)
+    look: MixLook | None = None
+    picture: str | None = Field(
+        default=None,
+        max_length=MIX_PICTURE_MAX,
+        description="A mix's picture (a playlist image, as a data: URL, from its preview).",
+    )
+
+
+class ShareCountry(BaseModel):
+    code: str | None = Field(description="ISO 3166-1 alpha-2; None: not known.")
+    visitors: int
+
+
+class ListenedIn(BaseModel):
+    seconds: int = Field(ge=1, le=60, description="Listened since the page last said.")
+
+
+class ShareLinkOut(BaseModel):
+    id: int
+    token: str
+    kind: str
+    title: str
+    subtitle: str | None
+    created_at: dt.datetime
+    expires_at: dt.datetime | None
+    revoked_at: dt.datetime | None
+    plays: int
+    by: str = Field(description="Who made it.")
+    opens: int = Field(
+        default=0, description="Times its page was opened (once per person per half hour)."
+    )
+    last_opened_at: dt.datetime | None = None
+    listened_s: int = Field(default=0, description="Time listened to it, as its page reported.")
+    bytes_sent: int = Field(default=0, description="What it has sent, in bytes.")
+    visitors: int = Field(default=0, description="Different addresses it was opened from.")
+    countries: list[ShareCountry] = Field(
+        default_factory=list, description="Where it was opened, by country (most first)."
+    )
+
+
+class PublicTrack(BaseModel):
+    n: int = Field(description="Its place on the link (what plays it).")
+    title: str
+    artist: str | None
+    duration_ms: int | None
+
+
+class PublicShareOut(BaseModel):
+    """What a public link shares (for its page, without logging in)."""
+
+    kind: str
+    title: str
+    artist: str | None
+    year: int | None
+    by: str
+    expires_at: dt.datetime | None
+    tracks: list[PublicTrack]
+    look: MixLook | None = Field(default=None, description="A mix tape's or a CD's.")
+    picture: bool = Field(default=False, description="A mix with a picture (at /cover).")
+
+
+# --- radio stations ----------------------------------------------------------------------
+
+
+class StationSource(BaseModel):
+    """Where a station plays from: the whole library, the songs you've forgotten, one of your
+    playlists, or an artist, an album or a song (and the DJ goes on from there)."""
+
+    kind: Literal["library", "rediscover", "playlist", "artist", "album", "song"] = "library"
+    ref: int | None = Field(
+        default=None, description="The playlist's id, or the artist's, album's or song's key."
+    )
+    name: str | None = Field(default=None, max_length=300, description="What it is, in words.")
+
+
+class LeftOut(BaseModel):
+    """Something a station never plays: an artist (by key) or a genre, style or mood (a tag)."""
+
+    kind: Literal["artist", "genre", "style", "mood"]
+    key: int
+    name: str = Field(max_length=300)
+
+
+class StationRules(BaseModel):
+    """For "a real radio": what's shown of the queue, and whether you can skip or go back."""
+
+    queue: Literal["shown", "next", "hidden"] = "shown"
+    skip: bool = True
+    back: bool = True
+
+
+StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
+# A DJ for anything that plays (an album, a playlist, tracks): Plekstender's bridge, or one of
+# the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
+GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
+
+
+class StationSpec(BaseModel):
+    """What a station plays (all the radio engine needs: a draft can be tried as it is)."""
+
+    source: StationSource = Field(default_factory=StationSource)
+    dj: StationDj = Field(
+        default="bridge",
+        description="Plekstender's: none; bridge (a few songs that lead from one to the next when "
+        "they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, "
+        "then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the "
+        "next, further afield); gemini (the closest-sounding track after each); freeze (two "
+        "more like each, holding the mood); contempo (one from the same era after each); "
+        "groupie (another by the same artist after each).",
+    )
+    left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
+    dials: Dials = Field(default_factory=Dials)
+
+
+class RadioStationIn(StationSpec):
+    name: str = Field(min_length=1, max_length=60)
+    picture: int = Field(default=0, ge=0, le=100_000, description="Which picture (a seed).")
+    picture_preset: int | None = Field(
+        default=None,
+        description="Its picture's look: a playlist image preset (None: the server's default).",
+    )
+    picture_colours: (
+        list[Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]] | None
+    ) = Field(
+        default=None,
+        min_length=3,
+        max_length=3,
+        description="Its picture in colours of its own (the look's three, changed); None: the "
+        "look's.",
+    )
+    rules: StationRules = Field(default_factory=StationRules)
+
+
+class RadioStationOut(RadioStationIn):
+    id: int
+    ready_made: str | None = Field(
+        default=None, description="One of the stations everyone starts with (its kind)."
+    )
+
+
+class RadioNextIn(BaseModel):
+    """The next songs for a station: what it is, what it has played (oldest first, so the
+    last is the song to go on from), and how long it has been on."""
+
+    station: StationSpec
+    history: list[int] = Field(default_factory=list, max_length=500)
+    count: int = Field(default=5, ge=1, le=15)
+    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
+
+
+class GuestDjIn(BaseModel):
+    """A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
+    right after it), the next of yours after it (for the sonic paths), and what's in the queue
+    (not played again)."""
+
+    dj: GuestDj
+    after: int
+    next: int | None = None
+    avoid: list[int] = Field(default_factory=list, max_length=2000)
+
+
+class RadioSong(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
+
+
+class RadioNextOut(BaseModel):
+    songs: list[RadioSong]
+
+
+# --- MOAR! -------------------------------------------------------------------------------
+
+
+class MoarIn(BaseModel):
+    """The song playing, and the songs already in the queue around it (not picked again)."""
+
+    rating_key: int
+    exclude: list[int] = Field(default_factory=list, max_length=500)
+
+
+class MoarOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+
+
+class MoarSeenOut(BaseModel):
+    count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")

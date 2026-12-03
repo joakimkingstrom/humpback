@@ -4,7 +4,7 @@ export const SERVICE_KINDS = [
   { slug: 'playlists', title: 'Playlists', about: 'Importing playlists from Spotify and Tidal links, and Unsplash photos for playlist images.' },
   { slug: 'artwork', title: 'Artwork', about: 'Artist logos and album covers for Library → Edit (Artist pics and Album covers).' },
   { slug: 'lidarr', title: 'Lidarr', about: 'Adding albums and artists to Lidarr, from Library → Explore (New releases and Discover).' },
-  { slug: 'covers', title: 'Cover songs', about: 'Which songs are covers, and whose song they are (“Cover of …” on song rows).' },
+  { slug: 'covers', title: 'Covers', about: 'Which tracks are covers, and whose track they are (“Cover of …” on track rows).' },
   { slug: 'files', title: 'Identifying files', about: 'Recognising music files by how they sound (Settings → Music files → Unknown files).' },
   {
     slug: 'musicbrainz',

@@ -117,13 +117,13 @@ describe('Gigs on artist pages', () => {
     expect(screen.queryByRole('img', { name: 'Upcoming gig' })).not.toBeInTheDocument()
   })
 
-  it("lists the gigs you've been to, with the setlist, and marks songs seen live", async () => {
+  it("lists the gigs you've been to, with the setlist, and marks tracks seen live", async () => {
     renderArtist()
     const heading = await screen.findByRole('heading', { name: "Gigs you've been to" })
     const card = heading.closest('section, div')!.parentElement!
     expect(within(card).getByText('Glastonbury 2017 · Pyramid Stage')).toBeInTheDocument()
     expect(within(card).getByText('Pilton · with Young Fathers')).toBeInTheDocument()
-    within(card).getByRole('button', { name: 'Setlist (2 songs)' }).click()
+    within(card).getByRole('button', { name: 'Setlist (2 tracks)' }).click()
     expect(await within(card).findByText('(tape)')).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'On setlist.fm' })).toBeInTheDocument()
     // The popular songs: seen live twice, and one not.

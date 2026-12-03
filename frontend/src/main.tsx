@@ -15,6 +15,10 @@ import { UsersPage } from './pages/AdminPage'
 import { ExportPage } from './pages/ExportPage'
 import { HistoryLayout, ListensPage } from './pages/HistoryPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
+import { PlayHomePage } from './pages/PlayHome'
+import { TracksPage } from './pages/TracksPage'
+import { ShareMixesPage } from './pages/ShareMixesPage'
+import { PlayRadiosPage } from './pages/PlayPages'
 import { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './pages/LibraryPage'
 import { LibraryStatsPage } from './pages/LibraryStatsPage'
 import { RequestsPage } from './pages/RequestsPage'
@@ -36,7 +40,11 @@ import { RewindPage } from './pages/RewindPage'
 import { ScoresPage } from './pages/ScoresPage'
 import { TastePage } from './pages/TastePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
-import { ServersPage } from './pages/ServersPage'
+import { CommonSettingsPage, PlayerSettingsPage } from './pages/SettingsTabs'
+import { AboutPage } from './pages/AboutPage'
+import { SharePage } from './pages/SharePage'
+import { MixTapeMakerPage } from './pages/MixTapeMaker'
+import { StationEditorPage } from './pages/StationEditor'
 import { JobsPage } from './pages/JobsPage'
 import { NewMusicSettingsPage } from './pages/NewMusicSettingsPage'
 import { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } from './pages/SettingsPage'
@@ -45,6 +53,8 @@ import { DiscoverPage } from './pages/DiscoverPage'
 import { TagEditingPage } from './pages/TagEditingPage'
 import { TagPage } from './pages/TagPage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
+import { TitleTips } from './components/Tooltip'
+import { TvPage } from './pages/TvPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,7 +69,11 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // A public link's page: outside the app, without logging in.
+  { path: '/s/:token', element: <SharePage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
+  // The TV window: what the player in another window plays, big, for a TV.
+  { path: '/tv', element: <TvPage /> },
   {
     element: <Layout />,
     children: [
@@ -96,6 +110,13 @@ const router = createBrowserRouter([
           { path: 'lyrics', element: <Navigate to="/library/edit/lyrics" replace /> },
         ],
       },
+      { path: 'play', element: <PlayHomePage /> },
+      { path: 'play/tracks', element: <TracksPage /> },
+      { path: 'play/share', element: <ShareMixesPage /> },
+      { path: 'play/radios', element: <PlayRadiosPage /> },
+      { path: 'play/radios/:id', element: <StationEditorPage /> },
+      { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
+      { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },
       { path: 'library/artists/:key', element: <ArtistPage /> },
       { path: 'library/albums/:key', element: <AlbumPage /> },
       { path: 'library/tags/:id', element: <TagPage /> },
@@ -134,7 +155,10 @@ const router = createBrowserRouter([
         path: 'settings',
         element: <SettingsLayout />,
         children: [
-          { index: true, element: <ServersPage /> },
+          { index: true, element: <CommonSettingsPage /> },
+          { path: 'player', element: <PlayerSettingsPage /> },
+          { path: 'player/:part', element: <PlayerSettingsPage /> },
+          { path: 'about', element: <AboutPage /> },
           { path: 'listening', element: <ListeningSettingsPage /> },
           { path: 'scrobbling', element: <ScrobblingPage /> },
           { path: 'services', element: <ServicesPage /> },
@@ -171,6 +195,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <TitleTips />
     </QueryClientProvider>
   </StrictMode>,
 )
