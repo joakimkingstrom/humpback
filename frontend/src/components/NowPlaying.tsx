@@ -477,10 +477,19 @@ function sleeve(colour: string | null | undefined, seed: number): string | null 
   return `${pattern}, color-mix(in srgb, ${colour} 72%, black)`
 }
 
-/** The album's songs (when an album plays), or what the queue has. */
+/** The album's songs (when an album plays), or what the queue has; on a station that keeps
+ * what's next to itself (its rules), the back of the album the track is from, saying so. */
 function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
   const muted = sleeve ? 'text-white/60' : 'text-muted'
-  const fromAlbum = player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key)
+  // (As the queue does: a station that hides what's next hides it here too.)
+  const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
+  const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
+  const [told, setTold] = useState(secret)
+  useEffect(() => {
+    if (!told) return
+    const t = window.setTimeout(() => setTold(false), 6000)
+    return () => window.clearTimeout(t)
+  }, [told])
   const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
@@ -505,7 +514,12 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
   }
   return (
-    <div className="flex h-full flex-col p-5 text-left">
+    <div className="relative flex h-full flex-col p-5 text-left">
+      {told && (
+        <p role="status" className="absolute inset-x-5 top-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white shadow-lg backdrop-blur [animation:fade-in_.3s_ease-out]">
+          The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.
+        </p>
+      )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
         <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
@@ -522,8 +536,10 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
               <button
                 type="button"
                 data-song
+                // (A station's own album back: to read, not to play from, so its rules hold.)
+                disabled={secret}
                 onClick={() => play(row)}
-                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm ${
+                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
               >

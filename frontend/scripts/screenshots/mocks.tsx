@@ -93,6 +93,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/player\/sessions$/, 'GET', () => []],
   [/^\/api\/servers\/1\/playlists$/, 'GET', () => []],
   [/^\/api\/servers\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
+  // Your own stations' next tracks: from anywhere in the library, none it has played.
+  [/^\/api\/servers\/1\/radio\/next$/, 'POST', (b) => { const ask = b as { history?: number[]; count?: number }; const played = new Set(ask.history ?? []); return { songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.rating_key))).slice(0, ask.count ?? 6).map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, bridge: false })) } }],
   [/^\/api\/servers\/1\/player\/queues\/\d+$/, 'GET', () => playing],
   [/^\/api\/servers\/1\/player\/queues\/\d+\/items$/, 'POST', (b) => changed((items) => { const ask = b as { rating_keys: number[]; after_item_id?: number | null }; const at = ask.after_item_id == null ? items.length : items.findIndex((x) => x.item_id === ask.after_item_id) + 1; items.splice(at, 0, ...ask.rating_keys.map(itemOf)) })],
   [/^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+\/move$/, 'POST', (b, url) => changed((items) => { const id = Number(/items\/(\d+)/.exec(url.pathname)![1]); const [moved] = items.splice(items.findIndex((x) => x.item_id === id), 1); const after = (b as { after_item_id?: number | null }).after_item_id; items.splice(after == null ? 0 : items.findIndex((x) => x.item_id === after) + 1, 0, moved) })],
