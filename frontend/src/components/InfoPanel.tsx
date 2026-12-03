@@ -46,7 +46,7 @@ export function InfoSide() {
       {on && <Sizer which="info" label="The width of About and lyrics" />}
       <div aria-hidden className="side-blur to-left" />
       <div className="relative isolate flex h-full flex-col bg-surface/15" style={{ width }}>
-        <FlagArea foot="var(--np-bottom, 0px)">
+        <FlagArea>
           {timed && (
             <div
               ref={timer}
@@ -96,7 +96,7 @@ export function InfoSide() {
               </button>
             </Tooltip>
           </div>
-          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-28">
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
             {on && item && player.serverId !== null && (info.tab === 'about' ? <About serverId={player.serverId} item={item} /> : <LyricsView serverId={player.serverId} item={item} player={player} />)}
           </div>
         </FlagArea>

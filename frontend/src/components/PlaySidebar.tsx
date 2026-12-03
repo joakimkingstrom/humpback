@@ -90,7 +90,7 @@ export function PlaySidebar() {
     >
       <div aria-hidden className="side-blur to-right" />
       {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
-      <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-28 pt-2.5">
+      <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-6 pt-2.5">
         <div className="mb-0.5 flex justify-end gap-0.5">
           {!ui.rail && (
             <Tooltip content="Edit the sidebar">

@@ -80,7 +80,7 @@ export function QueueSide() {
     >
       {on && <Sizer which="queue" label="The queue's width" />}
       <div aria-hidden className="side-blur to-left" />
-      <div className="h-full overflow-y-auto bg-surface/15 p-2 pb-28" style={{ width }}>
+      <div className="h-full overflow-y-auto bg-surface/15 p-2" style={{ width }}>
         {on && <QueueList player={player} pinned />}
       </div>
     </aside>
