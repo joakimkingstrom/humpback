@@ -2475,7 +2475,8 @@ export interface paths {
         };
         /**
          * Station Picture
-         * @description A station's picture: its name in its playlist image look (drawn once, then kept).
+         * @description A station's picture: its name in its playlist image look, in its own colours if it has
+         *     them (drawn once, then kept).
          */
         get: operations["station_picture_api_servers__server_id__radio_stations__station_id__picture_get"];
         put?: never;
@@ -12728,6 +12729,11 @@ export interface components {
              * @description Its picture's look: a playlist image preset (None: the server's default).
              */
             picture_preset?: number | null;
+            /**
+             * Picture Colours
+             * @description Its picture in colours of its own (the look's three, changed); None: the look's.
+             */
+            picture_colours?: string[] | null;
             rules?: components["schemas"]["StationRules"];
         };
         /** RadioStationOut */
@@ -12756,6 +12762,11 @@ export interface components {
              * @description Its picture's look: a playlist image preset (None: the server's default).
              */
             picture_preset?: number | null;
+            /**
+             * Picture Colours
+             * @description Its picture in colours of its own (the look's three, changed); None: the look's.
+             */
+            picture_colours?: string[] | null;
             rules?: components["schemas"]["StationRules"];
             /** Id */
             id: number;

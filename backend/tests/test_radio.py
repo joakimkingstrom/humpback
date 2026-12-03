@@ -137,4 +137,16 @@ async def test_a_station_has_a_picture(
     assert edited.json()["picture_preset"] == other["id"]
     again = await owner.get(f"{url}/{station['id']}/picture?size=200")
     assert again.status_code == 200 and again.content != picture.content
+
+    # In colours of its own (the look's three, changed): drawn in them, and kept with it.
+    coloured = {**edited.json(), "picture_colours": ["#123456", "#abcdef", "#00ff88"]}
+    saved = await owner.put(f"{url}/{station['id']}", json=coloured, headers=CSRF)
+    assert saved.json()["picture_colours"] == ["#123456", "#abcdef", "#00ff88"]
+    recoloured = await owner.get(f"{url}/{station['id']}/picture?size=200")
+    assert recoloured.status_code == 200 and recoloured.content != again.content
+    for bad in (["#123456"], ["red", "#abcdef", "#00ff88"]):
+        refused = await owner.put(
+            f"{url}/{station['id']}", json={**coloured, "picture_colours": bad}, headers=CSRF
+        )
+        assert refused.status_code == 422
     assert (await owner.get(f"{url}/999999/picture")).status_code == 404

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from typing import Any, Literal, get_args
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from plekstender.config import AccessMode
 from plekstender.playlists.definition import Definition, Dials
@@ -4003,6 +4003,15 @@ class RadioStationIn(StationSpec):
     picture_preset: int | None = Field(
         default=None,
         description="Its picture's look: a playlist image preset (None: the server's default).",
+    )
+    picture_colours: (
+        list[Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]] | None
+    ) = Field(
+        default=None,
+        min_length=3,
+        max_length=3,
+        description="Its picture in colours of its own (the look's three, changed); None: the "
+        "look's.",
     )
     rules: StationRules = Field(default_factory=StationRules)
 

@@ -6,6 +6,7 @@ import { useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylists, usePlaylistSearch } from '../api/playlists'
 import { createStation, deleteStation, radioKeys, updateStation, useRadioStations, type RadioStationIn, type StationSpec } from '../api/radio'
+import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
@@ -57,6 +58,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
     // (A new one gets a picture at random.)
     picture: id === null ? Math.floor(Math.random() * 100_000) : start.picture,
     picture_preset: start.picture_preset ?? null,
+    picture_colours: start.picture_colours ?? null,
     source: start.source,
     dj: start.dj,
     left_out: start.left_out,
@@ -116,7 +118,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             />
           </Field>
           <Field title="Picture" about="Its name, in one of the playlist image looks.">
-            <PicturePick serverId={serverId} name={d.name} seed={d.picture} preset={d.picture_preset} onChange={(patch) => put(patch)} />
+            <PicturePick serverId={serverId} name={d.name} seed={d.picture} preset={d.picture_preset} colours={d.picture_colours ?? null} onChange={(patch) => put(patch)} />
           </Field>
           <Field title="Plays from" about="Where it starts; the DJ goes on from there.">
             <Segmented
@@ -192,7 +194,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           </div>
         </form>
         <aside className="space-y-3 self-start lg:sticky lg:top-20">
-          <StationArt serverId={serverId} name={d.name || 'A station'} seed={d.picture} preset={d.picture_preset} />
+          <StationArt serverId={serverId} name={d.name || 'A station'} seed={d.picture} preset={d.picture_preset} colours={d.picture_colours ?? null} />
           <ul className="space-y-1.5 text-sm">
             <li>{sourceText(d)}</li>
             <li className="text-muted">{DJ_NAMES[d.dj]}</li>
@@ -218,7 +220,13 @@ function useLook(serverId: number, preset: number | null): ArtPreset | null {
   return presets.find((p) => p.id === preset) ?? presets.find((p) => p.is_default) ?? presets[0] ?? null
 }
 
-const art = (look: ArtPreset, name: string, seed: number, size: number) => ({ style: look.style, title: name || 'A station', seed, size, name_on_image: true })
+const art = (look: ArtPreset, name: string, seed: number, size: number, colours: string[] | null = null) => ({
+  style: colours ? { ...look.style, colors: colours } : look.style,
+  title: name || 'A station',
+  seed,
+  size,
+  name_on_image: true,
+})
 
 /** The name once typing pauses (each change of it draws the pictures again). */
 function useSettled(name: string): string {
@@ -231,10 +239,10 @@ function useSettled(name: string): string {
 }
 
 /** The picture as it'll be: its name in its look. */
-function StationArt({ serverId, name: typed, seed, preset }: { serverId: number; name: string; seed: number; preset: number | null }) {
+function StationArt({ serverId, name: typed, seed, preset, colours }: { serverId: number; name: string; seed: number; preset: number | null; colours: string[] | null }) {
   const name = useSettled(typed)
   const look = useLook(serverId, preset)
-  const image = useArtPreview(serverId, look ? art(look, name, seed, 600) : null)
+  const image = useArtPreview(serverId, look ? art(look, name, seed, 600, colours) : null)
   return (
     <div className="aspect-square w-full overflow-hidden rounded-xl bg-surface-2 shadow">
       {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
@@ -242,31 +250,73 @@ function StationArt({ serverId, name: typed, seed, preset }: { serverId: number;
   )
 }
 
-/** Its look (one of the playlist image presets), and another picture in it. */
-function PicturePick({ serverId, name: typed, seed, preset, onChange }: { serverId: number; name: string; seed: number; preset: number | null; onChange: (patch: { picture?: number; picture_preset?: number | null }) => void }) {
+/** Its look (one of the playlist image presets), another picture in it, and its colours (the
+ * look's, changed: back to the look's own when another look is picked). */
+function PicturePick({
+  serverId,
+  name: typed,
+  seed,
+  preset,
+  colours,
+  onChange,
+}: {
+  serverId: number
+  name: string
+  seed: number
+  preset: number | null
+  colours: string[] | null
+  onChange: (patch: { picture?: number; picture_preset?: number | null; picture_colours?: string[] | null }) => void
+}) {
   const name = useSettled(typed)
   const presets = useArtPresets(serverId).data ?? []
   const look = useLook(serverId, preset)
+  const shown = colours ?? look?.style.colors ?? []
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
-        {presets.map((p) => (
-          <LookTile key={p.id} serverId={serverId} look={p} name={name} seed={seed} on={look?.id === p.id} onPick={() => onChange({ picture_preset: p.is_default ? null : p.id })} />
-        ))}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Picture" className="flex flex-wrap gap-2">
+          {presets.map((p) => (
+            <LookTile
+              key={p.id}
+              serverId={serverId}
+              look={p}
+              name={name}
+              seed={seed}
+              colours={look?.id === p.id ? colours : null}
+              on={look?.id === p.id}
+              onPick={() => look?.id !== p.id && onChange({ picture_preset: p.is_default ? null : p.id, picture_colours: null })}
+            />
+          ))}
+        </div>
+        <Tooltip content="Another picture, in the same look">
+          <Button variant="ghost" size="sm" aria-label="Another picture" onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}>
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+            </svg>
+          </Button>
+        </Tooltip>
       </div>
-      <Tooltip content="Another picture, in the same look">
-        <Button variant="ghost" size="sm" aria-label="Another picture" onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}>
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-          </svg>
-        </Button>
-      </Tooltip>
+      {look && shown.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <span className="mr-1">Its colours</span>
+          {shown.slice(0, 3).map((c, i) => (
+            <ColorPicker key={i} label={`The picture's colour ${i + 1}`} value={c} onChange={(hex) => onChange({ picture_colours: shown.map((x, j) => (j === i ? hex : x)) })} />
+          ))}
+          {colours && (
+            <Tooltip content="Back to the look's own colours">
+              <button type="button" onClick={() => onChange({ picture_colours: null })} className="ml-1 text-xs text-accent hover:underline">
+                As the look has them
+              </button>
+            </Tooltip>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-function LookTile({ serverId, look, name, seed, on, onPick }: { serverId: number; look: ArtPreset; name: string; seed: number; on: boolean; onPick: () => void }) {
-  const image = useArtPreview(serverId, art(look, name, seed, 240))
+function LookTile({ serverId, look, name, seed, colours, on, onPick }: { serverId: number; look: ArtPreset; name: string; seed: number; colours: string[] | null; on: boolean; onPick: () => void }) {
+  const image = useArtPreview(serverId, art(look, name, seed, 240, colours))
   return (
     <Tooltip content={look.name}>
       <button type="button" role="radio" aria-checked={on} aria-label={look.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ${on ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}>
@@ -433,7 +483,7 @@ function LeaveOut({ serverId, value, onChange }: { serverId: number; value: Left
         </ul>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} size="sm" />
+        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} />
         <div className="min-w-48 flex-1">
           <SearchPick
             placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
