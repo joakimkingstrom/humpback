@@ -1257,7 +1257,7 @@ async def test_renaming_files_and_moving_them_back(
     resp = await owner.post(apply, headers=CSRF)
     assert resp.status_code == 201, resp.text
     change_set = resp.json()
-    assert change_set["description"] == f"Moved 2 songs and 1 other file to {template}"
+    assert change_set["description"] == f"Moved 2 tracks and 1 other file to {template}"
     assert (await owner.post(apply, headers=CSRF)).status_code == 409  # not twice
     plex.library.refreshed.clear()
     await apply_tag_changes.func(set_id=change_set["id"])
@@ -1516,7 +1516,7 @@ async def test_album_artwork_in_files_and_folders(
     body = {"source": "folder", "path": "cover.jpg", "max_px": 1000}
     resp = await owner.post(f"{base}/albums/200/artwork/embed", json=body, headers=CSRF)
     assert resp.status_code == 201, resp.text
-    assert resp.json()["description"] == "Embedded cover.jpg in 2 songs (1000 px)"
+    assert resp.json()["description"] == "Embedded cover.jpg in 2 tracks (1000 px)"
     await apply_tag_changes.func(set_id=resp.json()["id"])
     for name in ("300.flac", "301.flac"):
         data, mime = embedded(music / name) or (b"", "")

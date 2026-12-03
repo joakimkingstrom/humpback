@@ -179,7 +179,7 @@ async def embed_cover(
             server_id=server.id,
             user_id=user.id,
             kind="edit",
-            description=f"Embedded {what} in {n} {noun(n, 'song')} ({body.max_px} px)",
+            description=f"Embedded {what} in {n} {noun(n, 'track')} ({body.max_px} px)",
         ),
         changes,
     )
@@ -203,9 +203,9 @@ async def folder_cover(
     if body.source == "embedded":
         holder = next((f for f in files if (f.cover or {}).get("sha1") == body.sha1), None)
         if holder is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "No song has that cover (scan again).")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No track has that cover (scan again).")
         source: dict[str, Any] = {"from": "embedded", "path": holder.path, "sha1": body.sha1}
-        what = "the songs' cover"
+        what = "the tracks' cover"
     else:
         if not album.thumb:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Plex has no poster for this album.")

@@ -112,7 +112,7 @@ async def make_share(
     if body.kind in ("tape", "cd"):
         if body.look is None or not body.songs:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs songs and a look"
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs tracks and a look"
             )
         if body.rating_key:  # (made from a playlist; 0: from scratch)
             playlist = await db.get(Playlist, body.rating_key)
@@ -156,7 +156,7 @@ async def mix_songs(
 ) -> list[int]:
     """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
     if len(set(keys)) != len(keys):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A song is on it twice")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A track is on it twice")
     state, cond, where = visible(Track, user.id, us)
     found = dict(
         (
@@ -168,7 +168,7 @@ async def mix_songs(
         ).all()
     )
     if len(found) != len(keys):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "A song wasn't found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "A track wasn't found")
     if not sharing.mix_fits("cd" if kind == "cd" else "tape", [found[k] for k in keys]):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -410,7 +410,7 @@ async def public_stream(
     limits = await sharing.get_settings(db)
     tracks = await _tracks(db, link, us)
     if not 0 <= n < len(tracks):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such song")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such track")
     if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")

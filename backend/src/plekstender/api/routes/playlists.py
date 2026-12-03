@@ -384,13 +384,13 @@ async def add_songs(
         )
     )
     if not seen:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Song not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     definition = Definition.model_validate(playlist.definition)
     new = [k for k in dict.fromkeys(body.rating_keys) if k in seen and k not in definition.tracks]
     if len(definition.tracks) + len(new) > MAX_ALWAYS:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            f"A playlist can always have at most {MAX_ALWAYS:,} songs.",
+            f"A playlist can always have at most {MAX_ALWAYS:,} tracks.",
         )
     if not new:
         return _out(playlist)
@@ -556,7 +556,7 @@ async def preview_spotify(
     except spotify.SpotifyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not entries:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no songs.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
     return await _preview(db, user.id, us, name, entries)
 
 
@@ -586,7 +586,7 @@ async def preview_tidal(
     except tidal.TidalError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not songs:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no songs.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist has no tracks.")
     return await _preview(db, user.id, us, name, [imports.Entry(*song) for song in songs])
 
 
@@ -617,7 +617,7 @@ async def create_import(
     keys = [k for k in body.rating_keys if k in allowed]
     if not keys:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those songs are in the library."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "None of those tracks are in the library."
         )
     try:
         client = _client(settings, http, us)

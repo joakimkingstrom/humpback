@@ -27,7 +27,7 @@ async def visible_track(db: AsyncSession, user: User, us: UserServer, rating_key
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
     )
     if track is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Song not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     return track
 
 
