@@ -66,6 +66,7 @@ def _out(s: RadioStation) -> RadioStationOut:
         name=s.name,
         picture=s.picture,
         picture_preset=s.picture_preset,
+        picture_colours=s.picture_colours,
         rules=StationRules.model_validate(s.rules),
         ready_made=s.ready_made,
         **spec.model_dump(),
@@ -133,6 +134,7 @@ async def create_station(
         name=body.name,
         picture=body.picture,
         picture_preset=body.picture_preset,
+        picture_colours=body.picture_colours,
         spec=_spec(body),
         rules=body.rules.model_dump(),
         position=(last or 0) + 1,
@@ -151,6 +153,7 @@ async def update_station(
     station.name = body.name
     station.picture = body.picture
     station.picture_preset = body.picture_preset
+    station.picture_colours = body.picture_colours
     station.spec = _spec(body)
     station.rules = body.rules.model_dump()
     await db.commit()
@@ -172,7 +175,8 @@ async def station_picture(
     cipher: CipherDep,
     size: Annotated[int, Query(ge=120, le=1000)] = 300,
 ) -> RawResponse:
-    """A station's picture: its name in its playlist image look (drawn once, then kept)."""
+    """A station's picture: its name in its playlist image look, in its own colours if it has
+    them (drawn once, then kept)."""
     us = await get_user_server(db, user, server_id)
     station = await _station(db, us, station_id)
     preset = (
@@ -181,6 +185,8 @@ async def station_picture(
     if preset is None or preset.server_id != us.server_id:
         preset = await images.default_preset(db, us.server_id)
     style = ArtStyle.model_validate(preset.style)
+    if station.picture_colours:
+        style = style.model_copy(update={"colors": station.picture_colours})
     key = hashlib.sha256(
         json.dumps([style.model_dump(mode="json"), station.name, station.picture, size]).encode()
     ).hexdigest()[:32]

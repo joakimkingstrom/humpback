@@ -1,0 +1,86 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { StationEditorPage } from './StationEditor'
+
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
+const style = (colors: string[]) => ({ background: 'gradient', pattern: 'stripes', colors, font: 'Anton', text_color: '#ffffff', text_size: 'normal', text_case: 'upper', position: 'bottomleft', shadow: true, panel: false, tag: '' })
+const station = {
+  id: 4, name: 'Late night', picture: 7, picture_preset: null, picture_colours: null, source: { kind: 'library' }, dj: 'bridge', left_out: [],
+  dials: { energy: 0, popularity: 0, rating: 0 }, rules: { queue: 'shown', skip: true, back: true }, ready_made: null,
+}
+let put: Record<string, unknown>[]
+let drawn: { style: { colors: string[] } }[]
+
+beforeEach(() => {
+  put = []
+  drawn = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url.pathname === '/api/servers/1/radio/stations') return json([station])
+      if (url.pathname === '/api/servers/1/radio/stations/4' && input.method === 'PUT') {
+        const body = await input.json()
+        put.push(body)
+        return json({ ...station, ...body })
+      }
+      if (url.pathname === '/api/servers/1/playlist-art/presets')
+        return json([
+          { id: 1, name: 'Sunset', is_default: true, style: style(['#f2ad45', '#d95926', '#3a1c4a']) },
+          { id: 2, name: 'Night', is_default: false, style: style(['#112233', '#445566', '#778899']) },
+        ])
+      if (url.pathname === '/api/servers/1/playlist-art/preview') {
+        drawn.push(await input.json())
+        return json({ image: 'data:image/png;base64,AA==' })
+      }
+      if (url.pathname === '/api/servers/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
+      return json([])
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function show() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/play/radios/4']}>
+        <Routes>
+          <Route path="/play/radios/:id" element={<StationEditorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+async function recolour(which: number, value: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^The picture's colour ${which}`) }))
+  const hex = within(screen.getByRole('dialog', { name: `The picture's colour ${which}` })).getByRole('textbox')
+  fireEvent.change(hex, { target: { value } })
+  fireEvent.keyDown(hex, { key: 'Enter' })
+}
+
+it('gives the picture colours of its own (its look’s, changed), drawn and kept', async () => {
+  show()
+  await recolour(2, '#00ff88')
+  // (The previews are drawn in them.)
+  await waitFor(() => expect(drawn.some((d) => d.style.colors.join() === '#f2ad45,#00ff88,#3a1c4a')).toBe(true))
+  expect(screen.getByRole('button', { name: 'As the look has them' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.picture_colours).toEqual(['#f2ad45', '#00ff88', '#3a1c4a']))
+})
+
+it('goes back to a look’s own colours when another look is picked', async () => {
+  show()
+  await recolour(1, '#123456')
+  fireEvent.click(screen.getByRole('radio', { name: 'Night' }))
+  expect(screen.queryByRole('button', { name: 'As the look has them' })).toBeNull()
+  expect(screen.getByRole('button', { name: /^The picture's colour 1/ })).toHaveTextContent('#112233')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]).toMatchObject({ picture_preset: 2, picture_colours: null }))
+})
