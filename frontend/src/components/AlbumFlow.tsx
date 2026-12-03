@@ -1016,7 +1016,9 @@ function BackSongs({
   if (!box) return null
   const pct = (n: number) => `${(n / 400) * 100}%`
   return (
-    <div className="absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its tracks`}>
+    // (Only its tracks take a click: anywhere else on the back reaches the album, turning it
+    // back to its front.)
+    <div className="pointer-events-none absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its tracks`}>
       {backRows(tracks.length).map(({ k, x, y, row, width }) => {
         const t = tracks[k]
         if (t.rating_key === undefined) return null
@@ -1028,7 +1030,7 @@ function BackSongs({
             aria-label={`Play ${t.title}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => void play(serverId, { kind: 'album', key: album.rating_key, start_rating_key: t.rating_key }, album.title)}
-            className="absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+            className="pointer-events-auto absolute rounded-sm hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
             style={{ left: pct(x - 5), top: pct(y - 12), width: pct(width + 8), height: pct(Math.max(14, row - 1)) }}
           />
         )

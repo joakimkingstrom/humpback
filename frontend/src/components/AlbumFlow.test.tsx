@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { FlowMode } from '../albumViews'
@@ -385,4 +385,19 @@ it('stands smaller sleeves on the same floor in the crate (scaled about the foot
   const transform = (stage('as a crate of records').querySelector<HTMLElement>('[data-index="0"]') as HTMLElement).style.transform
   expect(transform).toMatch(/scale\(0\.58/)
   expect(transform).not.toMatch(/translateY\(/)
+})
+
+it('turns a flipped album back to its front with a click on its back (its tracks still play)', async () => {
+  localStorage.setItem('plekstender.album-flip-hint', '1')
+  renderFlow('stage')
+  fireEvent.keyDown(document.body, { key: 'f' })
+  await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })
+  // The back's track list takes clicks on its tracks only: the rest of it reaches the album.
+  const list = await screen.findByRole('list', { name: /its tracks/ })
+  expect(list.className).toContain('pointer-events-none')
+  for (const b of within(list).queryAllByRole('listitem')) expect(b.className).toContain('pointer-events-auto')
+  click(front())
+  await vi.waitFor(() => expect(document.querySelector('.flow-lp')).toBeNull(), { timeout: 3000 })
+  expect(screen.queryByText('the album page')).toBeNull() // (turned back, not opened)
+  localStorage.clear()
 })
