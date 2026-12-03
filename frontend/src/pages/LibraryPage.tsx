@@ -1057,6 +1057,17 @@ function PageSteps({
   previous: Step | null | undefined
   next: Step | null | undefined
 }) {
+  // (Play: the page is the whole width, with no margin outside it: it makes room for them on
+  // its sides while they're there.)
+  const play = usePlayMode()
+  useLayoutEffect(() => {
+    const main = document.querySelector('main')
+    if (!play || !main) return
+    main.dataset.steps = ''
+    return () => {
+      delete main.dataset.steps
+    }
+  }, [play])
   const margins = usePageMargins()
   const fits = margins !== null && margins.left >= ARROW_ROOM && margins.right >= ARROW_ROOM
   const step = (to: Step | null | undefined, side: 'previous' | 'next') =>

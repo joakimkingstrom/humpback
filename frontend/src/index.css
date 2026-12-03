@@ -829,3 +829,11 @@ body.sizing .side-panel {
     transform: scaleY(0.4);
   }
 }
+
+/* A page with previous and next arrows at its sides (an artist's, an album's), in Play: room
+   for them inside the page, which has no margin outside it. */
+@media (min-width: 768px) {
+  main[data-steps] {
+    padding-inline: 4rem;
+  }
+}
