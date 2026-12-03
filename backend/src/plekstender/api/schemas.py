@@ -182,6 +182,12 @@ class PlayerSettings(BaseModel):
         "previous one, or a radio of its last track. Anything else, and an album with none "
         "before or after it: a radio of the last track.",
     )
+    history: bool = Field(
+        default=True,
+        description="What plays here goes into Plex's history (and from there into Plekstender's "
+        "and any scrobbling). Off: nothing played here is recorded, for trying things out (a "
+        "staging build) or listening privately.",
+    )
     autoplay_recent: bool = Field(
         default=False,
         description="Whether what autoplay starts goes into Play's Recently played.",

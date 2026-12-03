@@ -38,6 +38,7 @@ from plekstender.api.schemas import (
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
+    PlayerSettings,
     PlexMixOut,
     QueueAdd,
     QueueCreate,
@@ -824,7 +825,11 @@ async def timeline(
     cipher: CipherDep,
     x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
-    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing)."""
+    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
+    history off (the player's settings), Plex isn't told: nothing played is recorded (no play
+    in Plex's history, so none in Plekstender's, and nothing scrobbled)."""
+    if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
+        return
     _us, client = await _client(db, user, server_id, settings, http, cipher)
     params = {
         "state": body.state,

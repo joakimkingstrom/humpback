@@ -674,6 +674,15 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A link's numbers, for its maker (Mixes → Share, and admins' list): opens (once per person per half hour), when it was last opened, plays, time listened (the page counts the seconds something plays, by the clock, and posts them every half minute and as it's left: `POST /api/s/{token}/listened`, at most 60 s a time), what it has sent (`share_links.bytes_sent`, added up as each stream ends), and how many different addresses opened it from which countries. Addresses aren't kept: `share_visitors` has an HMAC of the address keyed by the app's secret and the link (so it can't be reversed by trying addresses without the key, nor matched across links), and the country from the local DB-IP lookup. They go with the link.
 - Revoke takes the link off the list at once; if the server says no, it comes back with the reason.
 
+## Not recording; DJs and stations spread out (4 Dec)
+
+- **Listening history** (Settings → Player → Playing, `PlayerSettings.history`, on by default): off, the server doesn't pass the player's timeline on to Plex, so nothing played is recorded: no play in Plex's history, none in Plekstender's (it comes from Plex's), nothing scrobbled. For trying a staging build, or listening privately. The play bar has a button for it on a staging build (a version ending in `-staging`), and on any build while it's off.
+- **Spread** (`player/variety.py`), for the Plex DJs on whatever plays and for Plekstender's stations:
+  - What was heard lately (Plex's `lastViewedAt`, or a listen in the history) is less likely: ×0.08 within 2 days, ×0.25 within a week, ×0.55 within a fortnight.
+  - Of the tracks that sound like one (gemini, freeze, contempo's closest, a station's next), one of the closest five is drawn (closer more likely), not always the closest: Plex's answers are the same every time. Along a sonic path (bridge, stretch), one from each stretch of it rather than fixed points.
+  - The DJ on what plays makes artists already in the queue window (and the track's own) less likely (×0.3); a station keeps an artist away for 5 tracks (was 3).
+  - Popularity leans by its square root (groupie, contempo's fallback): a hit isn't picked a hundred times as often as an album track.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.

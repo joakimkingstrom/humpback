@@ -118,3 +118,33 @@ it('shows nothing until something plays, then the track, its controls and the qu
   expect(screen.queryByLabelText('Now playing')).not.toBeInTheDocument()
   expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('0px')
 })
+
+it('says on the bar when what plays isn’t recorded, and turns recording back on', async () => {
+  const base = fetch as unknown as (input: Request) => Promise<Response>
+  const saved: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname
+      if (path === '/api/auth/me') return new Response(JSON.stringify({ id: 1, username: 'me', preferences: { player: { history: false } } }), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/auth/me/preferences') {
+        saved.push(await input.clone().json())
+        return new Response(JSON.stringify({ id: 1, username: 'me', preferences: {} }), { headers: { 'content-type': 'application/json' } })
+      }
+      return base(input)
+    }),
+  )
+  const { NowPlayingBar } = await import('./NowPlayingBar')
+  const engine = await import('../player/engine')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlayingBar />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  const off = await screen.findByRole('button', { name: 'Plays aren’t recorded' })
+  fireEvent.click(off)
+  await vi.waitFor(() => expect(saved.at(-1)).toMatchObject({ player: { history: true } }))
+})

@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from plekstender.player.radio import arc_energy, bridge_length, evenly
+from plekstender.player.guest_dj import evenly
+from plekstender.player.radio import arc_energy, bridge_length
 from plekstender.playlists import images
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)

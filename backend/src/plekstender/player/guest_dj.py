@@ -12,7 +12,9 @@ far apart). The Plex DJs, as Plexamp has them:
 - groupie: another track by the same artist after each.
 
 The tracks come from Plex's sonic analysis (nearest and the sonic path) and the mirrored
-library, only those the person's own Plex account can see.
+library, only those the person's own Plex account can see; spread out (plekstender.player.variety):
+not always the very closest, what was heard lately less likely, artists already in the queue
+less likely, and hits not overwhelming the rest.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.schemas import GuestDj, RadioSong
 from plekstender.db.models import Album, Track, UserItemState, UserServer
+from plekstender.player.variety import along, closest, draw, heard_lately, popularity_weight
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 
@@ -127,11 +130,8 @@ def _song(t: Track) -> RadioSong:
     return RadioSong(rating_key=t.rating_key, title=t.title, artist=t.original_title, bridge=True)
 
 
-def _pick(tracks: list[Track], rng: random.Random) -> Track | None:
-    """One of them, the more popular more likely."""
-    if not tracks:
-        return None
-    return rng.choices(tracks, weights=[(t.popularity or 0) + 100 for t in tracks], k=1)[0]
+# How likely a track by an artist already in the queue is, against another artist's.
+SAME_ARTIST = 0.3
 
 
 async def guest_songs(
@@ -158,30 +158,44 @@ async def guest_songs(
     def fresh(t: Track) -> bool:
         return t.rating_key not in skip and (t.artist_rating_key, t.title_norm) != same
 
+    # Spread: what was heard lately, and artists already in the queue (or this one's), less
+    # likely; a hit leaning rather than deciding (popular=True).
+    lately = await heard_lately(db, us, user_id)
+    queued = await _tracks(db, us, user_id, list(avoid)[-40:])
+    artists = {t.artist_rating_key for t, _ in queued.values()} | {track.artist_rating_key}
+
+    def weight(t: Track, popular: bool = False, artist: bool = True) -> float:
+        w = lately.get(t.rating_key, 1.0)
+        if artist and t.artist_rating_key in artists:
+            w *= SAME_ARTIST
+        return w * (popularity_weight(t.popularity) if popular else 1.0)
+
     if dj in ("bridge", "stretch"):
         if next_key is None:
             if dj == "bridge":
                 return []
             further = (await nearest(client, after))[FURTHER]
             found = await _tracks(db, us, user_id, further)
-            pick = next((found[k][0] for k in further if k in found and fresh(found[k][0])), None)
+            pick = draw(
+                [found[k][0] for k in further if k in found and fresh(found[k][0])], weight, rng
+            )
             return [_song(pick)] if pick else []
         if dj == "bridge" and next_key in await nearest(client, after):
             return []  # (close enough: no bridge needed)
         path = await sonic_path(client, db, us, after, next_key)
         found = await _tracks(db, us, user_id, path)
-        keys = [k for k in path if k in found and fresh(found[k][0])]
+        on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
         if dj == "bridge":
-            n = bridge_length(len(keys))
+            n = bridge_length(len(on))
         else:
-            n = min(STRETCH_MOST, max(1, len(keys) // 2))
-        return [_song(found[k][0]) for k in evenly(keys, n)]
+            n = min(STRETCH_MOST, max(1, len(on) // 2))
+        return [_song(t) for t in along(on, n, weight, rng)]
 
     if dj in ("gemini", "freeze"):
         near = await nearest(client, after)
         found = await _tracks(db, us, user_id, near)
         picks = [found[k][0] for k in near if k in found and fresh(found[k][0])]
-        return [_song(t) for t in picks[: 1 if dj == "gemini" else FREEZE]]
+        return [_song(t) for t in closest(picks, 1 if dj == "gemini" else FREEZE, weight, rng)]
 
     if dj == "groupie":
         if track.artist_rating_key is None:
@@ -191,7 +205,9 @@ async def guest_songs(
                 _seen(us, user_id), Track.artist_rating_key == track.artist_rating_key
             )
         )
-        pick = _pick([t for t in rows if fresh(t)], rng)
+        pick = draw(
+            [t for t in rows if fresh(t)], lambda t: weight(t, popular=True, artist=False), rng
+        )
         return [_song(pick)] if pick else []
 
     # contempo: from the same era, preferably one that sounds like it, else any.
@@ -209,7 +225,7 @@ async def guest_songs(
         and found[k][0].artist_rating_key != track.artist_rating_key
     ]
     if close:
-        return [_song(close[0])]
+        return [_song(t) for t in closest(close, 1, weight, rng)]
     rows = await db.scalars(
         select(Track)
         .join(
@@ -224,5 +240,5 @@ async def guest_songs(
         .order_by(func.random())
         .limit(60)
     )
-    pick = _pick([t for t in rows if fresh(t)], rng)
+    pick = draw([t for t in rows if fresh(t)], lambda t: weight(t, popular=True), rng)
     return [_song(pick)] if pick else []
