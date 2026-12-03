@@ -40,7 +40,7 @@ const show = () =>
 it('uses plekstender.com’s receiver by default, and says what it depends on', async () => {
   show()
   expect(await screen.findByText('plekstender.com/cast/receiver.html')).toBeTruthy()
-  expect(screen.getByText(/its being up can’t be guaranteed/)).toBeTruthy()
+  expect(screen.getByText(/its uptime can’t be guaranteed/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Google’s' }))
   expect(await screen.findByText(/Google’s default receiver plays the music/)).toBeTruthy()
   expect(saved).toEqual([{ receiver: 'google', app_id: null }])
