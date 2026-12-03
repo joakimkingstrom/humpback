@@ -35,6 +35,7 @@ import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
 import { Tooltip } from './Tooltip'
+import { scrollRowToTop } from './scrollToTop'
 
 /**
  * Now playing, full screen (as in the Play mockup). It slides up from the bottom as the bar's
@@ -491,6 +492,14 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           itemId: player.items.find((x) => x.rating_key === t.rating_key)?.item_id ?? null,
         }))
       : player.items.map((x) => ({ key: x.rating_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
+  // The one playing: by its place in the queue (a track can be in it twice), else (the album's
+  // list) by the track. The ones before it are dimmed, as in the queue.
+  const nowAt = Math.max(0, fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id))
+  const list = useRef<HTMLOListElement>(null)
+  // It opens (and stays, as the tracks go by) with the one playing at the top.
+  useLayoutEffect(() => {
+    scrollRowToTop(list.current?.querySelector<HTMLElement>('[data-now]') ?? null)
+  }, [item.item_id, rows.length])
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
@@ -502,11 +511,14 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
         <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
         <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
       </div>
-      <ol className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
+      <ol ref={list} className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
         {rows.map((row, i) => {
-          const now = row.key === item.rating_key
+          const now = i === nowAt
+          const dj = row.itemId !== null && player.dj.includes(row.itemId)
+          const moar = row.itemId !== null && player.moar.includes(row.itemId)
+          const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`}>
+            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={i < nowAt ? 'opacity-55' : undefined}>
               <button
                 type="button"
                 data-song
@@ -520,6 +532,12 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
                   {row.sub && !fromAlbum && <span className={muted}>{row.sub} · </span>}
                   {row.title}
                 </span>
+                {dj && (
+                  <Tooltip content="Put in by the DJ, to lead the way">
+                    <span className={pill}>DJ</span>
+                  </Tooltip>
+                )}
+                {moar && <span className={pill}>MOAR!</span>}
                 <span className={`text-xs tabular-nums ${muted}`}>{clock((row.ms ?? 0) / 1000)}</span>
               </button>
             </li>

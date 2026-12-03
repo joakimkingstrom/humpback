@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
@@ -11,6 +11,7 @@ import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
 import { Sizer } from './Sizer'
 import { Tooltip } from './Tooltip'
+import { scrollRowToTop } from './scrollToTop'
 
 /**
  * The queue: what's been played, what's playing and what's next (a station's rules may hide
@@ -30,9 +31,15 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
   const hiddenLine =
     shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next track shows halfway through this one' : null
   const now = player.items[player.index]
+  // It opens (and stays, as the tracks go by) with the one playing at the top, under the heading.
+  const head = useRef<HTMLDivElement>(null)
+  const nowRow = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    scrollRowToTop(nowRow.current, head.current?.offsetHeight ?? 0)
+  }, [now?.item_id])
   return (
     <>
-      <div className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
+      <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
         <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">{player.label ? `Queue · ${player.label}` : 'Queue'}</span>
         <Tooltip content={pinned ? 'Unpin' : 'Pin to the side'}>
           <button
@@ -48,9 +55,9 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
       {now && (
         <ol>
           {before.map((x) => (
-            <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded moar={player.moar.includes(x.item_id)} />
+            <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
           ))}
-          <QueueRow serverId={player.serverId!} item={now} now moar={player.moar.includes(now.item_id)} />
+          <QueueRow ref={nowRow} serverId={player.serverId!} item={now} now dj={player.dj.includes(now.item_id)} moar={player.moar.includes(now.item_id)} />
           {after.map((x) => (
             <QueueRow key={x.item_id} serverId={player.serverId!} item={x} dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
           ))}
@@ -117,10 +124,26 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
   )
 }
 
-function QueueRow({ serverId, item, now = false, faded = false, dj = false, moar = false }: { serverId: number; item: QueueItem; now?: boolean; faded?: boolean; dj?: boolean; moar?: boolean }) {
+function QueueRow({
+  serverId,
+  item,
+  now = false,
+  faded = false,
+  dj = false,
+  moar = false,
+  ref,
+}: {
+  serverId: number
+  item: QueueItem
+  now?: boolean
+  faded?: boolean
+  dj?: boolean
+  moar?: boolean
+  ref?: Ref<HTMLLIElement>
+}) {
   const src = imageUrl(serverId, item.thumb, 80)
   return (
-    <li>
+    <li ref={ref}>
       <button
         type="button"
         onClick={() => !now && jumpTo(item.item_id)}
