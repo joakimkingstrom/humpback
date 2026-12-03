@@ -84,12 +84,13 @@ export function PlaySidebar() {
   return (
     <aside
       aria-label="Sidebar"
-      className="side-panel sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
+      data-narrow={ui.rail || undefined}
+      className="group/sb side-panel sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
       style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms` }}
     >
       {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
       <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-28 pt-2.5">
-        <div className={`mb-0.5 flex gap-0.5 ${railed ? 'flex-col items-center' : 'justify-end'}`}>
+        <div className="mb-0.5 flex justify-end gap-0.5">
           {!ui.rail && (
             <Tooltip content="Edit the sidebar">
               <button
@@ -103,7 +104,8 @@ export function PlaySidebar() {
               </button>
             </Tooltip>
           )}
-          <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}>
+          {/* (Narrowing, it glides to the middle: the narrow sidebar's is 22.5px in.) */}
+          <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'} className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[6.5px]`}>
             <button
               type="button"
               aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
@@ -114,14 +116,21 @@ export function PlaySidebar() {
             </button>
           </Tooltip>
         </div>
-        {/* (Wide and moving, as wide as it is wide, so nothing squeezes: it's covered, or shown.) */}
-        <div style={{ width: moving && !railed ? width - 2 * PAD - 1 : undefined }}>
+        {/* (Widening, as wide as it will be, so nothing squeezes as it's shown. Narrowing, what
+            only shows wide fades out, and the rest moves to the middle with it.) */}
+        <div style={{ width: moving && !railed && !ui.rail ? width - 2 * PAD - 1 : undefined }}>
           <Sidebar serverId={active.id} ui={{ ...ui, rail: railed }} setUi={(next) => setUi({ ...next, rail: ui.rail })} editing={editing && !ui.rail} onDoneEditing={() => setEditing(false)} />
         </div>
       </div>
     </aside>
   )
 }
+
+/** As it narrows, what only shows wide fades out (and, widening, in), and what moves to the
+ * middle glides there, as long as the sidebar takes to narrow: when it's narrow, what it shows
+ * then is just where it was, so nothing jumps. */
+const FADE = 'transition-opacity duration-200 starting:opacity-0 group-data-[narrow]/sb:opacity-0'
+const GLIDE = 'duration-[400ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
 /** The narrowed sidebar's width, and its padding (px). */
 const RAIL = 66
@@ -247,28 +256,45 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
     const shown = s.count ? items.slice(0, s.count) : items
     return (
       <section key={s.id} aria-label={title}>
-        <div className={`mt-2.5 flex items-center ${ui.rail ? 'mt-2 border-t border-border pt-1.5' : ''}`}>
-          <Tooltip content={ui.rail ? title : null} className="flex-1">
+        {/* (The same height wide and narrow; narrowing, the line between sections fades in, and
+            the arrow glides to the middle.) */}
+        <div className="relative mt-2.5 flex h-7 items-center before:absolute before:inset-x-1 before:-top-1 before:border-t before:border-border before:opacity-0 before:transition-opacity before:duration-300 group-data-[narrow]/sb:before:opacity-100">
+          <Tooltip content={ui.rail ? title : null} className="min-w-0 flex-1">
             <button
               type="button"
               aria-expanded={!shut}
               aria-label={ui.rail ? title : undefined}
               onClick={() => setUi({ ...ui, shut: { ...ui.shut, [s.id]: !shut } })}
-              className={`flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${ui.rail ? 'justify-center' : ''}`}
+              className={`flex h-7 w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${add ? 'pr-7' : ''} ${GLIDE} transition-[padding] group-data-[narrow]/sb:pl-[15.5px]`}
             >
               <Icon d="m6 9 6 6 6-6" className={`size-3.5 transition-transform ${shut ? '-rotate-90' : ''}`} />
-              {!ui.rail && <span className="truncate">{title}</span>}
+              {!ui.rail && <span className={`truncate ${FADE}`}>{title}</span>}
             </button>
           </Tooltip>
+          {/* (Over the header, not beside it: the header's as wide, wide or narrow.) */}
           {add && !ui.rail && (
-            <Tooltip content={add.label}>
-              <button type="button" aria-label={add.label} onClick={() => navigate(add.to)} className="flex size-6 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text">
+            <Tooltip content={add.label} className="absolute right-0">
+              <button type="button" aria-label={add.label} onClick={() => navigate(add.to)} className={`flex size-6 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text ${FADE}`}>
                 <Icon d="M12 5v14M5 12h14" className="size-3.5" />
               </button>
             </Tooltip>
           )}
         </div>
-        {!shut && <div className="grid gap-px">{shown.length ? shown : !ui.rail && empty && <p className="px-2 pb-2 pt-1 text-xs text-muted">{empty}</p>}</div>}
+        {!shut && (
+          <div className="grid gap-px">
+            {shown.length
+              ? shown
+              : !ui.rail &&
+                empty && (
+                  // (Narrowing, it folds away; widening, it unfolds.)
+                  <div className={`grid grid-rows-[1fr] starting:grid-rows-[0fr] group-data-[narrow]/sb:grid-rows-[0fr] ${GLIDE} transition-[grid-template-rows]`}>
+                    <p className={`overflow-hidden px-2 text-xs text-muted ${FADE}`}>
+                      <span className="block pb-2 pt-1">{empty}</span>
+                    </p>
+                  </div>
+                )}
+          </div>
+        )}
       </section>
     )
   }
@@ -413,7 +439,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   )
   if (rail)
     return (
-      <Tooltip content={e.title} className="justify-center py-1">
+      <Tooltip content={e.title} className="h-11 items-center justify-center">
         <button type="button" aria-label={e.title} onContextMenu={menu.onContextMenu} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
           {pic}
         </button>
@@ -431,7 +457,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
       )}
       <div
         data-testid={swipes ? 'swipe-row' : undefined}
-        className={`group relative flex min-w-0 touch-pan-y items-center gap-2.5 rounded-lg bg-bg px-1.5 py-1 hover:bg-surface-2 ${dx === 0 ? 'transition-transform' : ''}`}
+        className={`group relative flex h-11 min-w-0 touch-pan-y items-center gap-2.5 rounded-lg bg-bg px-1.5 hover:bg-surface-2 ${dx === 0 ? 'transition-transform' : ''}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onContextMenu={menu.onContextMenu}
         onPointerDown={swipes ? down : undefined}
@@ -454,12 +480,16 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
           </button>
         )}
       </span>
-      <button type="button" onClick={(ev) => click(ev, e.open)} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={(ev) => click(ev, e.open)} className={`min-w-0 flex-1 text-left ${FADE}`}>
         <span className={`block truncate text-[13px] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
         {e.subtitle && <span className="block truncate text-[11.5px] text-muted">{e.subtitle}</span>}
       </button>
-      {playing && <Bars moving={player.status === 'playing'} />}
-      <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+      {playing && (
+        <span className={FADE}>
+          <Bars moving={player.status === 'playing'} />
+        </span>
+      )}
+      <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 group-data-[narrow]/sb:!opacity-0">
         <MoreButton target={e.menu} className="size-7" />
       </span>
       </div>
@@ -539,7 +569,7 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
           <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted">
             <Icon d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" className="size-4" />
           </span>
-          {!rail && <span className="truncate text-[13px] font-medium tabular-nums">{stamp}</span>}
+          {!rail && <span className={`truncate text-[13px] font-medium tabular-nums ${FADE}`}>{stamp}</span>}
         </button>
       </Tooltip>
       {!rail && (
@@ -548,7 +578,7 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
             type="button"
             aria-label={`Forget the session from ${stamp}`}
             onClick={() => void forget()}
-            className="mr-1 flex size-7 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-bg hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
+            className="mr-1 flex size-7 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-bg hover:text-text group-hover:opacity-100 focus-visible:opacity-100 group-data-[narrow]/sb:!opacity-0"
           >
             <Icon d="M6 6l12 12M18 6 6 18" className="size-3.5" />
           </button>
