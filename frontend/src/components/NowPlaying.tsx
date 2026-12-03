@@ -15,6 +15,7 @@ import {
   toggle,
   toggleMute,
   toggleShuffle,
+  radioLike,
   usePlayer,
   type PlayerState,
   setItemRating,
@@ -650,7 +651,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <Progress player={player} />
 
       <div className="flex items-center gap-2">
-        <Control label="Shuffle" on={player.shuffled} onClick={() => void toggleShuffle()} d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        <Control
+          label="Shuffle"
+          on={player.shuffled}
+          onClick={() => void toggleShuffle()}
+          d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
+          off={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : undefined}
+        />
         <Control
           label="Previous"
           onClick={previous}
@@ -690,6 +697,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           onClick={cycleRepeat}
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
+          off={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : undefined}
         />
         <span className="ml-auto flex items-center gap-1 pl-2">
           <DjButton big />
@@ -804,10 +812,17 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
-        {hover !== null && !locked && (
-          // Where a click would go: a line, with the time there.
-          <span data-testid="hover-mark" className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80" style={{ left: `${hover * 100}%` }}>
-            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">{clock(hover * length)}</span>
+        {hover !== null && length > 0 && (
+          // Where a click would go: a line, with the time there (a station that can't be skipped:
+          // where it's playing, as it can't be moved).
+          <span
+            data-testid="hover-mark"
+            className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80"
+            style={{ left: `${(locked ? Math.min(1, player.position / length) : hover) * 100}%` }}
+          >
+            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">
+              {clock(locked ? player.position : hover * length)}
+            </span>
           </span>
         )}
         {curve ? (
