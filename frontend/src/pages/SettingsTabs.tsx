@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
 import { Select } from '../components/Select'
+import { QUALITIES, type Quality } from '../player/quality'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
 import { CastSettings } from '../components/CastSettings'
@@ -89,6 +90,31 @@ function Playing() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
+      </Card>
+      <Card title="Quality">
+        <div className="space-y-4 text-sm">
+          <p className="text-muted">
+            How tracks are sent to you. A file above the quality chosen is converted on its way (to AAC, or hi-res to CD quality), and so is a
+            format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE).
+          </p>
+          {(
+            [
+              ['quality', 'quality-home', 'On Wi-Fi and wired'],
+              ['quality_mobile', 'quality-mobile', 'On mobile data'],
+            ] as const
+          ).map(([key, id, name]) => (
+            <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+              <span id={id} className="font-medium">
+                {name}
+              </span>
+              <Select<Quality> labelledBy={id} size="sm" value={settings[key]} options={QUALITIES} onChange={(value) => put({ [key]: value })} />
+            </div>
+          ))}
+          <p className="text-xs text-muted">
+            Only some browsers say when they&rsquo;re on mobile data (Chrome on Android does; Safari doesn&rsquo;t). Where one can&rsquo;t tell, the
+            first is used.
+          </p>
+        </div>
       </Card>
     </div>
   )

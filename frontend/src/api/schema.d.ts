@@ -2096,7 +2096,7 @@ export interface paths {
         };
         /**
          * Stream
-         * @description A song's file as it is (FLAC, MP3, …), with byte ranges for seeking.
+         * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
          */
         get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
         put?: never;
@@ -11904,6 +11904,20 @@ export interface components {
              */
             moar_mode: "artist" | "alike";
             /**
+             * Quality
+             * @description How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC 16-bit), or AAC at a bitrate. Higher files are converted.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
+             * Quality Mobile
+             * @description The same on mobile data (where the browser says so: Chrome on Android; elsewhere `quality` is used).
+             * @default original
+             * @enum {string}
+             */
+            quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
              * Moar Pick
              * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
              * @default 0.5
@@ -14101,6 +14115,12 @@ export interface components {
             expiry: "never" | "1" | "7" | "30";
             /** Bandwidth Mb */
             bandwidth_mb: number | null;
+            /**
+             * Quality
+             * @description The most a link sends; above it, converted.
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
         };
         /**
          * SharingSettings
@@ -14130,6 +14150,13 @@ export interface components {
              * @default 2000
              */
             bandwidth_mb: number | null;
+            /**
+             * Quality
+             * @description The most a link sends: tracks above it are converted (CD quality, or AAC at that bitrate).
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
         };
         /** ShrinkCoversIn */
         ShrinkCoversIn: {
@@ -19378,6 +19405,8 @@ export interface operations {
         parameters: {
             query: {
                 player: string;
+                /** @description Converted to this first (the player's quality, or a format the browser can't play); the file as it is without. */
+                t?: ("flac" | "hd88" | "cd44" | "cd48" | "aac320" | "aac256" | "aac192" | "aac128" | "aac96") | null;
             };
             header?: never;
             path: {

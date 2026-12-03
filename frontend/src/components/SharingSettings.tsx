@@ -6,6 +6,7 @@ import { EXPIRIES, revokeShareLink, saveSharing, SHARE_KINDS, sharingKeys, useSh
 import { formatDate } from '../format'
 import { Select } from './Select'
 import { Card, Notice, Spinner } from './ui'
+import { QUALITIES, type Quality } from '../player/quality'
 
 const BANDWIDTH: { value: number; label: string }[] = [
   { value: 0, label: 'No limit' },
@@ -31,7 +32,7 @@ function AdminSharing({ value }: { value: Sharing }) {
     const next = { ...value, ...patch }
     setError(null)
     try {
-      const saved = await saveSharing({ enabled: next.enabled, address: next.address, expiry: next.expiry, bandwidth_mb: next.bandwidth_mb })
+      const saved = await saveSharing({ enabled: next.enabled, address: next.address, expiry: next.expiry, bandwidth_mb: next.bandwidth_mb, quality: next.quality })
       qc.setQueryData(sharingKeys.settings, saved)
     } catch (e) {
       setError(errorMessage(e))
@@ -88,6 +89,11 @@ function AdminSharing({ value }: { value: Sharing }) {
                 <span className="text-xs text-muted">Each link. An hour of CD-quality FLAC is about 600 MB.</span>
               </span>
               <Select label="Bandwidth" value={value.bandwidth_mb ?? 0} options={BANDWIDTH} onChange={(mb) => void put({ bandwidth_mb: mb || null })} />
+              <span>
+                <span className="block font-medium">Quality</span>
+                <span className="text-xs text-muted">The most a link sends: tracks above it are converted, and use less of the bandwidth.</span>
+              </span>
+              <Select<Quality> label="Quality" value={value.quality} options={QUALITIES} onChange={(quality) => void put({ quality })} />
             </div>
             <ShareLinksList all />
           </>

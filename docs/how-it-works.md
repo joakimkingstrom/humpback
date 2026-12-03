@@ -606,6 +606,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Downloads** (`check_downloads`, the worker every 15 minutes): approved albums Lidarr has every track of are *downloaded*, with their size on disk, which the gigabyte limit counts, and the person who asked (or added it) is told. One removed from Lidarr is *failed*. Lidarr's errors now carry its status code (`LidarrError.status`), so a missing album is told from Lidarr being down.
 - **Notifications**: admins have one, "N music requests waiting", updated as they come and go, and gone when none wait; the person asking hears when theirs is approved, declined, done or failed.
 
+## Quality and transcoding (3 Dec)
+
+- **Choosing:** Settings → Player → Playing has a quality for Wi-Fi and wired and one for mobile data: Original, CD quality (FLAC 16-bit), or AAC at 320, 256, 192, 128 or 96 kbps. Mobile data is only known where the browser says so (`navigator.connection.type === 'cellular'`: Chrome on Android); elsewhere the first is used. Shared links have the admin's cap (Settings → Player → Public links → Quality).
+- **What's converted** (`player/quality.ts`, from the queue item's codec, bitrate, rate and depth): a lossy file within the bitrate stays as it is; anything above it becomes AAC at it. CD quality turns hi-res (over 16 bits or 48 kHz, and DSD) into FLAC 16-bit at 44.1 or 48 kHz, by the file's family of rates. A format the browser can't play is converted whatever the quality: lossless (ALAC in Chrome and Firefox, WavPack, APE) to FLAC as it is, DSD to FLAC 24/88.2, lossy (WMA…) to AAC. These used to be skipped.
+- **How:** the player adds `&t=<target>` to the stream's address. The server converts the whole track once with ffmpeg (`player/transcode.py`, read from Plex like previews: piped, or downloaded first for MP4s with their index at the end; the token never on a command line), keeps it under `DATA_DIR/transcodes` (3 GB, least recently used removed by the cleanup job), and serves it in byte ranges, so seeking and gapless handovers work as for the file itself. A track takes a second or two; the next one is converted while this one plays (the spare deck loads it).
+- **Shared links:** the server picks, from the file's average bitrate (size ÷ length): within the cap it's sent as it is, above it converted (AAC at the cap, or CD quality); fewer bytes count against the link's bandwidth.
+- **The signal path** says "Converted by Plekstender to …", and its summary why (your quality, or the browser can't play the format).
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.

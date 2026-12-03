@@ -46,7 +46,9 @@ from plekstender.api.schemas import (
     StationOut,
     TimelineIn,
 )
+from plekstender.config import Settings
 from plekstender.db.models import AlbumColour, MediaFile, PlexServer, SongCover, Track, UserServer
+from plekstender.player import transcode
 from plekstender.player.lyrics import RANK
 from plekstender.player.lyrics import Kind as LyricsKind
 from plekstender.player.lyrics import Line as LyricLine
@@ -179,11 +181,85 @@ async def stream(
     http: HttpDep,
     cipher: CipherDep,
     player: Annotated[str, Query(pattern=PLAYER_ID)],
+    t: Annotated[
+        transcode.Target | None,
+        Query(
+            description="Converted to this first (the player's quality, or a format the "
+            "browser can't play); the file as it is without."
+        ),
+    ] = None,
 ) -> StreamingResponse:
-    """A song's file as it is (FLAC, MP3, …), with byte ranges for seeking."""
+    """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     track = await visible_track(db, user, us, rating_key)
+    if t is not None:
+        return await stream_converted(settings, client, track, t, request.headers.get("range"))
     return await stream_file(client, track, request.headers.get("range"), player)
+
+
+async def stream_converted(
+    settings: Settings,
+    client: PlexServerClient,
+    track: Track,
+    target: transcode.Target,
+    byte_range: str | None,
+    counted: Callable[[int], Awaitable[None]] | None = None,
+) -> StreamingResponse:
+    """A track converted to `target` (made the first time, then from the cache), in ranges."""
+    if byte_range and not RANGE.match(byte_range):
+        raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
+    try:
+        path = await transcode.transcoded(settings, client, track, target)
+    except transcode.TranscodeError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return await serve_file(path, transcode.media_type(target), byte_range, counted)
+
+
+async def serve_file(
+    path: Path,
+    media_type: str,
+    byte_range: str | None,
+    counted: Callable[[int], Awaitable[None]] | None = None,
+) -> StreamingResponse:
+    """A file on disk in byte ranges (one range: what audio elements ask for)."""
+    size = (await asyncio.to_thread(path.stat)).st_size
+    start, end, code = 0, size - 1, status.HTTP_200_OK
+    if byte_range:
+        first, _, last = byte_range.removeprefix("bytes=").partition("-")
+        if first:
+            start, end = int(first), min(int(last), size - 1) if last else size - 1
+        elif last:  # (the last N bytes)
+            start = max(0, size - int(last))
+        if start >= size or start > end:
+            raise HTTPException(
+                status.HTTP_416_RANGE_NOT_SATISFIABLE,
+                "Bad range",
+                headers={"Content-Range": f"bytes */{size}"},
+            )
+        code = status.HTTP_206_PARTIAL_CONTENT
+    length = end - start + 1
+
+    async def body() -> Any:
+        left = length
+        with path.open("rb") as file:
+            await asyncio.to_thread(file.seek, start)
+            while left > 0:
+                chunk = await asyncio.to_thread(file.read, min(64 * 1024, left))
+                if not chunk:
+                    break
+                left -= len(chunk)
+                if counted is not None:
+                    await counted(len(chunk))
+                yield chunk
+
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-transform",
+        "Content-Length": str(length),
+    }
+    if code == status.HTTP_206_PARTIAL_CONTENT:
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    return StreamingResponse(body(), status_code=code, headers=headers, media_type=media_type)
 
 
 async def stream_file(

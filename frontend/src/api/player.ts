@@ -21,9 +21,10 @@ function playerId(): string {
 
 const headers = () => ({ 'x-plekstender-player': playerId() })
 
-/** Where the audio element gets a song from (through Plekstender, with seeking). */
-export function streamUrl(serverId: number, ratingKey: number): string {
-  return `/api/servers/${serverId}/player/tracks/${ratingKey}/stream?player=${encodeURIComponent(playerId())}`
+/** Where the audio element gets a track from (through Plekstender, with seeking): the file as
+ * it is, or converted to `target` (the person's quality, or a format the browser can't play). */
+export function streamUrl(serverId: number, ratingKey: number, target: string | null = null): string {
+  return `/api/servers/${serverId}/player/tracks/${ratingKey}/stream?player=${encodeURIComponent(playerId())}${target ? `&t=${target}` : ''}`
 }
 
 export function createQueue(serverId: number, source: QueueSource): Promise<Queue> {

@@ -21,7 +21,7 @@ from plekstender import sharing
 from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.library import visible
-from plekstender.api.routes.player import stream_file
+from plekstender.api.routes.player import stream_converted, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -36,6 +36,7 @@ from plekstender.api.schemas import (
 from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.config import Settings
 from plekstender.db.models import Album, Artist, Playlist, ShareLink, Track, User, UserServer
+from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
 
@@ -61,6 +62,7 @@ def _out(settings: Settings, s: sharing.SharingSettings) -> SharingOut:
         address=s.address if s.address in links else (links[0] if links else None),
         expiry=s.expiry,
         bandwidth_mb=s.bandwidth_mb,
+        quality=s.quality,
     )
 
 
@@ -436,9 +438,13 @@ async def public_stream(
     async def counted(size: int) -> None:
         sharing.count_bytes(link_id, size)
 
-    # No Plex player: a stranger's listening isn't the maker's (no session, no play).
-    resp = await stream_file(
-        server_client(us, cipher, settings, http), tracks[n], byte_range, None, counted
-    )
+    # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
+    # the admin's cap, converted.
+    client = server_client(us, cipher, settings, http)
+    target = transcode.capped(tracks[n], limits.quality)
+    if target is not None:
+        resp = await stream_converted(settings, client, tracks[n], target, byte_range, counted)
+    else:
+        resp = await stream_file(client, tracks[n], byte_range, None, counted)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp

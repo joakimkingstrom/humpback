@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
  * `ended`.
  */
 
-type Item = { item_id: number; rating_key: number; title: string; codec: string; duration_ms: number }
+type Item = { item_id: number; rating_key: number; title: string; codec: string; duration_ms: number; bit_depth?: number; sampling_rate?: number }
 
 const songs = (keys: number[], first = 500): Item[] =>
   keys.map((k, i) => ({ item_id: first + i, rating_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
@@ -158,14 +158,31 @@ it('repeats a song, and stops at the end of the queue (autoplay off)', async () 
   expect(e.getPlayerState()).toMatchObject({ status: 'paused', index: 1 })
 })
 
-it("skips a song the browser can't play", async () => {
-  served = queue([...songs([300]), { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 }, ...songs([302], 700)])
+it("converts a track the browser can't play, and follows the quality chosen", async () => {
+  served = queue([
+    ...songs([300]),
+    { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 },
+    { item_id: 601, rating_key: 302, title: 'Hi-res', codec: 'flac', bit_depth: 24, sampling_rate: 96000, duration_ms: 1000 },
+  ])
   const e = await engine()
+  const { setQuality } = await import('./quality')
   await e.start(5, { kind: 'album', key: 200 })
+  const playingEl = () => (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
+  expect(playingEl().src).not.toContain('&t=') // (a FLAC this browser plays: as it is)
+  e.next()
+  await flush()
+  // ALAC isn't skipped any more: it's converted to FLAC, lossless.
+  expect(playingSrc(e)).toBe(301)
+  expect(e.getPlayerState().error).toBeNull()
+  expect(playingEl().src).toContain('/tracks/301/stream?player=')
+  expect(playingEl().src).toContain('&t=flac')
+  // CD quality: the hi-res FLAC comes down to 16-bit at 48 kHz's family (96 kHz: 48).
+  setQuality({ home: 'cd', mobile: 'cd' })
   e.next()
   await flush()
   expect(playingSrc(e)).toBe(302)
-  expect(e.getPlayerState().error).toContain("can't play Lossless (ALAC)")
+  expect(playingEl().src).toContain('&t=cd48')
+  setQuality({ home: 'original', mobile: 'original' })
 })
 
 it('stops and closes, and comes back paused after a reload', async () => {
