@@ -18,17 +18,19 @@ from typing import Annotated, Any
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.routes.library import visible
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     MIX_PATH,
     PLAYER_ID,
     STATION_PATH,
+    AlbumNeighbourOut,
     CoverOf,
     HubItemOut,
     HubOut,
@@ -47,7 +49,15 @@ from plekstender.api.schemas import (
     TimelineIn,
 )
 from plekstender.config import Settings
-from plekstender.db.models import AlbumColour, MediaFile, PlexServer, SongCover, Track, UserServer
+from plekstender.db.models import (
+    Album,
+    AlbumColour,
+    MediaFile,
+    PlexServer,
+    SongCover,
+    Track,
+    UserServer,
+)
 from plekstender.player import transcode
 from plekstender.player.lyrics import RANK
 from plekstender.player.lyrics import Kind as LyricsKind
@@ -484,6 +494,48 @@ async def item_radio(
     if station is None or not re.match(STATION_PATH, station):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plex has no radio for this one")
     return StationOut(title="Radio", station=station, thumb=None)
+
+
+@router.get("/albums/{rating_key}/neighbour", response_model=AlbumNeighbourOut)
+async def album_neighbour(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    direction: Annotated[str, Query(pattern="^(next|previous)$")] = "next",
+) -> AlbumNeighbourOut:
+    """The artist's album after (or before) this one, by release date (else year): what
+    autoplay plays when an album ends. 404: none, or the album has no date."""
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Album, user.id, us)
+    album = await db.scalar(
+        select(Album).join(state, cond).where(*where, Album.rating_key == rating_key)
+    )
+    when = func.coalesce(Album.released, func.make_date(Album.year, 1, 1))
+    if album is None or album.artist_rating_key is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Album not found")
+    if album.released is None and album.year is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This album has no date")
+    its_when = await db.scalar(
+        select(when).where(Album.server_id == us.server_id, Album.rating_key == rating_key)
+    )
+    after = direction == "next"
+    order = tuple_(when, Album.rating_key)
+    found = await db.scalar(
+        select(Album)
+        .join(state, cond)
+        .where(
+            *where,
+            Album.artist_rating_key == album.artist_rating_key,
+            when.is_not(None),
+            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key),
+        )
+        .order_by(*((when, Album.rating_key) if after else (when.desc(), Album.rating_key.desc())))
+        .limit(1)
+    )
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No album there")
+    return AlbumNeighbourOut(rating_key=found.rating_key, title=found.title, year=found.year)
 
 
 # A song's levels, by (server, song): they don't change, and every now playing asks.
