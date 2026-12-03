@@ -21,7 +21,7 @@ export function YourStations({ serverId, large = false }: { serverId: number; la
   )
 }
 
-export function StationTile({ serverId, station: st }: { serverId: number; station: RadioStation }) {
+function StationTile({ serverId, station: st }: { serverId: number; station: RadioStation }) {
   const navigate = useNavigate()
   const player = usePlayer()
   const playing = player.station?.id === st.id && player.status !== 'idle'

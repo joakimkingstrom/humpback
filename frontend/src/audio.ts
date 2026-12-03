@@ -89,7 +89,7 @@ export function interrupted(e: unknown): boolean {
   return e instanceof Error && e.name === 'AbortError'
 }
 
-export function previewInfo(serverId: number, ratingKey: number): Promise<Preview> {
+function previewInfo(serverId: number, ratingKey: number): Promise<Preview> {
   return unwrap(
     api.GET('/api/servers/{server_id}/tracks/{rating_key}/preview', {
       params: { path: { server_id: serverId, rating_key: ratingKey } },

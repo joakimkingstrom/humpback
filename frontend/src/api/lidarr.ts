@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
-export type LidarrAdmin = Schemas['LidarrAdminOut']
 export type LidarrOptions = Schemas['LidarrOptionsOut']
 export type LidarrSetup = Schemas['LidarrIn']
 
-export const lidarrKeys = {
+const lidarrKeys = {
   admin: ['admin', 'lidarr'] as const,
   status: ['lidarr', 'status'] as const,
   states: ['lidarr', 'states'] as const,
@@ -93,7 +92,6 @@ export function useGrabRelease() {
   })
 }
 
-export type LidarrArtist = Schemas['LidarrArtistOut']
 export type ArtistMonitor = Schemas['LidarrArtistIn']['monitor']
 
 /** Artists by this name as Lidarr's metadata knows them. */

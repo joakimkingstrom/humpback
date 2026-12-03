@@ -10,7 +10,7 @@ import type { Schemas } from '../api/client'
 export type MixKind = 'tape' | 'cd'
 export type MixLook = Schemas['MixLook']
 
-export const MIX_SONGS = 20
+const MIX_SONGS = 20
 export const SIDE_S = 45 * 60
 export const CD_S = 74 * 60
 

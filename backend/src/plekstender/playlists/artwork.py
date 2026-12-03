@@ -37,8 +37,6 @@ MAX_ROWS = 3
 PAD = 0.08  # margin, of the side
 
 Background = Literal["solid", "gradient", "radial", "pattern", "covers", "artist"]
-# Backgrounds that need a picture: the album covers, or a photo.
-NEEDS_PICTURES = ("covers", "artist")
 
 
 class ArtStyle(BaseModel):

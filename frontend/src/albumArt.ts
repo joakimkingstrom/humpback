@@ -211,7 +211,7 @@ export function wearRank(rank: number | null | undefined): string | null {
 }
 
 /** Seeds one after another (1000, 1037…) give nearly the same first numbers, so they're scrambled first. */
-export function mixed(seed: number): () => number {
+function mixed(seed: number): () => number {
   let h = Math.floor(seed) | 0
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
@@ -618,7 +618,7 @@ const splatCache = new Map<number, string | null>()
 /** Colour vinyl splatter, as pressed: the colour bursts out from the label in drops and streaks,
  * clumped and uneven, densest near the middle, on a solid, a clear, a white or a dark base.
  * Drawn once per album. */
-export function splatter(seed: number): string | null {
+function splatter(seed: number): string | null {
   if (splatCache.has(seed)) return splatCache.get(seed)!
   const S = 480
   const R = S / 2
@@ -735,7 +735,7 @@ function hslRgb(h: number, sat: number, l: number): [number, number, number] {
 
 /** A pinwheel, as pressed: two to four wedges of distinct colour (often with white or clear
  * between), curving out from the label, with only a thin soft edge where they meet. */
-export function pinwheel(seed: number): string | null {
+function pinwheel(seed: number): string | null {
   if (pinCache.has(seed)) return pinCache.get(seed)!
   const S = 360
   const R = S / 2

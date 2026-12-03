@@ -10,7 +10,7 @@ import { getPlayerState, remoteEnded, remoteState, remoteTime, setRemote, type R
  * itself) and the TV tells it where it is; stopping brings it back here, paused, where it was.
  */
 
-export const NAMESPACE = 'urn:x-cast:com.plekstender.app'
+const NAMESPACE = 'urn:x-cast:com.plekstender.app'
 const SDK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCascadeFramework=1'
 const DEFAULT_RECEIVER = 'CC1AD845'
 

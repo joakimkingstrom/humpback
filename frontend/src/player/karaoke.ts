@@ -8,14 +8,14 @@ import type { Lyrics } from '../api/player'
  */
 
 export type KaraokeMode = 'karaoke' | 'sing'
-export type Word = { t: number; e: number; text: string }
+type Word = { t: number; e: number; text: string }
 export type Line = { t: number; e: number; text: string; words: Word[] }
 
 /** A line's end, when nothing else says: a little after it starts (longer lines longer). */
 const lineLength = (text: string) => Math.max(2.5, Math.min(6, text.length * 0.16))
 /** Gaps longer than these (seconds): the dots count the singer in; it's called instrumental. */
-export const COUNT_IN_GAP = 6
-export const INSTRUMENTAL_GAP = 8
+const COUNT_IN_GAP = 6
+const INSTRUMENTAL_GAP = 8
 
 /** The timed lines (seconds), from lyrics timed by the word or the line; none otherwise. An
  * empty line in the file marks where the singing stops (it isn't shown). */

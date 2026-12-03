@@ -23,7 +23,7 @@ export const PRESETS: [string, string][] = [
   ['Green', '#30a46c'],
 ]
 
-export function hexToRgb(hex: string): Rgb {
+function hexToRgb(hex: string): Rgb {
   const h = hex.replace('#', '')
   const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb
@@ -96,7 +96,7 @@ const TINT: Record<Theme, Record<string, number>> = {
   dark: { '--color-bg': 0.1, '--color-surface': 0.12, '--color-surface-2': 0.14, '--color-border': 0.18 },
   light: { '--color-bg': 0.08, '--color-surface': 0.05, '--color-surface-2': 0.1, '--color-border': 0.16 },
 }
-export const TINTED = Object.keys(BASE.dark)
+const TINTED = Object.keys(BASE.dark)
 
 /** The whole app's colours from a cover's main colour: the accent (made readable), and the
  * background and surfaces tinted with it. */

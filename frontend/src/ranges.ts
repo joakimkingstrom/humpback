@@ -1,5 +1,5 @@
 /** Stats periods: the fixed ones, then each year since the first listen. */
-export const FIXED_RANGES: [string, string][] = [
+const FIXED_RANGES: [string, string][] = [
   ['7d', '7 days'],
   ['30d', '30 days'],
   ['365d', '12 months'],

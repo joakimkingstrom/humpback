@@ -10,7 +10,7 @@ const FILES = import.meta.glob('../../node_modules/flag-icons/flags/4x3/*.svg', 
 const loaded = new Map<string, string>()
 
 /** A country's flag picture (its ISO code: "SE"), once it's loaded; null when there's none. */
-export function useFlag(code: string | null | undefined): string | null {
+function useFlag(code: string | null | undefined): string | null {
   const key = code && /^[A-Za-z]{2}$/.test(code) ? code.toLowerCase() : null
   const [url, setUrl] = useState<{ key: string; url: string } | null>(null)
   useEffect(() => {

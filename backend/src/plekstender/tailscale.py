@@ -29,7 +29,6 @@ from plekstender.config import Settings
 SERVE_FILE = "serve.json"
 DOWN_FILE = "disconnected"
 LOCALAPI = "http://local-tailscaled.sock/localapi/v0"
-MACHINES = "https://login.tailscale.com/admin/machines"
 HOST = "${TS_CERT_DOMAIN}:443"
 FUNNEL_CAP = "funnel"
 HTTPS_HELP = "https://tailscale.com/kb/1153/enabling-https"

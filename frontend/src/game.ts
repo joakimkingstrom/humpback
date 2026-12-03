@@ -62,7 +62,6 @@ const fresh = (key: string): Round => ({
   error: null,
 })
 
-export type IntroRound = ReturnType<typeof useIntroRound>
 export type GuessResult = { correct: boolean; artistCorrect: boolean | null }
 
 /**

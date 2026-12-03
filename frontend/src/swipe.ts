@@ -5,7 +5,7 @@
 export type SwipeResult = { kind: 'rate'; rating: number } | { kind: 'skip' } | { kind: 'none' }
 
 /** Movement before a swipe counts. */
-export const SWIPE_THRESHOLD = 24
+const SWIPE_THRESHOLD = 24
 const SKIP_DISTANCE = 90
 
 export function swipeResult(dx: number, dy: number, width: number): SwipeResult {

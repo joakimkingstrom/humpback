@@ -176,7 +176,7 @@ function UsersCard({ selfId }: { selfId: number }) {
 }
 
 /** Admin settings for this Plekstender (shown under Settings → Servers, for admins). */
-export function AdminSettings() {
+function AdminSettings() {
   const { data: me, isPending } = useMe()
   if (isPending || !me?.is_admin) return null
   return (

@@ -53,8 +53,3 @@ export function useWidePage(page: WidePage): [boolean, (on: boolean) => void] {
   return [on, set]
 }
 
-/** For the tests: as a new browser. */
-export function resetWide() {
-  wide = {}
-  open = null
-}
