@@ -16,8 +16,8 @@ from sqlalchemy import cast as sql_cast
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.library import _like, plays_of, visible
 from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import TrackListPage, TrackRow
-from plekstender.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track
+from plekstender.api.schemas import TrackCover, TrackListPage, TrackRow
+from plekstender.db.models import Album, Artist, ItemTag, MediaFile, SongCover, Tag, Track
 from plekstender.tags.lyrics_kinds import Kind, best
 from plekstender.tags.read import LYRICS_READER
 
@@ -298,6 +298,24 @@ async def list_tracks(
         if file_of is not None:
             found[file_of] = best(found.get(file_of), cast("Kind | None", kind))
 
+    # The covers among them (SecondHandSongs or MusicBrainz, when cover songs are on), with whose
+    # song each is.
+    cover_rows = await db.execute(
+        select(Track.rating_key, SongCover.original_artist, SongCover.original_title)
+        .join(
+            SongCover,
+            and_(
+                SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm
+            ),
+        )
+        .where(
+            Track.server_id == us.server_id,
+            Track.rating_key.in_(keys),
+            SongCover.status == "cover",
+        )
+    )
+    covers = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}
+
     formats: list[str] = []
     if offset == 0:
         formats = [
@@ -341,6 +359,7 @@ async def list_tracks(
                 size=track.file_size,
                 lyrics=((found[track.rating_key] or "none") if track.rating_key in found else None),
                 versions=count_of.get(track.rating_key, 1),
+                cover_of=covers.get(track.rating_key),
             )
         )
     return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)
