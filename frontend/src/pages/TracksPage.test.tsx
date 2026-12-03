@@ -110,7 +110,7 @@ it('adds, moves and removes columns, and drags their widths', async () => {
   expect(within(table).getAllByText('Trip Hop')).toHaveLength(3)
   fireEvent.click(within(menu).getByRole('checkbox', { name: 'Plays' }))
   expect(within(table).queryByRole('columnheader', { name: /Plays/ })).toBeNull()
-  fireEvent.click(within(menu).getByRole('button', { name: 'Genre earlier' }))
+  fireEvent.keyDown(within(menu).getByRole('button', { name: /^Move Genre/ }), { key: 'ArrowUp' })
   await waitFor(() =>
     expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'artist', 'album', 'year', 'length', 'genre', 'rating']),
   )
@@ -187,5 +187,21 @@ it('lists each song once, and opens one to show its versions under it', async ()
   await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', rating_keys: [305], start_rating_key: 305 }))
   fireEvent.click(within(table).getByRole('button', { name: 'Hide the versions of Risingson' }))
   await waitFor(() => expect(within(table).queryByText('Risingson (Live)')).toBeNull())
+})
+
+it('moves a column by dragging its header', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  // Laid out side by side, 100 px each (jsdom lays nothing out).
+  const headers = () => [...table.querySelectorAll<HTMLElement>('[data-col]')]
+  headers().forEach((el, i) => (el.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 100, width: 100, top: 0, bottom: 36, height: 36, x: i * 100, y: 0, toJSON: () => ({}) })))
+  const year = within(table).getByRole('columnheader', { name: /^Year/ })
+  expect(headers().map((h) => h.dataset.col)).toEqual(['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'])
+  // Year (the fourth) dragged to before Artist (the second).
+  fireEvent.pointerDown(year, { button: 0, clientX: 350, clientY: 10 })
+  fireEvent.pointerMove(window, { clientX: 300, clientY: 10 })
+  fireEvent.pointerMove(window, { clientX: 120, clientY: 10 })
+  fireEvent.pointerUp(window, { clientX: 120, clientY: 10 })
+  await waitFor(() => expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'year', 'artist', 'album', 'length', 'plays', 'rating']))
 })
 

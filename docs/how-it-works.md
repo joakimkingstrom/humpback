@@ -648,6 +648,18 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
 - In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
 
+## The demo (3 Dec)
+
+- demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
+- In the demo, tracks really play: each is a silent WAV of its length, made in the browser, so time moves on, tracks end and the next one starts, lyrics and karaoke follow. Queues are built as asked (an album's tracks, the tracks given, a dozen from anywhere for a radio or a station) and changed as asked (MOAR!, the DJ, moving, shuffling); any other change is answered as done and forgotten on reload.
+- Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to plekstender.com.
+
+## Autoplay, as Plexamp has it (3 Dec)
+
+- Settings → Player → Playing has **Autoplay**: on or off, **After an album** (the artist's next album, the one before, or a radio of its last track; `autoplay_albums`, default next) and **Add to Recently played** (`autoplay_recent`, default off).
+- It carries on after an album, a playlist, an artist or a mix; not after tracks picked one by one (a `songs` queue) nor a radio. After an album, `GET …/player/albums/{key}/neighbour?direction=next|previous` finds the artist's album after or before it by release date (`albums.released`, else 1 January of its year; ones with neither are left out), among the albums the person can see. Anything else, and an album with none there, gets a radio of the last track, as before.
+- What autoplay starts is marked (`autoplayed` in the player's state), so Recently played leaves it out unless the setting says otherwise.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.

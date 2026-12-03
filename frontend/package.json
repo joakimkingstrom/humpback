@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "gen:api": "cd ../backend && uv run plekstender openapi > openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 ../backend/openapi.json -o src/api/schema.d.ts",
     "brand:sync": "cp ../branding/favicon.svg ../branding/favicon.ico ../branding/plekstender-loader.svg ../branding/icons/apple-touch-icon.png ../branding/icons/icon-192.png ../branding/icons/icon-512.png ../branding/icons/icon-maskable-512.png public/brand/",
-    "screenshots": "node scripts/screenshots/shoot.mjs"
+    "screenshots": "node scripts/screenshots/shoot.mjs",
+    "build:demo": "vite build --config vite.demo.config.ts --mode demo"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",

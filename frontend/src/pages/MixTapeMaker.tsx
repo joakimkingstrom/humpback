@@ -435,20 +435,24 @@ function Maker({
                   {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
                   {found.data?.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nothing found.</li>}
                   {found.data?.map((s) => (
-                    <li key={s.rating_key} role="option" aria-selected={false} className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-sm hover:bg-surface-2">
-                      <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {s.artist && <span className="text-muted">{s.artist} · </span>}
-                        {s.title}
-                      </span>
-                      <span className="text-xs text-muted tabular-nums">{minutes((s.duration_ms ?? 0) / 1000)}</span>
-                      <Tooltip content="Put it on">
-                        <button type="button" aria-label={`Put ${s.title} on`} onClick={() => putFound(s)} className="rounded-md p-1 text-muted hover:bg-surface hover:text-text">
-                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-                            <path d="M12 5v14M5 12h14" />
-                          </svg>
-                        </button>
-                      </Tooltip>
+                    <li key={s.rating_key} role="option" aria-selected={false}>
+                      {/* (The whole row puts it on: a click anywhere on it.) */}
+                      <button
+                        type="button"
+                        aria-label={`Put ${s.title} on`}
+                        onClick={() => putFound(s)}
+                        className="group/found flex w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left text-sm hover:bg-surface-2"
+                      >
+                        <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {s.artist && <span className="text-muted">{s.artist} · </span>}
+                          {s.title}
+                        </span>
+                        <span className="text-xs text-muted tabular-nums">{minutes((s.duration_ms ?? 0) / 1000)}</span>
+                        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-muted group-hover/found:text-text" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
                     </li>
                   ))}
                 </ul>

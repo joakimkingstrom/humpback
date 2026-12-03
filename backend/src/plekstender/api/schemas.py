@@ -173,8 +173,18 @@ class PlayerSettings(BaseModel):
     )
     autoplay: bool = Field(
         default=True,
-        description="When what you started ends (an album, a playlist, songs), a radio of the "
-        "last song carries on.",
+        description="When what you started ends (an album, a playlist, an artist, a mix; not "
+        "tracks picked one by one), something carries on: see autoplay_albums.",
+    )
+    autoplay_albums: Literal["next", "previous", "radio"] = Field(
+        default="next",
+        description="After an album: the artist's next album (by release date), their "
+        "previous one, or a radio of its last track. Anything else, and an album with none "
+        "before or after it: a radio of the last track.",
+    )
+    autoplay_recent: bool = Field(
+        default=False,
+        description="Whether what autoplay starts goes into Play's Recently played.",
     )
     radio_degrees: int = Field(
         default=2,
@@ -380,7 +390,7 @@ class Preferences(BaseModel):
     cover_colours: bool = Field(
         default=False,
         description="The whole app takes its colours from the cover that's playing, changing "
-        "slowly from song to song (stopping goes back to the accent chosen).",
+        "slowly from track to track (stopping goes back to the accent chosen).",
     )
     shortcuts: dict[str, str] = Field(
         default_factory=dict,
@@ -1944,6 +1954,7 @@ class QueueItemOut(BaseModel):
     artist_rating_key: int | None
     duration_ms: int | None
     thumb: str | None
+    user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
     codec: str | None
     container: str | None
     bitrate: int | None = Field(description="kbps.")
@@ -1991,6 +2002,14 @@ STATION_PATH = (
     r"^/library/sections/\d+/stations/[A-Za-z0-9_-]+(/\d+/[A-Za-z0-9-]+)?$"
     r"|^/library/metadata/\d+/station/[A-Za-z0-9_-]+$"
 )
+
+
+class AlbumNeighbourOut(BaseModel):
+    """The artist's album before or after one, by release date (for autoplay)."""
+
+    rating_key: int
+    title: str
+    year: int | None
 
 
 class StationOut(BaseModel):

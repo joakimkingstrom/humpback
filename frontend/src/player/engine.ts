@@ -4,6 +4,7 @@ import { imageUrl } from '../api/library'
 import {
   addToQueue,
   createQueue,
+  fetchAlbumNeighbour,
   fetchItemRadio,
   fetchMoar,
   fetchQueue,
@@ -67,6 +68,8 @@ export type PlayerState = {
   note: string | null
   /** The queue items MOAR! added (marked in the queue). */
   moar: number[]
+  /** What's playing was started by autoplay (not by you). */
+  autoplayed: boolean
 }
 
 export type PlayingStation = { id: number | null; name: string; spec: StationSpec; rules: StationRules; startedAt: number }
@@ -131,6 +134,7 @@ let state: PlayerState = {
   guestDj: loadGuestDj(),
   note: null,
   moar: [],
+  autoplayed: false,
 }
 let source: QueueSource | null = saved.source ?? null
 // A station: the songs it has queued (its history, to go on from) and their items (the ones a
@@ -157,6 +161,12 @@ export function subscribePlayer(listener: () => void): () => void {
 /** The player's state, for React. */
 export function usePlayer(): PlayerState {
   return useSyncExternalStore(subscribePlayer, getPlayerState, getPlayerState)
+}
+
+/** A track was rated (its stars in the bar or now playing): the queue's copy follows. */
+export function setItemRating(ratingKey: number, rating: number | null) {
+  if (!state.items.some((x) => x.rating_key === ratingKey)) return
+  set({ items: state.items.map((x) => (x.rating_key === ratingKey ? { ...x, user_rating: rating } : x)) })
 }
 
 export function current(): QueueItem | null {
@@ -711,19 +721,36 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
   if (step === 1) finish()
 }
 
-/** Autoplay: what you started has ended (not a radio), so a radio of its last song carries
- * on. Whether it did. */
+/** Autoplay: what you started has ended, so something carries on: after an album, the
+ * artist's next (or previous) album as the setting says; else (and with none there) a radio of
+ * the last track. Not after a radio, nor tracks picked one by one. Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
-  if (!options.autoplay || !item || state.serverId === null || !source || source.kind === 'station') return false
+  const serverId = state.serverId
+  const was = source
+  if (!options.autoplay || !item || serverId === null || !was || was.kind === 'station' || was.kind === 'songs') return false
+  if (was.kind === 'album' && was.key && options.albums !== 'radio') {
+    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums).catch(() => null)
+    if (album) {
+      autoStarting = true
+      await start(serverId, { kind: 'album', key: album.rating_key }, album.title)
+      return true
+    }
+  }
   try {
-    const radio = await fetchItemRadio(state.serverId, item.rating_key)
-    await start(state.serverId, { kind: 'station', station: radio.station }, `${item.title} radio`)
+    const radio = await fetchItemRadio(serverId, item.rating_key)
+    autoStarting = true
+    await start(serverId, { kind: 'station', station: radio.station }, `${item.title} radio`)
     return true
   } catch {
     return false // (no radio for it: it just ends)
+  } finally {
+    autoStarting = false
   }
 }
+
+// The next start() is autoplay's.
+let autoStarting = false
 
 function finish() {
   playing().el.pause()
@@ -761,10 +788,12 @@ function take(q: Queue, itemId: number | null) {
 // --- what the app calls -------------------------------------------------------------------
 
 // The player's settings the engine follows (Settings → Player; kept up to date by the app).
-const options = { autoplay: true, degrees: 2 }
+const options: PlayerOptions = { autoplay: true, albums: 'next', degrees: 2 }
+type PlayerOptions = { autoplay: boolean; albums: 'next' | 'previous' | 'radio'; degrees: number }
 
-/** The settings the engine follows: autoplay, and how far Plex's radios roam. */
-export function setPlayerOptions(next: { autoplay: boolean; degrees: number }) {
+/** The settings the engine follows: autoplay (and what after an album), and how far Plex's
+ * radios roam. */
+export function setPlayerOptions(next: PlayerOptions) {
   Object.assign(options, next)
 }
 
@@ -775,7 +804,8 @@ export async function start(serverId: number, what: QueueSource, label: string |
   if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
   djDone.clear()
-  set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [] })
+  set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [], autoplayed: autoStarting })
+  autoStarting = false
   try {
     const q = await createQueue(serverId, what)
     take(q, null)
@@ -820,6 +850,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
     station: st ? { id: st.id, name: st.name, spec: specOf(st.spec), rules: st.rules, startedAt: Date.now() - st.elapsed_s * 1000 } : null,
     dj: [],
     moar: [],
+    autoplayed: false,
   })
   try {
     const q = await fetchQueue(serverId, s.queueId, s.itemId, WINDOW)
@@ -850,7 +881,7 @@ export async function startStation(serverId: number, station: { id: number | nul
   radioPlayed = []
   radioIds = []
   const playing: PlayingStation = { ...station, spec: specOf(station.spec), startedAt: Date.now() }
-  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, dj: [] })
+  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, dj: [], autoplayed: false })
   try {
     const songs = await fetchRadioNext(serverId, playing.spec, [], AHEAD, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
@@ -1127,7 +1158,7 @@ export function stop() {
   source = null
   radioPlayed = []
   radioIds = []
-  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [], moar: [] })
+  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [], moar: [], autoplayed: false })
   localStorage.setItem(STORE_KEY, JSON.stringify({ volume: state.volume, muted: state.muted, repeat: state.repeat }))
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }

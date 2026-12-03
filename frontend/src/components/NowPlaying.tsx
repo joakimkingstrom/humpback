@@ -17,8 +17,10 @@ import {
   toggleShuffle,
   usePlayer,
   type PlayerState,
+  setItemRating,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
@@ -593,7 +595,8 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           )}
         </p>
         <div className="mt-3 flex min-w-0 items-center gap-2">
-          {label && <FormatBadge item={item} big />}
+          <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} onRated={(r) => setItemRating(item.rating_key, r)} />
+          <span className="flex-1" />
           {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
@@ -606,6 +609,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
               </button>
             </Tooltip>
           )}
+          {label && <FormatBadge item={item} big />}
         </div>
       </div>
 
@@ -654,8 +658,8 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           badge={player.repeat === 'one' ? '1' : undefined}
         />
         <span className="ml-auto flex items-center gap-1 pl-2">
-          <MoarButton big />
           <DjButton big />
+          <MoarButton big />
         </span>
       </div>
     </div>

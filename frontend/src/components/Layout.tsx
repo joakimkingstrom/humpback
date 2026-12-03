@@ -167,7 +167,10 @@ export function Layout() {
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
-  useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
+  useEffect(
+    () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),
+    [playerSettings.autoplay, playerSettings.autoplay_albums, playerSettings.radio_degrees],
+  )
   // Casting (in Chrome): ready once we know whose receiver it is.
   const cast = useCastSettings(Boolean(me))
   const appId = cast.data?.app_id ?? null
@@ -270,25 +273,31 @@ export function Layout() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <HeaderSearch />
-            <ModeSwitch play={play} />
+            {/* (The demo is Play mode only: Explore needs a library behind it.) */}
+            {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
             <ThemeMenu />
             {!play && <NotificationBell isAdmin={me.is_admin} />}
-            <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
-              <Avatar url={me.thumb_url} name={me.username} />
-            </NavLink>
-            <button
-              type="button"
-              aria-label="Sign out"
-              title="Sign out"
-              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
-              onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
-            >
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
-                <path d="M10 17l-5-5 5-5" />
-                <path d="M5 12h11" />
-              </svg>
-            </button>
+            {/* (The demo has no one to be, nor to sign out.) */}
+            {import.meta.env.MODE !== 'demo' && (
+              <>
+                <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
+                  <Avatar url={me.thumb_url} name={me.username} />
+                </NavLink>
+                <button
+                  type="button"
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+                  onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
+                >
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+                    <path d="M10 17l-5-5 5-5" />
+                    <path d="M5 12h11" />
+                  </svg>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
