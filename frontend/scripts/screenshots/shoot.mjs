@@ -1,7 +1,8 @@
 // Screenshots of the app with made-up music (mocks.tsx), for the website and the README:
 //   npm run screenshots [-- out-dir]
 // Starts Vite, opens each page in headless Chrome (CHROME=… for another browser path), takes
-// the shots at 1440×900 into out-dir (default: screenshots-out/), and stops.
+// the shots at 1440×900 into out-dir (default: screenshots-out/), each in both themes
+// (<name>-dark.png and <name>-light.png), and stops.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,7 +17,7 @@ const CHROME =
 const PORT = 9333
 
 // Something playing first (an album), so the player bar shows.
-const PLAY = "import('/src/player/engine.ts').then((e) => e.start(1, { kind: 'album', key: 200 }, 'Harbour Lights'))"
+const PLAY = "import('/src/player/engine.ts').then((e) => e.start(1, { kind: 'album', key: 200 }, 'Grate Slowly and See'))"
 const SHOTS = [
   { name: 'play-home', at: '/play' },
   { name: 'tracks', at: '/play/tracks' },
@@ -68,18 +69,24 @@ try {
   const run = (expression) => send('Runtime.evaluate', { expression, awaitPromise: true })
   await send('Page.enable')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
-  for (const shot of SHOTS) {
-    await send('Page.navigate', { url: `http://localhost:5199/scripts/screenshots/index.html?at=${encodeURIComponent(shot.at)}` })
-    await sleep(5000)
-    await run(PLAY)
-    await sleep(2000)
-    for (const step of shot.then ?? []) {
-      await run(step)
+  // The theme is the app's own choice, kept in this browser's storage: set before each page loads.
+  let theme
+  for (const mode of ['dark', 'light']) {
+    if (theme) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: theme })
+    theme = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('theme', '${mode}')` })).result.identifier
+    for (const shot of SHOTS) {
+      await send('Page.navigate', { url: `http://localhost:5199/scripts/screenshots/index.html?at=${encodeURIComponent(shot.at)}` })
+      await sleep(5000)
+      await run(PLAY)
       await sleep(2000)
+      for (const step of shot.then ?? []) {
+        await run(step)
+        await sleep(2000)
+      }
+      const png = await send('Page.captureScreenshot', { format: 'png' })
+      fs.writeFileSync(path.join(out, `${shot.name}-${mode}.png`), Buffer.from(png.result.data, 'base64'))
+      console.log(`${shot.name}-${mode}.png`)
     }
-    const png = await send('Page.captureScreenshot', { format: 'png' })
-    fs.writeFileSync(path.join(out, `${shot.name}.png`), Buffer.from(png.result.data, 'base64'))
-    console.log(`${shot.name}.png`)
   }
   ws.close()
 } finally {
