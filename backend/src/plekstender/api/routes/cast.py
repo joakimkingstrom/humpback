@@ -16,6 +16,7 @@ from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.player import AUDIO_TYPES, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.config import Settings
 from plekstender.db.models import Album, Track, User, UserServer
 from plekstender.plex.tv import PlexError
 
@@ -28,9 +29,13 @@ public_router = APIRouter(
 
 
 class CastOut(BaseModel):
-    app_id: str | None = Field(description="Plekstender's own receiver (None: Google's default).")
+    app_id: str | None = Field(description="The receiver app to start (None: Google's default).")
+    receiver: casting.Receiver = Field(description="Whose receiver is chosen.")
+    own_app_id: str | None = Field(description="The admin's own app, if they registered one.")
+    hosted: str = Field(description="The receiver at plekstender.com's address.")
+    hosted_ready: bool = Field(description="plekstender.com's receiver is registered with Google.")
     receivers: list[str] = Field(
-        description="The receiver's address at each of the app's https addresses (to register)."
+        description="This app's own receiver at each of its https addresses (to register)."
     )
 
 
@@ -46,9 +51,16 @@ class CastMediaOut(BaseModel):
 
 @router.get("/cast", response_model=CastOut)
 async def get_cast(db: DbDep, _: UserDep, settings: SettingsDep) -> CastOut:
-    s = await casting.get_settings(db)
+    return _out(await casting.get_settings(db), settings)
+
+
+def _out(s: casting.CastSettings, settings: Settings) -> CastOut:
     return CastOut(
-        app_id=s.app_id,
+        app_id=s.effective_app_id(),
+        receiver=s.receiver,
+        own_app_id=s.app_id,
+        hosted=casting.HOSTED_RECEIVER,
+        hosted_ready=casting.HOSTED_APP_ID is not None,
         receivers=[a + casting.RECEIVER_PATH for a in sharing.link_addresses(settings)],
     )
 
@@ -57,12 +69,13 @@ async def get_cast(db: DbDep, _: UserDep, settings: SettingsDep) -> CastOut:
 async def put_cast(
     body: casting.CastSettings, db: DbDep, _: AdminDep, settings: SettingsDep
 ) -> CastOut:
+    if body.receiver == "own" and not body.app_id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Your own receiver needs its application ID."
+        )
     await casting.set_settings(db, body)
     await db.commit()
-    return CastOut(
-        app_id=body.app_id,
-        receivers=[a + casting.RECEIVER_PATH for a in sharing.link_addresses(settings)],
-    )
+    return _out(body, settings)
 
 
 @router.post("/servers/{server_id}/cast/media", response_model=CastMediaOut)

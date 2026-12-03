@@ -7935,20 +7935,48 @@ export interface components {
         CastOut: {
             /**
              * App Id
-             * @description Plekstender's own receiver (None: Google's default).
+             * @description The receiver app to start (None: Google's default).
              */
             app_id: string | null;
             /**
+             * Receiver
+             * @description Whose receiver is chosen.
+             * @enum {string}
+             */
+            receiver: "plekstender" | "own" | "google";
+            /**
+             * Own App Id
+             * @description The admin's own app, if they registered one.
+             */
+            own_app_id: string | null;
+            /**
+             * Hosted
+             * @description The receiver at plekstender.com's address.
+             */
+            hosted: string;
+            /**
+             * Hosted Ready
+             * @description plekstender.com's receiver is registered with Google.
+             */
+            hosted_ready: boolean;
+            /**
              * Receivers
-             * @description The receiver's address at each of the app's https addresses (to register).
+             * @description This app's own receiver at each of its https addresses (to register).
              */
             receivers: string[];
         };
         /** CastSettings */
         CastSettings: {
             /**
+             * Receiver
+             * @description plekstender: the receiver at plekstender.com; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
+             * @default plekstender
+             * @enum {string}
+             */
+            receiver: "plekstender" | "own" | "google";
+            /**
              * App Id
-             * @description The Cast app's id from Google's Cast developer console (8 characters).
+             * @description The admin's own Cast app's id from Google's Cast developer console (8 characters).
              */
             app_id?: string | null;
         };

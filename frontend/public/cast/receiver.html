@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Plekstender's Chromecast receiver (frontend/src/player/cast.ts casts to it): what's playing,
-     big, for the TV; and karaoke, when it's open on the computer. Register this page's https
-     address in Google's Cast developer console (Settings → Common → Casting says how). -->
+     big, for the TV; and karaoke, when it's open on the computer. Served at plekstender.com for
+     everyone (the website copies it from each release), and here for an admin who registers
+     their own (Settings → Player → Casting says how). Older instances talk to the newest copy:
+     keep its messages backward compatible. -->
 <title>Plekstender</title>
 <link rel="stylesheet" href="receiver.css">
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>

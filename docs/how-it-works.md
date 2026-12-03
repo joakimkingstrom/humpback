@@ -606,6 +606,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Downloads** (`check_downloads`, the worker every 15 minutes): approved albums Lidarr has every track of are *downloaded*, with their size on disk, which the gigabyte limit counts, and the person who asked (or added it) is told. One removed from Lidarr is *failed*. Lidarr's errors now carry its status code (`LidarrError.status`), so a missing album is told from Lidarr being down.
 - **Notifications**: admins have one, "N music requests waiting", updated as they come and go, and gone when none wait; the person asking hears when theirs is approved, declined, done or failed.
 
+## Casting: plekstender.com's receiver (3 Dec)
+
+- A Cast app is tied to one receiver page, not to an instance, so one receiver serves everyone: `https://plekstender.com/cast/receiver.html`, registered and published with Google once (`casting.HOSTED_APP_ID`, empty until it is: until then "Plekstender's" casts as Google's default receiver). The website's deploy copies the receiver (`frontend/public/cast/`) from the latest release, so it follows releases; it's self-contained (everything arrives in Cast messages: the track and cover as each instance's signed links, karaoke's lines), so it needs nothing from plekstender.com but its files.
+- Settings → Player → Casting (admins) chooses the receiver: **Plekstender's** (the default: nothing to set up, but the Chromecast needs to reach plekstender.com and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
+- Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.
