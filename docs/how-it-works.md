@@ -626,6 +626,11 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - Settings → Player → Casting (admins) chooses the receiver: **Plekstender's** (the default: nothing to set up, but the Chromecast needs to reach plekstender.com and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
 - Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
 
+## The TV window (3 Dec)
+
+- Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Center → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).
+- It plays nothing itself: the player (`player/tv.ts`, answered from Layout) tells it on a BroadcastChannel what's playing, where (four times a second, with the time it was sent: the TV window runs the clock on in between) and karaoke's lines, nudge and size. The TV window says hello every 2 s and goodbye when it closes, so the player only talks while one is open. The server does nothing extra.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.
