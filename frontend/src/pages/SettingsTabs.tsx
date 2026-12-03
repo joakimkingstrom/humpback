@@ -4,6 +4,7 @@ import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
 import { Segmented } from '../components/Segmented'
+import { Switch } from '../components/Switch'
 import { CastSettings } from '../components/CastSettings'
 import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
@@ -164,7 +165,43 @@ function Playing() {
           </p>
         </div>
       </Card>
+      <Levelling settings={settings} put={put} />
     </div>
+  )
+}
+
+const DB = (from: number, to: number, sign = true) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i).map((v) => ({ value: v, label: `${sign && v > 0 ? '+' : ''}${v} dB` }))
+
+/** Loudness levelling (as Plexamp has it), and downmixing to stereo. */
+function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  const row = (id: string, name: string, about: string, control: ReactNode, dim = false) => (
+    <div className={`flex items-start justify-between gap-4 ${dim ? 'opacity-50' : ''}`}>
+      <span className="min-w-0">
+        <span id={id} className="block font-medium">
+          {name}
+        </span>
+        <span className="block text-xs text-muted">{about}</span>
+      </span>
+      <span className="shrink-0">{control}</span>
+    </div>
+  )
+  const on = settings.loudness
+  return (
+    <Card title="Loudness levelling">
+      <div className="space-y-4 text-sm">
+        {row('lv-on', 'Loudness levelling', 'Every track at the same loudness, from Plex’s analysis of it. An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.', <Switch on={on} onChange={(loudness) => put({ loudness })} labelledBy="lv-on" />)}
+        {row('lv-pre', 'Preamp', 'How much louder than the reference level (ReplayGain’s −18 LUFS) to play.', <Select<number> labelledBy="lv-pre" size="sm" value={settings.preamp_db} options={DB(-12, 12)} onChange={(preamp_db) => put({ preamp_db })} />, !on)}
+        {row('lv-lim', 'Limiter', 'Catches the peaks of a track that’s turned up, so nothing clips.', <Switch on={settings.limiter} onChange={(limiter) => put({ limiter })} labelledBy="lv-lim" disabled={!on} />, !on)}
+        {row('lv-head', 'Headroom', 'Without the limiter: turns everything down a little, so the loudest tracks have room before they clip.', <Select<number> labelledBy="lv-head" size="sm" value={-settings.headroom_db} options={DB(-12, 0)} onChange={(v) => put({ headroom_db: -v })} />, !on || settings.limiter)}
+        {row('lv-dsd', 'DSD gain', 'Added to DSD files, which are quiet once they’re turned into PCM to play.', <Select<number> labelledBy="lv-dsd" size="sm" value={settings.dsd_gain_db} options={DB(0, 12)} onChange={(dsd_gain_db) => put({ dsd_gain_db })} />)}
+        {row('lv-down', 'Downmix to stereo', 'Multichannel files (5.1 and the like) played as stereo, the centre and the surrounds folded into left and right.', <Switch on={settings.downmix} onChange={(downmix) => put({ downmix })} labelledBy="lv-down" />)}
+        <p className="text-xs text-muted">
+          In Safari, levelling only turns tracks down (so AirPlay keeps working), and on an iPhone or iPad the volume can’t be changed by a page at all. Casting
+          plays at the TV’s own level.
+        </p>
+      </div>
+    </Card>
   )
 }
 

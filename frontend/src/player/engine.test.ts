@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
  * `ended`.
  */
 
-type Item = { item_id: number; rating_key: number; title: string; codec: string; duration_ms: number; bit_depth?: number; sampling_rate?: number }
+type Item = { item_id: number; rating_key: number; title: string; codec: string; duration_ms: number; bit_depth?: number; sampling_rate?: number; gain?: number; peak?: number }
 
 const songs = (keys: number[], first = 500): Item[] =>
   keys.map((k, i) => ({ item_id: first + i, rating_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
@@ -570,4 +570,22 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
   // Off again: the stream, as before.
   await e.setAirPlayScreen(false)
   expect(deck().src).toContain('/api/servers/5/player/tracks/301/stream?player=')
+})
+
+it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {
+  served = queue([
+    { item_id: 600, rating_key: 300, title: 'Loud', codec: 'flac', duration_ms: 1000, gain: -6.0206, peak: 1 },
+    { item_id: 601, rating_key: 301, title: 'Quiet', codec: 'flac', duration_ms: 1000, gain: 6, peak: 0.5 },
+  ])
+  const e = await engine()
+  e.setFades({ on: false, seconds: 15, onSkip: false }) // (no fade in to wait for)
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  const el = () => e.playingElement()
+  expect(el().volume).toBeCloseTo(0.8, 5) // (the player's volume)
+  e.setLevelling({ on: true, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
+  expect(el().volume).toBeCloseTo(0.4, 3) // (-6 dB)
+  e.next()
+  await flush()
+  expect(el().volume).toBeCloseTo(0.8, 5) // (it can't be turned up this way)
+  e.setLevelling({ on: false, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
 })

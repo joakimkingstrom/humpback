@@ -642,6 +642,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A row with more versions has a count and a chevron by its title: it opens to show the others under it, indented, with every column (`versions_of=<rating_key>`: the song's tracks, oldest first); a double-click plays that version on its own. The table's rows are laid out with the opened versions pushing the rest down (one row height, so still only what's in view is drawn).
 - The Listeners column is called Popularity, as in Plex (it's Plex's `ratingCount`).
 
+## Loudness levelling and downmixing (3 Dec)
+
+- Settings → Player → Playing → Loudness levelling, as Plexamp has it: on or off, a preamp (−12 to +12 dB on ReplayGain's −18 LUFS reference), a limiter (on by default), headroom (without the limiter), a DSD gain (DSD is quiet as PCM), and downmixing multichannel files to stereo. Saved with the player's settings.
+- The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
+- In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
+
 ## The demo (3 Dec)
 
 - demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
