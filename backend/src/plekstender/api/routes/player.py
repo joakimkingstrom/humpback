@@ -8,6 +8,7 @@ so Plex shows it in Now Playing and counts its plays as it does Plexamp's.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -53,6 +54,8 @@ from plekstender.config import Settings
 from plekstender.db.models import (
     Album,
     AlbumColour,
+    Artist,
+    Listen,
     MediaFile,
     PlexServer,
     SongCover,
@@ -79,6 +82,8 @@ from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
 
 router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
+
+RECENT_DAYS = 90  # how far back Play home's Recently played looks
 log = logging.getLogger(__name__)
 
 RANGE = re.compile(r"^bytes=\d*-\d*$")
@@ -537,6 +542,52 @@ async def album_neighbour(
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No album there")
     return AlbumNeighbourOut(rating_key=found.rating_key, title=found.title, year=found.year)
+
+
+@router.get("/recent", response_model=list[HubItemOut])
+async def recently_played(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    limit: Annotated[int, Query(ge=1, le=60)] = 24,
+) -> list[HubItemOut]:
+    """The albums played lately, the latest first: from the listening history (every play
+    Plex saw, from Plexamp, Plekstender or anywhere, radios and all), each album once."""
+    us = await get_user_server(db, user, server_id)
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
+    latest = (
+        select(Track.album_rating_key.label("album"), func.max(Listen.listened_at).label("at"))
+        .join(
+            Track,
+            and_(Track.server_id == Listen.server_id, Track.rating_key == Listen.rating_key),
+        )
+        .where(
+            Listen.user_id == user.id,
+            Listen.server_id == us.server_id,
+            Listen.listened_at >= since,
+            Listen.duplicate_of.is_(None),
+            Track.album_rating_key.is_not(None),
+        )
+        .group_by(Track.album_rating_key)
+        .subquery()
+    )
+    state, cond, where = visible(Album, user.id, us)
+    rows = await db.execute(
+        select(Album, Artist.title)
+        .join(state, cond)
+        .join(latest, latest.c.album == Album.rating_key)
+        .outerjoin(
+            Artist,
+            and_(Artist.server_id == Album.server_id, Artist.rating_key == Album.artist_rating_key),
+        )
+        .where(*where)
+        .order_by(latest.c.at.desc())
+        .limit(limit)
+    )
+    return [
+        HubItemOut(kind="album", rating_key=a.rating_key, title=a.title, subtitle=by, thumb=a.thumb)
+        for a, by in rows.tuples()
+    ]
 
 
 # A song's levels, by (server, song): they don't change, and every now playing asks.

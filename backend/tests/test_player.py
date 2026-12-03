@@ -587,3 +587,36 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
     found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
     assert found[302]["artist"] == "Joni Mitchell" and found[302]["title"] == "River"
     assert found[303] is None
+
+
+async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
+    """Play home's Recently played: the albums of the latest listens, each once, latest first."""
+    import datetime as dt
+
+    from sqlalchemy import select
+
+    from plekstender.db import get_sessionmaker
+    from plekstender.db.models import Listen, PlexServer, User
+
+    owner, sid = await owner_with_library(app, plex)
+    now = dt.datetime.now(dt.UTC)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        server_id = await db.scalar(select(PlexServer.id))
+        assert user_id is not None and server_id is not None
+        for key, hours in ((300, 30), (303, 2), (301, 5), (304, 24 * 200)):  # (304: too long ago)
+            db.add(
+                Listen(
+                    user_id=user_id, listened_at=now - dt.timedelta(hours=hours), source="plex",
+                    artist_name="x", track_name="y", artist_key="x", track_key="y",
+                    server_id=server_id, rating_key=key,
+                )
+            )  # fmt: skip
+        await db.commit()
+    got = (await owner.get(f"/api/servers/{sid}/player/recent")).json()
+    # OKNOTOK (303, 2 hours ago), then OK Computer (301 five hours ago, 300 before that: once).
+    assert [(a["rating_key"], a["title"]) for a in got] == [
+        (201, "OK Computer OKNOTOK"),
+        (200, "OK Computer"),
+    ]
+    assert got[0]["subtitle"] == "Radiohead"
