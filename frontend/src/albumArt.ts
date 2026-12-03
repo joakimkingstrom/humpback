@@ -605,6 +605,19 @@ const SPECIAL = /remaster|deluxe|anniversary|expanded|limited|special edition|co
  * ones pressed on coloured vinyl. */
 export const isSpecialEdition = (title: string) => SPECIAL.test(title)
 
+/** How an album's record is pressed: black, or coloured (and which way: `kind` 0 one colour, 1
+ * splattered, 2 a pinwheel; none: any). Coloured vinyl is mostly a thing of the last couple of
+ * decades: about half the records from 2006 on, a quarter of those from the early 2000s, and
+ * now and then an older one, in one colour only. A special edition (a remaster, a deluxe…) is
+ * always coloured. The same every time for the album. */
+export function vinylOf(seed: number, title: string, year: number | null | undefined): { coloured: boolean; kind?: number } {
+  if (isSpecialEdition(title)) return { coloured: true }
+  const roll = mixed(seed * 7919 + 5)()
+  if (year != null && year >= 2006) return { coloured: roll < 0.5 }
+  if (year != null && year >= 2000) return { coloured: roll < 0.25 }
+  return roll < 0.0625 ? { coloured: true, kind: 0 } : { coloured: false }
+}
+
 const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
 const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
 

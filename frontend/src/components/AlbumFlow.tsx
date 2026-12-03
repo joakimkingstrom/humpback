@@ -13,7 +13,7 @@ import {
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
 import { start as play } from '../player/engine'
-import { backRows, glarePosition, glareStyle, isSpecialEdition, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import { backRows, glarePosition, glareStyle, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, vinylOf, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -788,7 +788,7 @@ export function AlbumFlow({
           {flipped !== null && albums[flipped] && (
             // The flipped album's record: black, or in colour for a special edition.
             <div ref={lpRef} aria-hidden className="flow-lp" style={{ visibility: 'hidden' }}>
-              <div style={{ background: vinylLook(albums[flipped]!.rating_key, isSpecialEdition(albums[flipped]!.title)) }}>
+              <div style={{ background: recordLook(albums[flipped]!) }}>
                 <div className="flow-label" style={{ background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR), inset: `${labelInset(recordInches(albums[flipped]!.release_type))}%` }}>
                   <div className="absolute inset-[44%] rounded-full bg-black/85" />
                 </div>
@@ -985,6 +985,12 @@ const Sleeve = memo(function Sleeve({
 
 /** A flipped album's songs, over its back where they're drawn: a click plays the album from that
  * song. (The back is a picture; these sit on its rows.) */
+/** The album's record, as it's pressed (vinylOf): black, or coloured. */
+function recordLook(a: FlowAlbum): string {
+  const pressed = vinylOf(a.rating_key, a.title, a.year)
+  return vinylLook(a.rating_key, pressed.coloured, pressed.kind)
+}
+
 function BackSongs({
   serverId,
   album,
