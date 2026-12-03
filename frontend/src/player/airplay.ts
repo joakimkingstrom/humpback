@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { deckElements, playingElement, setOneDeck } from './engine'
+import { deckElements, playingElement, setAirPlayScreen, setOneDeck } from './engine'
 
 /**
  * AirPlay (Safari only: its own picker, from an audio element). Whether there's an AirPlay
@@ -31,6 +31,7 @@ export function watchAirPlay() {
     el.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
       const on = deckElements().some((x) => Boolean((x as WebKitAudio).webkitCurrentPlaybackTargetIsWireless))
       setOneDeck(on)
+      void setAirPlayScreen(on) // (an Apple TV shows the now-playing screen)
       set({ connected: on })
     })
   }

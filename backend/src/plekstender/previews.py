@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -123,12 +124,21 @@ def _command(exe: str, source: str, target: Path) -> list[str]:
     ]
 
 
+# How ffmpeg is told what to make: (ffmpeg, the source, the target) -> its command line.
+Command = Callable[[str, str, Path], list[str]]
+
+
 async def _run_piped(
-    exe: str, client: PlexServerClient, part_key: str, target: Path
+    exe: str,
+    client: PlexServerClient,
+    part_key: str,
+    target: Path,
+    make: Command = _command,
+    limit_s: float = FFMPEG_TIMEOUT,
 ) -> tuple[int, str]:
     """ffmpeg reading the file from a pipe while it streams from Plex."""
     proc = await asyncio.create_subprocess_exec(
-        *_command(exe, "pipe:0", target),
+        *make(exe, "pipe:0", target),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.PIPE,
@@ -153,7 +163,7 @@ async def _run_piped(
 
     feeder = asyncio.create_task(feed())
     try:
-        code = await asyncio.wait_for(proc.wait(), FFMPEG_TIMEOUT)
+        code = await asyncio.wait_for(proc.wait(), limit_s)
     except TimeoutError:
         proc.kill()
         raise PreviewError("Making the preview took too long.") from None
@@ -171,7 +181,12 @@ async def _run_piped(
 
 
 async def _run_downloaded(
-    exe: str, client: PlexServerClient, part_key: str, target: Path
+    exe: str,
+    client: PlexServerClient,
+    part_key: str,
+    target: Path,
+    make: Command = _command,
+    limit_s: float = FFMPEG_TIMEOUT,
 ) -> tuple[int, str]:
     """ffmpeg on a downloaded copy (for files that can't be read from a pipe)."""
     fd, name = tempfile.mkstemp(suffix=Path(part_key).suffix[:8], dir=target.parent)
@@ -187,13 +202,13 @@ async def _run_downloaded(
                         raise PreviewError("The file is too large to preview.")
                     out.write(chunk)
         proc = await asyncio.create_subprocess_exec(
-            *_command(exe, name, target),
+            *make(exe, name, target),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            _, err = await asyncio.wait_for(proc.communicate(), FFMPEG_TIMEOUT)
+            _, err = await asyncio.wait_for(proc.communicate(), limit_s)
         except TimeoutError:
             proc.kill()
             raise PreviewError("Making the preview took too long.") from None

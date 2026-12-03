@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from plekstender import origins
 from plekstender.config import Settings
 from plekstender.db.instance import get_instance_value, put_instance_value
+from plekstender.player.transcode import Quality
 from plekstender.security.crypto import TokenCipher, hash_session_token
 
 KEY = "sharing"
@@ -39,6 +40,11 @@ class SharingSettings(BaseModel):
     expiry: Expiry = Field(default="never", description="What a new link offers first.")
     bandwidth_mb: int | None = Field(
         default=2000, ge=10, le=1_000_000, description="Each link, a day (None: no limit)."
+    )
+    quality: Quality = Field(
+        default="original",
+        description="The most a link sends: tracks above it are converted (CD quality, or AAC "
+        "at that bitrate).",
     )
 
 

@@ -7,6 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
 import { setFades, setPlayerOptions } from '../player/engine'
+import { setQuality } from '../player/quality'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -154,6 +155,8 @@ export function Layout() {
       }),
     [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
   )
+  // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
+  useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
   // Casting (in Chrome): ready once we know whose receiver it is.

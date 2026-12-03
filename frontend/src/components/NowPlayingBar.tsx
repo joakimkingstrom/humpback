@@ -5,6 +5,7 @@ import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
 import {
+  browserPlays,
   current,
   cycleRepeat,
   dismissError,
@@ -14,6 +15,7 @@ import {
   seek,
   setVolume,
   stop,
+  streamTarget,
   toggle,
   toggleMute,
   toggleShuffle,
@@ -308,7 +310,8 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
   const player = usePlayer()
   const box = useRef<HTMLDivElement>(null)
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
-  const steps = signalPath(item, out)
+  const target = streamTarget(item)
+  const steps = signalPath(item, out, target)
   useLayoutEffect(() => {
     const el = box.current
     const r = anchor?.getBoundingClientRect()
@@ -355,7 +358,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out)}</p>
+      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item))}</p>
     </div>,
     document.body,
   )
