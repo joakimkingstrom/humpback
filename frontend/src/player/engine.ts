@@ -987,7 +987,8 @@ async function djAfter(item: QueueItem): Promise<void> {
     if (decks) spare().itemId = null // (what's next has changed)
     remember()
   } catch {
-    // (no DJ this time: the queue plays on as it was)
+    // (No DJ this time: the queue plays on as it was. Said, so it isn't a mystery.)
+    if (state.guestDj === dj) showNote('The DJ couldn’t add its tracks this time')
   }
 }
 
