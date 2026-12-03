@@ -183,7 +183,7 @@ async def artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str 
 @router.post(
     "/preview",
     response_model=ArtPreviewOut,
-    dependencies=[rate_limit("playlist-art-preview", limit=120, window=60)],
+    dependencies=[rate_limit("playlist-art-preview", limit=240, window=60)],
 )
 async def preview(
     server_id: int,
