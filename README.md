@@ -57,6 +57,12 @@ Services:
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
 | `tailscale` | Optional (`--profile tailscale`): Plekstender on your tailnet over HTTPS, and on the internet with Funnel |
 
+The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`). To have a plain `docker compose up -d` start them too, list them in `.env`:
+
+```bash
+COMPOSE_PROFILES=tailscale,traefik
+```
+
 Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
 
 ### The image
