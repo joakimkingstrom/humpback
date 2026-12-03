@@ -158,6 +158,12 @@ export function usePlayer(): PlayerState {
   return useSyncExternalStore(subscribePlayer, getPlayerState, getPlayerState)
 }
 
+/** A track was rated (its stars in the bar or now playing): the queue's copy follows. */
+export function setItemRating(ratingKey: number, rating: number | null) {
+  if (!state.items.some((x) => x.rating_key === ratingKey)) return
+  set({ items: state.items.map((x) => (x.rating_key === ratingKey ? { ...x, user_rating: rating } : x)) })
+}
+
 export function current(): QueueItem | null {
   return state.items[state.index] ?? null
 }
