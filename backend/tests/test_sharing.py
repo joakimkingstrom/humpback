@@ -73,11 +73,16 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     assert part.status_code == 206 and part.content == data[100:200]
     assert (await stranger.get(f"/api/s/{link['token']}/tracks/9/stream")).status_code == 404
     # Plays are counted (a range further on isn't a new play), never refused: no plays an hour.
+    # Safari's first look (bytes 0-1) isn't a play, nor starting the same track again at once.
+    probe = await stranger.get(
+        f"/api/s/{link['token']}/tracks/1/stream", headers={"Range": "bytes=0-1"}
+    )
+    assert probe.status_code == 206
     assert (await stranger.get(f"/api/s/{link['token']}/tracks/1/stream")).status_code == 200
     again = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
     assert again.status_code == 200
     listed = (await owner.get("/api/shares")).json()
-    assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 3)]
+    assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 2)]
 
     # Nothing else works without logging in.
     assert (await stranger.get(f"/api/servers/{sid}/player/tracks/300/stream")).status_code == 401

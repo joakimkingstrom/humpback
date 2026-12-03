@@ -427,7 +427,8 @@ async def public_stream(
     if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")
-    if not byte_range or byte_range.startswith("bytes=0-"):  # a song starting: a play
+    listener = request.client.host if request.client else ""
+    if sharing.is_new_play(link.id, n, listener, byte_range):
         link.plays += 1
         await db.commit()
     link_id = link.id

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
+import time
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -146,6 +147,28 @@ def count_bytes(link_id: int, n: int) -> None:
             del _bytes[k]
 
 
+_started: dict[tuple[int, int, str], float] = {}  # (link, track, listener) → when it started
+SAME_PLAY_S = 60.0
+
+
+def is_new_play(link_id: int, n: int, listener: str, byte_range: str | None) -> bool:
+    """Whether a request starts a play: the whole file, or from its start to its end (not
+    Safari's first "bytes=0-1" look, nor a seek), and not the same listener starting the
+    same track again within a minute (a retry, or refreshing to count it up)."""
+    if byte_range not in (None, "", "bytes=0-"):
+        return False
+    now = time.monotonic()
+    key = (link_id, n, listener)
+    if now - _started.get(key, -SAME_PLAY_S) < SAME_PLAY_S:
+        return False
+    _started[key] = now
+    if len(_started) > 10_000:
+        for k in [k for k, at in _started.items() if now - at >= SAME_PLAY_S]:
+            del _started[k]
+    return True
+
+
 def forget_counts() -> None:
     """(For tests.)"""
     _bytes.clear()
+    _started.clear()
