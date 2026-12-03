@@ -11,6 +11,7 @@ import {
   useCountryArtists,
   useLibraryStats,
   useReleased,
+  useCoverStats,
   useFileTypes,
   useSeenLive,
   useWords,
@@ -70,10 +71,14 @@ function Stats({ serverId }: { serverId: number }) {
           </div>
         ))}
       </div>
-      <Growth growth={s.growth} />
-      <FileTypes serverId={serverId} />
+      {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />
+        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
+      </div>
       <Countries serverId={serverId} />
       <SeenLive serverId={serverId} />
+      <CoverStats serverId={serverId} />
       <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
       <Words serverId={serverId} />
       <Colours serverId={serverId} />
@@ -90,7 +95,7 @@ function songs(n: number) {
 /** The library's songs by type of file: the four most common each their own colour, the
  * rest together as "Other" (named in the legend), with how much room each takes, and how
  * many files in all in the middle. */
-function FileTypes({ serverId }: { serverId: number }) {
+function FileTypes({ serverId, className }: { serverId: number; className?: string }) {
   const types = useFileTypes(serverId)
   if (!types.data?.length) return null
   const name = (format: string) => (format ? format.toUpperCase() : 'Unknown')
@@ -121,17 +126,88 @@ function FileTypes({ serverId }: { serverId: number }) {
   const files = types.data.reduce((n, t) => n + t.tracks, 0)
   const partly = types.data.some((t) => t.sized < t.tracks)
   return (
-    <Card title="Types of file">
+    <Card title="File types" className={className}>
       {/* How many files in the middle; how much room each type takes is in the list. */}
       <Donut
         slices={slices}
-        caption="Songs by type of file"
+        caption="Songs by file type"
         unit={songs}
         center={{ value: formatCount(files), label: files === 1 ? 'file' : 'files' }}
       />
       {sized && partly && (
         <p className="mt-3 text-xs text-muted">Not every file's size is known yet: the next full library sync fills them in.</p>
       )}
+    </Card>
+  )
+}
+
+/** Cover songs: the artists with the most covers, the ones others cover most, and the songs
+ * with the most covers. Only as complete as the lookups (Settings → Services), so it says how
+ * many songs were looked up. Nothing until a cover is found. */
+function CoverStats({ serverId }: { serverId: number }) {
+  const stats = useCoverStats(serverId)
+  if (!stats.data || stats.data.covers === 0) return null
+  const c = stats.data
+  const artists = (list: typeof c.most_covered, note: (a: (typeof list)[number]) => string) => (
+    <ol className="space-y-2">
+      {list.map((a) => (
+        <li key={a.name} className="flex items-center gap-3">
+          <Artwork serverId={serverId} path={a.thumb} title={a.name} size={64} round className="size-9 shrink-0 text-xs" />
+          <span className="min-w-0 flex-1 text-sm">
+            {a.rating_key ? (
+              <Link to={`/library/artists/${a.rating_key}`} className="block truncate font-medium hover:underline">
+                {a.name}
+              </Link>
+            ) : (
+              <span className="block truncate font-medium">{a.name}</span>
+            )}
+            <span className="block text-xs text-muted">{note(a)}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+  const heading = 'mb-2 text-xs font-semibold uppercase tracking-wider text-muted'
+  return (
+    <Card title="Covers">
+      <p className="mb-4 text-sm text-muted">
+        {plural(c.covers, 'cover', 'covers')} found among {formatCount(c.checked)} of {formatCount(c.songs)} different songs looked up so far.
+      </p>
+      <div className="grid gap-6 md:grid-cols-3">
+        <div>
+          <p className={heading}>Most covers</p>
+          {artists(c.most_covers, (a) => `${plural(a.songs, 'cover', 'covers')} of other artists’ songs`)}
+        </div>
+        <div>
+          <p className={heading}>Covered most</p>
+          {artists(c.most_covered, (a) => `${plural(a.songs, 'cover', 'covers')} by ${plural(a.artists, 'artist', 'artists')}`)}
+        </div>
+        <div>
+          <p className={heading}>Song with the most versions</p>
+          {c.most_versions.length === 0 ? (
+            <p className="text-sm text-muted">No song has more than one cover yet.</p>
+          ) : (
+            <ol className="space-y-2">
+              {c.most_versions.map((v) => (
+                <li key={`${v.artist}|${v.title}`} className="min-w-0 text-sm">
+                  <span className="block truncate font-medium">{v.title}</span>
+                  <span className="block truncate text-xs text-muted">
+                    {v.artist_rating_key ? (
+                      <Link to={`/library/artists/${v.artist_rating_key}`} className="hover:text-text hover:underline">
+                        {v.artist}
+                      </Link>
+                    ) : (
+                      v.artist
+                    )}
+                    {v.artist && ' · '}
+                    {plural(v.versions, 'cover', 'covers')} by {plural(v.artists, 'artist', 'artists')}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
     </Card>
   )
 }
@@ -297,7 +373,7 @@ function Countries({ serverId }: { serverId: number }) {
   )
 }
 
-function Growth({ growth }: { growth: Schemas['GrowthPoint'][] }) {
+function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; className?: string }) {
   const [measure, setMeasure] = useState<Measure>('tracks')
   const label = MEASURES.find(([m]) => m === measure)![1].toLowerCase()
   const points = growth.map((g) => {
@@ -305,7 +381,7 @@ function Growth({ growth }: { growth: Schemas['GrowthPoint'][] }) {
     return { label: `${monthName(month, 'long')} ${year}`, axis: String(year), value: g[measure] }
   })
   return (
-    <Card title="The library over time" action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}>
+    <Card title="The library over time" className={className} action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}>
       {points.length < 2 ? (
         <p className="text-sm text-muted">Everything was added to Plex in the same month.</p>
       ) : (

@@ -421,6 +421,7 @@ class RediscoverSong:
     plays: int
     last_played_at: dt.datetime | None
     hidden: bool = False
+    artist_rating_key: int | None = None
 
 
 # One row per song: releases of the same song (by artist and normalised title) count
@@ -498,6 +499,7 @@ async def rediscover(
         SELECT so.rating_key, so.rating, so.plays, so.last_played_at, so.hidden,
                t.title, coalesce(t.original_title, ar.title) AS artist,
                al.title AS album, al.rating_key AS album_rating_key, al.thumb,
+               t.artist_rating_key,
                count(*) OVER () AS total
         FROM songs so
         JOIN tracks t ON t.server_id = :server_id AND t.rating_key = so.rating_key
@@ -524,6 +526,7 @@ async def rediscover(
             plays=r.plays,
             last_played_at=r.last_played_at,
             hidden=r.hidden,
+            artist_rating_key=r.artist_rating_key,
         )
         for r in rows
     ]

@@ -157,7 +157,7 @@ More for developers in [`docs/`](docs): [architecture](docs/architecture.md), [h
 
 ### Versions and releases
 
-Every image built from `main` gets the next version number (`0.1.<commits>`), shown on Home → Status.
+Every image built from `main` gets the next version number (`0.2.<commits>`), shown on Home → Status.
 
 ## Credits
 

@@ -1,0 +1,64 @@
+/* Karaoke and sing-along (as in docs/mockups/karaoke.html). Prefixed ko-. */
+
+.ko { --size: 1; position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #0b0b0d; color: #f1efe9; cursor: none; }
+.ko.is-awake { cursor: default; }
+.ko-kb { position: absolute; inset: -4%; }
+.ko-kb > div { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 2.4s ease; will-change: transform, opacity; }
+.ko-kb > div.is-on { opacity: 1; }
+.ko.is-sing .ko-kb { filter: blur(26px) saturate(1.2); inset: -10%; }
+.ko-shade { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(0,0,0,.15), rgba(0,0,0,.55) 70%), linear-gradient(transparent 45%, rgba(0,0,0,.78)); }
+.ko.is-sing .ko-shade { background: rgba(8,8,12,.58); }
+
+/* karaoke: two lines low down, taking turns */
+.ko-lines { position: absolute; left: 6%; right: 6%; bottom: 11%; display: grid; gap: calc(18px * var(--size)); text-align: center; }
+.ko-line { font: 800 calc(54px * var(--size))/1.12 var(--font-display, inherit); letter-spacing: -.01em; min-height: 1.12em; transition: opacity .35s, transform .35s cubic-bezier(.2,.8,.2,1); }
+.ko-line.is-waiting { opacity: .78; }
+.ko-line.is-gone { opacity: 0; transform: translateY(8px); }
+.ko-w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 24px rgba(0,0,0,.45); }
+/* each word fills, left to right, as it's sung: the filled copy on top, clipped */
+.ko-w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: var(--color-accent); clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 2px 0 rgba(60,30,0,.6), 0 0 18px color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.ko-dots { height: 22px; display: flex; justify-content: center; gap: 14px; }
+.ko-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 70%, transparent); transition: opacity .25s, transform .25s; }
+.ko-dots i.is-off { opacity: 0; transform: scale(.4); }
+.ko-inst { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font: 600 calc(26px * var(--size)) var(--font-display, inherit); color: rgba(255,255,255,.7); transition: opacity .5s; }
+.ko-inst small { display: block; font: 500 14px var(--font-sans, inherit); color: rgba(255,255,255,.5); margin-top: 6px; }
+.ko-card { position: absolute; left: 0; right: 0; top: 34%; text-align: center; transition: opacity .9s, transform .9s cubic-bezier(.2,.8,.2,1); }
+.ko-card small { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--color-accent); }
+.ko-card h2 { font: 800 72px/1 var(--font-display, inherit); margin: 12px 0 10px; letter-spacing: -.02em; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
+.ko-card p { margin: 0; font-size: 22px; color: rgba(255,255,255,.8); }
+.ko-card.is-gone { opacity: 0; transform: translateY(-16px); }
+
+/* sing-along: the lyrics scrolling, the line being sung in the middle */
+.ko-sing { position: absolute; left: 10%; right: 10%; top: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+.ko-row { font: 700 calc(34px * var(--size))/1.25 var(--font-display, inherit); padding: calc(10px * var(--size)) 0; color: rgba(255,255,255,.42); transition: color .5s, transform .5s cubic-bezier(.2,.8,.2,1); transform-origin: left center; text-shadow: 0 2px 18px rgba(0,0,0,.4); }
+.ko-row.is-past { color: rgba(255,255,255,.26); }
+.ko-row.is-cur { color: #fff; transform: scale(1.18); }
+.ko-row .ko-sw { transition: color .25s; }
+.ko-row.is-cur .ko-sw { color: rgba(255,255,255,.5); }
+.ko-row.is-cur .ko-sw.is-sung { color: #fff; text-shadow: 0 0 22px rgba(255,255,255,.35); }
+.ko-row.is-gap { letter-spacing: .3em; }
+.ko-row.is-gap.is-cur { animation: ko-breathe 1.6s ease-in-out infinite; }
+@keyframes ko-breathe { 50% { opacity: .45; } }
+
+.ko-none { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 86%); text-align: center; padding: 34px 36px; border-radius: 22px; background: rgba(20,20,24,.72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(14px); }
+
+/* the controls, when the mouse moves */
+.ko-ctl { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.ko.is-awake .ko-ctl { opacity: 1; }
+.ko.is-awake .ko-ctl > * { pointer-events: auto; }
+.ko-glass { background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(12px); }
+.ko-seg { display: inline-flex; padding: 3px; border-radius: 12px; }
+.ko-seg button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 9px; font-weight: 600; font-size: 13px; color: rgba(241,239,233,.7); }
+.ko-seg.is-small button { padding: 5px 10px; font-size: 12.5px; }
+.ko-seg button[aria-pressed="true"] { background: rgba(255,255,255,.14); color: #fff; }
+.ko-seg button:focus-visible, .ko-round:focus-visible, .ko-ib:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.ko-round { all: unset; cursor: pointer; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; color: rgba(241,239,233,.85); }
+.ko-round:hover { color: #fff; }
+.ko-ib { all: unset; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: rgba(241,239,233,.8); }
+.ko-ib:hover { background: rgba(255,255,255,.08); color: #fff; }
+.ko-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(241,239,233,.55); margin: 0 2px 0 6px; }
+.ko-try { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c9b8ff; background: rgba(124,92,255,.22); border-radius: 5px; padding: 1px 5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ko-kb > div, .ko-sing, .ko-row, .ko-line { transition-duration: .01s; }
+}

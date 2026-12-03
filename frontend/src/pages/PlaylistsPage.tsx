@@ -1,3 +1,4 @@
+import { YourMixes } from '../components/YourMixes'
 import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
@@ -24,7 +25,8 @@ import {
   type SeedTrack,
 } from '../api/playlists'
 import { Dialog } from '../components/Dialog'
-import { DjDials, NO_DIALS, type DialValues } from '../components/DjDials'
+import { DjDials, type DialValues } from '../components/DjDials'
+import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { Segmented } from '../components/Segmented'
@@ -107,7 +109,40 @@ function StatusBadge({ playlist }: { playlist: Playlist }) {
   return <Badge>Not built yet</Badge>
 }
 
-type SetlistDisplay = { songs: number; missing: { artist: string; title: string }[]; missing_count?: number }
+type SetlistDisplay = {
+  songs: number
+  missing: { artist: string; title: string }[]
+  missing_count?: number
+  /** The setlists on setlist.fm (a post-gig playlist's). */
+  links?: { artist: string; url: string }[]
+}
+
+/** A post-gig playlist's setlists on setlist.fm: an icon each (named in its tooltip). */
+function SetlistLinks({ playlist }: { playlist: Playlist }) {
+  const links = (playlist.display as { setlist?: SetlistDisplay } | null)?.setlist?.links ?? []
+  if (links.length === 0) return null
+  return (
+    <ul className="flex flex-wrap items-center gap-1" aria-label="On setlist.fm">
+      {links.map((l) => {
+        const label = links.length > 1 && l.artist ? `${l.artist}’s setlist on setlist.fm` : 'The setlist on setlist.fm'
+        return (
+          <li key={l.url}>
+            <Tooltip content={label}>
+              <a href={l.url} target="_blank" rel="noreferrer" aria-label={label} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs text-muted hover:text-text">
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M9 18V6l10-2v12" />
+                  <circle cx="6.5" cy="18" r="2.5" />
+                  <circle cx="16.5" cy="16" r="2.5" />
+                </svg>
+                {links.length > 1 && l.artist ? l.artist : 'setlist.fm'}
+              </a>
+            </Tooltip>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 /** Gig playlists: the setlists' songs that aren't in the library, listed when opened. */
 function SetlistMissing({ playlist }: { playlist: Playlist }) {
@@ -150,6 +185,7 @@ function Playlists({ serverId }: { serverId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList serverId={serverId} view={view} />
+      <YourMixes serverId={serverId} />
     </div>
   )
 }
@@ -313,6 +349,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
         {playlist.status === 'error' && playlist.error && <Notice tone="warn">{playlist.error}</Notice>}
         {result.image_error && <Notice tone="warn">Its image couldn’t be made: {result.image_error}</Notice>}
         {playlist.art?.kind === 'photo' && playlist.art.unsplash && <UnsplashCredit photo={playlist.art.unsplash} />}
+        <SetlistLinks playlist={playlist} />
         <SetlistMissing playlist={playlist} />
         <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <dt className="text-muted">Refreshes</dt>

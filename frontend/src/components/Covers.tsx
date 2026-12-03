@@ -184,6 +184,8 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
   const covered = found.data?.covered ?? []
   if (covers.length === 0 && covered.length === 0) return null
   const year = (y: number | null | undefined) => (y ? <span className="text-xs text-muted"> · {y}</span> : null)
+  // On Various Artists' page (or a song credited to a guest) they aren't all "theirs".
+  const title = covers.some((c) => c.artist) ? 'Covers' : 'Their covers'
   const more = covers.length > SHOWN || covered.length > SHOWN
   return (
     <Card title="Covers">
@@ -191,12 +193,18 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
         {covers.length > 0 && (
           <section>
             <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-              Their covers ({formatCount(covers.length)})
+              {title} ({formatCount(covers.length)})
             </h3>
-            <ul className="space-y-1.5" aria-label="Their covers">
+            <ul className="space-y-1.5" aria-label={title}>
               {(all ? covers : covers.slice(0, SHOWN)).map((c) => (
                 <li key={c.rating_key} className="min-w-0">
                   <span className="block truncate">
+                    {c.artist && (
+                      <>
+                        <ArtistLink name={c.artist} ratingKey={c.artist_rating_key} />
+                        {' · '}
+                      </>
+                    )}
                     <SongLink serverId={serverId} title={c.title} ratingKey={c.rating_key} albumKey={c.album_rating_key} versions={1} />
                     {year(c.year)}
                   </span>

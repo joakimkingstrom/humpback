@@ -15,22 +15,33 @@ from sqlalchemy import select, update
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
 from plekstender.gigs import playlists as gig_playlists
-from plekstender.gigs.playlists import SetSong, delete_after, deleted_on, usual_setlist
+from plekstender.gigs.playlists import (
+    SetSong,
+    delete_after,
+    deleted_on,
+    setlist_links,
+    usual_setlist,
+)
 from plekstender.playlists.definition import Definition
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlists import run_queued_builds
 from tests.test_sync import owner_with_library
 
-TODAY = dt.datetime.now(dt.UTC).date()
+
+def today() -> dt.date:
+    """Today (UTC), as the server has it when asked: worked out each time, not when the file
+    is loaded, so a run that crosses midnight doesn't count yesterday as today."""
+    return dt.datetime.now(dt.UTC).date()
 
 
 def day(n: int) -> str:
-    return (TODAY + dt.timedelta(days=n)).strftime("%d-%m-%Y")
+    return (today() + dt.timedelta(days=n)).strftime("%d-%m-%Y")
 
 
 def setlist(artist: str, date: str, *songs: str | dict[str, Any]) -> dict[str, Any]:
     return {
         "id": f"{artist}-{date}",
+        "url": f"https://www.setlist.fm/setlist/x/{artist}-{date}.html",
         "eventDate": date,
         "artist": {"name": artist},
         "venue": {
@@ -62,6 +73,21 @@ def test_the_usual_setlist() -> None:
     names = [s.name for s in usual_setlist(many)]
     assert "Twice" in names and "Once" in names  # a third of the shows is enough
     assert usual_setlist([]) == []
+
+
+def test_setlist_links_only_to_setlist_fm() -> None:
+    songs = [{"name": "Creep"}]
+    links = setlist_links(
+        [
+            {"artist": "A", "url": "https://www.setlist.fm/setlist/a/1.html", "songs": songs},
+            {"artist": "B", "url": "https://evil.example/setlist.fm", "songs": songs},
+            {"artist": "C", "url": "http://www.setlist.fm/setlist/c/3.html", "songs": songs},
+            {"artist": "D", "url": "https://www.setlist.fm/setlist/d/4.html", "songs": []},
+            {"artist": "E", "url": None, "songs": songs},
+        ]
+    )
+    assert links == [{"artist": "A", "url": "https://www.setlist.fm/setlist/a/1.html"}]
+    assert setlist_links(None) == []
 
 
 @pytest.mark.db
@@ -101,14 +127,14 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
             LiveShow(
                 user_id=user_id, source="jambase", source_id="jambase:9", name="Radiohead",
                 festival=False, status="scheduled", venue="The O2", city="London", country="GB",
-                fetched_at=now, start_date=TODAY + dt.timedelta(days=10), starred_at=now,
+                fetched_at=now, start_date=today() + dt.timedelta(days=10), starred_at=now,
                 artists=[{"name": "Radiohead", "headliner": True, "server_id": sid, "rating_key": 100}],
                 performers=[{"name": "Radiohead", "headliner": True}],
             )
         )  # fmt: skip
         db.add(
             Gig(
-                user_id=user_id, date=TODAY - dt.timedelta(days=2), venue="Royal Albert Hall",
+                user_id=user_id, date=today() - dt.timedelta(days=2), venue="Royal Albert Hall",
                 city="London", artists=[{"name": "Portishead", "server_id": sid, "rating_key": 101}],
             )
         )  # fmt: skip
@@ -151,6 +177,11 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     # What was played, without the tape; the setlist is kept on the gig.
     assert after.definition["tracks"] == [304]
     assert after.display["setlist"]["missing"] == [{"artist": "Portishead", "title": "Roads"}]
+    # The post-gig playlist links to the setlist on setlist.fm; the pre-gig one has no single
+    # setlist to link to.
+    portishead = f"https://www.setlist.fm/setlist/x/Portishead-{day(-2)}.html"
+    assert after.display["setlist"]["links"] == [{"artist": "Portishead", "url": portishead}]
+    assert "links" not in before.display["setlist"]
     assert [s["artist"] for s in gig.setlists] == ["Portishead"]
     # The preview keeps the setlist's order.
     preview = await owner.post(
@@ -160,10 +191,22 @@ async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.M
     )
     assert [s["rating_key"] for s in preview.json()["songs"]] == [303, 300, 301]
 
+    # Made before the links were kept: the next run gives it its link.
+    async with get_sessionmaker()() as db:
+        old = await db.get(Playlist, made[1]["playlist_id"])
+        assert old is not None
+        old.display = {**old.display, "setlist": {**old.display["setlist"]}}
+        del old.display["setlist"]["links"]
+        await db.commit()
+
     # Again: nothing new to ask setlist.fm for (refreshed weekly until the gig).
     asked.clear()
     await make_gig_playlists_now.func(user_id=user_id)
     assert asked == []
+    async with get_sessionmaker()() as db:
+        again = await db.get(Playlist, made[1]["playlist_id"])
+        assert again is not None
+        assert again.display["setlist"]["links"] == [{"artist": "Portishead", "url": portishead}]
     async with get_sessionmaker()() as db:
         await db.execute(
             update(GigPlaylist)
@@ -259,14 +302,14 @@ async def test_deleting_old_gig_playlists(
                 db.add(
                     GigPlaylist(
                         user_id=user_id, kind="after", ref=name, playlist_id=playlist.id,
-                        gig_date=TODAY - dt.timedelta(days=days_ago), songs=1,
+                        gig_date=today() - dt.timedelta(days=days_ago), songs=1,
                         made_at=now, refreshed_at=now,
                     )
                 )  # fmt: skip
         # A gig a few days ago, its playlist not made yet.
         db.add(
             Gig(
-                user_id=user_id, date=TODAY - dt.timedelta(days=4), venue="Royal Albert Hall",
+                user_id=user_id, date=today() - dt.timedelta(days=4), venue="Royal Albert Hall",
                 city="London", artists=[{"name": "Portishead", "server_id": sid, "rating_key": 101}],
             )
         )  # fmt: skip
@@ -300,8 +343,8 @@ async def test_deleting_old_gig_playlists(
     assert in_plex["recent"] in plex.library.playlists and in_plex["mine"] in plex.library.playlists
     items = (await owner.get("/api/gigs/playlists")).json()["items"]
     assert [(p["gig_date"], p["playlist_id"]) for p in items] == [
-        ((TODAY - dt.timedelta(days=5)).isoformat(), ids["recent"]),
-        ((TODAY - dt.timedelta(days=20)).isoformat(), None),
+        ((today() - dt.timedelta(days=5)).isoformat(), ids["recent"]),
+        ((today() - dt.timedelta(days=20)).isoformat(), None),
     ]
 
     # A gig older than the setting isn't looked up for a playlist only to delete it.

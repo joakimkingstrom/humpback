@@ -55,6 +55,13 @@ beforeEach(() => {
           ])
         case '/api/servers/1/library/stats/seen-live':
           return json({ tracks: 1234, seen: 9, setlists: 4, gigs: 6, artists_total: 300, artists_seen: 12, artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }] })
+        case '/api/servers/1/library/stats/covers':
+          return json({
+            songs: 1000, checked: 400, covers: 12,
+            most_covers: [{ name: 'Johnny Cash', rating_key: 160, thumb: null, songs: 5, artists: 0 }],
+            most_covered: [{ name: 'Nine Inch Nails', rating_key: null, thumb: null, songs: 4, artists: 3 }],
+            most_versions: [{ title: 'Hurt', artist: 'Nine Inch Nails', artist_rating_key: null, versions: 4, artists: 3 }],
+          })
         case '/api/servers/1/library/stats/words':
           return json([{ word: 'Love', count: 40 }, { word: 'Karma', count: 2 }])
         default:
@@ -71,6 +78,21 @@ afterEach(() => {
 })
 
 describe('Library stats', () => {
+  it('shows the artists with the most covers, the most covered, and the song with the most versions', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <LibraryStatsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const card = (await screen.findByRole('heading', { name: 'Covers' })).closest('section')!
+    expect(within(card).getByText(/12 covers found among 400 of 1,000 different songs looked up/)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Johnny Cash' })).toHaveAttribute('href', '/library/artists/160')
+    expect(within(card).getByText('4 covers by 3 artists')).toBeInTheDocument() // Nine Inch Nails, covered most
+    expect(within(card).getByText('Hurt')).toBeInTheDocument()
+  })
+
   it('makes a playlist of the songs with a word in the title, from the word cloud', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -112,8 +134,8 @@ describe('Library stats', () => {
     )
     expect(await screen.findByText('1,234')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Total tracks by when they were added to Plex' })).toBeInTheDocument()
-    // Types of file: the four most common, the rest as "Other" (named underneath).
-    const types = await screen.findByRole('table', { name: 'Songs by type of file' })
+    // File types: the four most common, the rest as "Other" (named underneath).
+    const types = await screen.findByRole('table', { name: 'Songs by file type' })
     expect(within(types).getAllByRole('row').map((r) => r.textContent)).toEqual([
       'FLAC600 songs60%',
       'MP3300 songs30%',

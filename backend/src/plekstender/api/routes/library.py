@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Annotated, Any, Literal, cast
@@ -27,6 +28,7 @@ from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     AlbumDetail,
+    AlbumIndexEntry,
     AlbumListPage,
     AlbumLyricsOut,
     AlbumSummary,
@@ -37,6 +39,7 @@ from plekstender.api.schemas import (
     ArtistCover,
     ArtistCoversOut,
     ArtistDetail,
+    ArtistFanartOut,
     ArtistNeighbourOut,
     ArtistNeighboursOut,
     ArtistPage,
@@ -67,10 +70,13 @@ from plekstender.api.schemas import (
     YearListens,
 )
 from plekstender.appears_on import credits
-from plekstender.artist_countries import ArtistKey, artist_country
+from plekstender.artist_countries import ArtistKey, artist_country, countries_for
+from plekstender.countries import NAMES as COUNTRY_NAMES
+from plekstender.db.instance import get_fanart_api_key
 from plekstender.db.models import (
     Album,
     Artist,
+    ArtistArtwork,
     BandMembers,
     FolderVideo,
     ItemTag,
@@ -95,7 +101,7 @@ from plekstender.worker import enqueue_band_members
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
 photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 
-ArtistSort = Literal["title", "popularity", "plays", "rating", "added"]
+ArtistSort = Literal["title", "popularity", "plays", "rating", "added", "country"]
 AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "plays", "popularity"]
 IMAGE_PATH = re.compile(r"^/library/metadata/\d+/(?:thumb|art)(?:/\d+)?$")
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)
@@ -168,6 +174,9 @@ async def list_artists(
     if tag is not None:
         filters.append(artist_has_tag(us.server_id, tag))
 
+    if sort == "country":
+        return await _artists_by_country(db, user.id, us, filters, offset, limit)
+
     orders: dict[str, list[Any]] = {
         "title": [func.lower(func.coalesce(Artist.title_sort, Artist.title))],
         "popularity": [Artist.popularity.desc().nulls_last()],
@@ -194,6 +203,52 @@ async def list_artists(
         offset=offset,
         limit=limit,
     )
+
+
+async def _artists_by_country(
+    db: DbDep,
+    user_id: int,
+    us: UserServer,
+    filters: list[ColumnElement[bool]],
+    offset: int,
+    limit: int,
+) -> ArtistPage:
+    """The artists by country, A to Z by its name (those with no country, not known yet, last),
+    then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
+    worked out for the whole list (names only) and the page cut from it."""
+    state, cond, _ = visible(Artist, user_id, us)
+    name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    everyone = (
+        await db.execute(
+            select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+            .join(state, cond)
+            .where(*filters)
+            .order_by(name_order, Artist.rating_key)
+        )
+    ).all()
+    found, _pending = await countries_for(db, us.server_id, [ArtistKey(*r) for r in everyone])
+    # The name order above is kept within a country (the sort is stable).
+    ordered = sorted(
+        (r[0] for r in everyone),
+        key=lambda k: (
+            k not in found,
+            COUNTRY_NAMES.get(found.get(k, ""), found.get(k, "")).lower(),
+        ),
+    )
+    page = ordered[offset : offset + limit]
+    rows = await db.execute(
+        select(Artist, state.user_rating, plays_of(state), _album_count(user_id, us))
+        .join(state, cond)
+        .where(*filters, Artist.rating_key.in_(page))
+    )
+    by_key = {r[0].rating_key: r for r in rows.all()}
+    items = []
+    for key in page:
+        if key in by_key:
+            item = _artist_summary(by_key[key])
+            item.country_code = found.get(key)
+            items.append(item)
+    return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
 
 
 def _release_type() -> Any:
@@ -225,6 +280,41 @@ def album_has_tag(server_id: int, tag_id: int) -> ColumnElement[bool]:
     return Album.rating_key.in_(tagged) | Album.artist_rating_key.in_(tagged)
 
 
+def _album_order(state: Any, sort: AlbumSort) -> list[Any]:
+    """How Library → Albums orders its albums (the album's key then breaks ties)."""
+    by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
+    orders: dict[str, list[Any]] = {
+        "artist": [
+            func.lower(func.coalesce(Artist.title_sort, Artist.title)),
+            Album.year.nulls_last(),
+            by_title,
+        ],
+        "title": [by_title],
+        "newest": [Album.year.desc().nulls_last(), by_title],
+        "oldest": [Album.year.nulls_last(), by_title],
+        "added": [Album.added_at.desc().nulls_last()],
+        "rating": [state.user_rating.desc().nulls_last(), by_title],
+        "plays": [plays_of(state).desc(), by_title],
+        "popularity": [Album.popularity.desc().nulls_last(), by_title],
+    }
+    return orders[sort]
+
+
+def _album_filters(
+    us: UserServer, where: list[ColumnElement[bool]], q: str | None, tag: int | None
+) -> list[ColumnElement[bool]]:
+    """The albums searched (by album or artist) and filtered by genre, style or mood."""
+    filters: list[ColumnElement[bool]] = list(where)
+    if q:
+        like = _like(q)
+        filters.append(
+            or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
+        )
+    if tag is not None:
+        filters.append(album_has_tag(us.server_id, tag))
+    return filters
+
+
 @router.get("/library/albums", response_model=AlbumListPage)
 async def list_albums(
     server_id: int,
@@ -242,14 +332,7 @@ async def list_albums(
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Album, user.id, us)
     kind = _release_type()
-    filters: list[ColumnElement[bool]] = list(where)
-    if q:
-        like = _like(q)
-        filters.append(
-            or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
-        )
-    if tag is not None:
-        filters.append(album_has_tag(us.server_id, tag))
+    filters = _album_filters(us, where, q, tag)
 
     def query(*columns: Any) -> Any:
         return (
@@ -274,26 +357,11 @@ async def list_albums(
     if release_type:
         filters.append(kind == release_type)
     total = await db.scalar(query(func.count()).where(*filters)) or 0
-    by_title = func.lower(func.coalesce(Album.title_sort, Album.title))
-    orders: dict[str, list[Any]] = {
-        "artist": [
-            func.lower(func.coalesce(Artist.title_sort, Artist.title)),
-            Album.year.nulls_last(),
-            by_title,
-        ],
-        "title": [by_title],
-        "newest": [Album.year.desc().nulls_last(), by_title],
-        "oldest": [Album.year.nulls_last(), by_title],
-        "added": [Album.added_at.desc().nulls_last()],
-        "rating": [state.user_rating.desc().nulls_last(), by_title],
-        "plays": [plays_of(state).desc(), by_title],
-        "popularity": [Album.popularity.desc().nulls_last(), by_title],
-    }
     rows = (
         await db.execute(
             query(Album.rating_key, Artist.rating_key, Artist.title)
             .where(*filters)
-            .order_by(*orders[sort], Album.rating_key)
+            .order_by(*_album_order(state, sort), Album.rating_key)
             .offset(offset)
             .limit(limit)
         )
@@ -318,6 +386,121 @@ async def list_albums(
         limit=limit,
         types=types,
     )
+
+
+LETTER_SORTS = ("artist", "title")
+DECADE_SORTS = ("newest", "oldest")
+
+
+# A letter with at least this many albums gets narrower jumps (at most this many of them).
+PARTS_FROM = 20
+MOST_PARTS = 10
+
+
+def _folded(name: object) -> str:
+    """A name's letters and digits, upper case and without accents ("Lá Roux" -> "LAROUX")."""
+    plain = unicodedata.normalize("NFKD", str(name or "")).upper()
+    return "".join(c for c in plain if "A" <= c <= "Z" or "0" <= c <= "9")
+
+
+def letter_parts(names: list[tuple[int, object]]) -> list[AlbumIndexEntry]:
+    """The narrower jumps under one letter, from its albums' names (with their positions, in
+    order): by their first two letters; one of those holding over half of them is split by the
+    first three instead. At most the ten biggest, in order; none for a letter with few albums,
+    or when there'd be only one."""
+    if len(names) < PARTS_FROM:
+        return []
+
+    def group(items: list[tuple[int, str]], depth: int) -> dict[str, list[tuple[int, str]]]:
+        found: dict[str, list[tuple[int, str]]] = {}
+        for position, name in items:
+            found.setdefault(name[:depth] or name, []).append((position, name))
+        return found
+
+    items = [(p, _folded(n)) for p, n in names]
+    groups = group(items, 2)
+    big = max(groups, key=lambda k: len(groups[k]))
+    if len(groups[big]) * 2 > len(items) and len(big) == 2:
+        deeper = group(groups.pop(big), 3)
+        if len(deeper) > 1:
+            groups.update(deeper)
+        else:
+            groups[big] = next(iter(deeper.values()))
+    if len(groups) < 2:
+        return []
+    kept = sorted(groups.items(), key=lambda kv: -len(kv[1]))[:MOST_PARTS]
+    return [
+        AlbumIndexEntry(label=label, position=found[0][0], count=len(found))
+        for label, found in sorted(kept, key=lambda kv: kv[1][0][0])
+    ]
+
+
+def _letter(name: object) -> str:
+    """The letter a name is listed under: its first, without accents; "#" for a number or
+    anything else (symbols, other scripts)."""
+    first = unicodedata.normalize("NFKD", str(name or "").strip()[:1]).upper()[:1]
+    return first if "A" <= first <= "Z" else "#"
+
+
+@router.get("/library/albums/index", response_model=list[AlbumIndexEntry])
+async def album_index(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    q: str | None = Query(default=None, max_length=200),
+    tag: int | None = None,
+    release_type: str | None = Query(default=None, max_length=40),
+    sort: AlbumSort = "artist",
+) -> list[AlbumIndexEntry]:
+    """Where each letter (by artist or by title) or decade (newest or oldest) starts in
+    Library → Albums, for the same search, filters and sort: its position in the list, and how
+    many albums are under it. Nothing for the other sorts (they have no such order)."""
+    us = await get_user_server(db, user, server_id)
+    if sort not in (*LETTER_SORTS, *DECADE_SORTS):
+        return []
+    state, cond, where = visible(Album, user.id, us)
+    filters = _album_filters(us, where, q, tag)
+    if release_type:
+        filters.append(_release_type() == release_type)
+    name = {
+        "artist": func.coalesce(Artist.title_sort, Artist.title),
+        "title": func.coalesce(Album.title_sort, Album.title),
+    }.get(sort, Album.year)
+    rows = (
+        await db.execute(
+            select(name)
+            .select_from(Album)
+            .join(state, cond)
+            .outerjoin(
+                Artist,
+                and_(
+                    Artist.server_id == Album.server_id,
+                    Artist.rating_key == Album.artist_rating_key,
+                ),
+            )
+            .where(*filters)
+            .order_by(*_album_order(state, sort), Album.rating_key)
+        )
+    ).all()
+    # Each label where its first album is (one that comes up again, as "#" can, counts for
+    # the first).
+    entries: dict[str, AlbumIndexEntry] = {}
+    names: dict[str, list[tuple[int, object]]] = {}
+    for position, (value,) in enumerate(rows):
+        if sort in LETTER_SORTS:
+            label = _letter(value)
+            names.setdefault(label, []).append((position, value))
+        else:
+            label = f"{value // 10 * 10}s" if isinstance(value, int) and value else "?"
+        if label in entries:
+            entries[label].count += 1
+        else:
+            entries[label] = AlbumIndexEntry(label=label, position=position, count=1)
+    # A letter with many albums: narrower jumps under it (not "#": numbers and symbols).
+    for label, found in names.items():
+        if label != "#":
+            entries[label].parts = letter_parts(found)
+    return list(entries.values())
 
 
 def artist_has_tag(server_id: int, tag_id: int) -> ColumnElement[bool]:
@@ -656,6 +839,27 @@ async def album_videos(db: DbDep, server_id: int, album_keys: list[int]) -> dict
     return found
 
 
+async def play_ranks(db: DbDep, user_id: int, us: UserServer, keys: list[int]) -> dict[int, float]:
+    """Where each of these albums stands among the albums the person has played: 0 for the
+    least played to 1 for the most (the same plays share a rank, so the many albums played
+    once all come first). Albums with no plays aren't ranked."""
+    if not keys:
+        return {}
+    state, cond, where = visible(Album, user_id, us)
+    ranked = (
+        select(
+            Album.rating_key.label("key"),
+            func.percent_rank().over(order_by=plays_of(state)).label("rank"),
+        )
+        .select_from(Album)
+        .join(state, cond)
+        .where(*where, plays_of(state) > 0)
+        .subquery()
+    )
+    rows = await db.execute(select(ranked.c.key, ranked.c.rank).where(ranked.c.key.in_(keys)))
+    return {key: float(rank) for key, rank in rows.all()}
+
+
 async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> list[AlbumSummary]:
     state, cond, where = visible(Album, user_id, us)
     rows = await db.execute(
@@ -667,6 +871,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
     found = rows.all()
     types = await _release_types(db, us.server_id, [a.rating_key for a, _, _ in found])
     videos = await album_videos(db, us.server_id, [a.rating_key for a, _, _ in found])
+    ranks = await play_ranks(db, user_id, us, [a.rating_key for a, _, _ in found])
     return [
         AlbumSummary(
             rating_key=a.rating_key,
@@ -678,6 +883,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
             track_count=a.track_count,
             user_rating=rating,
             plays=plays,
+            play_rank=ranks.get(a.rating_key),
             release_type=types.get(a.rating_key, "Album"),
             video=(
                 f"/api/servers/{us.id}/library/albums/{a.rating_key}/video"
@@ -772,6 +978,7 @@ def _track_out(track: Track, rating: float | None, plays: int, album: Album | No
         album_rating_key=track.album_rating_key,
         album_title=album.title if album else None,
         album_thumb=album.thumb if album else None,
+        artist_rating_key=track.artist_rating_key,
     )
 
 
@@ -1252,6 +1459,8 @@ async def get_artist_covers(
                     Track.rating_key.label("rk"),
                     Track.title,
                     Track.title_norm,
+                    Track.artist_key,
+                    Track.original_title.label("track_artist"),
                     Track.album_rating_key,
                     Album.title.label("album_title"),
                     Album.year,
@@ -1321,16 +1530,18 @@ async def get_artist_covers(
             if by_song
             else []
         )
-    # Who covered them: the artists in the library, by name.
+    # Who covered them, and who the covers credit when it isn't the page's artist (Various
+    # Artists, "Radiohead & Friends"): the artists in the library, by name.
     names: dict[str, tuple[int, str]] = {}
-    if covered:
+    credited = {r.artist_key for r in covered} | {r.artist_key for r in mine if r.artist_key != key}
+    if credited:
         names = {
             k: (rk, title)
             for k, rk, title in (
                 await db.execute(
                     select(Artist.name_key, Artist.rating_key, Artist.title)
                     .join(a_state, a_cond)
-                    .where(*a_where, Artist.name_key.in_({r.artist_key for r in covered}))
+                    .where(*a_where, Artist.name_key.in_(credited))
                 )
             ).all()
             if k is not None
@@ -1350,6 +1561,12 @@ async def get_artist_covers(
         ArtistCover(
             rating_key=r.rk,
             title=r.title,
+            artist=(r.track_artist or (names[r.artist_key][1] if r.artist_key in names else None))
+            if r.artist_key != key
+            else None,
+            artist_rating_key=names[r.artist_key][0]
+            if r.artist_key != key and r.artist_key in names
+            else None,
             album_rating_key=r.album_rating_key,
             album_title=r.album_title,
             year=r.year,
@@ -1465,7 +1682,12 @@ async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> 
 
 @router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
 async def get_artist(
-    server_id: int, rating_key: int, db: DbDep, user: UserDep, tz: TzQuery = "UTC"
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    tz: TzQuery = "UTC",
 ) -> ArtistDetail:
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Artist, user.id, us)
@@ -1506,10 +1728,24 @@ async def get_artist(
     await _with_covers(db, user.id, us, top_tracks)
     summary = _artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
+    # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
+    from plekstender import artist_art  # (here: it imports the artwork code, which imports this)
+
+    fanart: ArtistFanartOut | None
+    if not (await get_fanart_api_key(db, settings))[0]:
+        fanart = ArtistFanartOut(background=False, logo=False)
+    else:
+        mbid = artist.mbid
+        if not mbid:
+            found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+            mbid = found.mbid if found else None
+        seen = artist_art.known(settings, mbid)
+        fanart = ArtistFanartOut(**seen) if seen is not None else None
     return ArtistDetail(
         **summary.model_dump(),
         summary=artist.summary,
         art=artist.art,
+        fanart=fanart,
         country=await artist_country(
             db,
             us.server_id,
@@ -1649,12 +1885,21 @@ async def tracklists(
     user: UserDep,
     albums: Annotated[list[int], Query(max_length=60)],
 ) -> TracklistsOut:
-    """The track lists of these albums (titles, lengths, disc and number), in album order:
-    the backs of the sleeves in Library → Albums' and the artist page's crate."""
+    """The track lists of these albums (titles, lengths, disc and number) and their record
+    labels, in album order:
+    the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
+    flipped album's back plays)."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
     rows = await db.execute(
-        select(Track.album_rating_key, Track.title, Track.duration_ms, Track.disc, Track.number)
+        select(
+            Track.album_rating_key,
+            Track.rating_key,
+            Track.title,
+            Track.duration_ms,
+            Track.disc,
+            Track.number,
+        )
         .join(state, cond)
         .where(*where, Track.album_rating_key.in_(albums))
         .order_by(
@@ -1662,19 +1907,65 @@ async def tracklists(
         )
     )
     found: dict[int, list[TracklistTrack]] = {}
-    for album, title, duration_ms, disc, number in rows:
+    for album, key, title, duration_ms, disc, number in rows:
         if album is None:
             continue
         found.setdefault(album, []).append(
-            TracklistTrack(title=title, duration_ms=duration_ms, disc=disc, number=number)
+            TracklistTrack(
+                rating_key=key, title=title, duration_ms=duration_ms, disc=disc, number=number
+            )
         )
+    # (The record label too, for the back.)
+    labels = await db.execute(
+        select(Album.rating_key, Album.studio).where(
+            Album.server_id == us.server_id, Album.rating_key.in_(list(found))
+        )
+    )
+    studios: dict[int, str | None] = {key: studio for key, studio in labels}
     return TracklistsOut(
         albums=[
-            AlbumTracklist(rating_key=k, tracks=found[k])
+            AlbumTracklist(rating_key=k, studio=studios.get(k) or None, tracks=found[k])
             for k in dict.fromkeys(albums)
             if k in found
         ]
     )
+
+
+@router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
+async def sounds_like(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[SimilarArtistOut]:
+    """Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+    closest first; none without it. (Similar artists, by listeners, are the artist's own.)"""
+    us = await get_user_server(db, user, server_id)
+    try:
+        found = await server_client(us, cipher, settings, http).nearest(rating_key, limit=40)
+    except PlexError, httpx.HTTPError:
+        return []
+    keys: list[int] = []
+    for item in found:
+        try:
+            key = int(item["ratingKey"])
+        except KeyError, TypeError, ValueError:
+            continue
+        if item.get("type") == "artist" and key != rating_key and key not in keys:
+            keys.append(key)
+    if not keys:
+        return []
+    state, cond, where = visible(Artist, user.id, us)
+    rows = await db.execute(
+        select(Artist.rating_key, Artist.title)
+        .join(state, cond)
+        .where(*where, Artist.rating_key.in_(keys))
+    )
+    names: dict[int, str] = {key: title for key, title in rows}
+    return [SimilarArtistOut(name=names[k], rating_key=k) for k in keys if k in names][:20]
 
 
 @router.get("/library/albums/{rating_key}", response_model=AlbumDetail)

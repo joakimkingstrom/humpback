@@ -15,11 +15,14 @@ from fastapi.responses import FileResponse
 from plekstender import __version__, origins, tailscale
 from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
 from plekstender.api.routes import (
+    about,
     achievements,
     admin,
     album_covers,
+    artist_art,
     artwork,
     auth,
+    cast,
     discover,
     duplicates,
     export,
@@ -36,22 +39,29 @@ from plekstender.api.routes import (
     listens,
     live,
     lyrics,
+    mixes,
+    moar,
     music_requests,
     new_music,
     notifications,
+    player,
     playlist_art,
     playlists,
     previews,
+    radio,
     ratings,
     releases,
     renames,
     rewind,
+    saved_sessions,
     scrobblers,
     servers,
+    sharing,
     stats,
     statuses,
     sync,
     tag_editing,
+    tracks,
 )
 from plekstender.api.routes import jobs as job_stops
 from plekstender.auth import setup
@@ -121,12 +131,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for module in (
         health,
+        about,
         auth,
         servers,
         sync,
         library_stats,
         discover,
         library,
+        tracks,
         listens,
         stats,
         insights,
@@ -136,6 +148,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         releases,
         playlists,
         playlist_art,
+        player,
+        moar,
+        saved_sessions,
+        radio,
         previews,
         game,
         gigs,
@@ -145,9 +161,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tag_editing,
         renames,
         lyrics,
+        mixes,
         duplicates,
         scrobblers,
         album_covers,  # before artwork: /artwork/albums isn't an artist
+        artist_art,
         artwork,
         export,
         live,
@@ -168,6 +186,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(releases.covers_router)
     app.include_router(lidarr.router)
     app.include_router(lidarr.admin_router)
+    app.include_router(sharing.router)
+    app.include_router(sharing.public_router)
+    app.include_router(cast.router)
+    app.include_router(cast.public_router)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)
