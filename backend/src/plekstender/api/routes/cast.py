@@ -13,10 +13,13 @@ from pydantic import BaseModel, Field
 from plekstender import casting, sharing
 from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.player import AUDIO_TYPES, stream_file
+from plekstender.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.db.models import Album, Track, User, UserServer
+from plekstender.config import Settings
+from plekstender.db.models import Album, Artist, Track, User, UserServer
+from plekstender.player import screen
+from plekstender.player.transcode import TranscodeError
 from plekstender.plex.tv import PlexError
 
 router = APIRouter(prefix="/api", tags=["cast"])
@@ -28,9 +31,13 @@ public_router = APIRouter(
 
 
 class CastOut(BaseModel):
-    app_id: str | None = Field(description="Plekstender's own receiver (None: Google's default).")
+    app_id: str | None = Field(description="The receiver app to start (None: Google's default).")
+    receiver: casting.Receiver = Field(description="Whose receiver is chosen.")
+    own_app_id: str | None = Field(description="The admin's own app, if they registered one.")
+    hosted: str = Field(description="The receiver at plekstender.com's address.")
+    hosted_ready: bool = Field(description="plekstender.com's receiver is registered with Google.")
     receivers: list[str] = Field(
-        description="The receiver's address at each of the app's https addresses (to register)."
+        description="This app's own receiver at each of its https addresses (to register)."
     )
 
 
@@ -46,9 +53,16 @@ class CastMediaOut(BaseModel):
 
 @router.get("/cast", response_model=CastOut)
 async def get_cast(db: DbDep, _: UserDep, settings: SettingsDep) -> CastOut:
-    s = await casting.get_settings(db)
+    return _out(await casting.get_settings(db), settings)
+
+
+def _out(s: casting.CastSettings, settings: Settings) -> CastOut:
     return CastOut(
-        app_id=s.app_id,
+        app_id=s.effective_app_id(),
+        receiver=s.receiver,
+        own_app_id=s.app_id,
+        hosted=casting.HOSTED_RECEIVER,
+        hosted_ready=casting.HOSTED_APP_ID is not None,
         receivers=[a + casting.RECEIVER_PATH for a in sharing.link_addresses(settings)],
     )
 
@@ -57,12 +71,13 @@ async def get_cast(db: DbDep, _: UserDep, settings: SettingsDep) -> CastOut:
 async def put_cast(
     body: casting.CastSettings, db: DbDep, _: AdminDep, settings: SettingsDep
 ) -> CastOut:
+    if body.receiver == "own" and not body.app_id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Your own receiver needs its application ID."
+        )
     await casting.set_settings(db, body)
     await db.commit()
-    return CastOut(
-        app_id=body.app_id,
-        receivers=[a + casting.RECEIVER_PATH for a in sharing.link_addresses(settings)],
-    )
+    return _out(body, settings)
 
 
 @router.post("/servers/{server_id}/cast/media", response_model=CastMediaOut)
@@ -155,3 +170,72 @@ async def cast_cover(
         media_type=media_type,
         headers={"Cache-Control": "private, max-age=3600", "Access-Control-Allow-Origin": "*"},
     )
+
+
+# --- AirPlay to an Apple TV: the now-playing screen ------------------------------------------
+
+
+class AirPlayOut(BaseModel):
+    base: str = Field(
+        description="Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless "
+        "file), for 12 hours, at the address the app was opened at."
+    )
+
+
+@router.post("/servers/{server_id}/airplay", response_model=AirPlayOut)
+async def airplay_grant(
+    server_id: int, request: Request, db: DbDep, user: UserDep, settings: SettingsDep
+) -> AirPlayOut:
+    """A key for the Apple TV to fetch the person's tracks as now-playing screens with."""
+    us = await get_user_server(db, user, server_id)
+    base = str(request.base_url).rstrip("/")
+    return AirPlayOut(base=f"{base}/api/cast/tv/{casting.sign_grant(settings, us.id)}")
+
+
+@public_router.get("/tv/{grant}/{rating_key}.mp4", response_class=StreamingResponse)
+async def airplay_screen(
+    grant: str,
+    rating_key: int,
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    lossless: Annotated[bool, Query(alias="l")] = False,
+) -> StreamingResponse:
+    """A track as a still now-playing video, for an Apple TV, in ranges."""
+    found = casting.verify_grant(settings, grant)
+    us = await db.get(UserServer, found) if found is not None else None
+    user = await db.get(User, us.user_id) if us else None
+    if us is None or user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
+    track = await visible_track(db, user, us, rating_key)
+    album = (
+        await db.get(Album, (us.server_id, track.album_rating_key))
+        if track.album_rating_key
+        else None
+    )
+    artist = (
+        await db.get(Artist, (us.server_id, track.artist_rating_key))
+        if track.artist_rating_key
+        else None
+    )
+    client = server_client(us, cipher, settings, http)
+    cover: bytes | None = None
+    if thumb := (album.thumb if album else None) or track.thumb:
+        try:
+            cover, _ = await client.photo(thumb, 1200)
+        except PlexError:
+            cover = None
+    # (A compilation's track has its own artist.)
+    by = track.original_title or (artist.title if artist else None)
+    byline = " · ".join(x for x in (by, album.title if album else None) if x)
+    try:
+        path = await screen.screen_video(
+            settings, http, client, track, cover, track.title, byline, lossless
+        )
+    except TranscodeError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    resp = await serve_file(path, "video/mp4", request.headers.get("range"))
+    resp.headers.update({"X-Robots-Tag": "noindex, nofollow"})
+    return resp

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal, get_args
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from plekstender.config import AccessMode
+from plekstender.player.transcode import Quality
 from plekstender.playlists.definition import Definition, Dials
 from plekstender.playlists.images import PlaylistArt
 
@@ -185,6 +186,16 @@ class PlayerSettings(BaseModel):
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",
+    )
+    quality: Quality = Field(
+        default="original",
+        description="How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC "
+        "16-bit), or AAC at a bitrate. Higher files are converted.",
+    )
+    quality_mobile: Quality = Field(
+        default="original",
+        description="The same on mobile data (where the browser says so: Chrome on Android; "
+        "elsewhere `quality` is used).",
     )
     moar_pick: float = Field(
         default=0.5,
@@ -3843,6 +3854,7 @@ class SharingOut(BaseModel):
     address: str | None = Field(description="The address offered first.")
     expiry: Literal["never", "1", "7", "30"]
     bandwidth_mb: int | None
+    quality: Quality = Field(description="The most a link sends; above it, converted.")
 
 
 class MixLook(BaseModel):

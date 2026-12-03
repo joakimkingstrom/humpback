@@ -2096,7 +2096,7 @@ export interface paths {
         };
         /**
          * Stream
-         * @description A song's file as it is (FLAC, MP3, …), with byte ranges for seeking.
+         * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
          */
         get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
         put?: never;
@@ -6560,6 +6560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/airplay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Airplay Grant
+         * @description A key for the Apple TV to fetch the person's tracks as now-playing screens with.
+         */
+        post: operations["airplay_grant_api_servers__server_id__airplay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cast/s/{token}": {
         parameters: {
             query?: never;
@@ -6592,6 +6612,26 @@ export interface paths {
          * @description The song's cover, for a Chromecast.
          */
         get: operations["cast_cover_api_cast_c__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cast/tv/{grant}/{rating_key}.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Airplay Screen
+         * @description A track as a still now-playing video, for an Apple TV, in ranges.
+         */
+        get: operations["airplay_screen_api_cast_tv__grant___rating_key__mp4_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6759,6 +6799,14 @@ export interface components {
             last_login_at: string | null;
             /** Server Count */
             server_count: number;
+        };
+        /** AirPlayOut */
+        AirPlayOut: {
+            /**
+             * Base
+             * @description Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless file), for 12 hours, at the address the app was opened at.
+             */
+            base: string;
         };
         /** AlbumArtworkOut */
         AlbumArtworkOut: {
@@ -7935,20 +7983,48 @@ export interface components {
         CastOut: {
             /**
              * App Id
-             * @description Plekstender's own receiver (None: Google's default).
+             * @description The receiver app to start (None: Google's default).
              */
             app_id: string | null;
             /**
+             * Receiver
+             * @description Whose receiver is chosen.
+             * @enum {string}
+             */
+            receiver: "plekstender" | "own" | "google";
+            /**
+             * Own App Id
+             * @description The admin's own app, if they registered one.
+             */
+            own_app_id: string | null;
+            /**
+             * Hosted
+             * @description The receiver at plekstender.com's address.
+             */
+            hosted: string;
+            /**
+             * Hosted Ready
+             * @description plekstender.com's receiver is registered with Google.
+             */
+            hosted_ready: boolean;
+            /**
              * Receivers
-             * @description The receiver's address at each of the app's https addresses (to register).
+             * @description This app's own receiver at each of its https addresses (to register).
              */
             receivers: string[];
         };
         /** CastSettings */
         CastSettings: {
             /**
+             * Receiver
+             * @description plekstender: the receiver at plekstender.com; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
+             * @default plekstender
+             * @enum {string}
+             */
+            receiver: "plekstender" | "own" | "google";
+            /**
              * App Id
-             * @description The Cast app's id from Google's Cast developer console (8 characters).
+             * @description The admin's own Cast app's id from Google's Cast developer console (8 characters).
              */
             app_id?: string | null;
         };
@@ -11904,6 +11980,20 @@ export interface components {
              */
             moar_mode: "artist" | "alike";
             /**
+             * Quality
+             * @description How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC 16-bit), or AAC at a bitrate. Higher files are converted.
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
+             * Quality Mobile
+             * @description The same on mobile data (where the browser says so: Chrome on Android; elsewhere `quality` is used).
+             * @default original
+             * @enum {string}
+             */
+            quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            /**
              * Moar Pick
              * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
              * @default 0.5
@@ -14101,6 +14191,12 @@ export interface components {
             expiry: "never" | "1" | "7" | "30";
             /** Bandwidth Mb */
             bandwidth_mb: number | null;
+            /**
+             * Quality
+             * @description The most a link sends; above it, converted.
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
         };
         /**
          * SharingSettings
@@ -14130,6 +14226,13 @@ export interface components {
              * @default 2000
              */
             bandwidth_mb: number | null;
+            /**
+             * Quality
+             * @description The most a link sends: tracks above it are converted (CD quality, or AAC at that bitrate).
+             * @default original
+             * @enum {string}
+             */
+            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
         };
         /** ShrinkCoversIn */
         ShrinkCoversIn: {
@@ -19378,6 +19481,8 @@ export interface operations {
         parameters: {
             query: {
                 player: string;
+                /** @description Converted to this first (the player's quality, or a format the browser can't play); the file as it is without. */
+                t?: ("flac" | "hd88" | "cd44" | "cd48" | "aac320" | "aac256" | "aac192" | "aac128" | "aac96") | null;
             };
             header?: never;
             path: {
@@ -27426,6 +27531,37 @@ export interface operations {
             };
         };
     };
+    airplay_grant_api_servers__server_id__airplay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirPlayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cast_stream_api_cast_s__token__get: {
         parameters: {
             query?: never;
@@ -27479,6 +27615,38 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    airplay_screen_api_cast_tv__grant___rating_key__mp4_get: {
+        parameters: {
+            query?: {
+                l?: boolean;
+            };
+            header?: never;
+            path: {
+                grant: string;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

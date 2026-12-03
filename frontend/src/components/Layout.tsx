@@ -7,6 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
 import { setFades, setPlayerOptions } from '../player/engine'
+import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
@@ -155,6 +156,8 @@ export function Layout() {
       }),
     [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
   )
+  // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
+  useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
