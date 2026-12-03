@@ -1,7 +1,7 @@
 {
   "name": "Plekstender",
   "short_name": "Plekstender",
-  "description": "Rate, tidy and curate your Plex music library.",
+  "description": "A Plex client and self-hosted companion app for your music library.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

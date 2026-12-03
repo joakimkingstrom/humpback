@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A self-hosted companion for Plex & Plexamp music libraries: a player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
+A Plex client and self-hosted companion app for your Plex & Plexamp music library: a player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
 
 **Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
 
