@@ -24,6 +24,7 @@ import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { useWidth } from '../player/sidePanels'
 import { About, LyricsView, useLyrics } from './AboutLyrics'
+import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
 import { CastButton } from './CastButton'
@@ -809,23 +810,25 @@ function Panel({ serverId, item, player, tab, open }: { serverId: number; item: 
       inert={!open}
     >
       {open && <Sizer which="np" label="The width of About and lyrics" />}
-      <div role="tablist" className="flex gap-1 p-3 pr-12">
-        {(['about', 'lyrics'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setPanel(t)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-          >
-            {t === 'about' ? 'About' : 'Lyrics'}
-          </button>
-        ))}
-      </div>
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
-      </div>
+      <FlagArea>
+        <div role="tablist" className="flex gap-1 p-3 pr-12">
+          {(['about', 'lyrics'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setPanel(t)}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
+            >
+              {t === 'about' ? 'About' : 'Lyrics'}
+            </button>
+          ))}
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+          {tab === 'about' ? <About serverId={serverId} item={item} /> : <LyricsView serverId={serverId} item={item} player={player} />}
+        </div>
+      </FlagArea>
     </aside>
   )
 }

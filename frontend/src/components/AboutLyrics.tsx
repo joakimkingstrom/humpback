@@ -6,7 +6,7 @@ import { formatCount } from '../format'
 import { Stars } from './library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
 import { countryName } from '../places'
-import { FlagBackdrop, FlagIcon } from './Flag'
+import { FlagBackdrop } from './Flag'
 import { seek, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 
@@ -39,8 +39,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   ]
   const picture = a ? imageUrl(serverId, a.art ?? a.thumb, 900) : null
   return (
-    // (At least as tall as the panel: the flag's at its foot, however little there is to say.)
-    <div className="relative isolate flex min-h-full flex-col space-y-6 text-sm leading-relaxed">
+    <div className="relative space-y-6 text-sm leading-relaxed">
       {a && (
         <section className="relative">
           <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
@@ -49,7 +48,6 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
             <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline">
               {a.title}
             </button>
-            {a.country && <FlagIcon code={a.country} className="h-[1.1rem]" />}
           </h3>
           {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
           {facts.length > 0 && (
@@ -136,7 +134,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
         </p>
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
-      {/* Where they're from: its flag across the foot, faded (as in the mockup). */}
+      {/* Where they're from: its flag across the panel's foot, faded (as in the mockup). */}
       <FlagBackdrop code={a?.country} />
     </div>
   )

@@ -3,6 +3,7 @@ import { current, usePlayer } from '../player/engine'
 import { infoTab, INFO_SECONDS, showInfo, usePanels, useWidth } from '../player/sidePanels'
 import { About, LyricsView } from './AboutLyrics'
 import { PinIcon } from './QueuePanel'
+import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
 import { Tooltip } from './Tooltip'
 
@@ -44,59 +45,61 @@ export function InfoSide() {
     >
       {on && <Sizer which="info" label="The width of About and lyrics" />}
       <div aria-hidden className="side-blur to-left" />
-      <div className="relative flex h-full flex-col bg-surface/15" style={{ width }}>
-        {timed && (
-          <div
-            ref={timer}
-            key={opened}
-            data-testid="info-timer"
-            className="info-timer absolute inset-x-0 top-0 z-[2] h-0.5 origin-left bg-accent group-hover/info:[animation-play-state:paused]"
-            style={{ animationDuration: `${INFO_SECONDS}s` }}
-          />
-        )}
-        <div role="tablist" className="flex items-center gap-1 px-3 pb-1.5 pt-3">
-          {(['about', 'lyrics'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={info.tab === t}
-              onClick={() => infoTab(t)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${info.tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
-            >
-              {t === 'about' ? 'About' : 'Lyrics'}
-            </button>
-          ))}
-          <span className="flex-1" />
-          <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>
-            <button
-              type="button"
-              aria-label={info.pinned ? 'Unpin About and lyrics' : 'Pin About and lyrics'}
-              onClick={() => {
-                showInfo(true, !info.pinned)
-                setOpened((n) => n + 1)
-              }}
-              className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${info.pinned ? 'text-accent' : 'text-muted hover:text-text'}`}
-            >
-              <PinIcon off={info.pinned} />
-            </button>
-          </Tooltip>
-          <Tooltip content={info.pinned ? 'Hide (it stays pinned)' : 'Close'}>
-            <button
-              type="button"
-              aria-label="Close About and lyrics"
-              onClick={() => showInfo(false)}
-              className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
-          </Tooltip>
-        </div>
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-28 [--flag-foot:var(--np-bottom,0px)]">
-          {on && item && player.serverId !== null && (info.tab === 'about' ? <About serverId={player.serverId} item={item} /> : <LyricsView serverId={player.serverId} item={item} player={player} />)}
-        </div>
+      <div className="relative isolate flex h-full flex-col bg-surface/15" style={{ width }}>
+        <FlagArea foot="var(--np-bottom, 0px)">
+          {timed && (
+            <div
+              ref={timer}
+              key={opened}
+              data-testid="info-timer"
+              className="info-timer absolute inset-x-0 top-0 z-[2] h-0.5 origin-left bg-accent group-hover/info:[animation-play-state:paused]"
+              style={{ animationDuration: `${INFO_SECONDS}s` }}
+            />
+          )}
+          <div role="tablist" className="flex items-center gap-1 px-3 pb-1.5 pt-3">
+            {(['about', 'lyrics'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={info.tab === t}
+                onClick={() => infoTab(t)}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${info.tab === t ? 'bg-text text-bg' : 'text-muted hover:text-text'}`}
+              >
+                {t === 'about' ? 'About' : 'Lyrics'}
+              </button>
+            ))}
+            <span className="flex-1" />
+            <Tooltip content={info.pinned ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}>
+              <button
+                type="button"
+                aria-label={info.pinned ? 'Unpin About and lyrics' : 'Pin About and lyrics'}
+                onClick={() => {
+                  showInfo(true, !info.pinned)
+                  setOpened((n) => n + 1)
+                }}
+                className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${info.pinned ? 'text-accent' : 'text-muted hover:text-text'}`}
+              >
+                <PinIcon off={info.pinned} />
+              </button>
+            </Tooltip>
+            <Tooltip content={info.pinned ? 'Hide (it stays pinned)' : 'Close'}>
+              <button
+                type="button"
+                aria-label="Close About and lyrics"
+                onClick={() => showInfo(false)}
+                className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+              >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-28">
+            {on && item && player.serverId !== null && (info.tab === 'about' ? <About serverId={player.serverId} item={item} /> : <LyricsView serverId={player.serverId} item={item} player={player} />)}
+          </div>
+        </FlagArea>
       </div>
     </aside>
   )
