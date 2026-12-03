@@ -19,6 +19,7 @@ import {
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
 import { isLossless, targetFor, type Target } from './quality'
+import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -261,50 +262,103 @@ export function playingTime(): number {
   return decks ? playing().el.currentTime : state.position
 }
 
-// --- karaoke: the voice quieter (an experiment) ------------------------------------------------
+// --- the sound on its way out: levelling, downmixing, karaoke's voice -------------------------
 
-// The middle of the stereo (where the singer usually is) taken out of both sides, the bass and
-// the very top kept. Once the decks go through Web Audio they stay there; off, the cut is 0.
-let voice: { ctx: AudioContext; cuts: GainNode[] } | null = null
+// One Web Audio chain for both decks, made the first time something needs it (and kept: an
+// element given to Web Audio stays there). Each deck: its level (the track's gain, from
+// loudness levelling and DSD gain) into the limiter, and beside it karaoke's voice cut (the
+// middle of the stereo, the bass and very top kept: 0 unless it's on). Then the limiter (Web
+// Audio's is stereo, so through the chain everything is) and the output, in stereo when
+// downmixing. Safari doesn't get it for levelling: an element in Web Audio may not reach
+// AirPlay, so there levelling only turns tracks down, by the element's volume.
+type Chain = { ctx: AudioContext; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
+let chain: Chain | null = null
+let levelling: Levelling = NO_LEVELLING
+
+function makeChain(): Chain | null {
+  if (chain) return chain
+  if (typeof window === 'undefined' || !('AudioContext' in window)) return null
+  try {
+    const ctx = new AudioContext()
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.connect(ctx.destination)
+    const levels: GainNode[] = []
+    const cuts: GainNode[] = []
+    for (const d of getDecks()) {
+      const source = ctx.createMediaElementSource(d.el)
+      const level = ctx.createGain()
+      source.connect(level)
+      level.connect(limiter)
+      const split = ctx.createChannelSplitter(2)
+      level.connect(split)
+      const mid = ctx.createGain()
+      mid.gain.value = 0.5
+      split.connect(mid, 0)
+      split.connect(mid, 1)
+      const low = ctx.createBiquadFilter()
+      low.type = 'highpass'
+      low.frequency.value = 160
+      const high = ctx.createBiquadFilter()
+      high.type = 'lowpass'
+      high.frequency.value = 7000
+      const cut = ctx.createGain()
+      cut.gain.value = 0
+      const merge = ctx.createChannelMerger(2)
+      mid.connect(low).connect(high).connect(cut)
+      cut.connect(merge, 0, 0)
+      cut.connect(merge, 0, 1)
+      merge.connect(limiter)
+      levels.push(level)
+      cuts.push(cut)
+    }
+    chain = { ctx, levels, cuts, limiter }
+    tuneChain()
+    return chain
+  } catch {
+    return null
+  }
+}
+
+/** The limiter (on: catches anything over -1 dB; off: lets everything through) and the output
+ * (stereo when downmixing, else as many channels as the device has). */
+function tuneChain() {
+  if (!chain) return
+  const { limiter, ctx } = chain
+  const on = levelling.limiter
+  limiter.threshold.value = on ? -1 : 0
+  limiter.knee.value = 0
+  limiter.ratio.value = on ? 20 : 1
+  limiter.attack.value = 0.002
+  limiter.release.value = 0.15
+  ctx.destination.channelCount = levelling.downmix ? 2 : Math.max(2, ctx.destination.maxChannelCount)
+  ctx.destination.channelInterpretation = 'speakers'
+}
+
+const safari = () => typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
+
+/** The levelling chosen (Layout, from the player's settings). */
+export function setLevelling(next: Levelling) {
+  levelling = next
+  if (!safari() && (next.on || next.downmix || next.dsd > 0)) makeChain()
+  tuneChain()
+  applyVolume()
+}
+
+/** A deck's track's gain (linear): in the chain, its level; else folded into its volume. */
+function levelOf(d: Deck): number {
+  const at = d.itemId === null ? -1 : state.items.findIndex((x) => x.item_id === d.itemId)
+  if (at < 0) return 1
+  return gainOf(trackDb(state.items[at], levelling, asAlbum(state.items, at), Boolean(chain) && levelling.limiter))
+}
 
 /** Turn the voice down (karaoke), or back. Where Web Audio can't, nothing changes. */
 export function setVoiceQuieter(on: boolean) {
-  if (!voice) {
-    if (!on || typeof window === 'undefined' || !('AudioContext' in window)) return
-    try {
-      const ctx = new AudioContext()
-      const cuts = getDecks().map((d) => {
-        const source = ctx.createMediaElementSource(d.el)
-        const split = ctx.createChannelSplitter(2)
-        const merge = ctx.createChannelMerger(2)
-        source.connect(split)
-        split.connect(merge, 0, 0)
-        split.connect(merge, 1, 1)
-        const mid = ctx.createGain()
-        mid.gain.value = 0.5
-        split.connect(mid, 0)
-        split.connect(mid, 1)
-        const low = ctx.createBiquadFilter()
-        low.type = 'highpass'
-        low.frequency.value = 160
-        const high = ctx.createBiquadFilter()
-        high.type = 'lowpass'
-        high.frequency.value = 7000
-        const cut = ctx.createGain()
-        cut.gain.value = 0
-        mid.connect(low).connect(high).connect(cut)
-        cut.connect(merge, 0, 0)
-        cut.connect(merge, 0, 1)
-        merge.connect(ctx.destination)
-        return cut
-      })
-      voice = { ctx, cuts }
-    } catch {
-      return
-    }
-  }
-  if (voice.ctx.state === 'suspended') void voice.ctx.resume()
-  for (const cut of voice.cuts) cut.gain.setTargetAtTime(on ? -1 : 0, voice.ctx.currentTime, 0.08)
+  if (!chain && !on) return
+  const c = makeChain()
+  if (!c) return
+  if (c.ctx.state === 'suspended') void c.ctx.resume()
+  for (const cut of c.cuts) cut.gain.setTargetAtTime(on ? -1 : 0, c.ctx.currentTime, 0.08)
+  applyVolume()
 }
 
 // --- casting: a remote player (a Chromecast) instead of the decks ------------------------------
@@ -370,10 +424,16 @@ export function remoteEnded() {
 function applyVolume() {
   if (remote) remote.volume(state.volume, state.muted)
   if (!decks) return
-  for (const d of decks) {
-    d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain))
+  decks.forEach((d, i) => {
+    const level = levelOf(d)
+    if (chain) {
+      chain.levels[i].gain.value = level
+      if (chain.ctx.state === 'suspended' && !d.el.paused) void chain.ctx.resume()
+    }
+    // (Without the chain, the element's volume can only turn a track down: never past 1.)
+    d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain * (chain ? 1 : Math.min(1, level))))
     d.el.muted = state.muted
-  }
+  })
 }
 
 // --- fades (phase 4: sweet fades, and when you skip) ------------------------------------------
@@ -523,6 +583,7 @@ function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
     deck.el.src = sourceFor(item)
+    applyVolume() // (its own level)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
   } else if (deck.el.readyState >= 1) {
     deck.el.currentTime = at // (the same song again: from the start, or from `at`)

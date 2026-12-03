@@ -12038,6 +12038,42 @@ export interface components {
              */
             quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
+             * Loudness
+             * @description Loudness levelling: each track played at the same loudness (Plex's analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
+             * @default false
+             */
+            loudness: boolean;
+            /**
+             * Preamp Db
+             * @description Levelling: dB to add to the reference level.
+             * @default 0
+             */
+            preamp_db: number;
+            /**
+             * Limiter
+             * @description Levelling: a limiter at the end, so a track turned up never clips.
+             * @default true
+             */
+            limiter: boolean;
+            /**
+             * Dsd Gain Db
+             * @description dB added to DSD files (they're quiet as PCM).
+             * @default 0
+             */
+            dsd_gain_db: number;
+            /**
+             * Headroom Db
+             * @description Levelling without the limiter: dB everything is turned down, so the loudest have room before they clip.
+             * @default 0
+             */
+            headroom_db: number;
+            /**
+             * Downmix
+             * @description Multichannel files (5.1…) played as stereo.
+             * @default false
+             */
+            downmix: boolean;
+            /**
              * Moar Pick
              * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
              * @default 0.5
@@ -12860,6 +12896,16 @@ export interface components {
             gain: number | null;
             /** Peak */
             peak: number | null;
+            /**
+             * Album Gain
+             * @description Its album's gain to the reference level, dB (Plex's).
+             */
+            album_gain?: number | null;
+            /**
+             * Album Peak
+             * @description Its album's peak (Plex's).
+             */
+            album_peak?: number | null;
             /**
              * Start Ramp
              * @description The intro's level rising: (dB, seconds from the start) pairs.

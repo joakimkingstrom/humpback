@@ -98,6 +98,8 @@ class QueueItem:
     loudness: float | None
     gain: float | None
     peak: float | None
+    album_gain: float | None
+    album_peak: float | None
     start_ramp: list[tuple[float, float]] = field(default_factory=list)
     end_ramp: list[tuple[float, float]] = field(default_factory=list)
 
@@ -122,6 +124,8 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
         loudness=_float(stream.get("loudness")),
         gain=_float(stream.get("gain")),
         peak=_float(stream.get("peak")),
+        album_gain=_float(stream.get("albumGain")),
+        album_peak=_float(stream.get("albumPeak")),
         start_ramp=parse_ramp(stream.get("startRamp")),
         end_ramp=parse_ramp(stream.get("endRamp")),
     )

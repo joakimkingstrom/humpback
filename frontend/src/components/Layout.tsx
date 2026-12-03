@@ -6,7 +6,7 @@ import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
-import { setFades, setPlayerOptions } from '../player/engine'
+import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useTheme } from '../theme'
@@ -155,6 +155,12 @@ export function Layout() {
         skipSeconds: playerSettings.skip_fade_seconds,
       }),
     [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
+  )
+  // The engine follows the levelling chosen (and downmixing).
+  const { loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix } = playerSettings
+  useEffect(
+    () => setLevelling({ on: loudness, preamp: preamp_db, limiter, dsd: dsd_gain_db, headroom: headroom_db, downmix }),
+    [loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix],
   )
   // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
   useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])

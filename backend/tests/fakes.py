@@ -668,6 +668,8 @@ class FakePlayQueues:
         "loudness": -9.5,
         "gain": -3.1,
         "peak": 0.98,
+        "albumGain": -4.2,
+        "albumPeak": 0.99,
         "startRamp": "-51.00 0.00;-9.76 0.40;3.05 8.50;",
         "endRamp": "-51.00 0.15;-20.50 4.55;6.35 10.55;",
     }
