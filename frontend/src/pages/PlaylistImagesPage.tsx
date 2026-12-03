@@ -201,8 +201,9 @@ function Presets({ serverId }: { serverId: number }) {
             </Button>
             <div className="flex items-end gap-3 border-t border-border pt-3">
               <p className="flex-1 text-xs text-muted">As small as Plexamp’s lists show it: still readable?</p>
-              <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={160} className="size-[72px]" />
-              <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={120} className="size-11" />
+              {/* (The big one, shown small: the same picture, no more asked of the server.) */}
+              <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-[72px]" />
+              <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-11" />
             </div>
             <div className="space-y-2 border-t border-border pt-3">
               <p className="text-sm font-medium">Other names</p>

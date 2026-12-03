@@ -7,13 +7,13 @@ import { api, unwrap, type Schemas } from './client'
 type Source = Required<Pick<Schemas['StationSource'], 'kind'>> & Schemas['StationSource']
 export type StationRules = Required<Schemas['StationRules']>
 export type StationSpec = Required<Omit<Schemas['StationSpec'], 'source' | 'dials'>> & { source: Source; dials: Required<Schemas['Dials']> }
-export type RadioStation = StationSpec & { id: number; name: string; picture: number; picture_preset: number | null; rules: StationRules; ready_made: string | null }
-export type RadioStationIn = StationSpec & { name: string; picture: number; picture_preset: number | null; rules: StationRules }
+export type RadioStation = StationSpec & { id: number; name: string; picture: number; picture_preset: number | null; picture_colours?: string[] | null; rules: StationRules; ready_made: string | null }
+export type RadioStationIn = StationSpec & { name: string; picture: number; picture_preset: number | null; picture_colours?: string[] | null; rules: StationRules }
 
 /** A station's picture: its name in its playlist image look, drawn by the server (the address
  * changes with what it shows, so a browser keeps it until then). */
-export function stationPicture(serverId: number, st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset'>, size = 300): string {
-  const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${st.name}`)
+export function stationPicture(serverId: number, st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset' | 'picture_colours'>, size = 300): string {
+  const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
   return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
 }
 export type RadioSong = Schemas['RadioSong']
@@ -48,6 +48,14 @@ export function fetchRadioNext(serverId: number, station: StationSpec, history: 
       body: { station, history: history.slice(-500), count, elapsed_s: Math.max(0, Math.round(elapsedS)) },
     }),
   ).then((r) => r.songs)
+}
+
+export type GuestDj = Schemas['GuestDjIn']['dj']
+
+/** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
+ * that just started), on the way to `next` (the next of yours). */
+export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<RadioSong[]> {
+  return unwrap(api.POST('/api/servers/{server_id}/radio/dj', { params: { path: { server_id: serverId } }, body: { ...body, avoid: body.avoid?.slice(-2000) } })).then((r) => r.songs)
 }
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */

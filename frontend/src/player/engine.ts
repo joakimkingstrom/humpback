@@ -17,7 +17,7 @@ import {
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
-import { fetchRadioNext, specOf, type StationRules, type StationSpec } from '../api/radio'
+import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
  * The player's engine: a plain module, made once, outside React, so navigating, re-rendering
@@ -55,8 +55,11 @@ export type PlayerState = {
   error: string | null
   /** A station of Plekstender's playing (its dials can be turned while it plays). */
   station: PlayingStation | null
-  /** Queue items the station's DJ put in to lead the way (marked in the queue). */
+  /** Queue items a DJ put in (a station's, or the one on what's playing; marked in the queue). */
   dj: number[]
+  /** The DJ on what's playing (not a station: it has its own), kept in this browser; null:
+   * none. Its tracks go in after each of yours as it starts. */
+  guestDj: GuestDj | null
   /** A passing word ("MOAR! … plays next"), gone after a few seconds. */
   note: string | null
   /** The queue items MOAR! added (marked in the queue). */
@@ -94,6 +97,16 @@ function loadSaved(): Partial<Saved> {
 
 const saved = loadSaved()
 
+const GUEST_DJ_KEY = 'plekstender-guest-dj'
+function loadGuestDj(): GuestDj | null {
+  try {
+    const dj = localStorage.getItem(GUEST_DJ_KEY)
+    return dj && ['bridge', 'stretch', 'gemini', 'freeze', 'contempo', 'groupie'].includes(dj) ? (dj as GuestDj) : null
+  } catch {
+    return null
+  }
+}
+
 let state: PlayerState = {
   serverId: null,
   queueId: null,
@@ -112,6 +125,7 @@ let state: PlayerState = {
   error: null,
   station: null,
   dj: [],
+  guestDj: loadGuestDj(),
   note: null,
   moar: [],
 }
@@ -474,6 +488,7 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
     remember()
     await windowAround(item.item_id)
     void topUp()
+    void djAfter(item)
     try {
       await remote.load(item, at, autoplay)
     } catch (error) {
@@ -505,6 +520,7 @@ async function playIndex(index: number, { at = 0, autoplay = true, fade }: { at?
   remember()
   await windowAround(item.item_id)
   void topUp()
+  void djAfter(item)
   if (autoplay) {
     stopAudio() // (a preview playing stops)
     if (crossing) ramp(deck, fade!.in, fadeIn)
@@ -642,6 +658,7 @@ export async function start(serverId: number, what: QueueSource, label: string |
   // Plex's radios roam as far as the setting says.
   if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
+  djDone.clear()
   set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [] })
   try {
     const q = await createQueue(serverId, what)
@@ -796,6 +813,49 @@ export function tuneStation(dials: StationSpec['dials']): Promise<void> {
     await topUp(true)
   })
   return tuning
+}
+
+// The items the DJ on what's playing has seen to (its tracks went in after them, or it had none).
+const djDone = new Set<number>()
+
+/** The DJ on what's playing: as one of yours starts (not one a DJ or MOAR! put in), its tracks
+ * go in right after it, on the way to the next of yours. */
+async function djAfter(item: QueueItem): Promise<void> {
+  const dj = state.guestDj
+  if (!dj || state.station || state.serverId === null || state.queueId === null) return
+  if (djDone.has(item.item_id) || state.dj.includes(item.item_id) || state.moar.includes(item.item_id)) return
+  djDone.add(item.item_id)
+  const [serverId, queueId] = [state.serverId, state.queueId]
+  const at = state.items.findIndex((x) => x.item_id === item.item_id)
+  const next = state.items.slice(at + 1).find((x) => !state.dj.includes(x.item_id) && !state.moar.includes(x.item_id))
+  try {
+    const songs = await fetchGuestDj(serverId, { dj, after: item.rating_key, next: next?.rating_key ?? null, avoid: state.items.map((x) => x.rating_key) })
+    if (!songs.length || state.queueId !== queueId || state.guestDj !== dj) return
+    const had = new Set(state.items.map((x) => x.item_id))
+    const keys = songs.map((x) => x.rating_key)
+    const q = await addToQueue(serverId, queueId, keys, item.item_id)
+    const added = q.items.filter((x) => !had.has(x.item_id) && keys.includes(x.rating_key)).map((x) => x.item_id)
+    set({ version: q.version, total: q.total, dj: [...state.dj, ...added] })
+    await windowAround(current()?.item_id ?? item.item_id, true)
+    if (decks) spare().itemId = null // (what's next has changed)
+    remember()
+  } catch {
+    // (no DJ this time: the queue plays on as it was)
+  }
+}
+
+/** The DJ on what's playing (kept in this browser): it starts with what's playing now. */
+export function setGuestDj(dj: GuestDj | null) {
+  set({ guestDj: dj })
+  try {
+    if (dj) localStorage.setItem(GUEST_DJ_KEY, dj)
+    else localStorage.removeItem(GUEST_DJ_KEY)
+  } catch {
+    // private browsing: just for now
+  }
+  djDone.clear()
+  const item = current()
+  if (dj && item) void djAfter(item)
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with

@@ -17,6 +17,7 @@ from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.routes.playlist_art import artist_mbid, sample_covers
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    GuestDjIn,
     RadioNextIn,
     RadioNextOut,
     RadioStationIn,
@@ -26,7 +27,7 @@ from plekstender.api.schemas import (
     StationSpec,
 )
 from plekstender.db.models import PlaylistArtPreset, RadioStation, UserServer
-from plekstender.player import radio
+from plekstender.player import guest_dj, radio
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
 from plekstender.playlists.definition import Dials
@@ -66,6 +67,7 @@ def _out(s: RadioStation) -> RadioStationOut:
         name=s.name,
         picture=s.picture,
         picture_preset=s.picture_preset,
+        picture_colours=s.picture_colours,
         rules=StationRules.model_validate(s.rules),
         ready_made=s.ready_made,
         **spec.model_dump(),
@@ -133,6 +135,7 @@ async def create_station(
         name=body.name,
         picture=body.picture,
         picture_preset=body.picture_preset,
+        picture_colours=body.picture_colours,
         spec=_spec(body),
         rules=body.rules.model_dump(),
         position=(last or 0) + 1,
@@ -151,6 +154,7 @@ async def update_station(
     station.name = body.name
     station.picture = body.picture
     station.picture_preset = body.picture_preset
+    station.picture_colours = body.picture_colours
     station.spec = _spec(body)
     station.rules = body.rules.model_dump()
     await db.commit()
@@ -172,7 +176,8 @@ async def station_picture(
     cipher: CipherDep,
     size: Annotated[int, Query(ge=120, le=1000)] = 300,
 ) -> RawResponse:
-    """A station's picture: its name in its playlist image look (drawn once, then kept)."""
+    """A station's picture: its name in its playlist image look, in its own colours if it has
+    them (drawn once, then kept)."""
     us = await get_user_server(db, user, server_id)
     station = await _station(db, us, station_id)
     preset = (
@@ -181,6 +186,8 @@ async def station_picture(
     if preset is None or preset.server_id != us.server_id:
         preset = await images.default_preset(db, us.server_id)
     style = ArtStyle.model_validate(preset.style)
+    if station.picture_colours:
+        style = style.model_copy(update={"colors": station.picture_colours})
     key = hashlib.sha256(
         json.dumps([style.model_dump(mode="json"), station.name, station.picture, size]).encode()
     ).hexdigest()[:32]
@@ -239,5 +246,25 @@ async def next_songs(
     client = server_client(us, cipher, settings, http)
     songs = await radio.next_songs(
         db, client, us, user.id, body.station, body.history, body.count, body.elapsed_s
+    )
+    return RadioNextOut(songs=songs)
+
+
+@router.post("/dj", response_model=RadioNextOut)
+async def dj_songs(
+    server_id: int,
+    body: GuestDjIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> RadioNextOut:
+    """A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
+    one that just started (none when it has nothing to add there)."""
+    us = await get_user_server(db, user, server_id)
+    client = server_client(us, cipher, settings, http)
+    songs = await guest_dj.guest_songs(
+        db, client, us, user.id, body.dj, body.after, body.next, body.avoid
     )
     return RadioNextOut(songs=songs)

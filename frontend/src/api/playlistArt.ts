@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, postRaw, unwrap, type Schemas } from './client'
+import { ApiError, api, postRaw, unwrap, type Schemas } from './client'
 
 export type ArtStyle = Schemas['ArtStyle']
 export type ArtPreset = Schemas['PlaylistArtPresetOut']
@@ -60,6 +60,9 @@ export function useArtPreview(serverId: number, body: Schemas['ArtPreviewIn'] | 
     enabled: body !== null,
     placeholderData: keepPreviousData,
     staleTime: Infinity,
+    // Too many at once (changing looks quickly): it asks again a moment later, not an error.
+    retry: (failures, error) => error instanceof ApiError && error.status === 429 && failures < 4,
+    retryDelay: (failures) => 1500 * 2 ** failures,
   })
 }
 

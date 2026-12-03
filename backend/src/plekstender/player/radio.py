@@ -10,7 +10,11 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
   the sonic path between them lead the way (1-2 when they're fairly close, up to 5 when
   far apart);
 - the energy arc: the energy dial follows an arc instead, building up for half an hour, then
-  winding down for a quarter of one, and round again.
+  winding down for a quarter of one, and round again;
+- or one of the Plex DJs (see plekstender.player.guest_dj): stretch (each pick from anywhere,
+  a sonic path leading there), gemini (the closest-sounding track after each pick), freeze (two
+  like each), contempo (one from the same era after each) or groupie (another by the same
+  artist after each).
 
 Nothing is kept on the server: the client sends the station and what it has played, and asks
 for the next few songs (its dials can change at any time, and the next picks follow them).
@@ -20,18 +24,25 @@ from __future__ import annotations
 
 import random
 import time
-from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.schemas import RadioSong, StationSpec
-from plekstender.db.models import Playlist, Track, UserServer
+from plekstender.db.models import Album, Playlist, UserServer
+from plekstender.player.guest_dj import (
+    ERA,
+    FREEZE,
+    STRETCH_MOST,
+    bridge_length,
+    evenly,
+    nearest,
+    sonic_path,
+)
 from plekstender.playlists.builder import Song, add_energy, matching_songs, weights
 from plekstender.playlists.definition import Definition, Dials
 from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
 ARTIST_GAP = 3  # an artist doesn't come back within this many songs (when there's a choice)
@@ -49,25 +60,6 @@ def arc_energy(elapsed_s: float) -> int:
     t = elapsed_s % (ARC_UP_S + ARC_DOWN_S)
     level = -1 + 3 * t / ARC_UP_S if t < ARC_UP_S else 2 - 3 * (t - ARC_UP_S) / ARC_DOWN_S
     return max(-2, min(2, round(level)))
-
-
-def bridge_length(path: int) -> int:
-    """How many songs lead the way, by how many songs the sonic path between two has."""
-    if path <= 0:
-        return 0
-    for most, n in ((4, 1), (10, 2), (18, 3), (28, 4)):
-        if path <= most:
-            return min(n, path)
-    return min(5, path)
-
-
-def evenly(items: Sequence[int], n: int) -> list[int]:
-    """n of the items, spread evenly along them (in order)."""
-    if n <= 0 or not items:
-        return []
-    if n >= len(items):
-        return list(items)
-    return [items[round((i + 1) * len(items) / (n + 1)) - 1] for i in range(n)]
 
 
 async def _pool(db: AsyncSession, us: UserServer, user_id: int, spec: StationSpec) -> list[Song]:
@@ -167,6 +159,14 @@ async def next_songs(
             RadioSong(rating_key=s.rating_key, title=s.title, artist=s.artist, bridge=bridge)
         )
 
+    years = await _years(db, us, songs) if spec.dj == "contempo" else {}
+
+    def extra(s: Song | None) -> bool:
+        if s is not None and fresh(s, set()):
+            take(s, bridge=True)
+            return True
+        return False
+
     picks = 0
     while picks < count:
         dials = spec.dials
@@ -179,8 +179,8 @@ async def next_songs(
         near_keys: list[int] = []
         if prev is None:
             pick = _choose([s for s in _seeds(spec, allowed) if fresh(s, set())], dials, rng)
-        else:
-            near_keys = await _near(client, prev)
+        elif spec.dj != "stretch":  # (a stretch goes anywhere: its path leads there)
+            near_keys = await nearest(client, prev)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
                 pick = _choose(near, dials, rng)
@@ -191,14 +191,49 @@ async def next_songs(
             pick = _choose(pool, dials, rng)
         if pick is None:
             break  # (nothing left to play)
-        if spec.dj == "bridge" and prev is not None and pick.rating_key not in near_keys:
-            for key in await _bridge(client, us, db, prev, pick.rating_key):
-                s = by_key.get(key)
-                if s is not None and fresh(s, set()):
-                    take(s, bridge=True)
+        far = pick.rating_key not in near_keys
+        if prev is not None and (spec.dj == "stretch" or (spec.dj == "bridge" and far)):
+            path = await sonic_path(client, db, us, prev, pick.rating_key)
+            on = [k for k in path if k in by_key]
+            n = bridge_length(len(on)) if spec.dj == "bridge" else min(STRETCH_MOST, len(on))
+            for key in evenly(on, n):
+                extra(by_key[key])
         take(pick)
         picks += 1
+        # The Plex DJs that add after each pick.
+        if spec.dj in ("gemini", "freeze"):
+            added = 0
+            for key in await nearest(client, pick.rating_key):
+                if added == (1 if spec.dj == "gemini" else FREEZE):
+                    break
+                added += extra(by_key.get(key))
+        elif spec.dj == "groupie":
+            same = [s for s in allowed if s.artist_key == pick.artist_key and fresh(s, set())]
+            extra(_choose(same, dials, rng))
+        elif spec.dj == "contempo" and years.get(pick.album_key) is not None:
+            year = years[pick.album_key]
+            era = [
+                s
+                for s in allowed
+                if s.artist_key != pick.artist_key
+                and abs((years.get(s.album_key) or -99) - year) <= ERA
+                and fresh(s, set())
+            ]
+            extra(_choose(era, dials, rng))
     return out
+
+
+async def _years(db: AsyncSession, us: UserServer, songs: list[Song]) -> dict[int | None, int]:
+    """Each album's year (for contempo)."""
+    keys = {s.album_key for s in songs if s.album_key is not None}
+    if not keys:
+        return {}
+    rows = await db.execute(
+        select(Album.rating_key, Album.year).where(
+            Album.server_id == us.server_id, Album.rating_key.in_(keys), Album.year.is_not(None)
+        )
+    )
+    return {key: year for key, year in rows.tuples() if year is not None}
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
@@ -211,39 +246,3 @@ def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
     if spec.source.kind == "song":
         return [s for s in allowed if s.rating_key == ref] or allowed
     return allowed
-
-
-async def _near(client: PlexServerClient, key: int) -> list[int]:
-    try:
-        items = await client.nearest(key, limit=40)
-    except PlexError:
-        return []
-    out = []
-    for item in items:
-        try:
-            out.append(int(item.get("ratingKey") or 0))
-        except TypeError, ValueError:
-            continue
-    return [k for k in out if k]
-
-
-async def _bridge(
-    client: PlexServerClient, us: UserServer, db: AsyncSession, start: int, end: int
-) -> list[int]:
-    """The songs leading from one to the other: a few from Plex's sonic path between them."""
-    song = await db.get(Track, (us.server_id, start))
-    if song is None:
-        return []
-    try:
-        path = await client.sonic_path(song.section_key, start, end)
-    except PlexError:
-        return []
-    keys: list[int] = []
-    for item in path:
-        try:
-            k = int(item.get("ratingKey") or 0)
-        except TypeError, ValueError:
-            continue
-        if k and k not in (start, end):
-            keys.append(k)
-    return evenly(keys, bridge_length(len(keys)))

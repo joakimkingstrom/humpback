@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from typing import Any, Literal, get_args
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from plekstender.config import AccessMode
 from plekstender.playlists.definition import Definition, Dials
@@ -3980,7 +3980,10 @@ class StationRules(BaseModel):
     back: bool = True
 
 
-StationDj = Literal["none", "bridge", "arc"]
+StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
+# A DJ for anything that plays (an album, a playlist, tracks): Plekstender's bridge, or one of
+# the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
+GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
 
 
 class StationSpec(BaseModel):
@@ -3989,9 +3992,12 @@ class StationSpec(BaseModel):
     source: StationSource = Field(default_factory=StationSource)
     dj: StationDj = Field(
         default="bridge",
-        description="none; bridge (a few songs that lead from one to the next when they're far "
-        "apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds "
-        "down).",
+        description="Plekstender's: none; bridge (a few songs that lead from one to the next when "
+        "they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, "
+        "then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the "
+        "next, further afield); gemini (the closest-sounding track after each); freeze (two "
+        "more like each, holding the mood); contempo (one from the same era after each); "
+        "groupie (another by the same artist after each).",
     )
     left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
     dials: Dials = Field(default_factory=Dials)
@@ -4003,6 +4009,15 @@ class RadioStationIn(StationSpec):
     picture_preset: int | None = Field(
         default=None,
         description="Its picture's look: a playlist image preset (None: the server's default).",
+    )
+    picture_colours: (
+        list[Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]] | None
+    ) = Field(
+        default=None,
+        min_length=3,
+        max_length=3,
+        description="Its picture in colours of its own (the look's three, changed); None: the "
+        "look's.",
     )
     rules: StationRules = Field(default_factory=StationRules)
 
@@ -4022,6 +4037,17 @@ class RadioNextIn(BaseModel):
     history: list[int] = Field(default_factory=list, max_length=500)
     count: int = Field(default=5, ge=1, le=15)
     elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
+
+
+class GuestDjIn(BaseModel):
+    """A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
+    right after it), the next of yours after it (for the sonic paths), and what's in the queue
+    (not played again)."""
+
+    dj: GuestDj
+    after: int
+    next: int | None = None
+    avoid: list[int] = Field(default_factory=list, max_length=2000)
 
 
 class RadioSong(BaseModel):
