@@ -113,7 +113,8 @@ services:
       retries: 3
       start_period: 90s
 
-  # Optional image search for artist logos: `docker compose --profile search up -d`.
+  # Optional image search for artist logos: `docker compose --profile search up -d`, or
+  # COMPOSE_PROFILES=search in .env (with any other profiles, comma-separated).
   # Not published on any port; only Plekstender can reach it.
   searxng:
     image: searxng/searxng:2026.11.26-b5605b8f2
@@ -145,9 +146,10 @@ services:
 
   # Optional: Plekstender on your tailnet, over HTTPS (https://<name>.<tailnet>.ts.net), and on
   # the internet too if you turn on Funnel (Settings -> Admin -> Tailscale):
-  # `docker compose --profile tailscale up -d`. Sign it in with the link on that page, or set
-  # TAILSCALE_AUTHKEY in .env. Needs MagicDNS and HTTPS certificates on in the tailnet's admin
-  # console. Userspace networking: no extra capabilities or /dev/net/tun.
+  # `docker compose --profile tailscale up -d`, or COMPOSE_PROFILES=tailscale in .env. Sign it
+  # in with the link on that page, or set TAILSCALE_AUTHKEY in .env. Needs MagicDNS and HTTPS
+  # certificates on in the tailnet's admin console. Userspace networking: no extra capabilities
+  # or /dev/net/tun.
   tailscale:
     image: tailscale/tailscale:stable
     profiles: ["tailscale"]
@@ -179,7 +181,8 @@ services:
       - no-new-privileges:true
 
   # Optional reverse proxy with Let's Encrypt, for setups without one:
-  # `docker compose --profile traefik up -d` (and set PLEKSTENDER_HOST, TRAEFIK_ACME_EMAIL).
+  # `docker compose --profile traefik up -d`, or COMPOSE_PROFILES=traefik in .env (and set
+  # PLEKSTENDER_HOST, TRAEFIK_ACME_EMAIL).
   # It only serves Plekstender, so it's told the route in a file (traefik-routes, below)
   # instead of being given the Docker socket to discover containers.
   # Already run Traefik? See compose.override.example.yaml instead.
