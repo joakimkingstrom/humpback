@@ -131,7 +131,11 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     assert await titles(lyrics="word") == ["Karma Police"]
     assert len(await titles(lyrics="no")) == 4
     rows = {t["title"]: t["lyrics"] for t in (await owner.get(url)).json()["items"]}
-    assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == ("synced", "none", "instrumental")
+    assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == (
+        "synced",
+        "none",
+        "instrumental",
+    )
     assert rows["Secret Song"] is None  # (no file read for it)
 
     # Not what isn't there to choose from.
