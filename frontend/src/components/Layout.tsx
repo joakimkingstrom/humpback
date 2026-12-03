@@ -368,7 +368,7 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       </NavLink>
       {/* (pt-1.5: no gap to cross between the name and the menu) */}
       <div className="invisible absolute left-0 top-full z-40 pt-1.5 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100">
-        <div role="menu" aria-label={group.label} className="min-w-40 rounded-xl border border-border bg-surface p-1 shadow-2xl">
+        <div role="menu" aria-label={group.label} className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl">
           {group.items.map((x) => (
             <NavLink
               key={x.to}

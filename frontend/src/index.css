@@ -776,18 +776,53 @@ body.sizing .side-panel {
   opacity: 0;
 }
 
-/* What's playing, in Play's sidebar: three bars, moving while it plays */
+/* Now-playing bars: flat at the bottom while paused; while playing each bar
+   bounces on its own uneven loop, so together they never look in step. */
 .play-bars i {
-  animation: play-bars 0.9s ease-in-out infinite alternate;
   transform-origin: bottom;
+  transform: scaleY(0.15);
+  transition: transform 0.25s ease-out;
 }
-@keyframes play-bars {
-  from {
-    transform: scaleY(0.3);
-  }
+.play-bars[data-moving] i {
+  animation: play-bar-a 1.3s ease-in-out infinite;
+}
+.play-bars[data-moving] i:nth-child(2) {
+  animation-name: play-bar-b;
+  animation-duration: 0.95s;
+}
+.play-bars[data-moving] i:nth-child(3) {
+  animation-name: play-bar-c;
+  animation-duration: 1.7s;
+}
+@keyframes play-bar-a {
+  0%, 100% { transform: scaleY(0.5); }
+  20% { transform: scaleY(0.95); }
+  45% { transform: scaleY(0.3); }
+  70% { transform: scaleY(0.8); }
+  85% { transform: scaleY(0.4); }
+}
+@keyframes play-bar-b {
+  0%, 100% { transform: scaleY(0.9); }
+  30% { transform: scaleY(0.35); }
+  55% { transform: scaleY(1); }
+  80% { transform: scaleY(0.55); }
+}
+@keyframes play-bar-c {
+  0%, 100% { transform: scaleY(0.35); }
+  15% { transform: scaleY(0.7); }
+  40% { transform: scaleY(0.45); }
+  60% { transform: scaleY(1); }
+  85% { transform: scaleY(0.25); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play-bars i {
+  .play-bars[data-moving] i {
     animation: none;
+    transform: scaleY(0.6);
+  }
+  .play-bars[data-moving] i:nth-child(2) {
+    transform: scaleY(1);
+  }
+  .play-bars[data-moving] i:nth-child(3) {
+    transform: scaleY(0.4);
   }
 }
