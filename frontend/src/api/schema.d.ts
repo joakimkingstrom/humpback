@@ -2507,6 +2507,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/radio/dj": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dj Songs
+         * @description A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
+         *     one that just started (none when it has nothing to add there).
+         */
+        post: operations["dj_songs_api_servers__server_id__radio_dj_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/tracks/{rating_key}/preview": {
         parameters: {
             query?: never;
@@ -9448,6 +9469,25 @@ export interface components {
             /** Tracks */
             tracks: number;
         };
+        /**
+         * GuestDjIn
+         * @description A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
+         *     right after it), the next of yours after it (for the sonic paths), and what's in the queue
+         *     (not played again).
+         */
+        GuestDjIn: {
+            /**
+             * Dj
+             * @enum {string}
+             */
+            dj: "bridge" | "stretch" | "gemini" | "freeze" | "contempo" | "groupie";
+            /** After */
+            after: number;
+            /** Next */
+            next?: number | null;
+            /** Avoid */
+            avoid?: number[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -12707,11 +12747,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "gemini" | "freeze" | "contempo" | "groupie";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
@@ -12735,11 +12775,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "gemini" | "freeze" | "contempo" | "groupie";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
@@ -14335,11 +14375,11 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down).
+             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
-            dj: "none" | "bridge" | "arc";
+            dj: "none" | "bridge" | "arc" | "stretch" | "gemini" | "freeze" | "contempo" | "groupie";
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
@@ -20079,6 +20119,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RadioNextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadioNextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dj_songs_api_servers__server_id__radio_dj_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestDjIn"];
             };
         };
         responses: {
