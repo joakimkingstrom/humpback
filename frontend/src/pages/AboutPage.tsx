@@ -33,7 +33,7 @@ export function AboutPage() {
           <div className="min-w-0 space-y-2 text-sm">
             <h2 className="font-display text-2xl font-bold tracking-tight">Plekstender</h2>
             <p className="text-muted">
-              A companion for your Plex music library: explore it (your history, stats, gigs, tags, lyrics and artwork), and play it, with
+              A Plex client and self-hosted companion app for your music library: explore it (your history, stats, gigs, tags, lyrics and artwork), and play it, with
               radios and DJs, sweet fades, karaoke, casting, and mix tapes to give away.
             </p>
           </div>
