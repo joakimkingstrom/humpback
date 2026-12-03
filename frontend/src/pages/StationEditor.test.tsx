@@ -38,6 +38,7 @@ beforeEach(() => {
         return json({ image: 'data:image/png;base64,AA==' })
       }
       if (url.pathname === '/api/servers/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
+      if (url.pathname === '/api/servers/1/library/tags' && url.searchParams.get('kind') === 'style') return json([{ id: 31, kind: 'style', name: 'Christmas', count: 12 }])
       return json([])
     }),
   )
@@ -85,3 +86,19 @@ it('goes back to a look’s own colours when another look is picked', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]).toMatchObject({ picture_preset: 2, picture_colours: null }))
 })
+
+it('leaves out what you pick from the search (Safari too: the field keeps its focus)', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Styles' }))
+  const field = screen.getByRole('searchbox', { name: 'Add styles…' })
+  fireEvent.focus(field)
+  fireEvent.change(field, { target: { value: 'christ' } })
+  const option = await screen.findByRole('option', { name: 'Christmas' })
+  // Pressing on it doesn't take the focus from the field (Safari would leave it on nothing,
+  // closing the list before the click).
+  expect(fireEvent.mouseDown(option)).toBe(false)
+  fireEvent.click(option)
+  expect(await screen.findByRole('button', { name: 'Stop leaving out Christmas' })).toBeTruthy()
+  expect(screen.queryByRole('option', { name: 'Christmas' })).toBeNull()
+})
+
