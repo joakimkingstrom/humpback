@@ -6044,6 +6044,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artwork/fonts/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Offered Font File
+         * @description An offered font's file, for the browser to draw with (the mix tape maker's handwriting):
+         *     from this server, so no one's browser asks Google.
+         */
+        get: operations["offered_font_file_api_artwork_fonts_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artwork/fonts/preview.png": {
         parameters: {
             query?: never;
@@ -6461,6 +6482,27 @@ export interface paths {
         };
         /** Public Share */
         get: operations["public_share_api_s__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/s/{token}/font": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Font
+         * @description A mix's handwriting, when it's one of the fonts offered in Settings (not one that comes
+         *     with the app): its file, from this server. Only that one, and only while it's offered.
+         */
+        get: operations["public_font_api_s__token__font_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11329,7 +11371,7 @@ export interface components {
             look: components["schemas"]["MixLook"];
             /**
              * Songs
-             * @description In order.
+             * @description In order (as many as fit: only the time counts).
              */
             songs: number[];
             /**
@@ -11368,10 +11410,10 @@ export interface components {
             message: string;
             /**
              * Hand
+             * @description One of the six handwritings that come with the app, or font:<family>: one of the fonts offered in Settings (its Handwriting group).
              * @default caveat
-             * @enum {string}
              */
-            hand: "caveat" | "marker" | "apple" | "indie" | "shadows" | "reenie";
+            hand: string;
             /**
              * Shell
              * @description A tape: the cassette's and its case's colour (clear: none).
@@ -26695,6 +26737,44 @@ export interface operations {
             };
         };
     };
+    offered_font_file_api_artwork_fonts_file_get: {
+        parameters: {
+            query: {
+                family: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "font/ttf": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     font_preview_api_artwork_fonts_preview_png_get: {
         parameters: {
             query: {
@@ -27373,6 +27453,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicShareOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_font_api_s__token__font_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "font/ttf": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

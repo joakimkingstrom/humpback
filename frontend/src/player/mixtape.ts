@@ -1,8 +1,8 @@
 import type { Schemas } from '../api/client'
 
 /**
- * Mix tapes and burned CDs (as in the Play mockup): made from a playlist, at most 20 songs, in
- * what a 90-minute cassette (45 minutes a side, side A filled first) or a 74-minute CD-R holds;
+ * Mix tapes and burned CDs (as in the Play mockup): made from a playlist, as many tracks as
+ * a 90-minute cassette (45 minutes a side, side A filled first) or a 74-minute CD-R holds;
  * written on by hand, in the colours picked. The same rules as the server's
  * (plekstender.sharing), and the look's choices, named here in one place.
  */
@@ -10,7 +10,6 @@ import type { Schemas } from '../api/client'
 export type MixKind = 'tape' | 'cd'
 export type MixLook = Schemas['MixLook']
 
-const MIX_SONGS = 20
 export const SIDE_S = 45 * 60
 export const CD_S = 74 * 60
 
@@ -44,8 +43,8 @@ const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
 export const paperOf = (paper: string) => (isHex(paper) ? paper : (PAPERS[paper] ?? PAPERS.cream)[0])
 /** The pen's colour: a named one, or one's own. */
 export const inkOf = (ink: string) => (isHex(ink) ? ink : (INKS[ink] ?? INKS.blue)[0])
-/** The note's handwriting: the font, its name, its size and weight. */
-export const HANDS: Record<MixLook['hand'], [string, string, number, number]> = {
+/** The handwritings that come with the app: the font, its name, its size and weight. */
+export const HANDS: Record<string, [string, string, number, number]> = {
   caveat: ['Caveat', 'Caveat', 27, 600],
   marker: ['Permanent Marker', 'Marker', 20, 400],
   apple: ['Homemade Apple', 'Homemade Apple', 17, 400],
@@ -53,6 +52,28 @@ export const HANDS: Record<MixLook['hand'], [string, string, number, number]> = 
   shadows: ['Shadows Into Light', 'Shadows Into Light', 24, 400],
   reenie: ['Reenie Beanie', 'Reenie Beanie', 30, 400],
 }
+/** A font offered in Settings as a handwriting: `font:<family>`. */
+export const OWN_HAND = 'font:'
+/** The note's handwriting (one of the app's, or a font offered in Settings): the font, its
+ * name, its size and weight. */
+export function handOf(hand: string): [string, string, number, number] {
+  if (hand.startsWith(OWN_HAND)) {
+    const family = hand.slice(OWN_HAND.length)
+    return [family, family, 24, 400]
+  }
+  return HANDS[hand] ?? HANDS.caveat
+}
+
+const loaded = new Set<string>()
+/** A font offered in Settings, from this server (`url`), for the browser to draw with. */
+export function loadHand(family: string, url: string) {
+  if (loaded.has(family) || typeof FontFace === 'undefined' || !document.fonts) return
+  loaded.add(family)
+  const face = new FontFace(family, `url("${url}")`)
+  document.fonts.add(face)
+  void face.load().catch(() => loaded.delete(family))
+}
+
 /** How a tape sounds (see tapeSound.ts). */
 export const TAPE_SOUNDS: Record<MixLook['sound'], [string, string]> = {
   chrome: ['A new chrome tape', 'Clean, a little warm; barely a wobble'],
@@ -76,7 +97,6 @@ const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0)
 
 /** Whether the songs fit on the tape (each side 45 minutes) or the CD (74 minutes). */
 export function fits(kind: MixKind, seconds: number[]): boolean {
-  if (seconds.length > MIX_SONGS) return false
   if (kind === 'cd') return sum(seconds) <= CD_S
   return sum(seconds.slice(sideSplit(seconds))) <= SIDE_S
 }
@@ -90,7 +110,6 @@ export function room(kind: MixKind, seconds: number[]): number {
 export function fill<T>(songs: T[], kind: MixKind, seconds: (song: T) => number): T[] {
   const out: T[] = []
   for (const song of songs) {
-    if (out.length >= MIX_SONGS) break
     if (!fits(kind, [...out, song].map(seconds))) break
     out.push(song)
   }

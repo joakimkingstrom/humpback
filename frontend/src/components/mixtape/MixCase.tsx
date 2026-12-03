@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
-import { DISCS, HANDS, inkOf, paperOf, SHELLS, sideSplit, type MixKind, type MixLook } from '../../player/mixtape'
+import { DISCS, handOf, inkOf, paperOf, SHELLS, sideSplit, type MixKind, type MixLook } from '../../player/mixtape'
 import '@fontsource/caveat/600.css'
 import '@fontsource/caveat/700.css'
 import '@fontsource/permanent-marker/400.css'
@@ -62,7 +62,7 @@ export function MixCase({
     // (The tape's case takes the cassette's colour: clear, none.)
     ...(look.shell !== 'clear' ? { '--case': SHELLS[look.shell][0] } : {}),
     // The handwriting: on the card, the cassette and the disc, as on the note.
-    '--hand': `'${HANDS[look.hand][0]}', cursive`,
+    '--hand': `'${handOf(look.hand)[0]}', cursive`,
     '--dtop': DISCS[look.disc][0],
     ...(slide ? { '--sx': `${slide.x}px`, '--sy': `${slide.y}px`, '--sr': `${slide.r}deg` } : {}),
   } as CSSProperties
@@ -191,7 +191,7 @@ function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs:
   const two = !tape && songs.length > 11
   const half = tape ? sideSplit(seconds) : Math.ceil(songs.length / 2)
   const rows = tape ? songs.length + 2 : two ? Math.max(half, songs.length - half) : songs.length
-  const lh = Math.max(14, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / Math.max(1, rows))))
+  const lh = Math.max(8, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / Math.max(1, rows))))
   const item = (s: MixSong, n: number) => {
     const words: ReactNode = (
       <>
@@ -304,7 +304,7 @@ function Cassette({ look, side, wound, where }: { look: MixLook; side: 'A' | 'B'
 /** The note beside it: a piece of paper, in the chosen handwriting and the pen's colour. */
 export function MixNote({ look, mini = false }: { look: MixLook; mini?: boolean }) {
   if (!look.message.trim()) return null
-  const [family, , size, weight] = HANDS[look.hand]
+  const [family, , size, weight] = handOf(look.hand)
   return (
     <div className={`mt-note ${mini ? 'is-mini' : ''}`} style={{ fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) }}>
       {look.message}

@@ -626,6 +626,16 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - Settings → Player → Casting (admins) chooses the receiver: **Plekstender's** (the default: nothing to set up, but the Chromecast needs to reach plekstender.com and its uptime can't be guaranteed, as the page says), **your own** (this app's copy at `/cast/receiver.html`, registered by the admin, with the steps), or **Google's** (the music with Google's simple screen, no karaoke). Settings saved before the choice existed with an app id count as "your own".
 - Keep the receiver's messages backward compatible: older instances keep talking to the newest receiver.
 
+## The TV window (3 Dec)
+
+- Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Centre → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).
+- It plays nothing itself: the player (`player/tv.ts`, answered from Layout) tells it on a BroadcastChannel what's playing, where (four times a second, with the time it was sent: the TV window runs the clock on in between) and karaoke's lines, nudge and size. The TV window says hello every 2 s and goodbye when it closes, so the player only talks while one is open. The server does nothing extra.
+
+## Mix tapes: only the time, and any handwriting (3 Dec)
+
+- A mix holds as many tracks as fit: 45 minutes a side on a tape, 74 minutes on a CD (no track limit any more; the API takes up to 500 as a sanity bound). The card's track list shrinks its lines (down to 8 px) to fit a long one.
+- The note's handwriting can be any font offered in Settings' Handwriting group, besides the six that come with the app (`look.hand` = `font:<family>`). The browser gets its file from this server, never from Google: `GET /api/artwork/fonts/file?family=` (signed in, offered fonts only) in the maker, `GET /api/s/{token}/font` (the link's own font, only while it's offered) on a shared mix's page; loaded with `FontFace`.
+
 ## Tracks: each song once (3 Dec)
 
 - Play's Tracks page lists each song once: the tracks are grouped by song (the track artist, `tracks.artist_key`, and the title without any bracketed or dashed suffix, `tracks.title_core` = `sync.parse.core_title`, as Song versions has it; set by each sync, filled by migration `c4f8a1d2e905` for the library already mirrored, indexed with the server and artist). The filters apply first; then, per song, the oldest release (then the most played) is the row, with how many versions there are (`row_number()` and `count()` over the song). Sorting and paging go by those rows. `versions=all` lists every track as before.

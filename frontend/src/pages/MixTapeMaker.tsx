@@ -17,8 +17,9 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, HANDS, INKS, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, handOf, HANDS, INKS, loadHand, OWN_HAND, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
 import { ColorPicker, FilePicker } from '../components/controls'
+import { useFonts } from '../api/artwork'
 
 /**
  * Make a mix tape or burn a CD (as in the Play mockup): from one of your playlists, as many of
@@ -102,6 +103,21 @@ function Maker({
   const presets = useArtPresets(serverId)
   const [kind, setKind] = useState<MixKind>(firstKind)
   const [look, setLook] = useState<MixLook>(() => saved?.look ?? { ...DEFAULT_LOOK, title: (name ?? '').slice(0, 28) })
+  // The handwritings: the app's six, then the fonts offered in Settings as handwriting (their
+  // files from this server), and the mix's own if it's no longer offered.
+  const offered = useFonts()
+  const builtIn = new Set(Object.values(HANDS).map(([family]) => family))
+  const ownFonts = (offered.data ?? []).find((g) => g.name === 'Handwriting')?.fonts.filter((f) => !builtIn.has(f)) ?? []
+  const ownKeys = ownFonts.map((f) => `${OWN_HAND}${f}`)
+  if (look.hand.startsWith(OWN_HAND) && !ownKeys.includes(look.hand)) ownKeys.push(look.hand)
+  const hands: [string, [string, string, number, number]][] = [...Object.entries(HANDS), ...ownKeys.map((k): [string, [string, string, number, number]] => [k, handOf(k)])]
+  const ownList = ownKeys.join('|')
+  useEffect(() => {
+    for (const k of ownList ? ownList.split('|') : []) {
+      const family = k.slice(OWN_HAND.length)
+      loadHand(family, `/api/artwork/fonts/file?family=${encodeURIComponent(family)}`)
+    }
+  }, [ownList])
   const [picked, setPicked] = useState<Song[]>(() => saved?.songs ?? fill(all, firstKind, secs))
   // Kept to come back to: its id, and whether what's here is kept as it is.
   const [mixId, setMixId] = useState<number | null>(saved?.id ?? null)
@@ -156,7 +172,7 @@ function Maker({
     if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
     const song = { rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null }
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -196,7 +212,7 @@ function Maker({
     const song = rest.find((s) => String(s.rating_key) === adding) ?? rest[0]
     if (!song) return
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -269,7 +285,7 @@ function Maker({
           <Field title="A note beside it" about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}>
             <textarea value={look.message} maxLength={240} rows={4} onChange={(e) => put({ message: e.target.value })} aria-label="The note" className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
             <div role="radiogroup" aria-label="Its handwriting" className="grid grid-cols-3 gap-2">
-              {(Object.entries(HANDS) as [MixLook['hand'], (typeof HANDS)[MixLook['hand']]][]).map(([k, [family, label, size, weight]]) => (
+              {hands.map(([k, [family, label, size, weight]]) => (
                 <Tooltip key={k} content={label} className="block">
                   <button
                     type="button"
@@ -287,8 +303,11 @@ function Maker({
             </div>
           </Field>
           {tape && (
-            <Field title="How it sounds" about="The music through a cassette: warmer, a softer top, the pitch drifting a little, hiss under it. Whoever listens can switch it off.">
-              <Segmented label="How it sounds" value={look.sound} options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])} onChange={(sound) => put({ sound })} className="flex-wrap" />
+            <Field
+              title="Tape quality"
+              about="A filter that makes the music sound as if it's played from a real cassette: warmer, a softer top, the pitch drifting a little, a hiss under it. The more worn the tape, the more of it. Whoever listens can switch it off."
+            >
+              <Segmented label="Tape quality" value={look.sound} options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])} onChange={(sound) => put({ sound })} className="flex-wrap" />
               <p className="text-xs text-muted">{TAPE_SOUNDS[look.sound][1]}.</p>
             </Field>
           )}
@@ -399,7 +418,7 @@ function Maker({
           </Field>
           <Field
             title="The tracks"
-            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it (at most 20).'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
+            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it.'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
           >
             {/* Any track in the library, found by its title or its artist. */}
             <div className="relative max-w-md">

@@ -60,7 +60,7 @@ export function CastSettings() {
               covers still come straight from this Plekstender.
             </p>
             <Notice tone="info">
-              It depends on that address: the Chromecast needs to reach it (on the internet), and its being up can’t be guaranteed. If it isn’t, cast with Google’s
+              It depends on that address: the Chromecast needs to reach it (on the internet), and its uptime can’t be guaranteed. If it isn’t, cast with Google’s
               receiver instead, or register your own.
             </Notice>
             {!hostedReady && <Notice tone="warn">Plekstender’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.</Notice>}

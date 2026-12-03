@@ -5,6 +5,7 @@ import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
 import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
 import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
+import { openTvWindow, setTvKaraoke, useTvWindowOpen, type TvItem } from '../../player/tv'
 import { Tooltip } from '../Tooltip'
 import './karaoke.css'
 
@@ -13,7 +14,8 @@ import './karaoke.css'
  * the artist's other covers panning and zooming behind; karaoke's two lines taking turns, each
  * word filling as it's sung (by the line: the line fills); sing-along's lyrics scrolling, the
  * line being sung lighting up. A mouse move shows the controls; Esc leaves. Casting to
- * Plekstender's receiver, the TV shows it too (timed to what the TV plays).
+ * Plekstender's receiver, the TV shows it too (timed to what the TV plays); so does the TV window
+ * (player/tv.ts), while this one stays the remote.
  */
 export function Karaoke() {
   const mode = useKaraoke()
@@ -46,11 +48,16 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   const tv = useCast()
   const byWord = lyrics.data?.kind === 'word'
   useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, ratingKey: item.rating_key, lines, byWord, nudge, size })
+  // The TV window shows it too, whenever it's open.
+  useEffect(() => setTvKaraoke({ mode, lines, byWord, nudge, size }), [mode, lines, byWord, nudge, size])
+  useEffect(() => () => setTvKaraoke(null), [])
+  const tvWindow = useTvWindowOpen()
 
-  // Full screen while it's open (and the voice back as it was after).
+  // Full screen while it's open (and the voice back as it was after); not with a TV window,
+  // where this one is the remote.
   useEffect(() => {
     const el = root.current
-    const entered = !document.fullscreenElement && el?.requestFullscreen ? el.requestFullscreen().then(() => true, () => false) : Promise.resolve(false)
+    const entered = !tvWindow && !document.fullscreenElement && el?.requestFullscreen ? el.requestFullscreen().then(() => true, () => false) : Promise.resolve(false)
     return () => {
       setVoiceQuieter(false)
       void entered.then((yes) => {
@@ -131,7 +138,11 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               </button>
             ))}
           </div>
-          <span className="size-[42px]" />
+          <Tooltip content={tvWindow ? 'The TV window is open' : 'Open a TV window: the lyrics big, without controls, to put on a TV or a second screen'}>
+            <button type="button" className="ko-round ko-glass" aria-label="Open a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
+              <Icon d="M3 5h18v12H3zM8 21h8M12 17v4" />
+            </button>
+          </Tooltip>
         </div>
         <div className="absolute inset-x-5 bottom-[18px] flex items-end justify-between gap-4">
           <div className="ko-glass flex min-w-72 items-center gap-3 rounded-[14px] py-2 pl-2 pr-3.5">
@@ -239,7 +250,7 @@ function useClock(): number {
 }
 
 /** The album's cover, then the artist's other albums' (at most five in all). */
-function useCovers(serverId: number, item: QueueItem): string[] {
+export function useCovers(serverId: number, item: Pick<TvItem, 'thumb' | 'artist_rating_key' | 'album_rating_key'>): string[] {
   const artist = useArtist(serverId, item.artist_rating_key ?? 0)
   return useMemo(() => {
     const own = imageUrl(serverId, item.thumb, 1200)
@@ -255,7 +266,7 @@ const MOVES = [
 ]
 
 /** The covers, each slowly panning and zooming, fading into the next. */
-function Covers({ covers }: { covers: string[] }) {
+export function Covers({ covers }: { covers: string[] }) {
   const box = useRef<HTMLDivElement>(null)
   const key = covers.join('|')
   useEffect(() => {
@@ -286,7 +297,7 @@ function Covers({ covers }: { covers: string[] }) {
 }
 
 /** Karaoke: a title card, then two lines taking turns; dots to count in, instrumental bits. */
-function KaraokeLines({ lines, t, item, byWord }: { lines: Line[]; t: number; item: QueueItem; byWord: boolean }) {
+export function KaraokeLines({ lines, t, item, byWord }: { lines: Line[]; t: number; item: Pick<TvItem, 'title' | 'artist'>; byWord: boolean }) {
   const at = karaokeAt(lines, t)
   return (
     <>
@@ -336,7 +347,7 @@ function KaraokeLine({ line, t, waiting }: { line: Line | null; t: number; waiti
 }
 
 /** Sing along: the lyrics scrolling, the line being sung in the middle. */
-function SingAlong({ lines, t }: { lines: Line[]; t: number }) {
+export function SingAlong({ lines, t }: { lines: Line[]; t: number }) {
   const rows = useMemo(() => singRows(lines), [lines])
   const cur = singRowAt(rows, lines, t)
   const box = useRef<HTMLDivElement>(null)
