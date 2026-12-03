@@ -457,6 +457,25 @@ class PlexServerClient:
         hubs: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Hub", [])
         return hubs
 
+    async def mixes(self, section_key: str) -> list[dict[str, Any]]:
+        """The library's own mixes ("Mixes for you"), from its mix hubs, asked for as Plexamp
+        asks (includeMyMixes): whatever Plex sends in them, items or folders."""
+        data = await self._get(
+            f"/hubs/sections/{section_key}", params={"count": 12, "includeMyMixes": 1}
+        )
+        out: list[dict[str, Any]] = []
+        for hub in data.get("MediaContainer", {}).get("Hub", []):
+            if "mix" not in str(hub.get("hubIdentifier", "")).lower():
+                continue
+            out += hub.get("Metadata", []) + hub.get("Directory", [])
+        return out
+
+    async def items_of(self, key: str) -> list[dict[str, Any]]:
+        """What a path of Plex's lists (a mix's tracks, say)."""
+        data = await self._get(key)
+        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
+        return items
+
     async def stations(self, section_key: str) -> list[dict[str, Any]]:
         """The library's radio stations (Library Radio, Deep Cuts, Time Travel, …), from the
         station hub, as Plex Web and Plexamp ask for them."""

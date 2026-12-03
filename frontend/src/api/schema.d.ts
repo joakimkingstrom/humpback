@@ -2128,6 +2128,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/mixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Mixes
+         * @description Plex's own mixes for the user's music libraries ("Mixes for you", as in Plexamp).
+         */
+        get: operations["plex_mixes_api_servers__server_id__player_mixes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/player/mixes/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Mix Tracks
+         * @description A Plex mix's tracks, in order (to keep it as a playlist).
+         */
+        get: operations["plex_mix_tracks_api_servers__server_id__player_mixes_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/hubs": {
         parameters: {
             query?: never;
@@ -12251,6 +12291,26 @@ export interface components {
             /** Listens */
             listens: number;
         };
+        /**
+         * PlexMixOut
+         * @description One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it.
+         */
+        PlexMixOut: {
+            /** Title */
+            title: string;
+            /**
+             * Key
+             * @description Its tracks, as Plex gives them (to play, or keep).
+             */
+            key: string;
+            /** Subtitle */
+            subtitle?: string | null;
+            /**
+             * Thumb
+             * @description Its picture (Plex's, often four covers).
+             */
+            thumb?: string | null;
+        };
         /** PlexSyncIn */
         PlexSyncIn: {
             /**
@@ -12566,14 +12626,15 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist, or a station.
+         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, or one
+         *     of Plex's mixes.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "station";
+            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix";
             /** Rating Keys */
             rating_keys?: number[];
             /**
@@ -12591,6 +12652,11 @@ export interface components {
              * @description A station's degrees of separation.
              */
             max_degrees?: number | null;
+            /**
+             * Mix
+             * @description A Plex mix's key.
+             */
+            mix?: string | null;
             /**
              * Shuffle
              * @default false
@@ -19358,6 +19424,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_mixes_api_servers__server_id__player_mixes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexMixOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_mix_tracks_api_servers__server_id__player_mixes_tracks_get: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
                 };
             };
             /** @description Validation Error */
