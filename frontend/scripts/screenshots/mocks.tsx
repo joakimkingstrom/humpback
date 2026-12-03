@@ -108,6 +108,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/playlist-art\/presets$/, 'GET', () => [preset(1, 'Sunset', {}, true), preset(2, 'Stripes', { background: 'pattern', colors: ['#1f3a8a', '#c2410c', '#1f3a8a'], text_case: 'none', position: 'center' }), preset(3, 'Night', { colors: ['#1e3a5f', '#0b1426', '#5bc0d6'] })]],
   [/^\/api\/servers\/1\/playlist-art\/preview$/, 'POST', (b) => { const st = (b as { style: { colors: string[] }; title: string }); return { image: stationCover(st.title || 'A station', st.style.colors), fits: true, shown: st.title, rows: 1, font_px: 100, photos: 0 } }],
   [/^\/api\/servers\/1\/mixes$/, 'GET', () => []],
+  // Tracks to put on a mix: by title or band.
+  [/^\/api\/servers\/1\/mixes\/search$/, 'GET', (_, url) => { const q = (url.searchParams.get('q') ?? '').toLowerCase(); return Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => `${r.title} ${r.artist}`.toLowerCase().includes(q)).slice(0, 20).map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, thumb: r.album_thumb, duration_ms: r.duration_ms })) }],
   [/^\/api\/sharing$/, 'GET', () => ({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: null, quality: 'original' })],
   [/^\/api\/health$/, 'GET', () => ({ status: 'ok', version: '0.2.0-demo', commit: 'demo', database: true, worker: { healthy: true, last_heartbeat: new Date().toISOString() } })],
   [/^\/api\/achievements$/, 'GET', () => ({ enabled: false, items: [] })],

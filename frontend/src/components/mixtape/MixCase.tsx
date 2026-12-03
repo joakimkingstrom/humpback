@@ -90,7 +90,7 @@ export function MixCase({
       </div>
     </div>
   )
-  const list = <SongCard kind={kind} songs={songs} seconds={seconds} now={open ? now : -1} onPick={open ? onPick : undefined} />
+  const list = <SongCard kind={kind} sideA={look.side_a ?? null} songs={songs} seconds={seconds} now={open ? now : -1} onPick={open ? onPick : undefined} />
 
   if (tape) {
     const spd = (x: number, y: number) => (
@@ -186,10 +186,10 @@ export function MixCase({
 
 /** The inside of the card: the songs, by hand, smaller as the list gets longer so it all fits
  * (a tape's by side; a long CD list in two columns, just the songs' names). */
-function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs: MixSong[]; seconds: number[]; now: number; onPick?: (n: number) => void }) {
+function SongCard({ kind, sideA, songs, seconds, now, onPick }: { kind: MixKind; sideA: number | null; songs: MixSong[]; seconds: number[]; now: number; onPick?: (n: number) => void }) {
   const tape = kind === 'tape'
   const two = !tape && songs.length > 11
-  const half = tape ? sideSplit(seconds) : Math.ceil(songs.length / 2)
+  const half = tape ? sideSplit(seconds, sideA) : Math.ceil(songs.length / 2)
   const rows = tape ? songs.length + 2 : two ? Math.max(half, songs.length - half) : songs.length
   const lh = Math.max(8, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / Math.max(1, rows))))
   const item = (s: MixSong, n: number) => {
@@ -211,7 +211,8 @@ function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs:
       </li>
     )
   }
-  const ol = (from: number, to: number) => <ol style={{ '--from': from } as CSSProperties}>{songs.slice(from, to).map((s, i) => item(s, i + from))}</ol>
+  // (A tape's side B is numbered from 1 again; a CD's second column carries on.)
+  const ol = (from: number, to: number, numbered = from) => <ol style={{ '--from': numbered } as CSSProperties}>{songs.slice(from, to).map((s, i) => item(s, i + from))}</ol>
   return (
     <div className="mt-jlist">
       <div className={`mt-cols ${two ? 'is-two' : ''}`} style={{ '--lh': `${lh}px` } as CSSProperties}>
@@ -220,7 +221,7 @@ function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs:
             <h6>Side A</h6>
             {ol(0, half)}
             <h6>Side B</h6>
-            {ol(half, songs.length)}
+            {ol(half, songs.length, 0)}
           </>
         ) : two ? (
           <>

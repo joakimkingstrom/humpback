@@ -18,7 +18,7 @@ from plekstender.api.routes.artwork import owner_server
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.artwork.images import ImageError, thumbnail
 from plekstender.db.instance import get_fonts, get_unsplash_access_key
-from plekstender.db.models import Album, Artist, PlaylistArtPreset, UserServer
+from plekstender.db.models import Album, Artist, PlaylistArtPreset, Track, UserServer
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
 from plekstender.plex.server import PlexServerClient
@@ -57,6 +57,11 @@ class ArtPreviewIn(BaseModel):
     upload: str | None = Field(default=None, description="An uploaded image instead.")
     unsplash_url: str | None = Field(default=None, description="An Unsplash photo instead.")
     name_on_image: bool = Field(default=True, description="False: the image alone.")
+    songs: list[int] | None = Field(
+        default=None,
+        max_length=500,
+        description="A mix's tracks: a picture of album covers uses their albums' covers.",
+    )
 
 
 class ArtPreviewOut(BaseModel):
@@ -167,6 +172,30 @@ async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> 
     return await images.album_covers(client, [t for t in thumbs if t])
 
 
+async def covers_of(
+    db: DbDep, client: PlexServerClient, us: UserServer, songs: list[int]
+) -> list[bytes]:
+    """The covers of these tracks' albums (each once, in the tracks' order, up to nine)."""
+    rows = (
+        await db.execute(
+            select(Track.rating_key, Album.thumb)
+            .join(
+                Album,
+                (Album.server_id == Track.server_id) & (Album.rating_key == Track.album_rating_key),
+            )
+            .where(
+                Track.server_id == us.server_id,
+                Track.section_key.in_(us.music_section_keys),
+                Track.rating_key.in_(songs),
+                Album.thumb.is_not(None),
+            )
+        )
+    ).all()
+    thumb_of = {key: thumb for key, thumb in rows}
+    thumbs = list(dict.fromkeys(t for k in songs if (t := thumb_of.get(k))))[:9]
+    return await images.album_covers(client, thumbs)
+
+
 async def artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
     """The artist's MusicBrainz ID (the given one, else the library's best-known with one)."""
     query = select(Artist.mbid).where(Artist.server_id == server_id, Artist.mbid.is_not(None))
@@ -211,7 +240,11 @@ async def preview(
         photo = await images.picture(http, body.unsplash_url)
         style = style.model_copy(update={"background": "artist"})
     elif body.style.background == "covers":
-        covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
+        client = server_client(us, cipher, settings, http)
+        if body.songs:
+            covers = await covers_of(db, client, us, body.songs)
+        if not covers:
+            covers = await sample_covers(db, client, us.server_id)
     elif body.style.background == "artist":
         mbid = await artist_mbid(db, us.server_id, body.artist_key)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []

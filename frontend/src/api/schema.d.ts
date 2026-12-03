@@ -7398,6 +7398,11 @@ export interface components {
              * @default true
              */
             name_on_image: boolean;
+            /**
+             * Songs
+             * @description A mix's tracks: a picture of album covers uses their albums' covers.
+             */
+            songs?: number[] | null;
         };
         /** ArtPreviewOut */
         ArtPreviewOut: {
@@ -11486,6 +11491,11 @@ export interface components {
              * @enum {string}
              */
             sound: "chrome" | "played" | "loved";
+            /**
+             * Side A
+             * @description A tape: how many of its tracks are on side A (the rest on side B). None: as many as fit in side A's 45 minutes (mixes made before the sides were chosen).
+             */
+            side_a?: number | null;
         };
         /** MixOut */
         MixOut: {

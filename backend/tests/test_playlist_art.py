@@ -399,3 +399,35 @@ async def test_unsplash_photos(
     ).status_code == 201
     [built] = await run_queued_builds()
     assert built.status == "ok" and len(plex.library.uploaded) == 1
+
+
+async def test_a_mixs_picture_uses_its_own_albums(
+    app: FastAPI, plex: FakePlex, bundled_font: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def font_file(*_args: Any) -> Path:
+        return bundled_font
+
+    asked: list[list[str]] = []
+
+    async def album_covers(_client: Any, thumbs: list[str]) -> list[bytes]:
+        asked.append(thumbs)
+        return [picture("JPEG", (300, 300))]
+
+    monkeypatch.setattr(images, "font_file", font_file)
+    monkeypatch.setattr(images, "album_covers", album_covers)
+    owner, sid = await owner_with_library(app, plex)
+    style = ArtStyle(background="covers").model_dump()
+    body = {"style": style, "title": "Mix", "size": 240, "name_on_image": False}
+
+    # A mix's tracks: their albums' covers, each once, in the tracks' order.
+    made = await owner.post(
+        f"/api/servers/{sid}/playlist-art/preview",
+        json={**body, "songs": [303, 300, 301, 302]},
+        headers=CSRF,
+    )
+    assert made.status_code == 200, made.text
+    assert [t.split("/")[3] for t in asked[-1]] == ["201", "200"]
+
+    # None (or none known): the library's best-known albums, as before.
+    await owner.post(f"/api/servers/{sid}/playlist-art/preview", json=body, headers=CSRF)
+    assert len(asked[-1]) >= 3

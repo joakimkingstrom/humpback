@@ -3919,6 +3919,13 @@ class MixLook(BaseModel):
         default="played",
         description="A tape: how worn it sounds (whoever listens can turn it off).",
     )
+    side_a: int | None = Field(
+        default=None,
+        ge=0,
+        le=500,
+        description="A tape: how many of its tracks are on side A (the rest on side B). None: "
+        "as many as fit in side A's 45 minutes (mixes made before the sides were chosen).",
+    )
 
 
 MIX_PICTURE_MAX = 3_000_000  # a mix's picture, as a data: URL (kept, or on its link)

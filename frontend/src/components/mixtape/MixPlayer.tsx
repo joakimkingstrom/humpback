@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { counter, SIDE_S, side as sideOf, TAPE_SOUNDS, where as whereOn, type MixKind, type MixLook } from '../../player/mixtape'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { counter, SIDE_S, side as sideOf, sideSplit, TAPE_SOUNDS, where as whereOn, type MixKind, type MixLook } from '../../player/mixtape'
 import { tapeSound, type TapeSound } from '../../player/tapeSound'
 import { Wordmark } from '../Layout'
 import { Tooltip } from '../Tooltip'
@@ -116,7 +116,7 @@ export function MixPlayer({
     const d = deck.current
     const el = audio.current
     if (!el) return
-    const w = whereOn(seconds, d.side, d.pos)
+    const w = whereOn(seconds, d.side, d.pos, look.side_a ?? null)
     if (!w) {
       d.song = -1
       el.pause()
@@ -232,7 +232,7 @@ export function MixPlayer({
     }, 2250)
   }
 
-  const songAt = tape ? (ready ? (whereOn(seconds, tapeSide, pos)?.n ?? -1) : -1) : at
+  const songAt = tape ? (ready ? (whereOn(seconds, tapeSide, pos, look.side_a ?? null)?.n ?? -1) : -1) : at
   const now = songAt >= 0 ? songs[songAt] : null
   useEffect(() => {
     if (!('mediaSession' in navigator) || !now) return
@@ -243,7 +243,7 @@ export function MixPlayer({
     if (!tape) return setTime(el.currentTime)
     const d = deck.current
     if (d.mode !== 'play' || d.song < 0) return
-    const s = sideOf(seconds, d.side).find((x) => x.n === d.song)
+    const s = sideOf(seconds, d.side, look.side_a ?? null).find((x) => x.n === d.song)
     if (!s) return
     d.pos = Math.min(s.start + s.length - 0.01, s.start + el.currentTime)
     setPos(d.pos)
@@ -256,7 +256,7 @@ export function MixPlayer({
     }
     // On to the next song on the side (or the blank tape after the last).
     const d = deck.current
-    const s = sideOf(seconds, d.side).find((x) => x.n === d.song)
+    const s = sideOf(seconds, d.side, look.side_a ?? null).find((x) => x.n === d.song)
     if (!s || d.mode !== 'play') return
     d.pos = s.start + s.length
     d.song = -1
@@ -267,7 +267,9 @@ export function MixPlayer({
   const noteThere = !!look.message.trim()
   const shown = (tape && ready) || (!tape && open)
   const fill = tape ? pos / SIDE_S : now ? Math.min(1, time / Math.max(1, seconds[at] || 1)) : 0
-  const sideNow = tape ? sideOf(seconds, tapeSide) : []
+  const sideNow = tape ? sideOf(seconds, tapeSide, look.side_a ?? null) : []
+  // (Each side's tracks are numbered from 1.)
+  const onSide = tapeSide === 'B' ? songAt - sideSplit(seconds, look.side_a ?? null) + 1 : songAt + 1
   const nowLine = tape ? (
     <>
       Side {tapeSide} · <span className="mt-counter">{counter(pos)}</span> ·{' '}
@@ -277,7 +279,7 @@ export function MixPlayer({
         'rewinding'
       ) : now ? (
         <>
-          {songAt + 1}. {now.artist ? `${now.artist} · ` : ''}
+          {onSide}. {now.artist ? `${now.artist} · ` : ''}
           <b className="text-white">{now.title}</b>
         </>
       ) : pos >= SIDE_S - 0.5 ? (
