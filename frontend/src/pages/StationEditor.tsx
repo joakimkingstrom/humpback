@@ -382,6 +382,9 @@ function SearchPick({ placeholder, query, onQuery, found, loading, onPick }: { p
                 type="button"
                 role="option"
                 aria-selected={false}
+                // (Safari doesn't focus a button it's clicking: the field would lose focus to
+                // nothing, close the list, and the click would land on nothing. So it stays.)
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onPick(f)
                   setOpen(false)
