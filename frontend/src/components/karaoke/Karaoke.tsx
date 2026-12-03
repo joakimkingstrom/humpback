@@ -5,7 +5,7 @@ import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
 import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
 import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
-import { openTvWindow, setTvKaraoke, useTvWindowOpen, type TvItem } from '../../player/tv'
+import { openTvWindow, setTvKaraoke, tvWindowGoing, useTvWindowOpen, type TvItem } from '../../player/tv'
 import { Tooltip } from '../Tooltip'
 import './karaoke.css'
 
@@ -70,9 +70,10 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  // Leaving full screen (the browser's own Esc) leaves karaoke too.
+  // Leaving full screen (the browser's own Esc) leaves karaoke too; not when it's for the TV
+  // window (opening it leaves full screen), where this window is the remote.
   useEffect(() => {
-    const left = () => !document.fullscreenElement && openKaraoke(null)
+    const left = () => !document.fullscreenElement && !tvWindowGoing() && openKaraoke(null)
     document.addEventListener('fullscreenchange', left)
     return () => document.removeEventListener('fullscreenchange', left)
   }, [])

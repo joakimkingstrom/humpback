@@ -3,7 +3,8 @@ import { imageUrl } from '../api/library'
 import { Covers, KaraokeLines, SingAlong, useCovers } from '../components/karaoke/Karaoke'
 import '../components/karaoke/karaoke.css'
 import { Mark } from '../components/Mark'
-import { tvTime, useTvState, type TvState } from '../player/tv'
+import { askKaraoke, tvTime, useTvState, type TvState } from '../player/tv'
+import type { KaraokeMode } from '../player/karaoke'
 
 /**
  * The TV window (player/tv.ts): what's playing, or karaoke and sing-along, big and without
@@ -36,13 +37,34 @@ export function TvPage() {
       ) : (
         <Showing state={state} serverId={state.serverId} t={t} />
       )}
-      <button
-        type="button"
-        onClick={full}
-        className={`absolute right-5 top-5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-[#f1efe9] backdrop-blur transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      >
-        Full screen
-      </button>
+      <div className={`absolute right-5 top-5 flex items-center gap-2 transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        {/* What it shows: asked of the player's window (karaoke's lines come from there). */}
+        {state?.item && (
+          <div role="radiogroup" aria-label="Show" className="flex rounded-full bg-white/10 p-1 backdrop-blur">
+            {(
+              [
+                [null, 'Now playing'],
+                ['karaoke', 'Karaoke'],
+                ['sing', 'Sing-along'],
+              ] as [KaraokeMode | null, string][]
+            ).map(([m, name]) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={(k?.mode ?? null) === m}
+                onClick={() => askKaraoke(m)}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${(k?.mode ?? null) === m ? 'bg-white/90 text-[#111]' : 'text-[#f1efe9] hover:bg-white/10'}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={full} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-[#f1efe9] backdrop-blur">
+          Full screen
+        </button>
+      </div>
     </div>
   )
 }
