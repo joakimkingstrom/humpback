@@ -1135,13 +1135,19 @@ export function toggleMute() {
   remember()
 }
 
+/** A station played as the radio is (no skipping): no shuffling it, nor repeating. */
+export function radioLike(player: { station: PlayingStation | null } = state): boolean {
+  return Boolean(player.station && !player.station.rules.skip)
+}
+
 export function cycleRepeat() {
+  if (radioLike()) return
   set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
   remember()
 }
 
 export async function toggleShuffle() {
-  if (state.serverId === null || state.queueId === null) return
+  if (state.serverId === null || state.queueId === null || radioLike()) return
   const item = current()
   try {
     const q = await shuffleQueue(state.serverId, state.queueId, !state.shuffled)
