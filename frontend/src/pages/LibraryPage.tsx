@@ -22,7 +22,6 @@ import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { WideButton } from '../components/WideButton'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { useQuery } from '@tanstack/react-query'
@@ -188,7 +187,9 @@ function AlbumsView({ serverId }: { serverId: number }) {
   const play = usePlayMode()
   const [played, setPlayed] = useStoredChoice<AlbumsShownAs>('play-albums-view', PLAY_VIEWS, 'stage')
   const [view, setView] = play ? [played, setPlayed] : [explored, setExplored]
-  const [wide, setWide] = useStageWide()
+  // (Play: the Stage always the page's whole width, no button for it.)
+  const [stageWide, setWide] = useStageWide()
+  const wide = play || stageWide
   const q = useDeferredValue(query.trim())
   const albums = useLibraryAlbums(serverId, q, sort, tag, type)
   const counts = albums.data?.pages[0]?.types ?? {}
@@ -261,7 +262,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
           filters={{ q, sort, tag, type }}
           mode={view}
           wide={wide}
-          onWide={setWide}
+          onWide={play ? undefined : setWide}
         />
       )}
     </>
@@ -283,7 +284,7 @@ function AlbumFlowView({
   filters: { q: string; sort: AlbumSort; tag: number | null; type: string | null }
   mode: FlowMode
   wide: boolean
-  onWide: (wide: boolean) => void
+  onWide?: (wide: boolean) => void
   /** The list's name, to come back to the album it was on. */
   remember: string
 }) {
@@ -1185,7 +1186,6 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
             {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
-            {play && <WideButton page="artist" className="ml-auto" />}
           </div>
           <TagChips tags={a.tags} />
           <Summary text={a.summary} />
@@ -1316,7 +1316,6 @@ function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { se
 function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number }) {
   const album = useAlbum(serverId, albumKey)
   const lyricsIcons = useLyricsIcons()
-  const play = usePlayMode()
   if (album.isPending) return <Spinner />
   if (album.isError) return <Notice tone="error">{errorMessage(album.error)}</Notice>
   const al = album.data
@@ -1348,7 +1347,6 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(al.plays)} plays</span></Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
-            {play && <WideButton page="album" className="ml-auto" />}
           </div>
           <PlayAlbum serverId={serverId} albumKey={al.rating_key} title={al.title} artist={al.artist_title} artistKey={al.artist_rating_key} thumb={al.thumb} />
           <TagChips tags={al.tags} />

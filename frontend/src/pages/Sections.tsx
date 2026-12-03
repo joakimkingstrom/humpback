@@ -3,7 +3,6 @@ import { usePlayMode } from '../player/mode'
 import { useActiveServer } from '../api/library'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
-import { WideButton } from '../components/WideButton'
 import { PageTitle } from '../components/ui'
 import { ServerPicker } from './LibraryPage'
 
@@ -75,10 +74,6 @@ export function LibraryLayout() {
           action={
             path === '/library/playlists' ? (
               <NewButton to="/library/playlists/new" label="New playlist" />
-            ) : path === '/library/artists' ? (
-              <WideButton page="artists" />
-            ) : path === '/library/albums' ? (
-              <WideButton page="albums" />
             ) : undefined
           }
         >

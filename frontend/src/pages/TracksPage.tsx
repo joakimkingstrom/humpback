@@ -9,7 +9,6 @@ import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
-import { WideButton } from '../components/WideButton'
 import { Notice } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
@@ -273,7 +272,6 @@ function Tracks({ serverId }: { serverId: number }) {
               {first ? `${formatCount(total)} ${total === 1 ? 'track' : 'tracks'}` : ''}
             </p>
             <ColumnMenu view={view} put={put} />
-            <WideButton page="tracks" />
           </div>
         </div>
         <Filters
