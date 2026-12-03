@@ -242,6 +242,7 @@ class Track(_LibraryItem, Base):
         Index("ix_tracks_server_section", "server_id", "section_key"),
         Index("ix_tracks_server_album", "server_id", "album_rating_key"),
         Index("ix_tracks_server_artist", "server_id", "artist_rating_key"),
+        Index("ix_tracks_versions", "server_id", "artist_key", "title_core"),
     )
 
     album_rating_key: Mapped[int | None] = mapped_column(BigInteger)
@@ -253,6 +254,9 @@ class Track(_LibraryItem, Base):
     original_title: Mapped[str | None] = mapped_column(Text)
     # Lower-cased title without "(2011 Remaster)"-style suffixes; groups duplicates.
     title_norm: Mapped[str] = mapped_column(Text)
+    # The title without any bracketed or dashed suffix (live, demo, acoustic...): with the
+    # artist, every version of a song (`sync.parse.core_title`; the Tracks page lists each once).
+    title_core: Mapped[str | None] = mapped_column(Text)
     # Normalised track artist (original title, else album artist), to match listens.
     artist_key: Mapped[str | None] = mapped_column(Text)
     part_key: Mapped[str | None] = mapped_column(Text)

@@ -22,13 +22,14 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/library/tracks"
 
+    # (Every version a row of its own here: listing each song once is tested below.)
     async def titles(**params: Any) -> list[str]:
-        response = await owner.get(url, params=params)
+        response = await owner.get(url, params={"versions": "all", **params})
         assert response.status_code == 200, response.text
         return [t["title"] for t in response.json()["items"]]
 
     # As it comes: by artist, then each album (by year) as its tracks are.
-    page = (await owner.get(url)).json()
+    page = (await owner.get(url, params={"versions": "all"})).json()
     assert page["total"] == 6 and page["formats"] == ["flac"]
     assert [t["title"] for t in page["items"]] == [
         "Glory Box",
@@ -60,6 +61,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "format": "flac",
         "size": android["size"],
         "lyrics": None,
+        "versions": 1,
     }
     assert android["last_played"] is not None
     # (An album with no genres: its artist's.)
@@ -74,7 +76,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     ]
     assert (await titles(sort="popularity", desc=True))[2] == "Paranoid Android"
     # Paged.
-    second = (await owner.get(url, params={"offset": 2, "limit": 2})).json()
+    second = (await owner.get(url, params={"versions": "all", "offset": 2, "limit": 2})).json()
     assert [t["title"] for t in second["items"]] == ["Karma Police", "Karma Police (Remastered)"]
     assert second["total"] == 6 and second["formats"] == []
 
@@ -130,7 +132,10 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     assert await titles(lyrics="synced") == ["Glory Box", "Karma Police"]
     assert await titles(lyrics="word") == ["Karma Police"]
     assert len(await titles(lyrics="no")) == 4
-    rows = {t["title"]: t["lyrics"] for t in (await owner.get(url)).json()["items"]}
+    rows = {
+        t["title"]: t["lyrics"]
+        for t in (await owner.get(url, params={"versions": "all"})).json()["items"]
+    }
     assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == (
         "synced",
         "none",
@@ -146,6 +151,44 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
     friend, _ = await sign_in(app, plex, "friend-token")
     friend_sid = await connect(friend)
     await run_queued_syncs()
-    theirs = (await friend.get(f"/api/servers/{friend_sid}/library/tracks")).json()
+    theirs = (
+        await friend.get(f"/api/servers/{friend_sid}/library/tracks", params={"versions": "all"})
+    ).json()
     assert theirs["total"] == 5
     assert "Secret Song" not in [t["title"] for t in theirs["items"]]
+
+
+async def test_each_song_once_with_its_versions(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/tracks"
+
+    # Karma Police (OK Computer, 1997) and its 2017 remaster: one row, the oldest, with 2.
+    page = (await owner.get(url)).json()
+    assert page["total"] == 5
+    rows = {t["title"]: t["versions"] for t in page["items"]}
+    assert rows == {
+        "Glory Box": 1,
+        "Paranoid Android": 1,
+        "Karma Police": 2,
+        "Lucky": 1,
+        "Secret Song": 1,
+    }
+    karma = next(t for t in page["items"] if t["title"] == "Karma Police")
+    assert karma["year"] == 1997
+
+    # Its versions, oldest first, with every column.
+    versions = (await owner.get(url, params={"versions_of": karma["rating_key"]})).json()
+    assert [(t["title"], t["year"]) for t in versions["items"]] == [
+        ("Karma Police", 1997),
+        ("Karma Police (Remastered)", 2017),
+    ]
+    assert versions["total"] == 2
+    assert all(t["versions"] == 1 and t["album_title"] for t in versions["items"])
+
+    # Filtered first: only the remaster from 2000 on, so it's the one shown (on its own).
+    later = (await owner.get(url, params={"year_from": 2000})).json()["items"]
+    assert [(t["title"], t["versions"]) for t in later][:1] == [("Karma Police (Remastered)", 1)]
+    # Paged by songs, not tracks.
+    second = (await owner.get(url, params={"offset": 2, "limit": 2})).json()
+    assert second["total"] == 5 and len(second["items"]) == 2
+    assert (await owner.get(url, params={"versions_of": 99999})).json()["items"] == []

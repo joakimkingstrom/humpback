@@ -7,9 +7,14 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const track = (i: number, title: string) => ({
   rating_key: 300 + i, title, artist: 'Massive Attack', artist_rating_key: 100, album_title: 'Mezzanine', album_rating_key: 200, album_thumb: null,
   year: 1998, disc: 1, number: i + 1, duration_ms: 379_000, plays: i, last_played: null, user_rating: null, added_at: null, popularity: 1200,
-  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null,
+  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null, versions: 1,
 })
-const rows = [track(0, 'Angel'), track(1, 'Risingson'), track(2, 'Teardrop')]
+const rows = [track(0, 'Angel'), { ...track(1, 'Risingson'), versions: 3 }, track(2, 'Teardrop')]
+const versionsOf = [
+  { ...track(1, 'Risingson'), versions: 1 },
+  { ...track(5, 'Risingson (Live)'), album_title: 'Live at Glastonbury', year: 2008, versions: 1 },
+  { ...track(6, 'Risingson (Underdog Remix)'), album_title: 'Singles', year: 1998, versions: 1 },
+]
 let prefs: Record<string, unknown>
 let asked: URL[]
 let saved: Record<string, unknown>[]
@@ -36,6 +41,7 @@ beforeEach(() => {
         return json({ id: 1, username: 'me', preferences: prefs })
       }
       if (url.pathname === '/api/servers/1/library/tags') return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
+      if (url.pathname === '/api/servers/1/library/tracks' && url.searchParams.get('versions_of')) return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
       if (url.pathname === '/api/servers/1/library/tracks') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset'))
@@ -162,3 +168,24 @@ it('uses the whole width when asked (kept in the browser), and the usual width a
   cleanup()
   expect(now.result.current).toBe(false)
 })
+
+it('lists each song once, and opens one to show its versions under it', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  expect(within(table).queryByText('Risingson (Live)')).toBeNull()
+  fireEvent.click(within(table).getByRole('button', { name: 'Show the 3 versions of Risingson' }))
+  expect(await within(table).findByText('Risingson (Live)')).toBeTruthy()
+  expect(within(table).getByText('Risingson (Underdog Remix)')).toBeTruthy()
+  // Under it, before the next song; the list's numbers carry on.
+  const order = within(table).getAllByRole('row').map((r) => r.textContent ?? '')
+  const at = (t: string) => order.findIndex((x) => x.includes(t))
+  expect(at('Risingson')).toBeLessThan(at('Risingson (Live)'))
+  expect(at('Risingson (Underdog Remix)')).toBeLessThan(at('Teardrop'))
+  expect(order[at('Teardrop')]).toContain('3')
+  // A version plays on its own.
+  fireEvent.doubleClick(within(table).getByText('Risingson (Live)'))
+  await waitFor(() => expect(queued.at(-1)).toMatchObject({ kind: 'songs', rating_keys: [305], start_rating_key: 305 }))
+  fireEvent.click(within(table).getByRole('button', { name: 'Hide the versions of Risingson' }))
+  await waitFor(() => expect(within(table).queryByText('Risingson (Live)')).toBeNull())
+})
+

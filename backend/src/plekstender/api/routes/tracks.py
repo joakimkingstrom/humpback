@@ -10,7 +10,8 @@ import datetime as dt
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, Text, and_, exists, func, or_, select
+from sqlalchemy import cast as sql_cast
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.library import _like, plays_of, visible
@@ -83,6 +84,16 @@ async def list_tracks(
         description="With lyrics (any words), synced ones (by the line or the word), by the "
         "word, or without.",
     ),
+    versions: Literal["one", "all"] = Query(
+        default="one",
+        description="one: each song once (its oldest release, with how many versions it has); "
+        "all: every version as a row of its own.",
+    ),
+    versions_of: int | None = Query(
+        default=None,
+        description="Only this track's versions (the same artist and title without its "
+        "bracketed or dashed suffix), oldest first, the track itself among them.",
+    ),
     sort: TrackSort = "artist",
     desc: bool = False,
     offset: int = Query(default=0, ge=0),
@@ -90,7 +101,9 @@ async def list_tracks(
 ) -> TrackListPage:
     """Every track: searched (by title, artist or album); filtered by genre, style or mood (the
     track's, its album's or its artist's; all of those asked for), by year, your rating,
-    played or not, added lately, file type, and lyrics; sorted by any column."""
+    played or not, added lately, file type, and lyrics; sorted by any column. By default each
+    song is listed once, as its oldest release, with how many versions there are of it
+    (`versions_of` lists them)."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
     artist = func.coalesce(Track.original_title, Artist.title)
@@ -159,6 +172,20 @@ async def list_tracks(
     elif lyrics is not None:
         filters.append(_has_lyrics(LYRICS_OF[lyrics]))
 
+    # A song: its artist and its title without any suffix (each track on its own without one).
+    song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
+    song_title = func.coalesce(Track.title_core, sql_cast(Track.rating_key, Text))
+    if versions_of is not None:
+        of = await db.scalar(query(Track).where(*where, Track.rating_key == versions_of))
+        if of is None:
+            return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
+        filters = [
+            *where,
+            song_artist == func.coalesce(of.artist_key, str(of.artist_rating_key or "")),
+            song_title == (of.title_core or str(of.rating_key)),
+        ]
+        sort, desc, versions = "year", False, "all"
+
     by_artist = func.lower(func.coalesce(Track.original_title, Artist.title_sort, Artist.title))
     by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
     primary: dict[str, Any] = {
@@ -186,17 +213,59 @@ async def list_tracks(
         Track.number.nulls_last(),
         Track.rating_key,
     ]
-    total = await db.scalar(query(func.count()).where(*filters)) or 0
-    rows = (
-        await db.execute(
-            query(Track, Album, artist, plays, last_played, state.user_rating, FORMAT)
+    count_of: dict[int, int] = {}
+    if versions == "one":
+        # Each song once: the oldest release among those the filters let through (then the
+        # most played), and how many there are.
+        song = (song_artist, song_title)
+        ranked = (
+            query(
+                Track.rating_key.label("rk"),
+                func.row_number()
+                .over(
+                    partition_by=song,
+                    order_by=(Album.year.asc().nulls_last(), plays.desc(), Track.rating_key),
+                )
+                .label("n"),
+                func.count().over(partition_by=song).label("versions"),
+            )
             .where(*filters)
-            .order_by(*order)
-            .offset(offset)
-            .limit(limit)
+            .subquery()
         )
-    ).all()
-    keys = [row[0].rating_key for row in rows]
+        firsts = select(ranked.c.rk).where(ranked.c.n == 1)
+        total = await db.scalar(select(func.count()).select_from(firsts.subquery())) or 0
+        rows = (
+            await db.execute(
+                query(Track, Album, artist, plays, last_played, state.user_rating, FORMAT)
+                .join(ranked, and_(ranked.c.rk == Track.rating_key, ranked.c.n == 1))
+                .where(*where)
+                .order_by(*order)
+                .offset(offset)
+                .limit(limit)
+            )
+        ).all()
+        keys = [row[0].rating_key for row in rows]
+        count_of = dict(
+            (
+                await db.execute(
+                    select(ranked.c.rk, ranked.c.versions).where(
+                        ranked.c.n == 1, ranked.c.rk.in_(keys)
+                    )
+                )
+            ).all()
+        )
+    else:
+        total = await db.scalar(query(func.count()).where(*filters)) or 0
+        rows = (
+            await db.execute(
+                query(Track, Album, artist, plays, last_played, state.user_rating, FORMAT)
+                .where(*filters)
+                .order_by(*order)
+                .offset(offset)
+                .limit(limit)
+            )
+        ).all()
+        keys = [row[0].rating_key for row in rows]
 
     # Each row's genres: its album's, else its artist's.
     owners = {r[0].album_rating_key for r in rows} | {r[0].artist_rating_key for r in rows}
@@ -271,6 +340,7 @@ async def list_tracks(
                 format=kind,
                 size=track.file_size,
                 lyrics=((found[track.rating_key] or "none") if track.rating_key in found else None),
+                versions=count_of.get(track.rating_key, 1),
             )
         )
     return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)

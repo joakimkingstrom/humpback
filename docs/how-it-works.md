@@ -636,6 +636,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A mix holds as many tracks as fit: 45 minutes a side on a tape, 74 minutes on a CD (no track limit any more; the API takes up to 500 as a sanity bound). The card's track list shrinks its lines (down to 8 px) to fit a long one.
 - The note's handwriting can be any font offered in Settings' Handwriting group, besides the six that come with the app (`look.hand` = `font:<family>`). The browser gets its file from this server, never from Google: `GET /api/artwork/fonts/file?family=` (signed in, offered fonts only) in the maker, `GET /api/s/{token}/font` (the link's own font, only while it's offered) on a shared mix's page; loaded with `FontFace`.
 
+## Tracks: each song once (3 Dec)
+
+- Play's Tracks page lists each song once: the tracks are grouped by song (the track artist, `tracks.artist_key`, and the title without any bracketed or dashed suffix, `tracks.title_core` = `sync.parse.core_title`, as Song versions has it; set by each sync, filled by migration `c4f8a1d2e905` for the library already mirrored, indexed with the server and artist). The filters apply first; then, per song, the oldest release (then the most played) is the row, with how many versions there are (`row_number()` and `count()` over the song). Sorting and paging go by those rows. `versions=all` lists every track as before.
+- A row with more versions has a count and a chevron by its title: it opens to show the others under it, indented, with every column (`versions_of=<rating_key>`: the song's tracks, oldest first); a double-click plays that version on its own. The table's rows are laid out with the opened versions pushing the rest down (one row height, so still only what's in view is drawn).
+- The Listeners column is called Popularity, as in Plex (it's Plex's `ratingCount`).
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.
