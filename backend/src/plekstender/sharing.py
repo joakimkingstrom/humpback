@@ -1,6 +1,6 @@
 """Public links (Play: "Share a link"): an album or a song that anyone with the link can listen
 to, without logging in, but not download; or a mix tape or a burned CD, made from a playlist
-(at most 20 songs, in what a cassette or a CD-R holds), to give to someone.
+(as many tracks as a cassette or a CD-R holds: only the time counts), to give to someone.
 
 An admin setting, off until an admin turns it on, and only possible when one of the app's own
 addresses is https (APP_URL, the Tailscale one, or one in EXTRA_ORIGINS): a link is the same
@@ -106,7 +106,6 @@ def expires_at(expiry: Expiry, now: dt.datetime | None = None) -> dt.datetime | 
 
 # --- mix tapes and CDs ----------------------------------------------------------------------
 
-MIX_SONGS = 20
 SIDE_MS = 45 * 60_000  # a 90-minute cassette: 45 minutes a side
 CD_MS = 74 * 60_000  # a CD-R
 
@@ -124,8 +123,6 @@ def side_split(durations: list[int]) -> int:
 
 def mix_fits(kind: Literal["tape", "cd"], durations: list[int]) -> bool:
     """Whether the songs fit on the tape (each side 45 minutes) or the CD (74 minutes)."""
-    if len(durations) > MIX_SONGS:
-        return False
     if kind == "cd":
         return sum(durations) <= CD_MS
     return sum(durations[side_split(durations) :]) <= SIDE_MS

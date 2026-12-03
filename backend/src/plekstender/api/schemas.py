@@ -3898,7 +3898,9 @@ class MixIn(BaseModel):
 
     kind: Literal["tape", "cd"]
     look: MixLook
-    songs: list[int] = Field(max_length=20, description="In order.")
+    songs: list[int] = Field(
+        max_length=500, description="In order (as many as fit: only the time counts)."
+    )
     playlist_id: int | None = Field(default=None, description="Made from it (None: from scratch).")
     picture: str | None = Field(
         default=None,
@@ -3939,7 +3941,7 @@ class ShareLinkIn(BaseModel):
         description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
     )
     expiry: Literal["never", "1", "7", "30"] = "never"
-    songs: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    songs: list[int] | None = Field(default=None, min_length=1, max_length=500)
     look: MixLook | None = None
     picture: str | None = Field(
         default=None,

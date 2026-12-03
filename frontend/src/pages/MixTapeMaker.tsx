@@ -156,7 +156,7 @@ function Maker({
     if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
     const song = { rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null }
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -196,7 +196,7 @@ function Maker({
     const song = rest.find((s) => String(s.rating_key) === adding) ?? rest[0]
     if (!song) return
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -399,7 +399,7 @@ function Maker({
           </Field>
           <Field
             title="The tracks"
-            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it (at most 20).'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
+            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it.'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
           >
             {/* Any track in the library, found by its title or its artist. */}
             <div className="relative max-w-md">

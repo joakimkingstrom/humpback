@@ -132,7 +132,8 @@ def test_what_fits_on_a_mix() -> None:
     assert sharing.side_split([four] * 14) == 11
     assert sharing.mix_fits("tape", [four] * 20)  # (11 + 9: 36 minutes on side B)
     assert not sharing.mix_fits("tape", [10 * 60_000] * 10)  # (4 a side, then two left over)
-    assert not sharing.mix_fits("tape", [60_000] * 21)  # (at most 20 songs)
+    assert sharing.mix_fits("cd", [60_000] * 40)  # (only the time counts: 40 minutes of tracks)
+    assert not sharing.mix_fits("cd", [60_000] * 75)  # (75 minutes)
     # A CD: 74 minutes.
     assert sharing.mix_fits("cd", [four] * 18)
     assert not sharing.mix_fits("cd", [four] * 19)

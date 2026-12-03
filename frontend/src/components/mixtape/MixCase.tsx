@@ -191,7 +191,7 @@ function SongCard({ kind, songs, seconds, now, onPick }: { kind: MixKind; songs:
   const two = !tape && songs.length > 11
   const half = tape ? sideSplit(seconds) : Math.ceil(songs.length / 2)
   const rows = tape ? songs.length + 2 : two ? Math.max(half, songs.length - half) : songs.length
-  const lh = Math.max(14, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / Math.max(1, rows))))
+  const lh = Math.max(8, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / Math.max(1, rows))))
   const item = (s: MixSong, n: number) => {
     const words: ReactNode = (
       <>

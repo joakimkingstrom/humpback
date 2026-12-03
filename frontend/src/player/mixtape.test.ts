@@ -8,7 +8,7 @@ describe('mix tapes', () => {
     expect(sideSplit(Array(14).fill(four))).toBe(11)
     expect(fits('tape', Array(20).fill(four))).toBe(true)
     expect(fits('tape', Array(10).fill(600))).toBe(false) // (4 a side, two left over)
-    expect(fits('tape', Array(21).fill(60))).toBe(false) // (at most 20 songs)
+    expect(fits('tape', Array(40).fill(60))).toBe(true) // (only the time counts, not how many)
     expect(room('tape', Array(14).fill(four))).toBe(45 * 60 - 3 * four)
   })
 
@@ -21,7 +21,7 @@ describe('mix tapes', () => {
   it('puts on as many of a playlist as fit, in its order', () => {
     const songs = Array.from({ length: 30 }, (_, i) => ({ i, s: four }))
     expect(fill(songs, 'cd', (x) => x.s)).toHaveLength(18)
-    expect(fill(songs, 'tape', (x) => x.s)).toHaveLength(20)
+    expect(fill(songs, 'tape', (x) => x.s)).toHaveLength(22) // (11 a side)
   })
 
   it('knows where on a side the tape is', () => {
