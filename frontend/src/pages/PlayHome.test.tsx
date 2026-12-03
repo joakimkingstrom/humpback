@@ -88,3 +88,30 @@ it('edits in place: add at the top, size, and reset (asked first)', async () => 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }))
   await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {} }))
 })
+
+it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in Plex", async () => {
+  prefs = { play_home: ['mixes'], play_home_sizes: {} }
+  const posted: { url: string; body: unknown }[] = []
+  const real = (fetch as unknown as { getMockImplementation: () => (r: Request) => Promise<Response> }).getMockImplementation()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null }])
+      if (url.pathname === '/api/servers/1/player/mixes/tracks') return json([300, 301])
+      if (input.method === 'POST') {
+        posted.push({ url: url.pathname, body: await input.clone().json() })
+        if (url.pathname.endsWith('/playlists/import')) return json({ plex_playlist_key: 9, songs: 2 }, 201)
+        return json({ queue_id: 7, version: 1, selected_item_id: 1, total: 0, shuffled: false, items: [] })
+      }
+      return real(input)
+    }),
+  )
+  show()
+  const card = await screen.findByRole('region', { name: 'Mixes for you' })
+  fireEvent.click(await within(card).findByRole('button', { name: 'Play Radiohead Mix' }))
+  await waitFor(() => expect(posted.find((p) => p.url.endsWith('/player/queues'))?.body).toMatchObject({ kind: 'mix', mix: '/library/metadata/300,301' }))
+  fireEvent.click(within(card).getByRole('button', { name: 'Keep Radiohead Mix as a playlist' }))
+  await waitFor(() => expect(posted.find((p) => p.url.endsWith('/playlists/import'))?.body).toEqual({ name: 'Radiohead Mix', rating_keys: [300, 301] }))
+})
+
