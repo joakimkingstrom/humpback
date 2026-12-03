@@ -112,6 +112,33 @@ async def fonts(db: DbDep, _: UserDep) -> list[FontGroup]:
 
 
 @fonts_router.get(
+    "/fonts/file",
+    response_class=FileResponse,
+    responses={200: {"content": {"font/ttf": {}}}, 404: {}},
+    dependencies=[rate_limit("font-file", limit=300, window=60)],
+)
+async def offered_font_file(
+    db: DbDep,
+    _: UserDep,
+    http: HttpDep,
+    settings: SettingsDep,
+    family: Annotated[str, Query(min_length=1, max_length=64)],
+) -> FileResponse:
+    """An offered font's file, for the browser to draw with (the mix tape maker's handwriting):
+    from this server, so no one's browser asks Google."""
+    offered = {n for names in (await get_fonts(db)).values() for n in names}
+    if family not in offered:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown font")
+    try:
+        path = await font_file(http, settings.data_dir / "fonts", family)
+    except FontError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return FileResponse(
+        path, media_type="font/ttf", headers={"Cache-Control": "private, max-age=604800"}
+    )
+
+
+@fonts_router.get(
     "/fonts/preview.png",
     response_class=RawResponse,
     responses={200: {"content": {"image/png": {}}}},

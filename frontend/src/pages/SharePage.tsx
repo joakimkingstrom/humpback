@@ -5,6 +5,7 @@ import { fetchPublicShare, publicCover, publicStream, type PublicShare } from '.
 import { formatDate } from '../format'
 import { Wordmark } from '../components/Layout'
 import { MixPlayer } from '../components/mixtape/MixPlayer'
+import { loadHand, OWN_HAND } from '../player/mixtape'
 
 /**
  * A public link's page (/s/{token}), outside the app and without logging in (as in the Play
@@ -18,6 +19,11 @@ export function SharePage() {
   useEffect(() => {
     document.title = share.data ? `${share.data.title} · Plekstender` : 'Plekstender'
   }, [share.data])
+  // A mix written in a font offered in Settings: its file, from this server, by the link.
+  const hand = share.data?.look?.hand ?? ''
+  useEffect(() => {
+    if (hand.startsWith(OWN_HAND)) loadHand(hand.slice(OWN_HAND.length), `/api/s/${encodeURIComponent(token)}/font`)
+  }, [hand, token])
   if (share.isPending) return <div className="min-h-dvh bg-bg" />
   if (share.isError || !share.data)
     return (

@@ -33,6 +33,7 @@ beforeEach(() => {
       if (path === '/api/servers/1/playlists/12') return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })
       if (path === '/api/servers/1/playlists/12/songs') return json({ songs, built: true })
       if (path === '/api/servers/1/playlist-art/presets') return json([])
+      if (path === '/api/artwork/fonts') return json([{ name: 'Handwriting', fonts: ['Indie Flower', 'Pacifico'] }, { name: 'Serif', fonts: ['Lora'] }])
       if (path === '/api/sharing')
         return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000 })
       if (path === '/api/servers/1/mixes/search')
@@ -147,3 +148,20 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   await screen.findByLabelText('The link')
   expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#e8d5f0', cover: 'half' } })
 })
+
+it('offers the handwriting fonts added in Settings too', async () => {
+  open('tape')
+  fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'x Sam' } })
+  const hands = screen.getByRole('radiogroup', { name: 'Its handwriting' })
+  // The app's six, then the Handwriting fonts offered (Indie Flower is one of the six already).
+  const pacifico = await within(hands).findByRole('radio', { name: 'Pacifico' })
+  expect(within(hands).getAllByRole('radio')).toHaveLength(7)
+  expect(within(hands).queryByRole('radio', { name: 'Lora' })).toBeNull()
+  fireEvent.click(pacifico)
+  fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0])
+  const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
+  await screen.findByLabelText('The link')
+  expect(made[0]).toMatchObject({ look: { hand: 'font:Pacifico' } })
+})
+

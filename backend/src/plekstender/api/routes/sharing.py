@@ -11,8 +11,8 @@ import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.responses import Response as RawResponse
-from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
@@ -34,7 +34,9 @@ from plekstender.api.schemas import (
     SharingOut,
 )
 from plekstender.artwork.images import ImageError, open_image, to_jpeg
+from plekstender.artwork.text import FontError, font_path
 from plekstender.config import Settings
+from plekstender.db.instance import get_fonts
 from plekstender.db.models import Album, Artist, Playlist, ShareLink, Track, User, UserServer
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
@@ -366,6 +368,29 @@ async def _artists(db: AsyncSession, server_id: int, tracks: list[Track]) -> dic
         if name:
             out[t.rating_key] = name
     return out
+
+
+@public_router.get(
+    "/{token}/font",
+    response_class=FileResponse,
+    responses={200: {"content": {"font/ttf": {}}}, 404: {}},
+)
+async def public_font(token: str, db: DbDep, settings: SettingsDep, http: HttpDep) -> FileResponse:
+    """A mix's handwriting, when it's one of the fonts offered in Settings (not one that comes
+    with the app): its file, from this server. Only that one, and only while it's offered."""
+    link, _ = await _live(db, settings, token)
+    hand = str((link.look or {}).get("hand") or "")
+    family = hand.removeprefix("font:")
+    offered = {n for names in (await get_fonts(db)).values() for n in names}
+    if not hand.startswith("font:") or family not in offered:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No font of its own")
+    try:
+        path = await font_path(http, settings.data_dir / "fonts", family)
+    except FontError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return FileResponse(
+        path, media_type="font/ttf", headers={**PUBLIC, "Cache-Control": "public, max-age=86400"}
+    )
 
 
 @public_router.get(

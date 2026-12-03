@@ -3866,7 +3866,12 @@ class MixLook(BaseModel):
     message: str = Field(
         default="", max_length=240, description="A note beside it when it's opened; empty: none."
     )
-    hand: Literal["caveat", "marker", "apple", "indie", "shadows", "reenie"] = "caveat"
+    hand: str = Field(
+        default="caveat",
+        pattern=r"^(caveat|marker|apple|indie|shadows|reenie|font:[A-Za-z0-9][A-Za-z0-9 ]{0,63})$",
+        description="One of the six handwritings that come with the app, or font:<family>: one "
+        "of the fonts offered in Settings (its Handwriting group).",
+    )
     shell: Literal["clear", "cream", "black", "smoke", "red", "blue"] = Field(
         default="cream", description="A tape: the cassette's and its case's colour (clear: none)."
     )
@@ -3898,7 +3903,9 @@ class MixIn(BaseModel):
 
     kind: Literal["tape", "cd"]
     look: MixLook
-    songs: list[int] = Field(max_length=20, description="In order.")
+    songs: list[int] = Field(
+        max_length=500, description="In order (as many as fit: only the time counts)."
+    )
     playlist_id: int | None = Field(default=None, description="Made from it (None: from scratch).")
     picture: str | None = Field(
         default=None,
@@ -3939,7 +3946,7 @@ class ShareLinkIn(BaseModel):
         description="The album or song; a mix's playlist (its id), or 0 for one made from scratch."
     )
     expiry: Literal["never", "1", "7", "30"] = "never"
-    songs: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    songs: list[int] | None = Field(default=None, min_length=1, max_length=500)
     look: MixLook | None = None
     picture: str | None = Field(
         default=None,
