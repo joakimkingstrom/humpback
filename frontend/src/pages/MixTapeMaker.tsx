@@ -287,8 +287,11 @@ function Maker({
             </div>
           </Field>
           {tape && (
-            <Field title="How it sounds" about="The music through a cassette: warmer, a softer top, the pitch drifting a little, hiss under it. Whoever listens can switch it off.">
-              <Segmented label="How it sounds" value={look.sound} options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])} onChange={(sound) => put({ sound })} className="flex-wrap" />
+            <Field
+              title="Tape quality"
+              about="A filter that makes the music sound as if it's played from a real cassette: warmer, a softer top, the pitch drifting a little, a hiss under it. The more worn the tape, the more of it. Whoever listens can switch it off."
+            >
+              <Segmented label="Tape quality" value={look.sound} options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])} onChange={(sound) => put({ sound })} className="flex-wrap" />
               <p className="text-xs text-muted">{TAPE_SOUNDS[look.sound][1]}.</p>
             </Field>
           )}
