@@ -18,6 +18,7 @@ const versionsOf = [
 let prefs: Record<string, unknown>
 let asked: URL[]
 let saved: Record<string, unknown>[]
+let hold: Promise<void> | null = null
 let queued: unknown[]
 
 beforeEach(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
   asked = []
   saved = []
   queued = []
+  hold = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -41,6 +43,7 @@ beforeEach(() => {
         return json({ id: 1, username: 'me', preferences: prefs })
       }
       if (url.pathname === '/api/servers/1/library/tags') return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
+      if (url.pathname === '/api/servers/1/library/tracks' && hold) await hold
       if (url.pathname === '/api/servers/1/library/tracks' && url.searchParams.get('versions_of')) return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
       if (url.pathname === '/api/servers/1/library/tracks') {
         asked.push(url)
@@ -205,3 +208,21 @@ it('moves a column by dragging its header', async () => {
   await waitFor(() => expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'year', 'artist', 'album', 'length', 'plays', 'rating']))
 })
 
+
+it('shows it loading: over the list as a new sort comes, and on a song as its versions come', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  let release = () => undefined as void
+  hold = new Promise<void>((ok) => (release = ok))
+  fireEvent.click(within(table).getByRole('button', { name: 'Plays' }))
+  expect(await within(table).findByRole('status', { name: 'Loading' })).toBeTruthy()
+  expect(within(table).getByText('Angel')).toBeTruthy() // (the list as it was, meanwhile)
+  release()
+  await waitFor(() => expect(within(table).queryByRole('status', { name: 'Loading' })).toBeNull())
+  hold = new Promise<void>((ok) => (release = ok))
+  const open = within(table).getByRole('button', { name: 'Show the 3 versions of Risingson' })
+  fireEvent.click(open)
+  expect(await within(open).findByRole('status', { name: 'Loading' })).toBeTruthy()
+  release()
+  await waitFor(() => expect(within(table).queryByRole('status', { name: 'Loading' })).toBeNull())
+})

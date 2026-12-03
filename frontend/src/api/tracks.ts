@@ -1,4 +1,5 @@
-import { keepPreviousData, useQueries } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
+import { useState } from 'react'
 import { api, unwrap } from './client'
 import type { components, operations } from './schema'
 
@@ -44,8 +45,6 @@ export function useTrackPages(serverId: number, filters: TrackFilters, sort: Tra
       queryKey: [...trackKeys.all(serverId), filters, sort, desc, page],
       queryFn: () => fetchTracks(serverId, { ...filters, sort, desc, offset: page * PAGE, limit: PAGE }),
       staleTime: 60_000,
-      // (The first page stays while a new sort or filter loads: the total doesn't jump to 0.)
-      placeholderData: page === 0 ? keepPreviousData : undefined,
     })),
   })
   const loaded = new Map<number, TrackListPage>()
@@ -54,12 +53,19 @@ export function useTrackPages(serverId: number, filters: TrackFilters, sort: Tra
     if (data) loaded.set(page, data)
   })
   const first = results[0]
-  return { pages: loaded, first: first.data, isPending: first.isPending, error: first.error }
+  // A new sort or filter on its way: the list as it was shows meanwhile (useQueries keeps no
+  // previous data of its own), and says it's reloading.
+  const [shown, setShown] = useState<{ pages: Map<number, TrackListPage>; first: TrackListPage } | null>(null)
+  if (first.data && shown?.first !== first.data) setShown({ pages: loaded, first: first.data })
+  if (!first.data && first.isPending && shown) {
+    return { pages: shown.pages, first: shown.first, isPending: false, reloading: true, error: first.error }
+  }
+  return { pages: loaded, first: first.data, isPending: first.isPending, reloading: false, error: first.error }
 }
 
 /** The versions of the songs opened in the table (live, demo, remastered…), each without the
  * one listed: by the listed one's key. */
-export function useTrackVersions(serverId: number, ratingKeys: number[]): Map<number, TrackRow[]> {
+export function useTrackVersions(serverId: number, ratingKeys: number[]): { rows: Map<number, TrackRow[]>; loading: Set<number> } {
   const results = useQueries({
     queries: ratingKeys.map((key) => ({
       queryKey: [...trackKeys.all(serverId), 'versions', key],
@@ -68,10 +74,12 @@ export function useTrackVersions(serverId: number, ratingKeys: number[]): Map<nu
     })),
   })
   const out = new Map<number, TrackRow[]>()
+  const loading = new Set<number>()
   ratingKeys.forEach((key, i) => {
     const page = results[i]?.data
     if (page) out.set(key, page.items.filter((t) => t.rating_key !== key))
+    else if (results[i]?.isPending) loading.add(key)
   })
-  return out
+  return { rows: out, loading }
 }
 
