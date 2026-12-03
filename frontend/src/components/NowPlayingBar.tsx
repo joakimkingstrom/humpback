@@ -101,6 +101,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const points = useRef<[number, number][]>([])
   const fraction = useRef(0)
   const [isMini, setIsMini] = useState(Boolean(mini)) // (once the move's done)
+  const [moving, setMoving] = useState(false) // (growing out of the mini player, or into it)
   const [hot, setHot] = useState(false) // the progress line under the pointer
 
   const frac = player.duration ? player.position / player.duration : 0
@@ -108,7 +109,8 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   // plain line, as in the mini player's ring, and while there's no curve).
   const levels = useLevels(player.serverId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
-  const curvable = Boolean(curve) && !isMini && !mini
+  // (Not while the bar grows out of the mini player: the curve is drawn for the whole bar.)
+  const curvable = Boolean(curve) && !isMini && !mini && !moving
   const curved = curvable && hot
 
   const paint = (g: Geometry) => {
@@ -150,16 +152,23 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
       return
     }
     setIsMini(false)
+    setMoving(true)
     let raf = 0
     const start = performance.now()
     const step = (now: number) => {
       const i = Math.min(MOVE.length - 1, Math.floor(now - start))
       paint(between(from, to, MOVE[i]))
       if (i < MOVE.length - 1) raf = requestAnimationFrame(step)
-      else setIsMini(Boolean(mini))
+      else {
+        setIsMini(Boolean(mini))
+        setMoving(false)
+      }
     }
     raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      setMoving(false)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mini])
 
