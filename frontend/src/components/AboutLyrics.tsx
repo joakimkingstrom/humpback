@@ -39,7 +39,8 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   ]
   const picture = a ? imageUrl(serverId, a.art ?? a.thumb, 900) : null
   return (
-    <div className="relative isolate space-y-6 text-sm leading-relaxed">
+    // (At least as tall as the panel: the flag's at its foot, however little there is to say.)
+    <div className="relative isolate flex min-h-full flex-col space-y-6 text-sm leading-relaxed">
       {a && (
         <section className="relative">
           <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
