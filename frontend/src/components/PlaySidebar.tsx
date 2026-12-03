@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
@@ -26,7 +26,15 @@ import { Tooltip } from './Tooltip'
  */
 
 const UI_KEY = 'plekstender-play-sidebar'
-type Ui = { rail: boolean; shut: Record<string, boolean> }
+type RowSize = 's' | 'm' | 'l'
+type Ui = { rail: boolean; shut: Record<string, boolean>; size?: RowSize }
+
+/** How big its rows are (wide; the rail's are as they are): the picture, the row, the words. */
+const ROW_SIZES: Record<RowSize, { name: string; vars: Record<string, string> }> = {
+  s: { name: 'Small', vars: { '--sb-pic': '26px', '--sb-row': '36px', '--sb-title': '12.5px', '--sb-sub': '11px' } },
+  m: { name: 'Medium', vars: { '--sb-pic': '34px', '--sb-row': '44px', '--sb-title': '13px', '--sb-sub': '11.5px' } },
+  l: { name: 'Large', vars: { '--sb-pic': '46px', '--sb-row': '56px', '--sb-title': '14px', '--sb-sub': '12.5px' } },
+}
 
 function loadUi(): Ui {
   try {
@@ -86,7 +94,7 @@ export function PlaySidebar() {
       aria-label="Sidebar"
       data-narrow={ui.rail || undefined}
       className="group/sb side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
-      style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms` }}
+      style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[ui.size ?? 'm'].vars } as CSSProperties}
     >
       <div aria-hidden className="side-blur to-right" />
       {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
@@ -104,6 +112,24 @@ export function PlaySidebar() {
                 <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
               </button>
             </Tooltip>
+          )}
+          {!ui.rail && (
+            // How big its rows are (kept in this browser, as its width is).
+            <div className="flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
+              {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
+                <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
+                  <button
+                    type="button"
+                    aria-label={ROW_SIZES[k].name}
+                    aria-pressed={(ui.size ?? 'm') === k}
+                    onClick={() => setUi({ ...ui, size: k })}
+                    className={`h-6 w-7 rounded-md text-xs font-semibold ${(ui.size ?? 'm') === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                  >
+                    {k.toUpperCase()}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
           )}
           {/* (Narrowing, it glides to the middle: the narrow sidebar's is 22.5px in.) */}
           <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'} className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[6.5px]`}>
@@ -447,7 +473,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   const playing = player.status !== 'idle' && player.label === e.title
   const shape = e.round ? 'rounded-full' : 'rounded-[5px]'
   const pic = (
-    <span className={`relative block size-[34px] shrink-0 ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}>
+    <span className={`relative block shrink-0 ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'} ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}>
       {e.pic ? (
         <img src={e.pic} alt="" loading="lazy" className={`size-full object-cover ${shape}`} />
       ) : (
@@ -477,7 +503,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
       )}
       <div
         data-testid={swipes ? 'swipe-row' : undefined}
-        className={`group relative flex h-11 min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
+        className={`group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onContextMenu={menu.onContextMenu}
         onPointerDown={swipes ? down : undefined}
@@ -501,8 +527,8 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
         )}
       </span>
       <button type="button" onClick={(ev) => click(ev, e.open)} className={`min-w-0 flex-1 text-left ${FADE}`}>
-        <span className={`block truncate text-[13px] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
-        {e.subtitle && <span className="block truncate text-[11.5px] text-muted">{e.subtitle}</span>}
+        <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
+        {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
       </button>
       {playing && (
         <span className={FADE}>
@@ -591,10 +617,10 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
           onClick={() => void resume()}
           className={`flex w-full min-w-0 items-center gap-2.5 px-1.5 py-1.5 text-left disabled:opacity-60 ${rail ? 'justify-center' : ''}`}
         >
-          <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted">
+          <span className={`flex shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'}`}>
             <Icon d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" className="size-4" />
           </span>
-          {!rail && <span className={`truncate text-[13px] font-medium tabular-nums ${FADE}`}>{stamp}</span>}
+          {!rail && <span className={`truncate text-[length:var(--sb-title,13px)] font-medium tabular-nums ${FADE}`}>{stamp}</span>}
         </button>
       </Tooltip>
       {!rail && (
