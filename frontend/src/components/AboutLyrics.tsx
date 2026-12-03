@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { imageUrl, useAlbum, useArtist, useArtistMembers } from '../api/library'
+import { imageUrl, useAlbum, useArtist, useArtistMembers, useLibrarySearch } from '../api/library'
 import { formatCount } from '../format'
 import { Stars } from './library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
@@ -17,16 +17,36 @@ export function useLyrics(serverId: number, ratingKey: number) {
   return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
 }
 
+/** The first name in a credit ("Chet Baker & Strings", "A feat. B": the first). */
+const firstCredit = (name: string) => name.split(/\s+(?:feat\.?|ft\.|featuring|&|and|x|with)\s+|\s*[,;/]\s*/i)[0].trim()
+const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
+
+/** The artist About is about: the track's own when it isn't its album's (a compilation's, a
+ * Various Artists album's track: Chet Baker, not Various Artists), found in the library by name;
+ * else, or when it's not in the library, the album's. */
+function useAboutArtist(serverId: number, item: QueueItem) {
+  const albumArtist = useArtist(serverId, item.artist_rating_key ?? 0)
+  const own = item.artist?.trim() ?? ''
+  const other = Boolean(own && albumArtist.data && !sameName(albumArtist.data.title, own))
+  const search = useLibrarySearch(other ? serverId : null, other ? firstCredit(own) : '')
+  const hits = search.data?.artists ?? []
+  const found = other ? (hits.find((h) => sameName(h.title, own)) ?? hits.find((h) => sameName(h.title, firstCredit(own)))) : undefined
+  // (Still looking: nothing yet, rather than the album's artist for a moment.)
+  const key = found?.rating_key ?? (other && search.isPending ? 0 : (item.artist_rating_key ?? 0))
+  const chosen = useArtist(serverId, found ? found.rating_key : 0)
+  return { key, data: found ? chosen.data : key ? albumArtist.data : undefined }
+}
+
 export function About({ serverId, item }: { serverId: number; item: QueueItem }) {
-  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
+  const artist = useAboutArtist(serverId, item)
   const album = useAlbum(serverId, item.album_rating_key ?? 0)
-  const members = useArtistMembers(serverId, item.artist_rating_key ?? 0)
+  const members = useArtistMembers(serverId, artist.key)
   const navigate = useNavigate()
   const go = (to: string) => {
     closeNowPlaying()
     navigate(to)
   }
-  const a = item.artist_rating_key ? artist.data : undefined
+  const a = artist.key ? artist.data : undefined
   const al = item.album_rating_key ? album.data : undefined
   const band = members.data?.status === 'done' ? members.data.members : []
   // Formed: when the first of them joined (MusicBrainz).
