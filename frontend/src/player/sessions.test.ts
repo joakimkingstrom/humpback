@@ -4,7 +4,7 @@ import { sessionKind, sessionStamp } from './sessions'
 it('says what a saved session was', () => {
   expect(sessionKind({ source: { kind: 'station', station: '/library/sections/3/stations/1', shuffle: false } })).toBe('A radio')
   expect(sessionKind({ source: { kind: 'album', key: 200, shuffle: false } })).toBe('An album')
-  expect(sessionKind({ source: null })).toBe('Songs')
+  expect(sessionKind({ source: null })).toBe('Tracks')
 })
 
 it('stamps it with the day, then the time', () => {

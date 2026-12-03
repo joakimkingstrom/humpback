@@ -1207,7 +1207,7 @@ def test_planning_moves_with_their_files(tmp_path: Path) -> None:
     assert targets["mixed/b.flac"] == ("song", "Elsewhere/b.flac")
     reasons = {s.path: s.reason for s in skipped}
     assert reasons["mixed/a.flac"] == "Another file is already there."
-    assert reasons["mixed/folder.jpg"] == "Its folder's songs go to different places."
+    assert reasons["mixed/folder.jpg"] == "Its folder's tracks go to different places."
     assert unchanged == 0
 
 

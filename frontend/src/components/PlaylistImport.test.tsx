@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 describe('Importing a playlist', () => {
-  it('previews the matches, lets songs be left out, and makes it in Plex', async () => {
+  it('previews the matches, lets tracks be left out, and makes it in Plex', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <PlaylistImport serverId={1} />
@@ -49,15 +49,15 @@ describe('Importing a playlist', () => {
     )
     const input = screen.getByLabelText('A playlist file')
     fireEvent.change(input, { target: { files: [new File(['csv'], 'Road trip.csv', { type: 'text/csv' })] } })
-    expect(await screen.findByText(/of 3 songs are in your library/)).toBeInTheDocument()
+    expect(await screen.findByText(/of 3 tracks are in your library/)).toBeInTheDocument()
     expect(String(fetchMock.mock.calls[0][0])).toContain('filename=Road%20trip.csv')
     expect(screen.getByText('likely')).toBeInTheDocument()
     expect(screen.getByText('Nobody – Elsewhere (X)')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip')
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Glory Box' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Make it in Plex (1 song)' }))
-    expect(await screen.findByText('Made “Road trip” in Plex with 1 song.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Make it in Plex (1 track)' }))
+    expect(await screen.findByText('Made “Road trip” in Plex with 1 track.')).toBeInTheDocument()
     const sent = fetchMock.mock.calls.map(([r]) => r).find((r): r is Request => typeof r !== 'string')!
     expect(await sent.clone().json()).toEqual({ name: 'Road trip', rating_keys: [301] })
   })

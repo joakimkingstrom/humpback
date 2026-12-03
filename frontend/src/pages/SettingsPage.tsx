@@ -27,7 +27,7 @@ type Section = { to: string; label: string; end?: boolean; keywords?: string; ch
 
 /** Settings → Music files, a page each ('' is the main one). */
 const FILES_PARTS = [
-  { slug: '', title: 'Folder and tools', keywords: "music folder path mount artist.jpg Plex's metadata into the files cover songs into the files artwork in the files embed covers shrink" },
+  { slug: '', title: 'Folder and tools', keywords: "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink" },
   { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
   { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
   { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
@@ -103,7 +103,7 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
       name: 'Admin',
       sections: [
         { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr' },
-        { to: '/settings/library', label: 'Library tuning', keywords: 'popularity Last.fm listeners top songs sync schedule' },
+        { to: '/settings/library', label: 'Library tuning', keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule' },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
         {
           to: '/settings/fonts',
@@ -142,7 +142,7 @@ const ELSEWHERE: Group = {
     { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu' },
     { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
     { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'autoplay radio degrees roam moar' },
-    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'sidebar mini player size cover side track list flip' },
+    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'song songs track tracks sidebar mini player size cover side track list flip' },
     { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
     { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
     { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
@@ -150,7 +150,7 @@ const ELSEWHERE: Group = {
     {
       to: '/profile',
       label: 'Your profile',
-      keywords: 'notifications lyrics icons song previews play button achievements phone start page',
+      keywords: 'song songs track tracks notifications lyrics icons track previews play button achievements phone start page',
     },
   ],
 }
@@ -788,8 +788,8 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
             />
             <NumberField
               label="Artist popularity"
-              help="Sum of the artist's most popular songs. Remasters and other releases of the same song count once."
-              suffix="top songs"
+              help="Sum of the artist's most popular tracks. Remasters and other releases of the same track count once."
+              suffix="top tracks"
               value={form.artist_top_n}
               limits={LIMITS.artist_top_n}
               onChange={set('artist_top_n')}
@@ -845,7 +845,7 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
     <Card title="Top artists preview">
       <p className="mb-4 text-sm text-muted">
         Your most popular artists{active ? ` on ${active.name}` : ''} when counting their top{' '}
-        {Number.isInteger(artistTopN) ? artistTopN : '…'} songs.
+        {Number.isInteger(artistTopN) ? artistTopN : '…'} tracks.
         {changed && ' Arrows show the change from the current ranking.'}
       </p>
       {!active && <Notice>Connect a server and sync it to see a preview.</Notice>}
@@ -967,7 +967,7 @@ function CoverTagsCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
   if (!summary.data?.mapped || !summary.data.files) return null
   return (
-    <Card title="Cover songs into the files">
+    <Card title="Covers into the files">
       <p className="mb-3 text-sm text-muted">
         For songs found to be covers (Settings → Services → Cover songs), write whose song it is into the files: the
         “Original artist” tag, which Picard and many players show. Only files that say something else are changed,

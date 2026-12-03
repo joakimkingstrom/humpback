@@ -171,7 +171,7 @@ describe('Artist page', () => {
     localStorage.clear()
   })
 
-  it('lists the albums by others they appear on, with their songs there', async () => {
+  it('lists the albums by others they appear on, with their tracks there', async () => {
     renderArtist()
     const card = (await screen.findByRole('heading', { name: 'Appears on' })).closest('section')!
     expect(within(card).getByRole('link', { name: /Trip-Hop Classics/ })).toHaveAttribute('href', '/library/albums/400')
@@ -179,7 +179,7 @@ describe('Artist page', () => {
     expect(within(card).getByText('Lucky, Airbag, and Creep')).toBeInTheDocument()
   })
 
-  it('says whose song a cover is, artist first, linking to them in the library', async () => {
+  it('says whose track a cover is, artist first, linking to them in the library', async () => {
     renderArtist(99)
     const artistLink = await screen.findByRole('link', { name: 'Isaac Hayes' })
     expect(artistLink).toHaveAttribute('href', '/library/artists/150')
@@ -190,7 +190,7 @@ describe('Artist page', () => {
     expect(screen.getByRole('link', { name: 'This cover on SecondHandSongs' })).toHaveAttribute('href', 'https://secondhandsongs.com/performance/2')
   })
 
-  it('lists the artist’s covers, and their songs covered by others', async () => {
+  it('lists the artist’s covers, and their tracks covered by others', async () => {
     renderArtist(100)
     const theirs = await screen.findByRole('list', { name: 'Their covers' })
     expect(theirs).toHaveTextContent('Lucky · 2017')
@@ -204,7 +204,7 @@ describe('Artist page', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  it('says who a compilation’s cover is by (artist, then song), as the covers card of Various Artists', async () => {
+  it('says who a compilation’s cover is by (artist, then track), as the covers card of Various Artists', async () => {
     renderArtist(104)
     const covers = await screen.findByRole('list', { name: 'Covers' })
     expect(covers).toHaveTextContent('Johnny Cash · Hurt · 2005')
@@ -212,12 +212,12 @@ describe('Artist page', () => {
     expect(covers).toHaveTextContent('Cover of Nine Inch Nails · Hurt')
   })
 
-  it('lists the songs a cover with no original artist may be of, to choose the original', async () => {
+  it('lists the tracks a cover with no original artist may be of, to choose the original', async () => {
     renderArtist(100)
     const theirs = await screen.findByRole('list', { name: 'Their covers' })
     // No original artist (as MusicBrainz's covers): the title opens the library's songs of it.
     fireEvent.click(within(theirs).getByRole('button', { name: 'Lucky Day' }))
-    const songs = await screen.findByRole('list', { name: 'Songs with this title' })
+    const songs = await screen.findByRole('list', { name: 'Tracks with this title' })
     expect(songs).toHaveTextContent('The Unknowns · Lucky Day')
     fireEvent.click(within(songs).getByRole('button', { name: 'This is the original' }))
     await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200 }]))

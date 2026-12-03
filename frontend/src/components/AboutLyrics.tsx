@@ -189,7 +189,7 @@ export function LyricsView({ serverId, item, player }: { serverId: number; item:
     scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
   }, [now])
   if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
-  if (!lines.length) return <p className="text-muted">No lyrics for this song in its files or in Plex.</p>
+  if (!lines.length) return <p className="text-muted">No lyrics for this track in its files or in Plex.</p>
   return (
     <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
       {lines.map((line, i) => (

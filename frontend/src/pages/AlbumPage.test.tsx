@@ -121,7 +121,7 @@ it('steps through the artist’s releases in the order their page shows them', a
   expect(screen.queryByRole('link', { name: /^Next album/ })).not.toBeInTheDocument() // the last one
 })
 
-it('puts a preview button on each song for those who want one (their profile)', async () => {
+it('puts a preview button on each track for those who want one (their profile)', async () => {
   renderAlbum(201)
   expect(await screen.findByRole('button', { name: 'High and Dry' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Play a preview of High and Dry' })).not.toBeInTheDocument()
@@ -131,7 +131,7 @@ it('puts a preview button on each song for those who want one (their profile)', 
   expect(await screen.findByRole('button', { name: 'Play a preview of High and Dry' })).toBeInTheDocument()
 })
 
-it('lists every version of a song when its title is clicked', async () => {
+it('lists every version of a track when its title is clicked', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/library/albums/201']}>
@@ -153,7 +153,7 @@ it('lists every version of a song when its title is clicked', async () => {
   expect(within(dialog).getAllByRole('button', { name: /Play a preview of/ })).toHaveLength(2)
 })
 
-it('shows where a live album’s songs come from, linking to each release', async () => {
+it('shows where a live album’s tracks come from, linking to each release', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/library/albums/209']}>
@@ -165,15 +165,15 @@ it('shows where a live album’s songs come from, linking to each release', asyn
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const list = await screen.findByRole('list', { name: 'Songs by release' })
+  const list = await screen.findByRole('list', { name: 'Tracks by release' })
   const releases = within(list).getAllByRole('button')
-  expect(releases.map((b) => b.getAttribute('aria-label'))).toEqual(['1 song from Drill (1992)', '4 songs from The Bends (1995)'])
+  expect(releases.map((b) => b.getAttribute('aria-label'))).toEqual(['1 track from Drill (1992)', '4 tracks from The Bends (1995)'])
   // The arrow beside each goes to the release.
   expect(within(list).getByRole('link', { name: 'Go to The Bends' })).toHaveAttribute('href', '/library/albums/201')
-  expect(screen.getByText(/2 of 7 songs aren’t on one of the artist’s studio releases/)).toBeInTheDocument()
+  expect(screen.getByText(/2 of 7 tracks aren’t on one of the artist’s studio releases/)).toBeInTheDocument()
 })
 
-it('shows where a compilation’s songs come from, each release artist first', async () => {
+it('shows where a compilation’s tracks come from, each release artist first', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/library/albums/210']}>
@@ -185,22 +185,22 @@ it('shows where a compilation’s songs come from, each release artist first', a
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const list = await screen.findByRole('list', { name: 'Songs by release' })
+  const list = await screen.findByRole('list', { name: 'Tracks by release' })
   const releases = within(list).getAllByRole('button')
   expect(releases.map((b) => b.getAttribute('aria-label'))).toEqual([
-    '2 songs from Portishead · Dummy (1994)',
-    '1 song from Massive Attack · Mezzanine (1998)',
+    '2 tracks from Portishead · Dummy (1994)',
+    '1 track from Massive Attack · Mezzanine (1998)',
   ])
   expect(within(list).getByRole('link', { name: 'Go to Portishead · Dummy' })).toHaveAttribute('href', '/library/albums/300')
   // Clicking a release lists its songs, as this album has them; clicking again hides them.
-  expect(screen.queryByRole('list', { name: 'Songs from Portishead · Dummy' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'Tracks from Portishead · Dummy' })).not.toBeInTheDocument()
   fireEvent.click(releases[0])
   expect(releases[0]).toHaveAttribute('aria-expanded', 'true')
-  const songs = screen.getByRole('list', { name: 'Songs from Portishead · Dummy' })
+  const songs = screen.getByRole('list', { name: 'Tracks from Portishead · Dummy' })
   expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Glory Box', '4Sour Times'])
   fireEvent.click(releases[0])
-  expect(screen.queryByRole('list', { name: 'Songs from Portishead · Dummy' })).not.toBeInTheDocument()
-  expect(screen.getByText(/1 of 4 songs aren’t on another album, EP, or single in the library/)).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'Tracks from Portishead · Dummy' })).not.toBeInTheDocument()
+  expect(screen.getByText(/1 of 4 tracks aren’t on another album, EP, or single in the library/)).toBeInTheDocument()
 })
 
 function renderAlbum(key: number) {

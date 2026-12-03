@@ -28,19 +28,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('turns cover song lookups on, shows progress, and saves an optional key', async () => {
+it('turns cover track lookups on, shows progress, and saves an optional key', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <CoverSongsCard />
     </QueryClientProvider>,
   )
-  const on = await screen.findByRole('checkbox', { name: /Look up cover songs/ })
+  const on = await screen.findByRole('checkbox', { name: /Look up covers/ })
   expect(on).not.toBeChecked()
   fireEvent.click(on)
   await vi.waitFor(() => expect(puts).toEqual([{ enabled: true, secondhandsongs: true, musicbrainz: true, song_versions: true, remove_key: false }]))
-  expect(await screen.findByText(/120 of 5,000 different songs looked up, 7 covers found\. 12 of the songs were settled through another version of the same song/)).toBeInTheDocument()
+  expect(await screen.findByText(/120 of 5,000 different tracks looked up, 7 covers found\. 12 of the tracks were settled through another version of the same track/)).toBeInTheDocument()
   // Settling a song's other versions from its page: on to start with.
-  const other = screen.getByRole('checkbox', { name: /Use songs’ other versions/ })
+  const other = screen.getByRole('checkbox', { name: /Use tracks’ other versions/ })
   expect(other).toBeChecked()
   // With an example of the requests it saves, as a tooltip.
   const example = screen.getByRole('button', { name: 'An example of the requests it saves' })
@@ -68,12 +68,12 @@ it('turns cover song lookups on, shows progress, and saves an optional key', asy
   await vi.waitFor(() => expect(screen.queryByLabelText(/SecondHandSongs API key/)).not.toBeInTheDocument())
 })
 
-it('says what the estimate goes by, and how long the songs you play take', async () => {
+it('says what the estimate goes by, and how long the tracks you play take', async () => {
   state = { ...state, enabled: true, requests_left: 6000, requests_left_played: 900, requests_per_artist: 2.64 }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <CoverSongsCard />
     </QueryClientProvider>,
   )
-  expect(await screen.findByText(/About 7 more days on SecondHandSongs, at up to 900 requests a day, going by the 2\.6 requests an artist has taken so far\. The songs you’ve played or rated come first: about 24 hours\./)).toBeInTheDocument()
+  expect(await screen.findByText(/About 7 more days on SecondHandSongs, at up to 900 requests a day, going by the 2\.6 requests an artist has taken so far\. The tracks you’ve played or rated come first: about 24 hours\./)).toBeInTheDocument()
 })

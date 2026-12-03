@@ -148,8 +148,8 @@ export function GigRow({
         {playlist.isSuccess && (
           <p className="text-xs text-ok">
             {playlist.data.playlist_id
-              ? `Playlist ready: ${formatCount(playlist.data.songs)} songs${playlist.data.missing ? `, ${formatCount(playlist.data.missing)} not in your library` : ''}. `
-              : 'None of the songs they play lately are in your library.'}
+              ? `Playlist ready: ${formatCount(playlist.data.songs)} tracks${playlist.data.missing ? `, ${formatCount(playlist.data.missing)} not in your library` : ''}. `
+              : 'None of the tracks they play lately are in your library.'}
             {playlist.data.playlist_id ? (
               <Link to="/library/playlists" className="underline">
                 Playlists

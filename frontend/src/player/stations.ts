@@ -37,11 +37,11 @@ export const GUEST_DJS: GuestDj[] = ['bridge', ...PLEX_DJS]
 
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',
-  rediscover: 'Songs you’ve forgotten',
+  rediscover: 'Tracks you’ve forgotten',
   playlist: 'A playlist',
   artist: 'An artist',
   album: 'An album',
-  song: 'A song',
+  song: 'A track',
 }
 
 /** What it plays from, in words. */
@@ -55,7 +55,7 @@ export function sourceText(spec: StationSpec): string {
 /** The rules, in words (none when it's an ordinary radio). */
 export function rulesText(rules: StationRules): string | null {
   const parts = [
-    rules.queue === 'next' ? 'only the next song shows' : rules.queue === 'hidden' ? 'nothing ahead shows' : '',
+    rules.queue === 'next' ? 'only the next track shows' : rules.queue === 'hidden' ? 'nothing ahead shows' : '',
     !rules.skip ? 'no skipping' : '',
     !rules.back ? 'no going back' : '',
   ].filter(Boolean)

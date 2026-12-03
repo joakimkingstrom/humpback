@@ -32,7 +32,7 @@ type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layo
 
 const STORAGE_KEY = 'plekstender.rate'
 const KINDS: [RateKind, string][] = [
-  ['track', 'Songs'],
+  ['track', 'Tracks'],
   ['album', 'Albums'],
   ['artist', 'Artists'],
 ]
@@ -237,7 +237,7 @@ function Rater({ serverId }: { serverId: number }) {
             <Segmented label="Layout" value={settings.layout} options={LAYOUTS} onChange={(layout) => update({ layout })} />
           </div>
           {settings.layout === 'swipe' && !settings.game && (
-            <Tooltip content="Play each card's song as it comes up (for albums and artists, one of their most popular songs).">
+            <Tooltip content="Play each card's track as it comes up (for albums and artists, one of their most popular tracks).">
               <button
                 type="button"
                 aria-pressed={settings.autoplay}
@@ -250,12 +250,12 @@ function Rater({ serverId }: { serverId: number }) {
                   settings.autoplay ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface-2 text-muted hover:text-text'
                 }`}
               >
-                ▶ Play songs
+                ▶ Play tracks
               </button>
             </Tooltip>
           )}
           {settings.layout === 'swipe' && (
-            <Tooltip content="A song plays with the card hidden: guess it within 30 seconds, then rate it.">
+            <Tooltip content="A track plays with the card hidden: guess it within 30 seconds, then rate it.">
               <button
                 type="button"
                 aria-pressed={settings.game}
@@ -442,7 +442,7 @@ function SwipeView({
   const result = swipeResult(drag.dx, drag.dy, width)
 
   const next_ = () => {
-    if (!autoplay) stopAudio() // (with autoplay, the next card's song takes over)
+    if (!autoplay) stopAudio() // (with autoplay, the next card's track takes over)
     if (round.phase === 'won' || round.phase === 'lost') {
       skippedInARow.current = 0
       setUnplayable(0)
@@ -536,7 +536,7 @@ function SwipeView({
       {guessing && <RoundClock elapsed={round.elapsed} length={round.length} loading={round.phase === 'loading'} />}
       {game && round.phase === 'blocked' && (
         <Button variant="primary" size="lg" className="w-full" onClick={round.resume}>
-          ▶ Tap to play the song
+          ▶ Tap to play the track
         </Button>
       )}
       {hint && !game && (
@@ -612,7 +612,7 @@ function SwipeView({
               {!guessing && item.popularity !== null && <span>Popularity {formatCompact(item.popularity)}</span>}
               {!game && (
                 <span className="ml-auto">
-                  {/* Play keeps playing: every next card's song too, until stopped. */}
+                  {/* Play keeps playing: every next card's track too, until stopped. */}
                   <PlayButton
                     serverId={serverId}
                     ratingKey={item.rating_key}
@@ -634,7 +634,7 @@ function SwipeView({
                 {playlistAdd.isSuccess && playlistAdd.variables?.target === item.rating_key ? (
                   <p className="text-xs text-ok" role="status">
                     {playlistAdd.data.added.length
-                      ? `Added ${playlistAdd.data.added.length} songs to “${playlistAdd.data.playlist}”.`
+                      ? `Added ${playlistAdd.data.added.length} tracks to “${playlistAdd.data.playlist}”.`
                       : `Already in “${playlistAdd.data.playlist}”.`}
                   </p>
                 ) : (
@@ -644,7 +644,7 @@ function SwipeView({
                     busy={playlistAdd.isPending}
                     onClick={() => playlistAdd.mutate({ mode: settings.kind, target: item.rating_key })}
                   >
-                    ＋ Top 5 songs by {item.kind === 'artist' ? item.title : item.subtitle ?? 'this artist'} to “{gameSettings.playlist}”
+                    ＋ Top 5 tracks by {item.kind === 'artist' ? item.title : item.subtitle ?? 'this artist'} to “{gameSettings.playlist}”
                   </Button>
                 )}
                 {playlistAdd.isError && playlistAdd.variables?.target === item.rating_key && (
@@ -821,7 +821,7 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
           {done} of {page.length} done · keys 1–5 (Shift for halves), S to skip, ↑↓ to move
         </span>
         <Button variant={done === page.length ? 'primary' : 'secondary'} onClick={next}>
-          Next {SONGS_PER_PAGE} songs
+          Next {SONGS_PER_PAGE} tracks
         </Button>
       </div>
     </div>
@@ -903,7 +903,7 @@ function AlbumRater({ serverId, queue, overrides, rate }: ViewProps) {
               <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-muted">{item.summary}</p>
             </Card>
           )}
-          <Card title="Songs">
+          <Card title="Tracks">
             {album.isPending ? (
               <Spinner small />
             ) : album.isError ? (
@@ -977,7 +977,7 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
                   ))}
                 </ul>
               </Card>
-              <Card title="Most popular songs">
+              <Card title="Most popular tracks">
                 <ol className="divide-y divide-border">
                   {artist.data.top_tracks.slice(0, 5).map((t, i) => (
                     <li key={t.rating_key} className="flex items-center gap-3 py-2 text-sm">

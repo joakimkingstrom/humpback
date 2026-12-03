@@ -570,7 +570,7 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: "Songs can't be played right now: Plekstender or Plex may be down. Try again in a while." })
+    set({ status: 'paused', error: "Tracks can't be played right now: Plekstender or Plex may be down. Try again in a while." })
     return
   }
   set({ error: item ? `${item.title} couldn't be played: skipped.` : null })
@@ -892,7 +892,7 @@ export async function moar(): Promise<void> {
     await windowAround(item.item_id, true)
     if (decks) spare().itemId = null // (what's next has changed)
     const what = [pick.artist, `“${pick.title}”`].filter(Boolean).join(' · ')
-    showNote(after === item.item_id ? `MOAR! ${what} plays next` : `MOAR! ${what} plays after the other MOAR! songs`)
+    showNote(after === item.item_id ? `MOAR! ${what} plays next` : `MOAR! ${what} plays after the other MOAR! tracks`)
   } catch (error) {
     set({ error: error instanceof ApiError && error.status === 404 ? 'MOAR! has nothing new to add for this one.' : errorMessage(error) })
   }

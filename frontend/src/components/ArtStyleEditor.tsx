@@ -88,7 +88,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       ) : (
         <p className="text-xs text-muted">
           {style.background === 'covers'
-            ? 'The album covers of the playlist’s songs, nine of them, darkened a little.'
+            ? 'The album covers of the playlist’s tracks, nine of them, darkened a little.'
             : 'A photo of the playlist’s artist from fanart.tv, picked at random (or chosen for a playlist). Without one, a gradient.'}
         </p>
       )}

@@ -78,7 +78,7 @@ afterEach(() => {
 })
 
 describe('Library stats', () => {
-  it('shows the artists with the most covers, the most covered, and the song with the most versions', async () => {
+  it('shows the artists with the most covers, the most covered, and the track with the most versions', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -87,13 +87,13 @@ describe('Library stats', () => {
       </QueryClientProvider>,
     )
     const card = (await screen.findByRole('heading', { name: 'Covers' })).closest('section')!
-    expect(within(card).getByText(/12 covers found among 400 of 1,000 different songs looked up/)).toBeInTheDocument()
+    expect(within(card).getByText(/12 covers found among 400 of 1,000 different tracks looked up/)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Johnny Cash' })).toHaveAttribute('href', '/library/artists/160')
     expect(within(card).getByText('4 covers by 3 artists')).toBeInTheDocument() // Nine Inch Nails, covered most
     expect(within(card).getByText('Hurt')).toBeInTheDocument()
   })
 
-  it('makes a playlist of the songs with a word in the title, from the word cloud', async () => {
+  it('makes a playlist of the tracks with a word in the title, from the word cloud', async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -102,8 +102,8 @@ describe('Library stats', () => {
       </QueryClientProvider>,
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Love: 40' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Songs about Love' })
-    expect(within(dialog).getByText(/the 40 songs with “Love” in the title/)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Tracks about Love' })
+    expect(within(dialog).getByText(/the 40 tracks with “Love” in the title/)).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Adjust it first' })).toHaveAttribute('href', '/library/playlists/new?word=Love')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Make the playlist' }))
     const posted = async () =>
@@ -116,7 +116,7 @@ describe('Library stats', () => {
     await vi.waitFor(async () =>
       expect(await posted()).toEqual([
         expect.objectContaining({
-          name: 'Songs about Love',
+          name: 'Tracks about Love',
           schedule: 'weekly',
           definition: { title_words: ['Love'], forgotten: false, all_covers: false, whole_library: false, order: 'random', limit: null },
         }),
@@ -135,13 +135,13 @@ describe('Library stats', () => {
     expect(await screen.findByText('1,234')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Total tracks by when they were added to Plex' })).toBeInTheDocument()
     // File types: the four most common, the rest as "Other" (named underneath).
-    const types = await screen.findByRole('table', { name: 'Songs by file type' })
+    const types = await screen.findByRole('table', { name: 'Tracks by file type' })
     expect(within(types).getAllByRole('row').map((r) => r.textContent)).toEqual([
-      'FLAC600 songs60%',
-      'MP3300 songs30%',
-      'M4A50 songs5.0%',
-      'OGG30 songs3.0%',
-      'Other20 songs2.0%',
+      'FLAC600 tracks60%',
+      'MP3300 tracks30%',
+      'M4A50 tracks5.0%',
+      'OGG30 tracks3.0%',
+      'Other20 tracks2.0%',
     ])
     expect(screen.getByText('60 MB · OPUS 12, Unknown 8')).toBeInTheDocument()
     // How much room each type takes, and how many files in all in the middle.
@@ -169,7 +169,7 @@ describe('Library stats', () => {
     expect(screen.getByText(/9 of 1,234, from the setlists of 4 gigs/)).toBeInTheDocument()
     expect(screen.getByText('4.0%')).toBeInTheDocument() // artists: anyone on a gig's bill
     expect(screen.getByText(/of the artists in your library: 12 of 300, from 6 gigs/)).toBeInTheDocument()
-    const seenLive = screen.getByRole('list', { name: 'Artists with the most of their songs seen live' })
+    const seenLive = screen.getByRole('list', { name: 'Artists with the most of their tracks seen live' })
     expect(within(seenLive).getByRole('link', { name: /Radiohead/ })).toHaveAttribute('href', '/library/artists/100')
     expect(within(seenLive).getByText('20%')).toBeInTheDocument()
 

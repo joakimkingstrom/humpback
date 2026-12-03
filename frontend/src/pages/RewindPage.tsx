@@ -46,7 +46,7 @@ export function RewindPage() {
     <div className="space-y-4">
       <Card title="Rewind">
         <p className="mb-4 text-sm text-muted">
-          A look back at any stretch of your listening: your top artists, albums, and songs, new obsessions, when you listen,
+          A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen,
           what you had on repeat, and more, one card at a time.
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
@@ -219,7 +219,7 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
             onClick={toggleSound}
             aria-pressed={sound}
             aria-label={sound ? 'Turn the music off' : 'Play music'}
-            title={sound ? 'Turn the music off' : 'Play the songs and artists as you go'}
+            title={sound ? 'Turn the music off' : 'Play the tracks and artists as you go'}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold hover:bg-white/15 ${sound ? 'bg-white/20' : ''}`}
           >
             <SpeakerIcon on={sound} className={`size-5 ${sound && audio.status === 'loading' ? 'animate-pulse' : ''}`} />
@@ -522,8 +522,8 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       music: tune('track', r.top_tracks[0].track_key),
       body: (
         <>
-          <Heading kicker="Your top songs">{r.top_tracks[0].name}</Heading>
-          <Records serverId={serverId} items={r.top_tracks} noun="song" />
+          <Heading kicker="Your top tracks">{r.top_tracks[0].name}</Heading>
+          <Records serverId={serverId} items={r.top_tracks} noun="track" />
         </>
       ),
     })
@@ -662,7 +662,7 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       <>
         <Heading kicker="That was">{range.label}</Heading>
         <p className="mb-6 text-lg text-white/85">
-          {formatCount(r.artists)} artists, {formatCount(r.tracks)} different songs.
+          {formatCount(r.artists)} artists, {formatCount(r.tracks)} different tracks.
           {topArtist ? ` And more ${topArtist.name} than anything else.` : ''}
         </p>
         <Link to="/history" className="text-white underline">

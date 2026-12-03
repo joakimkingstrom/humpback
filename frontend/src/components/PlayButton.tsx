@@ -29,7 +29,7 @@ export function PlayButton({
   const loading = mine && audio.status === 'loading'
   const playing = mine && audio.status === 'playing'
   return (
-    <Tooltip content={playing ? 'Stop' : kind && kind !== 'track' ? 'Play one of the most popular songs' : 'Play a preview'}>
+    <Tooltip content={playing ? 'Stop' : kind && kind !== 'track' ? 'Play one of the most popular tracks' : 'Play a preview'}>
       <button
         type="button"
         aria-label={playing ? `Stop ${title}` : `Play a preview of ${title}`}

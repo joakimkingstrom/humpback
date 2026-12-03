@@ -180,7 +180,7 @@ export function menuItems(
     add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
-  add('radio', 'Song radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+  add('radio', 'Track radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
   if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   addTo()

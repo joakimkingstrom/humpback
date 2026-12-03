@@ -45,7 +45,7 @@ function AdminSharing({ value }: { value: Sharing }) {
           <input type="checkbox" className="mt-0.5" checked={value.enabled} disabled={!value.can_enable} onChange={(e) => void put({ enabled: e.target.checked })} />
           <span>
             <span className="font-medium">Public links</span>
-            <span className="block text-xs text-muted">Links to an album or a song that anyone can open and listen to (not download), without logging in.</span>
+            <span className="block text-xs text-muted">Links to an album or a track that anyone can open and listen to (not download), without logging in.</span>
           </span>
         </label>
         {!value.can_enable && (
@@ -109,7 +109,7 @@ export function ShareLinksList({ all }: { all: boolean }) {
   const body = (
     <>
       {list.length === 0 ? (
-        <p className="text-xs text-muted">{links.isPending ? '' : 'No links yet: make one from an album’s or a song’s menu (Share a link).'}</p>
+        <p className="text-xs text-muted">{links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {list.map((l) => (

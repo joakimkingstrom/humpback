@@ -6,7 +6,7 @@ import { ArtStyleEditor } from '../components/ArtStyleEditor'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 
-const OTHER_NAMES = ['Chill', 'What 1000mods has been playing lately', 'Songs about the sea, the sky, and everything in between that we ever loved']
+const OTHER_NAMES = ['Chill', 'What 1000mods has been playing lately', 'Tracks about the sea, the sky, and everything in between that we ever loved']
 
 /** A preview drawn by the server, `size` px, with what it says about the name under it. */
 function Preview({
@@ -62,7 +62,7 @@ function Presets({ serverId }: { serverId: number }) {
   const edit = useEditArtPresets(serverId)
   const [chosenId, setChosenId] = useState<number | null>(null)
   const [draft, setDraft] = useState<{ id: number; name: string; style: ArtStyle } | null>(null)
-  const [sample, setSample] = useState('Songs for a long drive')
+  const [sample, setSample] = useState('Tracks for a long drive')
   const [seed, setSeed] = useState(0)
   if (presets.isPending) return <Spinner />
   if (presets.isError) return <Notice tone="error">{errorMessage(presets.error)}</Notice>

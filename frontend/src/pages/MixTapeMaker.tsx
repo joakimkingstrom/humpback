@@ -156,7 +156,7 @@ function Maker({
     if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
     const song = { rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null }
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 songs: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -167,7 +167,7 @@ function Maker({
     try {
       const out = await keepMix(serverId, { kind, look, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
       setMixId(out.id)
-      setKept('Saved: it’s in Playlists → Your mix tapes')
+      setKept('Saved: it’s in Mixes → Share')
       void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
       if (mixId === null) navigate(`/play/mixtape/saved/${out.id}`, { replace: true })
     } catch (e) {
@@ -196,7 +196,7 @@ function Maker({
     const song = rest.find((s) => String(s.rating_key) === adding) ?? rest[0]
     if (!song) return
     if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(picked.length >= 20 ? 'That’s 20 songs: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
+      setNotice(picked.length >= 20 ? 'That’s 20 tracks: the most a mix can have' : `That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
       return
     }
     setPicked([...picked, song])
@@ -398,7 +398,7 @@ function Maker({
             )}
           </Field>
           <Field
-            title="The songs"
+            title="The tracks"
             about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it, at most 20. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it (at most 20).'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
           >
             {/* Any track in the library, found by its title or its artist. */}
@@ -478,7 +478,7 @@ function Maker({
             </ol>
             <div className="flex flex-wrap justify-between gap-2 px-1.5 text-xs text-muted">
               <span>
-                {picked.length} songs · {minutes(left)} left{tape ? ' on side B' : ''}
+                {picked.length} tracks · {minutes(left)} left{tape ? ' on side B' : ''}
               </span>
               <span>
                 {tape ? (
@@ -494,7 +494,7 @@ function Maker({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <Select
-                    label="A song to put on"
+                    label="A track to put on"
                     value={adding || String(rest[0].rating_key)}
                     options={rest.map((s) => ({ value: String(s.rating_key), label: `${s.artist ? `${s.artist} · ` : ''}${s.title} (${minutes(secs(s))})` }))}
                     onChange={setAdding}

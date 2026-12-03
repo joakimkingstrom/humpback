@@ -113,7 +113,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
         <header className="flex items-center gap-3 px-6 py-4 text-sm text-muted">
           <Wordmark />
           <span>
-            {share.by} shared {album ? 'an album' : 'a song'} with you
+            {share.by} shared {album ? 'an album' : 'a track'} with you
           </span>
         </header>
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-10 px-6 py-6 md:flex-row md:gap-14">
@@ -125,7 +125,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
               <button
                 type="button"
                 disabled={!album}
-                aria-label={album ? 'Show the songs' : undefined}
+                aria-label={album ? 'Show the tracks' : undefined}
                 onClick={() => setFlipped(true)}
                 className="absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]"
               >
@@ -164,7 +164,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
           </div>
           <div className="w-full max-w-md space-y-6">
             <div className="min-w-0">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{album ? 'An album' : 'A song'}</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{album ? 'An album' : 'A track'}</p>
               <h1 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{album ? song?.title : share.title}</h1>
               <p className="mt-2 text-lg text-muted">
                 {[share.artist, album ? share.title : null, share.year].filter(Boolean).join(' · ')}
@@ -174,7 +174,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
               <div
                 role="slider"
                 tabIndex={0}
-                aria-label="Where in the song"
+                aria-label="Where in the track"
                 aria-valuemin={0}
                 aria-valuemax={Math.round(length)}
                 aria-valuenow={Math.round(time)}

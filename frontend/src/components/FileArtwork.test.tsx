@@ -38,13 +38,13 @@ describe('Album artwork in the files', () => {
   })
   afterEach(() => localStorage.clear())
 
-  it('embeds the folder cover in every song, player-sized', async () => {
+  it('embeds the folder cover in every track, player-sized', async () => {
     const fetch = setup([{ path: 'Radiohead/OK Computer/cover.jpg', kind: 'cover', sha1: 'c'.repeat(40), width: 1200, height: 1200, size: 300_000, error: null }])
-    expect(await screen.findByText('10 of 12 songs · 3000×3000 · 2.4 MB')).toBeInTheDocument()
+    expect(await screen.findByText('10 of 12 tracks · 3000×3000 · 2.4 MB')).toBeInTheDocument()
     expect(screen.getByText('Too big for some players')).toBeInTheDocument()
     expect(screen.getByText('2 without a cover.')).toBeInTheDocument()
     expect(screen.queryByText(/No cover.jpg yet/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Embed in 12 songs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Embed in 12 tracks' }))
     await vi.waitFor(async () => {
       const post = fetch.mock.calls.find(([r]) => r.method === 'POST')
       expect(await post![0].clone().json()).toEqual({ source: 'folder', path: 'Radiohead/OK Computer/cover.jpg', max_px: 1000 })
@@ -54,7 +54,7 @@ describe('Album artwork in the files', () => {
   it("offers to save a cover.jpg when the folder has none", async () => {
     const fetch = setup([])
     expect(await screen.findByText('No cover.jpg or folder.jpg.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: "the songs' cover" }))
+    fireEvent.click(screen.getByRole('button', { name: "the tracks' cover" }))
     await vi.waitFor(async () => {
       const post = fetch.mock.calls.find(([r]) => r.method === 'POST')
       expect(new URL(post![0].url).pathname).toBe('/api/servers/1/files/albums/200/artwork/folder')

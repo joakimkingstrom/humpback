@@ -102,7 +102,7 @@ function SongList({
 export function RediscoverPage() {
   const { active } = useActiveServer()
   const serverId = active && active.music_section_keys.length > 0 ? active.id : null
-  if (serverId === null) return <Notice tone="warn">Choose a music library first: these are songs in it.</Notice>
+  if (serverId === null) return <Notice tone="warn">Choose a music library first: these are tracks in it.</Notice>
   return <Lists serverId={serverId} />
 }
 
@@ -116,19 +116,19 @@ function Lists({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Songs where your ratings and your plays disagree: either the rating is wrong, or the song is worth finding again.
-        Change a rating here and the song leaves the list, or hide it if you'd rather not see it (it's left out of the
+        Tracks where your ratings and your plays disagree: either the rating is wrong, or the track is worth finding again.
+        Change a rating here and the track leaves the list, or hide it if you'd rather not see it (it's left out of the
         forgotten favourites playlist too). Plays include your whole history, imports too.
       </p>
       <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" checked={includeHidden} onChange={(e) => setIncludeHidden(e.target.checked)} />
-        Show hidden songs
+        Show hidden tracks
       </label>
       <SongList
         title="Forgotten favourites"
         intro={`Rated ${loved} or more, but not played for a year.`}
         list={r.forgotten}
-        empty="None: you keep coming back to the songs you love."
+        empty="None: you keep coming back to the tracks you love."
         serverId={serverId}
         action={
           <Link to="/library/playlists/new?forgotten=1" className="text-sm text-accent hover:underline">
@@ -141,7 +141,7 @@ function Lists({ serverId }: { serverId: number }) {
           title="Loved but hardly played"
           intro={`Rated ${loved} or more, played ${r.hardly_played === 1 ? 'once' : `${r.hardly_played} times`} at most.`}
           list={r.unplayed}
-          empty="None: the songs you rate highly get played."
+          empty="None: the tracks you rate highly get played."
           serverId={serverId}
         />
         <SongList
