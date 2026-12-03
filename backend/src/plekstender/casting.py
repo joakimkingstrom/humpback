@@ -28,9 +28,9 @@ KEY = "casting"
 LINK_FOR = 12 * 3600  # how long a song's link works (s): a long evening's listening
 RECEIVER_PATH = "/cast/receiver.html"
 # The receiver at plekstender.com, registered (and published) with Google once for everyone.
-# None until it's registered: "plekstender" then works as Google's default receiver.
+# (Published by the project; None would make "plekstender" Google's default receiver.)
 HOSTED_RECEIVER = "https://plekstender.com/cast/receiver.html"
-HOSTED_APP_ID: str | None = None
+HOSTED_APP_ID: str | None = "31F5A9DE"
 
 Receiver = Literal["plekstender", "own", "google"]
 
