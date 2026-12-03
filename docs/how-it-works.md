@@ -666,6 +666,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - It carries on after an album, a playlist, an artist or a mix; not after tracks picked one by one (a `songs` queue) nor a radio. After an album, `GET …/player/albums/{key}/neighbour?direction=next|previous` finds the artist's album after or before it by release date (`albums.released`, else 1 January of its year; ones with neither are left out), among the albums the person can see. Anything else, and an album with none there, gets a radio of the last track, as before.
 - What autoplay starts is marked (`autoplayed` in the player's state), so Recently played leaves it out unless the setting says otherwise.
 
+## Mix tapes: sides of your own; links' numbers (4 Dec)
+
+- A tape's sides are the maker's: tracks go on side A or side B (the switch by the search; when one is full they go on the other), and are dragged between the sides (or moved with the arrow keys past a side's end) without the others changing side. `MixLook.side_a` keeps how many are on side A (None: mixes from before, as many as fit in 45 minutes). The maker, the case's card and the player number each side from 1. The server checks each side against its 45 minutes when a mix is saved or its link made.
+- A playlist image look of album covers ("Record shop") uses the mix's own albums: the preview is sent the tracks (`ArtPreviewIn.songs`) and takes their albums' covers, each once, in order (up to nine).
+- The note beside the tape sits just past what's on the table (`--reach`, from the middle of the stage, for a tape or a CD, open or not), not at the window's edge, and gets wider as there's more to read.
+- A link's numbers, for its maker (Mixes → Share, and admins' list): opens (once per person per half hour), when it was last opened, plays, time listened (the page counts the seconds something plays, by the clock, and posts them every half minute and as it's left: `POST /api/s/{token}/listened`, at most 60 s a time), what it has sent (`share_links.bytes_sent`, added up as each stream ends), and how many different addresses opened it from which countries. Addresses aren't kept: `share_visitors` has an HMAC of the address keyed by the app's secret and the link (so it can't be reversed by trying addresses without the key, nor matched across links), and the country from the local DB-IP lookup. They go with the link.
+- Revoke takes the link off the list at once; if the server says no, it comes back with the reason.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.

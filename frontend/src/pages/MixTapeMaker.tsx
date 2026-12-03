@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { moved } from '../reorder'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
@@ -17,7 +17,7 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, handOf, HANDS, INKS, loadHand, OWN_HAND, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, handOf, HANDS, INKS, loadHand, moveSide, OWN_HAND, inkOf, minutes, PAPERS, paperOf, SHELLS, SIDE_S, sideLengths, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
 import { ColorPicker, FilePicker } from '../components/controls'
 import { useFonts } from '../api/artwork'
 
@@ -118,7 +118,14 @@ function Maker({
       loadHand(family, `/api/artwork/fonts/file?family=${encodeURIComponent(family)}`)
     }
   }, [ownList])
-  const [picked, setPicked] = useState<Song[]>(() => saved?.songs ?? fill(all, firstKind, secs))
+  // The tracks, and (a tape) how many of them are on side A: the rest are on side B.
+  const [tracks, setTracks] = useState<{ list: Song[]; sideA: number }>(() => {
+    const list = saved?.songs ?? fill(all, firstKind, secs)
+    return { list, sideA: saved?.look.side_a ?? sideSplit(list.map(secs)) }
+  })
+  const picked = tracks.list
+  // Which side tracks found are put on.
+  const [onto, setOnto] = useState<'A' | 'B'>('A')
   // Kept to come back to: its id, and whether what's here is kept as it is.
   const [mixId, setMixId] = useState<number | null>(saved?.id ?? null)
   const [keeping, setKeeping] = useState(false)
@@ -150,7 +157,14 @@ function Maker({
     const move = (ev: PointerEvent) => {
       const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
       const at = rows.findIndex((r) => ev.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
-      setPicked((now) => moved(now, song, at === -1 ? now.length - 1 : at > now.indexOf(song) ? at - 1 : at))
+      // (Below side B's heading: on side B. The other tracks stay on their sides.)
+      const head = list.current?.querySelector<HTMLElement>('[data-head="B"]')
+      const to = head && ev.clientY >= head.getBoundingClientRect().top + head.getBoundingClientRect().height / 2 ? 'B' : 'A'
+      setTracks((now) => {
+        const from = now.list.indexOf(song)
+        const i = at === -1 ? now.list.length - 1 : at > from ? at - 1 : at
+        return kind === 'tape' ? moveSide(now.list, Math.min(now.sideA, now.list.length), song, i, to) : { list: moved(now.list, song, i), sideA: now.sideA }
+      })
     }
     const up = () => {
       setDragging(null)
@@ -162,26 +176,56 @@ function Maker({
   }
   const tape = kind === 'tape'
   const seconds = picked.map(secs)
+  const split = tape ? Math.min(tracks.sideA, picked.length) : picked.length
+  const [lenA, lenB] = sideLengths(seconds, split)
+  const total = lenA + lenB
+  // The look as it's kept and sent: with which tracks are on side A.
+  const mixLook: MixLook = { ...look, side_a: tape ? split : null }
+  /** On the tape (the side chosen; the other when it's full there) or the CD. Whether it went on. */
+  const putSong = (song: Song): boolean => {
+    const length = secs(song)
+    if (!tape) {
+      if (total + length > CD_S) {
+        setNotice(`That won’t fit: ${minutes(CD_S - total)} left`)
+        return false
+      }
+      setTracks({ list: [...picked, song], sideA: tracks.sideA })
+      return true
+    }
+    const room = (side: 'A' | 'B') => SIDE_S - (side === 'A' ? lenA : lenB)
+    const other = onto === 'A' ? 'B' : 'A'
+    const side = room(onto) >= length ? onto : room(other) >= length ? other : null
+    if (side === null) {
+      setNotice(`That won’t fit: ${minutes(room('A'))} left on side A, ${minutes(room('B'))} on side B`)
+      return false
+    }
+    setTracks(side === 'A' ? { list: [...picked.slice(0, split), song, ...picked.slice(split)], sideA: split + 1 } : { list: [...picked, song], sideA: split })
+    setNotice(side === onto ? null : `Side ${onto} is full: it’s on side ${side}`)
+    return true
+  }
+  /** Up or down one place; past the end of a side, onto the other (the rest stay where they are). */
+  const nudge = (s: Song, i: number, up: boolean) => {
+    if (!tape) return setTracks({ list: moved(picked, s, i + (up ? -1 : 1)), sideA: tracks.sideA })
+    if (up && i === split) return setTracks(moveSide(picked, split, s, split, 'A'))
+    if (!up && i === split - 1) return setTracks(moveSide(picked, split, s, split - 1, 'B'))
+    setTracks(moveSide(picked, split, s, up ? i - 1 : i + 1, i < split ? 'A' : 'B'))
+  }
   const preset = presets.data?.find((p) => p.id === picture) ?? null
-  const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed, colours) : null)
+  // (A picture of album covers: the mix's own albums'.)
+  const songKeys = picked.map((s) => s.rating_key)
+  const chosen = useArtPreview(serverId, preset ? previewOf(preset, seed, colours, songKeys) : null)
   const pictureUrl = picture === 'own' ? uploaded : preset ? (chosen.data?.image ?? null) : null
   // Songs found anywhere in the library, to put on.
   const [query, setQuery] = useState('')
   const found = useMixSearch(serverId, query)
   const putFound = (s: { rating_key: number; title: string; artist: string | null; thumb: string | null; duration_ms?: number | null }) => {
     if (picked.some((p) => p.rating_key === s.rating_key)) return setNotice(`${s.title} is on it already`)
-    const song = { rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null }
-    if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
-      return
-    }
-    setPicked([...picked, song])
-    setNotice(null)
+    putSong({ rating_key: s.rating_key, title: s.title, artist: s.artist, thumb: s.thumb, duration_ms: s.duration_ms ?? null })
   }
   const keep = async () => {
     setKeeping(true)
     try {
-      const out = await keepMix(serverId, { kind, look, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
+      const out = await keepMix(serverId, { kind, look: mixLook, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
       setMixId(out.id)
       setKept('Saved: it’s in Mixes → Share')
       void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
@@ -193,11 +237,6 @@ function Maker({
     }
   }
   const rest = all.filter((s) => !picked.some((p) => p.rating_key === s.rating_key))
-  const split = tape ? sideSplit(seconds) : seconds.length
-  const sideA = seconds.slice(0, split).reduce((a, x) => a + x, 0)
-  const sideB = seconds.slice(split).reduce((a, x) => a + x, 0)
-  const total = sideA + sideB
-  const left = room(kind, seconds)
   const songsOn: MixSong[] = picked.map((s) => ({ title: s.title, artist: s.artist }))
 
   const switchKind = (k: MixKind) => {
@@ -206,18 +245,13 @@ function Maker({
     let list = picked
     while (list.length && !fits(k, list.map(secs))) list = list.slice(0, -1)
     if (list.length < picked.length) setNotice(`Took ${picked.length - list.length} off the end to fit ${k === 'cd' ? '74' : '90'} minutes`)
-    setPicked(list)
+    // (Onto a tape: side A as full as it goes, the rest on side B.)
+    setTracks({ list, sideA: k === 'tape' ? sideSplit(list.map(secs)) : list.length })
   }
   const putOn = () => {
     const song = rest.find((s) => String(s.rating_key) === adding) ?? rest[0]
     if (!song) return
-    if (!fits(kind, [...seconds, secs(song)])) {
-      setNotice(`That won’t fit: ${minutes(left)} left${tape ? ' on side B' : ''}`)
-      return
-    }
-    setPicked([...picked, song])
-    setAdding('')
-    setNotice(null)
+    if (putSong(song)) setAdding('')
   }
   useEffect(() => {
     if (!notice) return
@@ -225,7 +259,14 @@ function Maker({
     return () => window.clearTimeout(t)
   }, [notice])
 
-  const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null)
+  const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null) && (tape ? lenA <= SIDE_S && lenB <= SIDE_S : total <= CD_S)
+  // A side's heading in the track list (side B's tells dragging which side a track goes on).
+  const sideHead = (side: 'A' | 'B', empty: boolean) => (
+    <li key={`side-${side}`} data-head={side} className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted first:pt-0">
+      Side {side}
+      {empty && <span className="font-normal normal-case tracking-normal">nothing on it yet</span>}
+    </li>
+  )
   // Making it first (the link, and trying it as they'll see it), then keeping it or not.
   const actions = (
     <div className="grid justify-items-center gap-2">
@@ -349,6 +390,7 @@ function Maker({
                   </button>
                   {presets.data?.map((p) => (
                     <PresetPick
+                      songs={songKeys}
                       key={p.id}
                       serverId={serverId}
                       preset={p}
@@ -418,18 +460,32 @@ function Maker({
           </Field>
           <Field
             title="The tracks"
-            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it.'}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}`}
+            about={`${name ? (rest.length ? `${name} has ${all.length} tracks: as many as fit are on it. Take some off to put others on.` : `All of ${name}.`) : 'Find tracks to put on it.'}${tape ? ' Each side holds 45 minutes: put tracks on either, and drag them from one side to the other.' : ''}`}
           >
             {/* Any track in the library, found by its title or its artist. */}
-            <div className="relative max-w-md">
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a track or an artist"
-                aria-label="Find a track to put on"
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
-              />
+            <div className="relative">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Find a track or an artist"
+                  aria-label="Find a track to put on"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                />
+                {tape && (
+                  <Segmented
+                    label="Put tracks on"
+                    value={onto}
+                    options={[
+                      ['A', 'Side A'],
+                      ['B', 'Side B'],
+                    ]}
+                    onChange={setOnto}
+                    size="sm"
+                  />
+                )}
+              </div>
               {query.trim().length >= 2 && (
                 <ul role="listbox" aria-label="Found" className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1">
                   {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
@@ -459,54 +515,59 @@ function Maker({
               )}
             </div>
             <ol ref={list} className="grid gap-px">
+              {tape && sideHead('A', split === 0)}
               {picked.map((s, i) => (
-                <li key={s.rating_key} data-row>
-                  {tape && i === split && <div className="px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted">Side B</div>}
-                  <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}>
-                    <Tooltip content="Drag to move it (or the arrow keys)">
-                      <button
-                        type="button"
-                        aria-label={`Move ${s.title}`}
-                        onPointerDown={(e) => grab(s, e)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                            e.preventDefault()
-                            setPicked(moved(picked, s, i + (e.key === 'ArrowUp' ? -1 : 1)))
-                          }
-                        }}
-                        className="flex size-6 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-text active:cursor-grabbing"
-                      >
-                        <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
-                          {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
-                        </svg>
-                      </button>
-                    </Tooltip>
-                    <span className="w-5 text-right text-muted tabular-nums">{i + 1}</span>
-                    <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {s.artist && <span className="text-muted">{s.artist} · </span>}
-                      {s.title}
-                    </span>
-                    <span className="text-muted tabular-nums">{minutes(secs(s))}</span>
-                    <Tooltip content="Take it off">
-                      <button type="button" aria-label={`Take ${s.title} off`} onClick={() => setPicked(picked.filter((x) => x !== s))} className="rounded-md p-1 text-muted hover:bg-surface hover:text-text">
-                        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
-                          <path d="M6 6l12 12M18 6 6 18" />
-                        </svg>
-                      </button>
-                    </Tooltip>
-                  </div>
-                </li>
+                <Fragment key={s.rating_key}>
+                  {tape && i === split && sideHead('B', false)}
+                  <li data-row>
+                    <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}>
+                      <Tooltip content="Drag to move it (or the arrow keys)">
+                        <button
+                          type="button"
+                          aria-label={`Move ${s.title}`}
+                          onPointerDown={(e) => grab(s, e)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                              e.preventDefault()
+                              nudge(s, i, e.key === 'ArrowUp')
+                            }
+                          }}
+                          className="flex size-6 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-text active:cursor-grabbing"
+                        >
+                          <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                            {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+                          </svg>
+                        </button>
+                      </Tooltip>
+                      <span className="w-5 text-right text-muted tabular-nums">{tape && i >= split ? i - split + 1 : i + 1}</span>
+                      <Artwork serverId={serverId} path={s.thumb} title={s.title} size={64} className="size-8 shrink-0 text-xs" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {s.artist && <span className="text-muted">{s.artist} · </span>}
+                        {s.title}
+                      </span>
+                      <span className="text-muted tabular-nums">{minutes(secs(s))}</span>
+                      <Tooltip content="Take it off">
+                        <button type="button" aria-label={`Take ${s.title} off`} onClick={() => setTracks({ list: picked.filter((x) => x !== s), sideA: i < split ? split - 1 : split })} className="rounded-md p-1 text-muted hover:bg-surface hover:text-text">
+                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                            <path d="M6 6l12 12M18 6 6 18" />
+                          </svg>
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </li>
+                </Fragment>
               ))}
+              {tape && split === picked.length && sideHead('B', true)}
             </ol>
             <div className="flex flex-wrap justify-between gap-2 px-1.5 text-xs text-muted">
               <span>
-                {picked.length} tracks · {minutes(left)} left{tape ? ' on side B' : ''}
+                {picked.length} tracks · {tape ? `${minutes(Math.max(0, SIDE_S - lenA))} left on side A, ${minutes(Math.max(0, SIDE_S - lenB))} on side B` : `${minutes(Math.max(0, CD_S - total))} left`}
               </span>
               <span>
                 {tape ? (
                   <>
-                    Side A {minutes(sideA)} · <span className={sideB > SIDE_S ? 'text-warn' : ''}>Side B {minutes(sideB)}</span> of 45:00 each
+                    <span className={lenA > SIDE_S ? 'text-warn' : ''}>Side A {minutes(lenA)}</span> · <span className={lenB > SIDE_S ? 'text-warn' : ''}>Side B {minutes(lenB)}</span> of 45:00
+                    each
                   </>
                 ) : (
                   <span className={total > CD_S ? 'text-warn' : ''}>{minutes(total)} of 74:00</span>
@@ -540,7 +601,7 @@ function Maker({
         <aside className="hidden xl:block">
           {/* (Below the header as it scrolls along: none of it cut off.) */}
           <div className="mt-preview sticky top-16 pt-12">
-            <MixCase kind={kind} look={look} songs={songsOn} seconds={seconds} picture={pictureUrl} where="maker" />
+            <MixCase kind={kind} look={mixLook} songs={songsOn} seconds={seconds} picture={pictureUrl} where="maker" />
             <MixNote look={look} mini />
             {actions}
           </div>
@@ -550,7 +611,7 @@ function Maker({
         <Trying onClose={() => setTrying(false)}>
           <MixPlayer
             kind={kind}
-            look={look}
+            look={mixLook}
             songs={songsOn}
             seconds={seconds}
             picture={pictureUrl}
@@ -574,7 +635,7 @@ function Maker({
           kind={kind}
           ratingKey={playlistId ?? 0}
           title={look.title}
-          mix={{ songs: picked.map((s) => s.rating_key), look, picture: pictureUrl }}
+          mix={{ songs: picked.map((s) => s.rating_key), look: mixLook, picture: pictureUrl }}
           onClose={() => setSharingIt(false)}
         />
       )}
@@ -582,12 +643,14 @@ function Maker({
   )
 }
 
-const previewOf = (preset: ArtPreset, seed: number, colours: string[] | null = null) => ({
+const previewOf = (preset: ArtPreset, seed: number, colours: string[] | null = null, songs: number[] = []) => ({
   style: colours ? { ...preset.style, colors: colours } : preset.style,
   title: 'Mix',
   seed,
   size: 600,
   name_on_image: false,
+  // (Album covers: those of the tracks on it; none yet, the library's best-known.)
+  ...(preset.style.background === 'covers' && songs.length ? { songs: songs.slice(0, 60) } : {}),
 })
 
 /** A picture of one's own, made square (600 px, the middle of it) as a data: URL. */
@@ -614,8 +677,8 @@ function squared(file: File): Promise<string> {
 }
 
 /** A playlist image look, as a picture for the mix (in its own colours, once changed). */
-function PresetPick({ serverId, preset, seed, colours, on, onPick }: { serverId: number; preset: ArtPreset; seed: number; colours: string[] | null; on: boolean; onPick: () => void }) {
-  const image = useArtPreview(serverId, previewOf(preset, seed, colours))
+function PresetPick({ serverId, preset, seed, colours, songs, on, onPick }: { serverId: number; preset: ArtPreset; seed: number; colours: string[] | null; songs: number[]; on: boolean; onPick: () => void }) {
+  const image = useArtPreview(serverId, previewOf(preset, seed, colours, songs))
   return (
     <Tooltip content={preset.name}>
       <button type="button" role="radio" aria-checked={on} aria-label={preset.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}>

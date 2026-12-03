@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fill, fits, room, side, sideSplit, where } from './mixtape'
+import { fill, fits, moveSide, room, side, sideLengths, sideSplit, where } from './mixtape'
 
 const four = 240
 
@@ -33,5 +33,27 @@ describe('mix tapes', () => {
     expect(where(seconds, 'A', 700)).toEqual({ n: 1, at: 100 })
     expect(where(seconds, 'A', 1900)).toBeNull() // (blank tape to the end of the side)
     expect(where(seconds, 'B', 1250)).toEqual({ n: 3, at: 50 })
+  })
+
+  it('keeps the sides the maker chose: side B can have tracks while side A has room', () => {
+    const seconds = [600, 1200, 1200, 300]
+    expect(sideSplit(seconds, 1)).toBe(1)
+    expect(sideSplit(seconds, 9)).toBe(4) // (no more than there are)
+    expect(sideLengths(seconds, 1)).toEqual([600, 2700])
+    expect(side(seconds, 'B', 1).map((x) => x.n)).toEqual([1, 2, 3])
+    expect(where(seconds, 'B', 100, 1)).toEqual({ n: 1, at: 100 })
+  })
+
+  it('moves a track between the sides without the others changing side', () => {
+    const list = ['a', 'b', 'c', 'd'] // side A: a, b; side B: c, d
+    // c to the end of side A: d stays on side B, alone.
+    expect(moveSide(list, 2, 'c', 2, 'A')).toEqual({ list: ['a', 'b', 'c', 'd'], sideA: 3 })
+    // a to the start of side B: b is side A's only track now.
+    expect(moveSide(list, 2, 'a', 1, 'B')).toEqual({ list: ['b', 'a', 'c', 'd'], sideA: 1 })
+    // Within a side, as before; past its end, it stops at its end.
+    expect(moveSide(list, 2, 'd', 2, 'B')).toEqual({ list: ['a', 'b', 'd', 'c'], sideA: 2 })
+    expect(moveSide(list, 2, 'a', 9, 'A')).toEqual({ list: ['b', 'a', 'c', 'd'], sideA: 2 })
+    // Every track to side B: side A empty.
+    expect(moveSide(['a'], 1, 'a', 0, 'B')).toEqual({ list: ['a'], sideA: 0 })
   })
 })

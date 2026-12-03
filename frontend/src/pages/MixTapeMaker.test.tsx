@@ -76,7 +76,8 @@ it('puts on as many as fit, side A first; a CD holds less', async () => {
   open('tape')
   expect(await screen.findByRole('heading', { name: 'Record a mix tape' })).toBeTruthy()
   expect(onIt()).toBe(8)
-  expect(screen.getByText('Side B', { selector: 'div' })).toBeTruthy()
+  expect(screen.getByText('Side A', { selector: 'li' })).toBeTruthy()
+  expect(screen.getByText('Side B', { selector: 'li' })).toBeTruthy()
   // A CD: what doesn't fit comes off the end.
   fireEvent.click(screen.getByRole('button', { name: 'A CD' }))
   expect(onIt()).toBe(7)
@@ -87,6 +88,22 @@ it('puts on as many as fit, side A first; a CD holds less', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Take Song 1 off' }))
   fireEvent.click(screen.getByRole('button', { name: 'Put it on' }))
   expect(onIt()).toBe(7)
+})
+
+it('puts a track on side B while side A has room, and numbers each side from 1', async () => {
+  open('tape')
+  expect(await screen.findByRole('heading', { name: 'Record a mix tape' })).toBeTruthy()
+  // 8 tracks of 10 minutes: 4 a side. One off side A, then one onto side B (A keeps its room).
+  fireEvent.click(screen.getByRole('button', { name: 'Take Song 1 off' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Side B' }))
+  fireEvent.change(screen.getByLabelText('Find a track to put on'), { target: { value: 'Glory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Put Glory Box on' }))
+  const sideB = screen.getByText('Side B', { selector: 'li' })
+  const row = screen.getByRole('button', { name: 'Take Glory Box off' }).closest('li')!
+  expect(sideB.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(row.textContent).toMatch(/^5/) // (side B's fifth)
+  expect(screen.getByRole('button', { name: 'Take Song 2 off' }).closest('li')!.textContent).toMatch(/^1/) // (side A's first)
+  expect(screen.getByText(/15:00 left on side A, 0:00 on side B/)).toBeTruthy()
 })
 
 it('makes the link with its songs and its look', async () => {

@@ -81,7 +81,9 @@ async def _apply(db: DbDep, user: UserDep, us: UserServer, mix: Mix, body: MixIn
         playlist = await db.get(Playlist, body.playlist_id)
         if playlist is None or playlist.user_server_id != us.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
-    songs = await mix_songs(db, user, us, body.kind, body.songs) if body.songs else []
+    songs = (
+        await mix_songs(db, user, us, body.kind, body.songs, body.look.side_a) if body.songs else []
+    )
     mix.kind = body.kind
     mix.title = body.look.title
     mix.look = body.look.model_dump()

@@ -6612,6 +6612,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/s/{token}/listened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Public Listened
+         * @description The page has been playing for a while: its maker sees how long it was listened to.
+         */
+        post: operations["public_listened_api_s__token__listened_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cast": {
         parameters: {
             query?: never;
@@ -7440,6 +7460,11 @@ export interface components {
              * @default true
              */
             name_on_image: boolean;
+            /**
+             * Songs
+             * @description A mix's tracks: a picture of album covers uses their albums' covers.
+             */
+            songs?: number[] | null;
         };
         /** ArtPreviewOut */
         ArtPreviewOut: {
@@ -10689,6 +10714,14 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** ListenedIn */
+        ListenedIn: {
+            /**
+             * Seconds
+             * @description Listened since the page last said.
+             */
+            seconds: number;
+        };
         /** LiveArtistCount */
         LiveArtistCount: {
             /** Name */
@@ -11528,6 +11561,11 @@ export interface components {
              * @enum {string}
              */
             sound: "chrome" | "played" | "loved";
+            /**
+             * Side A
+             * @description A tape: how many of its tracks are on side A (the rest on side B). None: as many as fit in side A's 45 minutes (mixes made before the sides were chosen).
+             */
+            side_a?: number | null;
         };
         /** MixOut */
         MixOut: {
@@ -14290,6 +14328,16 @@ export interface components {
              */
             claimed: boolean;
         };
+        /** ShareCountry */
+        ShareCountry: {
+            /**
+             * Code
+             * @description ISO 3166-1 alpha-2; None: not known.
+             */
+            code: string | null;
+            /** Visitors */
+            visitors: number;
+        };
         /**
          * ShareLinkIn
          * @description An album or a song (by its key); or a mix tape or a CD: made from a playlist (its id),
@@ -14349,6 +14397,37 @@ export interface components {
              * @description Who made it.
              */
             by: string;
+            /**
+             * Opens
+             * @description Times its page was opened (once per person per half hour).
+             * @default 0
+             */
+            opens: number;
+            /** Last Opened At */
+            last_opened_at?: string | null;
+            /**
+             * Listened S
+             * @description Time listened to it, as its page reported.
+             * @default 0
+             */
+            listened_s: number;
+            /**
+             * Bytes Sent
+             * @description What it has sent, in bytes.
+             * @default 0
+             */
+            bytes_sent: number;
+            /**
+             * Visitors
+             * @description Different addresses it was opened from.
+             * @default 0
+             */
+            visitors: number;
+            /**
+             * Countries
+             * @description Where it was opened, by country (most first).
+             */
+            countries?: components["schemas"]["ShareCountry"][];
         };
         /** ShareOut */
         ShareOut: {
@@ -27820,6 +27899,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_listened_api_s__token__listened_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListenedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

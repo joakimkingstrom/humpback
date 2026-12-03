@@ -2,8 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useMe } from '../api/hooks'
-import { EXPIRIES, revokeShareLink, saveSharing, SHARE_KINDS, sharingKeys, useShareLinks, useSharing, type ShareKind, type Sharing } from '../api/sharing'
-import { formatDate } from '../format'
+import { EXPIRIES, revokeShareLink, saveSharing, SHARE_KINDS, sharingKeys, useShareLinks, useSharing, type ShareKind, type ShareLink, type Sharing } from '../api/sharing'
+import { formatBytes, formatCount, formatDate, formatListeningTime, formatRelative } from '../format'
+import { countryName } from '../places'
+import { FlagIcon } from './Flag'
+import { Tooltip } from './Tooltip'
 import { Select } from './Select'
 import { Card, Notice, Spinner } from './ui'
 import { QUALITIES, type Quality } from '../player/quality'
@@ -107,13 +110,30 @@ function AdminSharing({ value }: { value: Sharing }) {
   )
 }
 
-/** The links made (yours, or everyone's for an admin), each with its plays and to revoke. */
+/** The links made (yours, or everyone's for an admin), each with its numbers and to revoke. */
 export function ShareLinksList({ all }: { all: boolean }) {
   const links = useShareLinks(all)
   const qc = useQueryClient()
   const list = links.data ?? []
+  const [error, setError] = useState<string | null>(null)
+  // Gone from the list at once (back, with why, if it couldn't be revoked).
+  const revoke = async (l: ShareLink) => {
+    setError(null)
+    const key = sharingKeys.links(all)
+    const before = qc.getQueryData<ShareLink[]>(key)
+    qc.setQueryData<ShareLink[]>(key, (now) => now?.filter((x) => x.id !== l.id))
+    try {
+      await revokeShareLink(l.id)
+    } catch (e) {
+      qc.setQueryData(key, before)
+      setError(errorMessage(e))
+    } finally {
+      void qc.invalidateQueries({ queryKey: ['sharing', 'links'] })
+    }
+  }
   const body = (
     <>
+      {error && <Notice tone="error">{error}</Notice>}
       {list.length === 0 ? (
         <p className="text-xs text-muted">{links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}</p>
       ) : (
@@ -127,15 +147,13 @@ export function ShareLinksList({ all }: { all: boolean }) {
                 </b>
                 <span className="text-xs text-muted">
                   {SHARE_KINDS[l.kind as ShareKind] ?? l.kind}
-                  {all ? ` · ${l.by}` : ''} · {l.plays} {l.plays === 1 ? 'play' : 'plays'} · {l.expires_at ? `until ${formatDate(l.expires_at)}` : 'until revoked'}
+                  {all ? ` · ${l.by}` : ''} · {l.expires_at ? `until ${formatDate(l.expires_at)}` : 'until revoked'}
                 </span>
+                <LinkNumbers link={l} />
               </span>
               <button
                 type="button"
-                onClick={async () => {
-                  await revokeShareLink(l.id)
-                  void qc.invalidateQueries({ queryKey: ['sharing', 'links'] })
-                }}
+                onClick={() => void revoke(l)}
                 className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/10"
               >
                 Revoke
@@ -153,5 +171,51 @@ export function ShareLinksList({ all }: { all: boolean }) {
     </div>
   ) : (
     <Card title="Your public links">{body}</Card>
+  )
+}
+
+/** How a link has done: opened (how often, by how many, from where: countries, never
+ * addresses), played, listened to, and what it has sent. */
+function LinkNumbers({ link: l }: { link: ShareLink }) {
+  const stat = (tip: string, icon: string, text: string) => (
+    <Tooltip content={tip}>
+      <span className="inline-flex items-center gap-1">
+        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d={icon} />
+        </svg>
+        {text}
+      </span>
+    </Tooltip>
+  )
+  if (l.opens === 0 && l.plays === 0) return <span className="mt-0.5 block text-xs text-muted">Not opened yet</span>
+  const known = (l.countries ?? []).filter((c): c is typeof c & { code: string } => c.code !== null)
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+      {stat(
+        `Opened ${formatCount(l.opens)} ${l.opens === 1 ? 'time' : 'times'}${l.last_opened_at ? `, last ${formatRelative(l.last_opened_at)}` : ''}`,
+        'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+        formatCount(l.opens),
+      )}
+      {stat(
+        `From ${formatCount(l.visitors)} different ${l.visitors === 1 ? 'address' : 'addresses'} (roughly, how many people)`,
+        'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M22 21c0-3-1.6-5-4-5.7',
+        formatCount(l.visitors),
+      )}
+      {stat(`Played ${formatCount(l.plays)} ${l.plays === 1 ? 'time' : 'times'}`, 'M7 4.5v15l12-7.5z', formatCount(l.plays))}
+      {l.listened_s > 0 && stat('Listened to in all', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H3zM17 14h4v6h-4z', formatListeningTime(l.listened_s * 1000))}
+      {l.bytes_sent > 0 && stat('Sent in all', 'M12 4v12M7 11l5 5 5-5M5 20h14', formatBytes(l.bytes_sent))}
+      {known.length > 0 && (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          {known.slice(0, 8).map((c) => (
+            <Tooltip key={c.code} content={`${countryName(c.code)}: ${formatCount(c.visitors)}`}>
+              <span className="inline-flex">
+                <FlagIcon code={c.code} className="h-3" />
+              </span>
+            </Tooltip>
+          ))}
+          {known.length > 8 && <span>+{known.length - 8}</span>}
+        </span>
+      )}
+    </span>
   )
 }

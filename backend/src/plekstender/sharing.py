@@ -15,16 +15,21 @@ place on the link, with no file address; that stops the casual save, not someone
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import hmac
 import secrets
 import time
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import origins
 from plekstender.config import Settings
 from plekstender.db.instance import get_instance_value, put_instance_value
+from plekstender.db.models import ShareVisitor
+from plekstender.history.geo import geo_lookup
 from plekstender.player.transcode import Quality
 from plekstender.security.crypto import TokenCipher, hash_session_token
 
@@ -110,9 +115,12 @@ SIDE_MS = 45 * 60_000  # a 90-minute cassette: 45 minutes a side
 CD_MS = 74 * 60_000  # a CD-R
 
 
-def side_split(durations: list[int]) -> int:
-    """How many songs go on a tape's side A: as many as fit in its 45 minutes (the rest go on
-    side B, as on a real one: what doesn't fit at the end of a side waits for the next)."""
+def side_split(durations: list[int], side_a: int | None = None) -> int:
+    """How many songs go on a tape's side A: as many as its maker put there, or (a mix made
+    before the sides were chosen) as many as fit in its 45 minutes (the rest go on side B, as
+    on a real one: what doesn't fit at the end of a side waits for the next)."""
+    if side_a is not None:
+        return max(0, min(side_a, len(durations)))
     total = 0
     for i, ms in enumerate(durations):
         if total + ms > SIDE_MS:
@@ -121,11 +129,12 @@ def side_split(durations: list[int]) -> int:
     return len(durations)
 
 
-def mix_fits(kind: Literal["tape", "cd"], durations: list[int]) -> bool:
+def mix_fits(kind: Literal["tape", "cd"], durations: list[int], side_a: int | None = None) -> bool:
     """Whether the songs fit on the tape (each side 45 minutes) or the CD (74 minutes)."""
     if kind == "cd":
         return sum(durations) <= CD_MS
-    return sum(durations[side_split(durations) :]) <= SIDE_MS
+    split = side_split(durations, side_a)
+    return sum(durations[:split]) <= SIDE_MS and sum(durations[split:]) <= SIDE_MS
 
 
 # --- the allowances, counted in the web app -------------------------------------------------
@@ -171,7 +180,54 @@ def is_new_play(link_id: int, n: int, listener: str, byte_range: str | None) -> 
     return True
 
 
+_opened: dict[tuple[int, str], float] = {}  # (link, visitor) → when they last opened it
+SAME_OPEN_S = 30 * 60.0
+
+
+def visitor_of(settings: Settings, link_id: int, address: str) -> str:
+    """Who someone is, for one link's numbers: a keyed hash of their address (the address
+    isn't kept, and the same person on two links can't be matched)."""
+    key = settings.app_secret_key.get_secret_value().encode()
+    return hmac.new(key, f"share-visitor|{link_id}|{address}".encode(), hashlib.sha256).hexdigest()[
+        :32
+    ]
+
+
+def is_new_open(link_id: int, visitor: str) -> bool:
+    """Whether opening the page counts: not the same person again within half an hour."""
+    now = time.monotonic()
+    key = (link_id, visitor)
+    if now - _opened.get(key, -SAME_OPEN_S) < SAME_OPEN_S:
+        return False
+    _opened[key] = now
+    if len(_opened) > 10_000:
+        for k in [k for k, at in _opened.items() if now - at >= SAME_OPEN_S]:
+            del _opened[k]
+    return True
+
+
+async def seen(db: AsyncSession, settings: Settings, link_id: int, address: str) -> str:
+    """Note someone on a link (their country, looked up on this server; not their address).
+    Returns who they are (visitor_of). The caller commits."""
+    visitor = visitor_of(settings, link_id, address)
+    place = geo_lookup(settings).place(address)
+    now = dt.datetime.now(dt.UTC)
+    await db.execute(
+        insert(ShareVisitor)
+        .values(
+            link_id=link_id,
+            visitor=visitor,
+            country_code=place.country_code if place else None,
+            first_at=now,
+            last_at=now,
+        )
+        .on_conflict_do_update(index_elements=["link_id", "visitor"], set_={"last_at": now})
+    )
+    return visitor
+
+
 def forget_counts() -> None:
     """(For tests.)"""
     _bytes.clear()
     _started.clear()
+    _opened.clear()

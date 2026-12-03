@@ -10,13 +10,14 @@ import datetime as dt
 from collections.abc import Iterator
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
 from plekstender import origins, sharing
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import Playlist, ShareLink, User, UserServer
+from plekstender.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
 from tests.fakes import CSRF, FakePlex, client_for, sample_image, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -138,6 +139,10 @@ def test_what_fits_on_a_mix() -> None:
     # A CD: 74 minutes.
     assert sharing.mix_fits("cd", [four] * 18)
     assert not sharing.mix_fits("cd", [four] * 19)
+    # The sides its maker chose: side B can be fuller than side A, but neither past 45 minutes.
+    assert sharing.side_split([four] * 14, side_a=2) == 2
+    assert sharing.mix_fits("tape", [four] * 12, side_a=1)  # (4 minutes, then 44)
+    assert not sharing.mix_fits("tape", [four] * 14, side_a=1)  # (52 minutes on side B)
 
 
 async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
@@ -262,3 +267,71 @@ async def test_a_mix_in_a_font_of_its_own(
         url, json={**tape, "look": {"title": "For Ana", "hand": "caveat"}}, headers=CSRF
     )
     assert (await stranger.get(f"/api/s/{plain.json()['token']}/font")).status_code == 404
+
+
+async def test_a_links_numbers(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its maker sees how often it was opened, from how many addresses and which countries
+    (never the addresses), how long it was listened to, and what it sent."""
+
+    class Place:
+        def __init__(self, code: str) -> None:
+            self.country_code = code
+
+    class Geo:
+        def place(self, address: str) -> Place | None:
+            return {"203.0.113.5": Place("NO"), "198.51.100.7": Place("SE")}.get(address)
+
+    monkeypatch.setattr(sharing, "geo_lookup", lambda _settings: Geo())
+    data = bytes(range(256)) * 40
+    plex.library.part_files = {300: data}
+    owner, sid = await owner_with_library(app, plex)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    shared = {"kind": "album", "rating_key": 200, "expiry": "never"}
+    link = (await owner.post(f"/api/servers/{sid}/shares", json=shared, headers=CSRF)).json()
+    page = f"/api/s/{link['token']}"
+
+    def someone(address: str) -> httpx.AsyncClient:
+        transport = httpx.ASGITransport(app=app, client=(address, 4321))
+        return httpx.AsyncClient(transport=transport, base_url="http://testserver")
+
+    norway, sweden = someone("203.0.113.5"), someone("198.51.100.7")
+    await norway.get(page)
+    await norway.get(page)  # (the same person again soon: one open)
+    await sweden.get(page)
+    await sweden.get(page)
+    await someone("192.0.2.9").get(page)  # (somewhere not known)
+    song = await norway.get(f"{page}/tracks/0/stream")
+    assert song.status_code == 200
+    assert (
+        await norway.post(f"{page}/listened", json={"seconds": 30}, headers=CSRF)
+    ).status_code == 204
+    assert (
+        await sweden.post(f"{page}/listened", json={"seconds": 45}, headers=CSRF)
+    ).status_code == 204
+    too_long = await sweden.post(f"{page}/listened", json={"seconds": 600}, headers=CSRF)
+    assert too_long.status_code == 422
+
+    mine = (await owner.get("/api/shares")).json()[0]
+    assert (mine["opens"], mine["visitors"], mine["listened_s"]) == (3, 3, 75)
+    assert mine["bytes_sent"] == len(data)
+    assert mine["last_opened_at"] is not None
+    assert {(c["code"], c["visitors"]) for c in mine["countries"]} == {
+        ("NO", 1),
+        ("SE", 1),
+        (None, 1),
+    }
+    # Kept: a hash per link, and the country; not the address.
+    async with get_sessionmaker()() as db:
+        kept = list(await db.scalars(select(ShareVisitor)))
+        assert len(kept) == 3
+        assert all("203.0.113.5" not in v.visitor and len(v.visitor) == 32 for v in kept)
+
+    # Revoked: the numbers go with it (no longer listed), and it stops counting.
+    await owner.delete(f"/api/shares/{link['id']}", headers=CSRF)
+    assert (
+        await norway.post(f"{page}/listened", json={"seconds": 5}, headers=CSRF)
+    ).status_code == 404

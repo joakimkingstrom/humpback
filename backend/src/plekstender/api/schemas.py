@@ -3960,6 +3960,13 @@ class MixLook(BaseModel):
         default="played",
         description="A tape: how worn it sounds (whoever listens can turn it off).",
     )
+    side_a: int | None = Field(
+        default=None,
+        ge=0,
+        le=500,
+        description="A tape: how many of its tracks are on side A (the rest on side B). None: "
+        "as many as fit in side A's 45 minutes (mixes made before the sides were chosen).",
+    )
 
 
 MIX_PICTURE_MAX = 3_000_000  # a mix's picture, as a data: URL (kept, or on its link)
@@ -4022,6 +4029,15 @@ class ShareLinkIn(BaseModel):
     )
 
 
+class ShareCountry(BaseModel):
+    code: str | None = Field(description="ISO 3166-1 alpha-2; None: not known.")
+    visitors: int
+
+
+class ListenedIn(BaseModel):
+    seconds: int = Field(ge=1, le=60, description="Listened since the page last said.")
+
+
 class ShareLinkOut(BaseModel):
     id: int
     token: str
@@ -4033,6 +4049,16 @@ class ShareLinkOut(BaseModel):
     revoked_at: dt.datetime | None
     plays: int
     by: str = Field(description="Who made it.")
+    opens: int = Field(
+        default=0, description="Times its page was opened (once per person per half hour)."
+    )
+    last_opened_at: dt.datetime | None = None
+    listened_s: int = Field(default=0, description="Time listened to it, as its page reported.")
+    bytes_sent: int = Field(default=0, description="What it has sent, in bytes.")
+    visitors: int = Field(default=0, description="Different addresses it was opened from.")
+    countries: list[ShareCountry] = Field(
+        default_factory=list, description="Where it was opened, by country (most first)."
+    )
 
 
 class PublicTrack(BaseModel):

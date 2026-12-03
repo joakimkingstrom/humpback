@@ -83,8 +83,10 @@ export const TAPE_SOUNDS: Record<MixLook['sound'], [string, string]> = {
 
 export const DEFAULT_LOOK: MixLook = { title: '', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', cover: 'half', sound: 'played' }
 
-/** How many songs go on side A: as many as fit in its 45 minutes. */
-export function sideSplit(seconds: number[]): number {
+/** How many songs go on side A: as many as the maker put there (`sideA`), or (a mix made
+ * before the sides were chosen) as many as fit in its 45 minutes. */
+export function sideSplit(seconds: number[], sideA: number | null = null): number {
+  if (sideA !== null) return Math.max(0, Math.min(sideA, seconds.length))
   let total = 0
   for (let i = 0; i < seconds.length; i++) {
     if (total + seconds[i] > SIDE_S) return i
@@ -116,10 +118,27 @@ export function fill<T>(songs: T[], kind: MixKind, seconds: (song: T) => number)
   return out
 }
 
+/** A tape's tracks with `sideA` of them on side A: how long each side is. */
+export function sideLengths(seconds: number[], sideA: number): [number, number] {
+  return [sum(seconds.slice(0, sideA)), sum(seconds.slice(sideA))]
+}
+
+/** `song` moved to place `at` (counted among all the tracks) on `to`'s side: the other
+ * tracks keep their sides. Returns the tracks and how many are on side A. */
+export function moveSide<T>(list: T[], sideA: number, song: T, at: number, to: 'A' | 'B'): { list: T[]; sideA: number } {
+  const from = list.indexOf(song)
+  if (from < 0) return { list, sideA }
+  const rest = list.filter((x) => x !== song)
+  let a = from < sideA ? sideA - 1 : sideA
+  const where = to === 'A' ? Math.max(0, Math.min(at, a)) : Math.max(a, Math.min(at, rest.length))
+  if (to === 'A') a += 1
+  return { list: [...rest.slice(0, where), song, ...rest.slice(where)], sideA: a }
+}
+
 /** A tape's songs on one side: each with its place on the whole tape, and where it starts on
  * the side (in seconds). */
-export function side(seconds: number[], which: 'A' | 'B'): { n: number; start: number; length: number }[] {
-  const k = sideSplit(seconds)
+export function side(seconds: number[], which: 'A' | 'B', sideA: number | null = null): { n: number; start: number; length: number }[] {
+  const k = sideSplit(seconds, sideA)
   const range = which === 'A' ? [0, k] : [k, seconds.length]
   let start = 0
   const out = []
@@ -132,8 +151,8 @@ export function side(seconds: number[], which: 'A' | 'B'): { n: number; start: n
 
 /** Where on a side the tape is: which song, and how far into it (null: past the last song, the
  * blank tape to the end of the side). */
-export function where(seconds: number[], which: 'A' | 'B', pos: number): { n: number; at: number } | null {
-  for (const s of side(seconds, which)) if (pos < s.start + s.length) return { n: s.n, at: Math.max(0, pos - s.start) }
+export function where(seconds: number[], which: 'A' | 'B', pos: number, sideA: number | null = null): { n: number; at: number } | null {
+  for (const s of side(seconds, which, sideA)) if (pos < s.start + s.length) return { n: s.n, at: Math.max(0, pos - s.start) }
   return null
 }
 
