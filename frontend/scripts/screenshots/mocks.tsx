@@ -2,9 +2,14 @@
  * The app with its API mocked, for screenshots (the website's and the README's): made-up
  * artists, albums and tracks with cartoon covers (music.ts), so no one's real library or
  * artwork is shown.
- * Loaded by index.html; shoot.mjs drives it. Nothing here is part of the app.
+ * Loaded by index.html; shoot.mjs drives it. Nothing here is part of the app. The demo
+ * (demo/, demo.plekstender.com) runs on it too (`PLEK_DEMO`): there, tracks really play (a
+ * silent file of each one's length, so time moves on), what's changed is kept for the visit,
+ * and the address opened is the page shown.
  */
 import { ALBUMS as MUSIC, ARTISTS, LYRICS, drawnCover } from './music'
+
+const DEMO = Boolean((globalThis as { PLEK_DEMO?: boolean }).PLEK_DEMO)
 
 const PAL = [['#e8794a', '#5b1d3c'], ['#3d7fd6', '#141c3a'], ['#2e9e7b', '#0f2a26'], ['#d9a441', '#3b2208'], ['#a35bd6', '#24113a'], ['#d6455b', '#2a0d16'], ['#5bc0d6', '#0d2a33'], ['#c2c25b', '#2a2a0d']]
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -30,13 +35,45 @@ const cover = (name: string, round = false) => {
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/>${shape}${text}</svg>`)
 }
 const N = MUSIC.length
+/** The album or artist an address is about (by its key: albums from 200, artists from 100). */
+const which = (url: URL, from: number) => Math.min(N - 1, Math.max(0, Number(/(\d+)$/.exec(url.pathname)?.[1] ?? from) - from))
 const artItem = (i: number) => ({ rating_key: 100 + i, title: ARTISTS[i], thumb: `/cover/${ARTISTS[i]}?round` })
 const albumItem = (i: number) => ({ rating_key: 200 + i, title: MUSIC[i].title, year: MUSIC[i].year, thumb: `/cover/${MUSIC[i].title}`, popularity: null, critic_rating: null, track_count: 10, user_rating: i % 3 ? null : 8, plays: 12 - (i % 9), play_rank: 0.5, release_type: 'Album', video: null, lyrics: null, artist_rating_key: 100 + i, artist_title: ARTISTS[i], added_at: '2026-01-01T00:00:00Z' })
 // Track k of album a is row a + k·N (so the rows go round the albums, one track of each at a time).
 const row = (i: number) => { const al = i % N; const { title: album, year, tracks, genre } = MUSIC[al]; const ar = al; return { rating_key: 5000 + i, title: tracks[Math.floor(i / N) % tracks.length], artist: ARTISTS[ar], artist_rating_key: 100 + ar, album_title: album, album_rating_key: 200 + al, album_thumb: `/cover/${album}`, year, disc: 1, number: (i % 10) + 1, duration_ms: 180000 + (i * 7919) % 160000, plays: (i * 31) % 17, last_played: i % 3 ? new Date(Date.now() - i * 3600e3).toISOString() : null, user_rating: i % 4 === 0 ? 8 : i % 7 === 0 ? 10 : null, added_at: new Date(Date.now() - i * 86400e3).toISOString(), popularity: (i * 7717) % 900000, genres: [genre], format: i % 5 ? 'flac' : 'mp3', size: 20e6 + (i * 1234567) % 30e6, lyrics: ['synced', 'plain', 'none', 'word', null][i % 5] } }
+/** An album's tracks, as its page lists them (track k of album a is row a + k·N). */
+const tracksOf = (a: number) => MUSIC[a].tracks.map((title, k) => { const r = row(a + k * N); return { rating_key: r.rating_key, title, original_title: null, disc: 1, number: k + 1, duration_ms: r.duration_ms, popularity: 1000 - k * 90, user_rating: k === 0 ? 8 : null, plays: 3 + ((a + k) % 5), album_rating_key: 200 + a, album_title: MUSIC[a].title, album_thumb: `/cover/${MUSIC[a].title}`, artist_rating_key: 100 + a, listens: 3, seen_live: 0, cover_of: null, lyrics: null } })
+const listensOf = (n: number) => ({ listens: n, first_at: '2021-03-02T20:00:00Z', last_at: '2026-11-30T21:00:00Z', years: [{ year: 2024, listens: Math.round(n * 0.3) }, { year: 2025, listens: Math.round(n * 0.45) }, { year: 2026, listens: Math.round(n * 0.25) }], songs: [], artist_keys: [], album_key: null })
 const item = (i: number) => { const r = row(i); return { item_id: 1000 + i, rating_key: r.rating_key, title: r.title, artist: r.artist, album: r.album_title, album_rating_key: r.album_rating_key, artist_rating_key: r.artist_rating_key, duration_ms: r.duration_ms, thumb: r.album_thumb, codec: 'flac', container: 'flac', bitrate: 1411, sampling_rate: 44100, bit_depth: 16, loudness: -9, gain: -9, peak: 1, start_ramp: [], end_ramp: [] } }
-// What plays: the first album, in order.
+// What plays: the first album, in order (until something else is played).
 const queue = { queue_id: 55, version: 1, selected_item_id: 1000, total: MUSIC[0].tracks.length, shuffled: false, items: MUSIC[0].tracks.map((_, k) => ({ ...item(k * N), item_id: 1000 + k })) }
+type QueueAsk = { kind: string; key?: number | null; rating_keys?: number[] | null; shuffle?: boolean; start_rating_key?: number | null }
+let playing = queue
+let nextItem = 2000
+const itemOf = (key: number) => ({ ...item(key - 5000), item_id: nextItem++ })
+const shuffled = <T,>(xs: T[]) => xs.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x)
+const albumKeys = (a: number) => MUSIC[a].tracks.map((_, k) => 5000 + a + k * N)
+/** A queue as asked for: an album's or an artist's tracks, the tracks given, or (a radio, a
+ * station, a mix…) a dozen from anywhere. */
+function newQueue(ask: QueueAsk) {
+  const keys =
+    ask.kind === 'album' || ask.kind === 'artist'
+      ? albumKeys(Math.min(N - 1, Math.max(0, (ask.key ?? 0) - (ask.kind === 'album' ? 200 : 100))))
+      : ask.rating_keys?.length
+        ? ask.rating_keys
+        : shuffled(Array.from({ length: N * 5 }, (_, i) => 5000 + i)).slice(0, 12)
+  const items = (ask.shuffle ? shuffled(keys) : keys).map(itemOf)
+  const first = items.find((x) => x.rating_key === ask.start_rating_key) ?? items[0]
+  playing = { queue_id: 55, version: 1, selected_item_id: first.item_id, total: items.length, shuffled: Boolean(ask.shuffle), items }
+  return playing
+}
+/** The queue changed (in place), one version on. */
+function changed(change: (items: typeof queue.items) => void, shuffle = playing.shuffled) {
+  const items = [...playing.items]
+  change(items)
+  playing = { ...playing, version: playing.version + 1, items, total: items.length, shuffled: shuffle }
+  return playing
+}
 let prefs: Record<string, unknown> = { play_home: ['played', 'mixes', 'radios', 'repeat', 'rediscover', 'artists'], play_pins: [{ kind: 'album', key: '200', title: MUSIC[0].title, subtitle: ARTISTS[0], thumb: `/cover/${MUSIC[0].title}` }, { kind: 'artist', key: '101', title: ARTISTS[1], thumb: `/cover/${ARTISTS[1]}?round` }], player: { tap: 'one', mini_size: 'm', cover_side: 'left', track_list: 'flip', sidebar: true }, background: { mode: 'off', family: 'blue', speed: 'normal', blur: 0 } }
 const me = () => ({ id: 1, username: 'alex', email: null, thumb_url: null, is_admin: true, preferences: prefs })
 const stationsMine = [{ id: 1, name: 'Your library, tuned', picture: 3, picture_preset: null, picture_colours: null, source: { kind: 'library' }, dj: 'bridge', left_out: [], dials: { energy: 0, popularity: 0, rating: 0 }, rules: { queue: 'shown', skip: true, back: true }, ready_made: 'library' }, { id: 2, name: 'Real radio', picture: 5, picture_preset: null, picture_colours: null, source: { kind: 'library' }, dj: 'bridge', left_out: [], dials: { energy: 0, popularity: 1, rating: 0 }, rules: { queue: 'next', skip: false, back: false }, ready_made: 'real' }]
@@ -55,19 +92,36 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/player\/stations$/, 'GET', () => ['Library Radio', 'Deep Cuts Radio', 'Time Travel Radio'].map((title, i) => ({ title, station: `/library/sections/3/stations/${i + 1}`, thumb: null }))],
   [/^\/api\/servers\/1\/player\/sessions$/, 'GET', () => []],
   [/^\/api\/servers\/1\/playlists$/, 'GET', () => []],
-  [/^\/api\/servers\/1\/player\/queues$/, 'POST', () => queue],
-  [/^\/api\/servers\/1\/player\/queues\/\d+$/, 'GET', () => queue],
+  [/^\/api\/servers\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
+  [/^\/api\/servers\/1\/player\/queues\/\d+$/, 'GET', () => playing],
+  [/^\/api\/servers\/1\/player\/queues\/\d+\/items$/, 'POST', (b) => changed((items) => { const ask = b as { rating_keys: number[]; after_item_id?: number | null }; const at = ask.after_item_id == null ? items.length : items.findIndex((x) => x.item_id === ask.after_item_id) + 1; items.splice(at, 0, ...ask.rating_keys.map(itemOf)) })],
+  [/^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+\/move$/, 'POST', (b, url) => changed((items) => { const id = Number(/items\/(\d+)/.exec(url.pathname)![1]); const [moved] = items.splice(items.findIndex((x) => x.item_id === id), 1); const after = (b as { after_item_id?: number | null }).after_item_id; items.splice(after == null ? 0 : items.findIndex((x) => x.item_id === after) + 1, 0, moved) })],
+  [/^\/api\/servers\/1\/player\/queues\/\d+\/shuffle$/, 'POST', (b) => changed((items) => { if ((b as { shuffle: boolean }).shuffle) items.splice(1, items.length, ...shuffled(items.slice(1))) }, Boolean((b as { shuffle: boolean }).shuffle))],
+  [/^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+$/, 'DELETE', (_, url) => changed((items) => { const id = Number(/items\/(\d+)$/.exec(url.pathname)![1]); items.splice(items.findIndex((x) => x.item_id === id), 1) })],
   [/^\/api\/servers\/1\/player\/timeline$/, 'POST', () => null],
   [/^\/api\/servers\/1\/player\/tracks\/\d+\/lyrics$/, 'GET', () => ({ kind: 'synced', lines: LYRICS.map((text, k) => ({ time_ms: k * 5000, text, words: [] })) })],
   [/^\/api\/servers\/1\/library\/albums$/, 'GET', () => ({ items: MUSIC.map((_, i) => albumItem(i)), total: N, offset: 0, types: { Album: N } })],
-  [/^\/api\/servers\/1\/library\/albums\/\d+$/, 'GET', () => ({ ...albumItem(0), summary: 'Their debut, recorded in one afternoon in a borrowed kitchen: a droning viola, a very patient drummer, and one zucchini.', studio: 'Greengrocer Records', your_listens: { listens: 38, first_at: '2021-03-02T20:00:00Z', last_at: '2026-11-30T21:00:00Z', years: [{ year: 2024, listens: 12 }, { year: 2025, listens: 17 }, { year: 2026, listens: 9 }], songs: [], artist_keys: [], album_key: null }, lyrics: null, colours: null, tracks: queue.items.map((x, i) => ({ rating_key: x.rating_key, title: x.title, original_title: null, disc: 1, number: i + 1, duration_ms: x.duration_ms, popularity: 1000, user_rating: null, plays: 3, album_rating_key: 200, album_title: MUSIC[0].title, album_thumb: `/cover/${MUSIC[0].title}`, artist_rating_key: 100, listens: 3, seen_live: 0, cover_of: null, lyrics: null })), tags: [{ kind: 'genre', name: 'Art Rock' }] })],
-  [/^\/api\/servers\/1\/library\/artists\/\d+$/, 'GET', () => ({ ...artItem(0), country: 'NO', summary: 'Satin Tube play slow, droning songs about errands, recorded in a converted greengrocer\'s on a quiet street.', tags: [{ kind: 'genre', name: 'Art Rock' }, { kind: 'genre', name: 'Proto-punk' }], similar: ARTISTS.slice(1, 5).map((n, i) => ({ name: n, rating_key: 101 + i })), albums: [], popularity: 420000, plays: 230, user_rating: 9, art: null })],
+  [/^\/api\/servers\/1\/library\/albums\/\d+$/, 'GET', (_, url) => { const a = which(url, 200); return { ...albumItem(a), summary: a === 0 ? 'Their debut, recorded in one afternoon in a borrowed kitchen: a droning viola, a very patient drummer, and one zucchini.' : `${MUSIC[a].artist}'s record from ${MUSIC[a].year}: ${MUSIC[a].tracks.length} tracks of ${MUSIC[a].genre.toLowerCase()}, made up for this demo.`, studio: a === 0 ? 'Greengrocer Records' : 'Imaginary Records', your_listens: listensOf(38 - (a % 30)), lyrics: null, colours: null, tracks: tracksOf(a), tags: [{ kind: 'genre', name: MUSIC[a].genre }] } }],
+  [/^\/api\/servers\/1\/library\/artists\/\d+$/, 'GET', (_, url) => { const a = which(url, 100); return { ...artItem(a), album_count: 1, country: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][a % 6], country_code: ['NO', 'GB', 'US', 'SE', 'IE', 'AU'][a % 6], summary: a === 0 ? 'Satin Tube play slow, droning songs about errands, recorded in a converted greengrocer\'s on a quiet street.' : `${ARTISTS[a]} play ${MUSIC[a].genre.toLowerCase()}, and only exist in this demo.`, tags: [{ kind: 'genre', name: MUSIC[a].genre }], similar: [1, 2, 3, 4].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })), albums: [albumItem(a)], top_tracks: tracksOf(a), your_listens: listensOf(230 - a * 7), popularity: 420000 - a * 9000, plays: 230 - a * 7, user_rating: a % 3 ? null : 9, art: null, fanart: null } }],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/members$/, 'GET', () => ({ status: 'none', members: [] })],
   [/^\/api\/servers\/1\/library\/tags$/, 'GET', () => [{ id: 1, kind: 'genre', name: 'Art Rock', count: 4 }, { id: 2, kind: 'genre', name: 'Britpop', count: 3 }]],
   [/^\/api\/servers\/1\/playlist-art\/presets$/, 'GET', () => [preset(1, 'Sunset', {}, true), preset(2, 'Stripes', { background: 'pattern', colors: ['#1f3a8a', '#c2410c', '#1f3a8a'], text_case: 'none', position: 'center' }), preset(3, 'Night', { colors: ['#1e3a5f', '#0b1426', '#5bc0d6'] })]],
   [/^\/api\/servers\/1\/playlist-art\/preview$/, 'POST', (b) => { const st = (b as { style: { colors: string[] }; title: string }); return { image: stationCover(st.title || 'A station', st.style.colors), fits: true, shown: st.title, rows: 1, font_px: 100, photos: 0 } }],
   [/^\/api\/servers\/1\/mixes$/, 'GET', () => []],
-  [/^\/api\/sharing$/, 'GET', () => ({ enabled: true, can_enable: true, address: 'https://music.example.org', expiry: 'never', bandwidth_mb: null })],
+  [/^\/api\/sharing$/, 'GET', () => ({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: null, quality: 'original' })],
+  [/^\/api\/health$/, 'GET', () => ({ status: 'ok', version: '0.2.0-demo', commit: 'demo', database: true, worker: { healthy: true, last_heartbeat: new Date().toISOString() } })],
+  [/^\/api\/achievements$/, 'GET', () => ({ enabled: false, items: [] })],
+  [/^\/api\/cast$/, 'GET', () => ({ app_id: null, receiver: 'google', own_app_id: null, hosted: 'https://plekstender.com/cast/receiver.html', hosted_ready: true, receivers: [] })],
+  [/^\/api\/servers\/1\/library\/artists$/, 'GET', () => ({ items: ARTISTS.map((_, a) => ({ ...artItem(a), popularity: 420000 - a * 9000, user_rating: a % 3 ? null : 9, plays: 230 - a * 7, album_count: 1 })), total: N, offset: 0, limit: 100 })],
+  [/^\/api\/servers\/1\/library\/albums\/index$/, 'GET', () => []],
+  [/^\/api\/live\/artists\/1$/, 'GET', () => []],
+  [/^\/api\/live\/artists\/1\/\d+\/gigs$/, 'GET', () => []],
+  [/^\/api\/artwork\/fonts$/, 'GET', () => []],
+  [/^\/api\/servers\/1\/library\/artists\/\d+\/neighbours$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; const at = (k: number) => ({ rating_key: 100 + k, title: ARTISTS[k] }); return { previous: a > 0 ? at(a - 1) : null, next: a < N - 1 ? at(a + 1) : null } }],
+  [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
+  [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
+  [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],
   [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],
 ]
@@ -83,9 +137,33 @@ const fix = (v: string) => {
 Element.prototype.setAttribute = function (name: string, value: string) { if (this.tagName === 'IMG' && name === 'src') value = fix(value); return setAttr.call(this, name, value) }
 const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!
 Object.defineProperty(HTMLImageElement.prototype, 'src', { get() { return desc.get!.call(this) }, set(v: string) { desc.set!.call(this, fix(v)) } })
-HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new Event('playing')); return Promise.resolve() }
-const addL = EventTarget.prototype.addEventListener
-EventTarget.prototype.addEventListener = function (this: EventTarget, t: string, ...rest: never[]) { if (this instanceof HTMLMediaElement && t === 'error') return; return (addL as (...a: unknown[]) => void).call(this, t, ...rest) } as typeof addL
+if (DEMO) {
+  // A track's stream: silence as long as it is (8 kHz, 8-bit WAV, made here), so it plays for real.
+  const silent = new Map<number, string>()
+  const silence = (ms: number) => {
+    const n = Math.max(1, Math.round((ms / 1000) * 8000))
+    const out = new Uint8Array(44 + n)
+    const v = new DataView(out.buffer)
+    const text = (at: number, t: string) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
+    text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true)
+    out.fill(128, 44)
+    return URL.createObjectURL(new Blob([out], { type: 'audio/wav' }))
+  }
+  const streamOf = (url: string) => {
+    const m = /\/tracks\/(\d+)\/stream|\/api\/cast\/tv\/[^/]+\/(\d+)\.mp4/.exec(url)
+    if (!m) return url
+    const key = Number(m[1] ?? m[2])
+    if (!silent.has(key)) silent.set(key, silence(key >= 5000 ? row(key - 5000).duration_ms : 200_000))
+    return silent.get(key)!
+  }
+  const media = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!
+  Object.defineProperty(HTMLMediaElement.prototype, 'src', { get() { return media.get!.call(this) }, set(v: string) { media.set!.call(this, streamOf(v)) } })
+} else {
+  HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new Event('playing')); return Promise.resolve() }
+  const addL = EventTarget.prototype.addEventListener
+  EventTarget.prototype.addEventListener = function (this: EventTarget, t: string, ...rest: never[]) { if (this instanceof HTMLMediaElement && t === 'error') return; return (addL as (...a: unknown[]) => void).call(this, t, ...rest) } as typeof addL
+}
 const realFetch = window.fetch
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(input, init)
@@ -101,11 +179,27 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const out = fn(body, url)
       return out === null ? new Response(null, { status: 204 }) : new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
+  if (DEMO && req.method === 'GET') console.warn('demo: nothing for', url.pathname)
+  // The demo: a change asked for is taken (and forgotten on reload), whatever it was.
+  if (DEMO && req.method !== 'GET') return new Response(JSON.stringify(body ?? {}), { status: 200, headers: { 'Content-Type': 'application/json' } })
   return new Response(JSON.stringify({ detail: 'mocked away' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
 }
 localStorage.setItem('plekstender-play-mode', '1')
-const page = location.pathname
-history.replaceState(null, '', new URLSearchParams(location.search).get('at') ?? '/play')
-// (A reload, Vite's own included, comes back here, mocked.)
-window.addEventListener('beforeunload', () => history.replaceState(null, '', `${page}?at=${encodeURIComponent(location.pathname + location.search)}`))
+if (DEMO) {
+  // The page asked for (the site sends every address here), Play's home at the top.
+  if (location.pathname === '/' || !/^\/(play|library|settings)/.test(location.pathname)) history.replaceState(null, '', '/play')
+} else {
+  const page = location.pathname
+  history.replaceState(null, '', new URLSearchParams(location.search).get('at') ?? '/play')
+  // (A reload, Vite's own included, comes back here, mocked.)
+  window.addEventListener('beforeunload', () => history.replaceState(null, '', `${page}?at=${encodeURIComponent(location.pathname + location.search)}`))
+}
 await import('../../src/main')
+if (DEMO) {
+  // Saying what it is.
+  const note = document.createElement('a')
+  note.href = 'https://plekstender.com'
+  note.textContent = 'Demo · made-up music, nothing saved · plekstender.com'
+  note.setAttribute('style', 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9999;padding:3px 12px;border-radius:999px;font:600 11px/1.6 system-ui,sans-serif;letter-spacing:.02em;background:#f2ad45;color:#1c1d21;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)')
+  document.body.append(note)
+}
