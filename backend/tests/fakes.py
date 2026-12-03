@@ -751,7 +751,8 @@ class FakePlayQueues:
                 "playQueueSelectedItemID": q["selected"],
                 "playQueueTotalCount": len(items),
                 "playQueueShuffled": q["shuffled"],
-                "playQueueLastAddedItemID": q.get("last_added"),
+                # (A station's queue: Plex doesn't say which item it added.)
+                **({} if q.get("station") else {"playQueueLastAddedItemID": q.get("last_added")}),
                 "Metadata": meta,
             }
         }
