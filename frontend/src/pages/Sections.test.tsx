@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './Sections'
@@ -97,21 +97,14 @@ describe('Library and Gigs', () => {
 describe('Play: the library lists', () => {
   afterEach(() => localStorage.clear())
 
-  it('Artists and Albums can use the whole width (each its own choice); Playlists makes a new one', async () => {
+  it('Artists and Albums are the whole width as they are (no button for it); Playlists makes a new one', async () => {
     localStorage.setItem('plekstender-play-mode', '1')
     renderAt('/library/artists')
     expect(await screen.findByRole('heading', { name: 'Artists' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'The whole width' }))
-    expect(JSON.parse(localStorage.getItem('plekstender-wide-pages')!)).toEqual({ artists: true })
-    cleanup()
-    localStorage.setItem('plekstender-play-mode', '1')
-    renderAt('/library/albums')
-    expect(await screen.findByRole('heading', { name: 'Albums' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'The whole width' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: 'The whole width' })).toBeNull()
     cleanup()
     localStorage.setItem('plekstender-play-mode', '1')
     renderAt('/library/playlists')
     expect(await screen.findByRole('link', { name: 'New playlist' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'The whole width' })).toBeNull()
   })
 })

@@ -156,22 +156,6 @@ it('filters, searches, and plays from a track', async () => {
   await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', rating_keys: [300, 301, 302], start_rating_key: 301 }))
 })
 
-it('uses the whole width when asked (kept in the browser), and the usual width again', async () => {
-  const table = await show()
-  await within(table).findByText('Angel')
-  const { useWideNow } = await import('../player/pageWidth')
-  const { renderHook } = await import('@testing-library/react')
-  const now = renderHook(() => useWideNow())
-  expect(now.result.current).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: 'The whole width' }))
-  expect(screen.getByRole('button', { name: 'The whole width' })).toHaveAttribute('aria-pressed', 'true')
-  expect(now.result.current).toBe(true)
-  expect(JSON.parse(localStorage.getItem('plekstender-wide-pages')!)).toEqual({ tracks: true })
-  // (Gone from the page: the layout's usual width again.)
-  cleanup()
-  expect(now.result.current).toBe(false)
-})
-
 it('lists each song once, and opens one to show its versions under it', async () => {
   const table = await show()
   await within(table).findByText('Angel')

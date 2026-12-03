@@ -34,7 +34,6 @@ import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
-import { useWideNow } from '../player/pageWidth'
 
 type NavItem = { to: string; label: string; end?: boolean; match?: string }
 type NavGroup = { label: string; items: NavItem[] }
@@ -141,7 +140,6 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
-  const wideNow = useWideNow() && play // (Play's pages that can: the whole width)
   const playerSettings = usePlayerSettings()
   const { active } = useActiveServer()
   // The engine follows the fade settings.
@@ -243,6 +241,8 @@ export function Layout() {
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
+  // Play: every page the whole width, but Settings (at the left, as wide as is easy to read).
+  const settingsPage = location.pathname.startsWith('/settings')
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
@@ -250,9 +250,8 @@ export function Layout() {
       <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
-          {/* (It fades out and in with the mode, as the page. Its key isn't the nav's beside it:
-              the same key twice, React kept every old logo.) */}
-          <NavLink key={play ? 'logo-play' : 'logo-explore'} to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} className="mode-fade mode-in" onClick={(e) => spinPick(e.currentTarget)}>
+          {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
+          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
           <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
@@ -310,7 +309,7 @@ export function Layout() {
           // on narrower ones (nothing to scroll).
           <div
             aria-hidden
-            className="page-blur pointer-events-none absolute inset-y-0 left-1/2 -z-[5] w-full max-w-6xl -translate-x-1/2 xl:max-w-[80rem]"
+            className={`page-blur pointer-events-none absolute inset-y-0 left-1/2 -z-[5] w-full -translate-x-1/2 ${play ? '' : 'max-w-6xl xl:max-w-[80rem]'}`}
           />
         )}
         <InstallPrompt />
@@ -330,7 +329,7 @@ export function Layout() {
           <div data-page-area className="flex min-w-0 flex-1">
             <main
               key={play ? 'play' : 'explore'}
-              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${wideNow ? 'max-w-none md:px-6' : 'max-w-6xl'} ${
+              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-5xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >
