@@ -447,16 +447,27 @@ function Row({ children }: { children: ReactNode }) {
 }
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
 
+/** The albums played lately: from the listening history (every play, Plexamp's and radios'
+ * too), else Plex's own "recently played". */
 function RecentlyPlayed({ serverId }: { serverId: number }) {
   const n = MOST_TILES
+  const recent = useQuery({
+    queryKey: ['player', serverId, 'recent'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/recent', { params: { path: { server_id: serverId }, query: { limit: n } } })),
+    staleTime: 60_000,
+  })
   const hubs = useQuery({
     queryKey: ['player', serverId, 'hubs'],
     queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/hubs', { params: { path: { server_id: serverId } } })),
     staleTime: 60_000,
+    enabled: recent.isSuccess && recent.data.length === 0,
   })
-  if (hubs.isPending) return <Spinner />
-  if (hubs.isError) return <Notice tone="error">{errorMessage(hubs.error)}</Notice>
-  const albums = (hubs.data.find((h) => h.id === 'music.recent.played')?.items ?? []).filter((i) => i.kind === 'album').slice(0, n)
+  if (recent.isPending) return <Spinner />
+  if (recent.isError) return <Notice tone="error">{errorMessage(recent.error)}</Notice>
+  const albums = recent.data.length
+    ? recent.data.slice(0, n)
+    : (hubs.data?.find((h) => h.id === 'music.recent.played')?.items ?? []).filter((i) => i.kind === 'album').slice(0, n)
+  if (!albums.length && hubs.isPending && hubs.fetchStatus !== 'idle') return <Spinner />
   if (!albums.length) return <Empty text="Nothing played lately." />
   return (
     <Row>
