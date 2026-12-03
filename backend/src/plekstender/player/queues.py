@@ -200,11 +200,30 @@ async def insert_in_order(
             )
             new_id = _int(container.get("playQueueLastAddedItemID"))
             if new_id is None:
+                # (A station's queue, Library Radio's: Plex adds it but doesn't say which
+                # item it is. It's the newest item of that song, around where it went.)
+                new_id = _newest(container, key)
+                if new_id is None and anchor is not None:
+                    around = await client.play_queue(
+                        queue_id, center=anchor, window=10, player=player
+                    )
+                    new_id = _newest(around, key)
+            if new_id is None:
                 raise PlexError("Plex didn't say which item it added")
             added.append(new_id)
             anchor = new_id
         await _check_order(client, queue_id, after, added, player=player)
         return added
+
+
+def _newest(container: dict[str, Any], key: int) -> int | None:
+    """The queue item of song `key` added last (item ids only grow), in what Plex sent."""
+    ids = [
+        int(i["playQueueItemID"])
+        for i in container.get("Metadata", [])
+        if _int(i.get("ratingKey")) == key and _int(i.get("playQueueItemID")) is not None
+    ]
+    return max(ids, default=None)
 
 
 async def _check_order(

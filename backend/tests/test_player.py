@@ -156,6 +156,30 @@ async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
     assert plex.queues.order(qid) == [302, 304, 300, 301, 303, 301, 300]
 
 
+async def test_songs_go_into_a_stations_queue(app: FastAPI, plex: FakePlex) -> None:
+    """A station's queue (Library Radio's): Plex adds the song but doesn't say which item
+    it is. It's found in the queue, so a DJ's tracks go in there too."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+    plex.queues.queues[qid]["station"] = True
+
+    resp = await owner.post(
+        f"{base}/{qid}/items",
+        json={"rating_keys": [304, 300], "after_item_id": first},
+        headers=HEAD,
+    )
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 300, 303]
+    # The same song again (it's in the queue already): the new one is the one placed.
+    again = await owner.post(
+        f"{base}/{qid}/items", json={"rating_keys": [304], "after_item_id": first}, headers=HEAD
+    )
+    assert again.status_code == 200, again.text
+    assert plex.queues.order(qid) == [302, 304, 304, 300, 303]
+
+
 async def test_misplaced_songs_are_put_right(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/player/queues"
