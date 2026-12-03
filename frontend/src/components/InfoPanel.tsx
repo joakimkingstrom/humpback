@@ -46,7 +46,7 @@ export function InfoSide() {
       {on && <Sizer which="info" label="The width of About and lyrics" />}
       <div aria-hidden className="side-blur to-left" />
       <div className="relative isolate flex h-full flex-col bg-surface/15" style={{ width }}>
-        <FlagArea foot="var(--np-bottom, 0px)">
+        <FlagArea>
           {timed && (
             <div
               ref={timer}
