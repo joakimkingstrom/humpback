@@ -53,6 +53,11 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     link = made.json()
     assert (link["title"], link["subtitle"], link["by"]) == ("OK Computer", "Radiohead", "owner")
     assert len(link["token"]) >= 30
+    # Kept as its hash and encrypted, never as it is.
+    async with get_sessionmaker()() as db:
+        row = await db.scalar(select(ShareLink))
+        assert row is not None and link["token"] not in (row.token_hash, row.token_enc)
+        assert row.token_hash == sharing.token_hash(link["token"])
 
     # Anyone (no login) can listen: what it is, and its songs in ranges.
     stranger = client_for(app)

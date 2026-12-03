@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from plekstender import origins
 from plekstender.config import Settings
 from plekstender.db.instance import get_instance_value, put_instance_value
+from plekstender.security.crypto import TokenCipher, hash_session_token
 
 KEY = "sharing"
 Expiry = Literal["never", "1", "7", "30"]
@@ -71,6 +72,23 @@ def link_addresses(settings: Settings) -> list[str]:
 
 def new_token() -> str:
     return secrets.token_urlsafe(24)
+
+
+SEAL_PURPOSE = "share-link"
+
+
+def token_hash(token: str) -> str:
+    """What a link is found by: its token's SHA-256 (the token itself isn't stored)."""
+    return hash_session_token(token)
+
+
+def seal_token(cipher: TokenCipher, token: str) -> str:
+    """The token, encrypted, to show its maker the link again."""
+    return cipher.encrypt(token, purpose=SEAL_PURPOSE)
+
+
+def open_token(cipher: TokenCipher, sealed: str) -> str:
+    return cipher.decrypt(sealed, purpose=SEAL_PURPOSE)
 
 
 def expires_at(expiry: Expiry, now: dt.datetime | None = None) -> dt.datetime | None:
