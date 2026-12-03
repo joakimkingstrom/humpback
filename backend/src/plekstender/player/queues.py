@@ -90,6 +90,7 @@ class QueueItem:
     artist_rating_key: int | None
     duration_ms: int | None
     thumb: str | None
+    user_rating: float | None
     codec: str | None
     container: str | None
     bitrate: int | None
@@ -114,6 +115,7 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
         artist_rating_key=_int(item.get("grandparentRatingKey")),
         duration_ms=_int(item.get("duration")),
         thumb=item.get("parentThumb") or item.get("thumb"),
+        user_rating=_float(item.get("userRating")),
         codec=stream.get("codec") or media.get("audioCodec"),
         container=media.get("container"),
         bitrate=_int(stream.get("bitrate") or media.get("bitrate")),

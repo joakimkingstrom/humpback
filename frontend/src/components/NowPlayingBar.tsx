@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { usePlayerSettings } from '../api/hooks'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
@@ -21,8 +22,10 @@ import {
   toggleShuffle,
   usePlayer,
   type PlayerState,
+  setItemRating,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
+import { RateStars } from './RateStars'
 import { openNowPlaying } from '../player/nowPlaying'
 import { signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
@@ -180,13 +183,13 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
     <section ref={frame} aria-label="Now playing" className="np-in fixed z-30 max-md:hidden" style={{ left: 0, bottom: 0, width: '100%', height: BAR_HEIGHT }}>
       <div ref={clip} className="absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
-          <SongText item={item} />
+          <SongText item={item} serverId={player.serverId} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
             <MoarButton />
             <DjButton />
-            <InfoButton />
             <QueueButton player={player} />
+            <InfoButton />
             <CastButton />
             <Volume player={player} />
             <IconButton label="Mini player" tip="Mini player" onClick={() => setMini(true)}>
@@ -250,14 +253,42 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
 
 // --- the song -----------------------------------------------------------------------------
 
-function SongText({ item }: { item: QueueItem }) {
+/** The track's title, its format and stars (beside it where there's room, under it where
+ * there isn't), and its artist and album (links to them). */
+function SongText({ item, serverId }: { item: QueueItem; serverId: number | null }) {
+  const stars = serverId !== null && (
+    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3.5" onRated={(r) => setItemRating(item.rating_key, r)} />
+  )
+  const link = 'hover:text-text hover:underline'
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2">
         <span className="truncate text-sm font-semibold">{item.title}</span>
         <FormatBadge item={item} />
+        {stars && <span className="hidden shrink-0 xl:inline-flex">{stars}</span>}
       </div>
-      <div className="truncate text-xs text-muted">{[item.artist, item.album].filter(Boolean).join(' · ')}</div>
+      <div className="truncate text-xs text-muted">
+        {item.artist_rating_key ? (
+          <Link to={`/library/artists/${item.artist_rating_key}`} className={link}>
+            {item.artist}
+          </Link>
+        ) : (
+          item.artist
+        )}
+        {item.album && (
+          <>
+            {' · '}
+            {item.album_rating_key ? (
+              <Link to={`/library/albums/${item.album_rating_key}`} className={link}>
+                {item.album}
+              </Link>
+            ) : (
+              item.album
+            )}
+          </>
+        )}
+      </div>
+      {stars && <div className="mt-0.5 xl:hidden">{stars}</div>}
     </div>
   )
 }

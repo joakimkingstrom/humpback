@@ -75,9 +75,9 @@ export function useSidebar() {
     layout,
     recent,
     setSections: (next: Section[]) => put({ ...layout, sections: next }),
-    /** Off the sidebar (radios, playlists), or out of Recently played. */
-    takeOff: (id: string) => {
-      if (recent.some((p) => itemId(p) === id)) save.mutate({ play_recent: recent.filter((p) => itemId(p) !== id) })
+    /** Out of Recently played (swiped there), or off the sidebar (radios, playlists). */
+    takeOff: (id: string, fromRecent = false) => {
+      if (fromRecent) save.mutate({ play_recent: recent.filter((p) => itemId(p) !== id) })
       else put({ ...layout, hidden: [...new Set([...layout.hidden, id])].slice(-300) })
     },
     putBack: () => put({ ...layout, hidden: [] }),

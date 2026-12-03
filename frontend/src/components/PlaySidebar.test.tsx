@@ -144,7 +144,10 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   ]
   let prefs: Record<string, unknown> = {
     play_pins: [{ kind: 'playlist', key: '5', title: 'Road trip', subtitle: 'Playlist', thumb: null }],
-    play_recent: [{ kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack', thumb: null }],
+    play_recent: [
+      { kind: 'album', key: '201', title: 'Mezzanine', subtitle: 'Massive Attack', thumb: null },
+      { kind: 'playlist', key: '4', title: 'Rainy Sunday', subtitle: 'Playlist', thumb: null },
+    ],
   }
   const base = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -166,6 +169,8 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   await within(lists).findByText('Rainy Sunday')
   expect(within(lists).queryByText('Road trip')).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
+  // Rainy Sunday was played too, but it's in Playlists already: not in Recently played twice.
+  expect(within(screen.getByRole('region', { name: 'Recently played' })).queryByText('Rainy Sunday')).toBeNull()
   // A swipe right takes Rainy Sunday off the sidebar.
   const row = within(lists).getByText('Rainy Sunday').closest('[data-testid=swipe-row]')!
   fireEvent.pointerDown(row, { button: 0, clientX: 10, clientY: 10, pointerId: 1 })

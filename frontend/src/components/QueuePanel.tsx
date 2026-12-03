@@ -75,7 +75,7 @@ export function QueueSide() {
       aria-label="Queue"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel isolate sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
+      className={`side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
       style={{ width: on ? width : 0 }}
     >
       {on && <Sizer which="queue" label="The queue's width" />}
