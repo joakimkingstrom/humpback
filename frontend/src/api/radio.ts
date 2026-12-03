@@ -50,6 +50,14 @@ export function fetchRadioNext(serverId: number, station: StationSpec, history: 
   ).then((r) => r.songs)
 }
 
+export type GuestDj = Schemas['GuestDjIn']['dj']
+
+/** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
+ * that just started), on the way to `next` (the next of yours). */
+export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<RadioSong[]> {
+  return unwrap(api.POST('/api/servers/{server_id}/radio/dj', { params: { path: { server_id: serverId } }, body: { ...body, avoid: body.avoid?.slice(-2000) } })).then((r) => r.songs)
+}
+
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */
 export function specOf(s: StationSpec): StationSpec {
   return { source: s.source, dj: s.dj, left_out: s.left_out, dials: s.dials }
