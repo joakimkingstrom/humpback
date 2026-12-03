@@ -397,6 +397,43 @@ it('MOAR! adds after the playing song, and after the MOAR! songs before it', asy
   expect(e.getPlayerState().moar).toEqual([600, 601])
 })
 
+it('a DJ on what plays: its tracks go in after each of yours as it starts, not after its own', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // Picked while the first plays: it starts there, on the way to the next of yours.
+  answers.set('/radio/dj', { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] })
+  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
+  e.setGuestDj('gemini')
+  await flush()
+  await flush()
+  const asked = () => requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => r.body)
+  expect(asked()).toEqual([{ dj: 'gemini', after: 300, next: 301, avoid: [300, 301, 302] }])
+  const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds()).toEqual([{ rating_keys: [320], after_item_id: 500 }])
+  expect(e.getPlayerState().dj).toEqual([600])
+  expect(localStorage.getItem('plekstender-guest-dj')).toBe('gemini')
+
+  // The DJ's own track plays: nothing goes in after it. Then yours: the DJ's again.
+  const ended = () => ((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  ended()
+  await flush()
+  expect(playingSrc(e)).toBe(320)
+  expect(asked()).toHaveLength(1)
+  answers.set('/radio/dj', { songs: [] })
+  ended()
+  await flush()
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  expect(asked().at(-1)).toMatchObject({ dj: 'gemini', after: 301, next: 302 })
+  expect(adds()).toHaveLength(1) // (it had nothing to add this time)
+
+  // Off: no more.
+  e.setGuestDj(null)
+  expect(localStorage.getItem('plekstender-guest-dj')).toBeNull()
+})
+
 it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {
   served = queue(songs([302, 303]), 502)
   const e = await engine()

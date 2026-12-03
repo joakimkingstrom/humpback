@@ -1,16 +1,39 @@
-import type { RadioStation, StationRules, StationSpec } from '../api/radio'
+import type { GuestDj, RadioStation, StationRules, StationSpec } from '../api/radio'
 
 /**
  * Words for stations, in one place (working names: rename them here).
  */
 
-export const DJ_NAMES: Record<StationSpec['dj'], string> = { none: 'No DJ', bridge: 'The bridge', arc: 'Energy arc' }
+export const DJ_NAMES: Record<StationSpec['dj'], string> = {
+  none: 'No DJ',
+  bridge: 'The bridge',
+  arc: 'Energy arc',
+  stretch: 'DJ Stretch',
+  gemini: 'DJ Gemini',
+  freeze: 'DJ Freeze',
+  contempo: 'DJ Contempo',
+  groupie: 'DJ Groupie',
+}
 
 export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
-  none: 'Each song mostly one that sounds like the last, and now and then one from anywhere.',
-  bridge: 'As that, and when two songs are far apart a few lead the way between them: one or two when they’re fairly close, up to five when far.',
+  none: 'Each track mostly one that sounds like the last, and now and then one from anywhere.',
+  bridge: 'As that, and when two tracks are far apart a few lead the way between them: one or two when they’re fairly close, up to five when far.',
   arc: 'The energy builds for half an hour, then winds down for a quarter of one, and round again.',
+  stretch: 'Wanders further afield: a sonic path of one to three tracks leads to each next one.',
+  gemini: 'After each track, the one that sounds most like it.',
+  freeze: 'Holds the mood: after each track, two more that sound like it.',
+  contempo: 'After each track, one from the same era (its album’s year, give or take two), by someone else.',
+  groupie: 'After each track, another by the same artist.',
 }
+
+/** The bridge on what's playing (not a station: there's no "as that" before it). */
+export const GUEST_BRIDGE_ABOUT = 'When two of your tracks are far apart, a few lead the way between them: one or two when they’re fairly close, up to five when far.'
+
+/** The DJs, in their groups: Plekstender's own, and the Plex DJs (as Plexamp has them). */
+export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']
+export const PLEX_DJS: GuestDj[] = ['stretch', 'gemini', 'freeze', 'contempo', 'groupie']
+/** A DJ on what's playing (not a station): the energy arc needs a station, it picks by energy. */
+export const GUEST_DJS: GuestDj[] = ['bridge', ...PLEX_DJS]
 
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',

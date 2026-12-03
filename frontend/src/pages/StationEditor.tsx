@@ -15,7 +15,7 @@ import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { DIALS, NO_DIALS } from '../dials'
 import { startStation } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, rulesText, SOURCE_NAMES, sourceText } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_NAMES, sourceText } from '../player/stations'
 
 /**
  * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
@@ -131,7 +131,11 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             <SourcePick serverId={serverId} source={d.source} onChange={(source) => put({ source })} />
           </Field>
           <Field title="DJ">
-            <Segmented label="DJ" value={d.dj} options={Object.entries(DJ_NAMES) as [StationSpec['dj'], string][]} onChange={(dj) => put({ dj })} />
+            {/* Two groups: Plekstender's own, and the Plex DJs (as Plexamp has them); one DJ. */}
+            <div className="flex flex-wrap gap-2">
+              <Segmented label="Plekstender’s DJs" prefix="Plekstender’s" value={d.dj} options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])} onChange={(dj) => put({ dj })} />
+              <Segmented label="Plex DJs" prefix="Plex" value={d.dj} options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])} onChange={(dj) => put({ dj })} />
+            </div>
             <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
           </Field>
           <Field title="Leave out" about="It never plays these.">
