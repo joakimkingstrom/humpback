@@ -115,8 +115,25 @@ export function ShareLinksList({ all }: { all: boolean }) {
   const links = useShareLinks(all)
   const qc = useQueryClient()
   const list = links.data ?? []
+  const [error, setError] = useState<string | null>(null)
+  // Gone from the list at once (back, with why, if it couldn't be revoked).
+  const revoke = async (l: ShareLink) => {
+    setError(null)
+    const key = sharingKeys.links(all)
+    const before = qc.getQueryData<ShareLink[]>(key)
+    qc.setQueryData<ShareLink[]>(key, (now) => now?.filter((x) => x.id !== l.id))
+    try {
+      await revokeShareLink(l.id)
+    } catch (e) {
+      qc.setQueryData(key, before)
+      setError(errorMessage(e))
+    } finally {
+      void qc.invalidateQueries({ queryKey: ['sharing', 'links'] })
+    }
+  }
   const body = (
     <>
+      {error && <Notice tone="error">{error}</Notice>}
       {list.length === 0 ? (
         <p className="text-xs text-muted">{links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}</p>
       ) : (
@@ -136,10 +153,7 @@ export function ShareLinksList({ all }: { all: boolean }) {
               </span>
               <button
                 type="button"
-                onClick={async () => {
-                  await revokeShareLink(l.id)
-                  void qc.invalidateQueries({ queryKey: ['sharing', 'links'] })
-                }}
+                onClick={() => void revoke(l)}
                 className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/10"
               >
                 Revoke
