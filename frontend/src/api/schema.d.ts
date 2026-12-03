@@ -15479,6 +15479,13 @@ export interface components {
              */
             artist_rating_key?: number | null;
         };
+        /** TrackCover */
+        TrackCover: {
+            /** Artist */
+            artist: string | null;
+            /** Title */
+            title: string | null;
+        };
         /** TrackFileOut */
         TrackFileOut: {
             /** Rating Key */
@@ -15670,6 +15677,8 @@ export interface components {
              * @default 1
              */
             versions: number;
+            /** @description A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked up when an admin turned cover songs on); None: not known as one. */
+            cover_of?: components["schemas"]["TrackCover"] | null;
         };
         /** TracklistTrack */
         TracklistTrack: {
@@ -15698,7 +15707,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
             /**
              * Width
              * @description In pixels.

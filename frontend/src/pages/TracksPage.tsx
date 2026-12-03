@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
 import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
@@ -10,7 +10,7 @@ import { RateStars } from '../components/RateStars'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { WideButton } from '../components/WideButton'
-import { Notice } from '../components/ui'
+import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
@@ -94,6 +94,23 @@ const COLUMNS: Record<ColumnId, Column> = {
   format: { label: 'Format', width: 80, sort: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
   lyrics: { label: 'Lyrics', width: 72, cell: (r) => <SongLyricsIcon kind={r.lyrics} /> },
+  cover: {
+    label: 'Cover',
+    width: 72,
+    cell: (r) =>
+      r.cover_of ? (
+        // (Whose song it is, as the cover note on now playing says it.)
+        <Tooltip content={`A cover: the original by ${[r.cover_of.artist, r.cover_of.title].filter(Boolean).join(' · ') || 'another artist'}`}>
+          <span className="inline-flex text-muted" aria-label="A cover">
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+            </svg>
+          </span>
+        </Tooltip>
+      ) : (
+        dash
+      ),
+  },
 }
 /** Every column, in the order the column menu lists the hidden ones. */
 const ALL = Object.keys(COLUMNS) as ColumnId[]
@@ -114,6 +131,10 @@ function cleaned(view: TracksView | null | undefined): TracksView {
 
 export function TracksPage() {
   const { active, blocker } = useLibraryServer()
+  const [params] = useSearchParams()
+  // Opened without filters: those last used (kept in this browser), if any.
+  const saved = params.toString() === '' ? readFilters() : null
+  if (saved) return <Navigate to={{ search: `?${saved}` }} replace />
   if (blocker) return blocker
   return <Tracks serverId={active!.id} />
 }
@@ -122,6 +143,26 @@ export function TracksPage() {
 
 const DECADES = Array.from({ length: 8 }, (_, i) => 2020 - i * 10)
 const NUMBER = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined)
+
+const FILTERS_KEY = 'plekstender-tracks-filters'
+
+/** The filters last used (as the address has them), in this browser. */
+function readFilters(): string | null {
+  try {
+    return localStorage.getItem(FILTERS_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+function saveFilters(query: string) {
+  try {
+    if (query) localStorage.setItem(FILTERS_KEY, query)
+    else localStorage.removeItem(FILTERS_KEY)
+  } catch {
+    // (private browsing: not kept)
+  }
+}
 
 function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } {
   const decade = NUMBER(params.get('decade'))
@@ -151,7 +192,14 @@ function Tracks({ serverId }: { serverId: number }) {
     if (save) savePrefs.mutate({ tracks_view: next })
   }
 
-  const [params, setParams] = useSearchParams()
+  const [params, setAddress] = useSearchParams()
+  // (Each change kept in the browser as it's made: opened again without any, it's as it was.)
+  const setParams: typeof setAddress = (next, options) =>
+    setAddress((p) => {
+      const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
+      saveFilters(out.toString())
+      return out
+    }, options)
   const { decade, ...filters } = filtersOf(params)
   const setParam = (key: string, value: string | number | undefined) =>
     setParams(
@@ -212,10 +260,23 @@ function Tracks({ serverId }: { serverId: number }) {
     else next.set(ratingKey, i)
     setOpenState({ key: filterKey, songs: next })
   }
-  const versions = useTrackVersions(serverId, [...opened.keys()])
-  // Where the opened songs' versions go: under each, pushing the rest down.
-  const inserts = [...opened].map(([key, i]) => ({ key, i, rows: versions.get(key) ?? [] })).sort((a, b) => a.i - b.i)
-  const extra = inserts.reduce((n, o) => n + o.rows.length, 0)
+  const { rows: versions, loading: versionsLoading } = useTrackVersions(serverId, [...opened.keys()], filters)
+  const extra = [...opened.keys()].reduce((n, key) => n + (versions.get(key)?.length ?? 0), 0)
+  // The pages in view: those of the rows from `extra` before the first drawn (versions shift
+  // what's drawn down by at most that many) to the last.
+  const wantedPages: number[] = []
+  for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
+  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
+  // Where the opened songs' versions go: under each where it is in the list now (it can move
+  // as the list reloads: plays and ratings change), else where it was opened.
+  const placeOf = (key: number, was: number): number => {
+    for (const [p, page] of pages) {
+      const at = page.items.findIndex((t) => t.rating_key === key)
+      if (at >= 0) return p * PAGE + at
+    }
+    return was
+  }
+  const inserts = [...opened].map(([key, i]) => ({ key, i: placeOf(key, i), rows: versions.get(key) ?? [] })).sort((a, b) => a.i - b.i)
   /** What's drawn at row `v`: a listed track (its place in the list), or one of its versions. */
   const slotAt = (v: number): { i: number; version?: TrackRow } => {
     let before = 0
@@ -227,9 +288,6 @@ function Tracks({ serverId }: { serverId: number }) {
     return { i: v - before }
   }
 
-  const wantedPages: number[] = []
-  for (let p = Math.floor(slotAt(range.start).i / PAGE); p <= Math.floor(slotAt(range.end).i / PAGE); p++) wantedPages.push(p)
-  const { pages, first, isPending, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
   const total = first?.total ?? 0
   const drawn = total + extra
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
@@ -319,7 +377,15 @@ function Tracks({ serverId }: { serverId: number }) {
           className="relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
           style={{ height: `max(360px, calc(100dvh - ${top}px - var(--np-bottom, 0px) - 16px))` }}
         >
-          <div style={{ minWidth: least }}>
+          {/* A new sort or filter on its way: the list as it was, dimmed, a spinner over it. */}
+          {reloading && (
+            <div className="pointer-events-none sticky left-0 top-0 z-20 h-0 w-full">
+              <div className="flex h-[min(60vh,32rem)] items-center justify-center">
+                <Spinner large />
+              </div>
+            </div>
+          )}
+          <div style={{ minWidth: least }} className={reloading ? 'opacity-50 transition-opacity' : 'transition-opacity'}>
             <Header view={view} template={template} put={put} />
             <div role="rowgroup" className="relative" style={{ height: drawn * ROW }}>
               {shown.map((v) => {
@@ -349,6 +415,7 @@ function Tracks({ serverId }: { serverId: number }) {
                     view={view}
                     template={template}
                     open={opened.has(r.rating_key)}
+                    loading={versionsLoading.has(r.rating_key)}
                     onToggle={r.versions > 1 ? () => toggleSong(r.rating_key, i) : undefined}
                     onPlay={() => play(i)}
                     songs={() => around(i)}
@@ -666,6 +733,7 @@ function Row({
   template,
   version = false,
   open = false,
+  loading = false,
   onToggle,
   onPlay,
   songs,
@@ -681,6 +749,8 @@ function Row({
   /** One of an opened song's versions, drawn under it. */
   version?: boolean
   open?: boolean
+  /** Its versions on their way. */
+  loading?: boolean
   /** Opens or closes its versions (a song with more than one). */
   onToggle?: () => void
   onPlay: () => void
@@ -748,9 +818,13 @@ function Row({
                     className={`flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs tabular-nums hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : 'text-muted'}`}
                   >
                     {r.versions}
+                    {loading ? (
+                      <Spinner small />
+                    ) : (
                     <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m6 9 6 6 6-6" />
                     </svg>
+                    )}
                   </button>
                 </Tooltip>
               )}

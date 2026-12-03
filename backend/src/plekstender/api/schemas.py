@@ -309,6 +309,7 @@ TrackColumnId = Literal[
     "format",
     "size",
     "lyrics",
+    "cover",
 ]
 
 
@@ -836,6 +837,11 @@ class TrackOut(BaseModel):
     )
 
 
+class TrackCover(BaseModel):
+    artist: str | None
+    title: str | None
+
+
 class TrackRow(BaseModel):
     """A row on Play's Tracks page: everything its columns can show."""
 
@@ -867,6 +873,11 @@ class TrackRow(BaseModel):
         default=1,
         description="Listed once per song: how many versions it has (live, demo, remastered "
         "...), this one among them; 1 when there's only it, or every version is listed.",
+    )
+    cover_of: TrackCover | None = Field(
+        default=None,
+        description="A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked "
+        "up when an admin turned cover songs on); None: not known as one.",
     )
 
 
