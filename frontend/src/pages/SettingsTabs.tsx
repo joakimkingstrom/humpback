@@ -141,8 +141,9 @@ function Playing() {
       <Card title="Quality">
         <div className="space-y-4 text-sm">
           <p className="text-muted">
-            How tracks are sent to you. A file above the quality chosen is converted on its way (to AAC, or hi-res to CD quality), and so is a
-            format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE).
+            How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD quality),
+            and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track once, a second or
+            two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
           </p>
           {(
             [
