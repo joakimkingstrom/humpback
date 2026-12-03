@@ -195,3 +195,13 @@ it('lists your other playlists in Plex too (made in Plex or Plexamp, or imported
   const section = await screen.findByRole('region', { name: 'Playlists' })
   expect(await within(section).findByText('Road trip')).toBeTruthy()
 })
+
+it('has small, medium and large rows (kept in the browser)', async () => {
+  await show()
+  const bar = await screen.findByRole('group', { name: "The sidebar's size" })
+  expect(within(bar).getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(within(bar).getByRole('button', { name: 'Large' }))
+  expect(within(bar).getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('complementary', { name: 'Sidebar' }).style.getPropertyValue('--sb-pic')).toBe('46px')
+  expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar') ?? '{}')).toMatchObject({ size: 'l' })
+})

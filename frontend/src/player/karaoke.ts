@@ -99,6 +99,11 @@ export function singRowAt(rows: { gap: boolean; line: number }[], lines: Line[],
 let open: KaraokeMode | null = null
 const listeners = new Set<() => void>()
 
+/** What's open (null: neither). */
+export function karaokeMode(): KaraokeMode | null {
+  return open
+}
+
 export function openKaraoke(mode: KaraokeMode | null) {
   open = mode
   for (const l of listeners) l()

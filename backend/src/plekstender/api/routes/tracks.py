@@ -10,14 +10,14 @@ import datetime as dt
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, Text, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, Text, and_, case, exists, func, literal, or_, select
 from sqlalchemy import cast as sql_cast
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import _like, plays_of, visible
+from plekstender.api.routes.library import _VARIOUS, _like, _release_type, plays_of, visible
 from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import TrackListPage, TrackRow
-from plekstender.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track
+from plekstender.api.schemas import TrackCover, TrackListPage, TrackRow
+from plekstender.db.models import Album, Artist, ItemTag, MediaFile, SongCover, Tag, Track
 from plekstender.tags.lyrics_kinds import Kind, best
 from plekstender.tags.read import LYRICS_READER
 
@@ -176,14 +176,13 @@ async def list_tracks(
     song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
     song_title = func.coalesce(Track.title_core, sql_cast(Track.rating_key, Text))
     if versions_of is not None:
-        of = await db.scalar(query(Track).where(*where, Track.rating_key == versions_of))
-        if of is None:
+        # The song's versions: those grouped with it (the same expressions, worked out for it in
+        # SQL), under the same filters as the list, so they're the ones its count counted.
+        of_song = query(song_artist, song_title).where(*where, Track.rating_key == versions_of)
+        its = (await db.execute(of_song)).first()
+        if its is None:
             return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
-        filters = [
-            *where,
-            song_artist == func.coalesce(of.artist_key, str(of.artist_rating_key or "")),
-            song_title == (of.title_core or str(of.rating_key)),
-        ]
+        filters = [*filters, song_artist == its[0], song_title == its[1]]
         sort, desc, versions = "year", False, "all"
 
     by_artist = func.lower(func.coalesce(Track.original_title, Artist.title_sort, Artist.title))
@@ -213,6 +212,26 @@ async def list_tracks(
         Track.number.nulls_last(),
         Track.rating_key,
     ]
+    # Which of a song's versions is the one listed: by its album's kind (an album first, then a
+    # compilation of the artist's own, an EP, a single, a compilation of various artists, live
+    # last; a live album is one Plex calls live, or one called "… Live …" or after a date, as
+    # bootlegs are), then the oldest, then the most played.
+    album_kind = func.lower(_release_type())
+    various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(_VARIOUS))
+    live = or_(
+        album_kind == "live",
+        Album.title.op("~*")(r"(\mlive\M|^\d{4}-\d{2}-\d{2})"),
+        Track.title.op("~*")(r"[(\[-]\s*live\M"),
+    )
+    preference = case(
+        (live, literal(6)),
+        (album_kind == "album", literal(0)),
+        (and_(album_kind == "compilation", ~various), literal(1)),
+        (album_kind == "ep", literal(2)),
+        (album_kind == "single", literal(3)),
+        (album_kind == "compilation", literal(5)),
+        else_=literal(4),
+    )
     count_of: dict[int, int] = {}
     if versions == "one":
         # Each song once: the oldest release among those the filters let through (then the
@@ -224,7 +243,12 @@ async def list_tracks(
                 func.row_number()
                 .over(
                     partition_by=song,
-                    order_by=(Album.year.asc().nulls_last(), plays.desc(), Track.rating_key),
+                    order_by=(
+                        preference,
+                        Album.year.asc().nulls_last(),
+                        plays.desc(),
+                        Track.rating_key,
+                    ),
                 )
                 .label("n"),
                 func.count().over(partition_by=song).label("versions"),
@@ -298,6 +322,24 @@ async def list_tracks(
         if file_of is not None:
             found[file_of] = best(found.get(file_of), cast("Kind | None", kind))
 
+    # The covers among them (SecondHandSongs or MusicBrainz, when cover songs are on), with whose
+    # song each is.
+    cover_rows = await db.execute(
+        select(Track.rating_key, SongCover.original_artist, SongCover.original_title)
+        .join(
+            SongCover,
+            and_(
+                SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm
+            ),
+        )
+        .where(
+            Track.server_id == us.server_id,
+            Track.rating_key.in_(keys),
+            SongCover.status == "cover",
+        )
+    )
+    covers = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}
+
     formats: list[str] = []
     if offset == 0:
         formats = [
@@ -341,6 +383,7 @@ async def list_tracks(
                 size=track.file_size,
                 lyrics=((found[track.rating_key] or "none") if track.rating_key in found else None),
                 versions=count_of.get(track.rating_key, 1),
+                cover_of=covers.get(track.rating_key),
             )
         )
     return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)

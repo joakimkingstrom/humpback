@@ -2275,6 +2275,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recently Played
+         * @description The albums played lately, the latest first: from the listening history (every play
+         *     Plex saw, from Plexamp, Plekstender or anywhere, radios and all), each album once.
+         */
+        get: operations["recently_played_api_servers__server_id__player_recent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
         parameters: {
             query?: never;
@@ -15479,6 +15500,13 @@ export interface components {
              */
             artist_rating_key?: number | null;
         };
+        /** TrackCover */
+        TrackCover: {
+            /** Artist */
+            artist: string | null;
+            /** Title */
+            title: string | null;
+        };
         /** TrackFileOut */
         TrackFileOut: {
             /** Rating Key */
@@ -15670,6 +15698,8 @@ export interface components {
              * @default 1
              */
             versions: number;
+            /** @description A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked up when an admin turned cover songs on); None: not known as one. */
+            cover_of?: components["schemas"]["TrackCover"] | null;
         };
         /** TracklistTrack */
         TracklistTrack: {
@@ -15698,7 +15728,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
             /**
              * Width
              * @description In pixels.
@@ -20060,6 +20090,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlbumNeighbourOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recently_played_api_servers__server_id__player_recent_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubItemOut"][];
                 };
             };
             /** @description Validation Error */

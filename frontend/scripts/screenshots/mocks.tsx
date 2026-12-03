@@ -83,6 +83,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/auth\/me\/preferences$/, 'PUT', (b) => ((prefs = { ...prefs, ...(b as object) }), me())],
   [/^\/api\/servers$/, 'GET', () => [{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }]],
   [/^\/api\/servers\/1\/sync$/, 'GET', () => ({ active: null, last: { status: 'succeeded' }, counts: {} })],
+  [/^\/api\/servers\/1\/player\/recent$/, 'GET', () => MUSIC.map((a, i) => ({ kind: 'album', rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` }))],
   [/^\/api\/servers\/1\/player\/hubs$/, 'GET', () => [{ id: 'music.recent.played', title: 'Recently played', items: MUSIC.map((a, i) => ({ kind: 'album', rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })) }]],
   [/^\/api\/servers\/1\/player\/mixes$/, 'GET', () => MIXES.map(([t, bands], i) => ({ title: t, key: `/library/metadata/${300 + i}`, subtitle: `${ARTISTS[bands[0]]}, ${ARTISTS[bands[1]]} and more`, thumb: `/cover/${t}` }))],
   [/^\/api\/stats\/overview$/, 'GET', () => ({ top_albums: MUSIC.map((a, i) => ({ rating_key: 200 + i, name: a.title, artist: a.artist, thumb: `/cover/${a.title}`, listens: 30 - i })), top_artists: ARTISTS.map((n, i) => ({ rating_key: 100 + i, name: n, thumb: `/cover/${n}?round`, listens: 80 - i * 5 })), top_tracks: Array.from({ length: 12 }, (_, i) => ({ rating_key: 200 + (i % N), track_rating_key: 5000 + i, name: row(i).title, artist: row(i).artist, artist_rating_key: row(i).artist_rating_key, thumb: row(i).album_thumb, listens: 24 - i })) })],
@@ -93,6 +94,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/player\/sessions$/, 'GET', () => []],
   [/^\/api\/servers\/1\/playlists$/, 'GET', () => []],
   [/^\/api\/servers\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
+  // Your own stations' next tracks: from anywhere in the library, none it has played.
+  [/^\/api\/servers\/1\/radio\/next$/, 'POST', (b) => { const ask = b as { history?: number[]; count?: number }; const played = new Set(ask.history ?? []); return { songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.rating_key))).slice(0, ask.count ?? 6).map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, bridge: false })) } }],
   [/^\/api\/servers\/1\/player\/queues\/\d+$/, 'GET', () => playing],
   [/^\/api\/servers\/1\/player\/queues\/\d+\/items$/, 'POST', (b) => changed((items) => { const ask = b as { rating_keys: number[]; after_item_id?: number | null }; const at = ask.after_item_id == null ? items.length : items.findIndex((x) => x.item_id === ask.after_item_id) + 1; items.splice(at, 0, ...ask.rating_keys.map(itemOf)) })],
   [/^\/api\/servers\/1\/player\/queues\/\d+\/items\/\d+\/move$/, 'POST', (b, url) => changed((items) => { const id = Number(/items\/(\d+)/.exec(url.pathname)![1]); const [moved] = items.splice(items.findIndex((x) => x.item_id === id), 1); const after = (b as { after_item_id?: number | null }).after_item_id; items.splice(after == null ? 0 : items.findIndex((x) => x.item_id === after) + 1, 0, moved) })],

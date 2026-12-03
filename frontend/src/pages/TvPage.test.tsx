@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { TvState } from '../player/tv'
 import { TvPage } from './TvPage'
@@ -19,7 +19,11 @@ const lines = [{ t: 0, e: 4, text: 'Took the long way round', words: [] }]
 it('shows what the player plays, then karaoke, as the player tells it', async () => {
   const player = new BroadcastChannel('plekstender-tv')
   const hellos: string[] = []
-  player.onmessage = (e) => hellos.push(e.data.type)
+  const asked: unknown[] = []
+  player.onmessage = (e) => {
+    hellos.push(e.data.type)
+    if (e.data.type === 'karaoke') asked.push(e.data.mode)
+  }
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TvPage />
@@ -35,5 +39,10 @@ it('shows what the player plays, then karaoke, as the player tells it', async ()
   expect(screen.getByText('Satin Tube · Grate Slowly and See')).toBeTruthy()
   say({ karaoke: { mode: 'karaoke', lines, byWord: false, nudge: 0, size: 1 } })
   expect(await screen.findByText('Took the long way round')).toBeTruthy()
+  // Its own switch: it asks the player's window for sing-along, or what's playing.
+  expect(screen.getByRole('radio', { name: 'Karaoke' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(screen.getByRole('radio', { name: 'Sing-along' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Now playing' }))
+  await vi.waitFor(() => expect(asked).toEqual(['sing', null]))
   player.close()
 })

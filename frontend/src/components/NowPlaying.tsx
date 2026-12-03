@@ -15,6 +15,7 @@ import {
   toggle,
   toggleMute,
   toggleShuffle,
+  radioLike,
   usePlayer,
   type PlayerState,
   setItemRating,
@@ -477,10 +478,19 @@ function sleeve(colour: string | null | undefined, seed: number): string | null 
   return `${pattern}, color-mix(in srgb, ${colour} 72%, black)`
 }
 
-/** The album's songs (when an album plays), or what the queue has. */
+/** The album's songs (when an album plays), or what the queue has; on a station that keeps
+ * what's next to itself (its rules), the back of the album the track is from, saying so. */
 function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
   const muted = sleeve ? 'text-white/60' : 'text-muted'
-  const fromAlbum = player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key)
+  // (As the queue does: a station that hides what's next hides it here too.)
+  const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
+  const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
+  const [told, setTold] = useState(secret)
+  useEffect(() => {
+    if (!told) return
+    const t = window.setTimeout(() => setTold(false), 6000)
+    return () => window.clearTimeout(t)
+  }, [told])
   const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
@@ -505,7 +515,12 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
   }
   return (
-    <div className="flex h-full flex-col p-5 text-left">
+    <div className="relative flex h-full flex-col p-5 text-left">
+      {told && (
+        <p role="status" className="absolute inset-x-5 top-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white shadow-lg backdrop-blur [animation:fade-in_.3s_ease-out]">
+          The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.
+        </p>
+      )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
         <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
@@ -522,8 +537,10 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
               <button
                 type="button"
                 data-song
+                // (A station's own album back: to read, not to play from, so its rules hold.)
+                disabled={secret}
                 onClick={() => play(row)}
-                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm ${
+                className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
               >
@@ -634,7 +651,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
       <Progress player={player} />
 
       <div className="flex items-center gap-2">
-        <Control label="Shuffle" on={player.shuffled} onClick={() => void toggleShuffle()} d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        <Control
+          label="Shuffle"
+          on={player.shuffled}
+          onClick={() => void toggleShuffle()}
+          d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
+          off={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : undefined}
+        />
         <Control
           label="Previous"
           onClick={previous}
@@ -674,6 +697,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           onClick={cycleRepeat}
           d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
           badge={player.repeat === 'one' ? '1' : undefined}
+          off={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : undefined}
         />
         <span className="ml-auto flex items-center gap-1 pl-2">
           <DjButton big />
@@ -788,10 +812,17 @@ function Progress({ player }: { player: PlayerState }) {
           if (e.key === 'ArrowLeft') seek(player.position - 5)
         }}
       >
-        {hover !== null && !locked && (
-          // Where a click would go: a line, with the time there.
-          <span data-testid="hover-mark" className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80" style={{ left: `${hover * 100}%` }}>
-            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">{clock(hover * length)}</span>
+        {hover !== null && length > 0 && (
+          // Where a click would go: a line, with the time there (a station that can't be skipped:
+          // where it's playing, as it can't be moved).
+          <span
+            data-testid="hover-mark"
+            className="pointer-events-none absolute inset-y-0 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text/80"
+            style={{ left: `${(locked ? Math.min(1, player.position / length) : hover) * 100}%` }}
+          >
+            <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-surface px-1 text-[11px] text-text tabular-nums shadow">
+              {clock(locked ? player.position : hover * length)}
+            </span>
           </span>
         )}
         {curve ? (

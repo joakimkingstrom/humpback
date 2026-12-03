@@ -79,7 +79,8 @@ export function Tooltip({
           >
             {content}
           </div>,
-          document.body,
+          // (In full screen only what's inside it is drawn: karaoke's buttons' tips go there.)
+          document.fullscreenElement ?? document.body,
         )}
     </span>
   )
@@ -176,7 +177,7 @@ export function TitleTips() {
         >
           {tip.text}
         </div>,
-        document.body,
+        document.fullscreenElement ?? document.body,
       )
     : null
 }

@@ -30,3 +30,19 @@ it('answers a TV window while it says hello, and stops when it says goodbye', as
   stop()
   tvSide.close()
 })
+
+it('opens karaoke or sing-along (or closes it) when the TV window asks, and leaving full screen for it keeps karaoke', async () => {
+  const { serveTvWindow, openTvWindow, tvWindowGoing } = await import('./tv')
+  const karaoke = await import('./karaoke')
+  const stop = serveTvWindow()
+  const tvSide = new BroadcastChannel('plekstender-tv')
+  tvSide.postMessage({ type: 'karaoke', mode: 'sing' })
+  await vi.waitFor(() => expect(karaoke.karaokeMode()).toBe('sing'))
+  tvSide.postMessage({ type: 'karaoke', mode: null })
+  await vi.waitFor(() => expect(karaoke.karaokeMode()).toBeNull())
+  window.open = vi.fn() as never
+  openTvWindow()
+  expect(tvWindowGoing()).toBe(true)
+  tvSide.close()
+  stop()
+})

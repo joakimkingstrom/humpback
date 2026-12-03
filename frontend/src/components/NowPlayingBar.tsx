@@ -21,6 +21,7 @@ import {
   toggle,
   toggleMute,
   toggleShuffle,
+  radioLike,
   usePlayer,
   type PlayerState,
   setItemRating,
@@ -481,7 +482,13 @@ function Controls({ player }: { player: PlayerState }) {
     player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this track)' : 'Repeating this track (click: stop)'
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <IconButton label="Shuffle" tip={player.shuffled ? 'Shuffle: on' : 'Shuffle'} pressed={player.shuffled} onClick={() => void toggleShuffle()}>
+      <IconButton
+        label="Shuffle"
+        tip={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
+        pressed={player.shuffled}
+        disabled={radioLike(player)}
+        onClick={() => void toggleShuffle()}
+      >
         <Icon d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
       </IconButton>
       <IconButton
@@ -511,7 +518,13 @@ function Controls({ player }: { player: PlayerState }) {
       >
         <Icon d="m5 4 10 8-10 8V4ZM19 5v14" />
       </IconButton>
-      <IconButton label="Repeat" tip={repeatTip} pressed={player.repeat !== 'off'} onClick={cycleRepeat}>
+      <IconButton
+        label="Repeat"
+        tip={radioLike(player) ? 'No repeating on this station: it plays on as a radio does' : repeatTip}
+        pressed={player.repeat !== 'off'}
+        disabled={radioLike(player)}
+        onClick={cycleRepeat}
+      >
         <Icon d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />
         {player.repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
       </IconButton>
@@ -612,12 +625,13 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
         if (e.key === 'ArrowLeft') seek(player.position - 5)
       }}
     >
-      {hover !== null && length > 0 && !locked && (
-        // Where a click would go: a ball, as the volume's.
+      {hover !== null && length > 0 && (
+        // Where a click would go: a ball, as the volume's (a station that can't be skipped: where
+        // it's playing, as it can't be moved).
         <span
           data-testid="hover-mark"
           className="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow"
-          style={{ left: `${(hover / length) * 100}%` }}
+          style={{ left: `${((locked ? Math.min(player.position, length) : hover) / length) * 100}%` }}
         />
       )}
       {(hover !== null || drag !== null) && length > 0 && (
