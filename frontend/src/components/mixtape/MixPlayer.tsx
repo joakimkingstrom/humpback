@@ -300,7 +300,8 @@ export function MixPlayer({
   return (
     <div
       className={`mt-page fixed inset-0 z-50 overflow-hidden text-[#f1efe9] ${tape ? `is-${mode}` : playing ? 'is-spinning' : ''}`}
-      style={{ background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)' }}
+      // (--reach: how far right of the middle what's on the table goes, for the note beside it.)
+      style={{ background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)', '--reach': `${tape ? (open ? 440 : 170) : open ? 330 : 250}px` } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
     >
       <audio

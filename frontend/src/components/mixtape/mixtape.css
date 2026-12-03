@@ -202,9 +202,10 @@
 .mt-counter { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: .08em; color: rgba(241,239,233,.6); }
 
 /* the note beside it: a piece of paper on the table, in handwriting */
-.mt-note { box-sizing: border-box; width: 250px; padding: 22px 22px 26px; background: #fbf8f1; line-height: 1.25; white-space: pre-wrap; overflow-wrap: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.45); clip-path: polygon(0 1%, 22% 0, 48% 1.2%, 73% .2%, 100% 1%, 99.4% 100%, 70% 99%, 41% 100%, 15% 99.2%, 0 100%); }
-.mt-note.is-mini { width: 220px; padding: 16px 18px 20px; transform: rotate(-2deg) scale(.86); transform-origin: top center; margin-top: -8px; }
-.mt-page .mt-note { position: absolute; z-index: 5; right: 64px; top: 50%; transform: translateY(-58%) rotate(3deg); animation: mt-note .9s cubic-bezier(.2, .8, .2, 1) .25s both; }
+.mt-note { box-sizing: border-box; width: var(--nw, 250px); padding: 22px 22px 26px; background: #fbf8f1; line-height: 1.25; white-space: pre-wrap; overflow-wrap: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.45); clip-path: polygon(0 1%, 22% 0, 48% 1.2%, 73% .2%, 100% 1%, 99.4% 100%, 70% 99%, 41% 100%, 15% 99.2%, 0 100%); }
+.mt-note.is-mini { width: min(var(--nw, 220px), 340px); padding: 16px 18px 20px; transform: rotate(-2deg) scale(.86); transform-origin: top center; margin-top: -8px; }
+/* (Beside what's on the table: past the case, or the case and the tape out of it, not off at the window's edge.) */
+.mt-page .mt-note { position: absolute; z-index: 5; left: min(calc(50% - 165px + var(--reach, 300px)), calc(100% - 40px - var(--nw, 250px))); top: 50%; transition: left .9s cubic-bezier(.2, .8, .2, 1); transform: translateY(-58%) rotate(3deg); animation: mt-note .9s cubic-bezier(.2, .8, .2, 1) .25s both; }
 @keyframes mt-note { from { opacity: 0; transform: translateY(-50%) rotate(8deg) translateX(30px); } }
 
 /* the switch for the tape's sound */

@@ -306,8 +306,13 @@ function Cassette({ look, side, wound, where }: { look: MixLook; side: 'A' | 'B'
 export function MixNote({ look, mini = false }: { look: MixLook; mini?: boolean }) {
   if (!look.message.trim()) return null
   const [family, , size, weight] = handOf(look.hand)
+  // (Wider as there's more to read, so a long note isn't a long strip.)
+  const width = Math.round(240 + Math.min(1, look.message.trim().length / 240) * 130)
   return (
-    <div className={`mt-note ${mini ? 'is-mini' : ''}`} style={{ fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) }}>
+    <div
+      className={`mt-note ${mini ? 'is-mini' : ''}`}
+      style={{ '--nw': `${width}px`, fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) } as CSSProperties}
+    >
       {look.message}
     </div>
   )
