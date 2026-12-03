@@ -631,6 +631,11 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - Karaoke (and now playing) on a TV without a Chromecast: Safari can only AirPlay a media element, and no browser can send a tab, but macOS and iOS can mirror or extend the screen to an Apple TV (Control Center → Screen Mirroring), sound included. So karaoke's controls have a **TV window** button: `window.open('/tv')`, a page outside the app's layout (`pages/TvPage.tsx`) showing what's playing, or karaoke and sing-along, big and without controls; double-click (or its button) for full screen. Put it on the Apple TV used as a separate display, or any second screen; the main window stays the remote (karaoke doesn't go full screen there while a TV window is open).
 - It plays nothing itself: the player (`player/tv.ts`, answered from Layout) tells it on a BroadcastChannel what's playing, where (four times a second, with the time it was sent: the TV window runs the clock on in between) and karaoke's lines, nudge and size. The TV window says hello every 2 s and goodbye when it closes, so the player only talks while one is open. The server does nothing extra.
 
+## Mix tapes: only the time, and any handwriting (3 Dec)
+
+- A mix holds as many tracks as fit: 45 minutes a side on a tape, 74 minutes on a CD (no track limit any more; the API takes up to 500 as a sanity bound). The card's track list shrinks its lines (down to 8 px) to fit a long one.
+- The note's handwriting can be any font offered in Settings' Handwriting group, besides the six that come with the app (`look.hand` = `font:<family>`). The browser gets its file from this server, never from Google: `GET /api/artwork/fonts/file?family=` (signed in, offered fonts only) in the maker, `GET /api/s/{token}/font` (the link's own font, only while it's offered) on a shared mix's page; loaded with `FontFace`.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.

@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import datetime as dt
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -205,3 +206,59 @@ async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
     ):
         response = await owner.post(url, json=bad, headers=CSRF)
         assert response.status_code == code, (bad, response.text)
+
+
+async def test_a_mix_in_a_font_of_its_own(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """A mix's note in one of the fonts offered in Settings (not one that comes with the app):
+    its file comes from this server, to the maker (signed in) and to whoever opens the link."""
+    from plekstender.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    plex.router.get("https://fonts.googleapis.com/css2").respond(
+        200, text="@font-face { src: url(https://fonts.gstatic.com/s/pacifico/v1/a.ttf); }"
+    )
+    plex.router.get("https://fonts.gstatic.com/s/pacifico/v1/a.ttf").respond(
+        200, content=b"pacifico-ttf"
+    )
+    owner, sid = await owner_with_library(app, plex)
+
+    # The maker: an offered font (Pacifico is among the default handwriting ones), not others.
+    got = await owner.get("/api/artwork/fonts/file", params={"family": "Pacifico"})
+    assert got.status_code == 200 and got.content == b"pacifico-ttf"
+    assert got.headers["content-type"] == "font/ttf"
+    other = await owner.get("/api/artwork/fonts/file", params={"family": "Comic Neue"})
+    assert other.status_code == 404
+    assert (await client_for(app).get("/api/artwork/fonts/file?family=Pacifico")).status_code == 401
+
+    # A tape with its note in Pacifico: the link serves that font, and only that one.
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        assert us is not None
+        playlist = Playlist(user_server_id=us.id, name="Drive", song_keys=[300, 304])
+        db.add(playlist)
+        await db.commit()
+        playlist_id = playlist.id
+    url = f"/api/servers/{sid}/shares"
+    tape = {"kind": "tape", "rating_key": playlist_id, "songs": [304, 300]}
+    bad = {**tape, "look": {"title": "For Ana", "hand": "font:../../etc"}}
+    assert (await owner.post(url, json=bad, headers=CSRF)).status_code == 422
+    made = await owner.post(
+        url, json={**tape, "look": {"title": "For Ana", "hand": "font:Pacifico"}}, headers=CSRF
+    )
+    assert made.status_code == 201, made.text
+    token = made.json()["token"]
+    stranger = client_for(app)
+    assert (await stranger.get(f"/api/s/{token}")).json()["look"]["hand"] == "font:Pacifico"
+    font = await stranger.get(f"/api/s/{token}/font")
+    assert font.status_code == 200 and font.content == b"pacifico-ttf"
+    # One of the app's own handwritings: nothing to fetch.
+    plain = await owner.post(
+        url, json={**tape, "look": {"title": "For Ana", "hand": "caveat"}}, headers=CSRF
+    )
+    assert (await stranger.get(f"/api/s/{plain.json()['token']}/font")).status_code == 404

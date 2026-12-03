@@ -17,8 +17,9 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, HANDS, INKS, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, handOf, HANDS, INKS, loadHand, OWN_HAND, inkOf, minutes, PAPERS, paperOf, room, SHELLS, SIDE_S, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
 import { ColorPicker, FilePicker } from '../components/controls'
+import { useFonts } from '../api/artwork'
 
 /**
  * Make a mix tape or burn a CD (as in the Play mockup): from one of your playlists, as many of
@@ -102,6 +103,21 @@ function Maker({
   const presets = useArtPresets(serverId)
   const [kind, setKind] = useState<MixKind>(firstKind)
   const [look, setLook] = useState<MixLook>(() => saved?.look ?? { ...DEFAULT_LOOK, title: (name ?? '').slice(0, 28) })
+  // The handwritings: the app's six, then the fonts offered in Settings as handwriting (their
+  // files from this server), and the mix's own if it's no longer offered.
+  const offered = useFonts()
+  const builtIn = new Set(Object.values(HANDS).map(([family]) => family))
+  const ownFonts = (offered.data ?? []).find((g) => g.name === 'Handwriting')?.fonts.filter((f) => !builtIn.has(f)) ?? []
+  const ownKeys = ownFonts.map((f) => `${OWN_HAND}${f}`)
+  if (look.hand.startsWith(OWN_HAND) && !ownKeys.includes(look.hand)) ownKeys.push(look.hand)
+  const hands: [string, [string, string, number, number]][] = [...Object.entries(HANDS), ...ownKeys.map((k): [string, [string, string, number, number]] => [k, handOf(k)])]
+  const ownList = ownKeys.join('|')
+  useEffect(() => {
+    for (const k of ownList ? ownList.split('|') : []) {
+      const family = k.slice(OWN_HAND.length)
+      loadHand(family, `/api/artwork/fonts/file?family=${encodeURIComponent(family)}`)
+    }
+  }, [ownList])
   const [picked, setPicked] = useState<Song[]>(() => saved?.songs ?? fill(all, firstKind, secs))
   // Kept to come back to: its id, and whether what's here is kept as it is.
   const [mixId, setMixId] = useState<number | null>(saved?.id ?? null)
@@ -269,7 +285,7 @@ function Maker({
           <Field title="A note beside it" about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}>
             <textarea value={look.message} maxLength={240} rows={4} onChange={(e) => put({ message: e.target.value })} aria-label="The note" className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
             <div role="radiogroup" aria-label="Its handwriting" className="grid grid-cols-3 gap-2">
-              {(Object.entries(HANDS) as [MixLook['hand'], (typeof HANDS)[MixLook['hand']]][]).map(([k, [family, label, size, weight]]) => (
+              {hands.map(([k, [family, label, size, weight]]) => (
                 <Tooltip key={k} content={label} className="block">
                   <button
                     type="button"

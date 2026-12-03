@@ -3866,7 +3866,12 @@ class MixLook(BaseModel):
     message: str = Field(
         default="", max_length=240, description="A note beside it when it's opened; empty: none."
     )
-    hand: Literal["caveat", "marker", "apple", "indie", "shadows", "reenie"] = "caveat"
+    hand: str = Field(
+        default="caveat",
+        pattern=r"^(caveat|marker|apple|indie|shadows|reenie|font:[A-Za-z0-9][A-Za-z0-9 ]{0,63})$",
+        description="One of the six handwritings that come with the app, or font:<family>: one "
+        "of the fonts offered in Settings (its Handwriting group).",
+    )
     shell: Literal["clear", "cream", "black", "smoke", "red", "blue"] = Field(
         default="cream", description="A tape: the cassette's and its case's colour (clear: none)."
     )
