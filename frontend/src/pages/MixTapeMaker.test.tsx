@@ -93,7 +93,7 @@ it('makes the link with its songs and its look', async () => {
   fireEvent.change(await screen.findByLabelText('The note'), { target: { value: 'For the drive. x Sam' } })
   fireEvent.click(screen.getByRole('radio', { name: 'Marker' }))
   fireEvent.click(within(screen.getByRole('radiogroup', { name: 'The cassette’s colour' })).getByRole('radio', { name: 'Red' }))
-  fireEvent.click(screen.getAllByRole('button', { name: 'Make the link' })[0]) // (beside the preview, and at the foot on narrow windows)
+  fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0]) // (beside the preview, and at the foot on narrow windows)
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
   await screen.findByLabelText('The link')
@@ -115,8 +115,8 @@ it('records one from scratch: tracks found anywhere, then kept to come back to',
   fireEvent.click(await screen.findByRole('button', { name: 'Put Glory Box on' }))
   expect(screen.getByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'To William' } })
-  fireEvent.click(screen.getAllByRole('button', { name: 'Keep it' })[0])
-  expect(await screen.findByText(/^Kept: it’s in Playlists/)).toBeTruthy()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
+  expect(await screen.findByText(/^Saved: it’s in Playlists/)).toBeTruthy()
   expect(kept[0]).toMatchObject({ kind: 'tape', songs: [900], playlist_id: null, look: { title: 'To William' } })
 })
 
@@ -124,7 +124,7 @@ it('opens a kept one as it was left', async () => {
   open('cd', '/play/mixtape/saved/31')
   expect(await screen.findByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
   expect(screen.getByLabelText('Title')).toHaveValue('To William')
-  expect(screen.getAllByRole('button', { name: 'Keep the changes' }).length).toBeGreaterThan(0)
+  expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0)
 })
 
 it('moves a track, takes a colour of its own, and puts the picture over the whole front', async () => {
@@ -141,7 +141,7 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   // The placeholders.
   expect(screen.getByLabelText('Title')).toHaveAttribute('placeholder', 'To William')
   expect(screen.getByLabelText('Underneath')).toHaveAttribute('placeholder', 'Listen to Tommy with a candle burning, and you will see your entire future.')
-  fireEvent.click(screen.getAllByRole('button', { name: 'Make the link' })[0])
+  fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0])
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
   await screen.findByLabelText('The link')

@@ -167,7 +167,7 @@ function Maker({
     try {
       const out = await keepMix(serverId, { kind, look, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
       setMixId(out.id)
-      setKept('Kept: it’s in Playlists → Your mix tapes')
+      setKept('Saved: it’s in Playlists → Your mix tapes')
       void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
       if (mixId === null) navigate(`/play/mixtape/saved/${out.id}`, { replace: true })
     } catch (e) {
@@ -210,20 +210,25 @@ function Maker({
   }, [notice])
 
   const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null)
+  // Making it first (the link, and trying it as they'll see it), then keeping it or not.
   const actions = (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <Button variant="ghost" onClick={() => navigate(-1)}>
-        Cancel
-      </Button>
-      <Button busy={keeping} onClick={() => void keep()} disabled={!look.title.trim()}>
-        {mixId === null ? 'Keep it' : 'Keep the changes'}
-      </Button>
-      <Button onClick={() => setTrying(true)} disabled={!ready}>
-        Open it as they will
-      </Button>
-      <Button variant="primary" onClick={() => setSharingIt(true)} disabled={!ready || !sharing.data?.enabled}>
-        Make the link
-      </Button>
+    <div className="grid justify-items-center gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="primary" onClick={() => setSharingIt(true)} disabled={!ready || !sharing.data?.enabled}>
+          Create link
+        </Button>
+        <Button onClick={() => setTrying(true)} disabled={!ready}>
+          Preview
+        </Button>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button busy={keeping} onClick={() => void keep()} disabled={!look.title.trim()}>
+          Save
+        </Button>
+        <Button variant="ghost" onClick={() => navigate(-1)}>
+          Cancel
+        </Button>
+      </div>
     </div>
   )
   return (
