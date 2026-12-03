@@ -14,11 +14,13 @@ const session = (id: number, label: string, ago: number) => ({
   created_at: new Date(Date.now() - ago).toISOString(), expires_at: new Date(Date.now() - ago + 7 * day).toISOString(),
 })
 let calls: string[] = []
+let plexLists: unknown[] = []
 
 beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   calls = []
+  plexLists = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -29,6 +31,7 @@ beforeEach(() => {
         return json({ id: 1, username: 'me', preferences: { play_pins: [{ kind: 'album', key: '200', title: 'OK Computer', subtitle: 'Radiohead', thumb: null }] } })
       if (url.endsWith('/player/stations')) return json([{ title: 'Library Radio', station: '/library/sections/3/stations/1', thumb: null }])
       if (url.endsWith('/playlists')) return json([])
+      if (url.endsWith('/playlists/plex')) return json(plexLists)
       if (url.endsWith('/player/sessions')) return json([session(2, 'Library Radio', 3600e3), session(1, 'Deep Cuts Radio', 2 * day)])
       if (input.method === 'DELETE') return new Response(null, { status: 204 })
       return json({ detail: 'no' }, 404)
@@ -184,4 +187,11 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { sections: { id: string; shown: boolean }[] }).sections.find((s) => s.id === 'recent')?.shown).toBe(false))
   fireEvent.click(within(editor).getByRole('button', { name: /Put back the 1 taken off/ }))
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] }).hidden).toEqual([]))
+})
+
+it('lists your other playlists in Plex too (made in Plex or Plexamp, or imported)', async () => {
+  plexLists = [{ key: 900, title: 'Road trip', summary: null, smart: false, tracks: 12, duration_ms: 3_000_000, picture: '/playlists/900/composite/1' }]
+  await show()
+  const section = await screen.findByRole('region', { name: 'Playlists' })
+  expect(await within(section).findByText('Road trip')).toBeTruthy()
 })

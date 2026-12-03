@@ -104,7 +104,9 @@ photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
 ArtistSort = Literal["title", "popularity", "plays", "rating", "added", "country"]
 AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "plays", "popularity"]
 # (composite: a Plex mix's picture, its covers together)
-IMAGE_PATH = re.compile(r"^/library/metadata/\d+/(?:thumb|art|composite)(?:/\d+)?$")
+IMAGE_PATH = re.compile(
+    r"^/(?:library/metadata/\d+/(?:thumb|art|composite)|playlists/\d+/composite)(?:/\d+)?$"
+)
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)
 
 

@@ -1720,6 +1720,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlists/plex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Playlists
+         * @description Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+         *     above): made in Plex or Plexamp, or imported from a file or a link.
+         */
+        get: operations["plex_playlists_api_servers__server_id__playlists_plex_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlists/plex/{key}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adopt Plex Playlist
+         * @description Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+         *     is copied or changed in Plex), its tracks kept in their order, to edit like any other.
+         */
+        post: operations["adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/playlists/{playlist_id}/image": {
         parameters: {
             query?: never;
@@ -12122,6 +12164,42 @@ export interface components {
              */
             quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
             /**
+             * Loudness
+             * @description Loudness levelling: each track played at the same loudness (Plex's analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
+             * @default false
+             */
+            loudness: boolean;
+            /**
+             * Preamp Db
+             * @description Levelling: dB to add to the reference level.
+             * @default 0
+             */
+            preamp_db: number;
+            /**
+             * Limiter
+             * @description Levelling: a limiter at the end, so a track turned up never clips.
+             * @default true
+             */
+            limiter: boolean;
+            /**
+             * Dsd Gain Db
+             * @description dB added to DSD files (they're quiet as PCM).
+             * @default 0
+             */
+            dsd_gain_db: number;
+            /**
+             * Headroom Db
+             * @description Levelling without the limiter: dB everything is turned down, so the loudest have room before they clip.
+             * @default 0
+             */
+            headroom_db: number;
+            /**
+             * Downmix
+             * @description Multichannel files (5.1…) played as stereo.
+             * @default false
+             */
+            downmix: boolean;
+            /**
              * Moar Pick
              * @description MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and your ratings together).
              * @default 0.5
@@ -12528,6 +12606,33 @@ export interface components {
              * @description Its picture (Plex's, often four covers).
              */
             thumb?: string | null;
+        };
+        /**
+         * PlexPlaylistOut
+         * @description One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+         *     imported from a file or a link).
+         */
+        PlexPlaylistOut: {
+            /** Key */
+            key: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Smart
+             * @description A smart playlist: Plex keeps it up to date.
+             */
+            smart: boolean;
+            /** Tracks */
+            tracks: number;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * Picture
+             * @description Its image's path in Plex.
+             */
+            picture?: string | null;
         };
         /** PlexSyncIn */
         PlexSyncIn: {
@@ -12949,6 +13054,16 @@ export interface components {
             gain: number | null;
             /** Peak */
             peak: number | null;
+            /**
+             * Album Gain
+             * @description Its album's gain to the reference level, dB (Plex's).
+             */
+            album_gain?: number | null;
+            /**
+             * Album Peak
+             * @description Its album's peak (Plex's).
+             */
+            album_peak?: number | null;
             /**
              * Start Ramp
              * @description The intro's level rising: (dB, seconds from the start) pairs.
@@ -18853,6 +18968,69 @@ export interface operations {
                 "application/json": components["schemas"]["PlaylistIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_playlists_api_servers__server_id__playlists_plex_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexPlaylistOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {

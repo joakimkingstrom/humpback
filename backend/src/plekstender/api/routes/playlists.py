@@ -32,6 +32,7 @@ from plekstender.api.schemas import (
     PlaylistSong,
     PlaylistSongsOut,
     PlaylistSuggestionsOut,
+    PlexPlaylistOut,
     SeedArtist,
     SeedTrack,
     SpotifyImportIn,
@@ -48,6 +49,7 @@ from plekstender.playlists.service import (
     remove_from_plex,
     select_songs,
     summarise,
+    utcnow,
 )
 from plekstender.plex.tv import PlexError
 from plekstender.worker import ACTIVE, enqueue_playlist_build
@@ -220,6 +222,111 @@ async def list_playlists(server_id: int, db: DbDep, user: UserDep) -> list[Playl
         select(Playlist).where(Playlist.user_server_id == us.id).order_by(Playlist.name)
     )
     return [_out(p) for p in rows]
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except TypeError, ValueError:
+        return None
+
+
+@router.get("/plex", response_model=list[PlexPlaylistOut])
+async def plex_playlists(
+    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> list[PlexPlaylistOut]:
+    """Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+    above): made in Plex or Plexamp, or imported from a file or a link."""
+    us = await get_user_server(db, user, server_id)
+    ours = set(
+        await db.scalars(
+            select(Playlist.plex_playlist_key).where(
+                Playlist.user_server_id == us.id, Playlist.plex_playlist_key.is_not(None)
+            )
+        )
+    )
+    try:
+        found = await _client(settings, http, us).audio_playlists()
+    except PlaylistError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+    out = []
+    for p in found:
+        key = _int(p.get("ratingKey"))
+        if key is None or key in ours or not p.get("title"):
+            continue
+        out.append(
+            PlexPlaylistOut(
+                key=key,
+                title=str(p["title"]),
+                summary=p.get("summary") or None,
+                smart=bool(p.get("smart")),
+                tracks=_int(p.get("leafCount")) or 0,
+                duration_ms=_int(p.get("duration")),
+                picture=p.get("thumb") or p.get("composite") or None,
+            )
+        )
+    return sorted(out, key=lambda x: x.title.casefold())
+
+
+@router.post("/plex/{key}/adopt", response_model=PlaylistOut, status_code=status.HTTP_201_CREATED)
+async def adopt_plex_playlist(
+    server_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
+) -> PlaylistOut:
+    """Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+    is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
+    us = await get_user_server(db, user, server_id)
+    if await db.scalar(
+        select(Playlist.id).where(
+            Playlist.user_server_id == us.id, Playlist.plex_playlist_key == key
+        )
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Plekstender already.")
+    try:
+        client = _client(settings, http, us)
+        found = next(
+            (p for p in await client.audio_playlists() if _int(p.get("ratingKey")) == key), None
+        )
+        if found is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
+        if found.get("smart"):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "A smart playlist is kept up to date by Plex: play it as it is.",
+            )
+        keys = list(dict.fromkeys(await client.playlist_rating_keys(key)))
+    except PlaylistError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except (PlexError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't be reached.") from exc
+    if not keys:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That playlist is empty.")
+    if len(keys) > MAX_ALWAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"That playlist is too long to bring in (at most {MAX_ALWAYS:,} tracks).",
+        )
+    definition = Definition(tracks=keys, order="listed", limit=None)
+    songs, matched = await select_songs(db, us, definition, random.Random())  # noqa: S311
+    playlist = Playlist(
+        user_server_id=us.id,
+        name=str(found["title"])[:200],
+        description=(found.get("summary") or "").strip() or None,
+        definition=definition.model_dump(),
+        display={},
+        schedule="manual",
+        plex_playlist_key=key,
+        status="ok",
+        last_result={**summarise(songs), "matched": matched},
+        song_keys=[s.rating_key for s in songs],
+        last_built_at=utcnow(),
+        art={"kind": "none"},
+    )
+    db.add(playlist)
+    await db.commit()
+    await db.refresh(playlist)
+    return _out(playlist)
 
 
 @router.get(

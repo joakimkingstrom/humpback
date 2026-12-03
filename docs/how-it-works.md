@@ -642,11 +642,23 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A row with more versions has a count and a chevron by its title: it opens to show the others under it, indented, with every column (`versions_of=<rating_key>`: the song's tracks, oldest first); a double-click plays that version on its own. The table's rows are laid out with the opened versions pushing the rest down (one row height, so still only what's in view is drawn).
 - The Listeners column is called Popularity, as in Plex (it's Plex's `ratingCount`).
 
+## Loudness levelling and downmixing (3 Dec)
+
+- Settings → Player → Playing → Loudness levelling, as Plexamp has it: on or off, a preamp (−12 to +12 dB on ReplayGain's −18 LUFS reference), a limiter (on by default), headroom (without the limiter), a DSD gain (DSD is quiet as PCM), and downmixing multichannel files to stereo. Saved with the player's settings.
+- The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
+- In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
+
 ## The demo (3 Dec)
 
 - demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
 - In the demo, tracks really play: each is a silent WAV of its length, made in the browser, so time moves on, tracks end and the next one starts, lyrics and karaoke follow. Queues are built as asked (an album's tracks, the tracks given, a dozen from anywhere for a radio or a station) and changed as asked (MOAR!, the DJ, moving, shuffling); any other change is answered as done and forgotten on reload.
 - Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to plekstender.com.
+
+## Your other playlists in Plex (3 Dec)
+
+- Playlists made in Plex or Plexamp, or imported from a file or a link (those are made straight in Plex), now show in Play: in the sidebar's Playlists section after Plekstender's own, and under "In Plex" on the Playlists page. `GET /api/servers/{id}/playlists/plex` reads the person's audio playlists from Plex (with their own token) and leaves out the ones that are Plekstender's (`playlists.plex_playlist_key`). Their pictures are Plex's (`/playlists/{key}/composite/…`, now allowed by the image proxy).
+- They play as a Plex play queue of the playlist (as Plekstender's own do), can be pinned and show in Recently played: a pin's key is `plex:<key>` for these.
+- **Bring into Plekstender** (not in Play; regular playlists only): `POST …/playlists/plex/{key}/adopt` makes a Plekstender playlist of the same Plex playlist (same key, nothing written to Plex): its tracks in their order as the always-included tracks, listed order, no limit, no image of Plekstender's (Plex's stays), refreshed by hand. Then it's edited like any other. A smart playlist is kept up to date by Plex, so it only plays.
 
 ## Autoplay, as Plexamp has it (3 Dec)
 

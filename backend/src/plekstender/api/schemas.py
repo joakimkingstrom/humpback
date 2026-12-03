@@ -207,6 +207,30 @@ class PlayerSettings(BaseModel):
         description="The same on mobile data (where the browser says so: Chrome on Android; "
         "elsewhere `quality` is used).",
     )
+    loudness: bool = Field(
+        default=False,
+        description="Loudness levelling: each track played at the same loudness (Plex's "
+        "analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the "
+        "album's).",
+    )
+    preamp_db: int = Field(
+        default=0, ge=-12, le=12, description="Levelling: dB to add to the reference level."
+    )
+    limiter: bool = Field(
+        default=True,
+        description="Levelling: a limiter at the end, so a track turned up never clips.",
+    )
+    dsd_gain_db: int = Field(
+        default=0, ge=0, le=12, description="dB added to DSD files (they're quiet as PCM)."
+    )
+    headroom_db: int = Field(
+        default=0,
+        ge=0,
+        le=12,
+        description="Levelling without the limiter: dB everything is turned down, so the "
+        "loudest have room before they clip.",
+    )
+    downmix: bool = Field(default=False, description="Multichannel files (5.1…) played as stereo.")
     moar_pick: float = Field(
         default=0.5,
         ge=0,
@@ -1939,6 +1963,10 @@ class QueueItemOut(BaseModel):
     loudness: float | None = Field(description="Integrated loudness, LUFS.")
     gain: float | None = Field(description="The gain to the reference level, dB.")
     peak: float | None
+    album_gain: float | None = Field(
+        default=None, description="Its album's gain to the reference level, dB (Plex's)."
+    )
+    album_peak: float | None = Field(default=None, description="Its album's peak (Plex's).")
     start_ramp: list[list[float]] = Field(
         description="The intro's level rising: (dB, seconds from the start) pairs."
     )
@@ -3249,6 +3277,19 @@ class PlaylistImportPreviewOut(BaseModel):
 class PlaylistImportIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     rating_keys: list[int] = Field(min_length=1, max_length=5000)
+
+
+class PlexPlaylistOut(BaseModel):
+    """One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+    imported from a file or a link)."""
+
+    key: int
+    title: str
+    summary: str | None = None
+    smart: bool = Field(description="A smart playlist: Plex keeps it up to date.")
+    tracks: int
+    duration_ms: int | None = None
+    picture: str | None = Field(default=None, description="Its image's path in Plex.")
 
 
 class PlaylistImportOut(BaseModel):

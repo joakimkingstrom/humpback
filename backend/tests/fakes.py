@@ -466,7 +466,14 @@ class FakeLibrary:
         if token not in SERVER_TOKENS:
             return httpx.Response(401)
         mine = [
-            {"ratingKey": str(k), "title": p["title"], "smart": False}
+            {
+                "ratingKey": str(k),
+                "title": p["title"],
+                "summary": p.get("summary", ""),
+                "smart": p.get("smart", False),
+                "leafCount": len(p["items"]),
+                "composite": f"/playlists/{k}/composite/1700000000",
+            }
             for k, p in self.playlists.items()
             if p["token"] == token
         ]
@@ -668,6 +675,8 @@ class FakePlayQueues:
         "loudness": -9.5,
         "gain": -3.1,
         "peak": 0.98,
+        "albumGain": -4.2,
+        "albumPeak": 0.99,
         "startRamp": "-51.00 0.00;-9.76 0.40;3.05 8.50;",
         "endRamp": "-51.00 0.15;-20.50 4.55;6.35 10.55;",
     }

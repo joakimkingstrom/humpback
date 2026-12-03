@@ -4,6 +4,7 @@ import { api, postRaw, unwrap, type Schemas } from './client'
 export type Playlist = Schemas['PlaylistOut']
 export type PlaylistDetail = Schemas['PlaylistDetail']
 export type Definition = Schemas['Definition']
+export type PlexPlaylist = Schemas['PlexPlaylistOut']
 export type SeedArtist = Schemas['SeedArtist']
 export type SeedTrack = Schemas['SeedTrack']
 export type PlaylistIn = Schemas['PlaylistIn']
@@ -12,6 +13,7 @@ export type Schedule = NonNullable<PlaylistIn['schedule']>
 export const playlistKeys = {
   all: (serverId: number) => ['servers', serverId, 'playlists'] as const,
   one: (serverId: number, id: number) => ['servers', serverId, 'playlists', id] as const,
+  plex: (serverId: number) => ['servers', serverId, 'plex-playlists'] as const,
   search: (serverId: number, q: string) => ['servers', serverId, 'playlist-search', q] as const,
   suggestions: (serverId: number, artists: number[], tracks: number[]) =>
     ['servers', serverId, 'playlist-suggestions', { artists, tracks }] as const,
@@ -28,6 +30,29 @@ export function usePlaylists(serverId: number) {
       unwrap(api.GET('/api/servers/{server_id}/playlists', { params: { path: { server_id: serverId } } })),
     // Watch builds finish.
     refetchInterval: (query) => (query.state.data?.some(building) ? 2000 : false),
+  })
+}
+
+/** Your playlists in Plex that Plekstender didn't make (made in Plex or Plexamp, or imported). */
+export function usePlexPlaylists(serverId: number) {
+  return useQuery({
+    queryKey: playlistKeys.plex(serverId),
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/playlists/plex', { params: { path: { server_id: serverId } } })),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** Bring a regular Plex playlist into Plekstender (the same playlist, to edit here). */
+export function useAdoptPlexPlaylist(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: number) =>
+      unwrap(api.POST('/api/servers/{server_id}/playlists/plex/{key}/adopt', { params: { path: { server_id: serverId, key } } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: playlistKeys.all(serverId) })
+      void qc.invalidateQueries({ queryKey: playlistKeys.plex(serverId) })
+    },
   })
 }
 
@@ -168,9 +193,12 @@ export function usePreviewPlaylistImport(serverId: number) {
 }
 
 export function useCreatePlaylistImport(serverId: number) {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['PlaylistImportIn']) =>
       unwrap(api.POST('/api/servers/{server_id}/playlists/import', { params: { path: { server_id: serverId } }, body })),
+    // (It's one of your Plex playlists now: Play lists it.)
+    onSuccess: () => void qc.invalidateQueries({ queryKey: playlistKeys.plex(serverId) }),
   })
 }
 

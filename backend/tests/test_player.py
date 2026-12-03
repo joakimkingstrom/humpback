@@ -92,6 +92,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     first = q["items"][0]
     assert first["title"] == "Paranoid Android"
     assert first["codec"] == "flac" and first["loudness"] == -9.5 and first["gain"] == -3.1
+    assert (first["album_gain"], first["album_peak"]) == (-4.2, 0.99)
     assert first["start_ramp"][:2] == [[-51.0, 0.0], [-9.76, 0.4]]
     assert first["end_ramp"][-1] == [6.35, 10.55]
     # Plex was asked as this browser's own player.
