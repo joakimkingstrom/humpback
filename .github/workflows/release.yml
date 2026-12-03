@@ -84,6 +84,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A draft left by a run that stopped before publishing it: made again from the start.
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "v$VERSION" --yes
+          fi
           if gh release view "v$VERSION" > /dev/null 2>&1 || gh release view "$VERSION" > /dev/null 2>&1; then
             # A publish run again, say: nothing new to release.
             if [ "$EVENT" = workflow_run ]; then
@@ -124,14 +128,6 @@ jobs:
           VERSION: ${{ steps.build.outputs.version }}
         run: docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
 
-      - name: Make the release
-        if: steps.notes.outputs.released != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.build.outputs.sha }}
-          VERSION: ${{ steps.build.outputs.version }}
-        run: gh release create "v$VERSION" --target "$SHA" --title "Plekstender $VERSION" --notes-file notes.md
-
       # The API's description, attached to the release: the website's API reference is drawn
       # from the latest release's (plekstender-website fetches it as it builds).
       - name: The API at that commit
@@ -145,12 +141,20 @@ jobs:
         if: steps.notes.outputs.released != 'true'
         with:
           version: "0.13.9"
-      - name: Attach openapi.json
+      - name: The API's openapi.json
+        if: steps.notes.outputs.released != 'true'
+        env:
+          APP_SECRET_KEY: release-only-secret-release-only-0123456789
+        run: (cd released/backend && uv run plekstender openapi) > openapi.json
+
+      # Releases are immutable once published (nothing can be added to them after): made as a
+      # draft, with openapi.json attached, and only then published.
+      - name: Make the release
         if: steps.notes.outputs.released != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.build.outputs.sha }}
           VERSION: ${{ steps.build.outputs.version }}
-          APP_SECRET_KEY: release-only-secret-release-only-0123456789
         run: |
-          (cd released/backend && uv run plekstender openapi) > openapi.json
-          gh release upload "v$VERSION" openapi.json --clobber
+          gh release create "v$VERSION" --draft --target "$SHA" --title "Plekstender $VERSION" --notes-file notes.md openapi.json
+          gh release edit "v$VERSION" --draft=false --latest
