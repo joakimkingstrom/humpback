@@ -7,7 +7,7 @@
 
 A self-hosted companion for Plex & Plexamp music libraries: a player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
 
-**Documentation, every feature, the services it uses, and the API reference: [plekstender.joakim-kingstrom.workers.dev](https://plekstender.joakim-kingstrom.workers.dev).**
+**Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
 
 Plekstender isn't affiliated with or endorsed by Plex.
 
@@ -26,7 +26,7 @@ Plekstender isn't affiliated with or endorsed by Plex.
 - **New music and gigs**: releases from the artists you follow, what's missing, requests (with Lidarr), and gigs near you.
 - **Artwork and music files**: artist logos, album covers, tags, lyrics, renames and duplicates, all previewed and undoable.
 
-All of it is described on the [website](https://plekstender.joakim-kingstrom.workers.dev).
+All of it is described on the [website](https://plekstender.com).
 
 | | |
 | --- | --- |
@@ -74,7 +74,7 @@ Open your Plekstender address in Safari and choose **Share → Add to Home Scree
 
 ### Optional services
 
-Plekstender needs only Plex. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://plekstender.joakim-kingstrom.workers.dev/services/).
+Plekstender needs only Plex. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://plekstender.com/services/).
 
 To read and edit your music files' tags, find lyrics, or save `artist.jpg` next to your music, set `MUSIC_MOUNT` in `.env` to your music folder: it's mounted read-write in the **worker** container only.
 
