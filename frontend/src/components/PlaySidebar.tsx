@@ -85,7 +85,7 @@ export function PlaySidebar() {
     <aside
       aria-label="Sidebar"
       data-narrow={ui.rail || undefined}
-      className="group/sb side-panel isolate sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
+      className="group/sb side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
       style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms` }}
     >
       <div aria-hidden className="side-blur to-right" />
