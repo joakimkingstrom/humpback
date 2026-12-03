@@ -95,3 +95,28 @@ def verify(settings: Settings, token: str, now: float | None = None) -> tuple[in
     if int(until) < (now or time.time()):
         return None
     return int(us), int(key)
+
+
+def sign_grant(settings: Settings, user_server_id: int, now: float | None = None) -> str:
+    """A key to the person's library for an Apple TV over AirPlay (it can't log in): any track
+    they can see, as its now-playing screen, until it runs out. ("tv." keeps it apart from a
+    track's link.)"""
+    until = int((now or time.time()) + LINK_FOR)
+    body = f"tv.{user_server_id}.{until}"
+    mac = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
+    return f"{user_server_id}.{until}.{base64.urlsafe_b64encode(mac).decode().rstrip('=')}"
+
+
+def verify_grant(settings: Settings, grant: str, now: float | None = None) -> int | None:
+    """The user server a grant is for, if it's ours and still works, else None."""
+    try:
+        us, until, mac = grant.split(".")
+        body = f"tv.{int(us)}.{int(until)}"
+    except ValueError:
+        return None
+    want = hmac.new(_key(settings), body.encode(), hashlib.sha256).digest()[:18]
+    if not hmac.compare_digest(base64.urlsafe_b64encode(want).decode().rstrip("="), mac):
+        return None
+    if int(until) < (now or time.time()):
+        return None
+    return int(us)

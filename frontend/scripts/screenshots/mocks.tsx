@@ -13,13 +13,20 @@ const stationCover = (name: string, colours?: string[]) => {
   const [a, b] = colours ? [colours[0], colours[2] ?? colours[1]] : PAL[hash(name) % PAL.length]
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/><text x="44" y="150" font-family="Impact, Haettenschweiler, sans-serif" font-size="84" fill="white">${esc(name.toUpperCase().split(', ')[0])}</text>${name.includes(', ') ? `<text x="44" y="245" font-family="Impact, sans-serif" font-size="84" fill="white">${esc(name.toUpperCase().split(', ')[1])}</text>` : ''}</svg>`)
 }
+// Plex's mixes, each with the bands it draws on (by their place in MUSIC): its cover is a
+// mosaic of four of their albums, as Plex draws a mix's.
+const MIXES: [string, number[]][] = [['Satin Tube Mix', [0, 15, 22, 25]], ['Classic Rock Mix', [2, 5, 11, 17]], ['Late Night Mix', [9, 13, 6, 7]], ['Britpop Mix', [19, 20, 12, 14]], ['Discovery Mix', [1, 8, 23, 24]]]
+const mosaic = (name: string, albums: number[]) =>
+  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".9"/></linearGradient></defs>${albums.map((a, k) => `<image href="${MUSIC[a].art}" x="${(k % 2) * 300}" y="${Math.floor(k / 2) * 300}" width="300" height="300"/>`).join('')}<rect width="600" height="600" fill="url(#shade)"/><text x="40" y="548" font-family="'Avenir Next', Futura, 'Helvetica Neue', sans-serif" font-size="50" font-weight="700" letter-spacing="-1" fill="white">${esc(name)}</text></svg>`)
 const cover = (name: string, round = false) => {
   const drawn = drawnCover(name)
   if (drawn) return drawn
+  const mix = MIXES.find(([title]) => title === name)
+  if (mix) return mosaic(...mix)
   const [a, b] = PAL[hash(name) % PAL.length]
   const k = hash(name + 'x')
   const shape = k % 3 === 0 ? `<circle cx="300" cy="260" r="${120 + (k % 60)}" fill="none" stroke="white" stroke-opacity=".55" stroke-width="10"/>` : k % 3 === 1 ? `<rect x="150" y="120" width="300" height="300" transform="rotate(${k % 40} 300 270)" fill="white" fill-opacity=".14"/>` : `<path d="M0 ${380 + (k % 80)} Q 300 ${200 + (k % 100)} 600 ${360 + (k % 60)} L600 600 L0 600Z" fill="white" fill-opacity=".16"/>`
-  const text = round ? '' : `<text x="40" y="545" font-family="Georgia, serif" font-size="46" fill="white" fill-opacity=".92">${esc(name.slice(0, 22))}</text>`
+  const text = round ? '' : `<text x="40" y="548" font-family="'Avenir Next', Futura, 'Helvetica Neue', sans-serif" font-size="50" font-weight="700" letter-spacing="-1" fill="white">${esc(name.slice(0, 22))}</text>`
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/>${shape}${text}</svg>`)
 }
 const N = MUSIC.length
@@ -40,7 +47,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers$/, 'GET', () => [{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }]],
   [/^\/api\/servers\/1\/sync$/, 'GET', () => ({ active: null, last: { status: 'succeeded' }, counts: {} })],
   [/^\/api\/servers\/1\/player\/hubs$/, 'GET', () => [{ id: 'music.recent.played', title: 'Recently played', items: MUSIC.map((a, i) => ({ kind: 'album', rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })) }]],
-  [/^\/api\/servers\/1\/player\/mixes$/, 'GET', () => ['Satin Tube Mix', 'Classic Rock Mix', 'Late Night Mix', 'Britpop Mix', 'Discovery Mix'].map((t, i) => ({ title: t, key: `/library/metadata/${300 + i}`, subtitle: `${ARTISTS[i]}, ${ARTISTS[i + 2]} and more`, thumb: `/cover/${t}` }))],
+  [/^\/api\/servers\/1\/player\/mixes$/, 'GET', () => MIXES.map(([t, bands], i) => ({ title: t, key: `/library/metadata/${300 + i}`, subtitle: `${ARTISTS[bands[0]]}, ${ARTISTS[bands[1]]} and more`, thumb: `/cover/${t}` }))],
   [/^\/api\/stats\/overview$/, 'GET', () => ({ top_albums: MUSIC.map((a, i) => ({ rating_key: 200 + i, name: a.title, artist: a.artist, thumb: `/cover/${a.title}`, listens: 30 - i })), top_artists: ARTISTS.map((n, i) => ({ rating_key: 100 + i, name: n, thumb: `/cover/${n}?round`, listens: 80 - i * 5 })), top_tracks: Array.from({ length: 12 }, (_, i) => ({ rating_key: 200 + (i % N), track_rating_key: 5000 + i, name: row(i).title, artist: row(i).artist, artist_rating_key: row(i).artist_rating_key, thumb: row(i).album_thumb, listens: 24 - i })) })],
   [/^\/api\/stats\/rediscover$/, 'GET', () => ({ forgotten: { items: Array.from({ length: 12 }, (_, i) => { const r = row(i + 20); return { rating_key: r.rating_key, title: r.title, artist: r.artist, album: r.album_title, album_rating_key: r.album_rating_key, artist_rating_key: r.artist_rating_key, thumb: r.album_thumb } }) } })],
   [/^\/api\/servers\/1\/library\/recent$/, 'GET', () => MUSIC.map((a, i) => ({ rating_key: 200 + i, title: a.title, subtitle: a.artist, thumb: `/cover/${a.title}` })).reverse()],
