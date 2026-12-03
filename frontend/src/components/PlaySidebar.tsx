@@ -498,12 +498,17 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   )
 }
 
-/** What's playing: three little bars, moving while it plays. */
+/** What's playing: three little bars bouncing while it plays, a flat line while paused. */
 function Bars({ moving }: { moving: boolean }) {
   return (
-    <span aria-label="Playing" role="img" className={`flex h-3.5 shrink-0 items-end gap-[2px] ${moving ? 'play-bars' : ''}`}>
+    <span
+      aria-label={moving ? 'Playing' : 'Paused'}
+      role="img"
+      data-moving={moving || undefined}
+      className="play-bars flex h-3.5 shrink-0 items-end gap-[2px]"
+    >
       {[0, 1, 2].map((k) => (
-        <i key={k} className="block w-[3px] rounded-sm bg-accent" style={{ height: `${[60, 100, 40][k]}%`, animationDelay: `${k * -0.35}s` }} />
+        <i key={k} className="block h-full w-[3px] rounded-[1px] bg-accent" />
       ))}
     </span>
   )
