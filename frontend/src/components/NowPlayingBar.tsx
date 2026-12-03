@@ -181,8 +181,8 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <SongText item={item} />
           <Controls player={player} />
           <div className="flex flex-1 items-center justify-end gap-1">
-            <DjButton />
             <MoarButton />
+            <DjButton />
             <InfoButton />
             <QueueButton player={player} />
             <CastButton />
