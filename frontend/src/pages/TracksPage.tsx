@@ -87,7 +87,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     cell: (r, serverId) => <RateStars serverId={serverId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />,
   },
   added: { label: 'Added', width: 124, sort: 'added', most: true, cell: (r) => (r.added_at ? formatRelative(r.added_at) : dash) },
-  popularity: { label: 'Listeners', width: 96, sort: 'popularity', most: true, right: true, cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash) },
+  popularity: { label: 'Popularity', width: 104, sort: 'popularity', most: true, right: true, cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash) },
   genre: { label: 'Genre', width: 160, cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash) },
   format: { label: 'Format', width: 80, sort: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
