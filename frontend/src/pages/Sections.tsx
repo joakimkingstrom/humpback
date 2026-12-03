@@ -3,6 +3,7 @@ import { usePlayMode } from '../player/mode'
 import { useActiveServer } from '../api/library'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
+import { WideButton } from '../components/WideButton'
 import { PageTitle } from '../components/ui'
 import { ServerPicker } from './LibraryPage'
 
@@ -70,7 +71,17 @@ export function LibraryLayout() {
   if (play) {
     return (
       <>
-        <PageTitle action={path === '/library/playlists' ? <NewButton to="/library/playlists/new" label="New playlist" /> : undefined}>
+        <PageTitle
+          action={
+            path === '/library/playlists' ? (
+              <NewButton to="/library/playlists/new" label="New playlist" />
+            ) : path === '/library/artists' ? (
+              <WideButton page="artists" />
+            ) : path === '/library/albums' ? (
+              <WideButton page="albums" />
+            ) : undefined
+          }
+        >
           {path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}
         </PageTitle>
         <Outlet />

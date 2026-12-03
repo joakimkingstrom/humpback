@@ -1,11 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 /**
- * Pages that can use the whole width (the Tracks page, an artist's, an album's): each has a
+ * Pages that can use the whole width (Tracks, Artists, Albums, an artist's, an album's): each has a
  * button for it, and each keeps its own choice in this browser. While one of them is open the
  * layout leaves out its usual most width.
  */
-export type WidePage = 'tracks' | 'artist' | 'album'
+export type WidePage = 'tracks' | 'artist' | 'album' | 'artists' | 'albums'
 
 const KEY = 'plekstender-wide-pages'
 function load(): Partial<Record<WidePage, boolean>> {
