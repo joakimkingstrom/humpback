@@ -136,9 +136,29 @@ it('filters, searches, and plays from a track', async () => {
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
   await waitFor(() => expect(last().get('q')).toBe('tear'))
 
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Synced lyrics' }))
+  await waitFor(() => expect(last().get('lyrics')).toBe('synced'))
+
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
   await waitFor(() => expect([...last().keys()].sort()).toEqual(['desc', 'limit', 'offset', 'sort']))
 
   fireEvent.click(within(table).getByRole('button', { name: 'Play Risingson' }))
   await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', rating_keys: [300, 301, 302], start_rating_key: 301 }))
+})
+
+it('uses the whole width when asked (kept in the browser), and the usual width again', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  const { useWideNow } = await import('../player/pageWidth')
+  const { renderHook } = await import('@testing-library/react')
+  const now = renderHook(() => useWideNow())
+  expect(now.result.current).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'The whole width' }))
+  expect(screen.getByRole('button', { name: 'The whole width' })).toHaveAttribute('aria-pressed', 'true')
+  expect(now.result.current).toBe(true)
+  expect(JSON.parse(localStorage.getItem('plekstender-wide-pages')!)).toEqual({ tracks: true })
+  // (Gone from the page: the layout's usual width again.)
+  cleanup()
+  expect(now.result.current).toBe(false)
 })

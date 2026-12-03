@@ -17103,7 +17103,8 @@ export interface operations {
                 played?: ("yes" | "no") | null;
                 added_days?: number | null;
                 format?: string | null;
-                lyrics?: ("yes" | "no") | null;
+                /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
+                lyrics?: ("yes" | "synced" | "word" | "no") | null;
                 sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size";
                 desc?: boolean;
                 offset?: number;

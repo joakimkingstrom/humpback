@@ -9,6 +9,7 @@ import { MoreButton } from '../components/QuickMenu'
 import { RateStars } from '../components/RateStars'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
+import { WideButton } from '../components/WideButton'
 import { Notice } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
@@ -134,7 +135,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
     played: yes(params.get('played')),
     added_days: NUMBER(params.get('added')),
     format: params.get('format') || undefined,
-    lyrics: yes(params.get('lyrics')),
+    lyrics: (['yes', 'synced', 'word', 'no'] as const).find((k) => k === params.get('lyrics')),
   }
 }
 
@@ -241,6 +242,7 @@ function Tracks({ serverId }: { serverId: number }) {
               {first ? `${formatCount(total)} ${total === 1 ? 'track' : 'tracks'}` : ''}
             </p>
             <ColumnMenu view={view} put={put} />
+            <WideButton page="tracks" />
           </div>
         </div>
         <Filters
@@ -282,7 +284,8 @@ function Tracks({ serverId }: { serverId: number }) {
           role="table"
           aria-label="Tracks"
           aria-rowcount={total + 1}
-          className="relative overflow-auto rounded-xl border border-border bg-surface/40"
+          // (isolate: its header stays below what opens over the page, as the theme menu)
+          className="relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
           style={{ height: `max(360px, calc(100dvh - ${top}px - var(--np-bottom, 0px) - 16px))` }}
         >
           <div style={{ minWidth: least }}>
@@ -489,8 +492,8 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
             })}
           </ul>
           <div className="mt-1 border-t border-border px-1.5 pt-2">
-            <button type="button" onClick={() => put(DEFAULT_VIEW)} className="text-xs text-accent hover:underline">
-              Back to the standard columns
+            <button type="button" onClick={() => put(DEFAULT_VIEW)} aria-label="Back to the standard columns" className="text-xs text-accent hover:underline">
+              Reset
             </button>
           </div>
         </div>
@@ -675,7 +678,13 @@ function Filters({
           size="sm"
           label="Lyrics"
           value={filters.lyrics ?? ''}
-          options={[any('Lyrics or not'), { value: 'yes', label: 'With lyrics' }, { value: 'no', label: 'Without lyrics' }]}
+          options={[
+            any('Lyrics or not'),
+            { value: 'yes', label: 'With lyrics' },
+            { value: 'synced', label: 'Synced lyrics' },
+            { value: 'word', label: 'Word-synced lyrics' },
+            { value: 'no', label: 'Without lyrics' },
+          ]}
           onChange={(v) => setParam('lyrics', v || undefined)}
         />
         {onClear && (

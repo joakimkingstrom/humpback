@@ -111,7 +111,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
         assert us is not None
-        for key, kind in ((304, "synced"), (300, None)):
+        for key, kind in ((304, "synced"), (300, None), (301, "word"), (303, "instrumental")):
             db.add(
                 MediaFile(
                     server_id=us.server_id,
@@ -125,10 +125,18 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
                 )
             )
         await db.commit()
-    assert await titles(lyrics="yes") == ["Glory Box"]
-    assert len(await titles(lyrics="no")) == 5
+    # With lyrics: any words (not an instrumental); synced: by the line or the word; by the word.
+    assert await titles(lyrics="yes") == ["Glory Box", "Karma Police"]
+    assert await titles(lyrics="synced") == ["Glory Box", "Karma Police"]
+    assert await titles(lyrics="word") == ["Karma Police"]
+    assert len(await titles(lyrics="no")) == 4
     rows = {t["title"]: t["lyrics"] for t in (await owner.get(url)).json()["items"]}
-    assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == ("synced", "none", None)
+    assert (rows["Glory Box"], rows["Paranoid Android"], rows["Lucky"]) == (
+        "synced",
+        "none",
+        "instrumental",
+    )
+    assert rows["Secret Song"] is None  # (no file read for it)
 
     # Not what isn't there to choose from.
     for bad in ({"sort": "colour"}, {"rating": 6}, {"format": "../x"}, {"limit": 500}):

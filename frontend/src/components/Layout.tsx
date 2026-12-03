@@ -32,6 +32,7 @@ import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
+import { useWideNow } from '../player/pageWidth'
 
 /** Play mode's own nav (its albums and artists are the library's pages, shown in Play). */
 const PLAY_NAV = [
@@ -122,6 +123,7 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
+  const wideNow = useWideNow() && play // (Play's pages that can: the whole width)
   const playerSettings = usePlayerSettings()
   const { active } = useActiveServer()
   // The engine follows the fade settings.
@@ -214,7 +216,7 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
-      <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
+      <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
         {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
         <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
@@ -287,7 +289,7 @@ export function Layout() {
           <div data-page-area className="flex min-w-0 flex-1">
             <main
               key={play ? 'play' : 'explore'}
-              className={`mode-fade mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${wideNow ? 'max-w-none md:px-6' : 'max-w-6xl'} ${
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >
