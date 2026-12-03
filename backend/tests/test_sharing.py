@@ -138,6 +138,10 @@ def test_what_fits_on_a_mix() -> None:
     # A CD: 74 minutes.
     assert sharing.mix_fits("cd", [four] * 18)
     assert not sharing.mix_fits("cd", [four] * 19)
+    # The sides its maker chose: side B can be fuller than side A, but neither past 45 minutes.
+    assert sharing.side_split([four] * 14, side_a=2) == 2
+    assert sharing.mix_fits("tape", [four] * 12, side_a=1)  # (4 minutes, then 44)
+    assert not sharing.mix_fits("tape", [four] * 14, side_a=1)  # (52 minutes on side B)
 
 
 async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:

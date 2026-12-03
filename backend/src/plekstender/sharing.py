@@ -110,9 +110,12 @@ SIDE_MS = 45 * 60_000  # a 90-minute cassette: 45 minutes a side
 CD_MS = 74 * 60_000  # a CD-R
 
 
-def side_split(durations: list[int]) -> int:
-    """How many songs go on a tape's side A: as many as fit in its 45 minutes (the rest go on
-    side B, as on a real one: what doesn't fit at the end of a side waits for the next)."""
+def side_split(durations: list[int], side_a: int | None = None) -> int:
+    """How many songs go on a tape's side A: as many as its maker put there, or (a mix made
+    before the sides were chosen) as many as fit in its 45 minutes (the rest go on side B, as
+    on a real one: what doesn't fit at the end of a side waits for the next)."""
+    if side_a is not None:
+        return max(0, min(side_a, len(durations)))
     total = 0
     for i, ms in enumerate(durations):
         if total + ms > SIDE_MS:
@@ -121,11 +124,12 @@ def side_split(durations: list[int]) -> int:
     return len(durations)
 
 
-def mix_fits(kind: Literal["tape", "cd"], durations: list[int]) -> bool:
+def mix_fits(kind: Literal["tape", "cd"], durations: list[int], side_a: int | None = None) -> bool:
     """Whether the songs fit on the tape (each side 45 minutes) or the CD (74 minutes)."""
     if kind == "cd":
         return sum(durations) <= CD_MS
-    return sum(durations[side_split(durations) :]) <= SIDE_MS
+    split = side_split(durations, side_a)
+    return sum(durations[:split]) <= SIDE_MS and sum(durations[split:]) <= SIDE_MS
 
 
 # --- the allowances, counted in the web app -------------------------------------------------

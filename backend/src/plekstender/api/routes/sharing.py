@@ -128,7 +128,7 @@ async def make_share(
             playlist = await db.get(Playlist, body.rating_key)
             if playlist is None or playlist.user_server_id != us.id:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Playlist not found")
-        songs = await mix_songs(db, user, us, body.kind, body.songs)
+        songs = await mix_songs(db, user, us, body.kind, body.songs, body.look.side_a)
         picture = await mix_picture(body.picture) if body.picture else None
         title, subtitle = body.look.title, body.look.note or None
     elif body.kind == "album":
@@ -164,7 +164,12 @@ async def make_share(
 
 
 async def mix_songs(
-    db: AsyncSession, user: User, us: UserServer, kind: str, keys: list[int]
+    db: AsyncSession,
+    user: User,
+    us: UserServer,
+    kind: str,
+    keys: list[int],
+    side_a: int | None = None,
 ) -> list[int]:
     """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
     if len(set(keys)) != len(keys):
@@ -181,7 +186,7 @@ async def mix_songs(
     )
     if len(found) != len(keys):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "A track wasn't found")
-    if not sharing.mix_fits("cd" if kind == "cd" else "tape", [found[k] for k in keys]):
+    if not sharing.mix_fits("cd" if kind == "cd" else "tape", [found[k] for k in keys], side_a):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Those don't fit on a CD (74 minutes)"
