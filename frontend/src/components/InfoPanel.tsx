@@ -96,7 +96,7 @@ export function InfoSide() {
               </button>
             </Tooltip>
           </div>
-          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-28">
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-6">
             {on && item && player.serverId !== null && (info.tab === 'about' ? <About serverId={player.serverId} item={item} /> : <LyricsView serverId={player.serverId} item={item} player={player} />)}
           </div>
         </FlagArea>
