@@ -1,0 +1,196 @@
+"""Public links: an admin setting (only with an https address), a link to an album or a song
+(or a mix tape or a CD, made from a playlist) that anyone can listen to without logging in,
+within its plays an hour, until it's revoked or it expires; and nothing else works without
+logging in."""
+
+from __future__ import annotations
+
+import base64
+import datetime as dt
+from collections.abc import Iterator
+
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select, update
+
+from plekstender import origins, sharing
+from plekstender.db import get_sessionmaker
+from plekstender.db.models import Playlist, ShareLink, User, UserServer
+from tests.fakes import CSRF, FakePlex, client_for, sample_image, sign_in
+from tests.test_sync import connect, owner_with_library, run_queued_syncs
+
+pytestmark = pytest.mark.db
+
+
+@pytest.fixture(autouse=True)
+def _fresh() -> Iterator[None]:
+    sharing.forget_counts()
+    yield
+    origins.forget()
+    sharing.forget_counts()
+
+
+async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
+    data = bytes(range(256)) * 40
+    plex.library.part_files = {300: data, 301: data[:500]}
+    owner, sid = await owner_with_library(app, plex)
+
+    # Off, and only possible with an https address.
+    status = (await owner.get("/api/sharing")).json()
+    assert (status["enabled"], status["can_enable"]) == (False, False)
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
+    assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 422
+    shared = {"kind": "album", "rating_key": 200, "expiry": "never"}
+    url = f"/api/servers/{sid}/shares"
+    assert (await owner.post(url, json=shared, headers=CSRF)).status_code == 403
+    origins.add("https://music.example.org")
+    turned = await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    assert turned.status_code == 200, turned.text
+    assert turned.json()["address"] == "https://music.example.org"
+
+    made = await owner.post(url, json=shared, headers=CSRF)
+    assert made.status_code == 201, made.text
+    link = made.json()
+    assert (link["title"], link["subtitle"], link["by"]) == ("OK Computer", "Radiohead", "owner")
+    assert len(link["token"]) >= 30
+
+    # Anyone (no login) can listen: what it is, and its songs in ranges.
+    stranger = client_for(app)
+    page = await stranger.get(f"/api/s/{link['token']}")
+    assert page.status_code == 200, page.text
+    assert page.headers["x-robots-tag"].startswith("noindex")
+    assert [t["title"] for t in page.json()["tracks"]] == ["Paranoid Android", "Karma Police"]
+    song = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
+    assert song.status_code == 200 and song.content == data
+    part = await stranger.get(
+        f"/api/s/{link['token']}/tracks/0/stream", headers={"Range": "bytes=100-199"}
+    )
+    assert part.status_code == 206 and part.content == data[100:200]
+    assert (await stranger.get(f"/api/s/{link['token']}/tracks/9/stream")).status_code == 404
+    # Plays are counted (a range further on isn't a new play), never refused: no plays an hour.
+    assert (await stranger.get(f"/api/s/{link['token']}/tracks/1/stream")).status_code == 200
+    again = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
+    assert again.status_code == 200
+    listed = (await owner.get("/api/shares")).json()
+    assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 3)]
+
+    # Nothing else works without logging in.
+    assert (await stranger.get(f"/api/servers/{sid}/player/tracks/300/stream")).status_code == 401
+    assert (await stranger.get("/api/shares")).status_code == 401
+    assert (await stranger.get("/api/s/not-a-token")).status_code == 404
+
+    # Someone else can't revoke it; its maker can, and it stops working.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    await connect(friend)
+    await run_queued_syncs()
+    assert (await friend.delete(f"/api/shares/{link['id']}", headers=CSRF)).status_code == 404
+    assert (await owner.delete(f"/api/shares/{link['id']}", headers=CSRF)).status_code == 204
+    assert (await stranger.get(f"/api/s/{link['token']}")).status_code == 404
+    assert (await owner.get("/api/shares")).json() == []
+
+
+async def test_a_link_ends(app: FastAPI, plex: FakePlex) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "7", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    body = {"kind": "song", "rating_key": 304, "expiry": "1"}
+    link = (await owner.post(f"/api/servers/{sid}/shares", json=body, headers=CSRF)).json()
+    assert link["subtitle"] == "Portishead" and link["expires_at"] is not None
+    stranger = client_for(app)
+    assert (await stranger.get(f"/api/s/{link['token']}")).json()["tracks"][0][
+        "title"
+    ] == "Glory Box"
+    # Past its day: gone.
+    async with get_sessionmaker()() as db:
+        past = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)
+        await db.execute(update(ShareLink).values(expires_at=past))
+        await db.commit()
+    assert (await stranger.get(f"/api/s/{link['token']}")).status_code == 404
+    # And when public links are turned off, none works.
+    async with get_sessionmaker()() as db:
+        await db.execute(update(ShareLink).values(expires_at=None))
+        await db.commit()
+    assert (await stranger.get(f"/api/s/{link['token']}")).status_code == 200
+    await owner.put("/api/admin/sharing", json={**on, "enabled": False}, headers=CSRF)
+    assert (await stranger.get(f"/api/s/{link['token']}")).status_code == 404
+
+
+def test_what_fits_on_a_mix() -> None:
+    four = 4 * 60_000
+    # A tape: side A takes what fits in 45 minutes (11 of these), side B the rest.
+    assert sharing.side_split([four] * 14) == 11
+    assert sharing.mix_fits("tape", [four] * 20)  # (11 + 9: 36 minutes on side B)
+    assert not sharing.mix_fits("tape", [10 * 60_000] * 10)  # (4 a side, then two left over)
+    assert not sharing.mix_fits("tape", [60_000] * 21)  # (at most 20 songs)
+    # A CD: 74 minutes.
+    assert sharing.mix_fits("cd", [four] * 18)
+    assert not sharing.mix_fits("cd", [four] * 19)
+
+
+async def test_mix_tapes(app: FastAPI, plex: FakePlex) -> None:
+    plex.library.part_files = {304: b"glory box", 300: b"paranoid android"}
+    owner, sid = await owner_with_library(app, plex)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": None}
+    await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(select(User.id).where(User.username == "owner"))
+        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        assert us is not None
+        playlist = Playlist(user_server_id=us.id, name="Drive", song_keys=[300, 304, 301])
+        db.add(playlist)
+        await db.commit()
+        playlist_id = playlist.id
+
+    look = {"title": "For Ana", "note": "winter 2026", "message": "x Sam", "hand": "shadows"}
+    picture = "data:image/png;base64," + base64.b64encode(sample_image()).decode()
+    tape = {"kind": "tape", "rating_key": playlist_id, "songs": [304, 300], "look": look}
+    url = f"/api/servers/{sid}/shares"
+    made = await owner.post(url, json={**tape, "picture": picture}, headers=CSRF)
+    assert made.status_code == 201, made.text
+    link = made.json()
+    assert (link["kind"], link["title"], link["subtitle"]) == ("tape", "For Ana", "winter 2026")
+
+    # Its page: the songs in the order they were put on, each with its own artist, and the look.
+    stranger = client_for(app)
+    page = (await stranger.get(f"/api/s/{link['token']}")).json()
+    assert [(t["title"], t["artist"]) for t in page["tracks"]] == [
+        ("Glory Box", "Portishead"),
+        ("Paranoid Android", "Radiohead"),
+    ]
+    assert page["look"]["hand"] == "shadows" and page["look"]["sound"] == "played"
+    # Its own colours (a custom paper, a pen), and the picture over the whole front.
+    custom = {**look, "paper": "#e8d5f0", "ink": "purple", "cover": "full", "shell": "clear"}
+    made = await owner.post(url, json={**tape, "look": custom}, headers=CSRF)
+    assert made.status_code == 201, made.text
+    again = (await stranger.get(f"/api/s/{made.json()['token']}")).json()["look"]
+    chosen = (again["paper"], again["ink"], again["cover"], again["shell"])
+    assert chosen == ("#e8d5f0", "purple", "full", "clear")
+    bad = await owner.post(url, json={**tape, "look": {**look, "paper": "red; x"}}, headers=CSRF)
+    assert bad.status_code == 422
+    assert page["picture"] is True
+    cover = await stranger.get(f"/api/s/{link['token']}/cover")
+    assert cover.status_code == 200 and cover.content[:2] == b"\xff\xd8"  # (a JPEG)
+    song = await stranger.get(f"/api/s/{link['token']}/tracks/0/stream")
+    assert song.status_code == 200 and song.content == b"glory box"
+
+    # A CD, without a picture.
+    cd = await owner.post(url, json={**tape, "kind": "cd"}, headers=CSRF)
+    assert cd.status_code == 201, cd.text
+    cd_page = (await stranger.get(f"/api/s/{cd.json()['token']}")).json()
+    assert cd_page["kind"] == "cd" and cd_page["picture"] is False
+    assert (await stranger.get(f"/api/s/{cd.json()['token']}/cover")).status_code == 404
+
+    # Not without songs or a look; not a song twice; not someone else's playlist; not a
+    # picture that isn't one.
+    for bad, code in (
+        ({**tape, "songs": None}, 422),
+        ({**tape, "look": None}, 422),
+        ({**tape, "songs": [300, 300]}, 422),
+        ({**tape, "songs": [300, 999]}, 404),
+        ({**tape, "rating_key": playlist_id + 1}, 404),
+        ({**tape, "picture": "data:image/png;base64,bm90IGFuIGltYWdl"}, 422),
+    ):
+        response = await owner.post(url, json=bad, headers=CSRF)
+        assert response.status_code == code, (bad, response.text)

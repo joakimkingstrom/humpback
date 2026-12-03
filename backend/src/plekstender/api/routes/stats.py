@@ -34,7 +34,13 @@ from plekstender.history.stats import RANGE_PATTERN, Period, StatsError
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
-RangeQuery = Annotated[str, Query(pattern=RANGE_PATTERN, description="7d, 30d, 365d, y2024, all")]
+RangeQuery = Annotated[
+    str,
+    Query(
+        pattern=RANGE_PATTERN,
+        description="7d, 30d, 365d, y2024, all, yearago (this week a year ago)",
+    ),
+]
 TzQuery = Annotated[str, Query(max_length=64, description="IANA time zone, e.g. Europe/London")]
 TOP_LIMIT = 10
 
@@ -56,6 +62,8 @@ def _top_out(item: stats.Top) -> TopItemOut:
         previous_rank=item.previous_rank,
         rating_key=item.rating_key,
         thumb=item.thumb,
+        track_rating_key=item.track_key,
+        artist_rating_key=item.artist_rating_key,
     )
 
 

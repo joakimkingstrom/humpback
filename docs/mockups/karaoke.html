@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Mockup of Play's karaoke and sing-along (private/plan-2026-11-30.md, phase 6), before building it.
+  Open this file in a browser. Made-up music; covers are drawn on canvases; nothing plays, the time
+  just runs. The strip at the top switches what's shown and the song's lyrics (timed by the word,
+  by the line, or none); it isn't part of the design.
+
+  - Now playing: a microphone button joins the ones at the top right; it opens Karaoke or Sing
+    along (or says why it can't: no timed lyrics).
+  - Karaoke (full screen): the album's cover and the artist's other covers, slowly panning and
+    zooming behind; two lines at a time, low down, taking turns as in a karaoke bar; each word
+    fills as it's sung (by the line: the whole line fills across its time). A title card to start,
+    dots counting in after a long gap, the instrumental bits said as such.
+  - Sing along (full screen): the lyrics scroll, the line being sung big and bright in the middle,
+    its words lighting up as they're sung (by the line: the line lights up); the covers blurred
+    behind.
+  - Both: move the mouse for the controls: the other mode, the voice quieter (an experiment: the
+    middle of the stereo, where the singer usually is, taken down), lyrics earlier or later, the
+    words' size, casting; Esc leaves.
+  - On the TV: the same screen, drawn by Plekstender's own receiver on a Chromecast; the controls
+    stay on the computer.
+  A link can open a state: #view=karaoke&lyrics=line&at=60
+-->
+<title>Karaoke and sing-along mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&display=swap">
+<style>
+:root {
+  --bg: #17181c; --surface: #1f2025; --surface-2: #292a30; --border: #34353c;
+  --text: #f1efe9; --muted: #a19f99; --accent: #f2ad45; --on-accent: #1c1d21;
+  --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --size: 1;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 14px/1.45 var(--sans); overflow: hidden; }
+button { font: inherit; color: inherit; }
+.icon { width: 20px; height: 20px; display: block; }
+
+/* ---------- the strip (not part of the design) ---------- */
+.strip { position: fixed; z-index: 100; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 7px 14px; background: #2a1f3d; color: #e8e0f5; font-size: 12px; border-bottom: 1px solid #4a3a66; }
+.strip b { font-weight: 700; margin-right: 4px; opacity: .8; }
+.strip .grp { display: inline-flex; align-items: center; gap: 2px; }
+.strip button { border: 1px solid #5b4a7a; background: #35284d; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+.strip button[aria-pressed="true"] { background: #e8e0f5; color: #2a1f3d; border-color: #e8e0f5; }
+.strip .clock { font-family: ui-monospace, monospace; min-width: 84px; }
+.stage { position: fixed; inset: 39px 0 0; }
+
+/* ---------- now playing (only what's new is real: the microphone) ---------- */
+.np { position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 30%, #2a3550, #14161c 70%); display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; padding: 0 8vw; }
+.np .cover { aspect-ratio: 1; width: min(38vw, 64vh); justify-self: end; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.5); background-size: cover; }
+.np .meta small { letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-size: 11px; font-weight: 600; }
+.np .meta h1 { font: 700 46px/1.05 var(--display); margin: 8px 0 6px; }
+.np .meta p { margin: 0 0 18px; color: var(--muted); font-size: 18px; }
+.np .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); width: 440px; overflow: hidden; }
+.np .bar i { display: block; height: 100%; background: var(--accent); }
+.np .badges { display: flex; gap: 6px; margin-bottom: 16px; }
+.np .badges span { border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+.np .tr { position: absolute; top: 18px; right: 22px; display: flex; gap: 6px; }
+.ib { all: unset; box-sizing: border-box; cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: rgba(241,239,233,.75); }
+.ib:hover { background: rgba(255,255,255,.08); color: #fff; }
+.ib.on { color: var(--accent); background: rgba(242,173,69,.12); }
+.ib:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ib.new { position: relative; }
+.ib.new::after { content: 'new'; position: absolute; top: -8px; right: -8px; font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; background: #7c5cff; color: #fff; border-radius: 6px; padding: 1px 4px; }
+.menu { position: absolute; top: 62px; right: 22px; width: 320px; padding: 6px; border-radius: 14px; background: rgba(31,32,37,.96); border: 1px solid var(--border); box-shadow: 0 20px 60px rgba(0,0,0,.5); backdrop-filter: blur(14px); }
+.menu button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; width: 100%; padding: 10px; border-radius: 10px; }
+.menu button:hover { background: var(--surface-2); }
+.menu button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.menu button[aria-disabled="true"]:hover { background: none; }
+.menu .mi { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
+.menu b { font-weight: 650; }
+.menu span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.menu .why { margin: 4px 10px 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); color: var(--muted); font-size: 12px; }
+
+/* ---------- full screen: karaoke and sing-along ---------- */
+.kv { position: absolute; inset: 0; overflow: hidden; background: #0b0b0d; cursor: none; }
+.kv.awake { cursor: default; }
+/* the covers, panning and zooming (Ken Burns), crossfading from one to the next */
+.kb { position: absolute; inset: -4%; }
+.kb .pic { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 2.4s ease; will-change: transform, opacity; }
+.kb .pic.on { opacity: 1; }
+.kv.sing .kb { filter: blur(26px) saturate(1.2); inset: -10%; }
+.shade { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(0,0,0,.15), rgba(0,0,0,.55) 70%), linear-gradient(transparent 45%, rgba(0,0,0,.78)); }
+.kv.sing .shade { background: rgba(8,8,12,.58); }
+
+/* karaoke: two lines low down, taking turns */
+.kara { position: absolute; left: 6%; right: 6%; bottom: 11%; display: grid; gap: calc(18px * var(--size)); text-align: center; }
+.kline { font: 800 calc(54px * var(--size))/1.12 var(--display); letter-spacing: -.01em; min-height: 1.12em; transition: opacity .35s, transform .35s var(--ease); }
+.kline.wait { opacity: .78; }
+.kline.gone { opacity: 0; transform: translateY(8px); }
+.kline .w { position: relative; display: inline-block; white-space: pre; color: rgba(255,255,255,.92); text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 24px rgba(0,0,0,.45); }
+/* each word fills, left to right, as it's sung: the filled copy on top, clipped */
+.kline .w::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: var(--accent); clip-path: inset(0 calc(100% - var(--f, 0%)) 0 0); text-shadow: 0 2px 0 rgba(60,30,0,.6), 0 0 18px rgba(242,173,69,.45); }
+.dots { height: 22px; display: flex; justify-content: center; gap: 14px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(242,173,69,.7); transition: opacity .25s, transform .25s; }
+.dots i.off { opacity: 0; transform: scale(.4); }
+.inst { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font: 600 calc(26px * var(--size)) var(--display); color: rgba(255,255,255,.7); letter-spacing: .02em; transition: opacity .5s; }
+.inst small { display: block; font: 500 14px var(--sans); color: rgba(255,255,255,.5); margin-top: 6px; }
+.card { position: absolute; left: 0; right: 0; top: 34%; text-align: center; transition: opacity .9s, transform .9s var(--ease); }
+.card small { font: 700 13px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.card h2 { font: 800 72px/1 var(--display); margin: 12px 0 10px; letter-spacing: -.02em; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
+.card p { margin: 0; font-size: 22px; color: rgba(255,255,255,.8); }
+.card.gone { opacity: 0; transform: translateY(-16px); }
+
+/* sing-along: the lyrics scrolling, the line being sung in the middle */
+.sing-list { position: absolute; left: 10%; right: 10%; top: 0; transition: transform .7s var(--ease); }
+.sl { font: 700 calc(34px * var(--size))/1.25 var(--display); padding: calc(10px * var(--size)) 0; color: rgba(255,255,255,.42); transition: color .5s, opacity .5s, transform .5s var(--ease), font-size .5s; transform-origin: left center; text-shadow: 0 2px 18px rgba(0,0,0,.4); }
+.sl.past { color: rgba(255,255,255,.26); }
+.sl.cur { color: #fff; transform: scale(1.18); }
+.sl .w { transition: color .25s; }
+.sl.cur .w { color: rgba(255,255,255,.5); }
+.sl.cur .w.sung { color: #fff; text-shadow: 0 0 22px rgba(255,255,255,.35); }
+.sl.cur.byline .w { color: #fff; }
+.sl.gap { color: rgba(255,255,255,.5); letter-spacing: .3em; }
+.sl.gap.cur { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
+
+/* none: no timed lyrics */
+.none { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 86%); text-align: center; padding: 34px 36px; border-radius: 22px; background: rgba(20,20,24,.72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(14px); }
+.none h2 { font: 700 30px var(--display); margin: 10px 0 8px; }
+.none p { margin: 0 0 6px; color: rgba(241,239,233,.75); font-size: 16px; }
+.none .next { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.08); font-size: 14px; color: var(--muted); }
+.none .next b { color: var(--text); }
+
+/* the controls, when the mouse moves */
+.ctl { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.kv.awake .ctl { opacity: 1; }
+.ctl > * { pointer-events: auto; }
+.ctl .top { position: absolute; top: 18px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(12px); }
+.seg button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 9px; font-weight: 600; font-size: 13px; color: rgba(241,239,233,.7); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.14); color: #fff; }
+.seg button:focus-visible { outline: 2px solid var(--accent); }
+.round { all: unset; cursor: pointer; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(12px); color: rgba(241,239,233,.85); }
+.round:hover { color: #fff; background: rgba(40,40,46,.85); }
+.round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctl .bottom { position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+.now { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 14px; background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(12px); min-width: 300px; }
+.now .th { width: 44px; height: 44px; border-radius: 7px; background-size: cover; }
+.now b { display: block; font-weight: 650; }
+.now span { color: var(--muted); font-size: 12.5px; }
+.now .pp { margin-left: auto; }
+.now .line { height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); margin-top: 6px; overflow: hidden; }
+.now .line i { display: block; height: 100%; background: var(--accent); }
+.tools { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(12px); }
+.tools .lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 2px 0 6px; }
+.tools .sep { width: 1px; align-self: stretch; background: rgba(255,255,255,.1); margin: 0 4px; }
+.tools .seg { background: rgba(255,255,255,.04); backdrop-filter: none; }
+.tools .seg button { padding: 5px 10px; font-size: 12.5px; }
+.tools .val { font-family: ui-monospace, monospace; font-size: 12px; min-width: 52px; text-align: center; color: rgba(241,239,233,.85); }
+.tools .ib { width: 32px; height: 32px; border-radius: 8px; }
+.exp { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c9b8ff; background: rgba(124,92,255,.22); border-radius: 5px; padding: 1px 5px; margin-left: 4px; }
+.tip { position: fixed; z-index: 200; pointer-events: none; max-width: 280px; padding: 7px 10px; border-radius: 8px; background: #2b2c32; border: 1px solid var(--border); color: var(--text); font-size: 12.5px; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; transition: opacity .12s; }
+.tip.on { opacity: 1; }
+.toast { position: fixed; z-index: 150; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(0,0,0,.82); font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+
+/* on the TV */
+.tvroom { position: absolute; inset: 0; background: radial-gradient(90% 70% at 50% 35%, #2b2a30, #0e0e10); display: grid; place-items: center; }
+.tv { position: relative; width: min(1100px, 88vw); aspect-ratio: 16 / 9; border-radius: 10px; background: #050505; padding: 12px; box-shadow: 0 0 0 2px #1d1d20, 0 40px 90px rgba(0,0,0,.6); }
+.tv .screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 3px; container-type: size; }
+.tv .screen .kv { cursor: default; }
+.tv .stand { position: absolute; left: 50%; bottom: -34px; width: 180px; height: 22px; transform: translateX(-50%); border-radius: 0 0 10px 10px; background: linear-gradient(#232326, #141416); }
+.tvcap { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; color: var(--muted); font-size: 13px; }
+.tvcap b { color: var(--text); }
+.castbar { position: absolute; top: 18px; right: 22px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: rgba(31,32,37,.9); border: 1px solid var(--border); font-size: 13px; }
+.castbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ecf6e; box-shadow: 0 0 8px #3ecf6e; }
+.tv .kv .kline { font-size: calc(5.2cqh * var(--size)); }
+.tv .kv .card h2 { font-size: 7cqh; }
+.tv .kv .card p { font-size: 2.2cqh; }
+.tv .kv .inst { font-size: 2.6cqh; }
+.tv .tvbug { position: absolute; top: 3cqh; right: 3cqw; font: 700 1.4cqh var(--sans); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.tv .tvnext { position: absolute; left: 3cqw; top: 3cqh; font-size: 1.6cqh; color: rgba(255,255,255,.6); }
+.tv .tvnext b { color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kb .pic { transition-duration: .01s; }
+  .sing-list, .sl, .kline { transition-duration: .01s; }
+}
+</style>
+</head>
+<body>
+<div class="strip" id="strip"></div>
+<div class="stage" id="stage"></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id)
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const sv = (d, w = 2) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+  const ICON = {
+    mic: sv('<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21.5M8.5 21.5h7"/>'),
+    sing: sv('<path d="M4 6h10M4 11h14M4 16h8"/><path d="M18 14v6M18 20a2 2 0 1 1-2-2"/>'),
+    vol: sv('<path d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7"/>'),
+    swap: sv('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),
+    full: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    down: sv('<path d="m6 9 6 6 6-6"/>'),
+    x: sv('<path d="M6 6l12 12M18 6 6 18"/>'),
+    cast: sv('<path d="M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 20h.01"/>'),
+    play: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    pause: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/></svg>',
+    minus: sv('<path d="M6 12h12"/>'), plus: sv('<path d="M12 6v12M6 12h12"/>'),
+  }
+
+  // ---------- the made-up music ----------
+  function cover(seed, hue) {
+    const c = document.createElement('canvas'); c.width = c.height = 600
+    const g = c.getContext('2d'), r = (n) => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * n }
+    const grad = g.createLinearGradient(0, 0, 600, 600); grad.addColorStop(0, `hsl(${hue} 55% 42%)`); grad.addColorStop(1, `hsl(${(hue + 40) % 360} 60% 14%)`)
+    g.fillStyle = grad; g.fillRect(0, 0, 600, 600)
+    for (let i = 0; i < 7; i++) { g.globalAlpha = .12 + r(.25); g.fillStyle = `hsl(${(hue + r(80)) % 360} 70% ${40 + r(40)}%)`; g.beginPath(); g.arc(r(600), r(600), 40 + r(220), 0, Math.PI * 2); g.fill() }
+    g.globalAlpha = .9; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(0, 380 + i * 22 + r(10)); g.bezierCurveTo(200, 340 + i * 30, 400, 440 + i * 12, 600, 390 + i * 20); g.stroke() }
+    return c.toDataURL('image/jpeg', .85)
+  }
+  const COVERS = [cover(11, 205), cover(29, 18), cover(37, 160), cover(53, 280), cover(71, 40)] // the album's, then the artist's others
+  const SONG = { title: 'Harbour Lights', artist: 'The Lowland Static', album: 'Ferry Weather', len: 214 }
+  const NEXT = { title: 'Copper Wire', artist: 'Grey Gulls' }
+  // Lines: when each is sung (s) and its words. A long intro, a bridge with no singing.
+  const TEXT = [
+    [11, 'The ferry leaves at seven'], [14.4, 'and the harbour holds its breath'], [18, 'I keep your coat beside me'], [21.4, 'like a promise or a debt'],
+    [25.5, 'Oh the lights along the water'], [28.8, 'they go out one by one'], [32.2, 'but I will stand here waving'], [35.6, 'till the morning comes'],
+    [55, 'The gulls have learned your whistle'], [58.4, 'and the tide has learned your name'], [62, 'I count the boats returning'], [65.4, 'none of them the same'],
+    [69.5, 'Oh the lights along the water'], [72.8, 'they go out one by one'], [76.2, 'but I will stand here waving'], [79.6, 'till the morning comes'],
+    [98, 'Harbour lights'], [100.4, 'harbour lights'], [103, 'carry me home tonight'],
+  ]
+  const ENDS = (i) => Math.min(TEXT[i + 1]?.[0] ?? SONG.len, TEXT[i][0] + 3.3)
+  function withWords(byWord) {
+    return TEXT.map(([t, line], i) => {
+      const words = line.split(' '), end = ENDS(i) - .15, total = words.reduce((a, w) => a + w.length + 1.5, 0)
+      let at = t
+      const ws = words.map((w, k) => { const len = (end - t) * (w.length + 1.5) / total * (k % 3 === 2 ? 1.15 : .95); const out = { t: at, e: Math.min(end, at + len), w }; at += len; return out })
+      return { t, e: ENDS(i), text: line, words: byWord ? ws : [] }
+    })
+  }
+
+  // ---------- state ----------
+  const S = { view: 'karaoke', lyrics: 'word', at: 0, running: true, menu: false, voice: 'as', nudge: 0, size: 1 }
+  // A link can open a state: only the known values are taken (anything else is ignored).
+  const ALLOWED = { view: ['np', 'karaoke', 'sing', 'tv'], lyrics: ['word', 'line', 'none'], voice: ['as', 'low'] }
+  for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
+    if (k in ALLOWED) { if (ALLOWED[k].includes(v)) S[k] = v }
+    else if (k === 'at' || k === 'nudge' || k === 'size') { const n = Number(v); if (Number.isFinite(n)) S[k] = Math.max(-600, Math.min(600, n)) }
+  }
+  let LINES = withWords(S.lyrics === 'word')
+
+  // ---------- the strip ----------
+  function renderStrip() {
+    const g = (label, key, opts) => `<span class="grp"><b>${label}</b>${opts.map(([v, n]) => `<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${n}</button>`).join('')}</span>`
+    $('strip').innerHTML = g('Showing', 'view', [['np', 'Now playing'], ['karaoke', 'Karaoke'], ['sing', 'Sing along'], ['tv', 'On the TV']])
+      + g('Lyrics', 'lyrics', [['word', 'By the word'], ['line', 'By the line'], ['none', 'None']])
+      + `<span class="grp"><b>Time</b><button type="button" id="run">${S.running ? 'Pause' : 'Run'}</button><span class="clock" id="clock"></span>${[['Start', 0], ['Chorus', 24], ['Bridge', 84], ['End', 104]].map(([n, t]) => `<button type="button" data-at="${t}">${n}</button>`).join('')}</span>`
+    $('strip').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { S[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'lyrics') LINES = withWords(S.lyrics === 'word'); S.menu = false; render() }))
+    $('strip').querySelectorAll('[data-at]').forEach((b) => (b.onclick = () => { S.at = +b.dataset.at; render() }))
+    $('run').onclick = () => { S.running = !S.running; renderStrip() }
+  }
+
+  // ---------- views ----------
+  let built = ''
+  function render() {
+    renderStrip()
+    location.replace('#' + new URLSearchParams({ view: S.view, lyrics: S.lyrics, at: Math.round(S.at) }))
+    const key = S.view + S.lyrics + S.menu
+    if (key !== built) {
+      built = key
+      if (S.view === 'np') $('stage').innerHTML = npHtml()
+      else if (S.view === 'tv') $('stage').innerHTML = tvHtml()
+      else $('stage').innerHTML = `<div class="kv ${S.view === 'sing' ? 'sing' : ''}" id="kv">${fullHtml(S.view)}</div>`
+      wire()
+      kbStart()
+    }
+    tick(true)
+  }
+
+  function npHtml() {
+    const none = S.lyrics === 'none'
+    const why = none ? `<div class="why">${esc(SONG.title)} has no timed lyrics (Plex has none, or only plain ones), so there's nothing to sing along to. Karaoke can wait for the next song that has them.</div>` : ''
+    return `<div class="np"><div class="cover" style="background-image:url(${COVERS[0]})"></div>
+      <div class="meta"><small>Playing from Ferry Weather</small><h1>${esc(SONG.title)}</h1><p>${esc(SONG.artist)} · ${esc(SONG.album)}</p>
+        <div class="badges"><span>FLAC 16/44.1</span>${none ? '' : `<span>${S.lyrics === 'word' ? 'WORD LYRICS' : 'LYRICS'}</span>`}</div>
+        <div class="bar"><i id="npbar"></i></div></div>
+      <div class="tr"><button type="button" class="ib new ${S.menu ? 'on' : ''}" id="micbtn" aria-label="Karaoke and sing-along" aria-expanded="${S.menu}" data-tip="Karaoke and sing-along">${ICON.mic}</button><button type="button" class="ib" data-tip="Volume">${ICON.vol}</button><button type="button" class="ib" data-tip="Swap sides">${ICON.swap}</button><button type="button" class="ib" data-tip="Full screen">${ICON.full}</button><button type="button" class="ib" data-tip="Close">${ICON.down}</button></div>
+      ${S.menu ? `<div class="menu" role="menu">
+        <button type="button" role="menuitem" data-go="karaoke" aria-disabled="${none}"><i class="mi">${ICON.mic}</i><b>Karaoke</b><span>Full screen, two lines at a time; ${S.lyrics === 'line' ? 'each line fills as it’s sung (this song is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.</span></button>
+        <button type="button" role="menuitem" data-go="sing" aria-disabled="${none}"><i class="mi">${ICON.sing}</i><b>Sing along</b><span>Full screen, the lyrics scrolling, the line being sung lighting up.</span></button>
+        ${why}</div>` : ''}</div>`
+  }
+
+  function fullHtml(mode, onTv = false) {
+    const none = S.lyrics === 'none'
+    const kb = `<div class="kb" id="kb">${COVERS.map((c, i) => `<div class="pic" data-i="${i}" style="background-image:url(${c})"></div>`).join('')}</div><div class="shade"></div>`
+    let body = ''
+    if (none) body = `<div class="none"><div style="color:var(--accent)">${ICON.mic}</div><h2>No lyrics to sing to</h2><p>${esc(SONG.title)} has no timed lyrics.</p><p>${mode === 'sing' ? 'Sing along' : 'Karaoke'} carries on with the next song that has them.</p><div class="next">Up next: <b>${esc(NEXT.artist)} · ${esc(NEXT.title)}</b> · lyrics by the word</div></div>`
+    else if (mode === 'karaoke') body = `<div class="card" id="card"><small>Karaoke · lyrics ${S.lyrics === 'word' ? 'by the word' : 'by the line'}</small><h2>${esc(SONG.title)}</h2><p>${esc(SONG.artist)}</p></div>
+      <div class="inst" id="inst"></div>
+      <div class="kara"><div class="dots" id="dots"><i></i><i></i><i></i></div><div class="kline" id="k0"></div><div class="kline" id="k1"></div></div>`
+    else body = `<div class="sing-list" id="sing">${singLines()}</div>`
+    if (onTv) return kb + body + `<div class="tvbug">Plekstender</div>${none ? '' : `<div class="tvnext" id="tvnext"></div>`}`
+    const ctl = `<div class="ctl"><div class="top"><button type="button" class="round" id="exit" aria-label="Leave (Esc)" data-tip="Leave (Esc)">${ICON.x}</button>
+        <div class="seg" role="group" aria-label="Mode"><button type="button" data-mode="karaoke" aria-pressed="${mode === 'karaoke'}">Karaoke</button><button type="button" data-mode="sing" aria-pressed="${mode === 'sing'}">Sing along</button></div>
+        <button type="button" class="round" id="castbtn" aria-label="Cast" data-tip="Play it on a TV (Chromecast): the same screen there">${ICON.cast}</button></div>
+      <div class="bottom"><div class="now"><div class="th" style="background-image:url(${COVERS[0]})"></div><div style="flex:1;min-width:0"><b>${esc(SONG.title)}</b><span>${esc(SONG.artist)}</span><div class="line"><i id="nowline"></i></div></div><button type="button" class="ib pp" id="pp" aria-label="Pause" data-tip="Pause">${ICON.pause}</button></div>
+        ${none ? '' : `<div class="tools">
+          <span class="lbl">Voice</span><span class="exp">Try</span><div class="seg" role="group" aria-label="Voice"><button type="button" data-voice="as" aria-pressed="${S.voice === 'as'}" data-tip="The song as it is">As it is</button><button type="button" data-voice="low" aria-pressed="${S.voice === 'low'}" data-tip="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some songs better than others.">Quieter</button></div>
+          <span class="sep"></span><span class="lbl">Lyrics</span><button type="button" class="ib" data-nudge="-0.25" aria-label="Earlier" data-tip="The lyrics a quarter of a second earlier">${ICON.minus}</button><span class="val" id="nudge"></span><button type="button" class="ib" data-nudge="0.25" aria-label="Later" data-tip="The lyrics a quarter of a second later">${ICON.plus}</button>
+          <span class="sep"></span><span class="lbl">Size</span><div class="seg" role="group" aria-label="Size">${[[.8, 'S'], [1, 'M'], [1.25, 'L']].map(([v, n]) => `<button type="button" data-size="${v}" aria-pressed="${S.size === v}">${n}</button>`).join('')}</div></div>`}</div></div>`
+    return kb + body + ctl
+  }
+
+  function singLines() {
+    const out = []
+    LINES.forEach((l, i) => {
+      if (i === 0 || l.t - LINES[i - 1].e > 8) out.push(`<div class="sl gap" data-gap="${i}">• • •</div>`)
+      out.push(`<div class="sl ${S.lyrics === 'line' ? 'byline' : ''}" data-l="${i}">${S.lyrics === 'word' ? l.words.map((w, k) => `<span class="w" data-w="${k}">${esc(w.w)}</span>`).join(' ') : `<span class="w">${esc(l.text)}</span>`}</div>`)
+    })
+    return out.join('')
+  }
+
+  function tvHtml() {
+    return `<div class="tvroom"><div class="castbar"><i class="dot"></i>Casting to <b>Living room TV</b><button type="button" class="ib" data-tip="Stop casting" style="width:30px;height:30px">${ICON.x}</button></div>
+      <div class="tv"><div class="screen"><div class="kv" id="kv" style="cursor:default">${fullHtml('karaoke', true)}</div></div><div class="stand"></div></div>
+      <div class="tvcap"><b>On the TV:</b> Plekstender's own receiver draws the karaoke screen on the Chromecast (covers, lyrics, up next). The controls stay on the computer, as they are now; the TV just shows it.</div></div>`
+  }
+
+  // ---------- wiring ----------
+  function wire() {
+    const mic = $('micbtn'); if (mic) mic.onclick = () => { S.menu = !S.menu; hideTip(); render() }
+    document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') return; S.view = b.dataset.go; S.menu = false; render() }))
+    document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { S.view = b.dataset.mode; render() }))
+    document.querySelectorAll('[data-voice]').forEach((b) => (b.onclick = () => { S.voice = b.dataset.voice; document.querySelectorAll('[data-voice]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.voice === S.voice))); toast(S.voice === 'low' ? 'Voice quieter: the middle of the stereo turned down' : 'The song as it is') }))
+    document.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => { S.size = +b.dataset.size; document.documentElement.style.setProperty('--size', S.size); document.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.size === S.size))) }))
+    document.querySelectorAll('[data-nudge]').forEach((b) => (b.onclick = () => { S.nudge = Math.round((S.nudge + +b.dataset.nudge) * 100) / 100; tick(true) }))
+    const ex = $('exit'); if (ex) ex.onclick = () => { S.view = 'np'; render() }
+    const cb = $('castbtn'); if (cb) cb.onclick = () => { S.view = 'tv'; render() }
+    const pp = $('pp'); if (pp) pp.onclick = () => { S.running = !S.running; pp.innerHTML = S.running ? ICON.pause : ICON.play; pp.dataset.tip = S.running ? 'Pause' : 'Play'; renderStrip() }
+    const kv = $('kv')
+    if (kv && S.view !== 'tv') { wake(); kv.onmousemove = wake }
+  }
+  let sleepT = 0
+  function wake() { const kv = $('kv'); if (!kv) return; kv.classList.add('awake'); clearTimeout(sleepT); sleepT = setTimeout(() => kv.classList.remove('awake'), 3000) }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.view === 'karaoke' || S.view === 'sing')) { S.view = 'np'; render() } })
+
+  // ---------- the covers, panning and zooming ----------
+  let kbT = 0, kbI = 0
+  const MOVES = [['1.08', '-2%', '-1%', '1.24', '2%', '1.5%'], ['1.22', '2%', '-2%', '1.06', '-2%', '1%'], ['1.1', '-1%', '2%', '1.26', '1%', '-2%']]
+  function kbStart() {
+    clearInterval(kbT)
+    const kb = $('kb'); if (!kb) return
+    const step = () => {
+      const pics = kb.querySelectorAll('.pic'), p = pics[kbI % pics.length], [s0, x0, y0, s1, x1, y1] = MOVES[kbI % MOVES.length]
+      pics.forEach((x) => x.classList.remove('on'))
+      p.classList.add('on')
+      p.animate([{ transform: `scale(${s0}) translate(${x0}, ${y0})` }, { transform: `scale(${s1}) translate(${x1}, ${y1})` }], { duration: 13000, easing: 'ease-in-out', fill: 'forwards' })
+      kbI++
+    }
+    step(); kbT = setInterval(step, 10500)
+  }
+
+  // ---------- the time ----------
+  let last = performance.now()
+  function frame(now) {
+    const dt = (now - last) / 1000; last = now
+    if (S.running) { S.at += dt; if (S.at > SONG.len) S.at = 0 }
+    tick(); requestAnimationFrame(frame)
+  }
+  let hashT = 0
+  function tick(force) {
+    const t = S.at + S.nudge, clock = `${Math.floor(S.at / 60)}:${String(Math.floor(S.at % 60)).padStart(2, '0')}`
+    if ($('clock')) $('clock').textContent = `${clock} / 3:34`
+    if (!force && performance.now() - hashT > 1000) { hashT = performance.now(); location.replace('#' + new URLSearchParams({ view: S.view, lyrics: S.lyrics, at: Math.round(S.at) })) }
+    const pct = (S.at / SONG.len) * 100 + '%'
+    if ($('npbar')) $('npbar').style.width = pct
+    if ($('nowline')) $('nowline').style.width = pct
+    if ($('nudge')) $('nudge').textContent = S.nudge === 0 ? 'on time' : `${S.nudge > 0 ? '+' : ''}${S.nudge.toFixed(2)} s`
+    if (S.lyrics === 'none') return
+    if ($('k0')) karaoke(t)
+    if ($('sing')) sing(t)
+    if ($('tvnext')) $('tvnext').innerHTML = S.at > SONG.len - 25 ? `Up next: <b>${esc(NEXT.artist)} · ${esc(NEXT.title)}</b>` : ''
+  }
+
+  // Karaoke: two slots, taking turns. The line being sung (or the next to be) is in its slot
+  // (even lines on top, odd below); the other slot shows the line after it, waiting.
+  function karaoke(t) {
+    const cur = LINES.findIndex((l) => t < l.e)
+    const card = $('card'); if (card) card.classList.toggle('gone', t > LINES[0].t - 3)
+    const inst = $('inst'), dots = $('dots')
+    if (cur < 0) { // the end
+      for (const s of [0, 1]) { const el = $('k' + s); el.innerHTML = ''; el.classList.add('gone') }
+      inst.innerHTML = 'Thanks for singing'; inst.style.opacity = 1; dots.querySelectorAll('i').forEach((d) => d.classList.add('off'))
+      return
+    }
+    const line = LINES[cur], prevEnd = cur ? LINES[cur - 1].e : 0, gap = line.t - prevEnd, waiting = t < line.t
+    // A long gap: say it's instrumental, and count the singer in with three dots.
+    const counting = waiting && gap > 6 && line.t - t <= 3
+    const instr = waiting && gap > 8 && !counting && t > (cur ? prevEnd + 1 : LINES[0].t - 3) && cur > 0
+    inst.innerHTML = instr ? `Instrumental<small>${Math.ceil(line.t - t)} s to go</small>` : ''
+    inst.style.opacity = instr ? 1 : 0
+    dots.querySelectorAll('i').forEach((d, k) => d.classList.toggle('off', !counting || line.t - t < 3 - k))
+    const showFrom = waiting && gap > 6 && line.t - t > 5 && cur > 0 ? -1 : cur // (in a long gap, the lines come back for the count-in)
+    for (const s of [0, 1]) {
+      const el = $('k' + s), i = showFrom < 0 ? -1 : cur % 2 === s ? cur : cur + 1
+      const l = LINES[i]
+      if (!l || (cur === 0 && t < LINES[0].t - 3)) { el.innerHTML = ''; el.classList.add('gone'); el.dataset.i = ''; continue }
+      el.classList.remove('gone')
+      el.classList.toggle('wait', i !== cur)
+      if (el.dataset.i !== String(i)) { el.dataset.i = String(i); el.innerHTML = (l.words.length ? l.words.map((w) => w.w) : [l.text]).map((w) => `<span class="w" data-t="${esc(w)}">${esc(w)}</span>`).join(' ') }
+      const ws = el.querySelectorAll('.w')
+      if (l.words.length) l.words.forEach((w, k) => ws[k].style.setProperty('--f', `${Math.max(0, Math.min(1, (t - w.t) / (w.e - w.t))) * 100}%`))
+      else ws[0].style.setProperty('--f', `${Math.max(0, Math.min(1, (t - l.t) / (l.e - l.t))) * 100}%`)
+    }
+  }
+
+  // Sing along: the line being sung in the middle (a gap's dots between verses).
+  function sing(t) {
+    const box = $('sing'), cur = LINES.findIndex((l) => t < l.e)
+    const rows = [...box.children]
+    let nowRow = rows.find((r) => r.dataset.l === String(cur))
+    const l = LINES[cur]
+    if (l && t < l.t) { // before it: in a long gap, the dots are the line being "sung"
+      const g = rows.find((r) => r.dataset.gap === String(cur)); if (g) nowRow = g
+    }
+    rows.forEach((r) => {
+      const i = r.dataset.l != null ? +r.dataset.l : +r.dataset.gap - .5
+      r.classList.toggle('cur', r === nowRow)
+      r.classList.toggle('past', r !== nowRow && i < (cur < 0 ? LINES.length : cur))
+    })
+    if (l && nowRow?.dataset.l != null && l.words.length) nowRow.querySelectorAll('.w').forEach((w, k) => w.classList.toggle('sung', t >= l.words[k].t))
+    if (nowRow) { const h = box.parentElement.clientHeight; box.style.transform = `translateY(${h * .42 - nowRow.offsetTop - nowRow.offsetHeight / 2}px)` }
+  }
+
+  // ---------- tooltips and toasts ----------
+  const tip = $('tip'); let tipFor = null
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-tip]'); if (el === tipFor) return
+    tipFor = el; if (!el) return hideTip()
+    tip.textContent = el.dataset.tip; tip.classList.add('on')
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'
+    tip.style.top = (r.top - h - 8 < 44 ? r.bottom + 8 : r.top - h - 8) + 'px'
+  })
+  function hideTip() { tip.classList.remove('on'); tipFor = null }
+  let toastT = 0
+  function toast(m) { const el = $('toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400) }
+
+  document.documentElement.style.setProperty('--size', S.size)
+  render(); requestAnimationFrame(frame)
+})()
+</script>
+</body>
+</html>

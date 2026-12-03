@@ -1,0 +1,144 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
+const track = (i: number, title: string) => ({
+  rating_key: 300 + i, title, artist: 'Massive Attack', artist_rating_key: 100, album_title: 'Mezzanine', album_rating_key: 200, album_thumb: null,
+  year: 1998, disc: 1, number: i + 1, duration_ms: 379_000, plays: i, last_played: null, user_rating: null, added_at: null, popularity: 1200,
+  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null,
+})
+const rows = [track(0, 'Angel'), track(1, 'Risingson'), track(2, 'Teardrop')]
+let prefs: Record<string, unknown>
+let asked: URL[]
+let saved: Record<string, unknown>[]
+let queued: unknown[]
+
+beforeEach(() => {
+  vi.resetModules()
+  localStorage.clear()
+  prefs = {}
+  asked = []
+  saved = []
+  queued = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
+      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
+      if (url.pathname === '/api/auth/me/preferences') {
+        const body = await input.json()
+        saved.push(body)
+        prefs = { ...prefs, ...body }
+        return json({ id: 1, username: 'me', preferences: prefs })
+      }
+      if (url.pathname === '/api/servers/1/library/tags') return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
+      if (url.pathname === '/api/servers/1/library/tracks') {
+        asked.push(url)
+        const offset = Number(url.searchParams.get('offset'))
+        return json({ items: offset ? [] : rows, total: 3, offset, limit: 100, formats: offset ? [] : ['flac', 'mp3'] })
+      }
+      if (url.pathname === '/api/servers/1/player/queues' && input.method === 'POST') {
+        queued.push(await input.json())
+        return json({ queue_id: 9, version: 1, selected_item_id: 1, total: 0, shuffled: false, items: [] })
+      }
+      return json({ detail: 'no' }, 404)
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+async function show(at = '/play/tracks') {
+  const { TracksPage } = await import('./TracksPage')
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[at]}>
+        <TracksPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return screen.findByRole('table', { name: 'Tracks' })
+}
+const last = () => asked.at(-1)!.searchParams
+type View = { sort: string; desc: boolean; columns: { id: string; width: number }[] }
+const savedView = () => (saved.at(-1)?.tracks_view ?? { sort: '', desc: false, columns: [] }) as View
+
+it('lists every track in the standard columns, sorted by artist', async () => {
+  const table = await show()
+  expect(await within(table).findByText('Teardrop')).toBeTruthy()
+  expect(screen.getByText('3 tracks')).toBeTruthy()
+  const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
+  expect(heads).toEqual(['#', 'Title', 'Artist', 'Album', 'Year', 'Length', 'Plays', 'Rating', ''])
+  expect(within(table).getByRole('columnheader', { name: /Artist/ })).toHaveAttribute('aria-sort', 'ascending')
+  expect(last().get('sort')).toBe('artist')
+  expect(last().get('desc')).toBe('false')
+  expect(within(table).getAllByRole('row')).toHaveLength(4) // (the header, and the three)
+})
+
+it('sorts by a column (most first for counts), and keeps it on the account', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  fireEvent.click(within(table).getByRole('button', { name: 'Plays' }))
+  await waitFor(() => expect(last().get('sort')).toBe('plays'))
+  expect(last().get('desc')).toBe('true')
+  await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'plays', desc: true }))
+  // Again: the other way.
+  fireEvent.click(within(table).getByRole('button', { name: 'Plays' }))
+  await waitFor(() => expect(last().get('desc')).toBe('false'))
+})
+
+it('adds, moves and removes columns, and drags their widths', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+  const menu = screen.getByRole('group', { name: 'Columns' })
+  expect(within(menu).getByRole('checkbox', { name: 'Title' })).toBeDisabled()
+  fireEvent.click(within(menu).getByRole('checkbox', { name: 'Genre' }))
+  expect(within(table).getByRole('columnheader', { name: /^Genre/ })).toBeTruthy()
+  expect(within(table).getAllByText('Trip Hop')).toHaveLength(3)
+  fireEvent.click(within(menu).getByRole('checkbox', { name: 'Plays' }))
+  expect(within(table).queryByRole('columnheader', { name: /Plays/ })).toBeNull()
+  fireEvent.click(within(menu).getByRole('button', { name: 'Genre earlier' }))
+  await waitFor(() =>
+    expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'artist', 'album', 'year', 'length', 'genre', 'rating']),
+  )
+
+  // A column's edge: the arrow keys (or a drag) widen it; a double-click puts it back.
+  const edge = within(table).getByRole('separator', { name: "Album's width" })
+  fireEvent.keyDown(edge, { key: 'ArrowRight' })
+  await waitFor(() => expect(savedView().columns.find((c) => c.id === 'album')?.width).toBe(236))
+  fireEvent.doubleClick(edge)
+  await waitFor(() => expect(savedView().columns.find((c) => c.id === 'album')?.width).toBe(220))
+
+  fireEvent.click(within(menu).getByRole('button', { name: 'Back to the standard columns' }))
+  expect(within(table).getByRole('columnheader', { name: /Plays/ })).toBeTruthy()
+})
+
+it('filters, searches, and plays from a track', async () => {
+  const table = await show('/play/tracks?played=no')
+  await within(table).findByText('Angel')
+  expect(last().get('played')).toBe('no')
+  expect(screen.getByRole('button', { name: 'Played' })).toHaveTextContent('Never played')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Decade' }))
+  fireEvent.click(screen.getByRole('option', { name: '1990s' }))
+  await waitFor(() => expect([last().get('year_from'), last().get('year_to')]).toEqual(['1990', '1999']))
+  fireEvent.click(screen.getByRole('button', { name: 'Genre, style or mood' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Trip Hop' }))
+  await waitFor(() => expect(last().getAll('tag')).toEqual(['7']))
+  expect(screen.getByRole('button', { name: 'Not Trip Hop' })).toBeTruthy()
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search tracks, artists or albums' }), { target: { value: 'tear' } })
+  await waitFor(() => expect(last().get('q')).toBe('tear'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  await waitFor(() => expect([...last().keys()].sort()).toEqual(['desc', 'limit', 'offset', 'sort']))
+
+  fireEvent.click(within(table).getByRole('button', { name: 'Play Risingson' }))
+  await waitFor(() => expect(queued[0]).toMatchObject({ kind: 'songs', rating_keys: [300, 301, 302], start_rating_key: 301 }))
+})

@@ -1,4 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router'
+import { usePlayMode } from '../player/mode'
 import { useActiveServer } from '../api/library'
 import { TabNav } from '../components/TabNav'
 import { PageTitle } from '../components/ui'
@@ -48,6 +49,7 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
 export function LibraryLayout() {
   const { servers, active, choose } = useActiveServer()
   const { pathname } = useLocation()
+  const play = usePlayMode()
   // Rate fills a phone's screen on its own (see Layout), so the tabs step aside.
   const focus = pathname === '/library/rate'
   const owner = Boolean(active?.is_owner)
@@ -63,6 +65,15 @@ export function LibraryLayout() {
     .filter(({ page }) => within(page))
     .sort((a, b) => b.page.to.length - a.page.to.length)[0]
   const current = here?.group ?? groups[0]
+  // In Play mode, its own nav is enough: no library tabs over its albums and artists.
+  if (play) {
+    return (
+      <>
+        <PageTitle>{path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}</PageTitle>
+        <Outlet />
+      </>
+    )
+  }
   const pill = ({ isActive }: { isActive: boolean }) =>
     `shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
   return (

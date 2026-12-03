@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe } from '../api/hooks'
+import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
-import { applyAccent } from '../accent'
+import { applyAppColours } from '../accent'
+import { usePlayingColour } from '../player/coverColour'
+import { setFades, setPlayerOptions } from '../player/engine'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -16,6 +18,31 @@ import { Avatar, Button } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
+import { NowPlayingBar } from './NowPlayingBar'
+import { Shortcuts } from './Shortcuts'
+import { PlaySidebar } from './PlaySidebar'
+import { RememberPlays } from './RememberPlays'
+import { useActiveServer } from '../api/library'
+import { QuickMenu } from './QuickMenu'
+import { useCastSettings } from '../api/cast'
+import { initCast } from '../player/cast'
+import { Karaoke } from './karaoke/Karaoke'
+import { NowPlaying } from './NowPlaying'
+import { InfoSide } from './InfoPanel'
+import { QueueSide } from './QueuePanel'
+import { Tooltip } from './Tooltip'
+import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
+
+/** Play mode's own nav (its albums and artists are the library's pages, shown in Play). */
+const PLAY_NAV = [
+  { to: '/play', label: 'Home', end: true },
+  { to: '/library/albums', label: 'Albums', end: true },
+  { to: '/library/artists', label: 'Artists', end: true },
+  { to: '/play/tracks', label: 'Tracks' },
+  { to: '/play/radios', label: 'Radios' },
+  { to: '/library/playlists', label: 'Playlists' },
+  { to: '/settings/player', label: 'Settings', match: '/settings' },
+]
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
@@ -53,8 +80,70 @@ export function PageLoader() {
 }
 
 /** Shell for signed-in pages; redirects to /login when signed out. */
+/** The way into Play mode (desktop only, as it is), and in it the way back to Explore. */
+function ModeSwitch({ play }: { play: boolean }) {
+  const navigate = useNavigate()
+  if (play) {
+    return (
+      <>
+        <Tooltip content="Back to Explore: the rest of the app">
+        <button
+          type="button"
+          onClick={() =>
+            switchMode(() => {
+              leavePlay()
+              navigate(explorePath())
+            })
+          }
+          className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+        >
+          <span aria-hidden>←</span> Explore
+        </button>
+        </Tooltip>
+      </>
+    )
+  }
+  return (
+    <Tooltip content="Play: the player">
+      <button
+        type="button"
+        onClick={() => switchMode(() => navigate('/play'))}
+        className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
+      >
+        <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+          <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+        </svg>
+        Play
+      </button>
+    </Tooltip>
+  )
+}
+
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
+  const play = usePlayMode()
+  const playerSettings = usePlayerSettings()
+  const { active } = useActiveServer()
+  // The engine follows the fade settings.
+  useEffect(
+    () =>
+      setFades({
+        on: playerSettings.fades,
+        seconds: playerSettings.fade_seconds,
+        onSkip: playerSettings.skip_fade,
+        onHold: playerSettings.hold_fade,
+        skipSeconds: playerSettings.skip_fade_seconds,
+      }),
+    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
+  )
+  // The engine follows the player's settings (autoplay, how far Plex's radios roam).
+  useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
+  // Casting (in Chrome): ready once we know whose receiver it is.
+  const cast = useCastSettings(Boolean(me))
+  const appId = cast.data?.app_id ?? null
+  useEffect(() => {
+    if (cast.isSuccess) void initCast(appId)
+  }, [cast.isSuccess, appId])
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
@@ -69,7 +158,9 @@ export function Layout() {
   }, [background?.blur])
   const accent = me?.preferences?.accent ?? null
   // The user's accent colour, worked out for the current theme.
-  useEffect(() => applyAccent(accent, theme), [accent, theme])
+  // Or, with the setting on, colours from the cover that's playing.
+  const cover = usePlayingColour(me?.preferences?.cover_colours === true)
+  useEffect(() => applyAppColours(accent, cover, theme), [accent, cover, theme])
   useAppTime(Boolean(me))
   // A theme saved to the account wins over this browser's own choice.
   const savedTheme = me?.preferences?.theme ?? null
@@ -111,6 +202,7 @@ export function Layout() {
     return <Navigate to="/library/rate" replace />
   }
 
+  const nav = play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'
@@ -123,21 +215,30 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
       <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <NavLink to="/" aria-label="Plekstender home" onClick={(e) => spinPick(e.currentTarget)}>
+        {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
+        <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
+          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
-          <nav className="hidden gap-1 md:flex" aria-label="Main">
-            {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+            {nav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  navClass({ isActive: isActive || ('match' in item && location.pathname.startsWith(String(item.match))) })
+                }
+              >
                 {item.label}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <HeaderSearch />
+            <ModeSwitch play={play} />
             <ThemeMenu />
-            <NotificationBell isAdmin={me.is_admin} />
+            {!play && <NotificationBell isAdmin={me.is_admin} />}
             <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
               <Avatar url={me.thumb_url} name={me.username} />
             </NavLink>
@@ -176,13 +277,32 @@ export function Layout() {
             You're offline. What's on screen may be out of date, and changes can't be saved until you're back online.
           </div>
         )}
-        <main
-          className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
-            focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
-          }`}
-        >
-          <Outlet />
-        </main>
+        <div className="flex flex-1">
+          {play && playerSettings.sidebar && (
+            <div className="mode-fade mode-in shrink-0">
+              <PlaySidebar />
+            </div>
+          )}
+          {/* The page's whole width (a wide Stage spreads to it): between the sidebar and the panels. */}
+          <div data-page-area className="flex min-w-0 flex-1">
+            <main
+              key={play ? 'play' : 'explore'}
+              className={`mode-fade mode-in mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 md:pb-6 ${
+                focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
+              }`}
+            >
+              <Outlet />
+            </main>
+          </div>
+          <QueueSide />
+          <InfoSide />
+        </div>
+        <Shortcuts />
+        {active && <RememberPlays serverId={active.id} />}
+        <NowPlayingBar />
+        <QuickMenu />
+        <NowPlaying />
+        <Karaoke />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 

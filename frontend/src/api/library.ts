@@ -6,12 +6,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import { useServers } from './hooks'
 import { localTimeZone } from './stats'
 
-export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added'
+export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added' | 'country'
 export type AlbumSort = 'artist' | 'title' | 'newest' | 'oldest' | 'added' | 'rating' | 'plays' | 'popularity'
 export type TagKind = 'genre' | 'mood' | 'style' | 'country'
 export type TagSort = 'plays' | 'rating' | 'year' | 'name'
@@ -146,6 +146,7 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
   return useInfiniteQuery({
     queryKey: libraryKeys.albums(serverId, q, sort, tag, type),
     initialPageParam: 0,
+    staleTime: WINDOW_STALE,
     queryFn: ({ pageParam }) =>
       unwrap(
         api.GET('/api/servers/{server_id}/library/albums', {
@@ -159,6 +160,84 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
       last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
     placeholderData: keepPreviousData,
   })
+}
+
+/** Where each letter (by artist or title) or decade (newest or oldest) starts in Library → Albums,
+ * for the same search, filters and sort: for jumping there. Empty for the other sorts. */
+export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag: number | null, type: string | null) {
+  return useQuery({
+    queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'index'] as const,
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/albums/index', {
+          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined } },
+        }),
+      ),
+  })
+}
+
+type AlbumPage = Schemas['AlbumListPage']
+type AlbumItem = AlbumPage['items'][number]
+
+/** How long a page of albums is kept as fresh (the Stage and crate come back to it). */
+const WINDOW_STALE = 60_000
+/** After the albums in view stop moving for this long, the pages they're on are fetched (so
+ * sweeping the slider across the library doesn't fetch every page it passes). */
+const WINDOW_SETTLE = 120
+
+/** The albums of Library → Albums for the Stage and the crate, by position: a list as long as
+ * the library's albums, the ones on pages fetched so far filled in (the rest `null`). The first
+ * page is the list's own (`first`); `initial` are positions to have the pages of right away
+ * (where it was last left); `want(from, to)` is the positions now in view: their pages are
+ * fetched once they've been in view for a moment. Pages are fetched by offset, so a far-off
+ * position takes one request, not one for every page before it. */
+export function useAlbumWindow(
+  serverId: number,
+  q: string,
+  sort: AlbumSort,
+  tag: number | null,
+  type: string | null,
+  first: AlbumPage | undefined,
+  initial: number[] = [],
+) {
+  const [pages, setPages] = useState<number[]>(() => [...new Set(initial.map((i) => Math.floor(i / PAGE)))].filter((p) => p > 0))
+  const wanted = useRef<number[]>([])
+  const timer = useRef<number | undefined>(undefined)
+  const want = useCallback((from: number, to: number) => {
+    const needed: number[] = []
+    for (let p = Math.floor(Math.max(0, from) / PAGE); p <= Math.floor(Math.max(0, to) / PAGE); p++) if (p > 0) needed.push(p)
+    wanted.current = needed
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setPages((have) => (needed.every((p) => have.includes(p)) ? have : [...new Set([...have, ...needed])])), WINDOW_SETTLE)
+  }, [])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const results = useQueries({
+    queries: pages.map((p) => ({
+      queryKey: [...libraryKeys.albums(serverId, q, sort, tag, type), 'page', p] as const,
+      staleTime: WINDOW_STALE,
+      queryFn: () =>
+        unwrap(
+          api.GET('/api/servers/{server_id}/library/albums', {
+            params: {
+              path: { server_id: serverId },
+              query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined, offset: p * PAGE, limit: PAGE },
+            },
+          }),
+        ),
+    })),
+  })
+  const version = results.map((r) => r.dataUpdatedAt).join()
+  const albums = useMemo(() => {
+    const out: (AlbumItem | null)[] = new Array(first?.total ?? 0).fill(null)
+    for (const page of [first, ...results.map((r) => r.data)])
+      page?.items.forEach((item, i) => {
+        if (page.offset + i < out.length) out[page.offset + i] = item
+      })
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, version])
+  return { albums, want }
 }
 
 export function useTags(serverId: number, kind: TagKind) {
@@ -188,8 +267,10 @@ export function useArtistNeighbours(serverId: number, key: number) {
   })
 }
 
+/** (A key of 0 asks for nothing: for when there's none.) */
 export function useArtist(serverId: number, key: number) {
   return useQuery({
+    enabled: key > 0,
     queryKey: libraryKeys.artist(serverId, key),
     queryFn: () =>
       unwrap(
@@ -296,8 +377,10 @@ export function useLibrarySearch(serverId: number | null, q: string) {
   })
 }
 
+/** (A key of 0 asks for nothing: for when there's none.) */
 export function useAlbum(serverId: number, key: number) {
   return useQuery({
+    enabled: key > 0,
     queryKey: libraryKeys.album(serverId, key),
     queryFn: () =>
       unwrap(

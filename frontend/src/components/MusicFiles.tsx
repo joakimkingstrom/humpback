@@ -298,6 +298,8 @@ export function ArtistFiles({ serverId, artistKey }: { serverId: number; artistK
   return (
     <Card
       title="Tags in the files"
+      // Closed until opened, as on album pages.
+      collapsible="artist-tags"
       action={
         <span className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setRenaming(true)}>

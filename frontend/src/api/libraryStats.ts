@@ -112,3 +112,13 @@ export function useSeenLive(serverId: number) {
       unwrap(api.GET('/api/servers/{server_id}/library/stats/seen-live', { params: { path: { server_id: serverId } } })),
   })
 }
+
+/** Cover songs in the library: who has the most covers, who's covered most, and the songs with the most covers. */
+export function useCoverStats(serverId: number) {
+  return useQuery({
+    queryKey: [...keys.all(serverId), 'cover-stats'],
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/library/stats/covers', { params: { path: { server_id: serverId } } })),
+  })
+}

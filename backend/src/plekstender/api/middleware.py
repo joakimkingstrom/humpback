@@ -93,7 +93,8 @@ class CSRFMiddleware:
 CSP = "; ".join(
     [
         "default-src 'self'",
-        "script-src 'self'",
+        # (Google's Cast library, for casting from Chrome.)
+        "script-src 'self' https://www.gstatic.com",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https://plex.tv https://*.plex.tv https://images.unsplash.com",
         "font-src 'self'",
@@ -107,6 +108,24 @@ CSP = "; ".join(
         "object-src 'none'",
     ]
 )
+
+
+# Plekstender's Chromecast receiver (/cast/receiver.html): Google's receiver library, and the
+# songs and covers from whichever of the app's addresses the casting was started at.
+RECEIVER_CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: http: https:",
+        "media-src 'self' blob: http: https:",
+        "connect-src 'self' http: https: wss:",
+        "font-src 'self' https://www.gstatic.com",
+        "base-uri 'self'",
+        "object-src 'none'",
+    ]
+)
+RECEIVER_PATH = "/cast/receiver.html"
 
 
 class SecurityHeadersMiddleware:
@@ -131,7 +150,8 @@ class SecurityHeadersMiddleware:
                 if self.hsts:
                     headers.setdefault("Strict-Transport-Security", "max-age=31536000")
                 if headers.get("content-type", "").startswith("text/html"):
-                    headers.setdefault("Content-Security-Policy", CSP)
+                    receiver = scope["path"] == RECEIVER_PATH
+                    headers.setdefault("Content-Security-Policy", RECEIVER_CSP if receiver else CSP)
                 if scope["path"].startswith("/api/"):
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)

@@ -167,7 +167,7 @@ async def sample_covers(db: DbDep, client: PlexServerClient, server_id: int) -> 
     return await images.album_covers(client, [t for t in thumbs if t])
 
 
-async def _artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
+async def artist_mbid(db: DbDep, server_id: int, artist_key: int | None) -> str | None:
     """The artist's MusicBrainz ID (the given one, else the library's best-known with one)."""
     query = select(Artist.mbid).where(Artist.server_id == server_id, Artist.mbid.is_not(None))
     if artist_key is not None:
@@ -213,7 +213,7 @@ async def preview(
     elif body.style.background == "covers":
         covers = await sample_covers(db, server_client(us, cipher, settings, http), us.server_id)
     elif body.style.background == "artist":
-        mbid = await _artist_mbid(db, us.server_id, body.artist_key)
+        mbid = await artist_mbid(db, us.server_id, body.artist_key)
         urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
         photos = len(urls)
         url = body.photo if body.photo in urls else images.pick(urls, body.seed)
@@ -284,7 +284,7 @@ async def artist_photos(
 ) -> list[ArtistPhotoOut]:
     """An artist's photos on fanart.tv, to choose one for a playlist's image."""
     us = await get_user_server(db, user, server_id)
-    mbid = await _artist_mbid(db, us.server_id, artist_key)
+    mbid = await artist_mbid(db, us.server_id, artist_key)
     urls = await images.artist_photos(db, http, settings, mbid) if mbid else []
     return [
         ArtistPhotoOut(

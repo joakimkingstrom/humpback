@@ -59,10 +59,11 @@ export function HomePage() {
           <YourListening serverId={libraryServer?.id ?? null} />
         </div>
         <TopThisMonth serverId={libraryServer?.id ?? null} />
-        <OnThisDay serverId={libraryServer?.id ?? null} />
         {libraryServer && <RecentlyAdded serverId={libraryServer.id} />}
         <UpcomingGigs serverId={libraryServer?.id ?? null} />
         {libraryServer && <LatestRatings serverId={libraryServer.id} />}
+        {/* Above the library. */}
+        <OnThisDay serverId={libraryServer?.id ?? null} />
         {servers.data
           .filter((s) => s.music_section_keys.length > 0)
           .map((s) => (

@@ -145,7 +145,8 @@ export function ArtistNfo({ serverId, artistKey }: { serverId: number; artistKey
   const mbid = typeof d.musicbrainz_artistid === 'string' ? d.musicbrainz_artistid : null
   const plex = nfo.data.plex_mbid
   return (
-    <Card title={<Title nfo={nfo.data} />}>
+    // Closed until opened, as the artist page's other file cards.
+    <Card title={<Title nfo={nfo.data} />} collapsible="artist-nfo">
       <div className="space-y-3 text-sm">
         {nfo.data.error && <Notice tone="error">Couldn't read it: {nfo.data.error}</Notice>}
         {mbid && (
