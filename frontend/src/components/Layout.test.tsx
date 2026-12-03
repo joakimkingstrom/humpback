@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
@@ -53,14 +53,19 @@ describe('Layout', () => {
     expect(await screen.findByText('Home page')).toBeInTheDocument()
   })
 
-  it('Play: its own nav (with Tracks and Playlists), search before the way back, no bell', async () => {
+  it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
     vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Play' })
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Albums', 'Artists', 'Tracks', 'Radios', 'Playlists', 'Settings'])
+    // Library and Mixes are menus (their pages under them); a click on one goes to its first page.
+    expect([...nav.querySelectorAll(':scope > a, :scope > div > a')].map((a) => a.textContent)).toEqual(['Home', 'Library', 'Mixes', 'Settings'])
+    expect(within(screen.getByRole('menu', { name: 'Library' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Tracks'])
+    expect(within(screen.getByRole('menu', { name: 'Mixes' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Radios', 'Playlists', 'Share'])
+    expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })
     const back = screen.getByRole('button', { name: /Explore/ })
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
