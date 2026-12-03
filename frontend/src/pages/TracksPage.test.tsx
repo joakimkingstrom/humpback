@@ -226,3 +226,10 @@ it('shows it loading: over the list as a new sort comes, and on a song as its ve
   release()
   await waitFor(() => expect(within(table).queryByRole('status', { name: 'Loading' })).toBeNull())
 })
+
+it('opens with the filters last used (kept in the browser)', async () => {
+  localStorage.setItem('plekstender-tracks-filters', 'played=no&format=flac')
+  await show()
+  await waitFor(() => expect(last().get('played')).toBe('no'))
+  expect(last().get('format')).toBe('flac')
+})

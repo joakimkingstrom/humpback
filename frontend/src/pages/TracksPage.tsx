@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
 import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
@@ -131,6 +131,10 @@ function cleaned(view: TracksView | null | undefined): TracksView {
 
 export function TracksPage() {
   const { active, blocker } = useLibraryServer()
+  const [params] = useSearchParams()
+  // Opened without filters: those last used (kept in this browser), if any.
+  const saved = params.toString() === '' ? readFilters() : null
+  if (saved) return <Navigate to={{ search: `?${saved}` }} replace />
   if (blocker) return blocker
   return <Tracks serverId={active!.id} />
 }
@@ -139,6 +143,26 @@ export function TracksPage() {
 
 const DECADES = Array.from({ length: 8 }, (_, i) => 2020 - i * 10)
 const NUMBER = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined)
+
+const FILTERS_KEY = 'plekstender-tracks-filters'
+
+/** The filters last used (as the address has them), in this browser. */
+function readFilters(): string | null {
+  try {
+    return localStorage.getItem(FILTERS_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+function saveFilters(query: string) {
+  try {
+    if (query) localStorage.setItem(FILTERS_KEY, query)
+    else localStorage.removeItem(FILTERS_KEY)
+  } catch {
+    // (private browsing: not kept)
+  }
+}
 
 function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } {
   const decade = NUMBER(params.get('decade'))
@@ -168,7 +192,14 @@ function Tracks({ serverId }: { serverId: number }) {
     if (save) savePrefs.mutate({ tracks_view: next })
   }
 
-  const [params, setParams] = useSearchParams()
+  const [params, setAddress] = useSearchParams()
+  // (Each change kept in the browser as it's made: opened again without any, it's as it was.)
+  const setParams: typeof setAddress = (next, options) =>
+    setAddress((p) => {
+      const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
+      saveFilters(out.toString())
+      return out
+    }, options)
   const { decade, ...filters } = filtersOf(params)
   const setParam = (key: string, value: string | number | undefined) =>
     setParams(
