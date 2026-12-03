@@ -140,7 +140,7 @@ const ELSEWHERE: Group = {
       end: true,
       keywords: 'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
     },
-    { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu autoplay next album recently played quality' },
+    { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu autoplay next album recently played quality history scrobble private record staging' },
     { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
     { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'radio degrees roam moar deep cuts favourites' },
     { to: '/settings/player/layout', label: 'Player: layout', keywords: 'song songs track tracks sidebar mini player size cover side track list flip' },

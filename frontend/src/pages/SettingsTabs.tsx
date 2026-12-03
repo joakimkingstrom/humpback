@@ -92,6 +92,19 @@ function Playing() {
         </div>
         <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
       </Card>
+      <Card title="Listening history">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Record what plays</span>
+            <span className="block text-muted">
+              What you play goes into Plex&rsquo;s history, and from there into Plekstender&rsquo;s and any scrobbling (ListenBrainz, Last.fm). Off:
+              nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar
+              says so.
+            </span>
+          </span>
+        </label>
+      </Card>
       <Card title="Autoplay">
         <div className="space-y-4 text-sm">
           <label className="flex items-start gap-3">

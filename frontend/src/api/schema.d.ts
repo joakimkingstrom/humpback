@@ -2443,7 +2443,9 @@ export interface paths {
         put?: never;
         /**
          * Timeline
-         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing).
+         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
+         *     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
+         *     in Plex's history, so none in Plekstender's, and nothing scrobbled).
          */
         post: operations["timeline_api_servers__server_id__player_timeline_post"];
         delete?: never;
@@ -12130,6 +12132,12 @@ export interface components {
              * @enum {string}
              */
             autoplay_albums: "next" | "previous" | "radio";
+            /**
+             * History
+             * @description What plays here goes into Plex's history (and from there into Plekstender's and any scrobbling). Off: nothing played here is recorded, for trying things out (a staging build) or listening privately.
+             * @default true
+             */
+            history: boolean;
             /**
              * Autoplay Recent
              * @description Whether what autoplay starts goes into Play's Recently played.

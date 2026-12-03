@@ -269,6 +269,29 @@ async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
         "hasMDE": "1",
     }
 
+    # History off (trying a staging build, or listening privately): Plex isn't told, so
+    # nothing played is recorded.
+    told = len(plex.queues.timelines)
+    off = await owner.put(
+        "/api/auth/me/preferences", json={"player": {"history": False}}, headers=CSRF
+    )
+    assert off.status_code == 200, off.text
+    quiet = await owner.post(
+        f"{base}/timeline",
+        json={
+            "queue_id": qid,
+            "item_id": two,
+            "rating_key": 303,
+            "queue_version": 3,
+            "state": "stopped",
+            "time_ms": 239_000,
+            "duration_ms": 240_000,
+        },
+        headers=HEAD,
+    )
+    assert quiet.status_code == 204
+    assert len(plex.queues.timelines) == told
+
 
 async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)

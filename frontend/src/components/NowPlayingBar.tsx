@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { usePlayerSettings } from '../api/hooks'
+import { usePlayerSettings, useSetPreferences } from '../api/hooks'
+import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
@@ -197,6 +198,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           <div className="flex flex-1 items-center justify-end gap-1">
             <MoarButton />
             <DjButton />
+            <HistoryButton />
             <QueueButton player={player} />
             <InfoButton />
             <CastButton />
@@ -445,6 +447,30 @@ function IconButton({
         {children}
       </button>
     </Tooltip>
+  )
+}
+
+/** Whether what plays here goes into Plex's history (and so Plekstender's, and scrobbles): on
+ * a staging build always there, to try things without them counting; elsewhere only while it's
+ * off, so that's never forgotten (it's set in Settings → Player → Playing). */
+function HistoryButton() {
+  const settings = usePlayerSettings()
+  const save = useSetPreferences()
+  const on = settings.history
+  if (on && !isStaging(BUILD_VERSION)) return null
+  return (
+    <IconButton
+      label={on ? 'Plays are recorded' : 'Plays aren’t recorded'}
+      tip={on ? 'Plays go into Plex’s history (and scrobbles): click to stop that while trying things' : 'Not recorded: nothing played here goes into Plex’s history or scrobbles. Click to record again'}
+      pressed={!on}
+      onClick={() => save.mutate({ player: { ...settings, history: !on } })}
+      className={on ? '' : '!text-warn'}
+    >
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5M12 7v5l3 2" />
+        {!on && <path d="M3 3l18 18" />}
+      </svg>
+    </IconButton>
   )
 }
 
