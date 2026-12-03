@@ -252,7 +252,10 @@ function Tracks({ serverId }: { serverId: number }) {
 
   const template = [
     `${LEAD}px`,
-    ...view.columns.map((c) => (c.id === 'title' ? `minmax(${c.width}px, 1fr)` : `${c.width}px`)),
+    // (Each column at its own width, the room left over after the last: dragging a column's
+    // right edge moves that edge, and the columns after it, whether they fit or not.)
+    ...view.columns.map((c) => `${c.width}px`),
+    'minmax(0, 1fr)',
     `${TAIL}px`,
   ].join(' ')
   const least = LEAD + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
@@ -368,11 +371,68 @@ function Tracks({ serverId }: { serverId: number }) {
 
 // --- the header: sort, widths, and the columns ------------------------------------------------
 
+/** The columns with `id` taken out and put in before the one now at `to` (the end: after all). */
+function moved(view: TracksView, id: ColumnId, to: number): TracksView {
+  const from = view.columns.findIndex((c) => c.id === id)
+  const columns = view.columns.filter((c) => c.id !== id)
+  columns.splice(to > from ? to - 1 : to, 0, view.columns[from])
+  return { ...view, columns }
+}
+
+/** Dragging something along a list to move it: where it would go (an index, before which it
+ * goes), from where the pointer is over the list's items (along x or y). */
+function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => void) {
+  // (`line`: where the marker goes, along the list, from its start: worked out as it moves.)
+  const [drag, setDrag] = useState<{ id: ColumnId; to: number; line: number } | null>(null)
+  const moving = useRef(false)
+  const start = (e: ReactPointerEvent<HTMLElement>, id: ColumnId, items: () => HTMLElement[], box?: () => HTMLElement | null) => {
+    if (e.button !== 0) return
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let to = -1
+    moving.current = false
+    const where = (ev: PointerEvent) => {
+      const boxes = items().map((el) => el.getBoundingClientRect())
+      const at = boxes.findIndex((b) => (axis === 'x' ? ev.clientX < b.left + b.width / 2 : ev.clientY < b.top + b.height / 2))
+      return at === -1 ? boxes.length : at
+    }
+    const move = (ev: PointerEvent) => {
+      if (!moving.current && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return
+      moving.current = true
+      document.body.classList.add('sizing')
+      to = where(ev)
+      const boxes = items().map((el) => el.getBoundingClientRect())
+      const from = box?.()?.getBoundingClientRect()
+      const edge = to < boxes.length ? (axis === 'x' ? boxes[to].left : boxes[to].top) : axis === 'x' ? boxes[boxes.length - 1].right : boxes[boxes.length - 1].bottom
+      setDrag({ id, to, line: edge - (from ? (axis === 'x' ? from.left : from.top) : 0) })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      document.body.classList.remove('sizing')
+      setDrag(null)
+      if (moving.current && to >= 0) onDrop(id, to)
+      // (Moved, not clicked: the click that follows the pointer going up does nothing.)
+      window.setTimeout(() => (moving.current = false), 0)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+  return { drag, start, wasDragged: () => moving.current }
+}
+
 function Header({ view, template, put }: { view: TracksView; template: string; put: (next: TracksView, save?: boolean) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  // A header dragged sideways moves its column (dropped between two others); a click sorts.
+  const order = useDragOrder('x', (id, to) => put(moved(view, id, to)))
+  const cells = () => [...(row.current?.querySelectorAll<HTMLElement>('[data-col]') ?? [])]
   const sortBy = (c: Column) => {
-    if (!c.sort) return
+    if (!c.sort || order.wasDragged()) return
     put({ ...view, sort: c.sort, desc: view.sort === c.sort ? !view.desc : Boolean(c.most) })
   }
+  const dropAt = order.drag?.line ?? null
   const widen = (id: ColumnId, width: number | null, save: boolean) =>
     put(
       {
@@ -385,6 +445,7 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
     // (Opaque, in the table's own tint over the page's colour: nothing shows through as it
     // scrolls under; a pixel up under the outline, so no gap shows there either.)
     <div
+      ref={row}
       role="row"
       className="sticky -top-px z-10 grid border-b border-border bg-bg pt-px text-[11px] font-semibold uppercase tracking-wider text-muted [background-image:linear-gradient(color-mix(in_srgb,var(--color-surface)_40%,transparent),color-mix(in_srgb,var(--color-surface)_40%,transparent))]"
       style={{ gridTemplateColumns: template, height: HEAD + 1 }}
@@ -398,9 +459,12 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
         return (
           <div
             key={c.id}
+            data-col={c.id}
             role="columnheader"
             aria-sort={sorted ? (view.desc ? 'descending' : 'ascending') : undefined}
-            className="group/h relative flex min-w-0 items-center"
+            title={`${col.label}: drag to move`}
+            onPointerDown={(e) => order.start(e, c.id, cells, () => row.current)}
+            className={`group/h relative flex min-w-0 cursor-grab items-center touch-none ${order.drag?.id === c.id ? 'opacity-40' : ''}`}
           >
             {col.sort ? (
               <button
@@ -422,7 +486,9 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
           </div>
         )
       })}
+      <span aria-hidden />
       <span role="columnheader" aria-label="More" />
+      {dropAt !== null && <span aria-hidden className="pointer-events-none absolute inset-y-1 w-0.5 -translate-x-1/2 rounded bg-accent" style={{ left: dropAt }} />}
     </div>
   )
 }
@@ -433,6 +499,7 @@ function Edge({ label, width, onWidth }: { label: string; width: number; onWidth
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
+    e.stopPropagation() // (sizing the column, not moving it)
     const el = e.currentTarget
     const x0 = e.clientX
     let w = width
@@ -503,10 +570,12 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
     put({ ...view, columns: ids.includes(id) ? view.columns.filter((c) => c.id !== id) : [...view.columns, { id, width: COLUMNS[id].width }] })
   const move = (id: ColumnId, by: -1 | 1) => {
     const at = ids.indexOf(id)
-    const columns = [...view.columns]
-    ;[columns[at], columns[at + by]] = [columns[at + by], columns[at]]
-    put({ ...view, columns })
+    if (at + by < 0 || at + by >= ids.length) return
+    put(moved(view, id, by > 0 ? at + 2 : at - 1))
   }
+  const list = useRef<HTMLUListElement>(null)
+  const order = useDragOrder('y', (id, to) => put(moved(view, id, to)))
+  const rows = () => [...(list.current?.querySelectorAll<HTMLElement>('[data-shown]') ?? [])]
   return (
     <div ref={root} className="relative">
       <Tooltip content="Columns">
@@ -524,29 +593,52 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
       </Tooltip>
       {open && (
         <div role="group" aria-label="Columns" className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-2 text-sm font-normal text-text shadow-2xl">
-          <ul className="max-h-[60vh] overflow-y-auto">
-            {listed.map((id) => {
+          <ul ref={list} className="relative max-h-[60vh] overflow-y-auto">
+            {listed.map((id, i) => {
               const on = ids.includes(id)
-              const at = ids.indexOf(id)
+              const name = COLUMNS[id].label === 'No.' ? 'Track number' : COLUMNS[id].label
               return (
-                <li key={id} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-surface-2">
-                  <label className="flex min-w-0 flex-1 items-center gap-2">
-                    <input type="checkbox" checked={on} disabled={id === 'title'} onChange={() => toggle(id)} />
-                    <span className="truncate text-[13px]">{COLUMNS[id].label === 'No.' ? 'Track number' : COLUMNS[id].label}</span>
-                  </label>
-                  {on && (
-                    <span className="flex shrink-0">
-                      <button type="button" aria-label={`${COLUMNS[id].label} earlier`} disabled={at === 0} onClick={() => move(id, -1)} className="flex size-6 items-center justify-center rounded text-muted hover:text-text disabled:opacity-30">
-                        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                          <path d="m15 18-6-6 6-6" />
+                <li
+                  key={id}
+                  data-shown={on ? id : undefined}
+                  className={`relative flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-surface-2 ${order.drag?.id === id ? 'opacity-40' : ''}`}
+                >
+                  {order.drag && on && order.drag.to === i && <span aria-hidden className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-accent" />}
+                  {order.drag && on && order.drag.to === ids.length && i === ids.length - 1 && <span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-px h-0.5 rounded bg-accent" />}
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    disabled={id === 'title'}
+                    onClick={() => toggle(id)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
+                  >
+                    <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded border ${on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2'} ${id === 'title' ? 'opacity-50' : ''}`}>
+                      {on && (
+                        <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m5 12 5 5 9-10" />
                         </svg>
-                      </button>
-                      <button type="button" aria-label={`${COLUMNS[id].label} later`} disabled={at === ids.length - 1} onClick={() => move(id, 1)} className="flex size-6 items-center justify-center rounded text-muted hover:text-text disabled:opacity-30">
-                        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                          <path d="m9 18 6-6-6-6" />
-                        </svg>
-                      </button>
+                      )}
                     </span>
+                    <span className="truncate text-[13px]">{name}</span>
+                  </button>
+                  {on && (
+                    <button
+                      type="button"
+                      aria-label={`Move ${name} (drag, or the arrow keys)`}
+                      title="Drag to move"
+                      onPointerDown={(e) => order.start(e, id, rows)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                        e.preventDefault()
+                        move(id, e.key === 'ArrowUp' ? -1 : 1)
+                      }}
+                      className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-text"
+                    >
+                      <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                        <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
+                      </svg>
+                    </button>
                   )}
                 </li>
               )
@@ -670,6 +762,7 @@ function Row({
           </span>
         )
       })}
+      <span aria-hidden />
       <span role="cell" className="flex items-center justify-center">
         <MoreButton target={target()} className="size-7 opacity-0 focus-visible:opacity-100 group-hover:opacity-100" />
       </span>
