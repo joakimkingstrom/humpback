@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
@@ -51,6 +51,23 @@ describe('Layout', () => {
     phone(false)
     renderAt('/')
     expect(await screen.findByText('Home page')).toBeInTheDocument()
+  })
+
+  it('one logo, however often the mode is switched', async () => {
+    const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    phone(false)
+    renderAt('/play')
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    const logos = () => document.querySelectorAll('header a[aria-label="Play: home"], header a[aria-label="Plekstender home"]').length
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole('button', { name: /Explore/ }))
+      await waitFor(() => expect(screen.getByText('Home page')).toBeInTheDocument())
+      expect(logos()).toBe(1)
+      fireEvent.click(screen.getByRole('button', { name: /Play/ }))
+      await waitFor(() => expect(screen.getByText('Play home')).toBeInTheDocument())
+      expect(logos()).toBe(1)
+    }
   })
 
   it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
