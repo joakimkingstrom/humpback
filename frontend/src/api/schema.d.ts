@@ -12835,6 +12835,11 @@ export interface components {
             duration_ms: number | null;
             /** Thumb */
             thumb: string | null;
+            /**
+             * User Rating
+             * @description 0-10, as Plex has it.
+             */
+            user_rating?: number | null;
             /** Codec */
             codec: string | null;
             /** Container */

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { formatLabel } from '../player/format'
 
@@ -71,7 +72,9 @@ it('shows nothing until something plays, then the track, its controls and the qu
   const engine = await import('../player/engine')
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
-      <NowPlayingBar />
+      <MemoryRouter>
+        <NowPlayingBar />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   expect(container).toBeEmptyDOMElement()
@@ -79,7 +82,10 @@ it('shows nothing until something plays, then the track, its controls and the qu
   await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
   expect(screen.getByLabelText('Now playing')).toBeInTheDocument()
   expect(screen.getByText('Paranoid Android')).toBeInTheDocument()
-  expect(screen.getByText('Radiohead · OK Computer')).toBeInTheDocument()
+  // The artist and the album, each a link to its page; the track's stars.
+  expect(screen.getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', expect.stringMatching(/^\/library\/artists\//))
+  expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', expect.stringMatching(/^\/library\/albums\//))
+  expect(screen.getAllByRole('slider', { name: /^Rate / }).length).toBeGreaterThan(0)
   expect(screen.getByText('FLAC 16/44.1')).toBeInTheDocument()
   for (const name of ['Shuffle', 'Previous', 'Pause', 'Next', 'Repeat', 'Stop and close the player', 'Queue', 'Mute', 'Volume']) {
     expect(screen.getByLabelText(name)).toBeInTheDocument()

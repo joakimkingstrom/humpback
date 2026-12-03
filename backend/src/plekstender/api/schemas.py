@@ -1920,6 +1920,7 @@ class QueueItemOut(BaseModel):
     artist_rating_key: int | None
     duration_ms: int | None
     thumb: str | None
+    user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
     codec: str | None
     container: str | None
     bitrate: int | None = Field(description="kbps.")

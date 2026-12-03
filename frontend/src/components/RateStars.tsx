@@ -13,12 +13,15 @@ export function RateStars({
   value,
   label,
   size,
+  onRated,
 }: {
   serverId: number
   ratingKey: number
   value: number | null | undefined
   label: string
   size?: string
+  /** Told the rating once it's saved. */
+  onRated?: (rating: number | null) => void
 }) {
   const rate = useRate(serverId)
   const [local, setLocal] = useState<{ value: number | null } | null>(null)
@@ -33,7 +36,13 @@ export function RateStars({
           setLocal({ value: rating })
           rate.mutate(
             { rating_key: ratingKey, rating },
-            { onSuccess: () => setLocal(null), onError: () => setLocal(null) },
+            {
+              onSuccess: () => {
+                onRated?.(rating)
+                setLocal(null)
+              },
+              onError: () => setLocal(null),
+            },
           )
         }}
       />
