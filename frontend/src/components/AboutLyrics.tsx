@@ -5,7 +5,8 @@ import { imageUrl, useAlbum, useArtist, useArtistMembers } from '../api/library'
 import { formatCount } from '../format'
 import { Stars } from './library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
-import { countryFlag, countryName } from '../places'
+import { countryName } from '../places'
+import { FlagBackdrop, FlagIcon } from './Flag'
 import { seek, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 
@@ -31,7 +32,6 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   // Formed: when the first of them joined (MusicBrainz).
   const formed = band.map((m) => Number(m.begin?.slice(0, 4))).filter((y) => y > 0).sort((x, y) => x - y)[0]
   const genres = (a?.tags ?? []).filter((t) => t.kind === 'genre').slice(0, 2).map((t) => t.name)
-  const flag = a?.country ? countryFlag(a.country) : null
   const facts: [string, string][] = [
     ...(formed ? [['Formed', String(formed)] as [string, string]] : []),
     ...(a?.country ? [['From', countryName(a.country)] as [string, string]] : []),
@@ -39,13 +39,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   ]
   const picture = a ? imageUrl(serverId, a.art ?? a.thumb, 900) : null
   return (
-    <div className="relative space-y-6 text-sm leading-relaxed">
-      {/* The faded flag of where they're from, behind it all. */}
-      {flag && (
-        <span aria-hidden className="pointer-events-none absolute -right-2 bottom-6 select-none text-[9rem] leading-none opacity-[0.1]">
-          {flag}
-        </span>
-      )}
+    <div className="relative isolate space-y-6 text-sm leading-relaxed">
       {a && (
         <section className="relative">
           <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
@@ -54,11 +48,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
             <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline">
               {a.title}
             </button>
-            {flag && (
-              <span role="img" aria-label={`From ${countryName(a.country!)}`} className="text-xl">
-                {flag}
-              </span>
-            )}
+            {a.country && <FlagIcon code={a.country} className="h-[1.1rem]" />}
           </h3>
           {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
           {facts.length > 0 && (
@@ -145,6 +135,8 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
         </p>
       )}
       {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
+      {/* Where they're from: its flag across the foot, faded (as in the mockup). */}
+      <FlagBackdrop code={a?.country} />
     </div>
   )
 }
