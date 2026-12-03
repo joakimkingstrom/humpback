@@ -1,19 +1,23 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { FlagBackdrop, FlagIcon } from './Flag'
+import { FlagArea, FlagBackdrop, FlagIcon } from './Flag'
 
 afterEach(cleanup)
 
-it('draws a country’s flag (not an emoji), beside a name and across a panel’s foot', async () => {
+it('draws a country’s flag (not an emoji), beside a name and across a panel’s foot (pinned there, above what covers it)', async () => {
   render(
     <>
       <FlagIcon code="SE" />
-      <FlagBackdrop code="se" />
+      <FlagArea foot="76px">
+        <FlagBackdrop code="se" />
+      </FlagArea>
     </>,
   )
   const icon = await screen.findByRole('img', { name: 'From Sweden' })
   expect(icon.getAttribute('src')).toMatch(/svg/)
-  expect((await screen.findByTestId('flag-backdrop')).style.backgroundImage).toMatch(/svg/)
+  const flag = await screen.findByTestId('flag-backdrop')
+  expect(flag.style.backgroundImage).toMatch(/svg/)
+  expect((flag.parentElement as HTMLElement).style.bottom).toBe('76px')
 })
 
 it('draws nothing for a country it has no flag for', () => {
