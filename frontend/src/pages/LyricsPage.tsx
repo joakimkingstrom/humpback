@@ -8,7 +8,7 @@ import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount, formatShare } from '../format'
 
 function songs(n: number) {
-  return `${formatCount(n)} ${n === 1 ? 'song' : 'songs'}`
+  return `${formatCount(n)} ${n === 1 ? 'track' : 'tracks'}`
 }
 
 /** Library → Edit → Lyrics (server owners): how much of the library has lyrics, and getting more. */
@@ -39,7 +39,7 @@ function Lyrics({ serverId }: { serverId: number }) {
       <Coverage serverId={serverId} />
       <Card title="Get lyrics">
         <p className="mb-4 text-sm text-muted">
-          From LRCLIB, a free and open collection of lyrics, for every song in the library. Nothing is written until you
+          From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you
           say so, and the edit can be undone. For a few albums, pick them on{' '}
           <Link to="/library/edit/tags" className="text-accent hover:underline">
             Tag editing
@@ -78,13 +78,13 @@ function Coverage({ serverId }: { serverId: number }) {
     <Card title="Lyrics in your library">
       <Donut
         slices={slices}
-        caption="Songs by kind of lyrics"
+        caption="Tracks by kind of lyrics"
         unit={songs}
         center={{ value: formatShare(withLyrics, checked), label: 'have lyrics' }}
       />
       <p className="mt-4 text-xs text-muted">
-        Lyrics next to each song (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan of the music folder;
-        a song counts by the best it has.
+        Lyrics next to each track (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan of the music folder;
+        a track counts by the best it has.
         {c.unchecked > 0 &&
           ` ${songs(c.unchecked)} haven't been looked at since lyrics were counted: they're read at the next scan.`}
       </p>

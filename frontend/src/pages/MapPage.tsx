@@ -167,7 +167,7 @@ function AreaDetail({ range, area, serverId }: { range: string; area: MapArea; s
       {d.listens > 0 && (
         <>
           <TopList title="Top artists" items={d.top_artists} kind="artist" serverId={serverId} compared={false} by="listens" />
-          <TopList title="Top songs" items={d.top_tracks} kind="track" serverId={serverId} compared={false} by="listens" />
+          <TopList title="Top tracks" items={d.top_tracks} kind="track" serverId={serverId} compared={false} by="listens" />
         </>
       )}
     </div>

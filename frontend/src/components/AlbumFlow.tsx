@@ -1016,7 +1016,7 @@ function BackSongs({
   if (!box) return null
   const pct = (n: number) => `${(n / 400) * 100}%`
   return (
-    <div className="absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its songs`}>
+    <div className="absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its tracks`}>
       {backRows(tracks.length).map(({ k, x, y, row, width }) => {
         const t = tracks[k]
         if (t.rating_key === undefined) return null

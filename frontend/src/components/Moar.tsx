@@ -18,7 +18,7 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   const [open, setOpen] = useState(false)
   const caret = useRef<HTMLButtonElement>(null)
   if (player.serverId === null) return null
-  const tip = moar_mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
+  const tip = moar_mode === 'artist' ? 'Another track by this artist, next' : 'A track that sounds like this one, next'
   return (
     <span className={`inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
       <Tooltip content={tip}>
@@ -112,7 +112,7 @@ function MoarSettings({ serverId, anchor, onClose }: { serverId: number; anchor:
       style={{ position: 'fixed', left: 0, top: 0, visibility: 'hidden' }}
       className="z-50 w-[340px] rounded-xl border border-border bg-surface p-3.5 text-text shadow-2xl"
     >
-      <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">MOAR! adds, right after this song</h4>
+      <h4 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">MOAR! adds, right after this track</h4>
       {option(
         'artist',
         'More by this artist',
@@ -132,14 +132,14 @@ function MoarSettings({ serverId, anchor, onClose }: { serverId: number; anchor:
             />
             <span>Favourites</span>
           </span>
-          <span className="mt-1 block text-xs text-muted">How popular a song is (Last.fm) and how you've rated it, together.</span>
+          <span className="mt-1 block text-xs text-muted">How popular a track is (Last.fm) and how you've rated it, together.</span>
         </>,
       )}
       {option(
         'alike',
         'Something that sounds like this',
         <span className="block text-xs text-muted">
-          From the sonic analysis: one of the closest songs, picked at random (not always the very closest, so it doesn't keep adding the same few). It can be by
+          From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the same few). It can be by
           the same artist.
         </span>,
       )}

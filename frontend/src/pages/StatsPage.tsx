@@ -193,7 +193,7 @@ export function StatsPage() {
         <Tile
           label="Artists"
           value={formatCount(o.totals.artists)}
-          note={range === 'all' ? `${formatCount(o.totals.tracks)} different songs` : `${formatCount(o.new_artists)} new to you`}
+          note={range === 'all' ? `${formatCount(o.totals.tracks)} different tracks` : `${formatCount(o.new_artists)} new to you`}
         />
         <Tile
           label="Listening streak"
@@ -246,7 +246,7 @@ export function StatsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <TopList title="Top artists" items={o.top_artists} kind="artist" serverId={serverId} compared={compared} by={by} />
         <TopList title="Top albums" items={o.top_albums} kind="album" serverId={serverId} compared={compared} by={by} />
-        <TopList title="Top songs" items={o.top_tracks} kind="track" serverId={serverId} compared={compared} by={by} />
+        <TopList title="Top tracks" items={o.top_tracks} kind="track" serverId={serverId} compared={compared} by={by} />
       </div>
 
       {serverId !== null && (
@@ -299,7 +299,7 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
       ) : rate.isError ? (
         <Notice tone="error">{errorMessage(rate.error)}</Notice>
       ) : !data!.watching ? (
-        <p className="text-sm text-muted">Skips are recorded from now on, for songs played in Plex.</p>
+        <p className="text-sm text-muted">Skips are recorded from now on, for tracks played in Plex.</p>
       ) : data!.plays === 0 ? (
         <p className="text-sm text-muted">No Plex plays in this period.</p>
       ) : (
@@ -332,7 +332,7 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
           )}
           <p className="mt-3 text-xs text-muted">
             Of their plays in Plex, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays
-            aren't counted, since they don't say how much of a song was heard.
+            aren't counted, since they don't say how much of a track was heard.
           </p>
         </>
       )}
@@ -341,7 +341,7 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
 }
 
 const SKIP_KINDS: [SkipKind, string][] = [
-  ['track', 'Songs'],
+  ['track', 'Tracks'],
   ['artist', 'Artists'],
 ]
 
@@ -375,7 +375,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
       ) : !data!.watching ? (
         <p className="text-sm text-muted">
           Skips are recorded from now on: Plekstender checks what's playing in Plex every 10 seconds and notes how far
-          each song got.
+          each track got.
         </p>
       ) : data!.items.length === 0 ? (
         <p className="text-sm text-muted">Nothing skipped in this period.</p>
@@ -401,7 +401,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
       )}
       {data && (
         <p className="mt-3 text-xs text-muted">
-          A play counts as skipped when less than {data.threshold}% of the song was heard and another song started
+          A play counts as skipped when less than {data.threshold}% of the track was heard and another track started
           straight after.{' '}
           <Link to="/settings/listening" className="underline">
             Change

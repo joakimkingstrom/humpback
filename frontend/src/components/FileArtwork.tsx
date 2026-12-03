@@ -99,20 +99,20 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
           </div>
         </section>
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">In the songs</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">In the tracks</h3>
           <div className="flex flex-wrap gap-3">
             {art.covers.map((c) => (
               <Picture
                 key={c.sha1}
                 serverId={serverId}
                 sha1={c.sha1}
-                caption={`${c.files} of ${art.songs} ${art.songs === 1 ? 'song' : 'songs'}${c.width ? ` · ${c.width}×${c.height}` : ''} · ${kb(c.bytes)}`}
+                caption={`${c.files} of ${art.songs} ${art.songs === 1 ? 'track' : 'tracks'}${c.width ? ` · ${c.width}×${c.height}` : ''} · ${kb(c.bytes)}`}
                 warn={c.oversized ? 'Too big for some players' : undefined}
               />
             ))}
             {art.without_cover > 0 && (
               <p className="self-center text-muted">
-                {art.without_cover === art.songs ? 'No song has a cover.' : `${art.without_cover} without a cover.`}
+                {art.without_cover === art.songs ? 'No track has a cover.' : `${art.without_cover} without a cover.`}
               </p>
             )}
           </div>
@@ -123,7 +123,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
         <div className="space-y-3 border-t border-border pt-3">
           {sources.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span>{allSame ? 'Replace the cover in every song with' : 'Put the same cover in every song:'}</span>
+              <span>{allSame ? 'Replace the cover in every track with' : 'Put the same cover in every track:'}</span>
               <Select
                 size="sm"
                 label="Cover to use"
@@ -150,7 +150,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
                   )
                 }
               >
-                Embed in {art.songs} {art.songs === 1 ? 'song' : 'songs'}
+                Embed in {art.songs} {art.songs === 1 ? 'track' : 'tracks'}
               </Button>
             </div>
           )}
@@ -164,7 +164,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
                   busy={save.isPending && save.variables?.source === 'embedded'}
                   onClick={() => save.mutate({ source: 'embedded', sha1: mostUsed.sha1, name: 'cover.jpg' })}
                 >
-                  the songs' cover
+                  the tracks' cover
                 </Button>
               )}
               {art.plex_poster && (
@@ -180,7 +180,7 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
             </div>
           )}
           <p className="text-xs text-muted">
-            Covers put in songs are made JPEGs that players can show (not progressive, at most the size chosen). The
+            Covers put in tracks are made JPEGs that players can show (not progressive, at most the size chosen). The
             pictures they replace are kept: undo puts them back.
           </p>
           {(embed.isSuccess || save.isSuccess) && <Notice>Writing in the background: see the tag history below.</Notice>}
@@ -206,9 +206,9 @@ export function ArtworkSummaryCard({ serverId, canWrite }: { serverId: number; c
       <div className="space-y-3 text-sm">
         <ul className="space-y-1">
           <li>
-            {formatCount(s.songs - s.without_cover)} of {formatCount(s.songs)} songs have a cover in the file.
+            {formatCount(s.songs - s.without_cover)} of {formatCount(s.songs)} tracks have a cover in the file.
           </li>
-          <li>{formatCount(s.folders_without_cover)} folders with songs have no cover.jpg or folder.jpg.</li>
+          <li>{formatCount(s.folders_without_cover)} folders with tracks have no cover.jpg or folder.jpg.</li>
           <li className={s.oversized ? 'text-warn' : undefined}>
             {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} too big for some players
             (over 1000 px or about 1 MB).

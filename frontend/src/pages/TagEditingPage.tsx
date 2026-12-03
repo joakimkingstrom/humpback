@@ -493,7 +493,7 @@ function BulkMusicBrainz({
   return (
     <Dialog
       title="MusicBrainz releases"
-      subtitle="The most likely release for each album: from the release ID already in its files, from identifying the songs by sound, or by searching. Clear matches (every file matched, the same number of tracks, a near-certain find) can be accepted together."
+      subtitle="The most likely release for each album: from the release ID already in its files, from identifying the tracks by sound, or by searching. Clear matches (every file matched, the same number of tracks, a near-certain find) can be accepted together."
       onClose={() => {
         void refresh()
         onClose()

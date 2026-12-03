@@ -84,7 +84,7 @@ export function CastSettings() {
           )}
         </div>
         <p className="text-xs text-muted">
-          The Chromecast fetches each song itself, from the address you opened Plekstender at (a link that works for 12 hours), so cast from an address it can reach:
+          The Chromecast fetches each track itself, from the address you opened Plekstender at (a link that works for 12 hours), so cast from an address it can reach:
           the local one, say, rather than the Tailscale one.
         </p>
         {error && <Notice tone="error">{error}</Notice>}

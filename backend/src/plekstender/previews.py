@@ -219,7 +219,7 @@ async def make_clip(
         if code != 0 or not partial.exists() or partial.stat().st_size == 0:
             partial.unlink(missing_ok=True)
             log.warning("preview of %s failed: %s", part_key, log_text[-800:])
-            raise PreviewError("This song's file couldn't be read.")
+            raise PreviewError("This track's file couldn't be read.")
     partial.replace(target)
     return leading_silence_ms(log_text)
 
@@ -237,7 +237,7 @@ async def get_clip(
         if intro is not None and await asyncio.to_thread(path.exists):
             return Clip(path, intro.leading_silence_ms)
         if not track.part_key:
-            raise PreviewError("Plex has no file for this song.")
+            raise PreviewError("Plex has no file for this track.")
         # Making a clip takes seconds (up to FFMPEG_TIMEOUT, and waits its turn): don't hold
         # a database connection meanwhile, or a few at once can run the pool dry.
         await db.commit()

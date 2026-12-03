@@ -99,7 +99,7 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
         <div className="ko-none">
           <h2 className="font-display text-3xl font-bold">No lyrics to sing to</h2>
           <p className="mt-2 text-[#f1efe9]/75">{item.title} has no timed lyrics.</p>
-          <p className="text-[#f1efe9]/75">{mode === 'karaoke' ? 'Karaoke' : 'Sing along'} carries on with the next song that has them.</p>
+          <p className="text-[#f1efe9]/75">{mode === 'karaoke' ? 'Karaoke' : 'Sing along'} carries on with the next track that has them.</p>
           {next && (
             <p className="mt-4 border-t border-white/10 pt-4 text-sm text-[#f1efe9]/60">
               Up next: <b className="text-[#f1efe9]">{[next.artist, next.title].filter(Boolean).join(' · ')}</b>
@@ -157,12 +157,12 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
                   <span className="ko-lbl">Voice</span>
                   <span className="ko-try">Try</span>
                   <div className="ko-seg is-small bg-white/5" role="group" aria-label="Voice">
-                    <Tooltip content="The song as it is">
+                    <Tooltip content="The track as it is">
                       <button type="button" aria-pressed={!quieter} onClick={() => (setQuieter(false), setVoiceQuieter(false))}>
                         As it is
                       </button>
                     </Tooltip>
-                    <Tooltip content="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some songs better than others.">
+                    <Tooltip content="The middle of the stereo (where the singer usually is) turned down, the bass kept. It works on some tracks better than others.">
                       <button type="button" aria-pressed={quieter} onClick={() => (setQuieter(true), setVoiceQuieter(true))}>
                         Quieter
                       </button>

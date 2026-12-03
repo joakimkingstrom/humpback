@@ -53,7 +53,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
           </Row>
           <Row
             label="Right artist?"
-            note="When guessing songs or albums: say whether a guess (or the artist you pick) is by the right artist. Naming the right artist earns 3 points either way."
+            note="When guessing tracks or albums: say whether a guess (or the artist you pick) is by the right artist. Naming the right artist earns 3 points either way."
           >
             <Segmented
               label="Right artist feedback"
@@ -65,7 +65,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
               onChange={(v) => set({ artist_feedback: v === 'on' })}
             />
           </Row>
-          <Row label="Songs" note="Which songs come up: the cards' order, and which songs play for albums and artists.">
+          <Row label="Tracks" note="Which tracks come up: the cards' order, and which tracks play for albums and artists.">
             <Segmented
               label="Popularity"
               value={form.popularity}
@@ -82,7 +82,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
       <Card title="Playlist">
         <div className="space-y-3 text-sm">
           <p className="text-muted">
-            After a round, a button adds the artist's five most popular songs to this playlist in Plex. It's created
+            After a round, a button adds the artist's five most popular tracks to this playlist in Plex. It's created
             the first time if it doesn't exist.
           </p>
           <label className="block">

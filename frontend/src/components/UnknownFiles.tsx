@@ -47,7 +47,7 @@ function options(file: UnknownFile): { value: string; label: string }[] {
           label: `${rec.artist} · ${rel.title}${facts ? ` (${facts})` : ''} · ${rec.title} · ${score}`,
         })
       }
-      out.push({ value: choiceValue({ recording_id: rec.id }), label: `${rec.artist} · ${rec.title} (just the song) · ${score}` })
+      out.push({ value: choiceValue({ recording_id: rec.id }), label: `${rec.artist} · ${rec.title} (just the track) · ${score}` })
     }
   }
   return out
@@ -75,7 +75,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
     <Card title="Unknown files">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Find out what songs are by how they sound (AcoustID and MusicBrainz), then write their tags.
+          Find out what tracks are by how they sound (AcoustID and MusicBrainz), then write their tags.
         </p>
         <Segmented
           value={kind}

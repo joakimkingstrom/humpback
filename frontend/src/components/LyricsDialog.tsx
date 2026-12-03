@@ -8,19 +8,19 @@ import { Select } from './Select'
 import { Button, Notice, Spinner } from './ui'
 
 const DESTINATIONS: [keyof LyricsDestinations, string, string][] = [
-  ['sidecar', 'Next to each song as .lrc or .txt', 'Synced lyrics as .lrc, plain ones as .txt. Plex and Plexamp read these.'],
+  ['sidecar', 'Next to each track as .lrc or .txt', 'Synced lyrics as .lrc, plain ones as .txt. Plex and Plexamp read these.'],
   [
     'lyricsfile',
-    'Next to each song as a Lyricsfile',
+    'Next to each track as a Lyricsfile',
     '.lyricsfile.yaml, timed word by word when LRCLIB has that. LRCGET and some players read these.',
   ],
-  ['embedded', "In each song's tags", 'The lyrics as plain text, inside the file.'],
+  ['embedded', "In each track's tags", 'The lyrics as plain text, inside the file.'],
 ]
 
 type Progress = { done?: number; total?: number; looked_up?: number; written?: number }
 
 function songs(n: number) {
-  return `${formatCount(n)} ${n === 1 ? 'song' : 'songs'}`
+  return `${formatCount(n)} ${n === 1 ? 'track' : 'tracks'}`
 }
 
 const history = (
@@ -35,10 +35,10 @@ const history = (
  * up first and written afterwards. Both can be undone. `jobId` continues an earlier lookup.
  */
 const LOOKUP_MODES: { value: LyricsLookupMode; label: string }[] = [
-  { value: 'new', label: 'Songs not looked up yet' },
-  { value: 'missing', label: 'Songs without lyrics' },
-  { value: 'unsynced', label: 'Songs without synced lyrics' },
-  { value: 'all', label: 'Every song, again' },
+  { value: 'new', label: 'Tracks not looked up yet' },
+  { value: 'missing', label: 'Tracks without lyrics' },
+  { value: 'unsynced', label: 'Tracks without synced lyrics' },
+  { value: 'all', label: 'Every track, again' },
 ]
 
 export function LyricsPanel({
@@ -136,7 +136,7 @@ export function LyricsPanel({
       </fieldset>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
-        Replace lyrics songs already have
+        Replace lyrics tracks already have
       </label>
     </div>
   )
@@ -153,13 +153,13 @@ export function LyricsPanel({
         <span>
           Write lyrics as they're found
           <span className="block text-xs text-muted">
-            One edit, written 50 songs at a time while the lookup runs: if it stops, what it found is written already.
-            Songs looked up before are written too, without asking LRCLIB again.
+            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already.
+            Tracks looked up before are written too, without asking LRCLIB again.
           </span>
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <Select label="Which songs" value={mode} onChange={setMode} options={LOOKUP_MODES} />
+        <Select label="Which tracks" value={mode} onChange={setMode} options={LOOKUP_MODES} />
         <Button
           variant={jobId === null ? 'primary' : 'secondary'}
           busy={starting}
@@ -301,7 +301,7 @@ export function LyricsPanel({
                   : p.songs === 0
                     ? busy
                       ? 'Nothing to write yet.'
-                      : 'Nothing to write: the songs have these lyrics already, or none were found.'
+                      : 'Nothing to write: the tracks have these lyrics already, or none were found.'
                     : `Writing changes ${songs(p.songs)}: ${[
                         p.lrc && `${formatCount(p.lrc)} .lrc`,
                         p.txt && `${formatCount(p.txt)} .txt`,

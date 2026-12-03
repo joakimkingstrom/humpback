@@ -134,7 +134,7 @@ async def build(
             rng or random.Random(),  # noqa: S311 - not security
         )
         if not songs:
-            raise PlaylistError("No songs match this playlist; nothing was changed in Plex.")
+            raise PlaylistError("No tracks match this playlist; nothing was changed in Plex.")
         client = _client(settings, http, us)
         playlist.plex_playlist_key = await write_to_plex(
             client, server.machine_identifier, playlist, [s.rating_key for s in songs]

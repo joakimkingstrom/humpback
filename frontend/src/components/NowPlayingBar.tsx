@@ -409,7 +409,7 @@ function Controls({ player }: { player: PlayerState }) {
   const settings = usePlayerSettings()
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
-    player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this song)' : 'Repeating this song (click: stop)'
+    player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this track)' : 'Repeating this track (click: stop)'
   return (
     <div className="flex shrink-0 items-center gap-1">
       <IconButton label="Shuffle" tip={player.shuffled ? 'Shuffle: on' : 'Shuffle'} pressed={player.shuffled} onClick={() => void toggleShuffle()}>
@@ -516,7 +516,7 @@ function Progress({ player, onHot }: { player: PlayerState; onHot: (hot: boolean
       ref={line}
       role="slider"
       tabIndex={0}
-      aria-label="Where in the song"
+      aria-label="Where in the track"
       aria-valuemin={0}
       aria-valuemax={Math.round(length)}
       aria-valuenow={Math.round(shown)}

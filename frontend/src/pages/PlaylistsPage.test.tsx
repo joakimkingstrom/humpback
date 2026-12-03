@@ -39,7 +39,7 @@ beforeEach(() => {
     if (path === '/api/servers/1/playlists/preview') {
       const body = await input.clone().json()
       if (body.title_words?.length && body.artists.length === 0) {
-        const songs = [song(9001, 'Love Song')]
+        const songs = [song(9001, 'Love Track')]
         return json({ matched: 1, count: 1, duration_ms: 240_000, artists: 1, top_artists: ['Radiohead'], songs })
       }
       if (body.new_albums && body.artists.length === 0) {
@@ -98,7 +98,7 @@ describe('Playlists', () => {
     expect(screen.getByRole('link', { name: 'New playlist' })).toHaveAttribute('href', '/library/playlists/new')
   })
 
-  it("shows a gig playlist's setlist songs that aren't in the library", async () => {
+  it("shows a gig playlist's setlist tracks that aren't in the library", async () => {
     playlists = [
       {
         id: 7,
@@ -128,7 +128,7 @@ describe('Playlists', () => {
     renderAt('/playlists')
     // On the cover's details.
     fireEvent.click(await screen.findByRole('button', { name: 'Details of Radiohead pre-gig playlist' }))
-    const summary = await screen.findByText("2 of the setlists' 5 songs aren't in your library")
+    const summary = await screen.findByText("2 of the setlists' 5 tracks aren't in your library")
     fireEvent.click(summary)
     expect(screen.getByText('Creep')).toBeInTheDocument()
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
@@ -176,7 +176,7 @@ describe('Playlists', () => {
     expect(within(list).getByRole('heading', { name: 'With its own image' })).toHaveClass('sr-only')
     expect(within(list).getByRole('heading', { name: 'Plex’s own' })).not.toHaveClass('sr-only')
     expect(list.querySelector('img')).toHaveAttribute('src', '/api/servers/1/playlists/1/image?v=abc')
-    expect(within(list).getAllByText('42 songs · 2 h 51 m')).toHaveLength(2)
+    expect(within(list).getAllByText('42 tracks · 2 h 51 m')).toHaveLength(2)
     // The rest is in the details popup.
     fireEvent.click(within(list).getByRole('button', { name: 'Details of With its own image' }))
     const dialog = screen.getByRole('dialog')
@@ -190,7 +190,7 @@ describe('Playlists', () => {
     expect(localStorage.getItem('playlists-view')).toBe('details')
     // Clicking a playlist's image opens it, with every song.
     fireEvent.click(screen.getAllByRole('link', { name: 'Open With its own image' })[0])
-    const songs = await screen.findByRole('list', { name: 'Songs' })
+    const songs = await screen.findByRole('list', { name: 'Tracks' })
     expect(screen.getByRole('heading', { name: 'With its own image' })).toBeInTheDocument()
     // (Each cover's placeholder letter first: there's no cover.)
     expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
@@ -208,7 +208,7 @@ describe('Playlists', () => {
 
   it('builds a playlist from search and suggestions, previews it and saves it', async () => {
     renderAt('/playlists/new')
-    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search artists and songs' }), {
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search artists and tracks' }), {
       target: { value: 'rad' },
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Add Radiohead' }))
@@ -217,7 +217,7 @@ describe('Playlists', () => {
     // Suggestions for the chosen artist, and a live preview.
     fireEvent.click(await screen.findByRole('button', { name: 'Add Portishead' }))
     expect(await screen.findByRole('button', { name: 'Remove Portishead' })).toBeInTheDocument()
-    expect(await screen.findByText('3 songs')).toBeInTheDocument()
+    expect(await screen.findByText('3 tracks')).toBeInTheDocument()
     expect(screen.getAllByText('Glory Box')).toHaveLength(2) // a search result, and in the preview
 
     const save = screen.getByRole('button', { name: 'Create in Plex' })
@@ -274,8 +274,8 @@ describe('Playlists', () => {
     // Named for you (and kept if you'd named it), refreshed weekly.
     expect(await screen.findByDisplayValue('Fresh picks')).toBeInTheDocument()
     expect(await screen.findByText('Karma Police (Remastered)')).toBeInTheDocument() // the preview
-    fireEvent.click(screen.getByRole('button', { name: /Songs from each album/ }))
-    fireEvent.click(await screen.findByRole('option', { name: '5 songs' }))
+    fireEvent.click(screen.getByRole('button', { name: /Tracks from each album/ }))
+    fireEvent.click(await screen.findByRole('option', { name: '5 tracks' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
@@ -286,19 +286,19 @@ describe('Playlists', () => {
     })
   })
 
-  it('starts “Songs about” a word from the word cloud', async () => {
+  it('starts “Tracks about” a word from the word cloud', async () => {
     renderAt('/playlists/new?word=Love')
-    expect(await screen.findByDisplayValue('Songs about Love')).toBeInTheDocument()
-    expect(screen.getByText('Songs with “Love” in the title')).toBeInTheDocument()
-    expect(await screen.findByText('Love Song')).toBeInTheDocument() // the preview
+    expect(await screen.findByDisplayValue('Tracks about Love')).toBeInTheDocument()
+    expect(screen.getByText('Tracks with “Love” in the title')).toBeInTheDocument()
+    expect(await screen.findByText('Love Track')).toBeInTheDocument() // the preview
     expect(screen.getByRole('button', { name: 'Remove “Love”' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
-    expect(saved).toMatchObject({ name: 'Songs about Love', schedule: 'weekly', definition: { title_words: ['Love'] } })
+    expect(saved).toMatchObject({ name: 'Tracks about Love', schedule: 'weekly', definition: { title_words: ['Love'] } })
   })
 
-  it('keeps only covers, or only songs with lyrics of a kind', async () => {
+  it('keeps only covers, or only tracks with lyrics of a kind', async () => {
     renderAt('/playlists/new')
     fireEvent.click(await screen.findByRole('checkbox', { name: 'The best of new albums' }))
     fireEvent.click(screen.getByRole('button', { name: /^Covers/ }))
@@ -315,7 +315,7 @@ describe('Playlists', () => {
 
   it('makes a playlist of every cover, with no artist chosen', async () => {
     renderAt('/playlists/new')
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Every cover song/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Every cover/ }))
     expect(screen.getByDisplayValue('Covers')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))

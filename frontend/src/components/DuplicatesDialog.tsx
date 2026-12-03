@@ -51,7 +51,7 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
   return (
     <Dialog
       title="Duplicate files"
-      subtitle="Songs kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .plekstender-duplicates, in the music folder, which Plex doesn't look in. Undo moves them back."
+      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .plekstender-duplicates, in the music folder, which Plex doesn't look in. Undo moves them back."
       onClose={() => {
         void refresh()
         onClose()
@@ -167,7 +167,7 @@ function Results({
         <p>
           {found.total_groups === 0
             ? `No duplicates among ${formatCount(found.files)} files.`
-            : `${formatCount(found.total_groups)} ${found.total_groups === 1 ? 'song is' : 'songs are'} here more than once.`}
+            : `${formatCount(found.total_groups)} ${found.total_groups === 1 ? 'track is' : 'tracks are'} here more than once.`}
           {found.groups.length < found.total_groups && ` The first ${formatCount(found.groups.length)} are shown.`}
         </p>
         <Button variant="ghost" size="xs" busy={again} onClick={onAgain}>

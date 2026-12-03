@@ -70,7 +70,7 @@ export function sessionKind(saved: Pick<SavedSession, 'source' | 'station'>): st
     case 'artist':
       return 'An artist'
     default:
-      return 'Songs'
+      return 'Tracks'
   }
 }
 

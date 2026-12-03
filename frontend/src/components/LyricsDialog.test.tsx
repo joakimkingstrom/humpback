@@ -62,26 +62,26 @@ it('looks up lyrics for the chosen albums, previews them and writes them as an e
   // Looked up first, written afterwards.
   fireEvent.click(screen.getByRole('checkbox', { name: /Write lyrics as they're found/ }))
   // Only the songs without lyrics, however recently LRCLIB was asked.
-  fireEvent.click(screen.getByRole('button', { name: 'Which songs' }))
-  fireEvent.click(await screen.findByRole('option', { name: 'Songs without lyrics' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Which tracks' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Tracks without lyrics' }))
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
-  expect(await screen.findByText('Writing changes 2 songs: 1 .lrc, 1 .txt.')).toBeInTheDocument()
+  expect(await screen.findByText('Writing changes 2 tracks: 1 .lrc, 1 .txt.')).toBeInTheDocument()
   expect(await posted('/api/servers/1/files/lyrics')).toEqual([{ albums: [200, 201], mode: 'missing', again: false, write: null }])
-  expect(screen.getByText(/Of 3 songs; 1 already had lyrics/)).toBeInTheDocument()
+  expect(screen.getByText(/Of 3 tracks; 1 already had lyrics/)).toBeInTheDocument()
   expect(screen.getByText('.txt · replaces lyrics it had · Karma police')).toBeInTheDocument()
   expect(screen.getByText('.lrc · word-synced · Please could you stop the noise')).toBeInTheDocument()
   expect(screen.getByText('Word-synced').nextElementSibling).toHaveTextContent('1')
 
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each song's tags/ }))
-  expect(await screen.findByText('Writing changes 2 songs: 1 .lrc, 1 .txt, 1 in tags.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
+  expect(await screen.findByText('Writing changes 2 tracks: 1 .lrc, 1 .txt, 1 in tags.')).toBeInTheDocument()
   // Nowhere to write: nothing to do.
-  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each song as \.lrc or \.txt/ }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each song's tags/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as \.lrc or \.txt/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
   expect(await screen.findByText('Choose where to write them.')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each song as \.lrc or \.txt/ }))
-  fireEvent.click(screen.getByRole('checkbox', { name: /In each song's tags/ }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Write lyrics to 2 songs' }))
-  expect(await screen.findByText(/Writing lyrics to 2 songs\. Undo it from the edit history/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as \.lrc or \.txt/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /In each track's tags/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Write lyrics to 2 tracks' }))
+  expect(await screen.findByText(/Writing lyrics to 2 tracks\. Undo it from the edit history/)).toBeInTheDocument()
   expect(await posted('/api/servers/1/files/lyrics/5/apply')).toEqual([
     { sidecar: true, lyricsfile: false, embedded: true, overwrite: false },
   ])
@@ -97,7 +97,7 @@ it("can't write while writing to files is off", async () => {
   )
   expect(screen.getByText(/for the whole library/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
-  expect(await screen.findByRole('button', { name: 'Write lyrics to 2 songs' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Write lyrics to 2 tracks' })).toBeDisabled()
   expect(screen.getByText(/Writing to the files is off/)).toBeInTheDocument()
 })
 
@@ -111,9 +111,9 @@ it('writes lyrics as they are found, as one edit', async () => {
     </QueryClientProvider>,
   )
   expect(screen.getByRole('checkbox', { name: /Write lyrics as they're found/ })).toBeChecked()
-  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each song as a Lyricsfile/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Next to each track as a Lyricsfile/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Look up lyrics' }))
-  expect(await screen.findByText(/Looking up and writing lyrics… 40 of 100 songs · 25 files written/)).toBeInTheDocument()
+  expect(await screen.findByText(/Looking up and writing lyrics… 40 of 100 tracks · 25 files written/)).toBeInTheDocument()
   expect(await posted('/api/servers/1/files/lyrics')).toEqual([
     { albums: [], mode: 'new', again: false, write: { sidecar: true, lyricsfile: true, embedded: false, overwrite: false } },
   ])

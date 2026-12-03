@@ -28,7 +28,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
   const after = shows === 'shown' ? ahead : shows === 'next' && halfway ? ahead.slice(0, 1) : []
   const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
   const hiddenLine =
-    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next song shows halfway through this one' : null
+    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next track shows halfway through this one' : null
   const now = player.items[player.index]
   return (
     <>

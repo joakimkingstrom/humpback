@@ -13,11 +13,11 @@ import { formatCount, formatDay, formatTime } from '../format'
 
 const KINDS: [RatedKind | 'all', string][] = [
   ['all', 'Everything'],
-  ['track', 'Songs'],
+  ['track', 'Tracks'],
   ['album', 'Albums'],
   ['artist', 'Artists'],
 ]
-const KIND_LABEL: Record<RatedKind, string> = { track: 'Song', album: 'Album', artist: 'Artist' }
+const KIND_LABEL: Record<RatedKind, string> = { track: 'Track', album: 'Album', artist: 'Artist' }
 
 /** Day headings: Today, Yesterday, then the date (in the viewer's time zone). */
 function dayLabel(iso: string | null): string {

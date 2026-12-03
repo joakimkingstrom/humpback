@@ -66,7 +66,7 @@ it('names the file as Plex has it', () => {
   expect(formatLabel({ ...item, codec: null })).toBeNull()
 })
 
-it('shows nothing until something plays, then the song, its controls and the queue', async () => {
+it('shows nothing until something plays, then the track, its controls and the queue', async () => {
   const { NowPlayingBar } = await import('./NowPlayingBar')
   const engine = await import('../player/engine')
   const { container } = render(
@@ -84,7 +84,7 @@ it('shows nothing until something plays, then the song, its controls and the que
   for (const name of ['Shuffle', 'Previous', 'Pause', 'Next', 'Repeat', 'Stop and close the player', 'Queue', 'Mute', 'Volume']) {
     expect(screen.getByLabelText(name)).toBeInTheDocument()
   }
-  expect(screen.getByRole('slider', { name: 'Where in the song' })).toHaveAttribute('aria-valuemax', '383')
+  expect(screen.getByRole('slider', { name: 'Where in the track' })).toHaveAttribute('aria-valuemax', '383')
 
   // The format: a click shows the signal path.
   fireEvent.click(screen.getByRole('button', { name: 'FLAC 16/44.1' }))

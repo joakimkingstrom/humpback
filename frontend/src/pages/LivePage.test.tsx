@@ -261,7 +261,7 @@ describe('LivePage', () => {
 
     // A playlist of what they've been playing lately, made now.
     fireEvent.click(screen.getAllByRole('button', { name: 'Make a playlist for this gig' }).at(-1)!)
-    expect(await screen.findByText(/Playlist ready: 12 songs, 2 not in your library/)).toBeInTheDocument()
+    expect(await screen.findByText(/Playlist ready: 12 tracks, 2 not in your library/)).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('button', { name: 'Star' }))
     await vi.waitFor(async () => {
