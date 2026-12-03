@@ -1,0 +1,224 @@
+import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
+import { api, ApiError, errorMessage, unwrap } from '../api/client'
+import { fetchItemRadio } from '../api/player'
+import { usePlayerSettings } from '../api/hooks'
+import type { RadioStation } from '../api/radio'
+import { queueSongs, showError, start, startStation } from './engine'
+
+/**
+ * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
+ * artist or a radio, with only what applies. Opened by the "…" on a cover or a song (1-tap),
+ * by a click on it (2-tap: the choice is the second tap), or by a right click either way.
+ */
+
+export type MenuTarget =
+  | { kind: 'album'; serverId: number; key: number; title: string; artist?: string | null; artistKey?: number | null; thumb?: string | null }
+  | {
+      kind: 'song'
+      serverId: number
+      key: number
+      title: string
+      artist?: string | null
+      album?: string | null
+      albumKey?: number | null
+      artistKey?: number | null
+      thumb?: string | null
+      /** The list it's in (an album's songs): Play plays from here. */
+      songs?: number[]
+    }
+  | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
+  | { kind: 'station'; serverId: number; station: string; title: string }
+  /** One of Plekstender's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
+  | { kind: 'playlist'; serverId: number; id: number; plexKey: number | null; title: string; thumb?: string | null }
+  /** One of your stations (Plekstender's own radio). */
+  | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
+
+export type Open = { target: MenuTarget; x: number; y: number }
+let open: Open | null = null
+const listeners = new Set<() => void>()
+const set = (next: Open | null) => {
+  open = next
+  listeners.forEach((l) => l())
+}
+
+/** Open the menu for `target`, at the pointer (a right click) or under an element. */
+export function openQuickMenu(target: MenuTarget, at: { x: number; y: number } | Element) {
+  if (at instanceof Element) {
+    const r = at.getBoundingClientRect()
+    set({ target, x: r.left, y: r.bottom + 4 })
+  } else set({ target, ...at })
+}
+
+export function closeQuickMenu() {
+  set(null)
+}
+
+/** Props for a cover or a row: a right click opens the menu; in 2-tap mode a click does too. */
+export function useMenuOpeners(target: MenuTarget) {
+  const { tap } = usePlayerSettings()
+  return {
+    twoTap: tap === 'two',
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault()
+      openQuickMenu(target, { x: e.clientX, y: e.clientY })
+    },
+    /** For the click on a cover in 2-tap mode (call it from onClick; it says if it opened). */
+    tapped: (e: ReactMouseEvent): boolean => {
+      if (tap !== 'two') return false
+      e.preventDefault()
+      e.stopPropagation()
+      openQuickMenu(target, { x: e.clientX, y: e.clientY })
+      return true
+    },
+  }
+}
+
+// --- what's in it -----------------------------------------------------------------------------
+
+/** `more`: it opens a page of the menu (it stays open) rather than doing something. */
+export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean }
+
+/** A song's, an album's or an artist's radio: the station Plex keeps for it (as Plexamp
+ * starts one). */
+async function radio(serverId: number, key: number, title: string) {
+  try {
+    const station = await fetchItemRadio(serverId, key)
+    await start(serverId, { kind: 'station', station: station.station }, `${title} radio`)
+  } catch (error) {
+    showError(error instanceof ApiError && error.status === 404 ? `Plex has no radio for ${title}.` : errorMessage(error))
+  }
+}
+
+export async function albumSongs(serverId: number, key: number): Promise<number[]> {
+  const album = await unwrap(api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }))
+  return album.tracks.map((t) => t.rating_key)
+}
+
+/** Only what applies: play next and add to the queue when something's playing; going to the
+ * album or artist when you're not on its page; versions when there are some. */
+export function menuItems(
+  t: MenuTarget,
+  ctx: {
+    playing: boolean
+    path: string
+    versions: boolean
+    go: (to: string) => void
+    showVersions: () => void
+    /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
+    pinned?: boolean
+    togglePin?: () => void
+    /** Public links are on: the item to share an album or a song. */
+    share?: () => void
+    /** Public links are on: a playlist's items to make a mix tape or burn a CD of it. */
+    mix?: (kind: 'tape' | 'cd') => void
+    /** A song's 40-second preview (Play has no preview button on its rows), and whether it's
+     * playing now (the item stops it). */
+    preview?: () => void
+    previewing?: boolean
+    /** Songs and albums: the page of your playlists to add it to. */
+    addTo?: () => void
+  },
+): MenuItem[] {
+  const items: MenuItem[] = []
+  const add = (id: string, label: string, icon: string, action: () => void | Promise<void>, more = false) => items.push({ id, label, icon, action, more })
+  const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
+  const pin = () => {
+    if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
+    return items
+  }
+  if (t.kind === 'station') {
+    add('play', `Play ${t.title}`, ICONS.play, () => start(t.serverId, { kind: 'station', station: t.station }, t.title))
+    return pin()
+  }
+  if (t.kind === 'radio') {
+    const st = t.station
+    add('play', `Play ${t.title}`, ICONS.play, () => startStation(t.serverId, { id: st.id, name: st.name, spec: st, rules: st.rules }))
+    if (ctx.path !== `/play/radios/${st.id}`) add('edit', 'Edit the station', ICONS.edit, () => ctx.go(`/play/radios/${st.id}`))
+    return pin()
+  }
+  if (t.kind === 'playlist') {
+    const key = t.plexKey
+    if (key !== null) {
+      add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'playlist', key }, t.title))
+      add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
+    }
+    if (ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
+    if (ctx.mix) {
+      const mix = ctx.mix
+      add('tape', 'Make a mix tape', ICONS.tape, () => mix('tape'))
+      add('cd', 'Burn a CD', ICONS.cd, () => mix('cd'))
+    }
+    return pin()
+  }
+  if (t.kind === 'album') {
+    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'album', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'album', key: t.key, shuffle: true }, t.title))
+    if (ctx.playing) {
+      add('next', 'Play next', ICONS.next, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'next', t.title))
+      add('queue', 'Add to the queue', ICONS.queue, async () => queueSongs(t.serverId, await albumSongs(t.serverId, t.key), 'end', t.title))
+    }
+    add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+    addTo()
+    if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
+    if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
+    if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
+    return pin()
+  }
+  if (t.kind === 'artist') {
+    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'artist', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'artist', key: t.key, shuffle: true }, t.title))
+    add('radio', 'Artist radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+    if (ctx.path !== `/library/artists/${t.key}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.key}`))
+    return pin()
+  }
+  // A song.
+  const songs = t.songs?.length ? t.songs : [t.key]
+  add('play', 'Play', ICONS.play, () =>
+    start(t.serverId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
+  )
+  if (ctx.playing) {
+    add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
+    add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
+  }
+  add('radio', 'Song radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
+  if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
+  if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
+  addTo()
+  if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
+  if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
+  if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
+  return items
+}
+
+const ICONS = {
+  play: 'M7 4.5v15l13-7.5z',
+  // A preview: a note (not a play icon: the song's own play button is beside it).
+  note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  stop: 'M6 6h12v12H6z',
+  listAdd: 'M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6',
+  shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
+  next: 'M3 6h12M3 12h12M3 18h7M17 13l4 3-4 3z',
+  queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',
+  radio: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
+  versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
+  album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
+  tape: 'M4.5 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6.5 19l1.5-3.5h8l1.5 3.5',
+  cd: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M12 6a6 6 0 0 0-6 6',
+  edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
+  pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
+  unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
+}
+
+/** The menu that's open (for the one QuickMenu in the layout). */
+export function useOpenMenu(): Open | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => open,
+    () => open,
+  )
+}

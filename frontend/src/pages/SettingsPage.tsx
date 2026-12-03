@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import { ColorPicker, Stepper } from '../components/controls'
 import { BRAND, PRESETS } from '../accent'
 import { Tooltip } from '../components/Tooltip'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useLibrarySettings, useMe, usePopularityPreview, useSetPreferences, useUpdateLibrarySettings } from '../api/hooks'
 import { useActiveServer } from '../api/library'
@@ -59,7 +59,6 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     {
       name: 'You',
       sections: [
-        { to: '/settings', label: 'Servers', end: true, keywords: 'Plex server connect reconnect disconnect music library' },
         { to: '/settings/scrobbling', label: 'Scrobbling', keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays' },
         { to: '/settings/listening', label: 'Listening history', keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete' },
         { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
@@ -135,9 +134,23 @@ const ELSEWHERE: Group = {
   name: 'Elsewhere',
   sections: [
     {
+      to: '/settings',
+      label: 'Common: theme, appearance, Plex server',
+      end: true,
+      keywords: 'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
+    },
+    { to: '/settings/player/playing', label: 'Player: playing', keywords: 'play 1-tap 2-tap tap quick menu' },
+    { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
+    { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'autoplay radio degrees roam moar' },
+    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'sidebar mini player size cover side track list flip' },
+    { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
+    { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
+    { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
+    { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
+    {
       to: '/profile',
       label: 'Your profile',
-      keywords: 'theme light dark appearance background album covers blur accent colour lyrics icons song previews play button achievements phone start page',
+      keywords: 'notifications lyrics icons song previews play button achievements phone start page',
     },
   ],
 }
@@ -191,9 +204,30 @@ export function SettingsLayout() {
     `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
   const subLink = ({ isActive }: { isActive: boolean }) =>
     `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
+  const tab =
+    pathname === '/settings' || pathname === '/settings/'
+      ? 'common'
+      : pathname.startsWith('/settings/player')
+        ? 'player'
+        : pathname.startsWith('/settings/about')
+          ? 'about'
+          : 'app'
+  const tabs = (
+    <SettingsTabsNav tab={tab} />
+  )
+  if (tab !== 'app') {
+    return (
+      <>
+        <PageTitle>Settings</PageTitle>
+        {tabs}
+        <Outlet />
+      </>
+    )
+  }
   return (
     <>
       <PageTitle>Settings</PageTitle>
+      {tabs}
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label="Settings" className="hidden lg:block">
           <SettingsSearch
@@ -250,6 +284,32 @@ export function SettingsLayout() {
         </div>
       </div>
     </>
+  )
+}
+
+type Tab = 'app' | 'player' | 'common' | 'about'
+
+/** App (this app's settings, as they were), Player, Common (what both use), and About. */
+function SettingsTabsNav({ tab }: { tab: Tab }) {
+  const tabs: [Tab, string, string][] = [
+    ['app', 'App', '/settings/scrobbling'],
+    ['player', 'Player', '/settings/player'],
+    ['common', 'Common', '/settings'],
+    ['about', 'About', '/settings/about'],
+  ]
+  return (
+    <nav aria-label="Settings tabs" className="mb-6 flex gap-6 border-b border-border">
+      {tabs.map(([id, label, to]) => (
+        <Link
+          key={id}
+          to={to}
+          aria-current={tab === id ? 'page' : undefined}
+          className={`-mb-px border-b-2 px-1 pb-2 text-[15px] font-semibold ${tab === id ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'}`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   )
 }
 

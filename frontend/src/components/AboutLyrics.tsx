@@ -1,0 +1,224 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { imageUrl, useAlbum, useArtist, useArtistMembers } from '../api/library'
+import { formatCount } from '../format'
+import { Stars } from './library'
+import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
+import { countryFlag, countryName } from '../places'
+import { seek, type PlayerState } from '../player/engine'
+import { closeNowPlaying } from '../player/nowPlaying'
+
+/** About (the artist, the album) and the lyrics following the song: in now playing's panel,
+ * and in the panel beside the page. */
+
+export function useLyrics(serverId: number, ratingKey: number) {
+  return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
+}
+
+export function About({ serverId, item }: { serverId: number; item: QueueItem }) {
+  const artist = useArtist(serverId, item.artist_rating_key ?? 0)
+  const album = useAlbum(serverId, item.album_rating_key ?? 0)
+  const members = useArtistMembers(serverId, item.artist_rating_key ?? 0)
+  const navigate = useNavigate()
+  const go = (to: string) => {
+    closeNowPlaying()
+    navigate(to)
+  }
+  const a = item.artist_rating_key ? artist.data : undefined
+  const al = item.album_rating_key ? album.data : undefined
+  const band = members.data?.status === 'done' ? members.data.members : []
+  // Formed: when the first of them joined (MusicBrainz).
+  const formed = band.map((m) => Number(m.begin?.slice(0, 4))).filter((y) => y > 0).sort((x, y) => x - y)[0]
+  const genres = (a?.tags ?? []).filter((t) => t.kind === 'genre').slice(0, 2).map((t) => t.name)
+  const flag = a?.country ? countryFlag(a.country) : null
+  const facts: [string, string][] = [
+    ...(formed ? [['Formed', String(formed)] as [string, string]] : []),
+    ...(a?.country ? [['From', countryName(a.country)] as [string, string]] : []),
+    ...(genres.length ? [[genres.length > 1 ? 'Genres' : 'Genre', genres.join(', ')] as [string, string]] : []),
+  ]
+  const picture = a ? imageUrl(serverId, a.art ?? a.thumb, 900) : null
+  return (
+    <div className="relative space-y-6 text-sm leading-relaxed">
+      {/* The faded flag of where they're from, behind it all. */}
+      {flag && (
+        <span aria-hidden className="pointer-events-none absolute -right-2 bottom-6 select-none text-[9rem] leading-none opacity-[0.1]">
+          {flag}
+        </span>
+      )}
+      {a && (
+        <section className="relative">
+          <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
+          <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
+            <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline">
+              {a.title}
+            </button>
+            {flag && (
+              <span role="img" aria-label={`From ${countryName(a.country!)}`} className="text-xl">
+                {flag}
+              </span>
+            )}
+          </h3>
+          {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
+          {facts.length > 0 && (
+            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+              {facts.map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">{k}</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+      )}
+      {band.length > 0 && (
+        <section className="relative">
+          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Members</h4>
+          <ul className="space-y-1.5">
+            {band.slice(0, 8).map((m) => (
+              <li key={m.mbid} className={`flex items-center gap-2.5 ${m.current ? '' : 'opacity-60'}`}>
+                <Initials name={m.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{m.name}</span>
+                  {m.instruments.length > 0 && <span className="block truncate text-xs text-muted">{m.instruments.slice(0, 3).join(', ')}</span>}
+                </span>
+                <span className="shrink-0 text-xs text-muted tabular-nums">
+                  {m.begin?.slice(0, 4) ?? ''}–{m.end?.slice(0, 4) ?? ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {al && (
+        <section className="relative">
+          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">The album</h4>
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-1.5">
+            <button type="button" onClick={() => go(`/library/albums/${al.rating_key}`)} className="font-semibold hover:underline">
+              {al.title}
+            </button>
+            {al.year && <span className="text-muted">· {al.year}</span>}
+            {al.critic_rating !== null && al.critic_rating !== undefined && (
+              <>
+                <span className="text-muted">·</span>
+                <Stars rating={al.critic_rating} />
+              </>
+            )}
+          </p>
+          {al.summary ? <p className="whitespace-pre-line text-muted">{al.summary}</p> : <p className="text-muted">No review of this album.</p>}
+          <p className="mt-2 text-xs text-muted">
+            {[al.summary ? "The review from the album's Plex metadata" : null, `played ${formatCount(al.plays)} ${al.plays === 1 ? 'time' : 'times'} here`, al.user_rating ? 'your rating' : null]
+              .filter(Boolean)
+              .join(' · ')}
+            {al.user_rating ? (
+              <>
+                {' '}
+                <Stars rating={al.user_rating} className="align-middle" />
+              </>
+            ) : null}
+          </p>
+        </section>
+      )}
+      {a && a.similar.length > 0 && (
+        <section className="relative">
+          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar</h4>
+          <div className="flex flex-wrap gap-1.5">
+            {a.similar.slice(0, 10).map((x) =>
+              x.rating_key ? (
+                <button key={x.name} type="button" onClick={() => go(`/library/artists/${x.rating_key}`)} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border">
+                  {x.name}
+                </button>
+              ) : (
+                <span key={x.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
+                  {x.name}
+                </span>
+              ),
+            )}
+          </div>
+        </section>
+      )}
+      {a && (
+        <p className="relative text-xs text-muted">
+          The bio from Plex{band.length ? '; the members from MusicBrainz' : ''}; the picture from fanart.tv when Plex has none.
+        </p>
+      )}
+      {!a && !al && <p className="text-muted">Nothing to tell about this one.</p>}
+    </div>
+  )
+}
+
+/** The artist's picture: Plex's when it has one, else fanart.tv's background; nothing when
+ * neither has one. */
+function ArtistPicture({ serverId, artistKey, plex }: { serverId: number; artistKey: number; plex: string | null }) {
+  const fanart = `/api/servers/${serverId}/library/artists/${artistKey}/fanart/background`
+  const [src, setSrc] = useState<string | null>(plex ?? fanart)
+  if (!src) return null
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={() => setSrc(src === fanart ? null : fanart)}
+      className="-mx-5 -mt-1 mb-4 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none object-cover object-[50%_30%] [mask-image:linear-gradient(black_60%,transparent)]"
+    />
+  )
+}
+
+function Initials({ name }: { name: string }) {
+  const letters = name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+  return (
+    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: `hsl(${hue} 35% 38%)` }}>
+      {letters}
+    </span>
+  )
+}
+
+/** The lyrics, following the song: the line being sung lit (and kept in view), its words lit
+ * as they're sung when the file has them; a click on a line goes there. */
+export function LyricsView({ serverId, item, player }: { serverId: number; item: QueueItem; player: PlayerState }) {
+  const lyrics = useLyrics(serverId, item.rating_key)
+  const box = useRef<HTMLOListElement>(null)
+  const ms = player.position * 1000
+  const lines = lyrics.data?.lines ?? []
+  const timed = lyrics.data?.kind === 'word' || lyrics.data?.kind === 'synced'
+  let now = -1
+  if (timed) for (let i = 0; i < lines.length; i++) if ((lines[i].time_ms ?? 0) <= ms) now = i
+  useEffect(() => {
+    // The panel's list scrolls (not the page: scrollIntoView would shift the whole view).
+    const el = box.current?.children[now] as HTMLElement | undefined
+    const scroller = box.current?.parentElement
+    if (now < 0 || !el || !scroller) return
+    scroller.scrollTo?.({ top: el.offsetTop - scroller.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' })
+  }, [now])
+  if (lyrics.isPending) return <p className="text-muted">Looking for the lyrics…</p>
+  if (!lines.length) return <p className="text-muted">No lyrics for this song in its files or in Plex.</p>
+  return (
+    <ol ref={box} className="space-y-3 py-[30vh] font-display text-xl font-bold leading-snug">
+      {lines.map((line, i) => (
+        <li key={i}>
+          <button
+            type="button"
+            disabled={!timed}
+            onClick={() => line.time_ms !== null && seek(line.time_ms / 1000)}
+            className={`text-left transition-colors ${!timed ? 'cursor-default text-text' : i === now ? 'text-text' : i < now ? 'text-muted/70 hover:text-text' : 'text-muted hover:text-text'}`}
+          >
+            {line.words.length && i === now
+              ? line.words.map((w, j) => (
+                  <span key={j} className={w.time_ms <= ms ? 'text-accent' : ''}>
+                    {w.text}{' '}
+                  </span>
+                ))
+              : line.text || '♪'}
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}

@@ -10,10 +10,10 @@ from __future__ import annotations
 import datetime as dt
 import random
 from collections import Counter
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Path, Query
-from sqlalchemy import extract, func, select, text
+from sqlalchemy import and_, extract, func, select, text
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.library import _album_count, _artist_summary, plays_of, visible
@@ -27,6 +27,9 @@ from plekstender.api.schemas import (
     ColoursOut,
     CountryArtists,
     CoverFamily,
+    CoverStatArtist,
+    CoverStatSong,
+    CoverStatsOut,
     DecadeCount,
     FileTypeCount,
     GrowthPoint,
@@ -39,10 +42,19 @@ from plekstender.api.schemas import (
 )
 from plekstender.artist_countries import ArtistKey, countries_for
 from plekstender.cover_colours import ORDER, family
-from plekstender.db.models import Album, AlbumColour, Artist, Gig, MediaFile, Track, UserServer
+from plekstender.db.models import (
+    Album,
+    AlbumColour,
+    Artist,
+    Gig,
+    MediaFile,
+    SongCover,
+    Track,
+    UserServer,
+)
 from plekstender.gigs.seen_live import seen_live
 from plekstender.library_stats import words
-from plekstender.sync.parse import normalise_artist
+from plekstender.sync.parse import normalise_artist, normalise_title
 
 router = APIRouter(prefix="/api/servers/{server_id}/library/stats", tags=["library"])
 
@@ -561,5 +573,135 @@ async def seen_live_share(server_id: int, db: DbDep, user: UserDep) -> SeenLiveO
                 seen=n,
             )
             for _, n, key in ranked
+        ],
+    )
+
+
+# Not artists: compilations' album artist, and songs with no artist.
+NOT_ARTISTS = {"", "various artists", "various", "va", "unknown artist"}
+TOP = 10
+MIN_VERSIONS = 2  # a song with one cover isn't "most versions"
+
+
+@router.get("/covers", response_model=CoverStatsOut)
+async def cover_stats(server_id: int, db: DbDep, user: UserDep) -> CoverStatsOut:
+    """Cover songs as the library has them: the artists with the most covers, the artists
+    others cover most, and the songs with the most covers. Only as complete as the lookups
+    (`checked` of `songs`)."""
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Track, user.id, us)
+    link = and_(SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm)
+    named = (Track.artist_key.is_not(None), Track.artist_key.notin_(NOT_ARTISTS))
+
+    # Each song once, whichever releases have it (one row a song in song_covers).
+    songs = (
+        select(Track.artist_key, func.min(SongCover.status).label("status"))
+        .join(state, cond)
+        .outerjoin(SongCover, link)
+        .where(*where, *named)
+        .group_by(Track.artist_key, Track.title_norm)
+        .subquery()
+    )
+    total, checked, covers = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count(songs.c.status),
+                func.count().filter(songs.c.status == "cover"),
+            ).select_from(songs)
+        )
+    ).one()
+
+    rows = (
+        await db.execute(
+            select(
+                Track.artist_key,
+                func.min(Track.original_title),
+                SongCover.original_artist,
+                SongCover.original_title,
+                SongCover.original_url,
+            )
+            .join(state, cond)
+            .join(SongCover, link)
+            .where(*where, *named, SongCover.status == "cover")
+            .group_by(
+                Track.artist_key,
+                Track.title_norm,
+                SongCover.original_artist,
+                SongCover.original_title,
+                SongCover.original_url,
+            )
+        )
+    ).all()
+
+    by_artist = Counter[str]()  # covers by each artist
+    credits: dict[str, str] = {}
+    originals: dict[str, tuple[str, set[str], int]] = {}  # their songs covered: name, who, how many
+    versions: dict[str, dict[str, Any]] = {}
+    for artist_key, credit, original_artist, original_title, original_url in rows:
+        if artist_key is None:
+            continue
+        by_artist[artist_key] += 1
+        if credit:
+            credits.setdefault(artist_key, credit)
+        owner = normalise_artist(original_artist) if original_artist else ""
+        if owner and owner not in NOT_ARTISTS:
+            name, who, n = originals.get(owner, (original_artist or owner, set(), 0))
+            originals[owner] = (name, who | {artist_key}, n + 1)
+        if original_title:
+            key = original_url or f"{owner}|{normalise_title(original_title)}"
+            entry = versions.setdefault(
+                key, {"title": original_title, "artist": original_artist, "who": set(), "n": 0}
+            )
+            entry["who"].add(artist_key)
+            entry["n"] += 1
+
+    top_covers = sorted(by_artist.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP]
+    top_covered = sorted(originals.items(), key=lambda kv: (-kv[1][2], kv[1][0].lower()))[:TOP]
+    top_versions = sorted(
+        (v for v in versions.values() if v["n"] >= MIN_VERSIONS),
+        key=lambda v: (-v["n"], v["title"].lower()),
+    )[:TOP]
+
+    # Those in the library, by name: their page and photo.
+    wanted = (
+        {k for k, _ in top_covers}
+        | {k for k, _ in top_covered}
+        | {normalise_artist(v["artist"]) for v in top_versions if v["artist"]}
+    )
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    known = {
+        key: (rk, title, thumb)
+        for key, rk, title, thumb in (
+            await db.execute(
+                select(Artist.name_key, Artist.rating_key, Artist.title, Artist.thumb)
+                .join(a_state, a_cond)
+                .where(*a_where, Artist.name_key.in_(wanted))
+            )
+        ).all()
+        if key is not None
+    }
+
+    def artist(key: str, fallback: str, count: int, others: int) -> CoverStatArtist:
+        rk, title, thumb = known.get(key, (None, None, None))
+        return CoverStatArtist(
+            name=title or fallback, rating_key=rk, thumb=thumb, songs=count, artists=others
+        )
+
+    return CoverStatsOut(
+        songs=total,
+        checked=checked,
+        covers=covers,
+        most_covers=[artist(k, credits.get(k) or k, n, 0) for k, n in top_covers],
+        most_covered=[artist(k, name, n, len(who)) for k, (name, who, n) in top_covered],
+        most_versions=[
+            CoverStatSong(
+                title=v["title"],
+                artist=v["artist"],
+                artist_rating_key=known.get(normalise_artist(v["artist"] or ""), (None,))[0],
+                versions=v["n"],
+                artists=len(v["who"]),
+            )
+            for v in top_versions
         ],
     )
