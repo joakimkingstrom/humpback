@@ -32,6 +32,7 @@ import { Button, Card, Notice, Spinner } from '../components/ui'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatRelative } from '../format'
 import { useRangeSelection } from '../selection'
+import { Select } from '../components/Select'
 
 type Tab = CoverSource | 'upload'
 
@@ -175,20 +176,16 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
               size="sm"
             />
           </div>
-          <label className="space-y-1">
-            <span className="block">Sort</span>
-            <select
+          <div className="space-y-1">
+            <span id="covers-sort" className="block">Sort</span>
+            <Select<CoverSort>
+              labelledBy="covers-sort"
+              size="sm"
               value={sort}
-              onChange={(e) => setSort(e.target.value as CoverSort)}
-              className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-xs text-text"
-            >
-              {SORTS.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setSort}
+              options={SORTS.map(([value, label]) => ({ value, label }))}
+            />
+          </div>
         </div>
         {((show !== 'all' && (albums.data?.pages[0]?.total ?? 0) > 0) || ticked.selected.size > 0) && (
           <BestMatches

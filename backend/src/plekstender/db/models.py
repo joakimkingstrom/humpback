@@ -1463,13 +1463,16 @@ class ShareLink(Base):
     """A public link to an album or a song, or a mix tape or a CD (plekstender.sharing): its
     token, whose it is, what it shares (with its name, as it was), when it ends, and how often
     it's been played. A mix tape or a CD (made from a playlist: rating_key is the playlist's id)
-    has its songs, its look (a MixLook) and maybe a picture."""
+    has its songs, its look (a MixLook) and maybe a picture. The token is kept as its SHA-256
+    (to find the link by) and encrypted (to show its maker the link again): the database alone
+    gives no working link."""
 
     __tablename__ = "share_links"
     __table_args__ = (Index("ix_share_links_user", "user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    token: Mapped[str] = mapped_column(String(64), unique=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token_enc: Mapped[str] = mapped_column(Text)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))  # album | song

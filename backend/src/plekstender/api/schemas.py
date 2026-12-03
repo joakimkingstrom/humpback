@@ -3878,6 +3878,9 @@ class MixLook(BaseModel):
     )
 
 
+MIX_PICTURE_MAX = 3_000_000  # a mix's picture, as a data: URL (kept, or on its link)
+
+
 class MixIn(BaseModel):
     """A mix tape or a CD as it's left, to come back to."""
 
@@ -3887,7 +3890,7 @@ class MixIn(BaseModel):
     playlist_id: int | None = Field(default=None, description="Made from it (None: from scratch).")
     picture: str | None = Field(
         default=None,
-        max_length=3_000_000,
+        max_length=MIX_PICTURE_MAX,
         description='Its picture (a data: URL); None keeps the one it has, "" takes it off.',
     )
 
@@ -3928,7 +3931,7 @@ class ShareLinkIn(BaseModel):
     look: MixLook | None = None
     picture: str | None = Field(
         default=None,
-        max_length=1_000_000,
+        max_length=MIX_PICTURE_MAX,
         description="A mix's picture (a playlist image, as a data: URL, from its preview).",
     )
 

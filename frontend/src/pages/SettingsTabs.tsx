@@ -13,7 +13,7 @@ import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
 
 /** Settings → Player's pages (a sidebar, as App's has): what the player does, each its own page. */
-export const PLAYER_PAGES = [
+const PLAYER_PAGES = [
   { slug: 'playing', label: 'Playing' },
   { slug: 'fades', label: 'Fades and skipping' },
   { slug: 'radios', label: 'Radios and MOAR!' },

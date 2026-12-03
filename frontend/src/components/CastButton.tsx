@@ -5,7 +5,7 @@ import { Tooltip } from './Tooltip'
 const ICON = 'M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'
 
 /** What the one button does: Chromecast in Chrome, AirPlay in Safari. */
-export function useCastOrAirPlay() {
+function useCastOrAirPlay() {
   const cast = useCast()
   const air = useAirPlay()
   if (cast.connected)

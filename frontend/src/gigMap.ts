@@ -50,7 +50,7 @@ export function placeName(place: GigPlace): string {
 }
 
 /** How many pins a spot gets: one per gig, but never more than three. */
-export const MAX_PINS = 3
+const MAX_PINS = 3
 export function pinCount(gigs: number): number {
   return Math.max(1, Math.min(MAX_PINS, gigs))
 }

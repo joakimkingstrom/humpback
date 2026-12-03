@@ -9,7 +9,7 @@ export type Pin = Schemas['Pin']
 
 export const MOST_PINS = 60
 
-export const samePin = (a: Pick<Pin, 'kind' | 'key'>, b: Pick<Pin, 'kind' | 'key'>) => a.kind === b.kind && a.key === b.key
+const samePin = (a: Pick<Pin, 'kind' | 'key'>, b: Pick<Pin, 'kind' | 'key'>) => a.kind === b.kind && a.key === b.key
 
 /** The pin for a menu's target (songs aren't pinned). */
 export function pinFor(t: MenuTarget): Pin | null {

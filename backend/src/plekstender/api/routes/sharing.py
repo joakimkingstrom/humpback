@@ -37,6 +37,7 @@ from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.config import Settings
 from plekstender.db.models import Album, Artist, Playlist, ShareLink, Track, User, UserServer
 from plekstender.plex.tv import PlexError
+from plekstender.security.crypto import TokenCipher
 
 router = APIRouter(prefix="/api", tags=["sharing"])
 public_router = APIRouter(
@@ -82,10 +83,10 @@ async def put_sharing(
     return _out(settings, body)
 
 
-def _share_out(link: ShareLink, by: str) -> ShareLinkOut:
+def _share_out(link: ShareLink, by: str, cipher: TokenCipher) -> ShareLinkOut:
     return ShareLinkOut(
         id=link.id,
-        token=link.token,
+        token=sharing.open_token(cipher, link.token_enc),
         kind=link.kind,
         title=link.title,
         subtitle=link.subtitle,
@@ -101,7 +102,12 @@ def _share_out(link: ShareLink, by: str) -> ShareLinkOut:
     "/servers/{server_id}/shares", response_model=ShareLinkOut, status_code=status.HTTP_201_CREATED
 )
 async def make_share(
-    server_id: int, body: ShareLinkIn, db: DbDep, user: UserDep, settings: SettingsDep
+    server_id: int,
+    body: ShareLinkIn,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    cipher: CipherDep,
 ) -> ShareLinkOut:
     """A public link to an album or a song of the user's."""
     if not _out(settings, await sharing.get_settings(db)).enabled:
@@ -112,7 +118,7 @@ async def make_share(
     if body.kind in ("tape", "cd"):
         if body.look is None or not body.songs:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs songs and a look"
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "A mix needs tracks and a look"
             )
         if body.rating_key:  # (made from a playlist; 0: from scratch)
             playlist = await db.get(Playlist, body.rating_key)
@@ -133,8 +139,10 @@ async def make_share(
         track = await visible_track(db, user, us, body.rating_key)
         title = track.title
         subtitle = track.original_title or await _artist(db, us.server_id, track.artist_rating_key)
+    token = sharing.new_token()
     link = ShareLink(
-        token=sharing.new_token(),
+        token_hash=sharing.token_hash(token),
+        token_enc=sharing.seal_token(cipher, token),
         user_id=user.id,
         user_server_id=us.id,
         kind=body.kind,
@@ -148,7 +156,7 @@ async def make_share(
     )
     db.add(link)
     await db.commit()
-    return _share_out(link, user.username)
+    return _share_out(link, user.username, cipher)
 
 
 async def mix_songs(
@@ -156,7 +164,7 @@ async def mix_songs(
 ) -> list[int]:
     """A mix's songs, each one the maker can see, once, and all of them fitting on it."""
     if len(set(keys)) != len(keys):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A song is on it twice")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A track is on it twice")
     state, cond, where = visible(Track, user.id, us)
     found = dict(
         (
@@ -168,7 +176,7 @@ async def mix_songs(
         ).all()
     )
     if len(found) != len(keys):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "A song wasn't found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "A track wasn't found")
     if not sharing.mix_fits("cd" if kind == "cd" else "tape", [found[k] for k in keys]):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -211,7 +219,10 @@ async def _artist(db: AsyncSession, server_id: int, key: int | None) -> str | No
 
 @router.get("/shares", response_model=list[ShareLinkOut])
 async def list_shares(
-    db: DbDep, user: UserDep, everyone: Annotated[bool, Query(alias="all")] = False
+    db: DbDep,
+    user: UserDep,
+    cipher: CipherDep,
+    everyone: Annotated[bool, Query(alias="all")] = False,
 ) -> list[ShareLinkOut]:
     """The links still working: the user's own, or (admins) everyone's."""
     now = dt.datetime.now(dt.UTC)
@@ -226,7 +237,7 @@ async def list_shares(
     )
     if not (everyone and user.is_admin):
         query = query.where(ShareLink.user_id == user.id)
-    return [_share_out(link, by) for link, by in (await db.execute(query)).all()]
+    return [_share_out(link, by, cipher) for link, by in (await db.execute(query)).all()]
 
 
 @router.delete("/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -248,7 +259,9 @@ async def _live(db: AsyncSession, settings: Settings, token: str) -> tuple[Share
     gone = HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     if len(token) > 64 or not _out(settings, await sharing.get_settings(db)).enabled:
         raise gone
-    link = await db.scalar(select(ShareLink).where(ShareLink.token == token))
+    link = await db.scalar(
+        select(ShareLink).where(ShareLink.token_hash == sharing.token_hash(token))
+    )
     if link is None or link.revoked_at is not None:
         raise gone
     if link.expires_at is not None and link.expires_at <= dt.datetime.now(dt.UTC):
@@ -410,11 +423,12 @@ async def public_stream(
     limits = await sharing.get_settings(db)
     tracks = await _tracks(db, link, us)
     if not 0 <= n < len(tracks):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such song")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such track")
     if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")
-    if not byte_range or byte_range.startswith("bytes=0-"):  # a song starting: a play
+    listener = request.client.host if request.client else ""
+    if sharing.is_new_play(link.id, n, listener, byte_range):
         link.plays += 1
         await db.commit()
     link_id = link.id

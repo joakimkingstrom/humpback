@@ -20,6 +20,7 @@ import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
 import { Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCompact } from '../format'
+import { useConfirm } from '../components/Confirm'
 
 /** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
  * the words people would look for). */
@@ -449,6 +450,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
 export function OfferedFonts() {
   const fonts = useFonts()
   const { remove, reset } = useEditFonts()
+  const [ask, asking] = useConfirm()
   const [sample, setSample] = useState('')
   const error = remove.error ?? reset.error
   const total = (fonts.data ?? []).reduce((n, g) => n + g.fonts.length, 0)
@@ -456,15 +458,18 @@ export function OfferedFonts() {
     <Card
       title={`Offered (${total})`}
       action={
+        <>
+        {asking}
         <Button
           variant="ghost"
           busy={reset.isPending}
-          onClick={() => {
-            if (window.confirm('Go back to the default list of 44 fonts?')) reset.mutate()
-          }}
+          onClick={() =>
+            ask({ title: 'Restore the default fonts?', body: 'The list goes back to the standard 44 fonts.', yes: 'Restore defaults', then: () => reset.mutate() })
+          }
         >
           Restore defaults
         </Button>
+        </>
       }
     >
       <div className="space-y-5 text-sm">

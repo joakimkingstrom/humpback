@@ -20,10 +20,10 @@ export type FadePlan = { start: number; out: number; in: number }
 type Ramp = number[][]
 
 /** Quieter than this against the song's loudness counts as its quiet intro or ending. */
-export const QUIET_DB = -9
+const QUIET_DB = -9
 /** A skip's fade: the old song out over this long (at most the length set), the new one in. */
-export const SKIP_OUT_S = 3
-export const SKIP_IN_S = 0.3
+const SKIP_OUT_S = 3
+const SKIP_IN_S = 0.3
 
 /** How long (seconds, from its edge) a ramp stays quiet: the intro before it rises past
  * QUIET_DB, or the ending after it last falls below it (counted back from the end). Points are

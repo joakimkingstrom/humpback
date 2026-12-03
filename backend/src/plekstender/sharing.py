@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
+import time
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from plekstender import origins
 from plekstender.config import Settings
 from plekstender.db.instance import get_instance_value, put_instance_value
+from plekstender.security.crypto import TokenCipher, hash_session_token
 
 KEY = "sharing"
 Expiry = Literal["never", "1", "7", "30"]
@@ -71,6 +73,23 @@ def link_addresses(settings: Settings) -> list[str]:
 
 def new_token() -> str:
     return secrets.token_urlsafe(24)
+
+
+SEAL_PURPOSE = "share-link"
+
+
+def token_hash(token: str) -> str:
+    """What a link is found by: its token's SHA-256 (the token itself isn't stored)."""
+    return hash_session_token(token)
+
+
+def seal_token(cipher: TokenCipher, token: str) -> str:
+    """The token, encrypted, to show its maker the link again."""
+    return cipher.encrypt(token, purpose=SEAL_PURPOSE)
+
+
+def open_token(cipher: TokenCipher, sealed: str) -> str:
+    return cipher.decrypt(sealed, purpose=SEAL_PURPOSE)
 
 
 def expires_at(expiry: Expiry, now: dt.datetime | None = None) -> dt.datetime | None:
@@ -128,6 +147,28 @@ def count_bytes(link_id: int, n: int) -> None:
             del _bytes[k]
 
 
+_started: dict[tuple[int, int, str], float] = {}  # (link, track, listener) → when it started
+SAME_PLAY_S = 60.0
+
+
+def is_new_play(link_id: int, n: int, listener: str, byte_range: str | None) -> bool:
+    """Whether a request starts a play: the whole file, or from its start to its end (not
+    Safari's first "bytes=0-1" look, nor a seek), and not the same listener starting the
+    same track again within a minute (a retry, or refreshing to count it up)."""
+    if byte_range not in (None, "", "bytes=0-"):
+        return False
+    now = time.monotonic()
+    key = (link_id, n, listener)
+    if now - _started.get(key, -SAME_PLAY_S) < SAME_PLAY_S:
+        return False
+    _started[key] = now
+    if len(_started) > 10_000:
+        for k in [k for k, at in _started.items() if now - at >= SAME_PLAY_S]:
+            del _started[k]
+    return True
+
+
 def forget_counts() -> None:
     """(For tests.)"""
     _bytes.clear()
+    _started.clear()

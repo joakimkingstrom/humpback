@@ -197,7 +197,7 @@ async def stream_file(
     bytes sent, as they go: a shared link's daily allowance)."""
     rating_key = track.rating_key
     if not track.part_key:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
     if byte_range and not RANGE.match(byte_range):
         raise HTTPException(status.HTTP_416_RANGE_NOT_SATISFIABLE, "Bad range")
     # Opened twice if need be: a connection Plex has closed while it was kept for reuse fails
@@ -206,7 +206,7 @@ async def stream_file(
         try:
             cm = client.stream_part(track.part_key, byte_range=byte_range, player=player)
         except PlexError as exc:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "This song has no file") from exc
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file") from exc
         try:
             resp: httpx.Response = await cm.__aenter__()
             break
@@ -509,7 +509,7 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
     machine = us.server.machine_identifier
     if body.kind == "songs":
         if not body.rating_keys:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No songs")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No tracks")
         return songs_uri(machine, body.rating_keys)
     if body.kind == "station":
         if not body.station:
@@ -607,7 +607,9 @@ async def add_to_queue(
         )
         return await _queue_out(db, us, queue_of(container))
     except QueueOrderError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The songs couldn't be put in order") from exc
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "The tracks couldn't be put in order"
+        ) from exc
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 

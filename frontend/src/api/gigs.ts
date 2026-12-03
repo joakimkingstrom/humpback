@@ -20,7 +20,7 @@ export type GigFilters = {
 
 export const NO_GIG_FILTERS: GigFilters = { year: null, artist: '', country: '', city: '', venue: '', unplaced: false }
 
-export const gigKeys = {
+const gigKeys = {
   all: ['gigs'] as const,
   list: (filters: GigFilters) => [...gigKeys.all, 'list', filters] as const,
 }

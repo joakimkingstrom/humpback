@@ -48,7 +48,7 @@ export function leavePlay() {
 }
 
 /** Changing modes: what's on screen fades out, then the other mode fades in (`.mode-in`). */
-export const MODE_FADE_MS = 200
+const MODE_FADE_MS = 200
 export function switchMode(go: () => void) {
   const root = document.documentElement
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go()

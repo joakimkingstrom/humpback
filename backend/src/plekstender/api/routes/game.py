@@ -446,7 +446,7 @@ async def add_to_game_playlist(
     )
     songs = songs[:PLAYLIST_SONGS]
     if not songs:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"No songs by {artist.title} to add.")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"No tracks by {artist.title} to add.")
     name = load_preferences(user).game.playlist.strip()
     server = await db.get(PlexServer, us.server_id)
     assert server is not None

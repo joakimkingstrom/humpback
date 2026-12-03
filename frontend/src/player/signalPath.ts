@@ -15,7 +15,7 @@ const khz = (hz: number) => {
   return `${Number.isInteger(k) ? k : k.toFixed(1)} kHz`
 }
 
-export function isLossless(item: QueueItem): boolean {
+function isLossless(item: QueueItem): boolean {
   return LOSSLESS.includes((item.codec ?? '').toLowerCase())
 }
 

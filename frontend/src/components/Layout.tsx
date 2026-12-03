@@ -88,7 +88,7 @@ function spinPick(link: HTMLElement) {
 }
 
 /** Full-page loading state using the animated brand loader. */
-export function PageLoader() {
+function PageLoader() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
       <Mark className="pick-spin size-16 text-text" />

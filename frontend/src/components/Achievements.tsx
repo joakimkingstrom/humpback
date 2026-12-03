@@ -16,7 +16,7 @@ const GROUP: Record<Achievement['group'], { label: string; colour: string }> = {
 
 /** One achievement as a trading card: name, artwork (a record in the set's colour), its
  * flavour text, what it was for and when. */
-export function AchievementCard({ a, number, total }: { a: Achievement; number: number; total: number }) {
+function AchievementCard({ a, number, total }: { a: Achievement; number: number; total: number }) {
   const { label, colour } = GROUP[a.group]
   const frame: CSSProperties = {
     background: `linear-gradient(145deg, ${colour}, color-mix(in oklab, ${colour} 55%, black))`,

@@ -22,7 +22,7 @@ export const SECTION_NAMES: Record<SectionId, string> = {
 }
 const ORDER: SectionId[] = ['sessions', 'pinned', 'recent', 'radios', 'playlists']
 const STANDARD: Section[] = ORDER.map((id) => ({ id, shown: true, count: id === 'recent' ? 5 : null }))
-export const MOST_RECENT = 30
+const MOST_RECENT = 30
 
 /** The sections, in order: the saved ones (each once), then any new kind at the end. */
 export function sections(saved: Section[] | null | undefined): Section[] {

@@ -180,33 +180,6 @@ export function Notice({
   );
 }
 
-const DOT = {
-  ok: "bg-ok",
-  warning: "bg-warn",
-  error: "bg-danger",
-  off: "bg-border",
-} as const;
-
-export function StatusDot({
-  ok,
-  tone,
-  label,
-}: {
-  ok?: boolean;
-  tone?: keyof typeof DOT;
-  label: string;
-}) {
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-muted">
-      <span
-        className={`size-2 shrink-0 rounded-full ${DOT[tone ?? (ok ? "ok" : "error")]}`}
-        aria-hidden
-      />
-      {label}
-    </span>
-  );
-}
-
 export function Avatar({ url, name }: { url?: string | null; name: string }) {
   if (url) {
     return (

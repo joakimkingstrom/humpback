@@ -10,7 +10,7 @@ type TimelineState = Schemas['TimelineIn']['state']
 const PLAYER_KEY = 'plekstender-player-id'
 
 /** This browser's player id: Plex sees each browser as a player of its own. */
-export function playerId(): string {
+function playerId(): string {
   let id = localStorage.getItem(PLAYER_KEY)
   if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
     id = globalThis.crypto?.randomUUID?.() ?? `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -90,7 +90,7 @@ export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Sta
 export type Lyrics = Schemas['LyricsOut']
 
 /** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
-export function fetchLevels(serverId: number, ratingKey: number): Promise<number[]> {
+function fetchLevels(serverId: number, ratingKey: number): Promise<number[]> {
   return unwrap(
     api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
   ).then((r) => r.levels)

@@ -96,7 +96,7 @@ async def apply_renames(server_id: int, job_id: int, db: DbDep, user: UserDep) -
     songs = sum(1 for m in moves if m["kind"] == "song")
     others = len(moves) - songs
     description = (
-        f"Moved {songs} {'song' if songs == 1 else 'songs'}"
+        f"Moved {songs} {'track' if songs == 1 else 'tracks'}"
         + (f" and {others} other {'file' if others == 1 else 'files'}" if others else "")
         + f" to {job.stats['template']}"
     )

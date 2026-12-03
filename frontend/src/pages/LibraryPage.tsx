@@ -978,7 +978,7 @@ type HeroArtist = { rating_key: number; title: string; art: string | null; fanar
 /** Where Play's artist header's picture comes from, decided before anything's drawn (so the
  * header doesn't come and go): fanart.tv's background when it has one, else Plex's; none,
  * no header. */
-export function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
+function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
   return a.fanart?.background ? 'fanart' : a.art ? 'plex' : null
 }
 

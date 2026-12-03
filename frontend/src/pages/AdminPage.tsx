@@ -14,6 +14,7 @@ import {
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
+import { useConfirm } from '../components/Confirm'
 
 type Mode = Schemas['AccessMode']
 
@@ -123,8 +124,10 @@ function UsersCard({ selfId }: { selfId: number }) {
   const users = useAdminUsers()
   const update = useUpdateUser()
   const remove = useRemoveUser()
+  const [ask, asking] = useConfirm()
   return (
     <Card title="Users" className="lg:col-span-2">
+      {asking}
       {users.isPending && <Spinner small />}
       {users.isError && <Notice tone="error">{errorMessage(users.error)}</Notice>}
       {(update.isError || remove.isError) && (
@@ -151,9 +154,15 @@ function UsersCard({ selfId }: { selfId: number }) {
                 </Button>
                 <Button
                   variant="danger"
-                  onClick={() => {
-                    if (window.confirm(`Remove ${u.username} and all their Plekstender data?`)) remove.mutate(u.id)
-                  }}
+                  onClick={() =>
+                    ask({
+                      title: `Remove ${u.username}?`,
+                      body: 'All their Plekstender data goes too. This can’t be undone.',
+                      yes: 'Remove',
+                      danger: true,
+                      then: () => remove.mutate(u.id),
+                    })
+                  }
                 >
                   Remove
                 </Button>
@@ -167,7 +176,7 @@ function UsersCard({ selfId }: { selfId: number }) {
 }
 
 /** Admin settings for this Plekstender (shown under Settings → Servers, for admins). */
-export function AdminSettings() {
+function AdminSettings() {
   const { data: me, isPending } = useMe()
   if (isPending || !me?.is_admin) return null
   return (

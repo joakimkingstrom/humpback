@@ -3,9 +3,8 @@ import { ApiError, api, postRaw, unwrap, type Schemas } from './client'
 
 export type ArtStyle = Schemas['ArtStyle']
 export type ArtPreset = Schemas['PlaylistArtPresetOut']
-export type ArtPreview = Schemas['ArtPreviewOut']
 
-export const artKeys = {
+const artKeys = {
   presets: (serverId: number) => ['servers', serverId, 'playlist-art', 'presets'] as const,
 }
 

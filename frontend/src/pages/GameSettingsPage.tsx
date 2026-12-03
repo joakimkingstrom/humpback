@@ -90,18 +90,29 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
             <input
               value={form.playlist}
               maxLength={100}
-              list="game-playlists"
               onChange={(e) => set({ playlist: e.target.value })}
               className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
             />
-            <datalist id="game-playlists">
-              {(playlists.data ?? []).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
           </label>
           {playlists.data && playlists.data.length > 0 && (
-            <p className="text-xs text-muted">Pick one of your playlists, or type a new name.</p>
+            <div className="space-y-2">
+              <p className="text-xs text-muted">Pick one of your playlists, or type a new name.</p>
+              <div role="group" aria-label="Your playlists" className="flex flex-wrap gap-1.5">
+                {playlists.data
+                  .filter((name) => name !== form.playlist && name.toLowerCase().includes(form.playlist.trim().toLowerCase()))
+                  .slice(0, 12)
+                  .map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => set({ playlist: name })}
+                      className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted ring-1 ring-border hover:text-text"
+                    >
+                      {name}
+                    </button>
+                  ))}
+              </div>
+            </div>
           )}
         </div>
       </Card>

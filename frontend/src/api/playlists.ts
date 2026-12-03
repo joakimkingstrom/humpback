@@ -175,7 +175,7 @@ export function useCreatePlaylistImport(serverId: number) {
 }
 
 /** Which service a playlist link is from (Spotify unless it's a Tidal one). */
-export const linkService = (url: string): 'tidal' | 'spotify' => (/(^|[/.])tidal\.com\//i.test(url) ? 'tidal' : 'spotify')
+const linkService = (url: string): 'tidal' | 'spotify' => (/(^|[/.])tidal\.com\//i.test(url) ? 'tidal' : 'spotify')
 
 /** Read a public Spotify or Tidal playlist (its link) and match its songs. */
 export function usePreviewLinkImport(serverId: number) {

@@ -183,7 +183,6 @@ export function useMakeGigPlaylist() {
   })
 }
 
-export type LiveFeed = Schemas['LiveFeedOut']
 
 export function useLiveFeeds() {
   return useQuery({

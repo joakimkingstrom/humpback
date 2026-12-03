@@ -117,9 +117,3 @@ export function setWidth(k: Sizer, w: number | null) {
   for (const l of listeners) l()
 }
 
-/** For the tests: as a new browser. */
-export function resetPanels() {
-  loaded = false
-  panels = START
-  widths = {}
-}

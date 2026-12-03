@@ -32,7 +32,7 @@ export function between(from: Geometry, to: Geometry, p: number): Geometry {
 
 /** The move's timing: how far along (0 to 1) at each millisecond. As tuned in the mockup:
  * no wall and no hold, a burst of speed at the start (1.7×) that fades, and an easy landing. */
-export const TUNE = { pace: 700, wallAt: 0, held: 0, give: 0, burst: 1.7, burstFade: 0.4 }
+const TUNE = { pace: 700, wallAt: 0, held: 0, give: 0, burst: 1.7, burstFade: 0.4 }
 
 export function curve(t = TUNE): number[] {
   const out: number[] = []

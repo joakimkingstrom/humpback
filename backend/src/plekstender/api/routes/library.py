@@ -2049,7 +2049,7 @@ async def _cover_and_originals(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
     )
     if track is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Song not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     cover = await db.scalar(
         select(SongCover).where(
             SongCover.artist_key == track.artist_key,
@@ -2144,7 +2144,7 @@ async def choose_cover_original(
         picked = next((s for s in songs if s[0].rating_key == body.rating_key), None)
         if picked is None or not picked[2]:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "Not one of this song's other versions"
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Not one of this track's other versions"
             )
         cover.original_artist = picked[2]
         cover.original_title = without_suffixes(picked[0].title)
@@ -2164,7 +2164,7 @@ async def song_versions(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
     )
     if track is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Song not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
     core = core_title(track.title)
     by_artist = (
         Track.artist_key == track.artist_key

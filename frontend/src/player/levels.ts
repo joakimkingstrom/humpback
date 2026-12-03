@@ -6,7 +6,7 @@
  */
 
 /** How far below the song's loudest a level still shows (dB). */
-export const RANGE_DB = 30
+const RANGE_DB = 30
 
 /** Each point's height, 0 to 1: its loudness against the song's loudest, a sliver at least. */
 export function heights(levels: number[]): number[] {

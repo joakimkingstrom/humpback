@@ -234,4 +234,4 @@ async def _check_order(
                 await client.play_queue_move(queue_id, item_id, after=follows, player=player)
                 ids = [x for x in ids if x != item_id]
                 ids.insert(ids.index(follows) + 1 if follows in ids else len(ids), item_id)
-    raise QueueOrderError("the songs couldn't be put in order")
+    raise QueueOrderError("the tracks couldn't be put in order")

@@ -27,11 +27,11 @@ export type TrackFilters = {
   lyrics?: 'yes' | 'synced' | 'word' | 'no'
 }
 
-export function fetchTracks(serverId: number, query: Query) {
+function fetchTracks(serverId: number, query: Query) {
   return unwrap(api.GET('/api/servers/{server_id}/library/tracks', { params: { path: { server_id: serverId }, query } }))
 }
 
-export const trackKeys = {
+const trackKeys = {
   all: (serverId: number) => ['servers', serverId, 'library', 'tracks'] as const,
 }
 
