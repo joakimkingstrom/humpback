@@ -186,10 +186,10 @@ export function ColorPicker({
           setText(value)
           setOpen(!open)
         }}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface-2 px-2 text-xs tabular-nums hover:border-muted"
+        // (The colour itself: no code beside it. The field inside gives the code.)
+        className="flex h-9 w-11 items-center justify-center rounded-lg border border-border bg-surface-2 hover:border-muted"
       >
-        <span className="size-5 rounded border border-border" style={{ background: value }} />
-        {value}
+        <span className="size-6 rounded border border-border" style={{ background: value }} />
       </button>
       {open && (
         <div
