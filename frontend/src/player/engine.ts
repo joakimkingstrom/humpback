@@ -10,6 +10,7 @@ import {
   removeFromQueue,
   sendTimeline,
   shuffleQueue,
+  airplayBase,
   streamUrl,
   type Queue,
   type QueueItem,
@@ -17,7 +18,7 @@ import {
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
-import { targetFor, type Target } from './quality'
+import { isLossless, targetFor, type Target } from './quality'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -466,6 +467,53 @@ export function streamTarget(item: QueueItem): Target | null {
   return targetFor(item, browserPlays(item))
 }
 
+// AirPlay: an Apple TV fetches what it plays itself (it can't sign in), and shows a video's
+// picture. So while AirPlay is on, each track is its now-playing screen (a still video, by a
+// signed key); a speaker just plays its sound.
+let tv: { serverId: number; base: string } | null = null
+let tvWanted = false
+
+/** Where a deck gets a track from: its now-playing screen while AirPlay is on, else the stream. */
+function sourceFor(item: QueueItem): string {
+  if (tv && tv.serverId === state.serverId) return `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`
+  return streamUrl(state.serverId!, item.rating_key, streamTarget(item))
+}
+
+/** The playing track again, from where it is (its source has changed). */
+function reloadPlaying() {
+  const item = current()
+  if (!decks || !item) return
+  const deck = playing()
+  if (deck.itemId !== item.item_id) return
+  const at = deck.el.currentTime
+  const was = !deck.el.paused
+  deck.el.src = sourceFor(item)
+  if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+  if (was) void deck.el.play().catch(() => undefined)
+}
+
+/** AirPlay on or off (airplay.ts): tracks become their now-playing screens, or back. */
+export async function setAirPlayScreen(on: boolean): Promise<void> {
+  tvWanted = on
+  if (!on) {
+    if (tv) {
+      tv = null
+      reloadPlaying()
+    }
+    return
+  }
+  const serverId = state.serverId
+  if (serverId === null || tv?.serverId === serverId) return
+  try {
+    const base = await airplayBase(serverId)
+    if (!tvWanted || state.serverId !== serverId) return
+    tv = { serverId, base }
+    reloadPlaying()
+  } catch {
+    // (no key: the sound only, as before)
+  }
+}
+
 // --- playing ------------------------------------------------------------------------------
 
 // A pause the engine makes itself (handing over to the next song) isn't the listener pausing.
@@ -474,7 +522,7 @@ let ownPause = false
 function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
-    deck.el.src = streamUrl(state.serverId!, item.rating_key, streamTarget(item))
+    deck.el.src = sourceFor(item)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
   } else if (deck.el.readyState >= 1) {
     deck.el.currentTime = at // (the same song again: from the start, or from `at`)
@@ -567,7 +615,7 @@ async function cantPlay(): Promise<void> {
     retried.add(item.item_id)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
-    deck.el.src = streamUrl(state.serverId, item.rating_key, streamTarget(item))
+    deck.el.src = sourceFor(item)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
     if (wasPlaying) void deck.el.play().catch(() => undefined)
     return

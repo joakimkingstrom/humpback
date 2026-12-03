@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender import origins, sharing
+from plekstender import casting, origins, sharing
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import Track
@@ -51,8 +51,8 @@ def flac(tmp: Path, name: str, rate: int, bits: int, seconds: float = 3.0) -> by
     return out.read_bytes()
 
 
-def describe(tmp: Path, data: bytes, suffix: str) -> str:
-    """What ffmpeg says the audio is (codec, rate, sample format)."""
+def probe(tmp: Path, data: bytes, suffix: str) -> str:
+    """What ffmpeg says about a file (its streams)."""
     path = tmp / f"probe{suffix}"
     path.write_bytes(data)
     done = subprocess.run(  # noqa: S603 - test helper, fixed arguments
@@ -61,7 +61,12 @@ def describe(tmp: Path, data: bytes, suffix: str) -> str:
         text=True,
         check=False,
     )
-    return next(line for line in done.stderr.splitlines() if "Audio:" in line)
+    return done.stderr
+
+
+def describe(tmp: Path, data: bytes, suffix: str) -> str:
+    """What ffmpeg says the audio is (codec, rate, sample format)."""
+    return next(line for line in probe(tmp, data, suffix).splitlines() if "Audio:" in line)
 
 
 @pytest.fixture(scope="module")
@@ -202,3 +207,49 @@ async def test_shared_links_are_capped(
     assert big.status_code == 200, big.text
     assert big.headers["content-type"] == "audio/mp4"
     assert big.content[4:8] == b"ftyp"
+
+
+def test_airplay_grants() -> None:
+    settings = get_settings()
+    grant = casting.sign_grant(settings, 7, now=1000)
+    assert casting.verify_grant(settings, grant, now=1000) == 7
+    assert casting.verify_grant(settings, grant, now=1000 + casting.LINK_FOR + 1) is None
+    _, until, mac = grant.split(".")
+    assert casting.verify_grant(settings, f"8.{until}.{mac}", now=1000) is None
+    # A track's cast link isn't a grant, nor the other way round.
+    link = casting.sign(settings, 7, 300, now=1000)
+    assert casting.verify_grant(settings, link, now=1000) is None
+    assert casting.verify(settings, grant, now=1000) is None
+
+
+@pytest.mark.db
+async def test_airplay_screen(
+    app: FastAPI, plex: FakePlex, files: dict[str, bytes], tmp_path: Path
+) -> None:
+    plex.library.part_files = {300: files["cd"]}
+    # (Google Fonts out of reach: the screen uses Pillow's own font.)
+    plex.router.get(url__regex=r"https://fonts\.(google|googleapis|gstatic)\.com/.*").respond(404)
+    owner, sid = await owner_with_library(app, plex)
+    made = await owner.post(f"/api/servers/{sid}/airplay", headers=CSRF)
+    assert made.status_code == 200, made.text
+    base = made.json()["base"].removeprefix("http://testserver")
+    assert base.startswith("/api/cast/tv/")
+
+    # The Apple TV (no login): the track as a still video, with its sound (lossless: ALAC).
+    tv = client_for(app)
+    video = await tv.get(f"{base}/300.mp4", params={"l": "1"})
+    assert video.status_code == 200, video.text
+    assert video.headers["content-type"] == "video/mp4"
+    assert video.content[4:8] == b"ftyp"
+    said = probe(tmp_path, video.content, ".mp4")
+    assert "Video: h264" in said and "1920x1080" in said
+    assert "Audio: alac" in said
+    part = await tv.get(f"{base}/300.mp4", params={"l": "1"}, headers={"Range": "bytes=0-99"})
+    assert part.status_code == 206 and part.content == video.content[:100]
+
+    # Lossy: AAC. Someone else's track, or a forged key: nothing.
+    aac = await tv.get(f"{base}/300.mp4")
+    assert aac.status_code == 200
+    assert "Audio: aac" in probe(tmp_path, aac.content, ".mp4")
+    assert (await tv.get(f"{base}/999.mp4")).status_code == 404
+    assert (await tv.get("/api/cast/tv/1.99999999999.forged/300.mp4")).status_code == 404

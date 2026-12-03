@@ -6560,6 +6560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/airplay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Airplay Grant
+         * @description A key for the Apple TV to fetch the person's tracks as now-playing screens with.
+         */
+        post: operations["airplay_grant_api_servers__server_id__airplay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cast/s/{token}": {
         parameters: {
             query?: never;
@@ -6592,6 +6612,26 @@ export interface paths {
          * @description The song's cover, for a Chromecast.
          */
         get: operations["cast_cover_api_cast_c__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cast/tv/{grant}/{rating_key}.mp4": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Airplay Screen
+         * @description A track as a still now-playing video, for an Apple TV, in ranges.
+         */
+        get: operations["airplay_screen_api_cast_tv__grant___rating_key__mp4_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6759,6 +6799,14 @@ export interface components {
             last_login_at: string | null;
             /** Server Count */
             server_count: number;
+        };
+        /** AirPlayOut */
+        AirPlayOut: {
+            /**
+             * Base
+             * @description Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless file), for 12 hours, at the address the app was opened at.
+             */
+            base: string;
         };
         /** AlbumArtworkOut */
         AlbumArtworkOut: {
@@ -27455,6 +27503,37 @@ export interface operations {
             };
         };
     };
+    airplay_grant_api_servers__server_id__airplay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirPlayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cast_stream_api_cast_s__token__get: {
         parameters: {
             query?: never;
@@ -27508,6 +27587,38 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    airplay_screen_api_cast_tv__grant___rating_key__mp4_get: {
+        parameters: {
+            query?: {
+                l?: boolean;
+            };
+            header?: never;
+            path: {
+                grant: string;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

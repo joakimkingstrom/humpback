@@ -614,6 +614,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Shared links:** the server picks, from the file's average bitrate (size ÷ length): within the cap it's sent as it is, above it converted (AAC at the cap, or CD quality); fewer bytes count against the link's bandwidth.
 - **The signal path** says "Converted by Plekstender to …", and its summary why (your quality, or the browser can't play the format).
 
+## AirPlay to an Apple TV: the now-playing screen (3 Dec)
+
+- An Apple TV plays what Safari hands it by **fetching the address itself**: it can't sign in, and its player needs byte ranges (found with a spike: a plain file server without ranges kept it spinning; HLS and ranged MP4 both played; a canvas captured as video doesn't AirPlay at all). A HomePod is sent the sound by Safari, so anything works there.
+- So while AirPlay is on (`webkitcurrentplaybacktargetiswirelesschanged`), the player asks once for a **grant** (`POST /api/servers/{id}/airplay`: an HMAC key to the person's library for 12 hours, `casting.sign_grant`, kept apart from a track's cast link) and plays each track from `/api/cast/tv/{grant}/{rating_key}.mp4` (`?l=1` for a lossless file): reloaded where it was when AirPlay starts, and back to the stream when it stops.
+- That's the track as a **still video** (`player/screen.py`): a 1080p picture (the cover big and blurred behind, the title, the artist and the album, in Bricolage Grotesque from Google Fonts, or Pillow's own font without it), its sound as ALAC (lossless) or AAC 256, at 44.1/48 kHz (AirPlay's rates). The picture is encoded once as a 10-second clip (10 fps, so the track ends within a tenth of a second of its length), which the track then loops with `-c:v copy`: a 5-minute track takes about 1 s of CPU and a brief ~250 MB for the clip, then ~0.5 s (ALAC) or ~5 s (AAC) for the sound in under 30 MB, about 10 MB (CD-quality ALAC) to 40 MB (hi-res ALAC) on disk, cached with the transcodes. A speaker just plays its sound.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.
