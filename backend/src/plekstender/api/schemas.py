@@ -814,12 +814,19 @@ class TrackRow(BaseModel):
     last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
     user_rating: float | None = Field(description="0-10, as Plex has it.")
     added_at: dt.datetime | None
-    popularity: int | None = Field(description="Last.fm listeners, as Plex has them.")
+    popularity: int | None = Field(
+        description="Popularity: Last.fm listeners, as Plex has them (Plex's popularity)."
+    )
     genres: list[str] = Field(description="Its album's genres, else its artist's (at most 3).")
     format: str | None = Field(description="Its file's type (flac, mp3...), from its name.")
     size: int | None = Field(description="Its file's size in bytes.")
     lyrics: LyricsKind | None = Field(
         description="The best lyrics its files have; None: its files haven't been read."
+    )
+    versions: int = Field(
+        default=1,
+        description="Listed once per song: how many versions it has (live, demo, remastered "
+        "...), this one among them; 1 when there's only it, or every version is listed.",
     )
 
 

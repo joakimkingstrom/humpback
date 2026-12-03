@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactM
 import { Link, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
-import { PAGE, useTrackPages, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
+import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
 import { errorMessage } from '../api/client'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
@@ -22,6 +22,8 @@ import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
  * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
  * added lately, file type, lyrics); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
+ * Each song is listed once (its oldest release); one with more versions (live, demo,
+ * remastered…) opens to show them under it.
  */
 
 /** A row's height, the header's, and the play / … columns' widths (px). */
@@ -200,10 +202,36 @@ function Tracks({ serverId }: { serverId: number }) {
     scroller.current?.scrollTo?.({ top: 0 })
   }, [filterKey])
 
+  // The songs opened to show their versions (by the listed track's key, with where it is in the
+  // list); closed again for another sort or filter.
+  const [openState, setOpenState] = useState<{ key: string; songs: Map<number, number> }>({ key: filterKey, songs: new Map() })
+  const opened = openState.key === filterKey ? openState.songs : new Map<number, number>()
+  const toggleSong = (ratingKey: number, i: number) => {
+    const next = new Map(opened)
+    if (next.has(ratingKey)) next.delete(ratingKey)
+    else next.set(ratingKey, i)
+    setOpenState({ key: filterKey, songs: next })
+  }
+  const versions = useTrackVersions(serverId, [...opened.keys()])
+  // Where the opened songs' versions go: under each, pushing the rest down.
+  const inserts = [...opened].map(([key, i]) => ({ key, i, rows: versions.get(key) ?? [] })).sort((a, b) => a.i - b.i)
+  const extra = inserts.reduce((n, o) => n + o.rows.length, 0)
+  /** What's drawn at row `v`: a listed track (its place in the list), or one of its versions. */
+  const slotAt = (v: number): { i: number; version?: TrackRow } => {
+    let before = 0
+    for (const o of inserts) {
+      if (v <= o.i + before) return { i: v - before }
+      if (v <= o.i + before + o.rows.length) return { i: o.i, version: o.rows[v - o.i - before - 1] }
+      before += o.rows.length
+    }
+    return { i: v - before }
+  }
+
   const wantedPages: number[] = []
-  for (let p = Math.floor(range.start / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
+  for (let p = Math.floor(slotAt(range.start).i / PAGE); p <= Math.floor(slotAt(range.end).i / PAGE); p++) wantedPages.push(p)
   const { pages, first, isPending, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
   const total = first?.total ?? 0
+  const drawn = total + extra
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
   // The tracks loaded around one (it plays from there; Previous goes back through them).
   const around = (i: number) => {
@@ -229,7 +257,7 @@ function Tracks({ serverId }: { serverId: number }) {
   ].join(' ')
   const least = LEAD + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
   const shown: number[] = []
-  for (let i = range.start; i < Math.min(total, range.end); i++) shown.push(i)
+  for (let v = range.start; v < Math.min(drawn, range.end); v++) shown.push(v)
   const filtered = Object.values(filters).some((v) => (Array.isArray(v) ? v.length : v !== undefined))
 
   return (
@@ -283,20 +311,47 @@ function Tracks({ serverId }: { serverId: number }) {
           onScroll={onScroll}
           role="table"
           aria-label="Tracks"
-          aria-rowcount={total + 1}
+          aria-rowcount={drawn + 1}
           // (isolate: its header stays below what opens over the page, as the theme menu)
           className="relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
           style={{ height: `max(360px, calc(100dvh - ${top}px - var(--np-bottom, 0px) - 16px))` }}
         >
           <div style={{ minWidth: least }}>
             <Header view={view} template={template} put={put} />
-            <div role="rowgroup" className="relative" style={{ height: total * ROW }}>
-              {shown.map((i) => {
+            <div role="rowgroup" className="relative" style={{ height: drawn * ROW }}>
+              {shown.map((v) => {
+                const { i, version } = slotAt(v)
+                if (version)
+                  return (
+                    <Row
+                      key={`v-${version.rating_key}`}
+                      serverId={serverId}
+                      row={version}
+                      index={v}
+                      view={view}
+                      template={template}
+                      version
+                      onPlay={() => void start(serverId, { kind: 'songs', rating_keys: [version.rating_key], start_rating_key: version.rating_key }, 'Tracks')}
+                      songs={() => [version.rating_key]}
+                    />
+                  )
                 const r = rowAt(i)
                 return r ? (
-                  <Row key={r.rating_key} serverId={serverId} row={r} index={i} view={view} template={template} onPlay={() => play(i)} songs={() => around(i)} />
+                  <Row
+                    key={r.rating_key}
+                    serverId={serverId}
+                    row={r}
+                    index={v}
+                    number={i + 1}
+                    view={view}
+                    template={template}
+                    open={opened.has(r.rating_key)}
+                    onToggle={r.versions > 1 ? () => toggleSong(r.rating_key, i) : undefined}
+                    onPlay={() => play(i)}
+                    songs={() => around(i)}
+                  />
                 ) : (
-                  <div key={`empty-${i}`} aria-hidden className="absolute inset-x-0 flex items-center gap-3 px-4" style={{ top: i * ROW, height: ROW }}>
+                  <div key={`empty-${v}`} aria-hidden className="absolute inset-x-0 flex items-center gap-3 px-4" style={{ top: v * ROW, height: ROW }}>
                     <span className="h-3 w-1/3 rounded bg-surface-2" />
                     <span className="h-3 w-1/5 rounded bg-surface-2" />
                   </div>
@@ -514,16 +569,28 @@ function Row({
   serverId,
   row: r,
   index,
+  number,
   view,
   template,
+  version = false,
+  open = false,
+  onToggle,
   onPlay,
   songs,
 }: {
   serverId: number
   row: TrackRow
+  /** Where it's drawn (rows from the top, versions included). */
   index: number
+  /** Its number in the list (a version under a song has none). */
+  number?: number
   view: TracksView
   template: string
+  /** One of an opened song's versions, drawn under it. */
+  version?: boolean
+  open?: boolean
+  /** Opens or closes its versions (a song with more than one). */
+  onToggle?: () => void
   onPlay: () => void
   songs: () => number[]
 }) {
@@ -551,11 +618,11 @@ function Row({
       aria-rowindex={index + 2}
       onDoubleClick={onPlay}
       onContextMenu={menu}
-      className="group absolute inset-x-0 grid items-center border-b border-border/40 text-sm hover:bg-surface-2"
+      className={`group absolute inset-x-0 grid items-center border-b border-border/40 text-sm hover:bg-surface-2 ${version ? 'bg-surface-2/50' : ''}`}
       style={{ top: index * ROW, height: ROW, gridTemplateColumns: template }}
     >
       <span role="cell" className="relative flex items-center justify-end pr-3 text-xs text-muted tabular-nums">
-        {playing ? <span className="text-accent">♪</span> : <span className="group-hover:invisible">{index + 1}</span>}
+        {playing ? <span className="text-accent">♪</span> : <span className="group-hover:invisible">{number ?? ''}</span>}
         <button
           type="button"
           aria-label={`Play ${r.title}`}
@@ -572,9 +639,29 @@ function Row({
         const col = COLUMNS[c.id]
         if (c.id === 'title')
           return (
-            <span key={c.id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">
-              <img src={imageUrl(serverId, r.album_thumb, 64) ?? undefined} alt="" loading="lazy" className="size-8 shrink-0 rounded bg-surface-2 object-cover" />
-              <span className={`truncate font-medium ${playing ? 'text-accent' : ''}`}>{r.title}</span>
+            <span key={c.id} role="cell" className={`flex min-w-0 items-center gap-2.5 px-3 ${version ? 'pl-9' : ''}`}>
+              <img src={imageUrl(serverId, r.album_thumb, 64) ?? undefined} alt="" loading="lazy" className={`shrink-0 rounded bg-surface-2 object-cover ${version ? 'size-7' : 'size-8'}`} />
+              <span className={`truncate ${version ? '' : 'font-medium'} ${playing ? 'text-accent' : ''}`}>{r.title}</span>
+              {onToggle && (
+                <Tooltip content={open ? 'Hide its versions' : `Show its ${r.versions} versions (live, demo, remastered…)`}>
+                  <button
+                    type="button"
+                    aria-label={open ? `Hide the versions of ${r.title}` : `Show the ${r.versions} versions of ${r.title}`}
+                    aria-expanded={open}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onToggle()
+                    }}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    className={`flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs tabular-nums hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : 'text-muted'}`}
+                  >
+                    {r.versions}
+                    <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </Tooltip>
+              )}
             </span>
           )
         return (

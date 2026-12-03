@@ -998,7 +998,9 @@ export interface paths {
          * List Tracks
          * @description Every track: searched (by title, artist or album); filtered by genre, style or mood (the
          *     track's, its album's or its artist's; all of those asked for), by year, your rating,
-         *     played or not, added lately, file type, and lyrics; sorted by any column.
+         *     played or not, added lately, file type, and lyrics; sorted by any column. By default each
+         *     song is listed once, as its oldest release, with how many versions there are of it
+         *     (`versions_of` lists them).
          */
         get: operations["list_tracks_api_servers__server_id__library_tracks_get"];
         put?: never;
@@ -15344,7 +15346,7 @@ export interface components {
             added_at: string | null;
             /**
              * Popularity
-             * @description Last.fm listeners, as Plex has them.
+             * @description Popularity: Last.fm listeners, as Plex has them (Plex's popularity).
              */
             popularity: number | null;
             /**
@@ -15367,6 +15369,12 @@ export interface components {
              * @description The best lyrics its files have; None: its files haven't been read.
              */
             lyrics: ("word" | "synced" | "plain" | "instrumental" | "none") | null;
+            /**
+             * Versions
+             * @description Listed once per song: how many versions it has (live, demo, remastered ...), this one among them; 1 when there's only it, or every version is listed.
+             * @default 1
+             */
+            versions: number;
         };
         /** TracklistTrack */
         TracklistTrack: {
@@ -17274,6 +17282,10 @@ export interface operations {
                 format?: string | null;
                 /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description one: each song once (its oldest release, with how many versions it has); all: every version as a row of its own. */
+                versions?: "one" | "all";
+                /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
+                versions_of?: number | null;
                 sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size";
                 desc?: boolean;
                 offset?: number;
