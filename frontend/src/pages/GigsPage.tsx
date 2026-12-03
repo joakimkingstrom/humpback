@@ -32,6 +32,7 @@ import { Select } from '../components/Select'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { localDate } from '../live'
 import { countryName } from '../places'
+import { useConfirm } from '../components/Confirm'
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -301,6 +302,7 @@ function GigList({ gigs }: { gigs: Gig[] }) {
 function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
   const [editing, setEditing] = useState(false)
   const remove = useDeleteGig()
+  const [ask, asking] = useConfirm()
   const day = localDate(gig.date)
   const where = [gig.venue, gig.city, gig.country ? countryName(gig.country) : null].filter(Boolean).join(' · ')
   return (
@@ -338,10 +340,11 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
           variant="ghost"
           busy={remove.isPending}
           aria-label={`Delete the gig on ${gig.date}`}
-          onClick={() => window.confirm('Delete this gig?') && remove.mutate(gig.id)}
+          onClick={() => ask({ title: 'Delete this gig?', yes: 'Delete', danger: true, then: () => remove.mutate(gig.id) })}
         >
           Delete
         </Button>
+        {asking}
       </div>
     </li>
   )
