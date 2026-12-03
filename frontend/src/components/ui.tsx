@@ -249,13 +249,19 @@ export function Badge({
 export function PageTitle({
   children,
   subtitle,
+  action,
 }: {
   children: ReactNode;
   subtitle?: ReactNode;
+  /** At the right of the title: making something new, say. */
+  action?: ReactNode;
 }) {
   return (
     <div className="mb-6">
-      <h1 className="text-2xl font-bold tracking-tight">{children}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight">{children}</h1>
+        {action}
+      </div>
       {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
     </div>
   );

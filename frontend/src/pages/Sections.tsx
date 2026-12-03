@@ -2,6 +2,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-r
 import { usePlayMode } from '../player/mode'
 import { useActiveServer } from '../api/library'
 import { TabNav } from '../components/TabNav'
+import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
 import { ServerPicker } from './LibraryPage'
 
@@ -69,7 +70,9 @@ export function LibraryLayout() {
   if (play) {
     return (
       <>
-        <PageTitle>{path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}</PageTitle>
+        <PageTitle action={path === '/library/playlists' ? <NewButton to="/library/playlists/new" label="New playlist" /> : undefined}>
+          {path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}
+        </PageTitle>
         <Outlet />
       </>
     )
