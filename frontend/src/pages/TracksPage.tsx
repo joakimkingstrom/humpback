@@ -284,7 +284,8 @@ function Tracks({ serverId }: { serverId: number }) {
           role="table"
           aria-label="Tracks"
           aria-rowcount={total + 1}
-          className="relative overflow-auto rounded-xl border border-border bg-surface/40"
+          // (isolate: its header stays below what opens over the page, as the theme menu)
+          className="relative isolate overflow-auto rounded-xl border border-border bg-surface/40"
           style={{ height: `max(360px, calc(100dvh - ${top}px - var(--np-bottom, 0px) - 16px))` }}
         >
           <div style={{ minWidth: least }}>
@@ -491,8 +492,8 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
             })}
           </ul>
           <div className="mt-1 border-t border-border px-1.5 pt-2">
-            <button type="button" onClick={() => put(DEFAULT_VIEW)} className="text-xs text-accent hover:underline">
-              Back to the standard columns
+            <button type="button" onClick={() => put(DEFAULT_VIEW)} aria-label="Back to the standard columns" className="text-xs text-accent hover:underline">
+              Reset
             </button>
           </div>
         </div>

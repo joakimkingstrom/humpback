@@ -216,7 +216,7 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
-      <header className={`sticky top-0 z-10 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
+      <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
         {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
         <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
