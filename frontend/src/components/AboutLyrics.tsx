@@ -6,7 +6,7 @@ import { formatCount } from '../format'
 import { Stars } from './library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../api/player'
 import { countryName } from '../places'
-import { FlagBackdrop, FlagIcon } from './Flag'
+import { FlagBackdrop } from './Flag'
 import { seek, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 
@@ -48,7 +48,6 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
             <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline">
               {a.title}
             </button>
-            {a.country && <FlagIcon code={a.country} className="h-[1.1rem]" />}
           </h3>
           {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
           {facts.length > 0 && (
