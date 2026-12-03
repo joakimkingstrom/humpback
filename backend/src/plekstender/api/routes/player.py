@@ -26,6 +26,7 @@ from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    MIX_PATH,
     PLAYER_ID,
     STATION_PATH,
     CoverOf,
@@ -35,6 +36,7 @@ from plekstender.api.schemas import (
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
+    PlexMixOut,
     QueueAdd,
     QueueCreate,
     QueueItemOut,
@@ -289,6 +291,61 @@ async def stations(
     return out
 
 
+@router.get("/mixes", response_model=list[PlexMixOut])
+async def plex_mixes(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[PlexMixOut]:
+    """Plex's own mixes for the user's music libraries ("Mixes for you", as in Plexamp)."""
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    out: list[PlexMixOut] = []
+    seen: set[str] = set()
+    for section in us.music_section_keys:
+        try:
+            found = await client.mixes(section)
+        except PlexError:
+            continue
+        for m in found:
+            key = str(m.get("key") or "")
+            if key in seen or not re.match(MIX_PATH, key) or ".." in key:
+                continue
+            seen.add(key)
+            out.append(
+                PlexMixOut(
+                    title=str(m.get("title") or "A mix"),
+                    key=key,
+                    subtitle=m.get("summary") or m.get("subtitle") or None,
+                    thumb=m.get("composite") or m.get("thumb"),
+                )
+            )
+    return out
+
+
+@router.get("/mixes/tracks", response_model=list[int])
+async def plex_mix_tracks(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    key: Annotated[str, Query(pattern=MIX_PATH, max_length=500)],
+) -> list[int]:
+    """A Plex mix's tracks, in order (to keep it as a playlist)."""
+    if ".." in key:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Not a mix")
+    _, client = await _client(db, user, server_id, settings, http, cipher)
+    try:
+        items = await client.items_of(key)
+    except PlexError as exc:
+        raise _plex_failed(exc) from exc
+    return [int(i["ratingKey"]) for i in items if i.get("type") == "track" and i.get("ratingKey")]
+
+
 @router.get("/hubs", response_model=list[HubOut])
 async def hubs(
     server_id: int,
@@ -461,6 +518,10 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
         if body.max_degrees:
             query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
         return library_uri(machine, body.station + query)
+    if body.kind == "mix":
+        if not body.mix or ".." in body.mix:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which mix?")
+        return library_uri(machine, body.mix)
     if body.key is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which one?")
     if body.kind == "playlist":

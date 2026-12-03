@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { STANDARD, shownWidgets } from './home'
 
-const known = ['played', 'radios', 'repeat', 'artists', 'albums', 'rediscover', 'added']
+const known = ['played', 'mixes', 'radios', 'repeat', 'artists', 'albums', 'rediscover', 'added']
 
 describe('shownWidgets', () => {
   it('shows the standard set when nothing is saved', () => {

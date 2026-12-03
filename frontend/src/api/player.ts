@@ -138,3 +138,20 @@ export function fetchMoarSeen(serverId: number): Promise<number> {
 export function forgetMoar(serverId: number): Promise<void> {
   return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(() => undefined)
 }
+
+export type PlexMix = Schemas['PlexMixOut']
+
+/** Plex's own mixes for the library ("Mixes for you", as in Plexamp). */
+export function usePlexMixes(serverId: number) {
+  return useQuery({
+    queryKey: ['player', serverId, 'mixes'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/mixes', { params: { path: { server_id: serverId } } })),
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** A Plex mix's tracks, in order (to keep it as a playlist). */
+export function fetchMixTracks(serverId: number, key: string): Promise<number[]> {
+  return unwrap(api.GET('/api/servers/{server_id}/player/mixes/tracks', { params: { path: { server_id: serverId }, query: { key } } }))
+}
+

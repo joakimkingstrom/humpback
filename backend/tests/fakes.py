@@ -883,6 +883,24 @@ class FakePlayQueues:
                 ],
             },
         ]
+        if request.url.params.get("includeMyMixes") == "1":
+            # (Plex's own mixes: as folders here; a key it plays and lists them by.)
+            hubs.append(
+                {
+                    "hubIdentifier": "music.mixes.3",
+                    "title": "Mixes for You",
+                    "Directory": [
+                        {
+                            "title": "Radiohead Mix",
+                            "key": "/library/metadata/300,301,302",
+                            "summary": "Radiohead, Portishead and more",
+                            "composite": "/library/metadata/9100/composite/1",
+                        },
+                        {"title": "Odd", "key": "/somewhere/../else"},
+                        {"title": "Trip Hop Mix", "key": "/library/metadata/304,300"},
+                    ],
+                }
+            )
         if request.url.params.get("includeStations") == "1":
             section = request.url.path.split("/")[3]
             hubs.insert(

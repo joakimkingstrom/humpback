@@ -14,7 +14,8 @@ import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { start, usePlayer } from '../player/engine'
+import { showError, showNote, start, usePlayer } from '../player/engine'
+import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
 import { openQuickMenu, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, Stations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
@@ -65,6 +66,7 @@ const WIDGETS: Record<string, Widget> = {
   artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
   albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
   rediscover: { name: 'Rediscover', size: 'm', about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
   gigs: { name: 'Gigs coming up', size: 'm', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
@@ -658,3 +660,61 @@ function Gigs({ serverId }: { serverId: number }) {
     </ul>
   )
 }
+
+/** Plex's own mixes ("Mixes for you"): a click plays one; the bookmark keeps it as a playlist
+ * in Plex (its tracks as they are now). */
+function PlexMixes({ serverId }: { serverId: number }) {
+  const mixes = usePlexMixes(serverId)
+  if (mixes.isPending) return <Spinner />
+  if (!mixes.data?.length) return <Empty text="Plex has no mixes for this library yet (they need Plex Pass and its sonic analysis)." />
+  return (
+    <Row>
+      {mixes.data.slice(0, MOST_TILES).map((m) => (
+        <MixTile key={m.key} serverId={serverId} mix={m} />
+      ))}
+    </Row>
+  )
+}
+
+function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
+  const [keeping, setKeeping] = useState(false)
+  const play = () => void start(serverId, { kind: 'mix', mix: m.key }, m.title)
+  const keep = async () => {
+    setKeeping(true)
+    try {
+      const keys = await fetchMixTracks(serverId, m.key)
+      if (!keys.length) throw new Error(`${m.title} has no tracks to keep.`)
+      await unwrap(api.POST('/api/servers/{server_id}/playlists/import', { params: { path: { server_id: serverId } }, body: { name: m.title, rating_keys: keys } }))
+      showNote(`Kept: “${m.title}” is a playlist in Plex now`)
+    } catch (error) {
+      showError(errorMessage(error))
+    } finally {
+      setKeeping(false)
+    }
+  }
+  return (
+    <li className="group relative min-w-0">
+      <button type="button" onClick={play} aria-label={`Play ${m.title}`} className="block w-full text-left">
+        <img src={imageUrl(serverId, m.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
+        <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
+        {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}
+      </button>
+      <div className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <Tooltip content="Keep it as a playlist">
+          <button
+            type="button"
+            aria-label={`Keep ${m.title} as a playlist`}
+            disabled={keeping}
+            onClick={() => void keep()}
+            className="flex size-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/70 disabled:opacity-60"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M6 3h12v18l-6-4-6 4z" />
+            </svg>
+          </button>
+        </Tooltip>
+      </div>
+    </li>
+  )
+}
+
