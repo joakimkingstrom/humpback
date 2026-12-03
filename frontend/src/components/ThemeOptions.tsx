@@ -21,7 +21,7 @@ const FAMILIES: [Family, string, string][] = [
 ]
 const DEFAULT: Required<BackgroundSettings> = { mode: 'off', family: 'blue', speed: 'normal', blur: 0 }
 
-/** Light, dark or the system's theme, and album covers behind the pages (off, covers, or one
+/** Light, dark or the system's theme, colours from what's playing, and album covers behind the pages (off, covers, or one
  * colour's) with their speed: in the header's menu and on the profile. A theme chosen here is
  * this browser's, and the account's too when it keeps one (Profile → Theme). */
 export function ThemeOptions() {
@@ -53,6 +53,10 @@ export function ThemeOptions() {
           className="w-full"
         />
       </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={me.data?.preferences?.cover_colours === true} onChange={(e) => save.mutate({ cover_colours: e.target.checked })} />
+        <span>Colours from what's playing</span>
+      </label>
       {/* Not on phones: the page covers nearly all of the covers there. */}
       {room && (
         <div className="space-y-2">

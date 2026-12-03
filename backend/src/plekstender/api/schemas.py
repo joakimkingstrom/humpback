@@ -356,7 +356,7 @@ class Preferences(BaseModel):
     cover_colours: bool = Field(
         default=False,
         description="The whole app takes its colours from the cover that's playing, changing "
-        "slowly from song to song (stopping goes back to the accent chosen).",
+        "slowly from track to track (stopping goes back to the accent chosen).",
     )
     shortcuts: dict[str, str] = Field(
         default_factory=dict,
