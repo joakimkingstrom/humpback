@@ -157,7 +157,7 @@
 .mt-jfront { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
 .mt-jfront img { width: 100%; height: 56%; object-fit: cover; display: block; border-bottom: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 /* the picture over the whole front, the writing on a band of the paper over it */
-.mt-jfront.is-full img { position: absolute; inset: 0; height: 100%; border: 0; }
+.mt-jfront.is-full img, .mt-case.is-tape .mt-jfront.is-full img { position: absolute; inset: 0; height: 100%; border: 0; }
 .mt-jfront.is-full .mt-words { position: absolute; inset: auto 0 0; padding-top: 10px; background: color-mix(in srgb, var(--paper) 90%, transparent); border-top: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 .mt-jfront .mt-words { flex: 1; min-height: 0; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .mt-jfront .mt-ttl { font-size: 42px; line-height: 1; font-weight: 700; overflow-wrap: anywhere; }
@@ -181,12 +181,14 @@
 .mt-jlist li button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .mt-cass { width: 92%; display: block; }
 .mt-discwrap { position: relative; width: 88%; aspect-ratio: 1; }
-.mt-disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); animation: mt-spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
+/* (No masks nor blend modes on the disc: Safari draws such a thing over the closed lid, out
+   of its depth. Its hole is the background's own transparent middle.) */
+.mt-disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); animation: mt-spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
 .is-spinning .mt-disc { animation-play-state: running; }
 .mt-disc .mt-dw { position: absolute; left: 14%; right: 14%; top: 14%; transform: rotate(-7deg); text-align: center; color: var(--ink); }
 .mt-disc .mt-dw b { display: block; font-family: var(--hand, 'Permanent Marker', cursive); font-weight: 400; font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; }
 .mt-disc .mt-dw span { display: block; font-family: 'Caveat', cursive; font-size: 19px; margin-top: 2px; }
-.mt-dsheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); background: conic-gradient(from 25deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.4) 25deg, rgba(255,255,255,0) 55deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.3) 210deg, rgba(255,255,255,0) 240deg); mix-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.mt-dsheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 25deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.18) 25deg, rgba(255,255,255,0) 55deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.13) 210deg, rgba(255,255,255,0) 240deg); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
 
 /* a cassette deck's keys */
 .mt-keys { display: flex; gap: 6px; }
@@ -220,6 +222,9 @@
 .mt-preview .mt-case { transform: scale(.74); transform-origin: top center; margin-bottom: calc(var(--h) * -.26); cursor: default; }
 .mt-preview .mt-case:hover { transform: scale(.74); }
 .mt-preview .mt-case.is-tape, .mt-preview .mt-case.is-tape:hover { transform: scale(.74) rotateX(18deg) rotateY(22deg); }
+/* (the CD too, turned as a tape is: as it is when it's hovered on the link's page, without
+   being hovered, and no bigger then) */
+.mt-preview .mt-case.is-cd:not(.is-open), .mt-preview .mt-case.is-cd:not(.is-open):hover { transform: scale(.74) rotateX(20deg) rotateY(20deg) rotateZ(2deg); }
 
 @media (prefers-reduced-motion: reduce) {
   .mt-case, .mt-case .mt-lid, .mt-case.is-tape .mt-lid3 { transition-duration: .01s; }
