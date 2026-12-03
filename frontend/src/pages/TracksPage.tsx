@@ -135,7 +135,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
     played: yes(params.get('played')),
     added_days: NUMBER(params.get('added')),
     format: params.get('format') || undefined,
-    lyrics: yes(params.get('lyrics')),
+    lyrics: (['yes', 'synced', 'word', 'no'] as const).find((k) => k === params.get('lyrics')),
   }
 }
 
@@ -677,7 +677,13 @@ function Filters({
           size="sm"
           label="Lyrics"
           value={filters.lyrics ?? ''}
-          options={[any('Lyrics or not'), { value: 'yes', label: 'With lyrics' }, { value: 'no', label: 'Without lyrics' }]}
+          options={[
+            any('Lyrics or not'),
+            { value: 'yes', label: 'With lyrics' },
+            { value: 'synced', label: 'Synced lyrics' },
+            { value: 'word', label: 'Word-synced lyrics' },
+            { value: 'no', label: 'Without lyrics' },
+          ]}
           onChange={(v) => setParam('lyrics', v || undefined)}
         />
         {onClear && (

@@ -23,7 +23,8 @@ export type TrackFilters = {
   played?: 'yes' | 'no'
   added_days?: number
   format?: string
-  lyrics?: 'yes' | 'no'
+  /** With lyrics (any words), synced (by the line or the word), by the word, or without. */
+  lyrics?: 'yes' | 'synced' | 'word' | 'no'
 }
 
 export function fetchTracks(serverId: number, query: Query) {

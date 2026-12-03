@@ -43,14 +43,23 @@ FORMAT = func.lower(func.substring(Track.file_path, r"\.([A-Za-z0-9]+)$"))
 GENRES = 3
 
 
-def _has_lyrics() -> ColumnElement[bool]:
-    """Its files (read for lyrics) have some."""
+# The lyrics a "with" filter takes: any words (not an instrumental's), synced (by the line or
+# the word), or by the word.
+LYRICS_OF = {
+    "yes": ("word", "synced", "plain"),
+    "synced": ("word", "synced"),
+    "word": ("word",),
+}
+
+
+def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
+    """Its files (read for lyrics) have lyrics of one of these kinds."""
     return exists().where(
         MediaFile.server_id == Track.server_id,
         MediaFile.rating_key == Track.rating_key,
         MediaFile.reader >= LYRICS_READER,
         MediaFile.error.is_(None),
-        MediaFile.lyrics.is_not(None),
+        MediaFile.lyrics.in_(kinds),
     )
 
 
@@ -69,7 +78,11 @@ async def list_tracks(
     played: Literal["yes", "no"] | None = None,
     added_days: int | None = Query(default=None, ge=1, le=36500),
     format: str | None = Query(default=None, pattern=r"^[a-z0-9]{1,10}$"),
-    lyrics: Literal["yes", "no"] | None = None,
+    lyrics: Literal["yes", "synced", "word", "no"] | None = Query(
+        default=None,
+        description="With lyrics (any words), synced ones (by the line or the word), by the "
+        "word, or without.",
+    ),
     sort: TrackSort = "artist",
     desc: bool = False,
     offset: int = Query(default=0, ge=0),
@@ -141,10 +154,10 @@ async def list_tracks(
         filters.append(Track.added_at >= dt.datetime.now(dt.UTC) - dt.timedelta(days=added_days))
     if format:
         filters.append(FORMAT == format)
-    if lyrics == "yes":
-        filters.append(_has_lyrics())
-    elif lyrics == "no":
-        filters.append(~_has_lyrics())
+    if lyrics == "no":
+        filters.append(~_has_lyrics(LYRICS_OF["yes"]))
+    elif lyrics is not None:
+        filters.append(_has_lyrics(LYRICS_OF[lyrics]))
 
     by_artist = func.lower(func.coalesce(Track.original_title, Artist.title_sort, Artist.title))
     by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
