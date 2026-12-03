@@ -210,13 +210,23 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
   const hidden = new Set(side.layout.hidden)
   // Pinned, a thing leaves its own section; taken off (a swipe right), it's not shown.
   const keep = (e: Entry | null): e is Entry => e !== null && !pinnedIds.has(e.id) && !hidden.has(e.id)
-  const swipes = (e: Entry, inPinned: boolean) => {
+  const swipes = (e: Entry, inPinned: boolean, inRecent: boolean) => {
     const pin = pinFor(e.menu)
     return inPinned
       ? { onRemove: () => pin && togglePin(pin), removes: 'Unpin' }
-      : { onRemove: () => side.takeOff(e.id), removes: 'Take it off', onPin: pin ? () => togglePin(pin) : undefined }
+      : { onRemove: () => side.takeOff(e.id, inRecent), removes: 'Take it off', onPin: pin ? () => togglePin(pin) : undefined }
   }
-  const row = (e: Entry, inPinned = false) => <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned)} />
+  const row = (e: Entry, inPinned = false, inRecent = false) => <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned, inRecent)} />
+  const radioEntries = [...ours.map(radio), ...(stations.data ?? []).map((x, i) => station(x.station, x.title, i))].filter(keep)
+  const playlistEntries = inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))).filter(keep)
+  // Recently played leaves out what's in the sidebar already (a shown section of radios or
+  // playlists), as it does what's pinned: nothing twice.
+  const shownIds = new Set(
+    side.layout.sections
+      .filter((s) => s.shown)
+      .flatMap((s) => (s.id === 'radios' ? radioEntries : s.id === 'playlists' ? playlistEntries : []))
+      .map((e) => e.id),
+  )
 
   const body: Record<SectionId, { items: ReactNode[]; empty: string; add?: { label: string; to: string } }> = {
     sessions: { items: (sessions.data ?? []).map((x) => <SessionRow key={x.id} serverId={serverId} saved={x} rail={ui.rail} />), empty: '' },
@@ -234,16 +244,17 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
           return e && { ...e, id: itemId(p) }
         })
         .filter(keep)
-        .map((e) => row(e)),
+        .filter((e) => !shownIds.has(e.id))
+        .map((e) => row(e, false, true)),
       empty: 'The albums, playlists and radios you play.',
     },
     radios: {
-      items: [...ours.map(radio), ...(stations.data ?? []).map((x, i) => station(x.station, x.title, i))].filter(keep).map((e) => row(e)),
+      items: radioEntries.map((e) => row(e)),
       empty: stations.isPending ? '' : 'Plex has no radios for this library.',
       add: { label: 'A new station', to: '/play/radios/new' },
     },
     playlists: {
-      items: inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))).filter(keep).map((e) => row(e)),
+      items: playlistEntries.map((e) => row(e)),
       empty: playlists.isPending ? '' : 'No playlists in Plex yet.',
       add: { label: 'A new playlist', to: '/library/playlists/new' },
     },
