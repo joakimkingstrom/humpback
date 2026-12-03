@@ -976,14 +976,14 @@ export function ArtistPage() {
 type HeroArtist = { rating_key: number; title: string; art: string | null; fanart?: Schemas['ArtistFanartOut'] | null }
 
 /** Where Play's artist header's picture comes from, decided before anything's drawn (so the
- * header doesn't come and go): fanart.tv's background when it has one, else Plex's; none,
- * no header. */
+ * header doesn't come and go): Plex's (the server owner's choice) when it has one, else
+ * fanart.tv's background; none, no header. */
 function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
-  return a.fanart?.background ? 'fanart' : a.art ? 'plex' : null
+  return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
 }
 
-/** Play mode's artist header: the artist's fanart.tv background (else Plex's), the logo (else
- * the name), and play and shuffle. Nothing to show: no header. */
+/** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
+ * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
   const fanart = `/api/servers/${serverId}/library/artists/${a.rating_key}/fanart`
   const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
@@ -1007,7 +1007,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
         src={src}
         alt=""
         onLoad={() => setShown(true)}
-        onError={() => setBackground(background === 'fanart' && a.art ? 'plex' : null)}
+        onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
         className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
