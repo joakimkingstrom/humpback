@@ -21,3 +21,29 @@ it('knows when AirPlay is there and on, and plays on one deck while it is', asyn
   seen.push(oneDeck.mock.calls.at(-1)?.[0] ?? true)
   expect(seen).toEqual([true, false])
 })
+
+it('plays the sound only when asked (now playing), and stops trying the screen once a TV drops it as it starts', async () => {
+  vi.resetModules()
+  vi.stubGlobal('WebKitPlaybackTargetAvailabilityEvent', class {})
+  const engine = await import('./engine')
+  const screen = vi.spyOn(engine, 'setAirPlayScreen').mockResolvedValue()
+  const airplay = await import('./airplay')
+  airplay.watchAirPlay()
+  const [a] = engine.deckElements()
+  const wireless = (on: boolean) => {
+    Object.defineProperty(a, 'webkitCurrentPlaybackTargetIsWireless', { value: on, configurable: true })
+    a.dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
+  }
+  // Now playing's button: the sound only.
+  airplay.pickAirPlay(false)
+  wireless(true)
+  expect(screen).toHaveBeenLastCalledWith(false)
+  wireless(false)
+  // The bar's: the screen; dropped as it starts, so the sound only from then on.
+  airplay.pickAirPlay(true)
+  wireless(true)
+  expect(screen).toHaveBeenLastCalledWith(true)
+  wireless(false)
+  wireless(true)
+  expect(screen).toHaveBeenLastCalledWith(false)
+})
