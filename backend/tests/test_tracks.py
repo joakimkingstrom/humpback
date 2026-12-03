@@ -218,3 +218,43 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
     marked = {r["title"]: r["cover_of"] for r in rows["items"]}
     assert marked["Glory Box"] == {"artist": "Radiohead", "title": "Karma Police"}
     assert marked["Paranoid Android"] is None
+
+
+async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePlex) -> None:
+    """The version listed: an album's before a live one's (even an older live one), and its
+    versions list just what its count counted."""
+    from sqlalchemy import update
+
+    from plekstender.db.models import Album, ItemTag, PlexServer, Tag
+
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/tracks"
+    async with get_sessionmaker()() as db:
+        server_id = await db.scalar(select(PlexServer.id))
+        assert server_id is not None
+        # The remaster's album: live, and older than OK Computer.
+        await db.execute(update(Album).where(Album.rating_key == 201).values(year=1990))
+        live = Tag(server_id=server_id, kind="subformat", name="Live")
+        db.add(live)
+        await db.flush()
+        db.add(ItemTag(server_id=server_id, rating_key=201, tag_id=live.id))
+        await db.commit()
+    page = (await owner.get(url)).json()["items"]
+    karma = next(t for t in page if t["title"].startswith("Karma Police"))
+    assert (karma["title"], karma["album_title"], karma["versions"]) == (
+        "Karma Police",
+        "OK Computer",
+        2,
+    )
+    versions = (await owner.get(url, params={"versions_of": karma["rating_key"]})).json()
+    assert len(versions["items"]) == karma["versions"]
+
+    # A bootleg (named after its date) is live too, tagged or not.
+    async with get_sessionmaker()() as db:
+        await db.execute(ItemTag.__table__.delete().where(ItemTag.rating_key == 201))
+        await db.execute(
+            update(Album).where(Album.rating_key == 201).values(title="1990-06-19: Somewhere")
+        )
+        await db.commit()
+    page = (await owner.get(url)).json()["items"]
+    assert next(t for t in page if t["title"].startswith("Karma"))["album_title"] == "OK Computer"

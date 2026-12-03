@@ -229,10 +229,23 @@ function Tracks({ serverId }: { serverId: number }) {
     else next.set(ratingKey, i)
     setOpenState({ key: filterKey, songs: next })
   }
-  const { rows: versions, loading: versionsLoading } = useTrackVersions(serverId, [...opened.keys()])
-  // Where the opened songs' versions go: under each, pushing the rest down.
-  const inserts = [...opened].map(([key, i]) => ({ key, i, rows: versions.get(key) ?? [] })).sort((a, b) => a.i - b.i)
-  const extra = inserts.reduce((n, o) => n + o.rows.length, 0)
+  const { rows: versions, loading: versionsLoading } = useTrackVersions(serverId, [...opened.keys()], filters)
+  const extra = [...opened.keys()].reduce((n, key) => n + (versions.get(key)?.length ?? 0), 0)
+  // The pages in view: those of the rows from `extra` before the first drawn (versions shift
+  // what's drawn down by at most that many) to the last.
+  const wantedPages: number[] = []
+  for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
+  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
+  // Where the opened songs' versions go: under each where it is in the list now (it can move
+  // as the list reloads: plays and ratings change), else where it was opened.
+  const placeOf = (key: number, was: number): number => {
+    for (const [p, page] of pages) {
+      const at = page.items.findIndex((t) => t.rating_key === key)
+      if (at >= 0) return p * PAGE + at
+    }
+    return was
+  }
+  const inserts = [...opened].map(([key, i]) => ({ key, i: placeOf(key, i), rows: versions.get(key) ?? [] })).sort((a, b) => a.i - b.i)
   /** What's drawn at row `v`: a listed track (its place in the list), or one of its versions. */
   const slotAt = (v: number): { i: number; version?: TrackRow } => {
     let before = 0
@@ -244,9 +257,6 @@ function Tracks({ serverId }: { serverId: number }) {
     return { i: v - before }
   }
 
-  const wantedPages: number[] = []
-  for (let p = Math.floor(slotAt(range.start).i / PAGE); p <= Math.floor(slotAt(range.end).i / PAGE); p++) wantedPages.push(p)
-  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
   const total = first?.total ?? 0
   const drawn = total + extra
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
