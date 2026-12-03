@@ -33,10 +33,12 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex) -> None:
         return [s["rating_key"] for s in songs]
 
     plex.library.nearest[300] = [301, 302, 304]
-    # Gemini: the closest-sounding (not one in the queue); freeze: two like it.
-    assert await dj("gemini", 300) == [301]
-    assert await dj("gemini", 300, avoid=[301]) == [302]
-    assert await dj("freeze", 300) == [301, 302]
+    # Gemini: one of the closest-sounding (not one in the queue); freeze: two like it, in
+    # order of closeness (any of the closest few: not the same ones each time).
+    assert await dj("gemini", 300) in ([301], [302], [304])
+    assert await dj("gemini", 300, avoid=[301]) in ([302], [304])
+    frozen = await dj("freeze", 300)
+    assert len(frozen) == 2 and frozen == [k for k in [301, 302, 304] if k in frozen]
     # Groupie: another by the same artist (Portishead have only the one).
     assert await dj("groupie", 300) in ([301], [302], [303])
     assert await dj("groupie", 304) == []
@@ -49,8 +51,8 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex) -> None:
     # The bridge: only when the next is far; stretch: a path to the next, always.
     plex.library.paths[(300, 305)] = [300, 303, 304, 302, 305]
     assert await dj("bridge", 300, next=301) == []  # (301 sounds like it)
-    assert await dj("bridge", 300, next=305) == [304]
-    assert await dj("stretch", 300, next=305) == [304]
+    assert await dj("bridge", 300, next=305) in ([303], [304], [302])
+    assert await dj("stretch", 300, next=305) in ([303], [304], [302])
     assert await dj("bridge", 300) == []  # (nothing after it)
     # Not the energy arc (it needs a station), nor a track that isn't there.
     bad = await owner.post(url, json={"dj": "arc", "after": 300}, headers=CSRF)

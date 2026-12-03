@@ -16,6 +16,9 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
   like each), contempo (one from the same era after each) or groupie (another by the same
   artist after each).
 
+What's picked is spread out (plekstender.player.variety): what was heard lately is less
+likely, and of the tracks that sound like one, any of the closest few, not always the closest.
+
 Nothing is kept on the server: the client sends the station and what it has played, and asks
 for the next few songs (its dials can change at any time, and the next picks follow them).
 """
@@ -36,16 +39,16 @@ from plekstender.player.guest_dj import (
     FREEZE,
     STRETCH_MOST,
     bridge_length,
-    evenly,
     nearest,
     sonic_path,
 )
+from plekstender.player.variety import along, closest, heard_lately
 from plekstender.playlists.builder import Song, add_energy, matching_songs, weights
 from plekstender.playlists.definition import Definition, Dials
 from plekstender.plex.server import PlexServerClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
-ARTIST_GAP = 3  # an artist doesn't come back within this many songs (when there's a choice)
+ARTIST_GAP = 5  # an artist doesn't come back within this many songs (when there's a choice)
 POOL_TTL = 600.0  # seconds a source's songs are kept (the library doesn't change that fast)
 SONG_S = 240  # a song's length, roughly, for the energy arc
 ARC_UP_S = 30 * 60
@@ -109,10 +112,16 @@ async def _left_out(
     return artists, tagged
 
 
-def _choose(songs: list[Song], dials: Dials, rng: random.Random) -> Song | None:
+def _choose(
+    songs: list[Song], dials: Dials, rng: random.Random, lately: dict[int, float] | None = None
+) -> Song | None:
+    """One of them, as the dials lean, what was heard lately less likely."""
     if not songs:
         return None
-    return rng.choices(songs, weights=weights(songs, dials), k=1)[0]
+    lean = weights(songs, dials)
+    if lately:
+        lean = [w * lately.get(s.rating_key, 1.0) for w, s in zip(lean, songs, strict=True)]
+    return rng.choices(songs, weights=lean, k=1)[0]
 
 
 async def next_songs(
@@ -160,6 +169,10 @@ async def next_songs(
         )
 
     years = await _years(db, us, songs) if spec.dj == "contempo" else {}
+    lately = await heard_lately(db, us, user_id)
+
+    def heard(s: Song) -> float:
+        return lately.get(s.rating_key, 1.0)
 
     def extra(s: Song | None) -> bool:
         if s is not None and fresh(s, set()):
@@ -178,38 +191,42 @@ async def next_songs(
         pick: Song | None = None
         near_keys: list[int] = []
         if prev is None:
-            pick = _choose([s for s in _seeds(spec, allowed) if fresh(s, set())], dials, rng)
+            pick = _choose(
+                [s for s in _seeds(spec, allowed) if fresh(s, set())], dials, rng, lately
+            )
         elif spec.dj != "stretch":  # (a stretch goes anywhere: its path leads there)
             near_keys = await nearest(client, prev)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
-                pick = _choose(near, dials, rng)
+                pick = _choose(near, dials, rng, lately)
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
             ]
-            pick = _choose(pool, dials, rng)
+            pick = _choose(pool, dials, rng, lately)
         if pick is None:
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
         if prev is not None and (spec.dj == "stretch" or (spec.dj == "bridge" and far)):
             path = await sonic_path(client, db, us, prev, pick.rating_key)
-            on = [k for k in path if k in by_key]
+            on = [by_key[k] for k in path if k in by_key]
             n = bridge_length(len(on)) if spec.dj == "bridge" else min(STRETCH_MOST, len(on))
-            for key in evenly(on, n):
-                extra(by_key[key])
+            for song in along(on, n, heard, rng):
+                extra(song)
         take(pick)
         picks += 1
         # The Plex DJs that add after each pick.
         if spec.dj in ("gemini", "freeze"):
-            added = 0
-            for key in await nearest(client, pick.rating_key):
-                if added == (1 if spec.dj == "gemini" else FREEZE):
-                    break
-                added += extra(by_key.get(key))
+            near_pick = [
+                by_key[k]
+                for k in await nearest(client, pick.rating_key)
+                if k in by_key and fresh(by_key[k], set())
+            ]
+            for song in closest(near_pick, 1 if spec.dj == "gemini" else FREEZE, heard, rng):
+                extra(song)
         elif spec.dj == "groupie":
             same = [s for s in allowed if s.artist_key == pick.artist_key and fresh(s, set())]
-            extra(_choose(same, dials, rng))
+            extra(_choose(same, dials, rng, lately))
         elif spec.dj == "contempo" and years.get(pick.album_key) is not None:
             year = years[pick.album_key]
             era = [
@@ -219,7 +236,7 @@ async def next_songs(
                 and abs((years.get(s.album_key) or -99) - year) <= ERA
                 and fresh(s, set())
             ]
-            extra(_choose(era, dials, rng))
+            extra(_choose(era, dials, rng, lately))
     return out
 
 
