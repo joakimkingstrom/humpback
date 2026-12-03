@@ -17,7 +17,7 @@ const CHROME =
 const PORT = 9333
 
 // Something playing first (an album), so the player bar shows.
-const PLAY = "import('/src/player/engine.ts').then((e) => e.start(1, { kind: 'album', key: 200 }, 'Harbour Lights'))"
+const PLAY = "import('/src/player/engine.ts').then((e) => e.start(1, { kind: 'album', key: 200 }, 'Grate Slowly and See'))"
 const SHOTS = [
   { name: 'play-home', at: '/play' },
   { name: 'tracks', at: '/play/tracks' },
