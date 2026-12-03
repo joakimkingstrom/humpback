@@ -20,7 +20,7 @@ export function SharingSettings() {
   if (sharing.isPending) return <Spinner />
   if (!sharing.data) return null
   if (me?.is_admin) return <AdminSharing value={sharing.data} />
-  if (sharing.data.enabled) return <Links all={false} />
+  if (sharing.data.enabled) return <ShareLinksList all={false} />
   return <p className="text-sm text-muted">Public links are off: an admin can turn them on.</p>
 }
 
@@ -89,7 +89,7 @@ function AdminSharing({ value }: { value: Sharing }) {
               </span>
               <Select label="Bandwidth" value={value.bandwidth_mb ?? 0} options={BANDWIDTH} onChange={(mb) => void put({ bandwidth_mb: mb || null })} />
             </div>
-            <Links all />
+            <ShareLinksList all />
           </>
         )}
         <p className="text-xs text-muted">
@@ -101,7 +101,8 @@ function AdminSharing({ value }: { value: Sharing }) {
   )
 }
 
-function Links({ all }: { all: boolean }) {
+/** The links made (yours, or everyone's for an admin), each with its plays and to revoke. */
+export function ShareLinksList({ all }: { all: boolean }) {
   const links = useShareLinks(all)
   const qc = useQueryClient()
   const list = links.data ?? []

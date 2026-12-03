@@ -6,8 +6,8 @@ import { inkOf, paperOf } from '../player/mixtape'
 import { showError } from '../player/engine'
 import { Tooltip } from './Tooltip'
 
-/** Playlists → Your mix tapes: the mix tapes and CDs kept to come back to (a click opens one
- * to carry on), and recording one from scratch. */
+/** Share → Your mix tapes and CDs: the ones saved to come back to (a click opens one to carry
+ * on). */
 export function YourMixes({ serverId }: { serverId: number }) {
   const mixes = useMixes(serverId)
   const qc = useQueryClient()
@@ -20,18 +20,8 @@ export function YourMixes({ serverId }: { serverId: number }) {
     void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
   }
   return (
-    <section aria-label="Your mix tapes" className="space-y-3 pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold">Your mix tapes</h2>
-        <div className="flex gap-2">
-          <Link to="/play/mixtape/new?kind=tape" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-            Record a mix tape
-          </Link>
-          <Link to="/play/mixtape/new?kind=cd" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-            Burn a CD
-          </Link>
-        </div>
-      </div>
+    <section aria-label="Your mix tapes" className="space-y-3">
+      <h2 className="font-display text-lg font-semibold">Your mix tapes and CDs</h2>
       {mixes.data?.length ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {mixes.data.map((m) => (

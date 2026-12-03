@@ -1,8 +1,9 @@
-import { YourMixes } from '../components/YourMixes'
 import { PlaylistImport } from '../components/PlaylistImport'
 import { PlaylistImagePicker, UnsplashCredit } from '../components/PlaylistImagePicker'
 import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { NewButton } from '../components/NewButton'
+import { usePlayMode } from '../player/mode'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl, useTags } from '../api/library'
@@ -185,7 +186,6 @@ function Playlists({ serverId }: { serverId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList serverId={serverId} view={view} />
-      <YourMixes serverId={serverId} />
     </div>
   )
 }
@@ -393,6 +393,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
 
 function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) {
   const playlists = usePlaylists(serverId)
+  const play = usePlayMode()
   const [deleting, setDeleting] = useState<Playlist | null>(null)
   const [info, setInfo] = useState<Playlist | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -407,12 +408,8 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
         <p className="text-sm text-muted">
           {playlists.data.length === 0 ? '' : `${formatCount(playlists.data.length)} playlists`}
         </p>
-        <Link
-          to="/library/playlists/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
-        >
-          + New playlist
-        </Link>
+        {/* (Play: at the top right, by the page's name, as Radios' New station is.) */}
+        {!play && <NewButton to="/library/playlists/new" label="New playlist" />}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {playlists.data.length === 0 ? (

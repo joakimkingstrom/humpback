@@ -10,6 +10,7 @@ import { start, usePlayer } from '../player/engine'
 import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
 import { YourStations } from '../components/RadioStations'
+import { NewButton } from '../components/NewButton'
 
 /** Play mode's radios: the stations Plex offers for the library. */
 export function PlayRadiosPage() {
@@ -19,9 +20,7 @@ export function PlayRadiosPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
         <h1 className="font-display text-3xl font-bold tracking-tight">Radios</h1>
-        <Link to="/play/radios/new" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong">
-          New station
-        </Link>
+        <NewButton to="/play/radios/new" label="New station" />
       </div>
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold">Your stations</h2>

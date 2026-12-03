@@ -95,7 +95,7 @@ describe('Playlists', () => {
   it('explains what playlists are when there are none', async () => {
     renderAt('/playlists')
     expect(await screen.findByText('No playlists yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '+ New playlist' })).toHaveAttribute('href', '/library/playlists/new')
+    expect(screen.getByRole('link', { name: 'New playlist' })).toHaveAttribute('href', '/library/playlists/new')
   })
 
   it("shows a gig playlist's setlist songs that aren't in the library", async () => {

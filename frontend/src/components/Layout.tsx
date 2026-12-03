@@ -34,18 +34,34 @@ import { Tooltip } from './Tooltip'
 import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 import { useWideNow } from '../player/pageWidth'
 
-/** Play mode's own nav (its albums and artists are the library's pages, shown in Play). */
-const PLAY_NAV = [
+type NavItem = { to: string; label: string; end?: boolean; match?: string }
+type NavGroup = { label: string; items: NavItem[] }
+
+/** Play mode's own nav (its albums and artists are the library's pages, shown in Play): two of
+ * them menus, opening right under them as the pointer comes onto them (a click goes to the
+ * first page in it). */
+const PLAY_NAV: (NavItem | NavGroup)[] = [
   { to: '/play', label: 'Home', end: true },
-  { to: '/library/albums', label: 'Albums', end: true },
-  { to: '/library/artists', label: 'Artists', end: true },
-  { to: '/play/tracks', label: 'Tracks' },
-  { to: '/play/radios', label: 'Radios' },
-  { to: '/library/playlists', label: 'Playlists' },
+  {
+    label: 'Library',
+    items: [
+      { to: '/library/artists', label: 'Artists', end: true },
+      { to: '/library/albums', label: 'Albums', end: true },
+      { to: '/play/tracks', label: 'Tracks' },
+    ],
+  },
+  {
+    label: 'Mixes',
+    items: [
+      { to: '/play/radios', label: 'Radios' },
+      { to: '/library/playlists', label: 'Playlists' },
+      { to: '/play/share', label: 'Share' },
+    ],
+  },
   { to: '/settings/player', label: 'Settings', match: '/settings' },
 ]
 
-const NAV = [
+const NAV: NavItem[] = [
   { to: '/', label: 'Home', end: true },
   { to: '/library', label: 'Library' },
   { to: '/history', label: 'History' },
@@ -219,22 +235,25 @@ export function Layout() {
       <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
         {/* (Play: the whole width, as in the mockup; Explore: as wide as the page) */}
         <div className={`flex h-14 items-center gap-6 px-4 ${play ? '' : 'mx-auto max-w-6xl'}`}>
-          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
+          {/* (It moves with the mode, the header's width changing: it fades out and in, as the page.) */}
+          <NavLink key={play ? 'play' : 'explore'} to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} className="mode-fade mode-in" onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
           <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
-            {nav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  navClass({ isActive: isActive || ('match' in item && location.pathname.startsWith(String(item.match))) })
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {nav.map((item) =>
+              'items' in item ? (
+                <NavMenu key={item.label} group={item} navClass={navClass} />
+              ) : (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => navClass({ isActive: isActive || Boolean(item.match && location.pathname.startsWith(item.match)) })}
+                >
+                  {item.label}
+                </NavLink>
+              ),
+            )}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <HeaderSearch />
@@ -326,6 +345,44 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
+    </div>
+  )
+}
+
+/** One of Play's nav menus: its name (a click: its first page; lit when one of its pages is
+ * open), its pages right under it while the pointer's on it (or a key's moved into it). */
+function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActive: boolean }) => string }) {
+  const { pathname } = useLocation()
+  // (An album's or an artist's own page counts too: it's in the library.)
+  const here = group.items.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`))
+  return (
+    <div className="group/menu relative">
+      <NavLink to={group.items[0].to} aria-haspopup="true" className={`block ${navClass({ isActive: here })}`}>
+        <span className="inline-flex items-center gap-1">
+          {group.label}
+          <svg viewBox="0 0 12 12" className="size-3 opacity-60 transition-transform group-hover/menu:rotate-180" aria-hidden>
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+          </svg>
+        </span>
+      </NavLink>
+      {/* (pt-1.5: no gap to cross between the name and the menu) */}
+      <div className="invisible absolute left-0 top-full z-40 pt-1.5 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100">
+        <div role="menu" aria-label={group.label} className="min-w-40 rounded-xl border border-border bg-surface p-1 shadow-2xl">
+          {group.items.map((x) => (
+            <NavLink
+              key={x.to}
+              to={x.to}
+              end={x.end}
+              role="menuitem"
+              className={({ isActive }) =>
+                `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
+              }
+            >
+              {x.label}
+            </NavLink>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
