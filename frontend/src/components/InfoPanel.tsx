@@ -39,11 +39,12 @@ export function InfoSide() {
       aria-label="About and lyrics"
       aria-hidden={!on}
       inert={!on}
-      className={`side-panel group/info sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
+      className={`side-panel isolate group/info sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start overflow-hidden border-l transition-[width,border-color] duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] md:block ${on ? 'border-border' : 'border-transparent'}`}
       style={{ width: on ? width : 0 }}
     >
       {on && <Sizer which="info" label="The width of About and lyrics" />}
-      <div className="relative flex h-full flex-col bg-surface/40" style={{ width }}>
+      <div aria-hidden className="side-blur to-left" />
+      <div className="relative flex h-full flex-col bg-surface/15" style={{ width }}>
         {timed && (
           <div
             ref={timer}

@@ -554,6 +554,23 @@ input[type='number']::-webkit-outer-spin-button {
   backdrop-filter: blur(var(--page-blur, 0px));
   mask-image: linear-gradient(to right, transparent, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent);
 }
+/* The side panels' own blur (Play's sidebar, the queue, About and lyrics), as strong as the
+   page's, fading out towards the page rather than stopping at a hard edge. A layer of its own
+   behind what's in the panel (which needs `isolate`), so the fade isn't the panel's text's. */
+.side-blur {
+  --fade-x: 3rem;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(var(--page-blur, 0px));
+}
+.side-blur.to-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-x)), transparent);
+}
+.side-blur.to-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-x)), transparent);
+}
 
 /* A slider whose whole line is the accent colour, with a round knob (more specific than the
    sliders above, which fill up to the knob). */

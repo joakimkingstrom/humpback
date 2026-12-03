@@ -85,9 +85,10 @@ export function PlaySidebar() {
     <aside
       aria-label="Sidebar"
       data-narrow={ui.rail || undefined}
-      className="group/sb side-panel sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
+      className="group/sb side-panel isolate sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
       style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms` }}
     >
+      <div aria-hidden className="side-blur to-right" />
       {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
       <div className="h-full overflow-y-auto overflow-x-hidden px-2.5 pb-28 pt-2.5">
         <div className="mb-0.5 flex justify-end gap-0.5">
@@ -457,7 +458,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
       )}
       <div
         data-testid={swipes ? 'swipe-row' : undefined}
-        className={`group relative flex h-11 min-w-0 touch-pan-y items-center gap-2.5 rounded-lg bg-bg px-1.5 hover:bg-surface-2 ${dx === 0 ? 'transition-transform' : ''}`}
+        className={`group relative flex h-11 min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onContextMenu={menu.onContextMenu}
         onPointerDown={swipes ? down : undefined}
