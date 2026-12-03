@@ -2,12 +2,11 @@ name: plekstender
 
 # Shared settings for the services that run the Plekstender image.
 x-plekstender: &plekstender
-  # Built from this checkout on `docker compose up` by default. To use the published
-  # image instead, set PLEKSTENDER_IMAGE=ghcr.io/joakimkingstrom/plekstender:latest and
-  # PLEKSTENDER_PULL_POLICY=always in .env.
-  image: ${PLEKSTENDER_IMAGE:-plekstender:local}
-  build: .
-  pull_policy: ${PLEKSTENDER_PULL_POLICY:-build}
+  # The published image: `latest` unless PLEKSTENDER_IMAGE in .env names another (see
+  # .env.example). Updated by `docker compose pull`, or on every `up` with
+  # PLEKSTENDER_PULL_POLICY=always.
+  image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
+  pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
   restart: unless-stopped
   env_file: .env
   environment:

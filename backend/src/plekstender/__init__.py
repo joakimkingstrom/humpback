@@ -20,7 +20,7 @@ def _build() -> dict[str, Any]:
 
 def _version() -> str:
     """The published image's version (set when it's built), or the package's own for a build
-    without one (a source checkout, or `docker compose build`), marked as a development build."""
+    without one (a source checkout, or `docker build`), marked as a development build."""
     if built := str(_build().get("version") or "").strip():
         return built
     try:

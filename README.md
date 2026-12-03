@@ -40,7 +40,7 @@ All of it is described on the [website](https://plekstender.pages.dev).
 ```bash
 cp .env.example .env
 # Fill in APP_URL, APP_SECRET_KEY and POSTGRES_PASSWORD (see comments in the file)
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open `APP_URL` and sign in with Plex. The first account to sign in becomes the instance admin. To make sure that's you, it has to enter the **setup code** the web app writes to its log while nobody has signed in (`docker compose logs frontend`; a new code at each start until the instance is claimed). `INITIAL_ADMIN` can also limit it to your Plex username or email. Then connect a Plex server and choose its music library.
@@ -59,14 +59,15 @@ Services:
 
 Already running Traefik? Copy `compose.override.example.yaml` to `compose.override.yaml` and adjust.
 
-### Using the published image
+### The image
 
-Images for amd64 and arm64 are published to `ghcr.io/joakimkingstrom/plekstender` after each successful CI run on `main` (`latest`, `sha-<commit>`, and version tags). Pushes to `staging` that pass CI are published as `staging` (and `staging-<commit>`), for trying changes before they reach `main`. To run one instead of building locally, add this to `.env`:
+Compose runs the published image, `ghcr.io/joakimkingstrom/plekstender:latest` (amd64 and arm64). It's published after each successful CI run on `main` (`latest`, `sha-<commit>`, and version tags), and `stable` follows releases. Pushes to `staging` that pass CI are published as `staging` (and `staging-<commit>`), for trying changes before they reach `main`. To run another tag, or your own build (`docker build -t plekstender:local .`), set `PLEKSTENDER_IMAGE` in `.env`:
 
 ```bash
-PLEKSTENDER_IMAGE=ghcr.io/joakimkingstrom/plekstender:latest
-PLEKSTENDER_PULL_POLICY=always
+PLEKSTENDER_IMAGE=ghcr.io/joakimkingstrom/plekstender:staging
 ```
+
+`docker compose pull && docker compose up -d` updates it.
 
 ### On a phone
 
