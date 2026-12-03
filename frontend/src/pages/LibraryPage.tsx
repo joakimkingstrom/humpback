@@ -1159,104 +1159,128 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
     />
   )
 
+  // The picture, the rating, the tags and the bio; what's under it in the wide column, and in
+  // the narrow one beside it.
+  const header = (
+    <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
+      <div className="relative w-40 shrink-0 self-center sm:self-start">
+        <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
+          <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
+        </Zoomable>
+        {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
+      </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
+            flag sits on the rating's row.) */}
+        <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
+            {!play && <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />}
+          </div>
+          {!play && flag}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+          {play && flag}
+          <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
+          <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
+          {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
+        </div>
+        <TagChips tags={a.tags} />
+        <Summary text={a.summary} />
+      </div>
+    </div>
+  )
+  const main = (
+    <>
+      {gigs.data && gigs.data.length > 0 && (
+        <Card
+          title="Upcoming gigs"
+          action={
+            <Link to="/gigs" className="text-sm text-accent hover:underline">
+              All gigs
+            </Link>
+          }
+        >
+          <ul className="-mx-3 divide-y divide-border">
+            {gigs.data.map((show) => (
+              <GigRow key={show.id} show={show} serverId={serverId} />
+            ))}
+          </ul>
+        </Card>
+      )}
+      <PastGigs serverId={serverId} artistKey={artistKey} name={a.title} />
+      {a.top_tracks.length > 0 && (
+        <Card title="Most popular tracks">
+          <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
+        </Card>
+      )}
+      {releases}
+      <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
+    </>
+  )
+  const side = (
+    <>
+      <YourListens listens={a.your_listens} showSongs name={a.title} />
+      <BandMembers serverId={serverId} artistKey={a.rating_key} />
+      <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
+      <SoundsLike serverId={serverId} artistKey={a.rating_key} />
+      {a.similar.length > 0 && (
+        <Card
+          title="Similar artists"
+          action={
+            sungInOtherLanguages(a.country) ? (
+              <InfoNote label="About similar artists">
+                Similar artists are less reliable for artists from smaller countries. The match is
+                often based on where they’re from, or the language they sing in, rather than how they sound.
+              </InfoNote>
+            ) : undefined
+          }
+        >
+          <ul className="flex flex-wrap gap-2">
+            {a.similar.map((s) =>
+              s.rating_key ? (
+                <li key={s.name}>
+                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+                    {s.name}
+                  </Link>
+                </li>
+              ) : (
+                <li key={s.name}>
+                  <Tooltip content="Not in your library">
+                    <span className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">{s.name}</span>
+                  </Tooltip>
+                </li>
+              ),
+            )}
+          </ul>
+        </Card>
+      )}
+    </>
+  )
+
   return (
     <>
       <BackLink to="/library/artists" label="Library" />
       <ArtistSteps serverId={serverId} artistKey={artistKey} />
       {play && <ArtistHero key={a.rating_key} serverId={serverId} artist={a} />}
-      <div className="mb-8 flex flex-col gap-6 sm:flex-row">
-        <div className="relative w-40 shrink-0 self-center sm:self-start">
-          <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
-            <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-          </Zoomable>
-          {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
-        </div>
-        <div className="min-w-0 flex-1 space-y-3">
-          {/* (Play: with a picture header, the name's in it, not here too; no … beside it; the
-              flag sits on the rating's row.) */}
-          <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
-              {!play && <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />}
-            </div>
-            {!play && flag}
+      {play ? (
+        // Play: the widgets beside the header too, so the bio isn't as wide as the window.
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
+            {header}
+            {main}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-            {play && flag}
-            <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
-            <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
-            {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
+          <div className="space-y-6">{side}</div>
+        </div>
+      ) : (
+        <>
+          {header}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="space-y-6">{main}</div>
+            <div className="space-y-6">{side}</div>
           </div>
-          <TagChips tags={a.tags} />
-          <Summary text={a.summary} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          {gigs.data && gigs.data.length > 0 && (
-            <Card
-              title="Upcoming gigs"
-              action={
-                <Link to="/gigs" className="text-sm text-accent hover:underline">
-                  All gigs
-                </Link>
-              }
-            >
-              <ul className="-mx-3 divide-y divide-border">
-                {gigs.data.map((show) => (
-                  <GigRow key={show.id} show={show} serverId={serverId} />
-                ))}
-              </ul>
-            </Card>
-          )}
-          <PastGigs serverId={serverId} artistKey={artistKey} name={a.title} />
-          {a.top_tracks.length > 0 && (
-            <Card title="Most popular tracks">
-              <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
-            </Card>
-          )}
-          {releases}
-          <AppearsOn serverId={serverId} artistKey={artistKey} size={size} />
-        </div>
-        <div className="space-y-6">
-        <YourListens listens={a.your_listens} showSongs name={a.title} />
-        <BandMembers serverId={serverId} artistKey={a.rating_key} />
-        <ArtistCovers serverId={serverId} artistKey={a.rating_key} />
-        <SoundsLike serverId={serverId} artistKey={a.rating_key} />
-        {a.similar.length > 0 && (
-          <Card
-            title="Similar artists"
-            action={
-              sungInOtherLanguages(a.country) ? (
-                <InfoNote label="About similar artists">
-                  Similar artists are less reliable for artists from smaller countries. The match is
-                  often based on where they’re from, or the language they sing in, rather than how they sound.
-                </InfoNote>
-              ) : undefined
-            }
-          >
-            <ul className="flex flex-wrap gap-2">
-              {a.similar.map((s) =>
-                s.rating_key ? (
-                  <li key={s.name}>
-                    <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
-                      {s.name}
-                    </Link>
-                  </li>
-                ) : (
-                  <li key={s.name}>
-                    <Tooltip content="Not in your library">
-                      <span className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">{s.name}</span>
-                    </Tooltip>
-                  </li>
-                ),
-              )}
-            </ul>
-          </Card>
-        )}
-        </div>
-      </div>
+        </>
+      )}
     </>
   )
 }
