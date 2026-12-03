@@ -2212,6 +2212,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/albums/{rating_key}/neighbour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Album Neighbour
+         * @description The artist's album after (or before) this one, by release date (else year): what
+         *     autoplay plays when an album ends. 404: none, or the album has no date.
+         */
+        get: operations["album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
         parameters: {
             query?: never;
@@ -7189,6 +7210,18 @@ export interface components {
              */
             with_lyrics: number;
         };
+        /**
+         * AlbumNeighbourOut
+         * @description The artist's album before or after one, by release date (for autoplay).
+         */
+        AlbumNeighbourOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+        };
         /** AlbumSummary */
         AlbumSummary: {
             /** Rating Key */
@@ -12006,10 +12039,23 @@ export interface components {
             skip_fade_seconds: number;
             /**
              * Autoplay
-             * @description When what you started ends (an album, a playlist, songs), a radio of the last song carries on.
+             * @description When what you started ends (an album, a playlist, an artist, a mix; not tracks picked one by one), something carries on: see autoplay_albums.
              * @default true
              */
             autoplay: boolean;
+            /**
+             * Autoplay Albums
+             * @description After an album: the artist's next album (by release date), their previous one, or a radio of its last track. Anything else, and an album with none before or after it: a radio of the last track.
+             * @default next
+             * @enum {string}
+             */
+            autoplay_albums: "next" | "previous" | "radio";
+            /**
+             * Autoplay Recent
+             * @description Whether what autoplay starts goes into Play's Recently played.
+             * @default false
+             */
+            autoplay_recent: boolean;
             /**
              * Radio Degrees
              * @description Plex's radios: how far they roam from where they started (degrees of separation: 1 close by ... 6 far and wide).
@@ -19710,6 +19756,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get: {
+        parameters: {
+            query?: {
+                direction?: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumNeighbourOut"];
                 };
             };
             /** @description Validation Error */

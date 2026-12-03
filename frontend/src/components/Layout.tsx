@@ -161,7 +161,10 @@ export function Layout() {
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
-  useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
+  useEffect(
+    () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),
+    [playerSettings.autoplay, playerSettings.autoplay_albums, playerSettings.radio_degrees],
+  )
   // Casting (in Chrome): ready once we know whose receiver it is.
   const cast = useCastSettings(Boolean(me))
   const appId = cast.data?.app_id ?? null
