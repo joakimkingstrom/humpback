@@ -182,7 +182,10 @@ function Radios() {
       </Card>
       <Card title="MOAR!">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="text-muted">What MOAR! puts in next (also chosen from its own menu, in the bar).</span>
+          <span className="text-muted">
+            One more track, next: one like what's playing (also chosen from its own menu, in the bar). It's extra, so a station
+            or DJ carries on as it was: the DJ doesn't play off it.
+          </span>
           <Segmented
             label="What MOAR! adds"
             value={settings.moar_mode}
