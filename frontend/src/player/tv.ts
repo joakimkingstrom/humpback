@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { QueueItem } from '../api/player'
 import { current, getPlayerState, playingTime } from './engine'
-import type { KaraokeMode, Line } from './karaoke'
+import { openKaraoke, type KaraokeMode, type Line } from './karaoke'
 
 /**
  * The TV window: a second window showing what's playing (or karaoke and sing-along), big and
@@ -26,7 +26,7 @@ export type TvState = {
   sentAt: number // (Date.now() when sent: the TV window runs the clock on from it)
   karaoke: TvKaraoke | null
 }
-type Message = { type: 'state'; state: TvState } | { type: 'hello' } | { type: 'bye' }
+type Message = { type: 'state'; state: TvState } | { type: 'hello' } | { type: 'bye' } | { type: 'karaoke'; mode: KaraokeMode | null }
 
 let channel: BroadcastChannel | null = null
 function chan(): BroadcastChannel | null {
@@ -63,9 +63,19 @@ function send() {
   chan()?.postMessage({ type: 'state', state } satisfies Message)
 }
 
-/** Open the TV window (or bring it forward). */
+let opening = 0 // when the TV window was last opened from here
+
+/** Open the TV window (or bring it forward). (Opening it takes this window out of full screen:
+ * karaoke stays open, the TV window showing it.) */
 export function openTvWindow() {
+  opening = Date.now()
   window.open('/tv', 'plekstender-tv', 'popup,width=1280,height=720')
+}
+
+/** Whether this window has just opened the TV window, or it's open (so leaving full screen
+ * isn't leaving karaoke). */
+export function tvWindowGoing(): boolean {
+  return isOpen() || Date.now() - opening < 3000
 }
 
 /** Answer the TV window while it's open (in Layout, once). */
@@ -82,6 +92,9 @@ export function serveTvWindow(): () => void {
   const heard = (e: MessageEvent<Message>) => {
     if (e.data.type === 'hello') seen = Date.now()
     if (e.data.type === 'bye') seen = 0
+    // The TV window's own switch: what's playing, karaoke or sing-along (opened here, so the
+    // lines come from here).
+    if (e.data.type === 'karaoke') openKaraoke(e.data.mode)
     changed()
     send()
   }
@@ -109,6 +122,11 @@ export function useTvWindowOpen(): boolean {
 }
 
 // --- the TV window --------------------------------------------------------------------------
+
+/** From the TV window: show what's playing, karaoke or sing-along (null: what's playing). */
+export function askKaraoke(mode: KaraokeMode | null) {
+  chan()?.postMessage({ type: 'karaoke', mode } satisfies Message)
+}
 
 /** What the player says is playing (null until it says). The TV window says hello now and
  * then, so the player knows it's there, and goodbye when it closes. */
