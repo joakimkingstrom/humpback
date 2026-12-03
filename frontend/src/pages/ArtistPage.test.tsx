@@ -261,6 +261,20 @@ describe('Artist page', () => {
     expect(screen.queryByRole('link', { name: /artist:/ })).not.toBeInTheDocument()
   })
 
+  it('in Play: Plex’s picture first in the header, fanart.tv’s only without one', async () => {
+    localStorage.setItem('plekstender-play-mode', '1')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), art: '/library/metadata/99/art/1', fanart: { background: true, logo: false } })
+      return base(input)
+    })
+    renderArtist(99)
+    const hero = await screen.findByText('Portishead', { selector: 'span' })
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600')
+  })
+
   it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
     localStorage.setItem('plekstender-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!
