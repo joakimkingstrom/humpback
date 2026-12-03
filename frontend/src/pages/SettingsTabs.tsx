@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
@@ -120,6 +120,40 @@ function Playing() {
   )
 }
 
+/** MOAR! by the artist: from the deep cuts to the favourites (saved a moment after it stops). */
+function MoarPick({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  const [pick, setPick] = useState(settings.moar_pick)
+  useEffect(() => {
+    if (pick === settings.moar_pick) return
+    const t = setTimeout(() => put({ moar_pick: pick }), 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick])
+  const byArtist = settings.moar_mode === 'artist'
+  return (
+    <div className={`mt-4 text-sm ${byArtist ? '' : 'opacity-50'}`}>
+      <span className="block font-medium">More by the artist: which tracks</span>
+      <span className="mt-2 flex items-center gap-3 text-xs text-muted">
+        <span>Deep cuts</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={pick}
+          disabled={!byArtist}
+          aria-label="Deep cuts to favourites"
+          onChange={(e) => setPick(Number(e.target.value))}
+          className="min-w-0 flex-1"
+          style={{ '--fill': `${pick * 100}%` } as CSSProperties}
+        />
+        <span>Favourites</span>
+      </span>
+      <span className="mt-1 block text-xs text-muted">How popular a track is (Last.fm) and how you’ve rated it, together.</span>
+    </div>
+  )
+}
+
 function Fades() {
   const [settings, put] = usePut()
   const ways: ['skip' | 'fade', string][] = [
@@ -222,6 +256,7 @@ function Radios() {
             onChange={(moar_mode) => put({ moar_mode })}
           />
         </div>
+        <MoarPick settings={settings} put={put} />
       </Card>
     </div>
   )
@@ -377,7 +412,7 @@ export function CommonSettingsPage() {
               <span className="font-medium">Colours from what's playing</span>
               <span className="block text-xs text-muted">
                 The whole app takes its colours from the cover that's playing: the accent, and a tint of the background,
-                changing slowly from song to song. Pausing keeps them; stopping goes back to your own.
+                changing slowly from track to track. Pausing keeps them; stopping goes back to your own.
               </span>
             </span>
           </label>

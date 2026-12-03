@@ -12605,7 +12605,7 @@ export interface components {
             square_covers: boolean;
             /**
              * Cover Colours
-             * @description The whole app takes its colours from the cover that's playing, changing slowly from song to song (stopping goes back to the accent chosen).
+             * @description The whole app takes its colours from the cover that's playing, changing slowly from track to track (stopping goes back to the accent chosen).
              * @default false
              */
             cover_colours: boolean;

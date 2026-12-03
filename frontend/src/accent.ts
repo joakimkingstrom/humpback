@@ -107,11 +107,18 @@ export function coverTokens(color: string, theme: Theme): Record<string, string>
 }
 
 let settling = 0
+let shownTheme: Theme | null = null
 
 /** Colours from the cover playing (with `cover`), or else the user's accent and the theme's
  * own surfaces. The change glides (the variables are registered as colours in index.css). */
 export function applyAppColours(accent: string | null | undefined, cover: string | null, theme: Theme, root = document.documentElement) {
   window.clearTimeout(settling)
+  // A new theme is there at once: the glide is for one cover's colours to the next.
+  if (shownTheme !== null && shownTheme !== theme) {
+    root.classList.add('theme-now')
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-now')))
+  }
+  shownTheme = theme
   if (!cover) {
     TINTED.forEach((n) => root.style.removeProperty(n))
     applyAccent(accent, theme, root)
