@@ -207,6 +207,13 @@
 /* (Beside what's on the table: past the case, or the case and the tape out of it, not off at the window's edge.) */
 .mt-page .mt-note { position: absolute; z-index: 5; left: min(calc(50% - 165px + var(--reach, 300px)), calc(100% - 40px - var(--nw, 250px))); top: 50%; transition: left .9s cubic-bezier(.2, .8, .2, 1); transform: translateY(-58%) rotate(3deg); animation: mt-note .9s cubic-bezier(.2, .8, .2, 1) .25s both; }
 @keyframes mt-note { from { opacity: 0; transform: translateY(-50%) rotate(8deg) translateX(30px); } }
+/* (A phone: the note first, at the top, the case under it.) */
+.mt-page.is-column .mt-note { position: relative; left: auto; top: auto; max-width: calc(100vw - 48px); transform: rotate(2deg); transition: none; animation: mt-note-col .9s cubic-bezier(.2, .8, .2, 1) .2s both; }
+.mt-page.is-column .mt-case.is-cd { zoom: 1; }
+.mt-page.is-column .mt-case.is-tape.is-open { transform: translateX(140px) rotateX(30deg); }
+@keyframes mt-note-col { from { opacity: 0; transform: rotate(6deg) translateY(16px); } }
+.mt-below span { animation: mt-below 1.6s ease-in-out infinite; }
+@keyframes mt-below { 50% { transform: translateY(6px); } }
 
 /* the switch for the tape's sound */
 .mt-snd { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; padding: 4px 11px 4px 6px; border-radius: 999px; font-size: 12px; color: rgba(241,239,233,.6); border: 1px solid rgba(255,255,255,.14); }
@@ -231,4 +238,5 @@
   .mt-case, .mt-case .mt-lid, .mt-case.is-tape .mt-lid3 { transition-duration: .01s; }
   .mt-case.is-tape.is-out .mt-c3 { animation-duration: .01s; }
   .mt-page .mt-note { animation: none; }
+  .mt-below span { animation: none; }
 }

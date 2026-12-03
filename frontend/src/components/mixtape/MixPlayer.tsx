@@ -46,6 +46,9 @@ export function MixPlayer({
   const [open, setOpen] = useState(false)
   const [out, setOut] = useState(false)
   const [slide] = useState(() => ({ x: 440 + Math.random() * 40, y: -40 + Math.random() * 80, r: -90 + (4 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1) }))
+  // A phone: the note, the case and the tape one under another, to scroll down through.
+  const narrow = useNarrow()
+  const stage = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   // A CD.
@@ -61,6 +64,15 @@ export function MixPlayer({
   const deck = useRef({ side: 'A' as 'A' | 'B', pos: 0, mode: 'stop' as Mode, ending: false, song: -1, timers: [] as number[] })
 
   const later = (fn: () => void, ms: number) => deck.current.timers.push(window.setTimeout(fn, ms))
+  // (A phone: the view follows the tape as it comes out onto the table, or the CD as it opens.)
+  useEffect(() => {
+    if (!narrow || !open || (tape && !out)) return
+    const t = window.setTimeout(() => {
+      const target = stage.current?.querySelector(tape ? '.mt-c3' : '.mt-case') ?? stage.current
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    }, tape ? 1200 : 600)
+    return () => window.clearTimeout(t)
+  }, [narrow, open, out, tape])
   useEffect(() => {
     const d = deck.current
     return () => {
@@ -299,7 +311,7 @@ export function MixPlayer({
 
   return (
     <div
-      className={`mt-page fixed inset-0 z-50 overflow-hidden text-[#f1efe9] ${tape ? `is-${mode}` : playing ? 'is-spinning' : ''}`}
+      className={`mt-page fixed inset-0 z-50 text-[#f1efe9] ${narrow ? 'is-column flex flex-col overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} ${tape ? `is-${mode}` : playing ? 'is-spinning' : ''}`}
       // (--reach: how far right of the middle what's on the table goes, for the note beside it.)
       style={{ background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)', '--reach': `${tape ? (open ? 440 : 170) : open ? 330 : 250}px` } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
@@ -321,7 +333,7 @@ export function MixPlayer({
           setProblem('It can’t be played right now: the link may have played enough for now. Try again later.')
         }}
       />
-      <header className="absolute inset-x-6 top-4 z-10 flex items-center justify-between text-[13px] text-[#f1efe9]/75">
+      <header className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute inset-x-6 top-4'}`}>
         {top ?? (
           <>
             <Wordmark />
@@ -331,8 +343,31 @@ export function MixPlayer({
           </>
         )}
       </header>
-      <div className={`absolute inset-x-0 top-[60px] bottom-[150px] grid place-items-center [perspective:1500px] ${noteThere ? 'right-[330px]' : ''}`}>
-        <div style={noteThere ? { scale: '.84' } : undefined}>
+      {narrow && noteThere && (
+        <div className="flex shrink-0 flex-col items-center gap-4 px-6 pb-2 pt-10">
+          <MixNote look={look} />
+          <button
+            type="button"
+            onClick={() => stage.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })}
+            className="mt-hand mt-below flex flex-col items-center text-[24px] leading-none text-[#f1efe9]/80"
+          >
+            {tape ? 'Your tape is below' : 'Your CD is below'}
+            <span aria-hidden className="text-[30px]">
+              ↓
+            </span>
+          </button>
+        </div>
+      )}
+      <div
+        ref={stage}
+        className={
+          narrow
+            ? 'relative grid shrink-0 items-start justify-items-center overflow-hidden pt-6 [perspective:1500px] transition-[height] duration-1000'
+            : `absolute inset-x-0 top-[60px] bottom-[150px] grid place-items-center [perspective:1500px] ${noteThere ? 'right-[330px]' : ''}`
+        }
+        style={narrow ? { height: stageHeight(tape, open, fitFor(tape, open)) } : undefined}
+      >
+        <div className={narrow ? 'origin-top transition-[scale] duration-1000' : undefined} style={narrow ? { scale: String(fitFor(tape, open)) } : noteThere ? { scale: '.84' } : undefined}>
           <MixCase
             kind={kind}
             look={look}
@@ -349,14 +384,20 @@ export function MixPlayer({
             flip={(el) => {
               flip.current = el
             }}
-            slide={slide}
+            slide={narrow && tape ? { x: -140, y: 520, r: slide.r } : slide}
           />
         </div>
       </div>
-      <MixNote look={look} />
-      <div className="absolute inset-x-0 bottom-14 grid justify-items-center gap-2.5">
+      {!narrow && <MixNote look={look} />}
+      <div
+        className={
+          narrow
+            ? `z-10 grid shrink-0 justify-items-center gap-2.5 px-4 pb-6 pt-6 ${open ? 'sticky bottom-0 bg-gradient-to-t from-[#121214] from-60% to-transparent pt-10' : ''}`
+            : 'absolute inset-x-0 bottom-14 grid justify-items-center gap-2.5'
+        }
+      >
         {!open ? (
-          <div className="mt-hand text-[26px] text-[#f1efe9]/80">Open the case ↑</div>
+          <div className="mt-hand text-[26px] text-[#f1efe9]/80">{narrow ? 'Tap the case to open it ↑' : 'Open the case ↑'}</div>
         ) : tape && !ready ? null : tape ? (
           <>
             <div className="mt-keys">
@@ -422,11 +463,39 @@ export function MixPlayer({
           {toast}
         </div>
       )}
-      <footer className="absolute inset-x-0 bottom-4 text-center text-xs text-[#f1efe9]/50">
+      <footer className={`text-center text-xs text-[#f1efe9]/50 ${narrow ? 'shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'absolute inset-x-0 bottom-4'}`}>
         Listen only: there's nothing to download · the link works {lasts} · made with Plekstender
       </footer>
     </div>
   )
+}
+
+/** A phone's width (the column layout). */
+function useNarrow(): boolean {
+  const query = '(max-width: 767px)'
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const q = window.matchMedia?.(query)
+    if (!q?.addEventListener) return
+    const changed = () => setNarrow(q.matches)
+    q.addEventListener('change', changed)
+    return () => q.removeEventListener('change', changed)
+  }, [])
+  return narrow
+}
+
+/** How much the case is shrunk to fit a phone's width: shut, as big as fits; open, smaller,
+ * with the lid beside it (and the tape out below). */
+function fitFor(tape: boolean, open: boolean): number {
+  const room = window.innerWidth - 32
+  const wide = tape ? (open ? 600 : 320) : open ? 740 : 400
+  return Math.min(tape ? 0.95 : 1.3, room / wide)
+}
+
+/** The phone's stage: the case, and the tape out under it once it's open. */
+function stageHeight(tape: boolean, open: boolean, fit: number): number {
+  const tall = tape ? (open ? 930 : 500) : open ? 400 : 430
+  return Math.round(tall * fit)
 }
 
 function DeckKey({ label, down, onClick, d }: { label: string; down: boolean; onClick: () => void; d: string }) {
