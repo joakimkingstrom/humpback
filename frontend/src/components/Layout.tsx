@@ -7,6 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { usePlayingColour } from '../player/coverColour'
 import { setFades, setPlayerOptions } from '../player/engine'
+import { serveTvWindow } from '../player/tv'
 import { useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
@@ -154,6 +155,8 @@ export function Layout() {
       }),
     [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
   )
+  // A TV window, if one is opened, follows what plays here.
+  useEffect(serveTvWindow, [])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(() => setPlayerOptions({ autoplay: playerSettings.autoplay, degrees: playerSettings.radio_degrees }), [playerSettings.autoplay, playerSettings.radio_degrees])
   // Casting (in Chrome): ready once we know whose receiver it is.

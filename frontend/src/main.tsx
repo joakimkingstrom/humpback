@@ -54,6 +54,7 @@ import { TagEditingPage } from './pages/TagEditingPage'
 import { TagPage } from './pages/TagPage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
 import { TitleTips } from './components/Tooltip'
+import { TvPage } from './pages/TvPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -71,6 +72,8 @@ const router = createBrowserRouter([
   // A public link's page: outside the app, without logging in.
   { path: '/s/:token', element: <SharePage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
+  // The TV window: what the player in another window plays, big, for a TV.
+  { path: '/tv', element: <TvPage /> },
   {
     element: <Layout />,
     children: [

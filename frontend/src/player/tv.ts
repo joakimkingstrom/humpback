@@ -1,0 +1,142 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { QueueItem } from '../api/player'
+import { current, getPlayerState, playingTime } from './engine'
+import type { KaraokeMode, Line } from './karaoke'
+
+/**
+ * The TV window: a second window showing what's playing (or karaoke and sing-along), big and
+ * without controls, to put on a TV (an Apple TV as a display over AirPlay, or any second
+ * screen), while this window stays the remote. It plays nothing itself: this window tells it,
+ * on a BroadcastChannel, what's playing and where (a few times a second; it runs the clock in
+ * between), and karaoke's lines when it's open.
+ */
+
+const NAME = 'plekstender-tv'
+const EVERY = 250 // ms between updates
+const GONE = 5000 // ms without a word from the TV window: it's closed
+
+export type TvItem = Pick<QueueItem, 'item_id' | 'rating_key' | 'title' | 'artist' | 'album' | 'thumb' | 'artist_rating_key' | 'album_rating_key'>
+export type TvKaraoke = { mode: KaraokeMode; lines: Line[]; byWord: boolean; nudge: number; size: number }
+export type TvState = {
+  serverId: number | null
+  item: TvItem | null
+  position: number
+  duration: number
+  playing: boolean
+  sentAt: number // (Date.now() when sent: the TV window runs the clock on from it)
+  karaoke: TvKaraoke | null
+}
+type Message = { type: 'state'; state: TvState } | { type: 'hello' } | { type: 'bye' }
+
+let channel: BroadcastChannel | null = null
+function chan(): BroadcastChannel | null {
+  if (!channel && typeof BroadcastChannel !== 'undefined') channel = new BroadcastChannel(NAME)
+  return channel
+}
+
+// --- this window (the player) -------------------------------------------------------------
+
+let karaoke: TvKaraoke | null = null
+let seen = 0 // when the TV window last said it's there
+const listeners = new Set<() => void>()
+const isOpen = () => Date.now() - seen < GONE
+
+/** Karaoke's lines for the TV window (null: karaoke closed). */
+export function setTvKaraoke(next: TvKaraoke | null) {
+  karaoke = next
+  send()
+}
+
+function send() {
+  if (!isOpen()) return
+  const s = getPlayerState()
+  const item = current()
+  const state: TvState = {
+    serverId: s.serverId,
+    item: item ? { item_id: item.item_id, rating_key: item.rating_key, title: item.title, artist: item.artist, album: item.album, thumb: item.thumb, artist_rating_key: item.artist_rating_key, album_rating_key: item.album_rating_key } : null,
+    position: playingTime(),
+    duration: s.duration,
+    playing: s.status === 'playing',
+    sentAt: Date.now(),
+    karaoke,
+  }
+  chan()?.postMessage({ type: 'state', state } satisfies Message)
+}
+
+/** Open the TV window (or bring it forward). */
+export function openTvWindow() {
+  window.open('/tv', 'plekstender-tv', 'popup,width=1280,height=720')
+}
+
+/** Answer the TV window while it's open (in Layout, once). */
+export function serveTvWindow(): () => void {
+  const ch = chan()
+  if (!ch) return () => undefined
+  let wasOpen = false
+  const changed = () => {
+    if (isOpen() !== wasOpen) {
+      wasOpen = isOpen()
+      listeners.forEach((l) => l())
+    }
+  }
+  const heard = (e: MessageEvent<Message>) => {
+    if (e.data.type === 'hello') seen = Date.now()
+    if (e.data.type === 'bye') seen = 0
+    changed()
+    send()
+  }
+  ch.addEventListener('message', heard)
+  const timer = window.setInterval(() => {
+    changed()
+    send()
+  }, EVERY)
+  return () => {
+    ch.removeEventListener('message', heard)
+    window.clearInterval(timer)
+  }
+}
+
+/** Whether the TV window is open. */
+export function useTvWindowOpen(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    isOpen,
+    () => false,
+  )
+}
+
+// --- the TV window --------------------------------------------------------------------------
+
+/** What the player says is playing (null until it says). The TV window says hello now and
+ * then, so the player knows it's there, and goodbye when it closes. */
+export function useTvState(): TvState | null {
+  const [state, setState] = useState<TvState | null>(null)
+  useEffect(() => {
+    const ch = chan()
+    if (!ch) return
+    const heard = (e: MessageEvent<Message>) => e.data.type === 'state' && setState(e.data.state)
+    ch.addEventListener('message', heard)
+    const hello = () => ch.postMessage({ type: 'hello' } satisfies Message)
+    hello()
+    const timer = window.setInterval(hello, 2000)
+    const bye = () => ch.postMessage({ type: 'bye' } satisfies Message)
+    window.addEventListener('pagehide', bye)
+    return () => {
+      ch.removeEventListener('message', heard)
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide', bye)
+      bye()
+    }
+  }, [])
+  return state
+}
+
+/** Where the track is, every frame: from the last word, run on while it's playing. */
+export function tvTime(state: TvState | null, now = Date.now()): number {
+  if (!state) return 0
+  const t = state.position + (state.playing ? (now - state.sentAt) / 1000 : 0)
+  return state.duration ? Math.min(t, state.duration) : t
+}
