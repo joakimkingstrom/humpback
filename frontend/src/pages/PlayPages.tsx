@@ -66,7 +66,7 @@ function RadioTile({ serverId, station, colour, playing }: { serverId: number; s
       type="button"
       onContextMenu={menu.onContextMenu}
       onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station }, station.title)}
-      className="group relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow transition-transform hover:-translate-y-0.5"
+      className="group relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
       style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
       aria-label={`Play ${station.title}`}
     >

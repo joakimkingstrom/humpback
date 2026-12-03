@@ -31,7 +31,7 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
         type="button"
         onClick={() => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules })}
         aria-label={`Play ${st.name}`}
-        className="relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow transition-transform hover:-translate-y-0.5"
+        className="relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
       >
         {/* (Its name is on its picture.) */}
         <img src={stationPicture(serverId, st, 400)} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
