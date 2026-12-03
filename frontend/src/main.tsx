@@ -53,6 +53,7 @@ import { DiscoverPage } from './pages/DiscoverPage'
 import { TagEditingPage } from './pages/TagEditingPage'
 import { TagPage } from './pages/TagPage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
+import { TitleTips } from './components/Tooltip'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -191,6 +192,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <TitleTips />
     </QueryClientProvider>
   </StrictMode>,
 )
