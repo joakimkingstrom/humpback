@@ -161,6 +161,6 @@ Every image built from `main` gets the next version number (`0.2.<commits>`), sh
 - Country shapes from [Natural Earth](https://www.naturalearthdata.com) (public domain); rebuild with `frontend/scripts/world-map.mjs`.
 - Artist logos from [fanart.tv](https://fanart.tv), artist IDs and releases from [MusicBrainz](https://musicbrainz.org) (CC0), release covers from the [Cover Art Archive](https://coverartarchive.org), fingerprints by [Chromaprint](https://acoustid.org/chromaprint) and matched by [AcoustID](https://acoustid.org), fonts from [Google Fonts](https://fonts.google.com). Images keep their own terms; logo packs record where each one came from.
 
-## License
+## Licence
 
 MIT

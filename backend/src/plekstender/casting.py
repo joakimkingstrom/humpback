@@ -4,7 +4,7 @@ Chromecast plays a song and shows its cover from (it can't log in).
 The receiver is the page the Chromecast shows: Plekstender's screen (the cover, what's playing,
 karaoke). By default it's the one at plekstender.com, registered with Google once for every
 Plekstender: nothing to set up, but the Chromecast has to reach plekstender.com, and that site
-being up can't be guaranteed. The admin can instead register their own (this app's own copy, at
+uptime can't be guaranteed. The admin can instead register their own (this app's own copy, at
 /cast/receiver.html, with an app id from Google's Cast developer console), or use Google's
 default receiver: the music with Google's own simple screen, no karaoke. Either way the music
 and covers come from this Plekstender, by signed link.
