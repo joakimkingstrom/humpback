@@ -19,7 +19,7 @@ const cover = (name: string, round = false) => {
   const [a, b] = PAL[hash(name) % PAL.length]
   const k = hash(name + 'x')
   const shape = k % 3 === 0 ? `<circle cx="300" cy="260" r="${120 + (k % 60)}" fill="none" stroke="white" stroke-opacity=".55" stroke-width="10"/>` : k % 3 === 1 ? `<rect x="150" y="120" width="300" height="300" transform="rotate(${k % 40} 300 270)" fill="white" fill-opacity=".14"/>` : `<path d="M0 ${380 + (k % 80)} Q 300 ${200 + (k % 100)} 600 ${360 + (k % 60)} L600 600 L0 600Z" fill="white" fill-opacity=".16"/>`
-  const text = round ? '' : `<text x="40" y="545" font-family="Georgia, serif" font-size="46" fill="white" fill-opacity=".92">${esc(name.slice(0, 22))}</text>`
+  const text = round ? '' : `<text x="40" y="548" font-family="'Avenir Next', Futura, 'Helvetica Neue', sans-serif" font-size="50" font-weight="700" letter-spacing="-1" fill="white">${esc(name.slice(0, 22))}</text>`
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="600" height="600" fill="url(#g)"/>${shape}${text}</svg>`)
 }
 const N = MUSIC.length
