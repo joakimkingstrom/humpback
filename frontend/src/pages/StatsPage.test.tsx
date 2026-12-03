@@ -103,7 +103,7 @@ describe('StatsPage', () => {
 })
 
 describe('Most skipped', () => {
-  it('lists songs and artists (not albums) with how many times each was skipped', async () => {
+  it('lists tracks and artists (not albums) with how many times each was skipped', async () => {
     renderPage({
       '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
       '/api/stats/skips': {
@@ -116,7 +116,7 @@ describe('Most skipped', () => {
       },
     })
     const group = await screen.findByRole('group', { name: 'Skipped' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Songs', 'Artists'])
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tracks', 'Artists'])
     expect(await screen.findByText('3 skips')).toHaveAttribute('title', '3 of 10 plays skipped')
     expect(screen.getByText('1 skip')).toHaveAttribute('title', '1 of 1 play skipped')
   })

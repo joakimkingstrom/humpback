@@ -118,7 +118,7 @@ class Definition(BaseModel):
             or self.whole_library
         ):
             raise ValueError(
-                "choose at least one artist or song, a word, your forgotten favourites, new "
-                "albums, every cover song, or the whole library"
+                "choose at least one artist or track, a word, your forgotten favourites, new "
+                "albums, every cover, or the whole library"
             )
         return self

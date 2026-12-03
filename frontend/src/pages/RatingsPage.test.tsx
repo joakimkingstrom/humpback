@@ -70,8 +70,8 @@ describe('RatingsPage', () => {
     expect(within(screen.getByRole('region', { name: 'Earlier (no date)' })).getByText('Paranoid Android')).toBeInTheDocument()
     expect(screen.getByText('4 rated items, most recent first')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Songs' }))
-    expect(await screen.findByText('2 rated songs, most recent first')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tracks' }))
+    expect(await screen.findByText('2 rated tracks, most recent first')).toBeInTheDocument()
     expect(screen.queryByText('Dummy')).not.toBeInTheDocument()
 
     // Only ratings made here can be undone (one button, for Lucky).

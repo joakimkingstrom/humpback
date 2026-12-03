@@ -29,7 +29,7 @@ describe('Renaming files', () => {
             { kind: 'song', source: 'in/01.flac', target: 'Radiohead/OK Computer/Airbag.flac' },
             { kind: 'folder', source: 'in/cover.jpg', target: 'Radiohead/OK Computer/cover.jpg' },
           ],
-          skipped: [{ path: 'in/02.flac', target: 'Radiohead/OK Computer/Airbag.flac', reason: 'Another song would get this name.' }],
+          skipped: [{ path: 'in/02.flac', target: 'Radiohead/OK Computer/Airbag.flac', reason: 'Another track would get this name.' }],
           applied_set_id: null,
         })
       }
@@ -48,13 +48,13 @@ describe('Renaming files', () => {
     fireEvent.change(field, { target: { value: '{albumartist}/{album}/{title}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Check where everything goes' }))
 
-    expect(await screen.findByText('1 song moves', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('1 track moves', {}, { timeout: 3000 })).toBeInTheDocument()
     const body = await fetch.mock.calls.find(([r]) => r.method === 'POST')![0].clone().json()
     expect(body).toEqual({ scope: 'album', key: 200, template: '{albumartist}/{album}/{title}' })
     expect(screen.getByText(/1 other file goes along/)).toBeInTheDocument()
     expect(screen.getByText('Radiohead/OK Computer/')).toBeInTheDocument()
     expect(screen.getByText('from in/01.flac')).toBeInTheDocument()
-    expect(screen.getByText(/Another song would get this name/)).toBeInTheDocument()
+    expect(screen.getByText(/Another track would get this name/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Move 2 files' }))
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())

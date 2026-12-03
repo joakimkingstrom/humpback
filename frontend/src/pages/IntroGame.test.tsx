@@ -116,7 +116,7 @@ describe('Guess the intro', () => {
     )
     // On a phone: how it works first, and a Start tap (which lets iPhones play the music).
     const intro = await screen.findByRole('region', { name: '♪ Guess the intro' })
-    expect(intro).toHaveTextContent('Name the song before the time runs out.')
+    expect(intro).toHaveTextContent('Name the track before the time runs out.')
     expect(intro).toHaveTextContent('30 seconds, 3 guesses.')
     expect(intro).toHaveTextContent('the artist shows after 18 seconds')
     fireEvent.click(screen.getByRole('button', { name: '▶ Start' }))
@@ -176,11 +176,11 @@ describe('Guess the intro on an iPhone', () => {
       </QueryClientProvider>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '▶ Start' }))
-    const tap = await screen.findByRole('button', { name: '▶ Tap to play the song' })
+    const tap = await screen.findByRole('button', { name: '▶ Tap to play the track' })
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
     fireEvent.click(tap)
     await screen.findByText(/^\d+ s$/) // the clock runs: the song plays
-    expect(screen.queryByRole('button', { name: '▶ Tap to play the song' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '▶ Tap to play the track' })).not.toBeInTheDocument()
     spy.mockRestore()
   })
 })
@@ -205,12 +205,12 @@ describe('Guess the intro settings', () => {
     expect(await screen.findByText(/Out of guesses · \+3 for the artist/)).toBeInTheDocument()
     expect(screen.queryByText(/Right artist/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Airbag' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Top 5 songs by Radiohead to “Guess the intro”/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Top 5 tracks by Radiohead to “Guess the intro”/ })).toBeInTheDocument()
   })
 })
 
-describe('Play songs (while rating)', () => {
-  it("plays each card's song as it comes up and prepares the next one", async () => {
+describe('Play tracks (while rating)', () => {
+  it("plays each card's track as it comes up and prepares the next one", async () => {
     localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'swipe', autoplay: true, kind: 'album' }))
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -228,11 +228,11 @@ describe('Play songs (while rating)', () => {
         .filter((u) => u.pathname === '/api/servers/1/rate/sample')
         .map((u) => `${u.searchParams.get('mode')}:${u.searchParams.get('rating_key')}`)
     expect(samples()).toEqual(expect.arrayContaining(['album:1', 'album:2']))
-    expect(screen.getByRole('button', { name: '▶ Play songs' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '▶ Play tracks' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
-describe('Playing songs from a card', () => {
+describe('Playing tracks from a card', () => {
   it('keeps playing the next cards until stopped', async () => {
     localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'swipe', kind: 'track' }))
     render(
@@ -263,7 +263,7 @@ describe('Playing songs from a card', () => {
 })
 
 describe('The guess box', () => {
-  it("searches the artist's songs once the round shows the artist, without covers", async () => {
+  it("searches the artist's tracks once the round shows the artist, without covers", async () => {
     const { GuessBox } = await import('../components/IntroGame')
     const props = {
       serverId: 1,
@@ -281,19 +281,19 @@ describe('The guess box', () => {
         <GuessBox {...props} revealedArtist={null} />
       </QueryClientProvider>,
     )
-    expect(screen.getByRole('searchbox', { name: 'Your guess' })).toHaveAttribute('placeholder', 'Artist or song…')
+    expect(screen.getByRole('searchbox', { name: 'Your guess' })).toHaveAttribute('placeholder', 'Artist or track…')
     rerender(
       <QueryClientProvider client={client}>
         <GuessBox {...props} revealedArtist={{ rating_key: 100, kind: 'artist', title: 'Radiohead', subtitle: null, thumb: null }} />
       </QueryClientProvider>,
     )
     const box = screen.getByRole('searchbox', { name: 'Your guess' })
-    expect(box).toHaveAttribute('placeholder', 'A song by Radiohead…')
+    expect(box).toHaveAttribute('placeholder', 'A track by Radiohead…')
     fireEvent.focus(box)
     expect(await screen.findByRole('button', { name: /Lucky/ })).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull() // no covers to give it away
     // Cleared: every song again (it isn't put back).
     fireEvent.click(screen.getByRole('button', { name: 'Clear Radiohead' }))
-    expect(box).toHaveAttribute('placeholder', 'Artist or song…')
+    expect(box).toHaveAttribute('placeholder', 'Artist or track…')
   })
 })

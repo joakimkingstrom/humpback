@@ -324,7 +324,7 @@ function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }
       </RoundButton>
       {open && (
         <div role="menu" aria-label="Karaoke and sing-along" className="absolute right-0 top-12 w-80 rounded-[14px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.5)] backdrop-blur-md">
-          {choice('karaoke', 'Karaoke', `Full screen, two lines at a time; ${kind === 'synced' ? 'each line fills as it’s sung (this song is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.`, 'M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7')}
+          {choice('karaoke', 'Karaoke', `Full screen, two lines at a time; ${kind === 'synced' ? 'each line fills as it’s sung (this track is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.`, 'M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7')}
           {choice('sing', 'Sing along', 'Full screen, the lyrics scrolling, the line being sung lighting up.', 'M4 6h10M4 11h14M4 16h8M18 14v6M18 20a2 2 0 1 1-2-2')}
           {!can && (
             <p className="mx-2.5 mb-1.5 mt-1 rounded-lg bg-white/5 px-2.5 py-2 text-xs text-muted">
@@ -497,7 +497,7 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
     <div className="flex h-full flex-col p-5 text-left">
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
-        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} songs`}</span>
+        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
         <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
       </div>
       <ol className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
@@ -739,7 +739,7 @@ function Progress({ player }: { player: PlayerState }) {
         ref={line}
         role="slider"
         tabIndex={0}
-        aria-label="Where in the song"
+        aria-label="Where in the track"
         aria-valuemin={0}
         aria-valuemax={Math.round(length)}
         aria-valuenow={Math.round(shown)}

@@ -8,7 +8,7 @@ import { formatCount, formatRelative } from '../format'
 
 const MODES: [GameMode | 'all', string][] = [
   ['all', 'All modes'],
-  ['track', 'Songs'],
+  ['track', 'Tracks'],
   ['album', 'Albums'],
   ['artist', 'Artists'],
 ]
@@ -94,7 +94,7 @@ export function ScoresPage() {
             ))}
           </ol>
           <p className="mt-2 text-xs text-muted">
-            Points: the seconds left when you guess right, plus 3 for the right artist (songs and albums). A game is the
+            Points: the seconds left when you guess right, plus 3 for the right artist (tracks and albums). A game is the
             rounds played without a 30-minute break. Latest games count from when scores started being kept.
           </p>
         </div>

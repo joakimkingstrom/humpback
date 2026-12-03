@@ -96,7 +96,7 @@ def _parts(template: str) -> list[_Part]:
     if any(segment.strip() in ("..", ".") for segment in "".join(names).split("/")):
         raise TemplateError("The template can't contain . or .. folders.")
     if "{title}" not in "".join(names).split("/")[-1]:
-        raise TemplateError("Put {title} in the file name, so every song gets its own name.")
+        raise TemplateError("Put {title} in the file name, so every track gets its own name.")
     return parts
 
 
@@ -226,7 +226,7 @@ def plan_moves(root: Path, songs: list[Move]) -> tuple[list[Move], list[Skip], i
     for song in moving:
         target = root / song.target
         if id(song) in clash:
-            skipped.append(Skip(song.source, song.target, "Another song would get this name."))
+            skipped.append(Skip(song.source, song.target, "Another track would get this name."))
         elif target.exists() and song.target.casefold() != song.source.casefold():
             skipped.append(Skip(song.source, song.target, "Another file is already there."))
         else:
@@ -268,14 +268,14 @@ def plan_moves(root: Path, songs: list[Move]) -> tuple[list[Move], list[Skip], i
                 kind = "sidecar"
             elif whole:
                 if entry.is_dir() and _has_audio(entry):
-                    skipped.append(Skip(source, None, "A folder with other songs in it."))
+                    skipped.append(Skip(source, None, "A folder with other tracks in it."))
                     continue
                 dest = str(PurePosixPath(next(iter(targets))) / entry.name)
                 kind = "folder"
             elif folder == ".":
                 continue  # the music folder's own files never move along
             else:
-                skipped.append(Skip(source, None, "Its folder's songs go to different places."))
+                skipped.append(Skip(source, None, "Its folder's tracks go to different places."))
                 continue
             if dest == source:
                 continue

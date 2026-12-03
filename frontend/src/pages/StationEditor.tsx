@@ -162,14 +162,14 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               value={d.rules.queue}
               options={[
                 ['shown', 'The queue is shown'],
-                ['next', 'Only the next song, halfway through'],
+                ['next', 'Only the next track, halfway through'],
                 ['hidden', 'Nothing ahead is shown'],
               ]}
               onChange={(queue) => put({ rules: { ...d.rules, queue } })}
               className="flex-wrap"
             />
             <Check label="Skipping" about="Next, and jumping ahead in the queue." checked={d.rules.skip} onChange={(skip) => put({ rules: { ...d.rules, skip } })} />
-            <Check label="Going back" about="Previous, and the songs already played." checked={d.rules.back} onChange={(back) => put({ rules: { ...d.rules, back } })} />
+            <Check label="Going back" about="Previous, and the tracks already played." checked={d.rules.back} onChange={(back) => put({ rules: { ...d.rules, back } })} />
           </Field>
           {error && <Notice tone="error">{error}</Notice>}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">

@@ -136,7 +136,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     t.kind === 'album'
       ? (t.artist ?? 'Album')
       : t.kind === 'song'
-        ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Song'
+        ? [t.artist, t.album].filter(Boolean).join(' · ') || 'Track'
         : t.kind === 'artist'
           ? 'Artist'
           : t.kind === 'playlist'

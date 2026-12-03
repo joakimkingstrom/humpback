@@ -327,7 +327,13 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
       save,
     )
   return (
-    <div role="row" className="sticky top-0 z-10 grid border-b border-border bg-bg/95 text-[11px] font-semibold uppercase tracking-wider text-muted backdrop-blur" style={{ gridTemplateColumns: template, height: HEAD }}>
+    // (Opaque, in the table's own tint over the page's colour: nothing shows through as it
+    // scrolls under; a pixel up under the outline, so no gap shows there either.)
+    <div
+      role="row"
+      className="sticky -top-px z-10 grid border-b border-border bg-bg pt-px text-[11px] font-semibold uppercase tracking-wider text-muted [background-image:linear-gradient(color-mix(in_srgb,var(--color-surface)_40%,transparent),color-mix(in_srgb,var(--color-surface)_40%,transparent))]"
+      style={{ gridTemplateColumns: template, height: HEAD + 1 }}
+    >
       <span role="columnheader" className="flex items-center justify-end pr-3">
         #
       </span>

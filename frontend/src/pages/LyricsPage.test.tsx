@@ -42,15 +42,15 @@ it('shows how much of the library has which kind of lyrics, and offers to get mo
   const card = (await screen.findByRole('heading', { name: 'Lyrics in your library' })).closest('section')!
   // 500 of the 920 songs looked at have lyrics.
   expect(await within(card).findByText('54%')).toBeInTheDocument()
-  const table = within(card).getByRole('table', { name: 'Songs by kind of lyrics' })
+  const table = within(card).getByRole('table', { name: 'Tracks by kind of lyrics' })
   expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual([
-    'Word-synced50 songs5.4%',
-    'Synced300 songs33%',
-    'Plain150 songs16%',
-    'Instrumental20 songs2.2%',
-    'No lyrics400 songs43%',
+    'Word-synced50 tracks5.4%',
+    'Synced300 tracks33%',
+    'Plain150 tracks16%',
+    'Instrumental20 tracks2.2%',
+    'No lyrics400 tracks43%',
   ])
-  expect(within(card).getByText(/80 songs haven't been looked at/)).toBeInTheDocument()
+  expect(within(card).getByText(/80 tracks haven't been looked at/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Look up lyrics' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Tag editing' })).toHaveAttribute('href', '/library/edit/tags')
 })

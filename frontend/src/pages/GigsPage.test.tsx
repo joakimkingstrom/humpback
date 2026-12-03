@@ -272,11 +272,11 @@ describe('GigsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a gig' }))
     const link = 'https://www.setlist.fm/setlist/radiohead/2017/worthy-farm-pilton-england-63de4613.html'
     fireEvent.change(screen.getByLabelText('A setlist.fm link'), { target: { value: link } })
-    expect(await screen.findByText(/Filled in from setlist\.fm: 2 artists and 3 songs played/)).toBeInTheDocument()
+    expect(await screen.findByText(/Filled in from setlist\.fm: 2 artists and 3 tracks played/)).toBeInTheDocument()
     expect(await calls('/api/gigs/setlistfm/lookup')[0].clone().json()).toEqual({ url: link })
     expect(screen.getByLabelText(/^Artists/)).toHaveValue('Radiohead\nSupport Act')
     expect(screen.getByLabelText('Venue')).toHaveValue('Worthy Farm')
-    expect(screen.getByText(/Radiohead \(2 songs\), Support Act \(1 song\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Radiohead \(2 tracks\), Support Act \(1 track\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(async () => {
       const saved = await calls('/api/gigs')[0]?.clone().json()
@@ -297,7 +297,7 @@ describe('GigsPage', () => {
     const asked = new URL(calls('/api/gigs/setlistfm/search', 'GET')[0].url)
     expect([asked.searchParams.get('artist'), asked.searchParams.get('year'), asked.searchParams.get('city')]).toEqual(['Radiohead', '2017', null])
     expect(results).toHaveTextContent('Glastonbury 2017 · Worthy Farm · Pilton · United Kingdom')
-    fireEvent.click(screen.getByRole('button', { name: /Radiohead.*24 songs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Radiohead.*24 tracks/ }))
     expect(await screen.findByText(/Filled in from setlist\.fm/)).toBeInTheDocument()
     expect(await calls('/api/gigs/setlistfm/lookup')[0].clone().json()).toEqual({ url: 'https://www.setlist.fm/setlist/x-63de4613.html' })
   })

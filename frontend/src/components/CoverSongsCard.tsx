@@ -36,7 +36,7 @@ function timeLeft(c: {
   const played = c.requests_left_played ?? 0;
   const first =
     played > 0 && played < c.requests_left
-      ? ` The songs you’ve played or rated come first: about ${takes(played, c)}.`
+      ? ` The tracks you’ve played or rated come first: about ${takes(played, c)}.`
       : "";
   return `About ${all} on SecondHandSongs, ${day}${basis}.${first}`;
 }
@@ -64,13 +64,13 @@ export function CoverSongsCard() {
   };
   const left = c.enabled && c.secondhandsongs ? timeLeft(c) : null;
   return (
-    <Card title="Cover songs">
+    <Card title="Covers">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Finds out which songs in the libraries are covers, and whose song they
-          are. Song rows then say “Cover of …”, and server owners can write it
-          into the files (Settings → Music files). The worker looks songs up a
-          few at a time: the songs people play and rate first.
+          Finds out which tracks in the libraries are covers, and whose track they
+          are. Track rows then say “Cover of …”, and server owners can write it
+          into the files (Settings → Music files). The worker looks tracks up a
+          few at a time: the tracks people play and rate first.
         </p>
         <label className="flex items-start gap-2">
           <input
@@ -81,7 +81,7 @@ export function CoverSongsCard() {
               save.mutate({ ...settings, enabled: e.target.checked })
             }
           />
-          <span className="font-medium">Look up cover songs</span>
+          <span className="font-medium">Look up covers</span>
         </label>
         <fieldset className="space-y-2 pl-6" disabled={!c.enabled}>
           <legend className="sr-only">Where</legend>
@@ -104,7 +104,7 @@ export function CoverSongsCard() {
                 SecondHandSongs
               </a>
               <span className="block text-xs text-muted">
-                Knows the most covers. Song titles and artist names are sent to
+                Knows the most covers. Track titles and artist names are sent to
                 it, within its rate limits. Its terms ask for permission before
                 using its data beyond private use.
               </span>
@@ -122,7 +122,7 @@ export function CoverSongsCard() {
             />
             <span>
               <span className="flex items-center gap-1">
-                <span className="font-medium">Use songs’ other versions</span>
+                <span className="font-medium">Use tracks’ other versions</span>
                 <Tooltip
                   content={
                     <>
@@ -130,7 +130,7 @@ export function CoverSongsCard() {
                       (Johnny Cash’s, Nine Inch Nails’ original, and
                       Sevendust’s), looking them all up takes 4 requests
                       instead of 8: Johnny Cash’s list and his cover’s page,
-                      then the song’s page settles the other two, so Nine Inch
+                      then the track’s page settles the other two, so Nine Inch
                       Nails and Sevendust aren’t asked about at all.
                     </>
                   }
@@ -146,10 +146,10 @@ export function CoverSongsCard() {
                 </Tooltip>
               </span>
               <span className="block text-xs text-muted">
-                A cover’s song on SecondHandSongs lists every version of it, so
+                A cover’s track on SecondHandSongs lists every version of it, so
                 one more request settles the library’s other versions of it
                 too. Only asked for when two or more of them are waiting, so it
-                saves requests in libraries with several versions of songs.
+                saves requests in libraries with several versions of tracks.
               </span>
             </span>
           </label>
@@ -165,7 +165,7 @@ export function CoverSongsCard() {
             <span>
               <span className="font-medium">MusicBrainz</span>
               <span className="block text-xs text-muted">
-                For songs SecondHandSongs doesn’t know (or all of them, without
+                For tracks SecondHandSongs doesn’t know (or all of them, without
                 it): needs the recording’s MusicBrainz ID in the files (as
                 Picard tags them) or in Plex.
               </span>
@@ -175,14 +175,14 @@ export function CoverSongsCard() {
         {c.songs > 0 && (
           <div className="space-y-1 text-xs text-muted">
             <p>
-              {formatCount(c.checked)} of {formatCount(c.songs)} different songs
+              {formatCount(c.checked)} of {formatCount(c.songs)} different tracks
               looked up, {formatCount(c.covers)} covers found
               {(c.by_versions ?? 0) > 0 &&
-                `. ${formatCount(c.by_versions ?? 0)} of the songs were settled through another version of the same song`}
+                `. ${formatCount(c.by_versions ?? 0)} of the tracks were settled through another version of the same track`}
               .{left && ` ${left}`}
             </p>
             <p>
-              Each song counts once, however many albums it’s on; songs by
+              Each track counts once, however many albums it’s on; tracks by
               Various Artists or with no artist aren’t counted.
             </p>
           </div>

@@ -145,12 +145,12 @@ function PlanView({
         {songs ? (
           <>
             <strong>
-              {formatCount(songs)} {songs === 1 ? 'song moves' : 'songs move'}
+              {formatCount(songs)} {songs === 1 ? 'track moves' : 'tracks move'}
             </strong>
             {others > 0 && `, and ${formatCount(others)} other ${others === 1 ? 'file goes' : 'files go'} along`}.
           </>
         ) : (
-          'No songs move.'
+          'No tracks move.'
         )}{' '}
         {plan.unchanged > 0 && `${formatCount(plan.unchanged)} ${plan.unchanged === 1 ? 'is' : 'are'} already in place.`}
       </p>

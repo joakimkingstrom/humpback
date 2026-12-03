@@ -51,7 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('lists songs whose ratings and plays disagree, with a playlist for the forgotten ones', async () => {
+it('lists tracks whose ratings and plays disagree, with a playlist for the forgotten ones', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
@@ -80,7 +80,7 @@ it('lists songs whose ratings and plays disagree, with a playlist for the forgot
   await vi.waitFor(() =>
     expect(fetchMock.mock.calls.some(([r]) => r.method === 'PUT' && new URL(r.url).pathname === '/api/stats/rediscover/hidden/304')).toBe(true),
   )
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Show hidden songs' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Show hidden tracks' }))
   const show = await within(disliked).findByRole('button', { name: 'Show Karma Police' })
   fireEvent.click(show)
   await vi.waitFor(() =>

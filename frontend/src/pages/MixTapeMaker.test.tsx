@@ -116,7 +116,7 @@ it('records one from scratch: tracks found anywhere, then kept to come back to',
   expect(screen.getByRole('button', { name: 'Take Glory Box off' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'To William' } })
   fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
-  expect(await screen.findByText(/^Saved: it’s in Playlists/)).toBeTruthy()
+  expect(await screen.findByText(/^Saved: it’s in Mixes → Share/)).toBeTruthy()
   expect(kept[0]).toMatchObject({ kind: 'tape', songs: [900], playlist_id: null, look: { title: 'To William' } })
 })
 

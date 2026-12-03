@@ -617,7 +617,7 @@ function TrackList({
           {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this song">
+              <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this track">
                 {t.title}
               </button>
               {t.seen_live > 0 && <SeenLive times={t.seen_live} />}
@@ -634,7 +634,7 @@ function TrackList({
             <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
           </Tooltip>
           {showListens && (
-            <Tooltip content="Your listens of this song" className="w-10 justify-end">
+            <Tooltip content="Your listens of this track" className="w-10 justify-end">
               <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
             </Tooltip>
           )}
@@ -700,7 +700,7 @@ function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: 
                     onClick={() => setOpen(open === g.id ? null : g.id)}
                     className="mt-1 text-xs text-accent hover:underline"
                   >
-                    {open === g.id ? 'Hide the setlist' : `Setlist (${setlist.songs.length} ${setlist.songs.length === 1 ? 'song' : 'songs'})`}
+                    {open === g.id ? 'Hide the setlist' : `Setlist (${setlist.songs.length} ${setlist.songs.length === 1 ? 'track' : 'tracks'})`}
                   </button>
                   {open === g.id && (
                     <ol className="mt-1 list-decimal space-y-0.5 pl-6 text-xs">
@@ -1184,7 +1184,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             {play && flag}
             <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
             <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
-            {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top songs"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
+            {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
             {play && <WideButton page="artist" className="ml-auto" />}
           </div>
           <TagChips tags={a.tags} />
@@ -1212,7 +1212,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           )}
           <PastGigs serverId={serverId} artistKey={artistKey} name={a.title} />
           {a.top_tracks.length > 0 && (
-            <Card title="Most popular songs">
+            <Card title="Most popular tracks">
               <TrackList serverId={serverId} tracks={a.top_tracks} showAlbum showListens={a.your_listens.listens > 0} />
             </Card>
           )}

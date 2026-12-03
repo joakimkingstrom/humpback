@@ -89,7 +89,7 @@ function Stats({ serverId }: { serverId: number }) {
 const SLOTS = ['var(--color-series-1)', 'var(--color-series-2)', 'var(--color-series-3)', 'var(--color-series-4)']
 
 function songs(n: number) {
-  return `${formatCount(n)} ${n === 1 ? 'song' : 'songs'}`
+  return `${formatCount(n)} ${n === 1 ? 'track' : 'tracks'}`
 }
 
 /** The library's songs by type of file: the four most common each their own colour, the
@@ -130,7 +130,7 @@ function FileTypes({ serverId, className }: { serverId: number; className?: stri
       {/* How many files in the middle; how much room each type takes is in the list. */}
       <Donut
         slices={slices}
-        caption="Songs by file type"
+        caption="Tracks by file type"
         unit={songs}
         center={{ value: formatCount(files), label: files === 1 ? 'file' : 'files' }}
       />
@@ -171,21 +171,21 @@ function CoverStats({ serverId }: { serverId: number }) {
   return (
     <Card title="Covers">
       <p className="mb-4 text-sm text-muted">
-        {plural(c.covers, 'cover', 'covers')} found among {formatCount(c.checked)} of {formatCount(c.songs)} different songs looked up so far.
+        {plural(c.covers, 'cover', 'covers')} found among {formatCount(c.checked)} of {formatCount(c.songs)} different tracks looked up so far.
       </p>
       <div className="grid gap-6 md:grid-cols-3">
         <div>
           <p className={heading}>Most covers</p>
-          {artists(c.most_covers, (a) => `${plural(a.songs, 'cover', 'covers')} of other artists’ songs`)}
+          {artists(c.most_covers, (a) => `${plural(a.songs, 'cover', 'covers')} of other artists’ tracks`)}
         </div>
         <div>
           <p className={heading}>Covered most</p>
           {artists(c.most_covered, (a) => `${plural(a.songs, 'cover', 'covers')} by ${plural(a.artists, 'artist', 'artists')}`)}
         </div>
         <div>
-          <p className={heading}>Song with the most versions</p>
+          <p className={heading}>Track with the most versions</p>
           {c.most_versions.length === 0 ? (
-            <p className="text-sm text-muted">No song has more than one cover yet.</p>
+            <p className="text-sm text-muted">No track has more than one cover yet.</p>
           ) : (
             <ol className="space-y-2">
               {c.most_versions.map((v) => (
@@ -253,15 +253,15 @@ function SeenLive({ serverId }: { serverId: number }) {
               </>
             ) : (
               <p className="text-sm text-muted">
-                Songs seen live come from the gigs’ setlists: add a setlist.fm link to a gig to fill one in.
+                Tracks seen live come from the gigs’ setlists: add a setlist.fm link to a gig to fill one in.
               </p>
             )}
           </div>
         </div>
         {s.artists.length > 0 ? (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their songs seen live</p>
-            <ol className="space-y-2" aria-label="Artists with the most of their songs seen live">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their tracks seen live</p>
+            <ol className="space-y-2" aria-label="Artists with the most of their tracks seen live">
               {s.artists.map((a) => (
                 <li key={a.rating_key}>
                   <Link to={`/library/artists/${a.rating_key}`} className="group flex items-center gap-3">
@@ -285,8 +285,8 @@ function SeenLive({ serverId }: { serverId: number }) {
         ) : (
           <p className="self-center text-sm text-muted">
             {s.seen === 0
-              ? 'None of the songs in your gigs’ setlists are in this library yet.'
-              : 'Artists show here once you’ve seen songs live by someone with at least 5 songs in your library.'}
+              ? 'None of the tracks in your gigs’ setlists are in this library yet.'
+              : 'Artists show here once you’ve seen tracks live by someone with at least 5 tracks in your library.'}
           </p>
         )}
       </div>
@@ -558,7 +558,7 @@ function Colours({ serverId }: { serverId: number }) {
 }
 
 const WORD_KINDS: [WordKind, string][] = [
-  ['track', 'Songs'],
+  ['track', 'Tracks'],
   ['album', 'Albums'],
   ['artist', 'Artists'],
 ]
@@ -582,7 +582,7 @@ function Words({ serverId }: { serverId: number }) {
       )}
       <p className="mt-2 text-xs text-muted">
         The 100 most common words in {what}' names, sized by how many names they're in. Words like "the", "and" or
-        "remastered" are left out (in several languages).{kind === 'track' && ' Click a word for a playlist of its songs.'}
+        "remastered" are left out (in several languages).{kind === 'track' && ' Click a word for a playlist of its tracks.'}
       </p>
       {picked && <SongsAbout serverId={serverId} word={picked.word} count={picked.count} onClose={() => setPicked(null)} />}
     </Card>
@@ -594,13 +594,13 @@ function Words({ serverId }: { serverId: number }) {
 function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word: string; count: number; onClose: () => void }) {
   const save = useSavePlaylist(serverId, null)
   const navigate = useNavigate()
-  const name = `Songs about ${word}`
+  const name = `Tracks about ${word}`
   return (
     <Dialog title={name} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>
-          Make a playlist of the {plural(count, 'song', 'songs')} with “{word}” in the title? It’s refreshed weekly, so
-          new songs with it come in.
+          Make a playlist of the {plural(count, 'track', 'tracks')} with “{word}” in the title? It’s refreshed weekly, so
+          new tracks with it come in.
         </p>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <div className="flex flex-wrap gap-2">
@@ -611,7 +611,7 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
               save.mutate(
                 {
                   name,
-                  description: `Every song with “${word}” in the title. Made by Plekstender.`,
+                  description: `Every track with “${word}” in the title. Made by Plekstender.`,
                   schedule: 'weekly',
                   definition: { title_words: [word], forgotten: false, all_covers: false, whole_library: false, order: 'random', limit: null },
                   display: {},

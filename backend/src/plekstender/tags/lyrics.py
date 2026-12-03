@@ -281,7 +281,7 @@ async def run_lookup(
                 progress["looked_up"] += 1
                 if errors >= MAX_ERRORS:
                     raise LookupStopped(
-                        f"Stopped: {row['error']} Songs looked up so far are kept"
+                        f"Stopped: {row['error']} Tracks looked up so far are kept"
                         + (" and written" if change_set is not None else "")
                         + "; look again later for the rest."
                     )
@@ -703,7 +703,7 @@ def write_sidecar(root: Path, relative: str, expected: str | None, new: str | No
     if target.is_symlink() or (target.exists() and not target.is_file()):
         raise embedded_lyrics.LyricsError("Something other than a lyrics file is there.")
     if not target.parent.is_dir():
-        raise embedded_lyrics.LyricsError("The song's folder isn't there any more.")
+        raise embedded_lyrics.LyricsError("The track's folder isn't there any more.")
     current = _read_text(root, relative) if target.exists() else None
     if current != normalise(expected):
         raise embedded_lyrics.LyricsConflict(

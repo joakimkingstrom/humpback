@@ -325,7 +325,7 @@ async def test_playlists_in_plex(app: FastAPI, plex: FakePlex) -> None:
     body["definition"] = {"artists": [101], "rules": {"min_rating": 10, "include_unrated": False}}
     await owner.put(f"{base}/{created['id']}", json=body, headers=CSRF)
     [built] = await run_queued_builds()
-    assert built.status == "error" and built.error and "No songs" in built.error
+    assert built.status == "error" and built.error and "No tracks" in built.error
     assert sorted(lib.playlists[key]["items"]) == [300, 304]
 
     # Daily schedule: due again a day later.

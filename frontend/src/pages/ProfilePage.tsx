@@ -104,7 +104,7 @@ export function ProfilePage() {
         </Card>
         <Card title="Lyrics icons">
           <Toggle
-            label="Show which songs have lyrics"
+            label="Show which tracks have lyrics"
             checked={prefs?.lyrics_icons ?? false}
             onChange={(lyrics_icons) =>
               save.mutate(
@@ -114,17 +114,17 @@ export function ProfilePage() {
               )
             }
           >
-            A small icon on songs (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of
+            A small icon on tracks (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of
             their songs), from what the music files have. Needs the music folder read on Settings → Music files.
           </Toggle>
         </Card>
-        <Card title="Song previews">
+        <Card title="Track previews">
           <Toggle
-            label="A play button on every song"
+            label="A play button on every track"
             checked={prefs?.track_previews ?? false}
             onChange={(track_previews) => save.mutate({ track_previews })}
           >
-            On album and artist pages, a button before each song that plays 40 seconds of it (from where the music
+            On album and artist pages, a button before each track that plays 40 seconds of it (from where the music
             starts), as on Rate.
           </Toggle>
         </Card>

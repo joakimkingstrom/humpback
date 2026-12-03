@@ -11,7 +11,7 @@ export type Expiry = Schemas['ShareLinkIn']['expiry']
 export type ShareKind = Schemas['ShareLinkIn']['kind']
 
 /** What a link shares, in words. */
-export const SHARE_KINDS: Record<ShareKind, string> = { album: 'An album', song: 'A song', tape: 'A mix tape', cd: 'A CD' }
+export const SHARE_KINDS: Record<ShareKind, string> = { album: 'An album', song: 'A track', tape: 'A mix tape', cd: 'A CD' }
 
 export const sharingKeys = { settings: ['sharing'] as const, links: (all: boolean) => ['sharing', 'links', all] as const }
 
