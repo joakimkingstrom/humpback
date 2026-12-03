@@ -433,7 +433,7 @@ function LeaveOut({ serverId, value, onChange }: { serverId: number; value: Left
         </ul>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} size="sm" />
+        <Segmented label="What to leave out" value={kind} options={OUT_KINDS} onChange={(k) => (setKind(k), setQ(''))} />
         <div className="min-w-48 flex-1">
           <SearchPick
             placeholder={`Add ${OUT_KINDS.find(([k]) => k === kind)![1].toLowerCase()}…`}
