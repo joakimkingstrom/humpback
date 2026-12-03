@@ -466,7 +466,14 @@ class FakeLibrary:
         if token not in SERVER_TOKENS:
             return httpx.Response(401)
         mine = [
-            {"ratingKey": str(k), "title": p["title"], "smart": False}
+            {
+                "ratingKey": str(k),
+                "title": p["title"],
+                "summary": p.get("summary", ""),
+                "smart": p.get("smart", False),
+                "leafCount": len(p["items"]),
+                "composite": f"/playlists/{k}/composite/1700000000",
+            }
             for k, p in self.playlists.items()
             if p["token"] == token
         ]

@@ -4,6 +4,7 @@ import type { PlaylistArt } from '../api/playlistArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NewButton } from '../components/NewButton'
 import { usePlayMode } from '../player/mode'
+import { start } from '../player/engine'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl, useTags } from '../api/library'
@@ -11,8 +12,10 @@ import {
   fetchTagArtists,
   useDeletePlaylist,
   usePlaylist,
+  useAdoptPlexPlaylist,
   usePlaylists,
   usePlaylistSearch,
+  usePlexPlaylists,
   usePlaylistSongs,
   usePreview,
   useRebuildPlaylist,
@@ -21,6 +24,7 @@ import {
   type Definition,
   type Playlist,
   type PlaylistDetail,
+  type PlexPlaylist,
   type Schedule,
   type SeedArtist,
   type SeedTrack,
@@ -186,6 +190,7 @@ function Playlists({ serverId }: { serverId: number }) {
         extra={<Segmented label="Show the playlists as" value={view} options={CARD_VIEWS} onChange={setView} size="sm" />}
       />
       <PlaylistList serverId={serverId} view={view} />
+      <PlexPlaylists serverId={serverId} />
     </div>
   )
 }
@@ -253,6 +258,13 @@ const ICONS = {
     </>
   ),
   delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
+  adopt: (
+    <>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M5 19h14" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -272,6 +284,78 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[name]}
     </svg>
+  )
+}
+
+/** Your other playlists in Plex (made in Plex or Plexamp, or imported from a file or a link):
+ * to play, and (not in Play) a regular one brought into Plekstender to edit. */
+function PlexPlaylists({ serverId }: { serverId: number }) {
+  const found = usePlexPlaylists(serverId)
+  const adopt = useAdoptPlexPlaylist(serverId)
+  const play = usePlayMode()
+  const [error, setError] = useState<string | null>(null)
+  if (!found.data?.length) return null
+  const button = 'grid size-8 place-items-center rounded-md hover:bg-white/15 disabled:opacity-40'
+  return (
+    <section className="space-y-3" aria-labelledby="plex-playlists">
+      <div>
+        <h2 id="plex-playlists" className="font-display text-lg font-bold">
+          In Plex
+        </h2>
+        <p className="text-sm text-muted">Your other playlists in Plex: made in Plex or Plexamp, or imported.</p>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Playlists in Plex">
+        {found.data.map((p: PlexPlaylist) => {
+          const pic = imageUrl(serverId, p.picture, 400)
+          const go = () => void start(serverId, { kind: 'playlist', key: p.key }, p.title)
+          return (
+            <li key={p.key} className="group relative overflow-hidden rounded-2xl bg-surface-2">
+              <button type="button" onClick={go} aria-label={`Play ${p.title}`} className="block w-full">
+                {pic ? (
+                  <img src={pic} alt="" loading="lazy" className="aspect-square w-full object-cover transition-opacity group-hover:opacity-90" />
+                ) : (
+                  <span className="flex aspect-square items-center justify-center text-muted" aria-hidden>
+                    <NoteIcon className="size-1/4" />
+                  </span>
+                )}
+              </button>
+              <div className="absolute right-2 top-2 flex gap-0.5 rounded-lg bg-black/55 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+                <Tooltip content="Play">
+                  <button type="button" aria-label={`Play ${p.title}`} onClick={go} className={button}>
+                    <Icon name="play" />
+                  </button>
+                </Tooltip>
+                {!play && !p.smart && (
+                  <Tooltip content="Bring into Plekstender, to edit here (the same playlist: nothing changes in Plex)">
+                    <button
+                      type="button"
+                      aria-label={`Bring ${p.title} into Plekstender`}
+                      disabled={adopt.isPending}
+                      onClick={() => {
+                        setError(null)
+                        adopt.mutate(p.key, { onError: (e) => setError(errorMessage(e)) })
+                      }}
+                      className={button}
+                    >
+                      {adopt.isPending && adopt.variables === p.key ? <Spinner small /> : <Icon name="adopt" />}
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-8 text-white">
+                <h3 className="truncate text-sm font-semibold">{p.title}</h3>
+                <p className="text-xs text-white/80">
+                  {p.smart ? 'Smart · ' : ''}
+                  {formatCount(p.tracks)} {p.tracks === 1 ? 'track' : 'tracks'}
+                  {p.duration_ms ? ` · ${formatListeningTime(p.duration_ms)}` : ''}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

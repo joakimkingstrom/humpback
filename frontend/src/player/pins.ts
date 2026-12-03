@@ -19,7 +19,7 @@ export function pinFor(t: MenuTarget): Pin | null {
     case 'artist':
       return { kind: 'artist', key: String(t.key), title: t.title, subtitle: 'Artist', thumb: t.thumb ?? null }
     case 'playlist':
-      return { kind: 'playlist', key: String(t.id), title: t.title, subtitle: 'Playlist', thumb: t.thumb ?? null }
+      return { kind: 'playlist', key: t.id !== null ? String(t.id) : `plex:${t.plexKey}`, title: t.title, subtitle: 'Playlist', thumb: t.thumb ?? null }
     case 'station':
       return { kind: 'station', key: t.station, title: t.title, subtitle: 'Radio', thumb: null }
     case 'radio':

@@ -36,7 +36,7 @@ export function itemId(pin: Pick<Pin, 'kind' | 'key'>): string {
   return pin.key.startsWith('radio:') ? pin.key : `${pin.kind}:${pin.key}`
 }
 
-/** What was played, as the sidebar shows it: an album, a playlist (ours, by its Plex key), a
+/** What was played, as the sidebar shows it: an album, a playlist (ours by its id, another by its Plex key), a
  * radio (Plex's, or one of yours); tracks and artists aren't kept. */
 export function playedPin(
   source: QueueSource | null,
@@ -51,7 +51,10 @@ export function playedPin(
     return { kind: 'album', key: String(source.key), title: item?.album ?? label ?? 'An album', subtitle: item?.artist ?? null, thumb: item?.thumb ?? null }
   if (source.kind === 'playlist' && source.key) {
     const ours = playlists.find((p) => p.plex_playlist_key === source.key)
-    return ours ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null } : null
+    // (Another of theirs in Plex: by its Plex key.)
+    return ours
+      ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null }
+      : { kind: 'playlist', key: `plex:${source.key}`, title: label ?? 'A playlist', subtitle: 'Playlist', thumb: null }
   }
   if (source.kind === 'station' && source.station) return { kind: 'station', key: source.station, title: label ?? 'A radio', subtitle: 'Radio', thumb: null }
   return null

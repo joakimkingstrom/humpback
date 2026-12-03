@@ -29,7 +29,8 @@ export type MenuTarget =
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
   | { kind: 'station'; serverId: number; station: string; title: string }
   /** One of Plekstender's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
-  | { kind: 'playlist'; serverId: number; id: number; plexKey: number | null; title: string; thumb?: string | null }
+  // (id: ours; null: one of the person's other playlists in Plex, by its Plex key.)
+  | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Plekstender's own radio). */
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
 
@@ -142,7 +143,7 @@ export function menuItems(
       add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'playlist', key }, t.title))
       add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
     }
-    if (ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
+    if (t.id !== null && ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
     if (ctx.mix) {
       const mix = ctx.mix
       add('tape', 'Make a mix tape', ICONS.tape, () => mix('tape'))

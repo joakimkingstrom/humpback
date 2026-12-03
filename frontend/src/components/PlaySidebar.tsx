@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type P
 import { useNavigate } from 'react-router'
 import { imageUrl, useActiveServer } from '../api/library'
 import { fetchStations } from '../api/player'
-import { usePlaylists, type Playlist } from '../api/playlists'
+import { usePlaylists, usePlexPlaylists, type Playlist } from '../api/playlists'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
 import { deleteSession, sessionKeys, useSavedSessions, type SavedSession } from '../api/sessions'
 import { showError, start, startStation, usePlayer } from '../player/engine'
@@ -145,6 +145,7 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
   const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
   const playlists = usePlaylists(serverId)
   const inPlex = (playlists.data ?? []).filter((p) => p.plex_playlist_key !== null)
+  const plexOnes = usePlexPlaylists(serverId).data ?? []
 
   const station = (key: string, title: string, i: number): Entry => {
     const play = () => void start(serverId, { kind: 'station', station: key }, title)
@@ -166,6 +167,13 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
     const play = () => (plexKey !== null ? void start(serverId, { kind: 'playlist', key: plexKey }, title) : showError(`${title} isn't in Plex yet.`))
     const pic = picture(serverId, thumb ?? (p ? playlistPicture(serverId, p) : null))
     return { id: `playlist:${id}`, title, subtitle: 'Playlist', pic, play, open: play, menu: { kind: 'playlist', serverId, id, plexKey, title, thumb: thumb ?? pic } }
+  }
+  // One of the person's other playlists in Plex (made in Plex or Plexamp, or imported).
+  const plexPlaylist = (key: number, title: string, thumb: string | null): Entry => {
+    const p = plexOnes.find((x) => x.key === key)
+    const play = () => void start(serverId, { kind: 'playlist', key }, title)
+    const pic = picture(serverId, thumb ?? p?.picture ?? null)
+    return { id: `playlist:plex:${key}`, title, subtitle: p?.smart ? 'Smart playlist' : 'Playlist', pic, play, open: play, menu: { kind: 'playlist', serverId, id: null, plexKey: key, title, thumb: thumb ?? p?.picture ?? null } }
   }
   const pinned = (p: Pin, i: number): Entry | null => {
     const key = Number(p.key)
@@ -192,7 +200,7 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
           menu: { kind: 'artist', serverId, key, title: p.title, thumb: p.thumb },
         }
       case 'playlist':
-        return playlist(key, p.title, p.thumb ?? null)
+        return p.key.startsWith('plex:') ? plexPlaylist(Number(p.key.slice(5)), p.title, p.thumb ?? null) : playlist(key, p.title, p.thumb ?? null)
       default: {
         // One of your stations (gone: not shown).
         if (p.key.startsWith('radio:')) {
@@ -218,7 +226,7 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
   }
   const row = (e: Entry, inPinned = false, inRecent = false) => <Item key={e.id} entry={e} rail={ui.rail} {...swipes(e, inPinned, inRecent)} />
   const radioEntries = [...ours.map(radio), ...(stations.data ?? []).map((x, i) => station(x.station, x.title, i))].filter(keep)
-  const playlistEntries = inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))).filter(keep)
+  const playlistEntries = [...inPlex.map((x) => playlist(x.id, x.name, playlistPicture(serverId, x))), ...plexOnes.map((x) => plexPlaylist(x.key, x.title, x.picture ?? null))].filter(keep)
   // Recently played leaves out what's in the sidebar already (a shown section of radios or
   // playlists), as it does what's pinned: nothing twice.
   const shownIds = new Set(

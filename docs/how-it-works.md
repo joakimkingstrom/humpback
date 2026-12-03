@@ -648,6 +648,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - In the demo, tracks really play: each is a silent WAV of its length, made in the browser, so time moves on, tracks end and the next one starts, lyrics and karaoke follow. Queues are built as asked (an album's tracks, the tracks given, a dozen from anywhere for a radio or a station) and changed as asked (MOAR!, the DJ, moving, shuffling); any other change is answered as done and forgotten on reload.
 - Play mode only: the Explore switch, the profile and signing out are left out (`import.meta.env.MODE === 'demo'`), and so is the offline service worker. A pill at the top says what it is, linking to plekstender.com.
 
+## Your other playlists in Plex (3 Dec)
+
+- Playlists made in Plex or Plexamp, or imported from a file or a link (those are made straight in Plex), now show in Play: in the sidebar's Playlists section after Plekstender's own, and under "In Plex" on the Playlists page. `GET /api/servers/{id}/playlists/plex` reads the person's audio playlists from Plex (with their own token) and leaves out the ones that are Plekstender's (`playlists.plex_playlist_key`). Their pictures are Plex's (`/playlists/{key}/composite/…`, now allowed by the image proxy).
+- They play as a Plex play queue of the playlist (as Plekstender's own do), can be pinned and show in Recently played: a pin's key is `plex:<key>` for these.
+- **Bring into Plekstender** (not in Play; regular playlists only): `POST …/playlists/plex/{key}/adopt` makes a Plekstender playlist of the same Plex playlist (same key, nothing written to Plex): its tracks in their order as the always-included tracks, listed order, no limit, no image of Plekstender's (Plex's stays), refreshed by hand. Then it's edited like any other. A smart playlist is kept up to date by Plex, so it only plays.
+
 ## Autoplay, as Plexamp has it (3 Dec)
 
 - Settings → Player → Playing has **Autoplay**: on or off, **After an album** (the artist's next album, the one before, or a radio of its last track; `autoplay_albums`, default next) and **Add to Recently played** (`autoplay_recent`, default off).

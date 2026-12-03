@@ -3251,6 +3251,19 @@ class PlaylistImportIn(BaseModel):
     rating_keys: list[int] = Field(min_length=1, max_length=5000)
 
 
+class PlexPlaylistOut(BaseModel):
+    """One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+    imported from a file or a link)."""
+
+    key: int
+    title: str
+    summary: str | None = None
+    smart: bool = Field(description="A smart playlist: Plex keeps it up to date.")
+    tracks: int
+    duration_ms: int | None = None
+    picture: str | None = Field(default=None, description="Its image's path in Plex.")
+
+
 class PlaylistImportOut(BaseModel):
     plex_playlist_key: int
     songs: int

@@ -1720,6 +1720,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/playlists/plex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Playlists
+         * @description Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+         *     above): made in Plex or Plexamp, or imported from a file or a link.
+         */
+        get: operations["plex_playlists_api_servers__server_id__playlists_plex_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/playlists/plex/{key}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adopt Plex Playlist
+         * @description Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+         *     is copied or changed in Plex), its tracks kept in their order, to edit like any other.
+         */
+        post: operations["adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/playlists/{playlist_id}/image": {
         parameters: {
             query?: never;
@@ -12491,6 +12533,33 @@ export interface components {
              */
             thumb?: string | null;
         };
+        /**
+         * PlexPlaylistOut
+         * @description One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+         *     imported from a file or a link).
+         */
+        PlexPlaylistOut: {
+            /** Key */
+            key: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Smart
+             * @description A smart playlist: Plex keeps it up to date.
+             */
+            smart: boolean;
+            /** Tracks */
+            tracks: number;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * Picture
+             * @description Its image's path in Plex.
+             */
+            picture?: string | null;
+        };
         /** PlexSyncIn */
         PlexSyncIn: {
             /**
@@ -18774,6 +18843,69 @@ export interface operations {
                 "application/json": components["schemas"]["PlaylistIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_playlists_api_servers__server_id__playlists_plex_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexPlaylistOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
