@@ -48,6 +48,21 @@ export function revokeShareLink(id: number): Promise<void> {
 /** A link's page, at an address (the same link at each of the app's https addresses). */
 export const shareUrl = (address: string, token: string) => `${address.replace(/\/$/, '')}/s/${token}`
 
+/** Tell a link's maker it was listened to for a while (at most a minute at a time). */
+export function reportListened(token: string, seconds: number, leaving = false): void {
+  if (leaving) {
+    // (The page is going: a request that outlives it.)
+    void fetch(`/api/s/${encodeURIComponent(token)}/listened`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-Plekstender': '1' },
+      body: JSON.stringify({ seconds }),
+    }).catch(() => undefined)
+    return
+  }
+  void api.POST('/api/s/{token}/listened', { params: { path: { token } }, body: { seconds } }).catch(() => undefined)
+}
+
 export function fetchPublicShare(token: string): Promise<PublicShare> {
   return unwrap(api.GET('/api/s/{token}', { params: { path: { token } } }))
 }

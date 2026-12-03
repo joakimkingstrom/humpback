@@ -1490,6 +1490,27 @@ class ShareLink(Base):
     songs: Mapped[list[int] | None] = mapped_column(JSONB)
     look: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    # For its maker: how often it was opened, how long it was listened to (as the page says),
+    # and how much it sent.
+    opens: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_opened_at: Mapped[dt.datetime | None]
+    listened_s: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    bytes_sent: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class ShareVisitor(Base):
+    """Someone who opened a link, for its maker's numbers: a keyed hash of their address (for
+    this link only: it can't be turned back into the address, nor matched across links) and
+    their country. Gone with the link."""
+
+    __tablename__ = "share_visitors"
+    __table_args__ = (PrimaryKeyConstraint("link_id", "visitor"),)
+
+    link_id: Mapped[int] = mapped_column(ForeignKey("share_links.id", ondelete="CASCADE"))
+    visitor: Mapped[str] = mapped_column(String(32))
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    first_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    last_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 
 class Mix(Base):

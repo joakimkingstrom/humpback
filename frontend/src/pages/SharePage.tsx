@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
-import { fetchPublicShare, publicCover, publicStream, type PublicShare } from '../api/sharing'
+import { fetchPublicShare, publicCover, publicStream, reportListened, type PublicShare } from '../api/sharing'
 import { formatDate } from '../format'
 import { Wordmark } from '../components/Layout'
 import { MixPlayer } from '../components/mixtape/MixPlayer'
@@ -16,6 +16,7 @@ import { loadHand, OWN_HAND } from '../player/mixtape'
 export function SharePage() {
   const token = useParams().token ?? ''
   const share = useQuery({ queryKey: ['public-share', token], queryFn: () => fetchPublicShare(token), retry: false, staleTime: Infinity })
+  useListened(token)
   useEffect(() => {
     document.title = share.data ? `${share.data.title} · Plekstender` : 'Plekstender'
   }, [share.data])
@@ -252,4 +253,41 @@ function Round({ label, onClick, d }: { label: string; onClick: () => void; d: s
       </svg>
     </button>
   )
+}
+
+/** While something on the page plays (an album, a song, a tape or a CD), count the seconds,
+ * and tell the link's maker every half minute (and as the page goes) how long it was
+ * listened to. Only the time: nothing about who's listening. */
+function useListened(token: string) {
+  useEffect(() => {
+    let pending = 0
+    const send = (leaving = false) => {
+      while (pending > 0) {
+        const now = Math.min(60, pending)
+        pending -= now
+        reportListened(token, now, leaving)
+      }
+    }
+    // (By the clock, not by ticks: a hidden tab's timers run late.)
+    let last = Date.now()
+    const tick = window.setInterval(() => {
+      const now = Date.now()
+      const playing = [...document.querySelectorAll('audio')].some((a) => !a.paused && !a.ended && a.readyState > 2)
+      if (playing) pending += Math.min(65, Math.round((now - last) / 1000))
+      last = now
+      if (pending >= 30) send()
+    }, 1000)
+    const away = () => {
+      if (document.visibilityState === 'hidden') send(true)
+    }
+    const leave = () => send(true)
+    document.addEventListener('visibilitychange', away)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.clearInterval(tick)
+      document.removeEventListener('visibilitychange', away)
+      window.removeEventListener('pagehide', leave)
+      send()
+    }
+  }, [token])
 }

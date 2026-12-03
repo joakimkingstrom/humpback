@@ -13,7 +13,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.responses import Response as RawResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -25,9 +25,11 @@ from plekstender.api.routes.player import stream_converted, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
+    ListenedIn,
     MixLook,
     PublicShareOut,
     PublicTrack,
+    ShareCountry,
     ShareLinkIn,
     ShareLinkOut,
     SharingAddress,
@@ -36,8 +38,18 @@ from plekstender.api.schemas import (
 from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.artwork.text import FontError, font_path
 from plekstender.config import Settings
+from plekstender.db import get_sessionmaker
 from plekstender.db.instance import get_fonts
-from plekstender.db.models import Album, Artist, Playlist, ShareLink, Track, User, UserServer
+from plekstender.db.models import (
+    Album,
+    Artist,
+    Playlist,
+    ShareLink,
+    ShareVisitor,
+    Track,
+    User,
+    UserServer,
+)
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
@@ -87,8 +99,17 @@ async def put_sharing(
     return _out(settings, body)
 
 
-def _share_out(link: ShareLink, by: str, cipher: TokenCipher) -> ShareLinkOut:
+def _share_out(
+    link: ShareLink, by: str, cipher: TokenCipher, countries: list[ShareCountry] | None = None
+) -> ShareLinkOut:
+    countries = countries or []
     return ShareLinkOut(
+        opens=link.opens,
+        last_opened_at=link.last_opened_at,
+        listened_s=link.listened_s,
+        bytes_sent=link.bytes_sent,
+        visitors=sum(c.visitors for c in countries),
+        countries=countries,
         id=link.id,
         token=sharing.open_token(cipher, link.token_enc),
         kind=link.kind,
@@ -246,7 +267,19 @@ async def list_shares(
     )
     if not (everyone and user.is_admin):
         query = query.where(ShareLink.user_id == user.id)
-    return [_share_out(link, by, cipher) for link, by in (await db.execute(query)).all()]
+    rows = (await db.execute(query)).all()
+    # Where each was opened: people (addresses) by country, most first.
+    countries: dict[int, list[ShareCountry]] = {}
+    if rows:
+        found = await db.execute(
+            select(ShareVisitor.link_id, ShareVisitor.country_code, func.count())
+            .where(ShareVisitor.link_id.in_([link.id for link, _ in rows]))
+            .group_by(ShareVisitor.link_id, ShareVisitor.country_code)
+            .order_by(func.count().desc(), ShareVisitor.country_code)
+        )
+        for link_id, code, n in found.all():
+            countries.setdefault(link_id, []).append(ShareCountry(code=code, visitors=n))
+    return [_share_out(link, by, cipher, countries.get(link.id)) for link, by in rows]
 
 
 @router.delete("/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -302,12 +335,18 @@ async def _tracks(db: AsyncSession, link: ShareLink, us: UserServer) -> list[Tra
 
 @public_router.get("/{token}", response_model=PublicShareOut)
 async def public_share(
-    token: str, response: Response, db: DbDep, settings: SettingsDep
+    token: str, request: Request, response: Response, db: DbDep, settings: SettingsDep
 ) -> PublicShareOut:
     link, us = await _live(db, settings, token)
     tracks = await _tracks(db, link, us)
     if not tracks:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
+    # Opened: for its maker's numbers (who by country, not by address).
+    visitor = await sharing.seen(db, settings, link.id, _address(request))
+    if sharing.is_new_open(link.id, visitor):
+        link.opens += 1
+        link.last_opened_at = dt.datetime.now(dt.UTC)
+    await db.commit()
     year = None
     album_key = link.rating_key if link.kind == "album" else tracks[0].album_rating_key
     if album_key is not None and link.songs is None:
@@ -459,14 +498,22 @@ async def public_stream(
     if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")
-    listener = request.client.host if request.client else ""
+    listener = _address(request)
     if sharing.is_new_play(link.id, n, listener, byte_range):
         link.plays += 1
+        await sharing.seen(db, settings, link.id, listener)
         await db.commit()
     link_id = link.id
 
     async def counted(size: int) -> None:
         sharing.count_bytes(link_id, size)
+        async with get_sessionmaker()() as s:  # (kept: what the link has sent in all)
+            await s.execute(
+                update(ShareLink)
+                .where(ShareLink.id == link_id)
+                .values(bytes_sent=ShareLink.bytes_sent + size)
+            )
+            await s.commit()
 
     # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
     # the admin's cap, converted.
@@ -478,3 +525,22 @@ async def public_stream(
         resp = await stream_file(client, tracks[n], byte_range, None, counted)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp
+
+
+@public_router.post(
+    "/{token}/listened",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[rate_limit("share-listened", 20, 60)],
+)
+async def public_listened(
+    token: str, body: ListenedIn, db: DbDep, settings: SettingsDep
+) -> Response:
+    """The page has been playing for a while: its maker sees how long it was listened to."""
+    link, _ = await _live(db, settings, token)
+    link.listened_s += body.seconds
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _address(request: Request) -> str:
+    return request.client.host if request.client else ""
