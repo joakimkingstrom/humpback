@@ -654,8 +654,8 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           badge={player.repeat === 'one' ? '1' : undefined}
         />
         <span className="ml-auto flex items-center gap-1 pl-2">
-          <MoarButton big />
           <DjButton big />
+          <MoarButton big />
         </span>
       </div>
     </div>
