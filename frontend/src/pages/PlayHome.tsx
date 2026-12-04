@@ -68,11 +68,8 @@ const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
-/** A track's line in a list, and a gig's (px). */
-const SONG_H = 52
-const GIG_H = 112
-/** Between a list's columns (px). */
-const LINE_GAP = 24
+/** A gig's row in a list (about, px). */
+const GIG_H = 100
 /** Under a tile's picture: its title and subtitle (px). */
 const TEXT_H = 48
 
@@ -657,27 +654,13 @@ function useSideways(gap: number, top: number) {
   return { list, ends, look, arrow }
 }
 
-/** A list in columns, as many lines a column as fit the card (`lineH` each), the columns at
- * least `minW` wide filling its width; sideways to the rest, as the tiles do. */
-function Lines({ children, lineH, minW, label }: { children: ReactNode; lineH: number; minW: number; label?: string }) {
-  const { width, height } = useRoom()
-  const rows = height ? Math.max(1, Math.floor(height / lineH)) : 4
-  const cols = width ? Math.max(1, Math.floor((width + LINE_GAP) / (minW + LINE_GAP))) : 1
-  const col = width ? (width - LINE_GAP * (cols - 1)) / cols : minW
-  const { list, ends, look, arrow } = useSideways(LINE_GAP, Math.min(height, rows * lineH) / 2)
+/** A list that scrolls up and down in its card (its lines in columns where the card's wide). */
+function Scrolling({ children, label, columns = true }: { children: ReactNode; label?: string; columns?: boolean }) {
   return (
-    <div className="group/strip relative">
-      <ol
-        ref={list}
-        onScroll={look}
-        aria-label={label}
-        className="no-scrollbar grid snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start"
-        style={{ gridAutoFlow: 'column', gridTemplateRows: `repeat(${rows}, ${lineH}px)`, gridAutoColumns: `${col}px`, columnGap: LINE_GAP }}
-      >
+    <div className="h-full overflow-y-auto overscroll-y-contain">
+      <ol aria-label={label} className={columns ? 'grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3' : '-mx-3 divide-y divide-border'}>
         {children}
       </ol>
-      {ends.left && arrow('left')}
-      {ends.right && arrow('right')}
     </div>
   )
 }
@@ -829,11 +812,11 @@ type Song = { key: number; title: string; artist: string | null; album: string |
  * click (or …) for the menu. */
 function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
-  // In columns, as many lines as fit the card; sideways to the rest.
+  // All of them, scrolling up and down in the card (in columns where it's wide).
   const songs = all.slice(0, MOST_TILES)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (
-    <Lines lineH={SONG_H} minW={220} label={label}>
+    <Scrolling label={label}>
       {songs.map((s, i) => {
         const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
@@ -861,7 +844,7 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
           </li>
         )
       })}
-    </Lines>
+    </Scrolling>
   )
 }
 
@@ -955,6 +938,7 @@ function YearAgo({ serverId }: { serverId: number }) {
 /** Gigs coming up near you by the artists you listen to (Explore's gigs); the ones you've got
  * tickets for first. */
 function Gigs({ serverId }: { serverId: number }) {
+  const { height } = useRoom()
   const settings = useLiveSettings()
   const shows = useLiveShows({}, false)
   if (settings.isPending || shows.isPending) return <Spinner />
@@ -969,14 +953,18 @@ function Gigs({ serverId }: { serverId: number }) {
       </p>
     )
   const list = (shows.data?.shows ?? []).filter((show) => !isOver(show))
-  const ordered = [...list.filter((x) => x.got_ticket), ...list.filter((x) => !x.got_ticket)].slice(0, MOST_TILES)
+  // The ones you've got tickets for, all of them (scrolling to the rest of those), then
+  // others, as many as the card has room for.
+  const tickets = list.filter((x) => x.got_ticket)
+  const fit = height ? Math.max(1, Math.floor(height / GIG_H)) : 4
+  const ordered = [...tickets, ...list.filter((x) => !x.got_ticket)].slice(0, Math.max(fit, tickets.length))
   if (!ordered.length) return <Empty text="No gigs found near you yet." />
   return (
-    <Lines lineH={GIG_H} minW={340} label="Gigs coming up">
+    <Scrolling label="Gigs coming up" columns={false}>
       {ordered.map((show) => (
         <GigRow key={show.id} show={show} serverId={serverId} />
       ))}
-    </Lines>
+    </Scrolling>
   )
 }
 
