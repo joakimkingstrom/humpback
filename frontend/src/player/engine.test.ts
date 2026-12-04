@@ -295,6 +295,46 @@ it('crossfades briefly when you skip', async () => {
   }
 })
 
+it('draws a fade with Web Audio, as one smooth curve, where it can', async () => {
+  // (A stand-in AudioContext: what the chain is made of, and what's asked of the fades.)
+  const curves: { points: Float32Array; seconds: number }[] = []
+  const node = () => {
+    const n: Record<string, unknown> = { connect: (to: unknown) => to }
+    n.gain = {
+      value: 1,
+      cancelScheduledValues: () => undefined,
+      setValueCurveAtTime: (points: Float32Array, _at: number, seconds: number) => curves.push({ points, seconds }),
+    }
+    n.frequency = { value: 0 }
+    return n
+  }
+  class FakeContext {
+    state = 'running'
+    currentTime = 0
+    destination = { channelCount: 2, maxChannelCount: 2 }
+    createMediaElementSource = node
+    createGain = node
+    createChannelSplitter = node
+    createChannelMerger = node
+    createBiquadFilter = node
+    createDynamicsCompressor = () => ({ ...node(), threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} })
+    resume = async () => undefined
+  }
+  vi.stubGlobal('AudioContext', FakeContext)
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  e.setFades({ on: true, seconds: 15, onSkip: true })
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  e.next()
+  await flush()
+  // The song skipped fades out, and the next fades in: each one curve, not steps.
+  expect(curves.length).toBeGreaterThanOrEqual(2)
+  for (const c of curves) expect(c.points.length).toBeGreaterThanOrEqual(Math.round(c.seconds * 60))
+  expect(curves.some((c) => c.points[0] > 0.9 && c.points.at(-1)! < 0.05)).toBe(true) // (out)
+  expect(curves.some((c) => c.points[0] < 0.05 && c.points.at(-1)! > 0.9)).toBe(true) // (in)
+})
+
 it("cuts straight over when skip fades are off", async () => {
   served = queue(songs([300, 301]))
   const e = await engine()
