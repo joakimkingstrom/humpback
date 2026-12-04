@@ -1,3 +1,17 @@
+import type { ReactNode } from 'react'
+import { Tooltip } from './Tooltip'
+
+/** A button with its tooltip (none: just the button). */
+function Tipped({ tip, grow = true, children }: { tip?: string; grow?: boolean; children: ReactNode }) {
+  return tip ? (
+    <Tooltip content={tip} className={grow ? 'flex flex-1' : 'flex'}>
+      {children}
+    </Tooltip>
+  ) : (
+    <>{children}</>
+  )
+}
+
 /**
  * A row of toggle buttons for picking one of a few options. Same height and border as the
  * site's dropdowns (Select), so they line up in toolbars.
@@ -10,9 +24,12 @@ export function Segmented<T extends string>({
   className = '',
   size = 'md',
   prefix,
+  tips,
 }: {
   value: T
   options: [T, string][]
+  /** What each one means, as its tooltip. */
+  tips?: Partial<Record<T, string>>
   onChange: (value: T) => void
   label: string
   /** e.g. "w-full" to stretch the buttons across a row. */
@@ -35,18 +52,57 @@ export function Segmented<T extends string>({
         </span>
       )}
       {options.map(([key, text]) => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={key === value}
-          onClick={() => onChange(key)}
-          className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
-            key === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
-          }`}
-        >
-          {text}
-        </button>
+        <Tipped key={key} tip={tips?.[key]}>
+          <button
+            type="button"
+            aria-pressed={key === value}
+            onClick={() => onChange(key)}
+            className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
+              key === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
+            }`}
+          >
+            {text}
+          </button>
+        </Tipped>
       ))}
+    </div>
+  )
+}
+
+/**
+ * The same look, for choices that can be combined: each button on or off by itself (a
+ * wrapping row where there are many).
+ */
+export function Toggles<T extends string>({
+  on,
+  options,
+  onToggle,
+  label,
+  tips,
+}: {
+  on: T[]
+  options: [T, string][]
+  onToggle: (value: T, on: boolean) => void
+  label: string
+  tips?: Partial<Record<T, string>>
+}) {
+  return (
+    <div className="inline-flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label={label}>
+      {options.map(([key, text]) => {
+        const pressed = on.includes(key)
+        return (
+          <Tipped key={key} tip={tips?.[key]} grow={false}>
+            <button
+              type="button"
+              aria-pressed={pressed}
+              onClick={() => onToggle(key, !pressed)}
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ${pressed ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+            >
+              {text}
+            </button>
+          </Tipped>
+        )
+      })}
     </div>
   )
 }
