@@ -687,6 +687,22 @@ function PlexMixes({ serverId }: { serverId: number }) {
   )
 }
 
+/** A mix's picture: Plex's, else (when the app can't show Plex's) its albums' covers. */
+function MixPicture({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
+  const box = 'aspect-square w-full overflow-hidden rounded-lg bg-surface-2 shadow'
+  const covers = m.covers ?? []
+  if (!m.thumb && covers.length >= 4)
+    return (
+      <span className={`grid grid-cols-2 ${box}`} aria-hidden>
+        {covers.slice(0, 4).map((c) => (
+          <img key={c} src={imageUrl(serverId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
+        ))}
+      </span>
+    )
+  const src = m.thumb ?? covers[0]
+  return src ? <img src={imageUrl(serverId, src, 300) ?? undefined} alt="" className={`${box} object-cover`} loading="lazy" /> : <span className={`block ${box}`} aria-hidden />
+}
+
 function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
   const [keeping, setKeeping] = useState(false)
   const play = () => void start(serverId, { kind: 'mix', mix: m.key }, m.title)
@@ -706,7 +722,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
   return (
     <li className="group relative min-w-0">
       <button type="button" onClick={play} aria-label={`Play ${m.title}`} className="block w-full text-left">
-        <img src={imageUrl(serverId, m.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
+        <MixPicture serverId={serverId} mix={m} />
         <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
         {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}
       </button>

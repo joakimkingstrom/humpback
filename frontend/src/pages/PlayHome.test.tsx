@@ -97,7 +97,7 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null }])
+      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null, covers: [] }])
       if (url.pathname === '/api/servers/1/player/mixes/tracks') return json([300, 301])
       if (input.method === 'POST') {
         posted.push({ url: url.pathname, body: await input.clone().json() })

@@ -907,7 +907,12 @@ class FakePlayQueues:
                             "composite": "/library/metadata/9100/composite/1",
                         },
                         {"title": "Odd", "key": "/somewhere/../else"},
-                        {"title": "Trip Hop Mix", "key": "/library/metadata/304,300"},
+                        {
+                            "title": "Trip Hop Mix",
+                            "key": "/library/metadata/304,300",
+                            # (A picture the image proxy doesn't serve.)
+                            "composite": "/somewhere/else/composite/7?w=300",
+                        },
                     ],
                 }
             )

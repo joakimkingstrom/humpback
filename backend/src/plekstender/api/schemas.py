@@ -2013,6 +2013,10 @@ class PlexMixOut(BaseModel):
     key: str = Field(description="Its tracks, as Plex gives them (to play, or keep).")
     subtitle: str | None = None
     thumb: str | None = Field(default=None, description="Its picture (Plex's, often four covers).")
+    covers: list[str] = Field(
+        default_factory=list,
+        description="Without a picture of its own: up to four covers of its albums, to show.",
+    )
 
 
 STATION_PATH = (

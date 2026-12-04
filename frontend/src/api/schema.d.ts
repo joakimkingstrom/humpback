@@ -12635,6 +12635,11 @@ export interface components {
              * @description Its picture (Plex's, often four covers).
              */
             thumb?: string | null;
+            /**
+             * Covers
+             * @description Without a picture of its own: up to four covers of its albums, to show.
+             */
+            covers?: string[];
         };
         /**
          * PlexPlaylistOut
