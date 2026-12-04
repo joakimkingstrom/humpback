@@ -10,6 +10,7 @@ import { FlagBackdrop } from './Flag'
 import { seek, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 import { menuProps } from '../player/quickMenu'
+import { OutsideArtist } from './QuickMenu'
 
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
@@ -153,9 +154,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                   {x.name}
                 </button>
               ) : (
-                <span key={x.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
-                  {x.name}
-                </span>
+                <OutsideArtist key={x.name} serverId={serverId} name={x.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:text-text" />
               ),
             )}
           </div>

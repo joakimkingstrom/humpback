@@ -1,5 +1,5 @@
 import { useArtistPastGigs } from '../api/gigs'
-import { MoreButton } from '../components/QuickMenu'
+import { MoreButton, OutsideArtist } from '../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
@@ -1275,7 +1275,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               ) : (
                 <li key={s.name}>
                   <Tooltip content="Not in your library">
-                    <span className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">{s.name}</span>
+                    <OutsideArtist serverId={serverId} name={s.name} className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted hover:text-text" />
                   </Tooltip>
                 </li>
               ),

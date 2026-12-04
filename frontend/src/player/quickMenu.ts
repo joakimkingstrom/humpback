@@ -35,6 +35,8 @@ export type MenuTarget =
   | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Plekstender's own radio). */
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
+  /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
+  | { kind: 'outside'; serverId: number; title: string }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -180,6 +182,10 @@ export function menuItems(
     /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
      * the item playing. */
     queue?: { playingItem: number } | null
+    /** An artist not in the library: Lidarr's on (the item opens its dialog), or else you
+     * can ask for music (the item goes to Requests). */
+    lidarr?: () => void
+    request?: boolean
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -187,6 +193,14 @@ export function menuItems(
   const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
   const pin = () => {
     if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
+    return items
+  }
+  if (t.kind === 'outside') {
+    const name = encodeURIComponent(t.title)
+    if (ctx.lidarr) add('lidarr', 'Add to Lidarr…', ICONS.download, ctx.lidarr)
+    else if (ctx.request) add('request', 'Request them', ICONS.request, () => ctx.go(`/library/requests?q=${name}`))
+    add('lastfm', 'Open on Last.fm', ICONS.external, () => void window.open(`https://www.last.fm/music/${name.replace(/%20/g, '+')}`, '_blank', 'noopener'))
+    add('gigs', 'Find gigs', ICONS.ticket, () => void window.open(`https://www.songkick.com/search?type=artists&query=${name}`, '_blank', 'noopener'))
     return items
   }
   if (t.kind === 'station') {
@@ -281,6 +295,10 @@ const ICONS = {
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  request: 'M4 5h16v11H8l-4 4zM12 8v5M9.5 10.5h5',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  ticket: 'M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM14 4v16',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3',
 }
 

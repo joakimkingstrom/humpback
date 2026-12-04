@@ -124,3 +124,18 @@ it('opens on a right click, or on holding it on a touch screen (not on a scroll)
     vi.useRealTimers()
   }
 })
+
+it('offers an artist not in the library to Lidarr (or Requests), Last.fm and gigs', () => {
+  const outside: MenuTarget = { kind: 'outside', serverId: 5, title: 'Sigur Rós' }
+  expect(ids(outside)).toEqual(['lastfm', 'gigs'])
+  expect(ids(outside, ctx({ request: true }))).toEqual(['request', 'lastfm', 'gigs'])
+  const lidarr = vi.fn()
+  expect(ids(outside, ctx({ lidarr, request: true }))).toEqual(['lidarr', 'lastfm', 'gigs'])
+  const go = vi.fn()
+  menuItems(outside, ctx({ go, request: true }))[0].action()
+  expect(go).toHaveBeenCalledWith('/library/requests?q=Sigur%20R%C3%B3s')
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  menuItems(outside, ctx())[0].action()
+  expect(opened).toHaveBeenCalledWith('https://www.last.fm/music/Sigur+R%C3%B3s', '_blank', 'noopener')
+  opened.mockRestore()
+})
