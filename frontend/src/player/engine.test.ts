@@ -41,12 +41,12 @@ function queue(items: Item[], selected = items[0].item_id) {
 let served: ReturnType<typeof queue>
 /** Answers for other paths (by the path's end), instead of the queue. */
 const answers = new Map<string, unknown>()
-const requests: { method: string; path: string; body: unknown; player: string | null }[] = []
+const requests: { method: string; path: string; search: string; body: unknown; player: string | null }[] = []
 
 const fetchMock = vi.fn(async (input: Request) => {
   const url = new URL(input.url)
   const body = input.method === 'GET' ? null : await input.clone().json().catch(() => null)
-  requests.push({ method: input.method, path: url.pathname, body, player: input.headers.get('x-plekstender-player') })
+  requests.push({ method: input.method, path: url.pathname, search: url.search, body, player: input.headers.get('x-plekstender-player') })
   if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
   for (const [end, answer] of answers) if (url.pathname.endsWith(end)) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
   return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -339,7 +339,8 @@ it("autoplays the artist's next album when an album ends, and marks it as autopl
   await flush()
   await flush()
   const asked = requests.find((r) => r.path.endsWith('/neighbour'))
-  expect(asked).toBeTruthy()
+  // (Round again after the artist's newest: the oldest.)
+  expect(new URLSearchParams(asked!.search).get('wrap')).toBe('true')
   const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
   expect(made.at(-1)).toMatchObject({ kind: 'album', key: 201 })
   expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer OKNOTOK', autoplayed: true })

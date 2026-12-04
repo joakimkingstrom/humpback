@@ -722,15 +722,16 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
 }
 
 /** Autoplay: what you started has ended, so something carries on: after an album, the
- * artist's next (or previous) album as the setting says; else (and with none there) a radio of
- * the last track. Not after a radio, nor tracks picked one by one. Whether it did. */
+ * artist's next (or previous) album as the setting says, round again after the newest (the
+ * oldest next) or the oldest (the newest); else (an artist's only album) a radio of the last
+ * track. Not after a radio, nor tracks picked one by one. Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
   const serverId = state.serverId
   const was = source
   if (!options.autoplay || !item || serverId === null || !was || was.kind === 'station' || was.kind === 'songs') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
-    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums).catch(() => null)
+    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums, true).catch(() => null)
     if (album) {
       autoStarting = true
       await start(serverId, { kind: 'album', key: album.rating_key }, album.title)
