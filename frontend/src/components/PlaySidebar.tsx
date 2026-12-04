@@ -495,6 +495,9 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
     setDx(0)
   }
   // (The click that ends a swipe isn't one.)
+  // What a click on it does, for the pointer: a playlist or a Plex radio plays (it has no
+  // page of its own here); an album, an artist or your station opens its page.
+  const clicks = e.open === e.play ? 'play' : 'open'
   const click = (ev: ReactMouseEvent, then: () => void) => {
     if (dragged.current) {
       dragged.current = false
@@ -518,7 +521,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   if (rail)
     return (
       <Tooltip content={e.title} className="h-11 items-center justify-center">
-        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} data-click="open" className="rounded-md">
+        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} data-click={clicks} className="rounded-md">
           {pic}
         </button>
       </Tooltip>
@@ -563,7 +566,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
           </button>
         )}
       </span>
-      <button type="button" onClick={(ev) => click(ev, e.open)} data-click="open" className={`min-w-0 flex-1 text-left ${FADE}`}>
+      <button type="button" onClick={(ev) => click(ev, e.open)} data-click={clicks} className={`min-w-0 flex-1 text-left ${FADE}`}>
         <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
         {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
       </button>

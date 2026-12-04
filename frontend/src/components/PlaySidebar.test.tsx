@@ -169,6 +169,9 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   await within(lists).findByText('Rainy Sunday')
   expect(within(lists).queryByText('Road trip')).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
+  // The pointer says what a click does: a playlist's name plays it, an album's opens its page.
+  expect(within(lists).getByText('Rainy Sunday').closest('button')!.dataset.click).toBe('play')
+  expect(within(screen.getByRole('region', { name: 'Recently played' })).getByText('Mezzanine').closest('button')!.dataset.click).toBe('open')
   // Rainy Sunday was played too, but it's in Playlists already: not in Recently played twice.
   expect(within(screen.getByRole('region', { name: 'Recently played' })).queryByText('Rainy Sunday')).toBeNull()
   // A swipe right takes Rainy Sunday off the sidebar.
