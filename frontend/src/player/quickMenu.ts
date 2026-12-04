@@ -58,18 +58,22 @@ export function closeQuickMenu() {
   set(null)
 }
 
-/** How long a press is held (as long presses elsewhere). */
-const HOLD_MS = 450
+/** How long a press is held, unless Settings → Player says otherwise (as long presses
+ * elsewhere). */
+export const HOLD_MS = 450
 
 /** What holding something in Play does (Settings → Player). */
 export type HoldAction = 'next' | 'queue' | 'menu' | 'artist' | 'album'
-type Holding = { action: HoldAction; swap: boolean; go: (to: string) => void }
+type Holding = { action: HoldAction; swap: boolean; ms: number; go: (to: string) => void }
 let holding: Holding | null = null
 /** Play's click and hold (set by the layout); null outside Play, where only a touch hold
  * does anything (it opens the menu). */
 export function setHolding(next: Holding | null) {
   holding = next
 }
+
+/** How long a hold is (ms): Settings → Player's, in Play. */
+const holdMs = () => holding?.ms ?? HOLD_MS
 
 const playingOn = (serverId: number) => {
   const p = getPlayerState()
@@ -83,17 +87,29 @@ const playingOn = (serverId: number) => {
  */
 export function holdAction(t: MenuTarget, action: HoldAction, go: (to: string) => void, at: { x: number; y: number }): (() => void | Promise<void>) | null {
   if (action === 'menu') return () => openQuickMenu(t, at)
+  // (Each says what it did, in a note.)
   if (action === 'artist') {
     const key = t.kind === 'artist' ? t.key : t.kind === 'album' || t.kind === 'song' ? t.artistKey : null
-    return key ? () => go(`/library/artists/${key}`) : null
+    const name = t.kind === 'artist' ? t.title : t.kind === 'album' || t.kind === 'song' ? t.artist : null
+    return key
+      ? () => {
+          go(`/library/artists/${key}`)
+          showNote(name ? `Going to ${name}` : 'Going to the artist')
+        }
+      : null
   }
   if (action === 'album') {
     const key = t.kind === 'album' ? t.key : t.kind === 'song' ? t.albumKey : null
-    return key ? () => go(`/library/albums/${key}`) : null
+    const name = t.kind === 'album' ? t.title : t.kind === 'song' ? t.album : null
+    return key
+      ? () => {
+          go(`/library/albums/${key}`)
+          showNote(name ? `Going to ${name}` : 'Going to the album')
+        }
+      : null
   }
-  const said = (title: string) => {
-    if (playingOn(t.serverId)) showNote(action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
-  }
+  const said = (title: string) =>
+    showNote(!playingOn(t.serverId) ? `Playing: ${title}` : action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
   if (t.kind === 'song' && t.queueItem !== undefined) {
     // (In the queue already: moved up to play next.)
     const p = getPlayerState()
@@ -130,7 +146,7 @@ function ringAt(x: number, y: number, touch: boolean) {
   // (Above a finger, which would hide it.)
   el.style.left = `${x}px`
   el.style.top = `${touch ? y - 56 : y}px`
-  el.style.setProperty('--hold-ms', `${HOLD_MS}ms`)
+  el.style.setProperty('--hold-ms', `${holdMs()}ms`)
   el.innerHTML = '<svg viewBox="0 0 40 40"><circle class="hold-ring-track" cx="20" cy="20" r="15" /><circle class="hold-ring-fill" cx="20" cy="20" r="15" pathLength="100" /></svg>'
   document.body.append(el)
   ring = el
@@ -204,7 +220,7 @@ export function menuProps(of: MenuTarget | (() => MenuTarget), menuOnly = false)
             player.click()
             passing = false
           } else void action({ x, y })()
-        }, HOLD_MS),
+        }, holdMs()),
       }
     },
     // (A scroll or a drag isn't a hold.)

@@ -12177,6 +12177,12 @@ export interface components {
              */
             hold: "next" | "queue" | "menu" | "artist" | "album";
             /**
+             * Hold Ms
+             * @description How long a hold is (ms), until it acts.
+             * @default 1000
+             */
+            hold_ms: number;
+            /**
              * Hold Swap
              * @description Swapped: a click on what plays does the hold's action, and holding it plays it (with nothing playing yet, a click still plays).
              * @default false

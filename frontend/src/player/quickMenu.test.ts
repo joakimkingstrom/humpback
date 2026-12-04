@@ -177,7 +177,7 @@ it('holds with a mouse in Play, and swaps click and hold on what plays', () => {
 
     // In Play: a hold goes to the album, with a ring while it's held, and the click after it
     // doesn't count.
-    setHolding({ action: 'album', swap: false, go })
+    setHolding({ action: 'album', swap: false, ms: 450, go })
     act(() => props.onPointerDown(ev({})))
     expect(document.querySelector('.hold-ring')).not.toBeNull()
     act(() => vi.advanceTimersByTime(460))
@@ -189,7 +189,7 @@ it('holds with a mouse in Play, and swaps click and hold on what plays', () => {
 
     // Swapped: a click on what plays goes to the album, and holding it plays.
     go.mockClear()
-    setHolding({ action: 'album', swap: true, go })
+    setHolding({ action: 'album', swap: true, ms: 450, go })
     const click = ev({ target: play })
     props.onClickCapture(click)
     expect((click as { preventDefault: () => void }).preventDefault).toHaveBeenCalled()
@@ -204,10 +204,34 @@ it('holds with a mouse in Play, and swaps click and hold on what plays', () => {
     expect((elsewhere as { preventDefault: () => void }).preventDefault).not.toHaveBeenCalled()
 
     // Play next swapped with nothing playing: a click still plays.
-    setHolding({ action: 'next', swap: true, go })
+    setHolding({ action: 'next', swap: true, ms: 450, go })
     const first = ev({ target: play })
     props.onClickCapture(first)
     expect((first as { preventDefault: () => void }).preventDefault).not.toHaveBeenCalled()
+  } finally {
+    setHolding(null)
+    vi.useRealTimers()
+  }
+})
+
+it('holds as long as Settings say, and says what it did', async () => {
+  vi.useFakeTimers()
+  const go = vi.fn()
+  const { getPlayerState } = await import('./engine')
+  try {
+    setHolding({ action: 'artist', swap: false, ms: 1000, go })
+    const row = document.createElement('li')
+    const props = menuProps(song)
+    const ev = { preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 1, clientY: 1, pointerType: 'mouse', button: 0, nativeEvent: {}, currentTarget: row, target: row } as never
+    act(() => props.onPointerDown(ev))
+    act(() => vi.advanceTimersByTime(600))
+    expect(go).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(450))
+    expect(go).toHaveBeenCalledWith('/library/artists/100')
+    // (A note: the song has no artist's name here, so "the artist".)
+    expect(getPlayerState().note).toBe('Going to the artist')
+    holdAction({ ...song, album: 'OK Computer' }, 'album', go, { x: 0, y: 0 })!()
+    expect(getPlayerState().note).toBe('Going to OK Computer')
   } finally {
     setHolding(null)
     vi.useRealTimers()
