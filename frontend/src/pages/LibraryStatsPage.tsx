@@ -172,6 +172,7 @@ function FileTypes({ serverId, className }: { serverId: number; className?: stri
         caption="Tracks by file type"
         unit={songs}
         center={{ value: formatCount(files), label: files === 1 ? 'file' : 'files' }}
+        compact
       />
       {sized && partly && (
         <p className="mt-3 text-xs text-muted">Not every file's size is known yet: the next full library sync fills them in.</p>
