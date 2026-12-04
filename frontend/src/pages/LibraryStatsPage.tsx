@@ -94,16 +94,21 @@ function CountTile({ label, count, heard, what, to }: { label: string; count: nu
       )}
       <span className="relative block">
         <span className="block text-xs font-semibold uppercase tracking-wider text-muted">{label}</span>
-        <span className={`block font-display text-2xl font-bold tabular-nums sm:text-3xl ${heard ? 'group-hover:hidden group-focus-visible:hidden' : ''}`}>{formatCount(count)}</span>
-        {heard && (
-          <span className="hidden group-hover:block group-focus-visible:block">
-            <span className="block font-display text-2xl font-bold tabular-nums sm:text-3xl">{share}% heard</span>
-            <span className="block text-xs text-muted">
-              {formatCount(done)} of {formatCount(all)} {all === 1 ? what[0] : what[1]}
-              {to ? ' · the ones you haven’t played →' : ''}
-            </span>
+        {/* (The count and, hovered, the share, in the same place: the tile keeps its size.) */}
+        <span className="grid">
+          <span className={`[grid-area:1/1] ${heard ? 'group-hover:invisible group-focus-visible:invisible' : ''}`}>
+            <span className="block font-display text-2xl font-bold tabular-nums sm:text-3xl">{formatCount(count)}</span>
           </span>
-        )}
+          {heard && (
+            <span className="invisible [grid-area:1/1] group-hover:visible group-focus-visible:visible">
+              <span className="block font-display text-2xl font-bold tabular-nums sm:text-3xl">{share}% heard</span>
+              <span className="block truncate text-xs text-muted">
+                {formatCount(done)} of {formatCount(all)} {all === 1 ? what[0] : what[1]}
+                {to ? ' · the ones you haven’t played →' : ''}
+              </span>
+            </span>
+          )}
+        </span>
       </span>
     </>
   )
