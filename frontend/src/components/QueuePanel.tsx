@@ -6,8 +6,9 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
-import { canEditQueue, jumpTo, moveQueueItem, removeWithUndo, showError, usePlayer, type PlayerState } from '../player/engine'
+import { canEditQueue, jumpTo, moveQueueItem, removeWithUndo, setItemRating, showError, usePlayer, type PlayerState } from '../player/engine'
 import { openQuickMenu } from '../player/quickMenu'
+import { RateStars } from './RateStars'
 import { useSwipeAway } from './swipeAway'
 import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
@@ -55,7 +56,8 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         </Tooltip>
       </div>
       {now && (
-        <ol>
+        // (A container: wide enough, each track's stars show.)
+        <ol className="@container">
           {before.map((x) => (
             <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
           ))}
@@ -302,6 +304,10 @@ function QueueRow({
           )}
           {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
         </button>
+        {/* (Its stars, once the queue is wide enough for them.) */}
+        <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
+          <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3" onRated={(r) => setItemRating(item.rating_key, r)} />
+        </span>
         <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>{formatDuration(item.duration_ms)}</span>
       </div>
     </li>
