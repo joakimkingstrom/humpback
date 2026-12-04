@@ -23,23 +23,34 @@ import { shownWidgets, STANDARD } from '../player/home'
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
  * edited on the page: the pencil, then add a widget (at the top), drag one by its handle,
- * size it (S, M, L: how wide its card is), hide it; Done, or Reset (asked first). Each in its
- * own card, side by side as they fit. Saved to the account.
+ * size it by its corner (a third, a half or the whole width; one to three rows high), hide it
+ * (the red ✕); Done, or Reset (asked first). Each in its own card, side by side as they fit.
+ * Saved to the account.
  */
 
-/** A widget's size: how wide its card is. Large: the whole width; medium: half; small: a
- * third. (Where there isn't room, half and a third go to the whole width, then a third to half.) */
+/** A widget's size: how wide its card is (in sixths of the page: a third, a half, the whole)
+ * and how high (in rows: a row of tiles with their titles). (Where there isn't room, half and a
+ * third go to the whole width, then a third to half.) */
+export type Box = { w: 2 | 3 | 6; h: 1 | 2 | 3 }
+/** The old sizes (S, M, L), as boxes. */
 export type Size = 's' | 'm' | 'l'
+const OF_SIZE: Record<Size, Box> = { s: { w: 2, h: 1 }, m: { w: 3, h: 1 }, l: { w: 6, h: 1 } }
+const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 6: 'l' }
+const WIDTHS: Box['w'][] = [2, 3, 6]
+const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 6: 'the whole width' }
 type Widget = { name: string; about: string; size: Size; body: (serverId: number) => ReactNode }
 const SizeOf = createContext<Size>('m')
 const useSize = () => useContext(SizeOf)
 /** Each card's width in the page's six columns (measured against the space the page has, which
  * the panels beside it take from). */
-const SPAN: Record<Size, string> = {
-  s: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
-  m: 'col-span-6 @2xl:col-span-3',
-  l: 'col-span-6',
+const SPAN: Record<Box['w'], string> = {
+  2: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
+  3: 'col-span-6 @2xl:col-span-3',
+  6: 'col-span-6',
 }
+/** A row's height (px): a tile with its two lines of text; and the cards' gap. */
+const ROW_H = 196
+const CARD_GAP = 20
 /** At most this many covers in a row (as many as fit in the card are shown). */
 const MOST_TILES = 12
 /** A cover's least width in a row (px), and the gap between them. */
@@ -48,11 +59,6 @@ const TILE_GAP = 16
 /** Tracks in a list (one column in a small card, two or three in wider ones), and gigs. */
 const SONGS: Record<Size, number> = { s: 4, m: 6, l: 12 }
 const GIGS: Record<Size, number> = { s: 3, m: 4, l: 6 }
-const SIZES: [Size, string, string][] = [
-  ['s', 'S', 'Small: a third of the width'],
-  ['m', 'M', 'Medium: half the width'],
-  ['l', 'L', 'Large: the whole width'],
-]
 
 const WIDGETS: Record<string, Widget> = {
   played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
@@ -78,21 +84,26 @@ export function PlayHomePage() {
   const save = useSetPreferences()
   const [editing, setEditing] = useState(false)
   const [order, setOrder] = useState<string[] | null>(null) // (while editing)
-  const [sized, setSized] = useState<Record<string, Size> | null>(null) // (while editing)
+  const [sized, setSized] = useState<Record<string, Box> | null>(null) // (while editing)
   const [resetting, setResetting] = useState(false)
   if (blocker) return blocker
   const serverId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
   const shown = order ?? saved
-  const sizes: Record<string, Size> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, w.size])), ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}) }
+  const savedBoxes = (): Record<string, Box> => ({
+    // (Sized before boxes: S, M and L, one row high.)
+    ...Object.fromEntries(Object.entries(me.data?.preferences?.play_home_sizes ?? {}).map(([id, s]) => [id, OF_SIZE[s]])),
+    ...me.data?.preferences?.play_home_boxes,
+  })
+  const boxes: Record<string, Box> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, OF_SIZE[w.size]])), ...(sized ?? savedBoxes()) }
   const put = (next: string[]) => {
     setOrder(next)
     save.mutate({ play_home: next })
   }
-  const resize = (id: string, size: Size) => {
-    const next = { ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}), [id]: size }
+  const resize = (id: string, box: Box) => {
+    const next = { ...(sized ?? savedBoxes()), [id]: box }
     setSized(next)
-    save.mutate({ play_home_sizes: next })
+    save.mutate({ play_home_boxes: next })
   }
   return (
     <div>
@@ -124,7 +135,7 @@ export function PlayHomePage() {
               aria-label="Change what's here"
               onClick={() => {
                 setOrder(saved)
-                setSized(me.data?.preferences?.play_home_sizes ?? {})
+                setSized(savedBoxes())
                 setEditing(true)
               }}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
@@ -138,7 +149,7 @@ export function PlayHomePage() {
       </div>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
-      <WidgetList serverId={serverId} shown={shown} sizes={sizes} editing={editing} onChange={put} onResize={resize} />
+      <WidgetList serverId={serverId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} />
       {resetting && (
         <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
@@ -148,7 +159,7 @@ export function PlayHomePage() {
                 onClick={() => {
                   setOrder(STANDARD)
                   setSized({})
-                  save.mutate({ play_home: null, play_home_sizes: {} })
+                  save.mutate({ play_home: null, play_home_sizes: {}, play_home_boxes: {} })
                   setResetting(false)
                 }}
               >
@@ -173,17 +184,17 @@ export function PlayHomePage() {
 function WidgetList({
   serverId,
   shown,
-  sizes,
+  boxes,
   editing,
   onChange,
   onResize,
 }: {
   serverId: number
   shown: string[]
-  sizes: Record<string, Size>
+  boxes: Record<string, Box>
   editing: boolean
   onChange: (next: string[]) => void
-  onResize: (id: string, size: Size) => void
+  onResize: (id: string, box: Box) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
@@ -202,7 +213,7 @@ function WidgetList({
       }
     }
     before.current = new Map()
-  }, [shown, sizes, drag?.id])
+  }, [shown, boxes, drag?.id])
   const remember = () => {
     const map = new Map<string, { x: number; y: number }>()
     for (const child of (list.current?.children ?? []) as HTMLCollectionOf<HTMLElement>) {
@@ -259,6 +270,63 @@ function WidgetList({
     window.addEventListener('pointerup', up)
   }
 
+  // Its size, by its corner: the width snaps to a third, a half or the whole, the height to
+  // one to three rows; an outline shows where it'll snap while it's dragged.
+  const [sizing, setSizing] = useState<{ id: string; box: Box; width: number; height: number } | null>(null)
+  const outline = (card: HTMLElement, box: Box, was: Box) => {
+    const all = list.current!.clientWidth
+    const col = (all - 5 * CARD_GAP) / 6
+    // (Where there isn't room for a third or a half, it's the whole width anyway.)
+    const shown = card.offsetWidth >= all - 1 && was.w !== 6 ? all : box.w * col + (box.w - 1) * CARD_GAP
+    return { width: Math.min(all, shown), height: card.offsetHeight + (box.h - was.h) * (ROW_H + TILE_GAP) }
+  }
+  const grabCorner = (id: string, e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const card = e.currentTarget.closest('section') as HTMLElement
+    const was = boxes[id] ?? OF_SIZE[WIDGETS[id].size]
+    const area = list.current!.getBoundingClientRect()
+    const top = card.getBoundingClientRect()
+    const col = (area.width - 5 * CARD_GAP) / 6
+    let box = was
+    setSizing({ id, box, ...outline(card, box, was) })
+    const move = (ev: PointerEvent) => {
+      const across = (ev.clientX - top.left + CARD_GAP / 2) / (col + CARD_GAP)
+      const w = WIDTHS.reduce((a, b) => (Math.abs(b - across) < Math.abs(a - across) ? b : a))
+      const rows = was.h + (ev.clientY - top.bottom) / (ROW_H + TILE_GAP)
+      const h = Math.min(3, Math.max(1, Math.round(rows))) as Box['h']
+      box = { w, h }
+      setSizing({ id, box, ...outline(card, box, was) })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setSizing(null)
+      if (box.w !== was.w || box.h !== was.h) {
+        remember()
+        onResize(id, box)
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const sizeBy = (id: string, key: string): boolean => {
+    const was = boxes[id] ?? OF_SIZE[WIDGETS[id].size]
+    const i = WIDTHS.indexOf(was.w)
+    const next: Box =
+      key === 'ArrowRight' ? { ...was, w: WIDTHS[Math.min(2, i + 1)] }
+      : key === 'ArrowLeft' ? { ...was, w: WIDTHS[Math.max(0, i - 1)] }
+      : key === 'ArrowDown' ? { ...was, h: Math.min(3, was.h + 1) as Box['h'] }
+      : key === 'ArrowUp' ? { ...was, h: Math.max(1, was.h - 1) as Box['h'] }
+      : was // prettier-ignore
+    if (next === was) return false
+    if (next.w !== was.w || next.h !== was.h) {
+      remember()
+      onResize(id, next)
+    }
+    return true
+  }
+
   const moveBy = (id: string, step: -1 | 1) => {
     const at = shown.indexOf(id)
     const to = at + step
@@ -271,11 +339,12 @@ function WidgetList({
   }
 
   return (
-    <div ref={list} className="relative grid grid-cols-6 items-stretch gap-5 @container">
+    <div ref={list} className="relative grid grid-cols-6 items-stretch @container" style={{ gap: CARD_GAP }}>
       {shown.map((id) => {
         const w = WIDGETS[id]
         const lifted = drag?.id === id
-        const size = sizes[id] ?? w.size
+        const box = boxes[id] ?? OF_SIZE[w.size]
+        const size = SIZE_OF[box.w]
         return (
           <section
             key={id}
@@ -283,7 +352,8 @@ function WidgetList({
             aria-label={w.name}
             // Each in its own card (the page was flat without them); dashed while editing.
             data-size={size}
-            className={`relative min-w-0 rounded-2xl border bg-surface p-4 @container sm:p-5 ${SPAN[size]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
+            data-rows={box.h}
+            className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
             style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           >
             <div className="mb-3 flex items-center gap-2">
@@ -306,44 +376,48 @@ function WidgetList({
                 </Tooltip>
               )}
               <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
-              {editing && (
-                <div className="ml-auto flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label={`${w.name}'s size`}>
-                  {SIZES.map(([v, short, long]) => (
-                    <Tooltip key={v} content={long}>
-                      <button
-                        type="button"
-                        aria-label={long.split(':')[0]}
-                        aria-pressed={size === v}
-                        onClick={() => {
-                          remember()
-                          onResize(id, v)
-                        }}
-                        className={`h-6 w-7 rounded-md text-xs font-semibold ${size === v ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
-                      >
-                        {short}
-                      </button>
-                    </Tooltip>
-                  ))}
-                </div>
-              )}
-              {editing && (
-                <Tooltip content={`Hide ${w.name}`}>
+            </div>
+            <div className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} style={{ minHeight: box.h * ROW_H + (box.h - 1) * TILE_GAP }}>
+              <SizeOf.Provider value={size}>{w.body(serverId)}</SizeOf.Provider>
+            </div>
+            {editing && (
+              <>
+                {/* Hide it: a red ✕ on its corner. */}
+                <Tooltip content={`Hide ${w.name}`} className="absolute -right-2.5 -top-2.5 z-[2]">
                   <button
                     type="button"
                     aria-label={`Hide ${w.name}`}
                     onClick={() => onChange(shown.filter((x) => x !== id))}
-                    className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                    className="flex size-6 items-center justify-center rounded-full bg-danger text-white shadow-md transition-transform hover:scale-110"
                   >
-                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                      <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12 12 0 0 1-3 4M6.6 6.6A12 12 0 0 0 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 4.2-1" />
+                    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
+                      <path d="M6 6l12 12M18 6 6 18" />
                     </svg>
                   </button>
                 </Tooltip>
-              )}
-            </div>
-            <div className={editing ? 'pointer-events-none opacity-80' : ''}>
-              <SizeOf.Provider value={size}>{w.body(serverId)}</SizeOf.Provider>
-            </div>
+                {/* Its size: drag the corner (or the arrow keys on it). */}
+                <Tooltip content="Drag to size it (or the arrow keys)" className="absolute bottom-1 right-1 z-[2]">
+                  <button
+                    type="button"
+                    aria-label={`Size ${w.name}: ${WIDTH_NAMES[box.w]}, ${box.h} ${box.h === 1 ? 'row' : 'rows'}`}
+                    onPointerDown={(e) => grabCorner(id, e)}
+                    onKeyDown={(e) => sizeBy(id, e.key) && e.preventDefault()}
+                    className="flex size-7 cursor-nwse-resize touch-none items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                      <path d="M20 10 10 20M20 15l-5 5M20 4 4 20" />
+                    </svg>
+                  </button>
+                </Tooltip>
+                {sizing?.id === id && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute left-[-1px] top-[-1px] z-[3] rounded-2xl border-2 border-dashed border-accent bg-accent/5 transition-[width,height] duration-150"
+                    style={{ width: sizing.width, height: sizing.height }}
+                  />
+                )}
+              </>
+            )}
           </section>
         )
       })}

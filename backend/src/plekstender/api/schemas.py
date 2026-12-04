@@ -326,6 +326,14 @@ class TracksView(BaseModel):
     desc: bool = False
 
 
+class HomeBox(BaseModel):
+    """A widget's size on Play's home: its width in sixths of the page (a third, a half or the
+    whole) and its height in rows (a row of tiles with their titles)."""
+
+    w: Literal[2, 3, 6] = 3
+    h: Literal[1, 2, 3] = 1
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -419,6 +427,12 @@ class Preferences(BaseModel):
         default_factory=dict,
         description="Play mode's home: each widget's size (small, medium, large; medium unless "
         "said), by widget.",
+        max_length=40,
+    )
+    play_home_boxes: dict[str, HomeBox] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's width and height, by widget (those not "
+        "here: from `play_home_sizes`, else the widget's own).",
         max_length=40,
     )
 
