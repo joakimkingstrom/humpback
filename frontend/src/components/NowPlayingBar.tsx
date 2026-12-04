@@ -668,10 +668,14 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** A passing word ("MOAR! … plays next"), over the bar. */
+/** Where a passing word goes: over the bar at its right end; with the mini player (in the
+ * bottom-left corner), in the bottom-right corner of the window. */
+const NOTE_PLACE = (mini: boolean) => (mini ? 'fixed bottom-4 right-4 z-40' : 'absolute bottom-full right-4 mb-3')
+
+/** A passing word ("MOAR! … plays next"). */
 function NoteLine({ text, action, mini }: { text: string; action: { label: string; run: () => void } | null; mini: boolean }) {
   return (
-    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
+    <div role="status" className={`${NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg`}>
       <span className="truncate">{text}</span>
       {action && (
         <button type="button" onClick={action.run} className="shrink-0 font-semibold text-accent hover:underline">
@@ -686,7 +690,7 @@ function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean;
   return (
     <div
       role="status"
-      className={`${alone ? '' : 'absolute bottom-full mb-3'} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg ${mini ? 'left-0' : 'left-4'}`}
+      className={`${alone ? '' : NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg`}
     >
       <span className="truncate">{text}</span>
       <button type="button" onClick={dismissError} className="shrink-0 text-muted underline hover:text-text">
