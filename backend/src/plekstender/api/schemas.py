@@ -342,10 +342,10 @@ class TracksView(BaseModel):
 
 
 class HomeBox(BaseModel):
-    """A widget's size on Play's home: its width in sixths of the page (a third, a half or the
-    whole) and its height in rows (a row of tiles with their titles)."""
+    """A widget's size on Play's home: its width in sixths of the page (a third, a half, two
+    thirds or the whole) and its height in rows (a row of tiles with their titles)."""
 
-    w: Literal[2, 3, 6] = 3
+    w: Literal[2, 3, 4, 6] = 3
     h: Literal[1, 2, 3] = 1
 
 

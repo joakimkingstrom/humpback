@@ -9856,8 +9856,8 @@ export interface components {
         };
         /**
          * HomeBox
-         * @description A widget's size on Play's home: its width in sixths of the page (a third, a half or the
-         *     whole) and its height in rows (a row of tiles with their titles).
+         * @description A widget's size on Play's home: its width in sixths of the page (a third, a half, two
+         *     thirds or the whole) and its height in rows (a row of tiles with their titles).
          */
         HomeBox: {
             /**
@@ -9865,7 +9865,7 @@ export interface components {
              * @default 3
              * @enum {integer}
              */
-            w: 2 | 3 | 6;
+            w: 2 | 3 | 4 | 6;
             /**
              * H
              * @default 1

@@ -333,11 +333,11 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
     assert (await again.get("/api/auth/me")).json()["preferences"]["accent"] == "#3e63dd"
     bad = await owner.put("/api/auth/me/preferences", json={"accent": "blue"}, headers=CSRF)
     assert bad.status_code == 422
-    # Home widgets: a third, a half or the whole width; one to three rows.
-    boxes = {"played": {"w": 6, "h": 2}, "repeat": {"w": 2, "h": 1}}
+    # Home widgets: a third, a half, two thirds or the whole width; one to three rows.
+    boxes = {"played": {"w": 6, "h": 2}, "repeat": {"w": 2, "h": 1}, "added": {"w": 4, "h": 1}}
     ok = await owner.put("/api/auth/me/preferences", json={"play_home_boxes": boxes}, headers=CSRF)
     assert ok.json()["preferences"]["play_home_boxes"] == boxes
-    for box in ({"w": 4, "h": 1}, {"w": 3, "h": 4}):
+    for box in ({"w": 5, "h": 1}, {"w": 3, "h": 4}):
         refused = await owner.put(
             "/api/auth/me/preferences", json={"play_home_boxes": {"x": box}}, headers=CSRF
         )
