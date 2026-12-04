@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
@@ -9,7 +9,7 @@ import { formatDuration } from '../format'
 import { canEditQueue, jumpTo, moveQueueItem, removeWithUndo, setItemRating, showError, usePlayer, type PlayerState } from '../player/engine'
 import { openQuickMenu } from '../player/quickMenu'
 import { RateStars } from './RateStars'
-import { useSwipeAway } from './swipeAway'
+import { useSwipeAway, type Upright } from './swipeAway'
 import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
 import { Sizer } from './Sizer'
@@ -143,28 +143,30 @@ function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; af
     const afterItem = place <= 0 ? now.item_id : rest[Math.min(place, rest.length) - 1].item_id
     moveQueueItem(id, afterItem).catch((error) => showError(errorMessage(error)))
   }
-  const grip = (x: QueueItem, i: number) =>
+  // (Where it'd go, as it's dragged: also kept here, for the drop.)
+  const over = useRef<number | null>(null)
+  const grip = (x: QueueItem, i: number): Grip | null =>
     editable
       ? {
-          onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
-            if (e.button !== 0) return
-            e.preventDefault()
-            e.stopPropagation()
-            e.currentTarget.setPointerCapture?.(e.pointerId)
+          start: () => {
+            over.current = i
             setDrag({ id: x.item_id, over: i })
           },
-          onPointerMove: (e: ReactPointerEvent) => {
-            if (drag?.id === x.item_id) setDrag({ id: x.item_id, over: placeAt(e.currentTarget, e.clientY, x.item_id) })
+          move: (row, y) => {
+            over.current = placeAt(row, y, x.item_id)
+            setDrag({ id: x.item_id, over: over.current })
           },
-          onPointerUp: () => {
-            if (drag?.id === x.item_id && drag.over !== i) moveTo(x.item_id, drag.over)
+          drop: () => {
+            if (over.current !== null && over.current !== i) moveTo(x.item_id, over.current)
+            over.current = null
             setDrag(null)
           },
-          onPointerCancel: () => setDrag(null),
-          onKeyDown: (e: ReactKeyboardEvent) => {
-            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-            e.preventDefault()
-            const to = i + (e.key === 'ArrowUp' ? -1 : 1)
+          cancel: () => {
+            over.current = null
+            setDrag(null)
+          },
+          step: (by) => {
+            const to = i + by
             if (to >= 0 && to < after.length) moveTo(x.item_id, to)
           },
         }
@@ -190,13 +192,9 @@ function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; af
   )
 }
 
-type Grip = {
-  onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => void
-  onPointerMove: (e: ReactPointerEvent) => void
-  onPointerUp: () => void
-  onPointerCancel: () => void
-  onKeyDown: (e: ReactKeyboardEvent) => void
-}
+/** Moving it: dragged (anywhere on it with a mouse; by its handle with a finger), or a step
+ * up or down (the arrow keys on its handle). */
+type Grip = Upright & { step: (by: -1 | 1) => void }
 
 function QueueRow({
   serverId,
@@ -228,7 +226,7 @@ function QueueRow({
   ref?: Ref<HTMLLIElement>
 }) {
   const src = imageUrl(serverId, item.thumb, 80)
-  const swipe = useSwipeAway<HTMLDivElement>(() => onRemove?.(), Boolean(onRemove))
+  const swipe = useSwipeAway<HTMLDivElement>(() => onRemove?.(), Boolean(onRemove), grip)
   const menu = (e: ReactMouseEvent) => {
     e.preventDefault()
     openQuickMenu(
@@ -267,11 +265,28 @@ function QueueRow({
         className={`group relative flex items-center rounded-lg ${swipe.offset ? 'bg-surface-2' : 'transition-transform duration-200'} ${now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
       >
         {grip && (
-          <Tooltip content="Drag to move it (or the arrow keys)">
+          <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here">
             <button
               type="button"
               aria-label={`Move ${item.title}`}
-              {...grip}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.preventDefault()
+                e.stopPropagation()
+                e.currentTarget.setPointerCapture?.(e.pointerId)
+                grip.start()
+              }}
+              onPointerMove={(e) => e.currentTarget.hasPointerCapture?.(e.pointerId) && grip.move(e.currentTarget, e.clientY)}
+              onPointerUp={(e) => {
+                e.stopPropagation()
+                grip.drop()
+              }}
+              onPointerCancel={grip.cancel}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                e.preventDefault()
+                grip.step(e.key === 'ArrowUp' ? -1 : 1)
+              }}
               // (In the panel's margin, so the rows stay in line with the one playing.)
               className="absolute -left-2 top-1/2 z-[1] flex h-8 w-2.5 -translate-y-1/2 cursor-grab touch-none items-center justify-center text-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing"
             >
