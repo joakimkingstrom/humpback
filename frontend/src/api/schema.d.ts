@@ -1334,6 +1334,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/missing-artists/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scrobbled Choices
+         * @description The artists hidden from Scrobbled, not in your library, and the ones linked to one of
+         *     the library's artists.
+         */
+        get: operations["scrobbled_choices_api_stats_missing_artists_choices_get"];
+        /**
+         * Choose Scrobbled
+         * @description Hide an artist from the list, link them to one of the library's artists (their listens
+         *     count as that artist's from then on), or clear that (back on the list).
+         */
+        put: operations["choose_scrobbled_api_stats_missing_artists_choices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats/activity": {
         parameters: {
             query?: never;
@@ -14417,6 +14443,11 @@ export interface components {
          * @description An artist in the listening history (scrobbles included) who isn't in the library.
          */
         ScrobbledArtistOut: {
+            /**
+             * Key
+             * @description Their name as listens are matched (to hide or link them).
+             */
+            key: string;
             /** Name */
             name: string;
             /** Listens */
@@ -14426,6 +14457,50 @@ export interface components {
              * Format: date-time
              */
             last_listened_at: string;
+        };
+        /** ScrobbledChoiceIn */
+        ScrobbledChoiceIn: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "hide" | "link" | "clear";
+            /**
+             * Server Id
+             * @description Linking: the server (yours).
+             */
+            server_id?: number | null;
+            /**
+             * Rating Key
+             * @description Linking: the library artist.
+             */
+            rating_key?: number | null;
+        };
+        /**
+         * ScrobbledChoiceOut
+         * @description An artist in the history hidden from "Scrobbled, not in your library", or linked to one
+         *     of the library's artists.
+         */
+        ScrobbledChoiceOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Server Id */
+            server_id?: number | null;
+            /** Rating Key */
+            rating_key?: number | null;
+            /**
+             * Linked To
+             * @description The library artist's name.
+             */
+            linked_to?: string | null;
         };
         /** SearchHit */
         SearchHit: {
@@ -18581,6 +18656,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScrobbledArtistOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrobbled_choices_api_stats_missing_artists_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrobbledChoiceOut"][];
+                };
+            };
+        };
+    };
+    choose_scrobbled_api_stats_missing_artists_choices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScrobbledChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
