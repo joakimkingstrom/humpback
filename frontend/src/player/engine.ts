@@ -241,6 +241,9 @@ function wire(deck: Deck, n: number) {
     if (mine() && Number.isFinite(el.duration)) set({ duration: el.duration })
   })
   el.addEventListener('playing', () => {
+    // (The Web Audio chain, made before anything was clicked, waits to be let go: as soon as
+    // something plays, or nothing's heard.)
+    if (chain?.ctx.state === 'suspended') void chain.ctx.resume()
     if (!mine()) return
     failures = 0
     set({ status: 'playing' })
@@ -285,7 +288,7 @@ export function playingTime(): number {
 // Audio's is stereo, so through the chain everything is) and the output, in stereo when
 // downmixing. Safari doesn't get it for levelling: an element in Web Audio may not reach
 // AirPlay, so there levelling only turns tracks down, by the element's volume.
-type Chain = { ctx: AudioContext; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
+type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
 let chain: Chain | null = null
 let levelling: Levelling = NO_LEVELLING
 
@@ -296,12 +299,16 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
     for (const d of getDecks()) {
       const source = ctx.createMediaElementSource(d.el)
+      // (Its fades: drawn by the audio thread, smoothly, whatever the page is doing.)
+      const fade = ctx.createGain()
+      fade.gain.value = d.gain
       const level = ctx.createGain()
-      source.connect(level)
+      source.connect(fade).connect(level)
       level.connect(limiter)
       const split = ctx.createChannelSplitter(2)
       level.connect(split)
@@ -322,10 +329,11 @@ function makeChain(): Chain | null {
       cut.connect(merge, 0, 0)
       cut.connect(merge, 0, 1)
       merge.connect(limiter)
+      fades.push(fade)
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, levels, cuts, limiter }
+    chain = { ctx, fades, levels, cuts, limiter }
     tuneChain()
     return chain
   } catch {
@@ -442,10 +450,17 @@ function applyVolume() {
     const level = levelOf(d)
     if (chain) {
       chain.levels[i].gain.value = level
+      // (Its fade's gain: drawn by the ramp while one runs, else where the deck's gain is.)
+      if (!ramps.has(d)) {
+        const g = chain.fades[i].gain
+        g.cancelScheduledValues(0) // (a curve still running too)
+        g.value = d.gain
+      }
       if (chain.ctx.state === 'suspended' && !d.el.paused) void chain.ctx.resume()
     }
-    // (Without the chain, the element's volume can only turn a track down: never past 1.)
-    d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain * (chain ? 1 : Math.min(1, level))))
+    // (Without the chain, the element's volume can only turn a track down: never past 1; and
+    // it carries the fades, in steps.)
+    d.el.volume = Math.max(0, Math.min(1, state.volume * (chain ? 1 : d.gain * Math.min(1, level))))
     d.el.muted = state.muted
   })
 }
@@ -457,31 +472,75 @@ let fades: FadeOptions = { on: true, seconds: 15, onSkip: true }
 /** The fade settings the engine follows (Settings → Player; kept up to date by the app). */
 export function setFades(next: FadeOptions) {
   fades = next
+  // (Fades are smoothest drawn by Web Audio: the chain, where it's fine to have one.)
+  if (!safari() && (next.on || next.onSkip)) makeChain()
 }
 
-const ramps = new Map<Deck, ReturnType<typeof setInterval>>()
+const ramps = new Map<Deck, () => void>()
 
-/** A deck's fade over `seconds`, along `curve` (progress 0 to 1 → level), then `done`. */
+/**
+ * A deck's fade over `seconds`, along `curve` (progress 0 to 1 → level), then `done`. With the
+ * Web Audio chain the curve's drawn by the audio thread, sample by sample: smooth, whatever the
+ * page is doing (a timer in a tab out of sight runs once a second). Without it (Safari), the
+ * element's volume steps along it, from a worker's timer that isn't slowed like that.
+ */
 function ramp(deck: Deck, seconds: number, curve: (p: number) => number, done?: () => void) {
   stopRamp(deck)
   const t0 = Date.now()
+  const at = decks ? decks.indexOf(deck) : -1
+  const g = chain && at >= 0 ? chain.fades[at].gain : null
+  let drawn = false
+  if (chain && g && seconds > 0) {
+    const points = new Float32Array(Math.max(2, Math.round(seconds * 60)))
+    points.forEach((_, k) => (points[k] = Math.max(0, curve(k / (points.length - 1)))))
+    try {
+      g.cancelScheduledValues(0) // (any curve still running: a new one may not overlap it)
+      g.setValueCurveAtTime(points, chain.ctx.currentTime, seconds)
+      drawn = true
+    } catch {
+      // (Not drawn: stepped below instead.)
+    }
+  }
   const step = () => {
     const p = seconds > 0 ? (Date.now() - t0) / (seconds * 1000) : 1
-    deck.gain = curve(p)
-    applyVolume()
+    deck.gain = curve(Math.min(1, p))
+    if (!chain) applyVolume()
+    else if (g && !drawn) g.value = deck.gain
     if (p >= 1) {
       stopRamp(deck)
+      applyVolume()
       done?.()
     }
   }
-  ramps.set(deck, setInterval(step, 50))
+  ramps.set(deck, ticking(step))
   step()
 }
 
 function stopRamp(deck: Deck) {
-  const t = ramps.get(deck)
-  if (t !== undefined) clearInterval(t)
+  const stop = ramps.get(deck)
   ramps.delete(deck)
+  stop?.()
+}
+
+/** `fn` every 25 ms till the returned function's called: from a worker's timer where there can
+ * be one (a page's own timers run once a second in a tab out of sight), else the page's. */
+function ticking(fn: () => void): () => void {
+  if (typeof Worker === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    const t = setInterval(fn, 25)
+    return () => clearInterval(t)
+  }
+  try {
+    const src = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' }))
+    const worker = new Worker(src)
+    worker.onmessage = fn
+    return () => {
+      worker.terminate()
+      URL.revokeObjectURL(src)
+    }
+  } catch {
+    const t = setInterval(fn, 25)
+    return () => clearInterval(t)
+  }
 }
 
 /** Let go of a deck (its song stops, its fade ends). */
