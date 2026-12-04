@@ -992,8 +992,11 @@ async function djAfter(item: QueueItem): Promise<void> {
   }
 }
 
-/** The DJ on what's playing (kept in this browser): it starts with what's playing now. */
-export function setGuestDj(dj: GuestDj | null) {
+/** The DJ on what's playing (kept in this browser): it starts with what's playing now. A
+ * different DJ (or none) first takes out the tracks the last one put in that haven't played
+ * yet; the one playing stays. */
+export function setGuestDj(dj: GuestDj | null): Promise<void> {
+  const was = state.guestDj
   set({ guestDj: dj })
   try {
     if (dj) localStorage.setItem(GUEST_DJ_KEY, dj)
@@ -1002,8 +1005,37 @@ export function setGuestDj(dj: GuestDj | null) {
     // private browsing: just for now
   }
   djDone.clear()
-  const item = current()
-  if (dj && item) void djAfter(item)
+  djChange = djChange.then(async () => {
+    if (was && was !== dj) await dropDjTracks()
+    const item = current()
+    if (dj && item && state.guestDj === dj) await djAfter(item)
+  })
+  return djChange
+}
+
+// DJ changes, one after another (the old DJ's tracks go before the new one's come).
+let djChange: Promise<void> = Promise.resolve()
+
+/** Takes the DJ's tracks after the playing one out of the queue. */
+async function dropDjTracks(): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item) return
+  const drop = state.items.slice(state.index + 1).filter((x) => state.dj.includes(x.item_id))
+  if (!drop.length) return
+  const gone = new Set<number>()
+  try {
+    for (const x of drop) {
+      await removeFromQueue(serverId, queueId, x.item_id)
+      gone.add(x.item_id)
+    }
+  } catch {
+    // (what couldn't be taken out stays)
+  }
+  if (state.queueId !== queueId) return
+  set({ dj: state.dj.filter((id) => !gone.has(id)) })
+  await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null // (what's next has changed)
+  remember()
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with

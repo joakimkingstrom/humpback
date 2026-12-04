@@ -91,7 +91,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
         role="menuitemradio"
         aria-checked={on}
         onClick={() => {
-          setGuestDj(dj)
+          void setGuestDj(dj)
           onClose()
         }}
         className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 ${on ? 'text-accent' : ''}`}
