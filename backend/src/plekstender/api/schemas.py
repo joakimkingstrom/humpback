@@ -1001,6 +1001,10 @@ class HeardSoFarOut(BaseModel):
     heard: int
     songs: int
     share: int = Field(description="Whole per cent, rounded down (100: every song).")
+    artists_heard: int = Field(default=0, description="Artists with any track played.")
+    artists: int = 0
+    albums_heard: int = Field(default=0, description="Albums with any track played.")
+    albums: int = 0
 
 
 class ArtistLinksOut(BaseModel):

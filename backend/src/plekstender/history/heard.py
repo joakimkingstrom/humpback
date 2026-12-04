@@ -41,3 +41,37 @@ def share(heard: int, songs: int) -> int:
     if not songs:
         return 0
     return 100 if heard >= songs else 100 * heard // songs
+
+
+# Artists and albums: heard when any of their tracks was (an artist's own count, or an
+# album's, isn't always kept).
+_HEARD_ITEMS = """
+    SELECT count(*) AS items,
+           count(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM tracks t
+               JOIN user_item_state ts
+                 ON ts.user_id = :user_id AND ts.server_id = t.server_id
+                AND ts.rating_key = t.rating_key
+               WHERE t.server_id = i.server_id AND t.{link} = i.rating_key
+                 AND greatest(coalesce(ts.view_count, 0), coalesce(ts.listens, 0)) > 0
+           )) AS heard
+    FROM {table} i
+    JOIN user_item_state s
+      ON s.user_id = :user_id AND s.server_id = i.server_id AND s.rating_key = i.rating_key
+    WHERE i.server_id = :server_id AND i.section_key = ANY(:sections)
+"""
+
+
+async def heard_items(
+    db: AsyncSession, user_id: int, server_id: int, sections: list[str], kind: str
+) -> tuple[int, int]:
+    """(heard, all) of the artists or albums you can see: heard when any of their tracks was
+    played (Plex's count or the history's, scrobbles included)."""
+    table, link = {
+        "artist": ("artists", "artist_rating_key"),
+        "album": ("albums", "album_rating_key"),
+    }[kind]
+    params = {"user_id": user_id, "server_id": server_id, "sections": sections}
+    query = text(_HEARD_ITEMS.format(table=table, link=link))
+    row = (await db.execute(query, params)).one()
+    return int(row.heard), int(row.items)

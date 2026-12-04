@@ -10055,6 +10055,28 @@ export interface components {
              * @description Whole per cent, rounded down (100: every song).
              */
             share: number;
+            /**
+             * Artists Heard
+             * @description Artists with any track played.
+             * @default 0
+             */
+            artists_heard: number;
+            /**
+             * Artists
+             * @default 0
+             */
+            artists: number;
+            /**
+             * Albums Heard
+             * @description Albums with any track played.
+             * @default 0
+             */
+            albums_heard: number;
+            /**
+             * Albums
+             * @default 0
+             */
+            albums: number;
         };
         /** HideSuggestionIn */
         HideSuggestionIn: {

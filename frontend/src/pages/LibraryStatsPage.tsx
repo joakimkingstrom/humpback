@@ -1,4 +1,3 @@
-import { HeardSoFar } from '../components/HeardSoFar'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useSavePlaylist } from '../api/playlists'
@@ -18,7 +17,7 @@ import {
   useWords,
   type WordKind,
 } from '../api/libraryStats'
-import type { MapArea } from '../api/stats'
+import { useHeardSoFar, type MapArea } from '../api/stats'
 import { ListensMap } from '../components/ListensMap'
 import { CONTINENTS, countryName } from '../places'
 import { AreaChart, ColumnChart, Donut, type DonutSlice } from '../components/charts'
@@ -53,28 +52,17 @@ export function LibraryStatsPage() {
 
 function Stats({ serverId }: { serverId: number }) {
   const stats = useLibraryStats(serverId)
+  const heard = useHeardSoFar(serverId)
   if (stats.isPending) return <Spinner />
   if (stats.isError) return <Notice tone="error">{errorMessage(stats.error)}</Notice>
   const s = stats.data
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-3 gap-3">
-        {(
-          [
-            ['Artists', s.artists],
-            ['Albums', s.albums],
-            ['Tracks', s.tracks],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-border bg-surface p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-            <p className="font-display text-2xl font-bold tabular-nums sm:text-3xl">{formatCount(value)}</p>
-          </div>
-        ))}
+        <CountTile label="Artists" count={s.artists} heard={heard.data ? [heard.data.artists_heard, heard.data.artists] : null} what={['artist', 'artists']} />
+        <CountTile label="Albums" count={s.albums} heard={heard.data ? [heard.data.albums_heard, heard.data.albums] : null} what={['album', 'albums']} />
+        <CountTile label="Tracks" count={s.tracks} heard={heard.data ? [heard.data.heard, heard.data.songs] : null} what={['track', 'tracks']} to="/play/tracks?played=no" />
       </div>
-      <Card title="Heard so far">
-        <HeardSoFar serverId={serverId} />
-      </Card>
       {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
       <div className="flex flex-col gap-6 lg:flex-row">
         <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />
@@ -86,6 +74,48 @@ function Stats({ serverId }: { serverId: number }) {
       <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
       <Words serverId={serverId} />
       <Colours serverId={serverId} />
+    </div>
+  )
+}
+
+/**
+ * The library's count of artists, albums or tracks, filled (from the left) as far as you've
+ * heard them: played, by Plex or your history (scrobbles included); an artist or album when
+ * any of its tracks was, a track once whatever its versions. Hovered (or focused), the share
+ * instead, and how many; the tracks one opens Tracks showing those never played.
+ */
+function CountTile({ label, count, heard, what, to }: { label: string; count: number; heard: [number, number] | null; what: [string, string]; to?: string }) {
+  const [done, all] = heard ?? [0, 0]
+  const share = all ? (done >= all ? 100 : Math.floor((100 * done) / all)) : 0
+  const body = (
+    <>
+      {heard && (
+        <span aria-hidden className="absolute inset-y-0 left-0 border-r-2 border-accent bg-accent/18 transition-[width] duration-700" style={{ width: `${all ? (done / all) * 100 : 0}%` }} />
+      )}
+      <span className="relative block">
+        <span className="block text-xs font-semibold uppercase tracking-wider text-muted">{label}</span>
+        <span className={`block font-display text-2xl font-bold tabular-nums sm:text-3xl ${heard ? 'group-hover:hidden group-focus-visible:hidden' : ''}`}>{formatCount(count)}</span>
+        {heard && (
+          <span className="hidden group-hover:block group-focus-visible:block">
+            <span className="block font-display text-2xl font-bold tabular-nums sm:text-3xl">{share}% heard</span>
+            <span className="block text-xs text-muted">
+              {formatCount(done)} of {formatCount(all)} {all === 1 ? what[0] : what[1]}
+              {to ? ' · the ones you haven’t played →' : ''}
+            </span>
+          </span>
+        )}
+      </span>
+    </>
+  )
+  const box = 'group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
+  const tip = heard ? `${share}% heard: ${formatCount(done)} of ${formatCount(all)} ${what[1]}` : undefined
+  return to && heard ? (
+    <Link to={to} className={`${box} hover:border-accent/60`} aria-label={`${label}: ${formatCount(count)}. ${tip}. Show the ones never played`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box} tabIndex={heard ? 0 : undefined} aria-label={heard ? `${label}: ${formatCount(count)}. ${tip}` : undefined}>
+      {body}
     </div>
   )
 }
@@ -237,8 +267,8 @@ function SeenLive({ serverId }: { serverId: number }) {
     )
   return (
     <Card title="Seen live">
-      <div className="grid gap-6 md:grid-cols-[minmax(0,15rem)_1fr]">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-1">
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 gap-6">
           <div>
             <p className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{formatShare(s.artists_seen, s.artists_total)}</p>
             <p className="mt-1 text-sm text-muted">
@@ -265,21 +295,21 @@ function SeenLive({ serverId }: { serverId: number }) {
         {s.artists.length > 0 ? (
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their tracks seen live</p>
-            <ol className="space-y-2" aria-label="Artists with the most of their tracks seen live">
+            {/* A row, sideways to the rest. */}
+            <ol
+              className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-1 pb-1 [&>li]:snap-start"
+              aria-label="Artists with the most of their tracks seen live"
+            >
               {s.artists.map((a) => (
-                <li key={a.rating_key}>
-                  <Link to={`/library/artists/${a.rating_key}`} className="group flex items-center gap-3">
-                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={64} round className="size-9 shrink-0 text-xs" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="truncate font-medium group-hover:underline">{a.title}</span>
-                        <span className="shrink-0 tabular-nums text-muted">
-                          {formatCount(a.seen)} of {formatCount(a.tracks)} · <span className="font-semibold text-text">{formatShare(a.seen, a.tracks)}</span>
-                        </span>
-                      </span>
-                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                        <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }} />
-                      </span>
+                <li key={a.rating_key} className="w-36 shrink-0">
+                  <Link to={`/library/artists/${a.rating_key}`} className="group block text-center">
+                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={160} round className="mx-auto size-28 text-sm" />
+                    <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{a.title}</span>
+                    <span className="block text-xs tabular-nums text-muted">
+                      {formatCount(a.seen)} of {formatCount(a.tracks)} · <span className="font-semibold text-text">{formatShare(a.seen, a.tracks)}</span>
+                    </span>
+                    <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }} />
                     </span>
                   </Link>
                 </li>
