@@ -67,6 +67,15 @@ function usePut() {
   return [settings, (patch: Partial<PlayerSettings>) => save.mutate({ player: { ...settings, ...patch } })] as const
 }
 
+const HOLD_LENGTHS: { value: number; label: string }[] = [
+  { value: 300, label: '0.3 seconds' },
+  { value: 450, label: '0.45 seconds' },
+  { value: 600, label: '0.6 seconds' },
+  { value: 800, label: '0.8 seconds' },
+  { value: 1000, label: '1 second' },
+  { value: 1500, label: '1.5 seconds' },
+]
+
 const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
   { value: 'next', label: 'Play next' },
   { value: 'queue', label: 'Add to the queue' },
@@ -107,10 +116,21 @@ function Playing() {
               <span id="hold-does" className="block font-medium">
                 Holding a track, an album or an artist
               </span>
-              <span className="block text-muted">With a mouse or a finger, anywhere in Play. A ring fills while you hold.</span>
+              <span className="block text-muted">With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a note says what it did.</span>
             </span>
             <span className="shrink-0">
               <Select<PlayerSettings['hold']> labelledBy="hold-does" size="sm" value={settings.hold} options={HOLDS} onChange={(hold) => put({ hold })} />
+            </span>
+          </div>
+          <div className="flex items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span id="hold-ms" className="block font-medium">
+                How long
+              </span>
+              <span className="block text-muted">Until a hold does its thing (a click is anything shorter).</span>
+            </span>
+            <span className="shrink-0">
+              <Select<number> labelledBy="hold-ms" size="sm" value={settings.hold_ms} options={HOLD_LENGTHS} onChange={(hold_ms) => put({ hold_ms })} />
             </span>
           </div>
           <div className={`flex items-start justify-between gap-4 ${settings.tap === 'two' ? 'pointer-events-none opacity-50' : ''}`}>

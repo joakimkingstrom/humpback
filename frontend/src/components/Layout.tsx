@@ -188,13 +188,14 @@ export function Layout() {
   const navigate = useNavigate()
   // Play's click and hold (Settings → Player). Swapping needs 1-tap (in 2-tap a click opens
   // the menu).
-  const { hold, hold_swap: swap, tap } = playerSettings
+  const { hold, hold_ms: ms, hold_swap: swap, tap } = playerSettings
   useEffect(() => {
     setHolding(
       play
         ? {
             action: hold,
             swap: swap && tap !== 'two',
+            ms,
             go: (to) => {
               closeNowPlaying()
               void navigate(to)
@@ -203,7 +204,7 @@ export function Layout() {
         : null,
     )
     return () => setHolding(null)
-  }, [play, hold, swap, tap, navigate])
+  }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
   const [theme, setTheme] = useTheme()
   const room = useRoomForBackgrounds()

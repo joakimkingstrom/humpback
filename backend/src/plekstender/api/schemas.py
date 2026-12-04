@@ -145,6 +145,9 @@ class PlayerSettings(BaseModel):
         description="In Play, holding a track, an album or an artist: play it next, add it to "
         "the queue, open the quick menu, or go to its artist's or album's page.",
     )
+    hold_ms: int = Field(
+        default=450, ge=200, le=2000, description="How long a hold is (ms), until it acts."
+    )
     hold_swap: bool = Field(
         default=False,
         description="Swapped: a click on what plays does the hold's action, and holding it plays "
