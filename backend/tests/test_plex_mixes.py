@@ -6,7 +6,9 @@ import re
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import text
 
+from plekstender.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
@@ -27,9 +29,20 @@ async def test_plex_mixes(app: FastAPI, plex: FakePlex) -> None:
         ("Trip Hop Mix", "/library/metadata/304,300"),
     ]
     assert mixes[0]["subtitle"] == "Radiohead, Portishead and more"
-    assert mixes[0]["thumb"] == "/library/metadata/9100/composite/1"
+    # Its picture: the artist it's built on. Named after one: theirs (not Plex's composite,
+    # which doesn't always come through).
+    assert re.match(r"^/library/metadata/100/thumb", mixes[0]["thumb"])
     assert mixes[0]["covers"] == []
-    # Without a picture the app can show: its albums' covers, one per album, in its order.
+    # Named after something else (a genre): the artist of the first of its tracks most are by
+    # (Portishead and Radiohead once each: Portishead, first).
+    assert re.match(r"^/library/metadata/101/thumb", mixes[1]["thumb"])
+    assert mixes[1]["covers"] == []
+
+    # Without an artist's picture: its albums' covers, one per album, in its order.
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE artists SET thumb = NULL"))
+        await db.commit()
+    mixes = (await owner.get(f"/api/servers/{sid}/player/mixes")).json()
     assert mixes[1]["thumb"] is None
     assert mixes[1]["covers"]
     assert len(set(mixes[1]["covers"])) == len(mixes[1]["covers"]) <= 4

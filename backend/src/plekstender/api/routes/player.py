@@ -11,6 +11,7 @@ import asyncio
 import datetime as dt
 import logging
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
@@ -419,8 +420,30 @@ async def plex_mixes(
                     thumb=thumb,
                 )
             )
-    # Without a picture of its own, a mix shows the covers of its first few albums.
-    bare = [mix for mix in out if mix.thumb is None]
+    # Its picture: the artist it's built on (Plex's own mix pictures don't always come
+    # through): the one it's named after ("Paramore Mix"), else the one most of its first
+    # tracks are by. Without one with a picture, the covers of its first few albums.
+    artists = {
+        title.lower(): (key, thumb)
+        for key, title, thumb in (
+            await db.execute(
+                select(Artist.rating_key, Artist.title, Artist.thumb).where(
+                    Artist.server_id == us.server_id,
+                    Artist.section_key.in_(us.music_section_keys),
+                    Artist.thumb.is_not(None),
+                )
+            )
+        ).all()
+    }
+    named = {
+        mix.key: artists[base.lower()][1]
+        for mix in out
+        if (base := re.sub(r"\s+(mix|radio)$", "", mix.title, flags=re.I)).lower() in artists
+    }
+    for mix in out:
+        if mix.key in named:
+            mix.thumb = named[mix.key]
+    bare = [mix for mix in out if mix.key not in named]
     listed = await asyncio.gather(
         *(client.items_of(mix.key) for mix in bare), return_exceptions=True
     )
@@ -433,23 +456,39 @@ async def plex_mixes(
     }
     wanted = {k for keys in tracks.values() for k in keys}
     album_of: dict[int, tuple[int, str]] = {}
+    artist_of: dict[int, str] = {}
     if wanted:
         rows = await db.execute(
-            select(Track.rating_key, Album.rating_key, Album.thumb)
+            select(Track.rating_key, Album.rating_key, Album.thumb, Artist.thumb)
             .join(Album, Album.rating_key == Track.album_rating_key)
+            .outerjoin(
+                Artist,
+                (Artist.server_id == Track.server_id)
+                & (Artist.rating_key == Track.artist_rating_key),
+            )
             .where(
                 Track.server_id == us.server_id,
                 Album.server_id == us.server_id,
                 Track.rating_key.in_(wanted),
             )
         )
-        album_of = {track: (album, thumb) for track, album, thumb in rows.all() if thumb}
+        for track, album, cover, picture in rows.all():
+            if cover:
+                album_of[track] = (album, cover)
+            if picture:
+                artist_of[track] = picture
     for mix in bare:
+        keys = tracks.get(mix.key, [])
+        most = Counter(artist_of[k] for k in keys[:20] if k in artist_of).most_common(1)
+        if most:
+            mix.thumb = most[0][0]
+            continue
         albums: dict[int, str] = {}
-        for k in tracks.get(mix.key, []):
+        for k in keys:
             if k in album_of and len(albums) < 4:
                 albums.setdefault(*album_of[k])
         mix.covers = list(albums.values())
+        mix.thumb = None if mix.covers else mix.thumb
     return out
 
 
