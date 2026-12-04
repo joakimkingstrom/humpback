@@ -25,6 +25,9 @@ Kind = Literal["word", "synced", "plain", "none"]
 class Word:
     time_ms: int
     text: str
+    # When it ends, when the file says (enhanced LRC: a time with no word after it, at the
+    # line's end or before a pause; a Lyricsfile's `end_ms`).
+    end_ms: int | None = None
 
 
 @dataclass
@@ -63,8 +66,11 @@ def parse(text: str) -> tuple[Kind, list[Line]]:
             lead = parts[0].strip()
             for i in range(1, len(parts) - 2, 3):
                 word = parts[i + 2].strip()
+                at = max(0, _ms(parts[i], parts[i + 1]) - offset)
                 if word:
-                    words.append(Word(max(0, _ms(parts[i], parts[i + 1]) - offset), word))
+                    words.append(Word(at, word))
+                elif words and words[-1].end_ms is None:
+                    words[-1].end_ms = at  # (no word after it: where the one before ends)
             if lead and words:
                 words.insert(0, Word(max(0, times[0] - offset), lead))
             body = " ".join(w.text for w in words) if words else WORD.sub("", body).strip()
@@ -104,7 +110,7 @@ def from_lyricsfile(text: str) -> tuple[Kind, list[Line]]:
         if start is None:
             continue
         words = [
-            Word(t, str(w.get("text") or "").strip())
+            Word(t, str(w.get("text") or "").strip(), _ms_of(w.get("end_ms")))
             for w in raw.get("words") or []
             if isinstance(w, dict) and (t := _ms_of(w.get("start_ms"))) is not None
         ]

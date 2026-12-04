@@ -737,7 +737,10 @@ async def lyrics(
             LyricLineOut(
                 time_ms=line.time_ms,
                 text=line.text,
-                words=[LyricWordOut(time_ms=w.time_ms, text=w.text) for w in line.words],
+                words=[
+                    LyricWordOut(time_ms=w.time_ms, text=w.text, end_ms=w.end_ms)
+                    for w in line.words
+                ],
             )
             for line in lines
         ],

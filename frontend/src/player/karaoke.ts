@@ -11,8 +11,12 @@ export type KaraokeMode = 'karaoke' | 'sing'
 type Word = { t: number; e: number; text: string }
 export type Line = { t: number; e: number; text: string; words: Word[] }
 
-/** A line's end, when nothing else says: a little after it starts (longer lines longer). */
-const lineLength = (text: string) => Math.max(2.5, Math.min(6, text.length * 0.16))
+/** A line's end, when nothing else says: about as long as it takes to sing (a line timed only
+ * by its start; longer lines longer). Too long, and the line's last words fill late. */
+const lineLength = (text: string) => Math.max(1.8, Math.min(6, text.length * 0.11))
+/** A word's length when the file only says when it starts: about as long as it takes to sing,
+ * not up to the next word (across a pause or a breath it would crawl, and lag). */
+const wordLength = (text: string) => Math.max(0.3, Math.min(1.6, text.length * 0.17))
 /** Gaps longer than these (seconds): the dots count the singer in; it's called instrumental. */
 const COUNT_IN_GAP = 6
 const INSTRUMENTAL_GAP = 8
@@ -34,9 +38,20 @@ export function timeline(lyrics: Lyrics | undefined, length = Infinity): Line[] 
       // The last word lasts as long as the others did, on average (a second or so at most).
       const spans = starts.slice(1).map((s, k) => s - starts[k])
       const last = spans.length ? Math.min(1.2, spans.reduce((a, x) => a + x, 0) / spans.length) : 1
-      e = Math.min(next, starts[starts.length - 1] + Math.max(0.4, last))
+      // (Or where the file says the last word ends.)
+      const said = l.words![l.words!.length - 1].end_ms
+      e = Math.min(next, said !== null && said !== undefined ? said / 1000 : starts[starts.length - 1] + Math.max(0.4, last))
     } else e = Math.min(next, l.t + lineLength(text))
-    const words = (l.words ?? []).map((w, k) => ({ t: w.time_ms / 1000, e: Math.min(e, (l.words![k + 1]?.time_ms ?? e * 1000) / 1000), text: w.text.trim() })).filter((w) => w.text)
+    // Each word from when it starts to when it ends: the file's end, where it has one, else as
+    // long as it takes to sing (never past the next word's start, nor the line's end).
+    const words = (l.words ?? [])
+      .map((w, k) => {
+        const t = w.time_ms / 1000
+        const next = Math.min(e, (l.words![k + 1]?.time_ms ?? e * 1000) / 1000)
+        const end = w.end_ms !== null && w.end_ms !== undefined ? w.end_ms / 1000 : t + wordLength(w.text.trim())
+        return { t, e: Math.max(t + 0.05, Math.min(next, end)), text: w.text.trim() }
+      })
+      .filter((w) => w.text)
     out.push({ t: l.t, e: Math.max(e, l.t + 0.3), text, words })
   })
   return out

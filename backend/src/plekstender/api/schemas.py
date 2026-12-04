@@ -2127,6 +2127,7 @@ class StationOut(BaseModel):
 class LyricWordOut(BaseModel):
     time_ms: int
     text: str
+    end_ms: int | None = Field(default=None, description="When it ends, when the file says.")
 
 
 class LyricLineOut(BaseModel):
