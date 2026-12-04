@@ -3,7 +3,7 @@ import { api, ApiError, errorMessage, unwrap } from '../api/client'
 import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
 import type { RadioStation } from '../api/radio'
-import { moveQueueItem, queueSongs, removeWithUndo, showError, start, startStation } from './engine'
+import { canEditQueue, getPlayerState, moveQueueItem, queueSongs, removeWithUndo, showError, showNote, start, startStation } from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -58,24 +58,121 @@ export function closeQuickMenu() {
   set(null)
 }
 
-/** How long a touch is held to open the menu (as long presses elsewhere). */
+/** How long a press is held (as long presses elsewhere). */
 const HOLD_MS = 450
+
+/** What holding something in Play does (Settings → Player). */
+export type HoldAction = 'next' | 'queue' | 'menu' | 'artist' | 'album'
+type Holding = { action: HoldAction; swap: boolean; go: (to: string) => void }
+let holding: Holding | null = null
+/** Play's click and hold (set by the layout); null outside Play, where only a touch hold
+ * does anything (it opens the menu). */
+export function setHolding(next: Holding | null) {
+  holding = next
+}
+
+const playingOn = (serverId: number) => {
+  const p = getPlayerState()
+  return p.status !== 'idle' && p.serverId === serverId
+}
+
+/**
+ * What a hold does to `t` (the action chosen), or null when that action isn't one for it (a
+ * radio, an artist to play next): the menu then. Playing next or adding with nothing playing
+ * plays it.
+ */
+export function holdAction(t: MenuTarget, action: HoldAction, go: (to: string) => void, at: { x: number; y: number }): (() => void | Promise<void>) | null {
+  if (action === 'menu') return () => openQuickMenu(t, at)
+  if (action === 'artist') {
+    const key = t.kind === 'artist' ? t.key : t.kind === 'album' || t.kind === 'song' ? t.artistKey : null
+    return key ? () => go(`/library/artists/${key}`) : null
+  }
+  if (action === 'album') {
+    const key = t.kind === 'album' ? t.key : t.kind === 'song' ? t.albumKey : null
+    return key ? () => go(`/library/albums/${key}`) : null
+  }
+  const said = (title: string) => {
+    if (playingOn(t.serverId)) showNote(action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
+  }
+  if (t.kind === 'song' && t.queueItem !== undefined) {
+    // (In the queue already: moved up to play next.)
+    const p = getPlayerState()
+    const now = p.items[p.index]
+    if (action !== 'next' || !now || t.queueItem === now.item_id || !canEditQueue(p)) return null
+    const item = t.queueItem
+    return () =>
+      moveQueueItem(item, now.item_id)
+        .then(() => said(t.title))
+        .catch((error) => showError(errorMessage(error)))
+  }
+  const where = action === 'next' ? 'next' : 'end'
+  if (t.kind === 'song')
+    return async () => {
+      said(t.title)
+      await queueSongs(t.serverId, [t.key], where)
+    }
+  if (t.kind === 'album')
+    return async () => {
+      said(t.title)
+      await queueSongs(t.serverId, await albumSongs(t.serverId, t.key), where, t.title)
+    }
+  return null
+}
+
+// --- the ring that fills while something's held -----------------------------------------------
+
+let ring: HTMLElement | null = null
+function ringAt(x: number, y: number, touch: boolean) {
+  ringOff()
+  const el = document.createElement('div')
+  el.className = 'hold-ring'
+  el.setAttribute('aria-hidden', 'true')
+  // (Above a finger, which would hide it.)
+  el.style.left = `${x}px`
+  el.style.top = `${touch ? y - 56 : y}px`
+  el.style.setProperty('--hold-ms', `${HOLD_MS}ms`)
+  el.innerHTML = '<svg viewBox="0 0 40 40"><circle class="hold-ring-track" cx="20" cy="20" r="15" /><circle class="hold-ring-fill" cx="20" cy="20" r="15" pathLength="100" /></svg>'
+  document.body.append(el)
+  ring = el
+}
+function ringOff() {
+  ring?.remove()
+  ring = null
+}
+
 let hold: { timer: number; x: number; y: number } | null = null
 let held = false
+// (A click Plekstender makes itself on a swapped play: it plays.)
+let passing = false
 const letGo = () => {
   if (hold) window.clearTimeout(hold.timer)
   hold = null
+  ringOff()
+}
+type Marked = { holdTaken?: boolean }
+
+/** In swap mode, the thing in `el` that plays on a click (where the press or click was). */
+const playerIn = (el: Element, at: EventTarget | null) => {
+  const found = at instanceof Element ? at.closest<HTMLElement>('[data-click="play"]') : null
+  return found && el.contains(found) ? found : null
 }
 
 /**
  * Props for anything in Play that's an artist, an album or a track (a cover, a row, a name):
- * a right click opens its menu, and so does holding it on a touch screen. The click that ends
- * a hold doesn't also open or play it. Spread them on the element (they don't touch its own
- * click).
+ * a right click opens its menu, and holding it does what Settings → Player says (in Play;
+ * elsewhere a touch hold opens the menu). The click that ends a hold doesn't also open or
+ * play it. With click and hold swapped, a click on what plays does the hold's action and a
+ * hold plays it. Spread them on the element (they don't touch its own click). `menuOnly`:
+ * a hold opens the menu whatever's chosen (the … button).
  */
-export function menuProps(of: MenuTarget | (() => MenuTarget)) {
+export function menuProps(of: MenuTarget | (() => MenuTarget), menuOnly = false) {
   // (A function when making it costs something: made only when it opens.)
   const target = () => (typeof of === 'function' ? of() : of)
+  const action = (at: { x: number; y: number }) => {
+    const t = target()
+    const h = holding
+    return (h && !menuOnly && holdAction(t, h.action, h.go, at)) || (() => openQuickMenu(t, at))
+  }
   return {
     onContextMenu: (e: ReactMouseEvent) => {
       e.preventDefault()
@@ -84,32 +181,58 @@ export function menuProps(of: MenuTarget | (() => MenuTarget)) {
       openQuickMenu(target(), { x: e.clientX, y: e.clientY })
     },
     onPointerDown: (e: ReactPointerEvent) => {
-      if (e.pointerType !== 'touch') return
-      e.stopPropagation()
+      const touch = e.pointerType === 'touch'
+      // (The innermost one takes it: an artist's name in a row.)
+      const marked = e.nativeEvent as Marked
+      if (marked.holdTaken || (!touch && (!holding || e.button !== 0))) return
+      marked.holdTaken = true
+      if (touch) e.stopPropagation()
       letGo()
       held = false
       const { clientX: x, clientY: y } = e
+      const el = e.currentTarget
+      const player = holding?.swap && !menuOnly ? playerIn(el, e.target) : null
+      ringAt(x, y, touch)
       hold = {
         x,
         y,
         timer: window.setTimeout(() => {
-          hold = null
+          letGo()
           held = true
-          openQuickMenu(target(), { x, y })
+          if (player) {
+            passing = true
+            player.click()
+            passing = false
+          } else void action({ x, y })()
         }, HOLD_MS),
       }
     },
-    // (A scroll isn't a hold.)
+    // (A scroll or a drag isn't a hold.)
     onPointerMove: (e: ReactPointerEvent) => {
       if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) letGo()
     },
     onPointerUp: letGo,
     onPointerCancel: letGo,
+    onPointerLeave: letGo,
     onClickCapture: (e: ReactMouseEvent) => {
-      if (!held) return
-      held = false
+      if (passing) return
+      if (held) {
+        held = false
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+      // Swapped: a click on what plays does the hold's action (but plays when nothing is
+      // playing yet, and when the action isn't one for it).
+      const h = holding
+      if (!h?.swap || menuOnly || !playerIn(e.currentTarget, e.target)) return
+      const t = target()
+      if ((h.action === 'next' || h.action === 'queue') && !playingOn(t.serverId)) return
+      const run = holdAction(t, h.action, h.go, { x: e.clientX, y: e.clientY })
+      if (!run) return
       e.preventDefault()
       e.stopPropagation()
+      void run()
     },
     // (No callout or text selection on a long press, in Safari.)
     style: { WebkitTouchCallout: 'none' } as const,

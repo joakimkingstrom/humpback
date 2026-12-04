@@ -12125,6 +12125,19 @@ export interface components {
              */
             tap: "one" | "two";
             /**
+             * Hold
+             * @description In Play, holding a track, an album or an artist: play it next, add it to the queue, open the quick menu, or go to its artist's or album's page.
+             * @default next
+             * @enum {string}
+             */
+            hold: "next" | "queue" | "menu" | "artist" | "album";
+            /**
+             * Hold Swap
+             * @description Swapped: a click on what plays does the hold's action, and holding it plays it (with nothing playing yet, a click still plays).
+             * @default false
+             */
+            hold_swap: boolean;
+            /**
              * Mini Size
              * @description The mini player's size.
              * @default m

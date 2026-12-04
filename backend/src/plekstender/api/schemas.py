@@ -140,6 +140,16 @@ class PlayerSettings(BaseModel):
         description="1-tap: a cover's play button plays it and its … opens the quick menu. "
         "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
     )
+    hold: Literal["next", "queue", "menu", "artist", "album"] = Field(
+        default="next",
+        description="In Play, holding a track, an album or an artist: play it next, add it to "
+        "the queue, open the quick menu, or go to its artist's or album's page.",
+    )
+    hold_swap: bool = Field(
+        default=False,
+        description="Swapped: a click on what plays does the hold's action, and holding it plays "
+        "it (with nothing playing yet, a click still plays).",
+    )
     mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
     cover_side: Literal["left", "right"] = Field(
         default="left", description="Now playing: the cover on the left or the right."

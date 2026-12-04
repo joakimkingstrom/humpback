@@ -33,6 +33,8 @@ import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
+import { setHolding } from '../player/quickMenu'
+import { closeNowPlaying } from '../player/nowPlaying'
 import { enterPlay, explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 
 type NavItem = { to: string; label: string; end?: boolean; match?: string }
@@ -184,6 +186,24 @@ export function Layout() {
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
+  // Play's click and hold (Settings → Player). Swapping needs 1-tap (in 2-tap a click opens
+  // the menu).
+  const { hold, hold_swap: swap, tap } = playerSettings
+  useEffect(() => {
+    setHolding(
+      play
+        ? {
+            action: hold,
+            swap: swap && tap !== 'two',
+            go: (to) => {
+              closeNowPlaying()
+              void navigate(to)
+            },
+          }
+        : null,
+    )
+    return () => setHolding(null)
+  }, [play, hold, swap, tap, navigate])
   const logout = useLogout()
   const [theme, setTheme] = useTheme()
   const room = useRoomForBackgrounds()
