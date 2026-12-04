@@ -127,6 +127,15 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Plex's collections.
+  [/^\/api\/servers\/1\/library\/collections$/, 'GET', () => [
+    { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
+    { rating_key: 951, title: 'Road Trip Classics', thumb: albumItem(7).thumb, kind: 'album', count: 9, summary: null },
+  ]],
+  [/^\/api\/servers\/1\/library\/collections\/\d+$/, 'GET', () => ({
+    collection: { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: 'Albums for staying in while it pours.' },
+    items: [3, 5, 8, 10, 12, 14].map((a) => ({ rating_key: 200 + a, title: albumItem(a).title, thumb: albumItem(a).thumb, subtitle: ARTISTS[a], artist_rating_key: 100 + a, year: 2000 + a })),
+  })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],
   [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],

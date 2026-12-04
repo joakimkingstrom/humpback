@@ -748,6 +748,8 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
     if body.kind == "playlist":
         return library_uri(machine, f"/playlists/{body.key}/items")
+    if body.kind == "collection":
+        return library_uri(machine, f"/library/collections/{body.key}/children")
     return library_uri(machine, f"/library/metadata/{body.key}")
 
 
