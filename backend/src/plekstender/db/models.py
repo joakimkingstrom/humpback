@@ -1345,6 +1345,34 @@ class LiveSeen(Base):
     first_seen_at: Mapped[dt.datetime]
 
 
+class SonicNeighbour(Base):
+    """An artist Plex's sonic analysis says sounds like another, on a server (scanned weekly by
+    plekstender.sonic, for Play's Islands and Hubs)."""
+
+    __tablename__ = "sonic_neighbours"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "artist_rating_key", "neighbour_rating_key"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    artist_rating_key: Mapped[int] = mapped_column(BigInteger)
+    neighbour_rating_key: Mapped[int] = mapped_column(BigInteger)
+
+
+class SonicScan(Base):
+    """When a server's artists were last asked for their sonic neighbours (and what came of it:
+    none at all when the server has no sonic analysis)."""
+
+    __tablename__ = "sonic_scans"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    scanned_at: Mapped[dt.datetime]
+    artists: Mapped[int] = mapped_column(default=0)
+    links: Mapped[int] = mapped_column(default=0)
+
+
 class LiveHidden(Base):
     """An upcoming show the user hid ("Hide this gig"), by the same fingerprint as LiveSeen
     (a source's listings come and go; a hidden one stays hidden when it's found again)."""
