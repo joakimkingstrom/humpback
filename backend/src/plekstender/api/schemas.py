@@ -1017,6 +1017,7 @@ class ArtistLinksOut(BaseModel):
 class ScrobbledArtistOut(BaseModel):
     """An artist in the listening history (scrobbles included) who isn't in the library."""
 
+    key: str = Field(description="Their name as listens are matched (to hide or link them).")
     name: str
     listens: int
     last_listened_at: dt.datetime
@@ -1047,6 +1048,26 @@ class CollectionItemOut(BaseModel):
 class CollectionDetailOut(BaseModel):
     collection: CollectionOut
     items: list[CollectionItemOut]
+
+
+class ScrobbledChoiceOut(BaseModel):
+    """An artist in the history hidden from "Scrobbled, not in your library", or linked to one
+    of the library's artists."""
+
+    key: str
+    name: str
+    hidden: bool
+    server_id: int | None = None
+    rating_key: int | None = None
+    linked_to: str | None = Field(default=None, description="The library artist's name.")
+
+
+class ScrobbledChoiceIn(BaseModel):
+    key: str = Field(min_length=1, max_length=500)
+    name: str = Field(min_length=1, max_length=500)
+    choice: Literal["hide", "link", "clear"]
+    server_id: int | None = Field(default=None, description="Linking: the server (yours).")
+    rating_key: int | None = Field(default=None, description="Linking: the library artist.")
 
 
 class YearListens(BaseModel):

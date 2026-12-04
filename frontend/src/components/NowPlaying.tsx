@@ -481,6 +481,9 @@ function sleeve(colour: string | null | undefined, seed: number): string | null 
   return `${pattern}, color-mix(in srgb, ${colour} 72%, black)`
 }
 
+/** The note on a station's album back, once someone said not to show it again (this browser). */
+const ALBUM_BACK_TOLD = 'plekstender-album-back-told'
+
 /** The album's songs (when an album plays), or what the queue has; on a station that keeps
  * what's next to itself (its rules), the back of the album the track is from, saying so. */
 function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
@@ -488,12 +491,8 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   // (As the queue does: a station that hides what's next hides it here too.)
   const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
   const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
-  const [told, setTold] = useState(secret)
-  useEffect(() => {
-    if (!told) return
-    const t = window.setTimeout(() => setTold(false), 6000)
-    return () => window.clearTimeout(t)
-  }, [told])
+  // Why it's the album's back, in a popup until it's closed; or never again, once asked.
+  const [told, setTold] = useState(() => secret && !localStorage.getItem(ALBUM_BACK_TOLD))
   const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
@@ -540,9 +539,28 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   return (
     <div className="relative flex h-full flex-col p-5 text-left">
       {told && (
-        <p role="status" className="absolute inset-x-5 top-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white shadow-lg backdrop-blur [animation:fade-in_.3s_ease-out]">
-          The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.
-        </p>
+        <div
+          role="dialog"
+          aria-label="The back of the album"
+          className="absolute inset-x-5 top-3 z-10 rounded-xl bg-black/85 p-4 text-sm text-white shadow-xl backdrop-blur [animation:fade-in_.3s_ease-out]"
+        >
+          <p>The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(ALBUM_BACK_TOLD, '1')
+                setTold(false)
+              }}
+              className="rounded-full px-3 py-1.5 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+            >
+              Don&rsquo;t show this again
+            </button>
+            <button type="button" onClick={() => setTold(false)} className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111] hover:bg-white">
+              OK
+            </button>
+          </div>
+        </div>
       )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}

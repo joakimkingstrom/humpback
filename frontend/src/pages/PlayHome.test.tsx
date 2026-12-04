@@ -164,3 +164,19 @@ it('shows the hubs: your artists with the most similar artists here', async () =
   expect(within(hubs).getByText('1 similar artist here')).toBeTruthy()
   expect(within(hubs).getByRole('link', { name: /Radiohead/ }).getAttribute('href')).toBe('/library/artists/100')
 })
+
+it('keeps a sideways list at its start until it is scrolled', async () => {
+  show()
+  const added = await screen.findByRole('region', { name: 'Recently added' })
+  await waitFor(() => expect(within(added).getAllByRole('listitem').length).toBeGreaterThan(0))
+  const list = within(added).getAllByRole('list')[0]
+  // A browser re-snapping it as a picture comes in: back to the start.
+  list.scrollLeft = 300
+  list.dispatchEvent(new Event('load'))
+  expect(list.scrollLeft).toBe(0)
+  // Scrolled by hand: left where it is.
+  fireEvent.pointerDown(list)
+  list.scrollLeft = 300
+  list.dispatchEvent(new Event('load'))
+  expect(list.scrollLeft).toBe(300)
+})

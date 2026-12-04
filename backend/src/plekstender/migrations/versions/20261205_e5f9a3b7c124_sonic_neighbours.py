@@ -4,7 +4,7 @@ The artists Plex's sonic analysis says sound like each other, per server (scanne
 and when each server was last scanned.
 
 Revision ID: e5f9a3b7c124
-Revises: c3d9e5f1a274
+Revises: d4e8f2a6b913
 Create Date: 2026-12-05 00:30:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e5f9a3b7c124"
-down_revision: str | None = "c3d9e5f1a274"
+down_revision: str | None = "d4e8f2a6b913"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
