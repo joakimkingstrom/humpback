@@ -11326,6 +11326,11 @@ export interface components {
             time_ms: number;
             /** Text */
             text: string;
+            /**
+             * End Ms
+             * @description When it ends, when the file says.
+             */
+            end_ms?: number | null;
         };
         /** LyricsApplyIn */
         LyricsApplyIn: {

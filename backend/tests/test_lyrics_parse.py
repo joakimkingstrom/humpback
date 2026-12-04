@@ -31,6 +31,29 @@ def test_synced_by_the_word() -> None:
     assert lines[1].words == []
 
 
+def test_where_words_end() -> None:
+    """A time with no word after it ends the word before: at a pause, and at the line's end."""
+    _, lines = parse("[00:01.00]<00:01.00>Hold <00:01.40>on <00:01.90> <00:03.00>tight <00:03.60>")
+    assert [(w.text, w.time_ms, w.end_ms) for w in lines[0].words] == [
+        ("Hold", 1000, None),
+        ("on", 1400, 1900),
+        ("tight", 3000, 3600),
+    ]
+    assert lines[0].text == "Hold on tight"
+
+
+def test_a_lyricsfiles_word_ends() -> None:
+    from plekstender.player.lyrics import from_lyricsfile
+
+    kind, lines = from_lyricsfile(
+        "version: '1.0'\nlines:\n  - start_ms: 1000\n    text: Hold on\n    words:\n"
+        "      - {start_ms: 1000, end_ms: 1300, text: Hold}\n"
+        "      - {start_ms: 1400, text: 'on'}\n"
+    )
+    assert kind == "word"
+    assert [(w.text, w.end_ms) for w in lines[0].words] == [("Hold", 1300), ("on", None)]
+
+
 def test_a_line_sung_twice_and_an_offset() -> None:
     # The chorus at two times; an offset of +500 ms brings everything forward.
     kind, lines = parse("[offset:+500]\n[00:30.00][01:10.00]Chorus\n[00:20.00]Verse")

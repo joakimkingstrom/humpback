@@ -584,7 +584,10 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
             {
                 "time_ms": 1000,
                 "text": "Rain down",
-                "words": [{"time_ms": 1000, "text": "Rain"}, {"time_ms": 1500, "text": "down"}],
+                "words": [
+                    {"time_ms": 1000, "text": "Rain", "end_ms": None},
+                    {"time_ms": 1500, "text": "down", "end_ms": None},
+                ],
             },
             {"time_ms": 4000, "text": "On me", "words": []},
         ],
