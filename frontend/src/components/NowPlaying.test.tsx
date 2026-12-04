@@ -62,6 +62,8 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   fireEvent.click(within(dialog).getByRole('button', { name: 'Show the track list' }))
   await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: /Karma Police/ })))
   expect(engine.getPlayerState().index).toBe(2)
+  // (The ones before it are dimmed: played.)
+  expect(within(dialog).getByRole('button', { name: /Airbag/ }).closest('li')).toHaveClass('opacity-55')
 
   // About, and the lyrics.
   fireEvent.click(within(dialog).getByRole('button', { name: 'About and lyrics' }))
