@@ -98,6 +98,7 @@ async def sync_status(server_id: int, db: DbDep, user: UserDep) -> SyncStatusOut
         last_full_sync_at=times[0],
         last_sync_at=times[1],
         owner_full_sync_at=owner_full_sync_at,
+        is_owner=us.is_owner,
         counts=await library_counts(db, user.id, us),
         incremental_minutes=schedule.incremental_minutes,
         full_days=schedule.full_days,

@@ -15156,6 +15156,12 @@ export interface components {
              * @description On a server someone else owns: their last full sync, the kind that clears out what was removed from Plex (null for the owner, who runs those).
              */
             owner_full_sync_at: string | null;
+            /**
+             * Is Owner
+             * @description The server's owner. Someone else's syncs read their own ratings and plays (the library itself comes with the owner's).
+             * @default true
+             */
+            is_owner: boolean;
             counts: components["schemas"]["LibraryCounts"];
             /** Incremental Minutes */
             incremental_minutes: number;

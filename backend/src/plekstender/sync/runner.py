@@ -113,6 +113,9 @@ class Sync:
     # similar artists: the same for everyone), so someone else's full sync needn't fetch them.
     owner_fresh_for: dt.timedelta = dt.timedelta(0)
     stats: Counter[str] = field(default_factory=Counter)
+    # Someone other than the owner: the listing is their own ratings and plays, shown as one
+    # step ("own_state"), counted across artists, albums and tracks: (done before, all).
+    _own: tuple[int, int] | None = None
     modes: dict[str, str] = field(default_factory=dict)
     _tag_ids: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -184,10 +187,28 @@ class Sync:
         self, section: str, item_type: str, filters: dict[str, Any] | None, phase: str
     ) -> set[int]:
         keys: set[int] = set()
+        own = self._own
         async for items, done, total in self._pages(section, item_type, filters):
             keys.update(await self._store(section, item_type, items))
-            await self._progress(section, phase, done, total)
+            if own is None:
+                await self._progress(section, phase, done, total)
+            else:
+                await self._progress(
+                    section, "own_state", own[0] + done, max(own[1], own[0] + done)
+                )
+        if own is not None:
+            self._own = (own[0] + len(keys), own[1])
         return keys
+
+    async def _own_total(self, section: str, filters: dict[str, Any] | None) -> int:
+        """How many artists, albums and tracks the listing will read (for one progress bar)."""
+        total = 0
+        for item_type in ITEM_TYPES:
+            _, n = await self.client.list_items(
+                section, PLEX_TYPES[item_type], start=0, size=0, filters=filters
+            )
+            total += n
+        return total
 
     # --- details: tags and similar artists ---------------------------------------------
 
@@ -360,10 +381,13 @@ class Sync:
         )
 
         detail_keys: dict[str, set[int]] = {"artist": set(), "album": set()}
+        if not self.us.is_owner:
+            self._own = (0, await self._own_total(section, filters))
         for item_type in ITEM_TYPES:
             keys = await self._list_and_store(section, item_type, filters, f"{item_type}s")
             if item_type in detail_keys:
                 detail_keys[item_type] |= keys
+        self._own = None
 
         if not full and since is not None:
             await self._state_changes(section, since - INCREMENTAL_OVERLAP)
