@@ -1003,6 +1003,52 @@ class HeardSoFarOut(BaseModel):
     share: int = Field(description="Whole per cent, rounded down (100: every song).")
 
 
+class ArtistLinksOut(BaseModel):
+    """An artist in the library, and how many of the library's other artists are similar to
+    it (by Plex's similar lists, either way: they list it, or it lists them)."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    links: int
+    plays: int
+
+
+class ScrobbledArtistOut(BaseModel):
+    """An artist in the listening history (scrobbles included) who isn't in the library."""
+
+    name: str
+    listens: int
+    last_listened_at: dt.datetime
+
+
+class CollectionOut(BaseModel):
+    """One of Plex's collections in a music library."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    kind: Literal["album", "artist", "track"] = Field(description="What it collects.")
+    count: int
+    summary: str | None = None
+
+
+class CollectionItemOut(BaseModel):
+    """An album, artist or track in a collection."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    subtitle: str | None = Field(default=None, description="An album's or a track's artist.")
+    artist_rating_key: int | None = None
+    year: int | None = None
+
+
+class CollectionDetailOut(BaseModel):
+    collection: CollectionOut
+    items: list[CollectionItemOut]
+
+
 class YearListens(BaseModel):
     year: int
     listens: int
@@ -2128,12 +2174,12 @@ class HubOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist, a station, or one
-    of Plex's mixes."""
+    """What to play: songs (in this order), an album, a playlist, an artist, a station, one
+    of Plex's mixes, or a Plex collection."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "station", "mix"]
+    kind: Literal["songs", "album", "playlist", "artist", "station", "mix", "collection"]
     rating_keys: list[int] = Field(default_factory=list, max_length=500)
-    key: int | None = Field(default=None, description="The album, playlist or artist.")
+    key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     station: str | None = Field(
         default=None, pattern=STATION_PATH, description="A station's key, as Plex gives it."
     )

@@ -129,6 +129,19 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
   // Heard so far.
   [/^\/api\/servers\/1\/library\/heard$/, 'GET', () => ({ heard: 35912, songs: 94498, share: 38 })],
+  // Plex's collections.
+  [/^\/api\/servers\/1\/library\/collections$/, 'GET', () => [
+    { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
+    { rating_key: 951, title: 'Road Trip Classics', thumb: albumItem(7).thumb, kind: 'album', count: 9, summary: null },
+  ]],
+  [/^\/api\/servers\/1\/library\/collections\/\d+$/, 'GET', () => ({
+    collection: { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: 'Albums for staying in while it pours.' },
+    items: [3, 5, 8, 10, 12, 14].map((a) => ({ rating_key: 200 + a, title: albumItem(a).title, thumb: albumItem(a).thumb, subtitle: ARTISTS[a], artist_rating_key: 100 + a, year: 2000 + a })),
+  })],
+  // Islands and hubs: the artists by how many of their similar artists are in the library.
+  [/^\/api\/servers\/1\/library\/artist-links$/, 'GET', (_, url) => { const hubs = url.searchParams.get('order') !== 'islands'; return Array.from({ length: 12 }, (_, i) => { const a = hubs ? i : N - 1 - i; const links = hubs ? 14 - i : Math.floor(i / 3); return { rating_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 } }) }],
+  // Scrobbled, not in your library.
+  [/^\/api\/stats\/missing-artists$/, 'GET', () => ['Velvet Lanterns', 'The Marmalade Unit', 'Copper Kettle Club', 'Nightbus Choir', 'Owl & Engine', 'Paper Harbour', 'Silent Disco Doctors', 'Kite Season'].map((name, i) => ({ name, listens: 640 - i * 71, last_listened_at: '2026-11-20T18:00:00Z' }))],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],
   [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],

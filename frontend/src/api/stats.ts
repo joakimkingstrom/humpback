@@ -151,3 +151,13 @@ export function useHeardSoFar(serverId: number) {
     staleTime: 10 * 60_000,
   })
 }
+
+/** The artists you've listened to most (scrobbles included) who aren't in the library. */
+export function useScrobbledMissing(serverId: number | null, limit = 30) {
+  return useQuery({
+    queryKey: ['listens', 'stats', 'missing-artists', serverId, limit],
+    enabled: serverId !== null,
+    queryFn: () => unwrap(api.GET('/api/stats/missing-artists', { params: { query: { server_id: serverId!, limit } } })),
+    staleTime: 10 * 60_000,
+  })
+}

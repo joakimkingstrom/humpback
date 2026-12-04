@@ -865,6 +865,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Collections
+         * @description Plex's collections in the music libraries you use, by title (made and changed in Plex).
+         */
+        get: operations["list_collections_api_servers__server_id__library_collections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/collections/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Collection
+         * @description A collection and what's in it (its albums, artists or tracks, in its order).
+         */
+        get: operations["get_collection_api_servers__server_id__library_collections__rating_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artist-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Links
+         * @description Islands: the artists with the fewest similar artists in the library (the ones played
+         *     most first); hubs: the most. For Play's home.
+         */
+        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
@@ -1245,6 +1306,26 @@ export interface paths {
         };
         /** Overview */
         get: operations["overview_api_stats_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/missing-artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing Artists
+         * @description The artists you've listened to most (scrobbles included) who aren't in the library.
+         */
+        get: operations["missing_artists_api_stats_missing_artists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7753,6 +7834,23 @@ export interface components {
             /** Logo */
             logo: boolean;
         };
+        /**
+         * ArtistLinksOut
+         * @description An artist in the library, and how many of the library's other artists are similar to
+         *     it (by Plex's similar lists, either way: they list it, or it lists them).
+         */
+        ArtistLinksOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /** Links */
+            links: number;
+            /** Plays */
+            plays: number;
+        };
         /** ArtistNeighbourOut */
         ArtistNeighbourOut: {
             /** Rating Key */
@@ -8292,6 +8390,55 @@ export interface components {
             name: string;
             /** Listens */
             listens: number;
+        };
+        /** CollectionDetailOut */
+        CollectionDetailOut: {
+            collection: components["schemas"]["CollectionOut"];
+            /** Items */
+            items: components["schemas"]["CollectionItemOut"][];
+        };
+        /**
+         * CollectionItemOut
+         * @description An album, artist or track in a collection.
+         */
+        CollectionItemOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Subtitle
+             * @description An album's or a track's artist.
+             */
+            subtitle?: string | null;
+            /** Artist Rating Key */
+            artist_rating_key?: number | null;
+            /** Year */
+            year?: number | null;
+        };
+        /**
+         * CollectionOut
+         * @description One of Plex's collections in a music library.
+         */
+        CollectionOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Kind
+             * @description What it collects.
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "track";
+            /** Count */
+            count: number;
+            /** Summary */
+            summary?: string | null;
         };
         /** ColourFamily */
         ColourFamily: {
@@ -13138,20 +13285,20 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, or one
-         *     of Plex's mixes.
+         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, one
+         *     of Plex's mixes, or a Plex collection.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix";
+            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix" | "collection";
             /** Rating Keys */
             rating_keys?: number[];
             /**
              * Key
-             * @description The album, playlist or artist.
+             * @description The album, playlist, artist or collection.
              */
             key?: number | null;
             /**
@@ -14259,6 +14406,21 @@ export interface components {
             paused: boolean;
             /** Error */
             error: string | null;
+        };
+        /**
+         * ScrobbledArtistOut
+         * @description An artist in the listening history (scrobbles included) who isn't in the library.
+         */
+        ScrobbledArtistOut: {
+            /** Name */
+            name: string;
+            /** Listens */
+            listens: number;
+            /**
+             * Last Listened At
+             * Format: date-time
+             */
+            last_listened_at: string;
         };
         /** SearchHit */
         SearchHit: {
@@ -17558,6 +17720,103 @@ export interface operations {
             };
         };
     };
+    list_collections_api_servers__server_id__library_collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_api_servers__server_id__library_collections__rating_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_links_api_servers__server_id__library_artist_links_get: {
+        parameters: {
+            query?: {
+                order?: "islands" | "hubs";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistLinksOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
         parameters: {
             query?: never;
@@ -18284,6 +18543,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    missing_artists_api_stats_missing_artists_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrobbledArtistOut"][];
                 };
             };
             /** @description Validation Error */
