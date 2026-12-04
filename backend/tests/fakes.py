@@ -814,7 +814,15 @@ class FakePlayQueues:
         self.calls.append("add")
         ids = [i["id"] for i in q["items"]]
         after = int(params["after"]) if "after" in params else None
-        place = ids.index(after) + 1 if after in ids else len(ids)
+        if after is None:
+            # (As Plex does: without `after`, after the selected song and what was added
+            # after it before, not at the very end.)
+            at = ids.index(q["selected"]) + 1
+            while at < len(ids) and ids[at] in q.setdefault("added", set()):
+                at += 1
+            place = at
+        else:
+            place = ids.index(after) + 1 if after in ids else len(ids)
         if self.misplace:  # (lands a place too far on, as a scrambled DJ insert does)
             self.misplace -= 1
             place = min(place + 1, len(ids))
@@ -823,6 +831,7 @@ class FakePlayQueues:
             q["items"].insert(place, item)
             place += 1
             q["last_added"] = item["id"]
+            q.setdefault("added", set()).add(item["id"])
         q["version"] += 1
         return httpx.Response(200, json=self._container(q, q["last_added"], 5))
 
