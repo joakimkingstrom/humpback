@@ -109,8 +109,11 @@ describe('Profile', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Large' }))
+    fireEvent.click(within(await screen.findByRole('group', { name: "The mini player's size" })).getByRole('button', { name: 'Large' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { mini_size: 'l' } }))
+    // And where artist pictures start.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Artist pictures' })).getByRole('button', { name: 'Whole' }))
+    await vi.waitFor(() => expect(saved).toMatchObject({ player: { artist_hero: 'whole' } }))
   })
 
   it('fades when Next is held down, and skips at once on a click, unless told otherwise', async () => {

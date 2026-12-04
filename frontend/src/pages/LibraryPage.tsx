@@ -1,6 +1,7 @@
 import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton, OutsideArtist } from '../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { heroBase, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -1000,6 +1001,13 @@ function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
   return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
 }
 
+/** The hero's size button: what the next size is. */
+const HERO_SIZING = {
+  larger: { label: 'Show more of the picture', icon: 'M7 9l5-5 5 5M7 15l5 5 5-5' },
+  whole: { label: 'Show the whole picture', icon: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' },
+  collapse: { label: 'Back to the usual size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
+}
+
 /** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
@@ -1007,6 +1015,25 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
+  // Its size: today's, double, or the whole picture (as far as the picture allows), starting
+  // at the one chosen in Settings; the button at its top right goes to the next.
+  const start = usePlayerSettings().artist_hero
+  // (An element in state: it's there only once there's a picture.)
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  const [room, setRoom] = useState({ width: 0, window: window.innerWidth })
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const seen = new ResizeObserver(() => setRoom({ width: box.clientWidth, window: window.innerWidth }))
+    seen.observe(box)
+    return () => seen.disconnect()
+  }, [box])
+  const base = heroBase(room.window)
+  const steps = natural && room.width ? heroSteps(room.width, base, natural) : [base]
+  const [chosen, setChosen] = useState<number | null>(null)
+  const at = Math.min(chosen ?? heroStart(steps, start), steps.length - 1)
+  const next = (at + 1) % steps.length
+  const sizing = steps.length > 1 ? (next === 0 ? 'collapse' : next === steps.length - 1 ? 'whole' : 'larger') : null
   // Not asked about yet (fanart.tv): ask now, for next time (and show it, if there's no other).
   useEffect(() => {
     if (a.fanart !== null && a.fanart !== undefined) return
@@ -1018,17 +1045,41 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
+  const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
   return (
-    <div className="relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })}>
+    <div
+      ref={setBox}
+      {...menu}
+      className={`relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
+    >
       <img
         key={src}
         src={src}
         alt=""
-        onLoad={() => setShown(true)}
+        onLoad={(e) => {
+          setShown(true)
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+          if (w && h) setNatural({ w, h })
+        }}
         onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
         className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      {sizing && (
+        <Tooltip content={HERO_SIZING[sizing].label} className="absolute right-3 top-3">
+          <button
+            type="button"
+            aria-label={HERO_SIZING[sizing].label}
+            onClick={() => setChosen(next)}
+            className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
+          >
+            <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d={HERO_SIZING[sizing].icon} />
+            </svg>
+          </button>
+        </Tooltip>
+      )}
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
           <img src={`${fanart}/logo`} alt={a.title} onError={() => setLogo(false)} className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]" />

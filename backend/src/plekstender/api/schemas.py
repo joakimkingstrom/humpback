@@ -162,6 +162,11 @@ class PlayerSettings(BaseModel):
     sidebar: bool = Field(
         default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
     )
+    artist_hero: Literal["standard", "large", "whole"] = Field(
+        default="standard",
+        description="Play mode: how much of an artist's picture their page shows at first "
+        "(the nearest size the picture allows).",
+    )
     fades: bool = Field(
         default=True,
         description="Sweet fades: each song fades into the next, overlapping its quiet ending "
