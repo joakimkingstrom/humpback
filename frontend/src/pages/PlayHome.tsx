@@ -603,8 +603,41 @@ function useSideways(gap: number, top: number) {
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
     setEnds((e) => (e.left === left && e.right === right ? e : { left, right }))
   }
-  useLayoutEffect(look)
+  // At its start until it's scrolled: a browser re-snapping it as it's laid out (Safari, as
+  // the widgets are measured and their pictures come in) left it at its far end.
+  const moved = useRef(false)
+  const toStart = () => {
+    const el = list.current
+    if (el && !moved.current && el.scrollLeft !== 0) el.scrollLeft = 0
+  }
+  useLayoutEffect(() => {
+    toStart()
+    look()
+  })
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const mine = () => (moved.current = true)
+    const kept = () => toStart()
+    el.addEventListener('wheel', mine, { passive: true })
+    el.addEventListener('pointerdown', mine)
+    el.addEventListener('touchstart', mine, { passive: true })
+    el.addEventListener('keydown', mine)
+    el.addEventListener('load', kept, true) // (a picture in it)
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(kept)
+    watch?.observe(el)
+    return () => {
+      el.removeEventListener('wheel', mine)
+      el.removeEventListener('pointerdown', mine)
+      el.removeEventListener('touchstart', mine)
+      el.removeEventListener('keydown', mine)
+      el.removeEventListener('load', kept, true)
+      watch?.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const go = (by: -1 | 1) => {
+    moved.current = true
     const el = list.current
     el?.scrollBy({ left: by * (el.clientWidth + gap), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
