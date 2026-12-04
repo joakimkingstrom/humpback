@@ -172,12 +172,14 @@ function AvailableServers() {
   )
 }
 
-export function ServersPage({ firstRun = false }: { firstRun?: boolean }) {
+/** The servers you've connected, and yours to connect. `firstRun`: as the page a new person
+ * starts on; `bare`: without a heading (in the Get started window, which has its own). */
+export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boolean; bare?: boolean }) {
   const servers = useServers()
 
   return (
     <>
-      {firstRun ? (
+      {bare ? null : firstRun ? (
         <PageTitle subtitle="Connect a Plex server and pick the music library Plekstender should work with.">
           Get started
         </PageTitle>

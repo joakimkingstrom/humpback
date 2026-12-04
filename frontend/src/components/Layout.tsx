@@ -27,6 +27,7 @@ import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
+import { GetStarted } from './GetStarted'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
 import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
@@ -376,6 +377,7 @@ export function Layout() {
         {active && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
+        <GetStarted />
         <NowPlaying />
         <Karaoke />
         <TvKaraokeFeed />
