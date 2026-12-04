@@ -89,6 +89,55 @@ async def sync_library(run_id: int) -> None:
     if run is not None and run.status == "succeeded" and us is not None:
         await enqueue_listen_counts([us.user_id])  # new or changed items to match
         await enqueue_new_music(us.server_id)  # logos, covers and lyrics for what's new
+        await enqueue_sonic_scans([us.server_id], only_new=True)  # (a first one, at once)
+
+
+# --- sonic neighbours (Islands and Hubs) ------------------------------------------------
+
+
+@app.task(queue="maintenance")
+async def scan_sonic_neighbours(server_id: int) -> None:
+    """Ask Plex for each of a server's artists' sonic neighbours (plekstender.sonic)."""
+    from plekstender import sonic
+
+    async with (
+        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        get_sessionmaker()() as db,
+    ):
+        links = await sonic.scan(db, http, get_settings(), server_id)
+    log.info("server %s: %s sonic neighbour links", server_id, links)
+
+
+async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) -> None:
+    """Queue a scan for these servers (`only_new`: only those never scanned)."""
+    from plekstender.db.models import SonicScan
+
+    if only_new:
+        async with get_sessionmaker()() as db:
+            done = set(
+                await db.scalars(
+                    select(SonicScan.server_id).where(SonicScan.server_id.in_(server_ids))
+                )
+            )
+        server_ids = [k for k in server_ids if k not in done]
+    for server_id in server_ids:
+        try:
+            await scan_sonic_neighbours.configure(
+                queueing_lock=f"sonic-{server_id}", lock=f"sonic-{server_id}"
+            ).defer_async(server_id=server_id)
+        except AlreadyEnqueued:
+            pass
+
+
+@app.periodic(cron="20 4 * * *", periodic_id="sonic-neighbours")
+@app.task(queue="maintenance", queueing_lock="sonic-neighbours")
+async def schedule_sonic_scans(timestamp: int) -> None:
+    """Every night: a scan for the servers last scanned a week ago (or never)."""
+    from plekstender import sonic
+
+    async with get_sessionmaker()() as db:
+        servers = await sonic.due(db, dt.datetime.now(dt.UTC))
+    await enqueue_sonic_scans(servers)
 
 
 @app.task(queue="maintenance", lock="new-music")

@@ -2037,8 +2037,9 @@ async def get_collection(
 
 
 # Each of the user's artists, and the distinct other artists of theirs it's linked to by
-# Plex's similar lists (it lists them, or they list it). Only artists Plex has a similar list
-# for (an artist it knows nothing about isn't an island).
+# Plex's similar lists (it lists them, or they list it) or its sonic analysis (sounds like:
+# either way). Only artists Plex has either for (an artist it knows nothing about isn't an
+# island).
 _ARTIST_LINKS = text(
     """
     WITH mine AS (
@@ -2057,7 +2058,17 @@ _ARTIST_LINKS = text(
           AND sa.artist_rating_key IN (SELECT rating_key FROM mine)
           AND m.rating_key <> sa.artist_rating_key
     ),
-    links AS (SELECT a AS k, b AS other FROM edges UNION SELECT b, a FROM edges)
+    sonic AS (
+        SELECT n.artist_rating_key AS a, n.neighbour_rating_key AS b
+        FROM sonic_neighbours n
+        WHERE n.server_id = :server_id
+          AND n.artist_rating_key IN (SELECT rating_key FROM mine)
+          AND n.neighbour_rating_key IN (SELECT rating_key FROM mine)
+    ),
+    links AS (
+        SELECT a AS k, b AS other FROM edges UNION SELECT b, a FROM edges
+        UNION SELECT a, b FROM sonic UNION SELECT b, a FROM sonic
+    )
     SELECT m.rating_key, m.title, m.thumb, coalesce(m.plays, 0) AS plays,
            count(DISTINCT l.other) AS links
     FROM mine m
@@ -2065,6 +2076,9 @@ _ARTIST_LINKS = text(
     WHERE EXISTS (
         SELECT 1 FROM similar_artists x
         WHERE x.server_id = :server_id AND x.artist_rating_key = m.rating_key
+    ) OR EXISTS (
+        -- (A server with sonic analysis knows every artist: one with no links is an island.)
+        SELECT 1 FROM sonic_scans x WHERE x.server_id = :server_id AND x.links > 0
     )
     GROUP BY m.rating_key, m.title, m.thumb, m.plays
     """
