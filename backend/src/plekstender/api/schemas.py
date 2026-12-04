@@ -140,6 +140,16 @@ class PlayerSettings(BaseModel):
         description="1-tap: a cover's play button plays it and its … opens the quick menu. "
         "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
     )
+    hold: Literal["next", "queue", "menu", "artist", "album"] = Field(
+        default="next",
+        description="In Play, holding a track, an album or an artist: play it next, add it to "
+        "the queue, open the quick menu, or go to its artist's or album's page.",
+    )
+    hold_swap: bool = Field(
+        default=False,
+        description="Swapped: a click on what plays does the hold's action, and holding it plays "
+        "it (with nothing playing yet, a click still plays).",
+    )
     mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
     cover_side: Literal["left", "right"] = Field(
         default="left", description="Now playing: the cover on the left or the right."
@@ -2894,6 +2904,7 @@ class LiveShowOut(BaseModel):
         default=None, description="When Plekstender first found it (any source)."
     )
     is_new: bool = Field(default=False, description="First found in the past week.")
+    hidden: bool = Field(default=False, description="The user hid it (Hide this gig).")
     tickets: list[LiveTicketOut] = Field(description="Ticket links, the first source's first.")
     name: str
     festival: bool
@@ -2934,6 +2945,9 @@ class LiveShowsOut(BaseModel):
     shows: list[LiveShowOut]
     artists: list[LiveArtistCount] = Field(description="Artists with shows, for the filter.")
     venues: list[LiveVenueCount] = Field(description="Venues with shows, for the filter.")
+    hidden: list[LiveShowOut] = Field(
+        default_factory=list, description="The ones the user hid (in the dates asked for)."
+    )
 
 
 class JamBaseKeyIn(BaseModel):
@@ -2953,6 +2967,11 @@ class JamBaseKeyOut(BaseModel):
 class LiveStarIn(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=20)
     starred: bool
+
+
+class LiveHiddenIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=20)
+    hidden: bool
 
 
 class LiveTicketIn(BaseModel):

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { closeQuickMenu, menuItems, menuProps, useOpenMenu, type MenuTarget } from './quickMenu'
+import { closeQuickMenu, holdAction, menuItems, menuProps, setHolding, useOpenMenu, type MenuTarget } from './quickMenu'
 import { act, renderHook } from '@testing-library/react'
 
 const ctx = (over: Partial<Parameters<typeof menuItems>[1]> = {}) => ({
@@ -96,7 +96,7 @@ it('opens on a right click, or on holding it on a touch screen (not on a scroll)
   try {
     const open = renderHook(() => useOpenMenu())
     const props = menuProps(() => album)
-    const ev = (over: object) => ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'touch', ...over }) as never
+    const ev = (over: object) => ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'touch', nativeEvent: {}, ...over }) as never
 
     act(() => props.onContextMenu(ev({})))
     expect(open.result.current).toMatchObject({ target: album, x: 40, y: 50 })
@@ -138,4 +138,78 @@ it('offers an artist not in the library to Lidarr (or Requests), Last.fm and gig
   menuItems(outside, ctx())[0].action()
   expect(opened).toHaveBeenCalledWith('https://www.last.fm/music/Sigur+R%C3%B3s', '_blank', 'noopener')
   opened.mockRestore()
+})
+
+it('holds to do what Settings say, or opens the menu when that isn’t one for it', () => {
+  const go = vi.fn()
+  const at = { x: 1, y: 2 }
+  holdAction(song, 'album', go, at)!()
+  expect(go).toHaveBeenCalledWith('/library/albums/200')
+  holdAction(album, 'artist', go, at)!()
+  expect(go).toHaveBeenCalledWith('/library/artists/100')
+  const artist: MenuTarget = { kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' }
+  // (An artist isn't played next, nor has an album; a radio has none of them.)
+  expect(holdAction(artist, 'next', go, at)).toBeNull()
+  expect(holdAction(artist, 'album', go, at)).toBeNull()
+  expect(holdAction({ kind: 'station', serverId: 5, station: 's', title: 'Library Radio' }, 'artist', go, at)).toBeNull()
+  expect(holdAction(song, 'next', go, at)).toBeTypeOf('function')
+})
+
+it('holds with a mouse in Play, and swaps click and hold on what plays', () => {
+  vi.useFakeTimers()
+  const go = vi.fn()
+  try {
+    const open = renderHook(() => useOpenMenu())
+    const row = document.createElement('li')
+    const play = document.createElement('button')
+    play.dataset.click = 'play'
+    const played = vi.fn()
+    play.addEventListener('click', played)
+    row.append(play)
+    const ev = (over: object) =>
+      ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'mouse', button: 0, nativeEvent: {}, currentTarget: row, target: row, ...over }) as never
+
+    // Outside Play a mouse press is only a press.
+    const props = menuProps(song)
+    act(() => props.onPointerDown(ev({})))
+    act(() => vi.advanceTimersByTime(600))
+    expect(open.result.current).toBeNull()
+
+    // In Play: a hold goes to the album, with a ring while it's held, and the click after it
+    // doesn't count.
+    setHolding({ action: 'album', swap: false, go })
+    act(() => props.onPointerDown(ev({})))
+    expect(document.querySelector('.hold-ring')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(460))
+    expect(go).toHaveBeenCalledWith('/library/albums/200')
+    expect(document.querySelector('.hold-ring')).toBeNull()
+    const after = ev({})
+    props.onClickCapture(after)
+    expect((after as { preventDefault: () => void }).preventDefault).toHaveBeenCalled()
+
+    // Swapped: a click on what plays goes to the album, and holding it plays.
+    go.mockClear()
+    setHolding({ action: 'album', swap: true, go })
+    const click = ev({ target: play })
+    props.onClickCapture(click)
+    expect((click as { preventDefault: () => void }).preventDefault).toHaveBeenCalled()
+    expect(go).toHaveBeenCalledWith('/library/albums/200')
+    act(() => props.onPointerDown(ev({ target: play })))
+    act(() => vi.advanceTimersByTime(460))
+    expect(played).toHaveBeenCalledTimes(1)
+    // (A click elsewhere on the row is its own.)
+    const elsewhere = ev({})
+    props.onClickCapture(ev({ pointerType: 'mouse' }))
+    props.onClickCapture(elsewhere)
+    expect((elsewhere as { preventDefault: () => void }).preventDefault).not.toHaveBeenCalled()
+
+    // Play next swapped with nothing playing: a click still plays.
+    setHolding({ action: 'next', swap: true, go })
+    const first = ev({ target: play })
+    props.onClickCapture(first)
+    expect((first as { preventDefault: () => void }).preventDefault).not.toHaveBeenCalled()
+  } finally {
+    setHolding(null)
+    vi.useRealTimers()
+  }
 })

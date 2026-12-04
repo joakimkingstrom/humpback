@@ -67,6 +67,14 @@ function usePut() {
   return [settings, (patch: Partial<PlayerSettings>) => save.mutate({ player: { ...settings, ...patch } })] as const
 }
 
+const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
+  { value: 'next', label: 'Play next' },
+  { value: 'queue', label: 'Add to the queue' },
+  { value: 'menu', label: 'Open the quick menu' },
+  { value: 'artist', label: 'Go to the artist' },
+  { value: 'album', label: 'Go to the album' },
+]
+
 function Playing() {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
@@ -91,6 +99,35 @@ function Playing() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
+      </Card>
+      <Card title="Click and hold">
+        <div className="space-y-4 text-sm">
+          <div className="flex items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span id="hold-does" className="block font-medium">
+                Holding a track, an album or an artist
+              </span>
+              <span className="block text-muted">With a mouse or a finger, anywhere in Play. A ring fills while you hold.</span>
+            </span>
+            <span className="shrink-0">
+              <Select<PlayerSettings['hold']> labelledBy="hold-does" size="sm" value={settings.hold} options={HOLDS} onChange={(hold) => put({ hold })} />
+            </span>
+          </div>
+          <div className={`flex items-start justify-between gap-4 ${settings.tap === 'two' ? 'pointer-events-none opacity-50' : ''}`}>
+            <span className="min-w-0">
+              <span id="hold-swap" className="block font-medium">
+                Swap them
+              </span>
+              <span className="block text-muted">
+                A click on a track does what holding does, and holding it plays it. With nothing playing yet, a click still plays.
+                {settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}
+              </span>
+            </span>
+            <span className="shrink-0">
+              <Switch on={settings.hold_swap} onChange={(hold_swap) => put({ hold_swap })} labelledBy="hold-swap" disabled={settings.tap === 'two'} />
+            </span>
+          </div>
+        </div>
       </Card>
       <Card title="Listening history">
         <label className="flex items-start gap-3 text-sm">

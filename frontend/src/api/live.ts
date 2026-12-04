@@ -115,6 +115,19 @@ export function useStarShow() {
   })
 }
 
+/** Hide a gig (or show it again): it leaves every list, and is unstarred. */
+export function useHideShow() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) =>
+      unwrap(api.PUT('/api/live/hidden', { body: { ids, hidden } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] })
+      qc.invalidateQueries({ queryKey: ['notifications'] }) // no longer among the new gigs
+    },
+  })
+}
+
 /** Whether the user has a calendar address, and since when (not the address itself). */
 export function useCalendarAddress() {
   return useQuery({
