@@ -431,6 +431,13 @@ def _tried(before: str, fresh: bool, source: str) -> list[str]:
     return [*dict.fromkeys([*asked, source])]
 
 
+def original_keys(artist: str | None, title: str | None) -> tuple[str | None, str | None]:
+    """A cover's original as tracks are keyed (artist_key, title_norm); both or neither."""
+    if not artist or not title:
+        return None, None
+    return normalise_artist(artist), normalise_title(title)
+
+
 async def _save(
     db: AsyncSession,
     artist_key: str,
@@ -442,10 +449,13 @@ async def _save(
 ) -> None:
     """Upsert what's found. `more_requests`: add found.requests to the row's (a cover's
     original, asked for after its artist), rather than replace them."""
+    artist_of, title_of = original_keys(found.original_artist, found.original_title)
     values: dict[str, Any] = {
         "status": found.status,
         "original_artist": found.original_artist,
         "original_title": found.original_title,
+        "original_artist_key": artist_of,
+        "original_title_norm": title_of,
         "performance_url": found.performance_url,
         "original_url": found.original_url,
         "source": found.source,

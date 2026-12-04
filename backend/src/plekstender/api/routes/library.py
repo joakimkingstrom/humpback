@@ -2142,6 +2142,7 @@ async def choose_cover_original(
     _track, cover, title, songs = await _cover_and_originals(db, user, us, rating_key)
     if body.rating_key is None:
         cover.original_artist = None
+        cover.original_artist_key = cover.original_title_norm = None
     else:
         picked = next((s for s in songs if s[0].rating_key == body.rating_key), None)
         if picked is None or not picked[2]:
@@ -2150,6 +2151,9 @@ async def choose_cover_original(
             )
         cover.original_artist = picked[2]
         cover.original_title = without_suffixes(picked[0].title)
+        # (The track chosen is the original: keyed as it is.)
+        cover.original_artist_key = picked[0].artist_key
+        cover.original_title_norm = picked[0].title_norm
     await db.commit()
     return _originals_out(title, cover, songs, user)
 

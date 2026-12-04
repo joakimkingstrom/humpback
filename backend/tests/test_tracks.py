@@ -207,6 +207,7 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
             SongCover(
                 artist_key="portishead", title_norm="glory box", status="cover",
                 original_artist="Radiohead", original_title="Karma Police",
+                original_artist_key="radiohead", original_title_norm="karma police",
                 source="secondhandsongs",
                 original_url="https://secondhandsongs.com/performance/1",
                 performance_url="https://secondhandsongs.com/performance/2",
@@ -218,6 +219,18 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
     marked = {r["title"]: r["cover_of"] for r in rows["items"]}
     assert marked["Glory Box"] == {"artist": "Radiohead", "title": "Karma Police"}
     assert marked["Paranoid Android"] is None
+
+    # Filtered: the covers, the rest, and the originals of the library's covers.
+    async def titles(which: str) -> list[str]:
+        url = f"/api/servers/{sid}/library/tracks"
+        got = await owner.get(url, params={"covers": which, "sort": "title"})
+        return [r["title"] for r in got.json()["items"]]
+
+    assert await titles("only") == ["Glory Box"]
+    assert "Glory Box" not in await titles("none")
+    assert "Paranoid Android" in await titles("none")
+    assert [t for t in await titles("originals") if not t.startswith("Karma Police")] == []
+    assert await titles("originals")
 
 
 async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePlex) -> None:

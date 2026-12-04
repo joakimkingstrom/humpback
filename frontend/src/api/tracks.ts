@@ -26,6 +26,8 @@ export type TrackFilters = {
   format?: string
   /** With lyrics (any words), synced (by the line or the word), by the word, or without. */
   lyrics?: 'yes' | 'synced' | 'word' | 'no'
+  /** Only covers, no covers, or the originals of the library's covers. */
+  covers?: 'only' | 'none' | 'originals'
 }
 
 function fetchTracks(serverId: number, query: Query) {

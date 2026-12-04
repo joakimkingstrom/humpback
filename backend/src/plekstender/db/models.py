@@ -835,6 +835,7 @@ class SongCover(Base):
     __table_args__ = (
         PrimaryKeyConstraint("artist_key", "title_norm"),
         Index("ix_song_covers_checked", "checked_at"),
+        Index("ix_song_covers_original", "original_artist_key", "original_title_norm"),
     )
 
     artist_key: Mapped[str] = mapped_column(Text)
@@ -844,6 +845,10 @@ class SongCover(Base):
     status: Mapped[str] = mapped_column(String(12))
     original_artist: Mapped[str | None] = mapped_column(Text)
     original_title: Mapped[str | None] = mapped_column(Text)
+    # The original as tracks are keyed (normalise_artist, normalise_title): the library's tracks
+    # that are the original of a cover (Tracks → Covers → Only originals).
+    original_artist_key: Mapped[str | None] = mapped_column(Text)
+    original_title_norm: Mapped[str | None] = mapped_column(Text)
     # Pages on the source: this recording, and the original's.
     performance_url: Mapped[str | None] = mapped_column(Text)
     original_url: Mapped[str | None] = mapped_column(Text)

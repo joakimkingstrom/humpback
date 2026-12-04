@@ -148,6 +148,9 @@ it('filters, searches, and plays from a track', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
   fireEvent.click(screen.getByRole('option', { name: 'Synced lyrics' }))
   await waitFor(() => expect(last().get('lyrics')).toBe('synced'))
+  fireEvent.click(screen.getByRole('button', { name: 'Covers' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Originals of your covers' }))
+  await waitFor(() => expect(last().get('covers')).toBe('originals'))
 
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
   await waitFor(() => expect([...last().keys()].sort()).toEqual(['desc', 'limit', 'offset', 'sort']))

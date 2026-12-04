@@ -17614,6 +17614,8 @@ export interface operations {
                 format?: string | null;
                 /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
+                covers?: ("only" | "none" | "originals") | null;
                 /** @description one: each song once (its oldest release, with how many versions it has); all: every version as a row of its own. */
                 versions?: "one" | "all";
                 /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
