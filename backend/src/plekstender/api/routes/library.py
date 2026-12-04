@@ -1944,8 +1944,19 @@ async def heard_so_far(server_id: int, db: DbDep, user: UserDep) -> HeardSoFarOu
     """Heard so far: the songs in the libraries you use that you've played (Plex's count or
     your history's, scrobbles included), each song once."""
     us = await get_user_server(db, user, server_id)
-    done, songs = await heard.heard_so_far(db, user.id, us.server_id, us.music_section_keys)
-    return HeardSoFarOut(heard=done, songs=songs, share=heard.share(done, songs))
+    sections = us.music_section_keys
+    done, songs = await heard.heard_so_far(db, user.id, us.server_id, sections)
+    artists_heard, artists = await heard.heard_items(db, user.id, us.server_id, sections, "artist")
+    albums_heard, albums = await heard.heard_items(db, user.id, us.server_id, sections, "album")
+    return HeardSoFarOut(
+        heard=done,
+        songs=songs,
+        share=heard.share(done, songs),
+        artists_heard=artists_heard,
+        artists=artists,
+        albums_heard=albums_heard,
+        albums=albums,
+    )
 
 
 _COLLECTS = {"9": "artist", "8": "artist", "10": "track"}

@@ -32,3 +32,6 @@ async def test_heard_so_far(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
     after = (await owner.get(url)).json()
     assert (after["heard"], after["songs"], after["share"]) == (5, 5, 100)
+    # Artists and albums: heard when any of their tracks was (their own plays, as counted).
+    assert before["artists"] == 3 and before["albums"] == 4
+    assert 0 < before["artists_heard"] <= 3 and 0 < before["albums_heard"] <= 4
