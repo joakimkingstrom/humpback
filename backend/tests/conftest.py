@@ -23,6 +23,8 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
 os.environ["APP_SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
 os.environ["APP_URL"] = "http://testserver"
+# (MusicBrainz is asked nothing without a contact.)
+os.environ["MUSICBRAINZ_CONTACT"] = "tests@example.org"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql://unused@localhost:1/unused"
 os.environ.pop("INITIAL_ADMIN", None)
 os.environ.pop("ACCESS_MODE", None)
