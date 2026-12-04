@@ -1345,6 +1345,18 @@ class LiveSeen(Base):
     first_seen_at: Mapped[dt.datetime]
 
 
+class LiveHidden(Base):
+    """An upcoming show the user hid ("Hide this gig"), by the same fingerprint as LiveSeen
+    (a source's listings come and go; a hidden one stays hidden when it's found again)."""
+
+    __tablename__ = "live_hidden"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(64))
+    hidden_at: Mapped[dt.datetime]
+
+
 class Gig(Base):
     """A gig the user went to: added by hand, from a starred Live gig, or imported."""
 

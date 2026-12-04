@@ -503,6 +503,8 @@ function Shows({ settings }: { settings: LiveSettings }) {
         ))
       )}
 
+      <HiddenGigs shows={shows.data.hidden ?? []} serverId={active?.id ?? null} />
+
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
         {settings.sources.includes('jambase') && (
           <a href="https://www.jambase.com" target="_blank" rel="nofollow noopener noreferrer" className="underline">
@@ -526,6 +528,34 @@ function Shows({ settings }: { settings: LiveSettings }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** The gigs you hid, folded away at the bottom, each with Unhide. */
+function HiddenGigs({ shows, serverId }: { shows: LiveShow[]; serverId: number | null }) {
+  const [open, setOpen] = useState(false)
+  if (shows.length === 0) return null
+  return (
+    <section className="space-y-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text"
+      >
+        <svg viewBox="0 0 16 16" className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M6 4l4 4-4 4" />
+        </svg>
+        Hidden ({shows.length})
+      </button>
+      {open && (
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface opacity-80" aria-label="Hidden gigs">
+          {shows.map((show) => (
+            <GigRow key={show.id} show={show} serverId={serverId} />
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

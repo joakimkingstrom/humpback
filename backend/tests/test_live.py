@@ -1245,3 +1245,56 @@ def test_only_web_links_are_kept() -> None:
     assert web_link("javascript:alert(1)") is None
     assert web_link("data:text/html,hi") is None
     assert web_link("") is None and web_link(None) is None
+
+
+async def test_hidden_gigs(app: FastAPI, plex: FakePlex) -> None:
+    """A hidden gig leaves the list, the artist's gigs and the new-gigs news, and is unstarred;
+    it stays hidden when found again, and comes back with Unhide."""
+    jb = FakeJamBase(plex)
+    owner, user_id = await owner_listening(app, plex)
+    await owner.put("/api/admin/jambase", json={"api_key": KEY}, headers=CSRF)
+    await owner.put("/api/live/settings", json={**STOCKHOLM, "top_percent": 100}, headers=CSRF)
+    jb.extra = [
+        {
+            **CONCERT,
+            "identifier": "jambase:999",
+            "name": "Radiohead, second night",
+            "startDate": "2027-03-05T19:30:00",
+        }
+    ]
+    assert (await refresh(user_id, datathistle="no")).complete
+    shows = (await owner.get("/api/live/shows")).json()
+    assert shows["hidden"] == []
+    second = next(s for s in shows["shows"] if s["name"] == "Radiohead, second night")
+    others = len(shows["shows"]) - 1
+    await owner.put("/api/live/stars", json={"ids": second["ids"], "starred": True}, headers=CSRF)
+
+    r = await owner.put(
+        "/api/live/hidden", json={"ids": second["ids"], "hidden": True}, headers=CSRF
+    )
+    assert r.status_code == 204
+    shows = (await owner.get("/api/live/shows")).json()
+    assert len(shows["shows"]) == others
+    assert [(s["name"], s["hidden"], s["starred"]) for s in shows["hidden"]] == [
+        ("Radiohead, second night", True, False)
+    ]
+    assert all(a["shows"] <= others for a in shows["artists"])
+    sid = (await owner.get("/api/servers")).json()[0]["id"]
+    gigs = (await owner.get(f"/api/live/artists/{sid}/100/gigs")).json()
+    assert gigs  # (the first night)
+    assert "Radiohead, second night" not in [g["name"] for g in gigs]
+
+    # Found again: still hidden. Someone else's ids: not found.
+    assert (await refresh(user_id, datathistle="no")).complete
+    assert [s["name"] for s in (await owner.get("/api/live/shows")).json()["hidden"]] == [
+        "Radiohead, second night"
+    ]
+    r = await owner.put("/api/live/hidden", json={"ids": [999999], "hidden": True}, headers=CSRF)
+    assert r.status_code == 404
+
+    # Unhidden: back (not starred again).
+    await owner.put("/api/live/hidden", json={"ids": second["ids"], "hidden": False}, headers=CSRF)
+    shows = (await owner.get("/api/live/shows")).json()
+    assert shows["hidden"] == []
+    back = next(s for s in shows["shows"] if s["name"] == "Radiohead, second night")
+    assert not back["hidden"] and not back["starred"]

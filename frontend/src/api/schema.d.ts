@@ -5057,6 +5057,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide
+         * @description Hide (or show again) a show: every source's listing of it, so it stays hidden when
+         *     it's found again. Hiding unstars it too (no calendar, playlist or "Did you go?").
+         */
+        put: operations["hide_api_live_hidden_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/tickets": {
         parameters: {
             query?: never;
@@ -10851,6 +10872,13 @@ export interface components {
             /** Show Count */
             show_count: number | null;
         };
+        /** LiveHiddenIn */
+        LiveHiddenIn: {
+            /** Ids */
+            ids: number[];
+            /** Hidden */
+            hidden: boolean;
+        };
         /** LiveListenedOut */
         LiveListenedOut: {
             /**
@@ -10971,6 +10999,12 @@ export interface components {
              */
             is_new: boolean;
             /**
+             * Hidden
+             * @description The user hid it (Hide this gig).
+             * @default false
+             */
+            hidden: boolean;
+            /**
              * Tickets
              * @description Ticket links, the first source's first.
              */
@@ -11045,6 +11079,11 @@ export interface components {
              * @description Venues with shows, for the filter.
              */
             venues: components["schemas"]["LiveVenueCount"][];
+            /**
+             * Hidden
+             * @description The ones the user hid (in the dates asked for).
+             */
+            hidden?: components["schemas"]["LiveShowOut"][];
         };
         /** LiveStarIn */
         LiveStarIn: {
@@ -25073,6 +25112,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LiveStarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_api_live_hidden_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveHiddenIn"];
             };
         };
         responses: {
