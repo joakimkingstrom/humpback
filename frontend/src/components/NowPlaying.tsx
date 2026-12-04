@@ -755,7 +755,17 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
       </svg>
       <span className="truncate">
-        A cover · the original by <b className="font-semibold">{cover.artist}</b>
+        {cover.artist ? (
+          <>
+            A cover · the original by <b className="font-semibold">{cover.artist}</b>
+          </>
+        ) : cover.title ? (
+          <>
+            A cover of <b className="font-semibold">{cover.title}</b>
+          </>
+        ) : (
+          'A cover'
+        )}
       </span>
     </>
   )

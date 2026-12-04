@@ -11,7 +11,7 @@ import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
+import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
 
@@ -109,7 +109,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     cell: (r) =>
       r.cover_of ? (
         // (Whose song it is, as the cover note on now playing says it.)
-        <Tooltip content={`A cover: the original by ${[r.cover_of.artist, r.cover_of.title].filter(Boolean).join(' · ') || 'another artist'}`}>
+        <Tooltip content={describeCover(r.cover_of)}>
           <span className="inline-flex text-muted" aria-label="A cover">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
