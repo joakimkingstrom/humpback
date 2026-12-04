@@ -4,6 +4,16 @@ on:
   push:
     # staging too: its builds are published as the "staging" image (publish.yml).
     branches: [main, staging]
+    # A push that only changes these (the README, say) isn't run: nothing to test, and no image
+    # or release follows it (publish.yml and release.yml run after CI). A push that changes
+    # anything else as well runs as usual. (backend/README.md isn't here: it's in the image.)
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - docs/**
+      - branding/README.md
+      - .github/pull_request_template.md
+  # Pull requests always: their checks are required to merge, and a skipped one would wait.
   pull_request:
 
 permissions:
