@@ -271,3 +271,26 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
         await db.commit()
     page = (await owner.get(url)).json()["items"]
     assert next(t for t in page if t["title"].startswith("Karma"))["album_title"] == "OK Computer"
+
+
+async def test_a_rating_shows_at_once_though_lists_are_kept(app: FastAPI, plex: FakePlex) -> None:
+    """Each song's listed version is worked out once and kept a little while (a new sort or
+    page only sorts it); a rating forgets it, so a rating filter's list is right at once."""
+    from tests.fakes import CSRF
+
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/tracks"
+
+    async def rated_at_least_four(sort: str = "artist") -> set[int]:
+        got = (await owner.get(url, params={"rating": 4, "sort": sort})).json()
+        assert got["total"] == len(got["items"])
+        return {t["rating_key"] for t in got["items"]}
+
+    before = await rated_at_least_four()
+    assert 303 not in before
+    assert await rated_at_least_four("title") == before  # (the same list, sorted again)
+    rated = await owner.post(
+        f"/api/servers/{sid}/ratings", json={"rating_key": 303, "rating": 10}, headers=CSRF
+    )
+    assert rated.status_code == 200, rated.text
+    assert await rated_at_least_four() == before | {303}
