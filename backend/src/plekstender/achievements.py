@@ -25,7 +25,7 @@ from plekstender.db.models import (
     UserAchievement,
     UserItemState,
 )
-from plekstender.history import stats
+from plekstender.history import heard, stats
 
 SETTING_KEY = "achievements"
 
@@ -116,6 +116,23 @@ CATALOGUE: tuple[Achievement, ...] = (
     A("deep-diver", "Deep Diver", "listening", "artists_heard", 1000,
       "A thousand artists heard. Somewhere, a record shop clerk weeps with pride.",
       "1,000 different artists heard"),
+    # Heard so far: the share of your library's songs you've played.
+    A("needle-drop", "Needle Drop", "listening", "heard_share", 5,
+      "Five per cent heard. The needle's down; the rest is just patience.",
+      "5 % of your library heard"),
+    A("opening-act", "Opening Act", "listening", "heard_share", 10,
+      "A tenth heard. Nobody's here yet, but you're warmed up.", "10 % of your library heard"),
+    A("side-a", "Side A", "listening", "heard_share", 25,
+      "A quarter heard. Time to flip the record.", "25 % of your library heard"),
+    A("greatest-hits", "Greatest Hits", "listening", "heard_share", 50,
+      "Half your library heard. The other half is all deep cuts now.",
+      "Half your library heard"),
+    A("box-set", "Box Set", "listening", "heard_share", 75,
+      "Three quarters heard. You've reached the disc of rarities and demos.",
+      "75 % of your library heard"),
+    A("completist", "Completist", "listening", "heard_share", 100,
+      "Every song in your library, heard. Even the 40-minute hidden track. Even twice.",
+      "Your whole library heard"),
 )  # fmt: skip
 
 
@@ -194,6 +211,7 @@ async def metrics(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) ->
         )
     ).one()
     out["scrobbles"], out["artists_heard"] = int(listens[0]), int(listens[1])
+    out["heard_share"] = heard.share(*await heard.heard_so_far(db, user_id))
     zone = tz or ZoneInfo("UTC")
     days = await stats.listening_days(db, user_id, zone)
     out["streak"] = stats.streaks(days, dt.datetime.now(zone).date())[1] if days else 0

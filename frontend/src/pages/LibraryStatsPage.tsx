@@ -1,3 +1,4 @@
+import { HeardSoFar } from '../components/HeardSoFar'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useSavePlaylist } from '../api/playlists'
@@ -71,6 +72,9 @@ function Stats({ serverId }: { serverId: number }) {
           </div>
         ))}
       </div>
+      <Card title="Heard so far">
+        <HeardSoFar serverId={serverId} />
+      </Card>
       {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
       <div className="flex flex-col gap-6 lg:flex-row">
         <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />

@@ -50,6 +50,7 @@ from plekstender.api.schemas import (
     CoverOf,
     CoverOriginalIn,
     CoverOriginalsOut,
+    HeardSoFarOut,
     ItemListensOut,
     LibrarySearchOut,
     RecentItem,
@@ -90,7 +91,7 @@ from plekstender.db.models import (
     UserServer,
 )
 from plekstender.gigs.seen_live import seen_live, times_seen
-from plekstender.history import stats
+from plekstender.history import heard, stats
 from plekstender.plex.tv import PlexError
 from plekstender.sync.parse import core_title, normalise_artist, normalise_title, without_suffixes
 from plekstender.tags.lyrics_kinds import Kind, best
@@ -1932,6 +1933,15 @@ async def tracklists(
             if k in found
         ]
     )
+
+
+@router.get("/library/heard", response_model=HeardSoFarOut)
+async def heard_so_far(server_id: int, db: DbDep, user: UserDep) -> HeardSoFarOut:
+    """Heard so far: the songs in the libraries you use that you've played (Plex's count or
+    your history's, scrobbles included), each song once."""
+    us = await get_user_server(db, user, server_id)
+    done, songs = await heard.heard_so_far(db, user.id, us.server_id, us.music_section_keys)
+    return HeardSoFarOut(heard=done, songs=songs, share=heard.share(done, songs))
 
 
 @router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])

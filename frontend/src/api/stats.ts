@@ -142,3 +142,12 @@ export function usePlaceDetail(range: string, area: MapArea, serverId: number | 
     placeholderData: keepPreviousData,
   })
 }
+
+/** Heard so far: the library's songs you've played, each once. */
+export function useHeardSoFar(serverId: number) {
+  return useQuery({
+    queryKey: ['servers', serverId, 'library', 'heard'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/heard', { params: { path: { server_id: serverId } } })),
+    staleTime: 10 * 60_000,
+  })
+}

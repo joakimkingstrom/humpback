@@ -844,6 +844,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/heard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heard So Far
+         * @description Heard so far: the songs in the libraries you use that you've played (Plex's count or
+         *     your history's, scrobbles included), each song once.
+         */
+        get: operations["heard_so_far_api_servers__server_id__library_heard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
@@ -9847,6 +9868,21 @@ export interface components {
             database: boolean;
             worker: components["schemas"]["WorkerHealth"];
         };
+        /**
+         * HeardSoFarOut
+         * @description How much of the library's songs you've heard (each song once, whatever its versions).
+         */
+        HeardSoFarOut: {
+            /** Heard */
+            heard: number;
+            /** Songs */
+            songs: number;
+            /**
+             * Share
+             * @description Whole per cent, rounded down (100: every song).
+             */
+            share: number;
+        };
         /** HideSuggestionIn */
         HideSuggestionIn: {
             /** Key */
@@ -17478,6 +17514,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TracklistsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heard_so_far_api_servers__server_id__library_heard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardSoFarOut"];
                 };
             };
             /** @description Validation Error */

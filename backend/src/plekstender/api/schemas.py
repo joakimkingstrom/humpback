@@ -995,6 +995,14 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class HeardSoFarOut(BaseModel):
+    """How much of the library's songs you've heard (each song once, whatever its versions)."""
+
+    heard: int
+    songs: int
+    share: int = Field(description="Whole per cent, rounded down (100: every song).")
+
+
 class YearListens(BaseModel):
     year: int
     listens: int
