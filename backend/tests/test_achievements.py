@@ -38,7 +38,16 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
         )  # fmt: skip
         await db.commit()
     new = (await owner.get("/api/achievements", params={"new": True})).json()["items"]
-    assert {a["id"] for a in new} == {"one-hit-wonder", "air-guitar", "sound-check", "brown-mms"}
+    # Heard so far: some of the library's songs played, so Needle Drop (5 %) and Opening Act
+    # (10 %) too.
+    assert {a["id"] for a in new} == {
+        "one-hit-wonder",
+        "air-guitar",
+        "sound-check",
+        "brown-mms",
+        "needle-drop",
+        "opening-act",
+    }
     await owner.post("/api/achievements/seen", json={"ids": [a["id"] for a in new]}, headers=CSRF)
     assert (await owner.get("/api/achievements", params={"new": True})).json()["items"] == []
 

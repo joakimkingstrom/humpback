@@ -995,6 +995,14 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class HeardSoFarOut(BaseModel):
+    """How much of the library's songs you've heard (each song once, whatever its versions)."""
+
+    heard: int
+    songs: int
+    share: int = Field(description="Whole per cent, rounded down (100: every song).")
+
+
 class ArtistLinksOut(BaseModel):
     """An artist in the library, and how many of the library's other artists are similar to
     it (by Plex's similar lists, either way: they list it, or it lists them)."""

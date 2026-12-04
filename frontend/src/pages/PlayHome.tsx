@@ -13,6 +13,7 @@ import { Dialog } from '../components/Dialog'
 import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
+import { HeardSoFar } from '../components/HeardSoFar'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -90,6 +91,7 @@ const WIDGETS: Record<string, Widget> = {
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
+  heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar serverId={id} /> },
   islands: {
     name: 'Islands',
     size: 'l',

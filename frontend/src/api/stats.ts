@@ -143,6 +143,15 @@ export function usePlaceDetail(range: string, area: MapArea, serverId: number | 
   })
 }
 
+/** Heard so far: the library's songs you've played, each once. */
+export function useHeardSoFar(serverId: number) {
+  return useQuery({
+    queryKey: ['servers', serverId, 'library', 'heard'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/heard', { params: { path: { server_id: serverId } } })),
+    staleTime: 10 * 60_000,
+  })
+}
+
 /** The artists you've listened to most (scrobbles included) who aren't in the library. */
 export function useScrobbledMissing(serverId: number | null, limit = 30) {
   return useQuery({
