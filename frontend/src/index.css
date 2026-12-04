@@ -867,3 +867,46 @@ body.sizing .side-panel {
 :root[data-pointers] [data-click='play'] {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 2v17l4.4-3.9 3 6.4 2.6-1.2-2.9-6.3H16z' fill='white' stroke='%23111' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='20.5' cy='20.5' r='6.5' fill='%23111' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M18.6 17.6v5.8l4.9-2.9z' fill='white'/%3E%3C/svg%3E") 3 2, pointer;
 }
+
+/* Holding something in Play: a ring fills around the pointer (above a finger) until the hold
+   does its thing. Shown only once it's clearly a hold, not a click. */
+.hold-ring {
+  position: fixed;
+  z-index: 90;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+  opacity: 0;
+  animation: hold-ring-show 120ms ease-out 120ms forwards;
+}
+.hold-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
+}
+.hold-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.hold-ring-track {
+  stroke: rgb(255 255 255 / 0.55);
+}
+.hold-ring-fill {
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: hold-ring-fill calc(var(--hold-ms) - 120ms) linear 120ms forwards;
+}
+@keyframes hold-ring-show {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hold-ring-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

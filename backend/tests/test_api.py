@@ -200,6 +200,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "achievements": True,
         "player": {
             "tap": "one",
+            "hold": "next",
+            "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
             "track_list": "flip",
@@ -270,6 +272,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "achievements": True,
         "player": {
             "tap": "one",
+            "hold": "next",
+            "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
             "track_list": "flip",

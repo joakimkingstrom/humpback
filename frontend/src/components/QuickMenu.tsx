@@ -50,7 +50,7 @@ export function MoreButton({ target, className = '' }: { target: MenuTarget; cla
 export function OutsideArtist({ serverId, name, className }: { serverId: number; name: string; className: string }) {
   const target: MenuTarget = { kind: 'outside', serverId, title: name }
   return (
-    <button type="button" aria-haspopup="menu" className={className} {...menuProps(target)} onClick={(e) => openQuickMenu(target, e.currentTarget)}>
+    <button type="button" aria-haspopup="menu" className={className} {...menuProps(target, true)} onClick={(e) => openQuickMenu(target, e.currentTarget)}>
       {name}
     </button>
   )
