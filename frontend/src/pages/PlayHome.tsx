@@ -17,7 +17,7 @@ import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { showError, showNote, start, usePlayer } from '../player/engine'
 import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
-import { openQuickMenu, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
+import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
 
@@ -650,7 +650,7 @@ function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: num
   const target: MenuTarget = { kind: 'artist', serverId, key: artist.key, title: artist.name, thumb: artist.thumb }
   const menu = useMenuOpeners(target)
   return (
-    <li className="group relative min-w-0 text-center" onContextMenu={menu.onContextMenu}>
+    <li className="group relative min-w-0 text-center" {...menu.props}>
       <Link to={`/library/artists/${artist.key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img src={imageUrl(serverId, artist.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow" loading="lazy" />
         <span className="mt-2 block truncate text-sm font-medium">{artist.name}</span>
@@ -681,15 +681,13 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
       {songs.map((s, i) => {
         const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
-          <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" onContextMenu={(e) => {
-            e.preventDefault()
-            openQuickMenu(target, { x: e.clientX, y: e.clientY })
-          }}>
+          <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" {...menuProps(target)}>
             <button
               type="button"
               onClick={() => void start(serverId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
               aria-label={`Play ${s.title}`}
+              data-click="play"
             >
               <span className="relative size-10 shrink-0">
                 <img src={imageUrl(serverId, s.thumb, 96) ?? undefined} alt="" className="size-10 rounded bg-surface-2 object-cover" loading="lazy" />
@@ -878,7 +876,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
   }
   return (
     <li className="group relative min-w-0">
-      <button type="button" onClick={play} aria-label={`Play ${m.title}`} className="block w-full text-left">
+      <button type="button" onClick={play} aria-label={`Play ${m.title}`} data-click="play" className="block w-full text-left">
         <MixPicture serverId={serverId} mix={m} />
         <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
         {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}

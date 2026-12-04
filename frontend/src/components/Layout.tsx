@@ -164,6 +164,12 @@ export function Layout() {
   useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
+  // Play's pointers that say what a click does (index.css); not in 2-tap mode.
+  const pointers = play && playerSettings.tap !== 'two'
+  useEffect(() => {
+    if (pointers) document.documentElement.dataset.pointers = ''
+    else delete document.documentElement.dataset.pointers
+  }, [pointers])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(
     () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),

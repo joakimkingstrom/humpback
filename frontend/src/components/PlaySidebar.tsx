@@ -431,6 +431,38 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
   const dragged = useRef(false)
   const swipes = Boolean(onRemove || onPin)
+  // A trackpad's sideways swipe too: wheel events (not passive, so the browser's back gesture
+  // doesn't take it), let go once they stop.
+  const rowEl = useRef<HTMLDivElement>(null)
+  const ends = useRef({ onRemove, onPin })
+  useEffect(() => {
+    ends.current = { onRemove, onPin }
+  })
+  useEffect(() => {
+    const el = rowEl.current
+    if (!el || !swipes) return
+    let x = 0
+    let timer = 0
+    const wheel = (ev: WheelEvent) => {
+      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY)) return
+      ev.preventDefault()
+      const { onRemove: right, onPin: left } = ends.current
+      x = Math.max(left ? -120 : 0, Math.min(right ? 120 : 0, x - ev.deltaX))
+      setDx(x)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (x > SWIPE) ends.current.onRemove?.()
+        else if (x < -SWIPE) ends.current.onPin?.()
+        x = 0
+        setDx(0)
+      }, 160)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', wheel)
+      window.clearTimeout(timer)
+    }
+  }, [swipes, rail])
   const down = (ev: ReactPointerEvent) => {
     if (ev.button !== 0) return
     drag.current = { x: ev.clientX, y: ev.clientY, on: false, id: ev.pointerId }
@@ -475,7 +507,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   const pic = (
     <span className={`relative block shrink-0 ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'} ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}>
       {e.pic ? (
-        <img src={e.pic} alt="" loading="lazy" className={`size-full object-cover ${shape}`} />
+        <img src={e.pic} alt="" loading="lazy" draggable={false} className={`size-full object-cover ${shape}`} />
       ) : (
         <span className={`flex size-full items-center justify-center text-white ${shape}`} style={{ background: e.colour ? `radial-gradient(120% 90% at 20% 10%, ${e.colour}, #111 85%)` : 'var(--color-surface-2)' }}>
           <Icon d={e.colour ? 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4' : 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'} className="size-4" />
@@ -486,7 +518,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   if (rail)
     return (
       <Tooltip content={e.title} className="h-11 items-center justify-center">
-        <button type="button" aria-label={e.title} onContextMenu={menu.onContextMenu} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
+        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
           {pic}
         </button>
       </Tooltip>
@@ -502,10 +534,14 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
         </span>
       )}
       <div
+        ref={rowEl}
         data-testid={swipes ? 'swipe-row' : undefined}
+        // (Not the browser's own drag of its picture.)
+        onDragStart={(ev) => ev.preventDefault()}
         className={`group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
-        onContextMenu={menu.onContextMenu}
+        // (Its own pointer handlers swipe it: only the right click here.)
+        onContextMenu={menu.props.onContextMenu}
         onPointerDown={swipes ? down : undefined}
         onPointerMove={swipes ? move : undefined}
         onPointerUp={up}

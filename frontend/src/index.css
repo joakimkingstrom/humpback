@@ -857,3 +857,13 @@ body.sizing .side-panel {
     transform: none;
   }
 }
+
+/* Play: what a click does, in the pointer (in the app's style): an arrow where it opens a page,
+   a triangle where it plays. Real play buttons keep the hand. Not in 2-tap mode, where a click
+   opens the menu. (Set on <html> by the layout.) */
+:root[data-pointers] :is(a[href^='/library/albums/'], a[href^='/library/artists/'], [data-click='open']) {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 2v17l4.4-3.9 3 6.4 2.6-1.2-2.9-6.3H16z' fill='white' stroke='%23111' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='20.5' cy='20.5' r='6.5' fill='%23111' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M17.5 20.5h5.6M20.6 18l2.5 2.5-2.5 2.5' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, pointer;
+}
+:root[data-pointers] [data-click='play'] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 2v17l4.4-3.9 3 6.4 2.6-1.2-2.9-6.3H16z' fill='white' stroke='%23111' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='20.5' cy='20.5' r='6.5' fill='%23111' stroke='white' stroke-width='1.5'/%3E%3Cpath d='M18.6 17.6v5.8l4.9-2.9z' fill='white'/%3E%3C/svg%3E") 3 2, pointer;
+}

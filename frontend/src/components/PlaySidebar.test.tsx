@@ -178,6 +178,11 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.pointerMove(row, { clientX: 110, clientY: 11, pointerId: 1 })
   fireEvent.pointerUp(row, { clientX: 110, clientY: 11, pointerId: 1 })
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] } | undefined)?.hidden).toEqual(['playlist:4']))
+  // A trackpad's sideways swipe right unpins Road trip.
+  const pinned = screen.getByRole('region', { name: 'Pinned' })
+  const pinnedRow = within(pinned).getByText('Road trip').closest('[data-testid=swipe-row]')!
+  for (let i = 0; i < 4; i++) fireEvent.wheel(pinnedRow, { deltaX: -25, deltaY: 0 })
+  await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).queryByText('Road trip')).toBeNull())
   // The plus buttons, and the sidebar's own editor.
   expect(screen.getByRole('button', { name: 'A new station' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'A new playlist' })).toBeTruthy()

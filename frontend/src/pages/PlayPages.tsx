@@ -68,8 +68,9 @@ export function RadioTile({ serverId, station, colour, playing }: { serverId: nu
   return (
     <button
       type="button"
-      onContextMenu={menu.onContextMenu}
+      {...menu.props}
       onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station }, station.title)}
+      data-click="play"
       className="group relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
       style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
       aria-label={`Play ${station.title}`}
@@ -95,7 +96,7 @@ export function AlbumTile({ serverId, album: a }: { serverId: number; album: { r
   const target = { kind: 'album' as const, serverId, key: a.rating_key, title: a.title, artist: a.artist_title, artistKey: a.artist_rating_key, thumb: a.thumb }
   const menu = useMenuOpeners(target)
   return (
-    <li className="group relative min-w-0" onContextMenu={menu.onContextMenu}>
+    <li className="group relative min-w-0" {...menu.props}>
       <Link to={`/library/albums/${a.rating_key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img src={imageUrl(serverId, a.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
         <span className="mt-2 block truncate text-sm font-medium">{a.title}</span>

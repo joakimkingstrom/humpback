@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
@@ -20,7 +20,7 @@ import {
   type PlayerState,
   setItemRating,
 } from '../player/engine'
-import { openQuickMenu } from '../player/quickMenu'
+import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
@@ -513,26 +513,22 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   useLayoutEffect(() => {
     scrollRowToTop(list.current?.querySelector<HTMLElement>('[data-now]') ?? null)
   }, [item.item_id, rows.length])
-  // A right click: the track's menu (one in the queue: Play next moves it up, or it's taken
-  // out; not on a station's secret album back).
-  const menu = (e: ReactMouseEvent, row: (typeof rows)[number]) => {
-    e.preventDefault()
+  // A right click (or a hold): the track's menu (one in the queue: Play next moves it up, or
+  // it's taken out; not on a station's secret album back).
+  const menuOf = (row: (typeof rows)[number]): MenuTarget => {
     const q = row.itemId !== null ? player.items.find((x) => x.item_id === row.itemId) : undefined
-    openQuickMenu(
-      {
-        kind: 'song',
-        serverId,
-        key: row.key,
-        title: row.title,
-        artist: q?.artist ?? item.artist,
-        album: q?.album ?? item.album,
-        albumKey: q?.album_rating_key ?? item.album_rating_key,
-        artistKey: q?.artist_rating_key ?? item.artist_rating_key,
-        thumb: q?.thumb ?? item.thumb,
-        queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
-      },
-      { x: e.clientX, y: e.clientY },
-    )
+    return {
+      kind: 'song',
+      serverId,
+      key: row.key,
+      title: row.title,
+      artist: q?.artist ?? item.artist,
+      album: q?.album ?? item.album,
+      albumKey: q?.album_rating_key ?? item.album_rating_key,
+      artistKey: q?.artist_rating_key ?? item.artist_rating_key,
+      thumb: q?.thumb ?? item.thumb,
+      queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
+    }
   }
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
@@ -557,13 +553,14 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           const moar = row.itemId !== null && player.moar.includes(row.itemId)
           const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined} onContextMenu={(e) => menu(e, row)}>
+            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined} {...menuProps(menuOf(row))}>
               <button
                 type="button"
                 data-song
                 // (A station's own album back: to read, not to play from, so its rules hold.)
                 disabled={secret}
                 onClick={() => play(row)}
+                data-click="play"
                 className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
@@ -631,10 +628,21 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
     <div className="space-y-6">
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
-        <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
+        <h2
+          className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
+          {...menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })}
+        >
+          {item.title}
+        </h2>
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
-            <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
+            <button
+              type="button"
+              onClick={() => go(`/library/artists/${item.artist_rating_key}`)}
+              data-click="open"
+              className="hover:text-text hover:underline"
+              {...menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
+            >
               {item.artist}
             </button>
           ) : (
@@ -644,7 +652,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             <>
               {' · '}
               {item.album_rating_key ? (
-                <button type="button" onClick={() => go(`/library/albums/${item.album_rating_key}`)} className="hover:text-text hover:underline">
+                <button
+                  type="button"
+                  onClick={() => go(`/library/albums/${item.album_rating_key}`)}
+                  data-click="open"
+                  className="hover:text-text hover:underline"
+                  {...menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })}
+                >
                   {item.album}
                 </button>
               ) : (

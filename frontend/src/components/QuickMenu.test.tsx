@@ -16,8 +16,10 @@ beforeEach(() => {
       const url = new URL(input.url).pathname
       if (input.method === 'POST') {
         posted.push({ url, body: await input.json() })
+        if (url === '/api/servers/5/ratings') return json({ rating_key: 300, item_type: 'track', user_rating: 8 })
         return json({ id: 9, name: 'x' })
       }
+      if (url === '/api/servers/5/ratings/300') return json({ rating_key: 300, item_type: 'track', user_rating: 6 })
       if (url === '/api/servers/5/playlists') return json([{ id: 4, name: 'Rainy Sunday' }])
       if (url === '/api/servers/5/library/albums/200') return json({ rating_key: 200, title: 'OK Computer', tracks: [{ rating_key: 300 }, { rating_key: 301 }] })
       return json({ detail: 'no' }, 404)
@@ -59,4 +61,15 @@ it("makes a new playlist of an album's songs", async () => {
   await waitFor(() => expect(posted).toHaveLength(1))
   expect(posted[0]).toMatchObject({ url: '/api/servers/5/playlists', body: { name: 'Mine', definition: { tracks: [300, 301], order: 'listed' } } })
   expect(await screen.findByText('Added to Mine')).toBeTruthy()
+})
+
+it('rates from the top of the menu, then closes', async () => {
+  show()
+  act(() => openQuickMenu({ kind: 'song', serverId: 5, key: 300, title: 'Airbag' }, { x: 10, y: 10 }))
+  const stars = screen.getByRole('slider', { name: 'Rate the track' })
+  await waitFor(() => expect(stars.getAttribute('aria-valuenow')).toBe('3'))
+  fireEvent.keyDown(stars, { key: '4' })
+  expect(await screen.findByRole('img', { name: 'Saved' })).toBeTruthy()
+  expect(posted).toEqual([{ url: '/api/servers/5/ratings', body: { rating_key: 300, rating: 8 } }])
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 })
