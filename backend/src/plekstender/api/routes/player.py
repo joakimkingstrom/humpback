@@ -628,7 +628,7 @@ async def recently_played(
     )
     return [
         HubItemOut(kind="album", rating_key=a.rating_key, title=a.title, subtitle=by, thumb=a.thumb)
-        for a, by in rows.tuples()
+        for a, by in rows.all()
     ]
 
 
@@ -731,21 +731,21 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
     machine = us.server.machine_identifier
     if body.kind == "songs":
         if not body.rating_keys:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No tracks")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
         return songs_uri(machine, body.rating_keys)
     if body.kind == "station":
         if not body.station:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which station?")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
         query = "?type=10" if "/station/" in body.station else ""
         if body.max_degrees:
             query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
         return library_uri(machine, body.station + query)
     if body.kind == "mix":
         if not body.mix or ".." in body.mix:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which mix?")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which mix?")
         return library_uri(machine, body.mix)
     if body.key is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which one?")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
     if body.kind == "playlist":
         return library_uri(machine, f"/playlists/{body.key}/items")
     return library_uri(machine, f"/library/metadata/{body.key}")

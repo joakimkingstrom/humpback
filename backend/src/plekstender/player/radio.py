@@ -252,7 +252,7 @@ async def _years(db: AsyncSession, us: UserServer, songs: list[Song]) -> dict[in
             Album.server_id == us.server_id, Album.rating_key.in_(keys), Album.year.is_not(None)
         )
     )
-    return {key: year for key, year in rows.tuples() if year is not None}
+    return {key: year for key, year in rows.all() if year is not None}
 
 
 def _seeds(spec: StationSpec, allowed: list[Song]) -> list[Song]:
