@@ -102,6 +102,9 @@ export function PlayHomePage() {
   const [order, setOrder] = useState<string[] | null>(null) // (while editing)
   const [sized, setSized] = useState<Record<string, Box> | null>(null) // (while editing)
   const [resetting, setResetting] = useState(false)
+  // What the page was when editing began (as saved), for Cancel; and whether it's changed.
+  const before = useRef<{ play_home: string[] | null; play_home_sizes: Record<string, Size>; play_home_boxes: Record<string, Box> } | null>(null)
+  const [changed, setChanged] = useState(false)
   if (blocker) return blocker
   const serverId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
@@ -114,12 +117,25 @@ export function PlayHomePage() {
   const boxes: Record<string, Box> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, OF_SIZE[w.size]])), ...(sized ?? savedBoxes()) }
   const put = (next: string[]) => {
     setOrder(next)
+    setChanged(true)
     save.mutate({ play_home: next })
   }
   const resize = (id: string, box: Box) => {
     const next = { ...(sized ?? savedBoxes()), [id]: box }
     setSized(next)
+    setChanged(true)
     save.mutate({ play_home_boxes: next })
+  }
+  const stop = () => {
+    setEditing(false)
+    setOrder(null)
+    setSized(null)
+    setChanged(false)
+  }
+  // Cancel: back to how it was (saved again, when anything changed).
+  const cancel = () => {
+    if (changed && before.current) save.mutate(before.current)
+    stop()
   }
   return (
     <div>
@@ -132,13 +148,14 @@ export function PlayHomePage() {
                 Reset
               </button>
             </Tooltip>
+            <Tooltip content="Put it back as it was (Esc)">
+              <button type="button" onClick={cancel} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text">
+                Cancel
+              </button>
+            </Tooltip>
             <button
               type="button"
-              onClick={() => {
-                setEditing(false)
-                setOrder(null)
-                setSized(null)
-              }}
+              onClick={stop}
               className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong"
             >
               Done
@@ -150,6 +167,8 @@ export function PlayHomePage() {
               type="button"
               aria-label="Change what's here"
               onClick={() => {
+                const p = me.data?.preferences
+                before.current = { play_home: p?.play_home ?? null, play_home_sizes: p?.play_home_sizes ?? {}, play_home_boxes: p?.play_home_boxes ?? {} }
                 setOrder(saved)
                 setSized(savedBoxes())
                 setEditing(true)
@@ -165,7 +184,7 @@ export function PlayHomePage() {
       </div>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
-      <WidgetList serverId={serverId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} />
+      <WidgetList serverId={serverId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
       {resetting && (
         <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
@@ -175,6 +194,7 @@ export function PlayHomePage() {
                 onClick={() => {
                   setOrder(STANDARD)
                   setSized({})
+                  setChanged(true)
                   save.mutate({ play_home: null, play_home_sizes: {}, play_home_boxes: {} })
                   setResetting(false)
                 }}
@@ -204,6 +224,7 @@ function WidgetList({
   editing,
   onChange,
   onResize,
+  onCancel,
 }: {
   serverId: number
   shown: string[]
@@ -211,8 +232,19 @@ function WidgetList({
   editing: boolean
   onChange: (next: string[]) => void
   onResize: (id: string, box: Box) => void
+  /** Esc while editing (not while a dialog or a list of choices is open: Esc closes that). */
+  onCancel: () => void
 }) {
   const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!editing) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="listbox"]')) return
+      onCancel()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [editing, onCancel])
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   const before = useRef(new Map<string, { x: number; y: number }>())
 

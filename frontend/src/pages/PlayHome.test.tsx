@@ -132,3 +132,21 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
   await waitFor(() => expect(posted.find((p) => p.url.endsWith('/playlists/import'))?.body).toEqual({ name: 'Radiohead Mix', rating_keys: [300, 301] }))
 })
 
+
+it('cancels the editing, with its button or Esc: back as it was', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['added']))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: ['added', 'yearago'], play_home_sizes: { added: 's' }, play_home_boxes: {} }))
+  expect(await screen.findByRole('region', { name: 'A year ago' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+
+  // Esc does the same; nothing changed, nothing saved.
+  const count = saved.length
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+  expect(saved.length).toBe(count)
+})
