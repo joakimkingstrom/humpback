@@ -532,6 +532,7 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
       queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
     }
   }
+  const playable = !secret && (!player.station || player.station.rules.skip)
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
@@ -559,10 +560,11 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
               <button
                 type="button"
                 data-song
-                // (A station's own album back: to read, not to play from, so its rules hold.)
-                disabled={secret}
+                // (A station's own album back, or a real radio, where nothing's skipped to: to
+                // read, not to play from, so its rules hold; no play pointer either.)
+                disabled={!playable}
                 onClick={() => play(row)}
-                data-click="play"
+                data-click={playable ? 'play' : undefined}
                 className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
