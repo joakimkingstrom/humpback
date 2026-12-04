@@ -518,7 +518,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   if (rail)
     return (
       <Tooltip content={e.title} className="h-11 items-center justify-center">
-        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
+        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} data-click="open" className="rounded-md">
           {pic}
         </button>
       </Tooltip>
@@ -554,6 +554,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
             type="button"
             aria-label={`Play ${e.title}`}
             onClick={(ev) => click(ev, e.play)}
+            data-click="play"
             className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 ${e.round ? 'rounded-full' : 'rounded-[5px]'}`}
           >
             <svg viewBox="0 0 12 12" className="ml-0.5 size-3" aria-hidden>
@@ -562,7 +563,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
           </button>
         )}
       </span>
-      <button type="button" onClick={(ev) => click(ev, e.open)} className={`min-w-0 flex-1 text-left ${FADE}`}>
+      <button type="button" onClick={(ev) => click(ev, e.open)} data-click="open" className={`min-w-0 flex-1 text-left ${FADE}`}>
         <span className={`block truncate text-[length:var(--sb-title,13px)] font-medium ${playing ? 'text-accent' : ''}`}>{e.title}</span>
         {e.subtitle && <span className="block truncate text-[length:var(--sb-sub,11.5px)] text-muted">{e.subtitle}</span>}
       </button>
@@ -651,6 +652,7 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
           disabled={busy}
           aria-label={`Resume the session from ${stamp}`}
           onClick={() => void resume()}
+          data-click="play"
           className={`flex w-full min-w-0 items-center gap-2.5 px-1.5 py-1.5 text-left disabled:opacity-60 ${rail ? 'justify-center' : ''}`}
         >
           <span className={`flex shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'}`}>

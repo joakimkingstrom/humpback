@@ -5,6 +5,7 @@ import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
+import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
 import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
 import { setQuality } from '../player/quality'
@@ -217,7 +218,11 @@ export function Layout() {
   // The user's accent colour, worked out for the current theme.
   // Or, with the setting on, colours from the cover that's playing.
   const cover = usePlayingColour(me?.preferences?.cover_colours === true)
-  useEffect(() => applyAppColours(accent, cover, theme), [accent, cover, theme])
+  useEffect(() => {
+    applyAppColours(accent, cover, theme)
+    // (Play's pointers are drawn in them.)
+    applyPointers()
+  }, [accent, cover, theme])
   useAppTime(Boolean(me))
   // A theme saved to the account wins over this browser's own choice.
   const savedTheme = me?.preferences?.theme ?? null
