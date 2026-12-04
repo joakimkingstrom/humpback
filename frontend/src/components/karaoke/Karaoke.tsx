@@ -5,7 +5,7 @@ import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
 import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
 import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
-import { openTvWindow, setTvKaraoke, tvWindowGoing, useTvWindowOpen, type TvItem } from '../../player/tv'
+import { openTvWindow, setTvKaraoke, TV_WINDOW_ICON, tvWindowGoing, useTvWindowOpen, type TvItem } from '../../player/tv'
 import { Tooltip } from '../Tooltip'
 import './karaoke.css'
 
@@ -139,9 +139,9 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               </button>
             ))}
           </div>
-          <Tooltip content={tvWindow ? 'The TV window is open' : 'Open a TV window: the lyrics big, without controls, to put on a TV or a second screen'}>
-            <button type="button" className="ko-round ko-glass" aria-label="Open a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
-              <Icon d="M3 5h18v12H3zM8 21h8M12 17v4" />
+          <Tooltip content={tvWindow ? 'The TV window is open (bring it forward)' : 'Show the lyrics in their own window, for a TV or a second screen'}>
+            <button type="button" className="ko-round ko-glass" aria-label="Show it in a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
+              <Icon d={TV_WINDOW_ICON} />
             </button>
           </Tooltip>
         </div>

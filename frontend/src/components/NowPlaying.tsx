@@ -33,6 +33,7 @@ import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
+import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
@@ -210,6 +211,7 @@ function View({
         <RoundButton label="Full screen" onClick={fullscreen}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </RoundButton>
+        <TvWindowButton />
         <RoundButton label="Close now playing" onClick={closeNowPlaying}>
           <path d="m6 9 6 6 6-6" />
         </RoundButton>

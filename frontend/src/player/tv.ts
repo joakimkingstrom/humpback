@@ -63,6 +63,14 @@ function send() {
   chan()?.postMessage({ type: 'state', state } satisfies Message)
 }
 
+/** Its button's icon: a screen with a small arrow out of it. */
+export const TV_WINDOW_ICON = 'M3 4.5h18v12H3zM8 20.5h8M12 16.5v4M10 12.5l4-4M11 8.5h3v3'
+
+/** A Mac (not an iPad, which says it's one too): AirPlay to a TV is a separate display there. */
+export function isMac(ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints ?? 0): boolean {
+  return /Macintosh/.test(ua) && touchPoints <= 1
+}
+
 let opening = 0 // when the TV window was last opened from here
 
 /** Open the TV window (or bring it forward). (Opening it takes this window out of full screen:
