@@ -60,3 +60,41 @@ export function useTheme() {
   }, [theme])
   return [theme, choose, choice] as const
 }
+
+// --- the style: Soft (the app's own) or Pop (the website's look) ----------------------------
+
+export type Style = 'soft' | 'pop'
+let unstoredStyle: Style = 'soft'
+const styleListeners = new Set<() => void>()
+
+function chosenStyle(): Style {
+  try {
+    return localStorage.getItem('style') === 'pop' ? 'pop' : unstoredStyle
+  } catch {
+    return unstoredStyle
+  }
+}
+
+function chooseStyle(next: Style) {
+  try {
+    localStorage.setItem('style', next)
+  } catch {
+    unstoredStyle = next
+  }
+  styleListeners.forEach((listener) => listener())
+}
+
+/** The style in use (kept in this browser, as the theme is), and a way to change it. */
+export function useStyle() {
+  const style = useSyncExternalStore((l) => {
+    styleListeners.add(l)
+    return () => {
+      styleListeners.delete(l)
+    }
+  }, chosenStyle)
+  useEffect(() => {
+    if (style === 'pop') document.documentElement.dataset.style = 'pop'
+    else delete document.documentElement.dataset.style
+  }, [style])
+  return [style, chooseStyle] as const
+}

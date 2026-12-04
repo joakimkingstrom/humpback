@@ -232,6 +232,7 @@ const DEFAULT_PREFERENCES: Schemas['Preferences'] = {
   skip_threshold: 80,
   phone_start: 'rate',
   theme: null,
+  style: null,
   achievements: true,
   lyrics_icons: false,
   track_previews: false,

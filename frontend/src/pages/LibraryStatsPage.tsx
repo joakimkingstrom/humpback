@@ -144,7 +144,7 @@ function CountTile({
       </span>
     </>
   )
-  const box = 'group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
+  const box = 'pop-card group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
   const tip = heard ? `${share}% heard: ${formatCount(done)} of ${formatCount(all)} ${what[1]}` : undefined
   return to && heard ? (
     <Link

@@ -944,3 +944,64 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
     right center / 0.8em 0.8em no-repeat;
 }
+
+/* Style: Pop (the website's look), beside Soft (the app's own). Set on <html> as data-style.
+   Small corners; cards with a 2px border and a solid shadow in the text colour; the other
+   shadows solid too; bolder headings; and tiles that pop up and to the left on hover, their
+   shadow appearing behind them. The colours (the accent, light or dark, from what's playing)
+   are the theme's, as ever. */
+:root[data-style='pop'] {
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 5px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
+}
+:root[data-style='pop'] .pop-card {
+  border-width: 2px;
+  border-color: var(--color-text);
+  box-shadow: 5px 5px 0 var(--color-text);
+}
+:root[data-style='pop'] .shadow-sm {
+  --tw-shadow: 2px 2px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
+}
+:root[data-style='pop'] :is(.shadow, .shadow-md, .shadow-lg) {
+  --tw-shadow: 4px 4px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
+}
+:root[data-style='pop'] :is(.shadow-xl, .shadow-2xl) {
+  --tw-shadow: 7px 7px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
+}
+:root[data-style='pop'] :is(h1, h2) {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* (Tiles: no soft lift, but up and to the left, a solid shadow behind.) */
+:root[data-style='pop'] .tile-lift > li:hover {
+  transform: translate(-4px, -4px);
+}
+:root[data-style='pop'] .tile-lift > li :is(img, .aspect-square) {
+  outline: 2px solid transparent;
+  transition:
+    box-shadow 180ms ease,
+    outline-color 180ms ease;
+}
+:root[data-style='pop'] .tile-lift > li:hover :is(img, .aspect-square) {
+  outline-color: var(--color-text);
+  box-shadow: 7px 7px 0 var(--color-text);
+}
+:root[data-style='pop'] a.pop-card:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 8px 8px 0 var(--color-text);
+}
+:root[data-style='pop'] a.pop-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style='pop'] :is(.tile-lift > li:hover, a.pop-card:hover) {
+    transform: none;
+  }
+}
