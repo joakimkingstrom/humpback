@@ -39,10 +39,15 @@ export function PlayRadiosPage() {
   )
 }
 
-const RADIO_COLOURS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#8b5cf6', '#e24a8d']
+export const RADIO_COLOURS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#8b5cf6', '#e24a8d']
+
+/** The radios Plex offers for the library. */
+export function usePlexStations(serverId: number) {
+  return useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
+}
 
 export function Stations({ serverId, large = false }: { serverId: number; large?: boolean }) {
-  const stations = useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
+  const stations = usePlexStations(serverId)
   const player = usePlayer()
   if (stations.isPending) return <Spinner />
   if (stations.isError) return <Notice tone="error">{errorMessage(stations.error)}</Notice>
@@ -58,7 +63,7 @@ export function Stations({ serverId, large = false }: { serverId: number; large?
   )
 }
 
-function RadioTile({ serverId, station, colour, playing }: { serverId: number; station: Station; colour: string; playing: boolean }) {
+export function RadioTile({ serverId, station, colour, playing }: { serverId: number; station: Station; colour: string; playing: boolean }) {
   const menu = useMenuOpeners({ kind: 'station', serverId, station: station.station, title: station.title })
   return (
     <button
