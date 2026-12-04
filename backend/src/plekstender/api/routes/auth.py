@@ -171,7 +171,10 @@ async def check_plex_pin(
 
     now = dt.datetime.now(dt.UTC)
     if user is None:
-        user = User(plex_account_id=account.id, plex_token_enc="")
+        # A new account is offered the tour once (accounts from before it aren't).
+        user = User(
+            plex_account_id=account.id, plex_token_enc="", preferences={"tour_offered": False}
+        )
         db.add(user)
     user.plex_uuid = account.uuid
     user.username = account.username

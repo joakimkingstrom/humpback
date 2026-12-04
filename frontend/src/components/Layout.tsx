@@ -28,6 +28,7 @@ import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
+import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
 import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
@@ -118,6 +119,7 @@ function ModeSwitch({ play }: { play: boolean }) {
               navigate(explorePath())
             })
           }
+          data-tour="mode"
           className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
         >
           <span aria-hidden>←</span> Explore
@@ -131,6 +133,7 @@ function ModeSwitch({ play }: { play: boolean }) {
       <button
         type="button"
         onClick={() => switchMode(() => navigate(enterPlay()))}
+        data-tour="mode"
         className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -379,6 +382,8 @@ export function Layout() {
         <NowPlayingBar />
         <QuickMenu />
         <GetStarted />
+        {import.meta.env.MODE !== 'demo' && <TourOffer />}
+        <TourHost />
         <NowPlaying />
         <Karaoke />
         <TvKaraokeFeed />

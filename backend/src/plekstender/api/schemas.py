@@ -453,6 +453,11 @@ class Preferences(BaseModel):
         "here: from `play_home_sizes`, else the widget's own).",
         max_length=40,
     )
+    tour_offered: bool | None = Field(
+        default=None,
+        description="The tour (Show me around): False until it's been offered, once, to a new "
+        "account; None for accounts from before it (never offered).",
+    )
 
 
 class UserOut(BaseModel):

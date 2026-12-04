@@ -13208,6 +13208,11 @@ export interface components {
             play_home_boxes?: {
                 [key: string]: components["schemas"]["HomeBox"];
             };
+            /**
+             * Tour Offered
+             * @description The tour (Show me around): False until it's been offered, once, to a new account; None for accounts from before it (never offered).
+             */
+            tour_offered?: boolean | null;
         };
         /** PresetRoleIn */
         PresetRoleIn: {
