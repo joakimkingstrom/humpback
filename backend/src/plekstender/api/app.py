@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 
 from plekstender import __version__, origins, tailscale
 from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
@@ -121,11 +121,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Plekstender",
         version=__version__,
         lifespan=lifespan,
-        docs_url="/api/docs",
+        # Our own (below): FastAPI's loads Swagger UI from a CDN, which the CSP blocks.
+        docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
     app.state.rate_limiter = RateLimiter()
+
+    # The API's interactive description: Swagger UI built into the frontend (api-docs.html),
+    # so it loads from here. In development Vite serves that page itself.
+    @app.get("/api/docs", include_in_schema=False)
+    async def api_docs() -> Response:
+        page = settings.static_dir / "api-docs.html" if settings.static_dir else None
+        if page is not None and page.is_file():
+            return FileResponse(page)
+        return RedirectResponse("/api-docs.html")
+
     app.add_middleware(CSRFMiddleware, settings=settings)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
 

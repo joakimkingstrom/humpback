@@ -15,6 +15,8 @@ export default defineConfig({
   },
   build: {
     sourcemap: true,
+    // The app, and the API docs page (served at /api/docs).
+    rolldownOptions: { input: { index: 'index.html', apiDocs: 'api-docs.html' } },
   },
   test: {
     environment: 'jsdom',

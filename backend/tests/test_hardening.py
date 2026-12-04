@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -103,3 +104,25 @@ async def test_a_code_is_made_if_start_up_couldnt(clean_db: None, app: FastAPI) 
     assert first.status_code == 409 and "written to the web app's log" in first.json()["detail"]
     again = await client.post("/api/auth/plex/pin", json={"setup_code": SETUP_CODE}, headers=CSRF)
     assert again.status_code == 200
+
+
+@pytest.mark.parametrize("built", [True, False])
+async def test_the_api_docs_load_from_the_app(built: bool, tmp_path: Path) -> None:
+    """FastAPI's own docs page loads Swagger UI from a CDN, which the CSP blocks (a blank page):
+    ours is the frontend's api-docs.html; in development, Vite's copy."""
+    from plekstender.api.app import create_app
+
+    (tmp_path / "index.html").write_text("<p>app</p>")
+    if built:
+        page = '<script type="module" src="/assets/apiDocs.js"></script>'
+        (tmp_path / "api-docs.html").write_text(page)
+    app = create_app(get_settings().model_copy(update={"static_dir": tmp_path}))
+    async with client_for(app) as client:
+        resp = await client.get("/api/docs")
+    if built:
+        assert resp.status_code == 200
+        assert "apiDocs.js" in resp.text
+        assert "script-src 'self'" in resp.headers["content-security-policy"]
+    else:
+        assert resp.status_code == 307
+        assert resp.headers["location"] == "/api-docs.html"
