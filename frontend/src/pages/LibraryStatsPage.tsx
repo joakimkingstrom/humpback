@@ -300,21 +300,30 @@ function SeenLive({ serverId }: { serverId: number }) {
         {s.artists.length > 0 ? (
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their tracks seen live</p>
-            {/* A row, sideways to the rest. */}
+            {/* Bars standing up, side by side (sideways to the rest): each artist's share of
+                their tracks seen live, the share above it and the artist below. */}
             <ol
-              className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-1 pb-1 [&>li]:snap-start"
+              className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-1 [&>li]:snap-start"
               aria-label="Artists with the most of their tracks seen live"
             >
               {s.artists.map((a) => (
-                <li key={a.rating_key} className="w-36 shrink-0">
-                  <Link to={`/library/artists/${a.rating_key}`} className="group block text-center">
-                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={160} round className="mx-auto size-28 text-sm" />
-                    <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{a.title}</span>
-                    <span className="block text-xs tabular-nums text-muted">
-                      {formatCount(a.seen)} of {formatCount(a.tracks)} · <span className="font-semibold text-text">{formatShare(a.seen, a.tracks)}</span>
+                <li key={a.rating_key} className="w-24 shrink-0">
+                  <Link
+                    to={`/library/artists/${a.rating_key}`}
+                    className="group flex flex-col items-center text-center"
+                    aria-label={`${a.title}: ${formatCount(a.seen)} of ${formatCount(a.tracks)} tracks seen live, ${formatShare(a.seen, a.tracks)}`}
+                  >
+                    <span className="text-sm font-semibold tabular-nums">{formatShare(a.seen, a.tracks)}</span>
+                    <span className="mt-1 flex h-36 w-10 items-end overflow-hidden rounded-md bg-surface-2" aria-hidden>
+                      <span
+                        className="block w-full rounded-md bg-accent transition-[height] duration-700"
+                        style={{ height: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }}
+                      />
                     </span>
-                    <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }} />
+                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} round className="mt-2 size-14 text-xs" />
+                    <span className="mt-1.5 block w-full truncate text-xs font-medium group-hover:underline">{a.title}</span>
+                    <span className="block text-[11px] tabular-nums text-muted">
+                      {formatCount(a.seen)} of {formatCount(a.tracks)}
                     </span>
                   </Link>
                 </li>
