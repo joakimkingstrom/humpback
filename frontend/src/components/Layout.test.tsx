@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
 const me = { id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: false, preferences: { accent: null, skip_threshold: 80, phone_start: 'rate' } }
@@ -27,6 +27,8 @@ function phone(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }))
 }
 
+// (These have no server: Get started is put off, as if they'd said Later.)
+beforeEach(() => sessionStorage.setItem('plekstender-get-started-later', '1'))
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
