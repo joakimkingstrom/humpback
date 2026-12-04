@@ -844,6 +844,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/artist-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Links
+         * @description Islands: the artists with the fewest similar artists in the library (the ones played
+         *     most first); hubs: the most. For Play's home.
+         */
+        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
@@ -7731,6 +7752,23 @@ export interface components {
             background: boolean;
             /** Logo */
             logo: boolean;
+        };
+        /**
+         * ArtistLinksOut
+         * @description An artist in the library, and how many of the library's other artists are similar to
+         *     it (by Plex's similar lists, either way: they list it, or it lists them).
+         */
+        ArtistLinksOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /** Links */
+            links: number;
+            /** Plays */
+            plays: number;
         };
         /** ArtistNeighbourOut */
         ArtistNeighbourOut: {
@@ -17472,6 +17510,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TracklistsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_links_api_servers__server_id__library_artist_links_get: {
+        parameters: {
+            query?: {
+                order?: "islands" | "hubs";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistLinksOut"][];
                 };
             };
             /** @description Validation Error */

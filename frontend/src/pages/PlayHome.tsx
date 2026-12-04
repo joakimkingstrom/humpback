@@ -91,6 +91,13 @@ const WIDGETS: Record<string, Widget> = {
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
+  islands: {
+    name: 'Islands',
+    size: 'l',
+    about: 'Your artists with the fewest similar artists in your library',
+    body: (id) => <ArtistLinks serverId={id} order="islands" />,
+  },
+  hubs: { name: 'Hubs', size: 'l', about: 'Your artists with the most similar artists in your library', body: (id) => <ArtistLinks serverId={id} order="hubs" /> },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
@@ -693,7 +700,32 @@ function TopArtists({ serverId }: { serverId: number }) {
   )
 }
 
-function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: number; name: string; thumb: string | null } }) {
+/** Islands and hubs: your artists by how many of their similar artists (Plex's lists, either
+ * way) are in your library, the fewest or the most. */
+function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' | 'hubs' }) {
+  const found = useQuery({
+    queryKey: ['servers', serverId, 'library', 'artist-links', order],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/artist-links', { params: { path: { server_id: serverId }, query: { order, limit: MOST_TILES } } })),
+    staleTime: 10 * 60_000,
+  })
+  if (found.isPending) return <Spinner />
+  const artists = found.data ?? []
+  if (!artists.length) return <Empty text="Plex hasn't said which artists are similar yet (it does once the library's synced)." />
+  return (
+    <Strip>
+      {artists.map((a) => (
+        <ArtistTile
+          key={a.rating_key}
+          serverId={serverId}
+          artist={{ key: a.rating_key, name: a.title, thumb: a.thumb }}
+          note={a.links === 0 ? 'No similar artists here' : `${a.links} similar ${a.links === 1 ? 'artist' : 'artists'} here`}
+        />
+      ))}
+    </Strip>
+  )
+}
+
+function ArtistTile({ serverId, artist, note }: { serverId: number; artist: { key: number; name: string; thumb: string | null }; note?: string }) {
   const target: MenuTarget = { kind: 'artist', serverId, key: artist.key, title: artist.name, thumb: artist.thumb }
   const menu = useMenuOpeners(target)
   return (
@@ -701,6 +733,7 @@ function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: num
       <Link to={`/library/artists/${artist.key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img src={imageUrl(serverId, artist.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow" loading="lazy" />
         <span className="mt-2 block truncate text-sm font-medium">{artist.name}</span>
+        {note && <span className="block truncate text-xs text-muted">{note}</span>}
       </Link>
       {!menu.twoTap && (
         <span className="absolute right-1 top-1 rounded-full bg-black/55 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [&>button]:text-white">

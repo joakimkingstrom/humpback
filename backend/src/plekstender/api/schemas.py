@@ -990,6 +990,17 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class ArtistLinksOut(BaseModel):
+    """An artist in the library, and how many of the library's other artists are similar to
+    it (by Plex's similar lists, either way: they list it, or it lists them)."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    links: int
+    plays: int
+
+
 class YearListens(BaseModel):
     year: int
     listens: int

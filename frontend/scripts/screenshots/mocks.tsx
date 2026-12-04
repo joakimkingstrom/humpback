@@ -127,6 +127,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Islands and hubs: the artists by how many of their similar artists are in the library.
+  [/^\/api\/servers\/1\/library\/artist-links$/, 'GET', (_, url) => { const hubs = url.searchParams.get('order') !== 'islands'; return Array.from({ length: 12 }, (_, i) => { const a = hubs ? i : N - 1 - i; const links = hubs ? 14 - i : Math.floor(i / 3); return { rating_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 } }) }],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],
   [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],
