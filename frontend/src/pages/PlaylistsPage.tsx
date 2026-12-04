@@ -802,6 +802,8 @@ type Draft = {
   tracks: SeedTrack[]
   /** Also your forgotten favourites (found again at each refresh). */
   forgotten: boolean
+  /** Also the tracks you last heard ten years ago or more (found again at each refresh). */
+  longUnheard: boolean
   /** Also every song with one of these words in its title (found again at each refresh). */
   titleWords: string[]
   /** Also the best songs of albums added lately ("Fresh picks", found again at each refresh). */
@@ -840,6 +842,7 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     artists: p?.seed_artists ?? [],
     tracks: p?.seed_tracks ?? [],
     forgotten: d?.forgotten ?? forgotten,
+    longUnheard: d?.long_unheard ?? false,
     titleWords: d?.title_words ?? [],
     newAlbums: d?.new_albums ? { days: d.new_albums.days ?? 30, per_album: d.new_albums.per_album ?? 3 } : null,
     allCovers: d?.all_covers ?? false,
@@ -868,7 +871,7 @@ function hasSource(draft: Draft) {
 
 /** A rule that finds songs by itself (forgotten favourites, new albums, title words, covers). */
 function hasFinder(draft: Draft) {
-  return draft.forgotten || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers || draft.wholeLibrary
+  return draft.forgotten || draft.longUnheard || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers || draft.wholeLibrary
 }
 
 function definitionOf(draft: Draft): Definition | null {
@@ -877,6 +880,7 @@ function definitionOf(draft: Draft): Definition | null {
     artists: draft.artists.map((a) => a.rating_key),
     tracks: draft.tracks.map((t) => t.rating_key),
     forgotten: draft.forgotten,
+    long_unheard: draft.longUnheard,
     new_albums: draft.newAlbums,
     title_words: draft.titleWords,
     all_covers: draft.allCovers,
@@ -982,6 +986,15 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               <span className="block text-xs text-muted">
                 Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks
                 you play drop out and new ones come in.
+              </span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={draft.longUnheard} onChange={(e) => set({ longUnheard: e.target.checked })} />
+            <span>
+              <span className="font-medium">Not heard in 10 years</span>
+              <span className="block text-xs text-muted">
+                Tracks you last played ten years ago or more (your history, scrobbles included). Found again at each refresh.
               </span>
             </span>
           </label>

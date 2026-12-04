@@ -8852,6 +8852,12 @@ export interface components {
              * @default false
              */
             forgotten: boolean;
+            /**
+             * Long Unheard
+             * @description Also the songs you last heard ten years ago or more (your history, scrobbles included; picked again at each refresh, and the rules still apply).
+             * @default false
+             */
+            long_unheard: boolean;
             /** @description Also the best songs of albums added lately (picked again at each refresh; the rules still apply). */
             new_albums?: components["schemas"]["NewAlbums"] | null;
             /**
@@ -14949,8 +14955,9 @@ export interface components {
         };
         /**
          * StationSource
-         * @description Where a station plays from: the whole library, the songs you've forgotten, one of your
-         *     playlists, or an artist, an album or a song (and the DJ goes on from there).
+         * @description Where a station plays from: the whole library, the songs you've forgotten, the ones you
+         *     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
+         *     the DJ goes on from there).
          */
         StationSource: {
             /**
@@ -14958,7 +14965,7 @@ export interface components {
              * @default library
              * @enum {string}
              */
-            kind: "library" | "rediscover" | "playlist" | "artist" | "album" | "song";
+            kind: "library" | "rediscover" | "unheard" | "playlist" | "artist" | "album" | "song";
             /**
              * Ref
              * @description The playlist's id, or the artist's, album's or song's key.

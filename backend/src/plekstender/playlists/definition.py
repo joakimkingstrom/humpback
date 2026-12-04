@@ -75,6 +75,11 @@ class Definition(BaseModel):
         description="Also your forgotten favourites: songs rated 4½ stars or more that you "
         "haven't played for a year (picked again at each refresh; the rules still apply).",
     )
+    long_unheard: bool = Field(
+        default=False,
+        description="Also the songs you last heard ten years ago or more (your history, "
+        "scrobbles included; picked again at each refresh, and the rules still apply).",
+    )
     new_albums: NewAlbums | None = Field(
         default=None,
         description="Also the best songs of albums added lately (picked again at each "
@@ -112,6 +117,7 @@ class Definition(BaseModel):
             self.artists
             or self.tracks
             or self.forgotten
+            or self.long_unheard
             or self.new_albums
             or self.title_words
             or self.all_covers

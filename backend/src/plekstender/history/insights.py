@@ -548,6 +548,28 @@ async def forgotten_keys(
     return list((await db.scalars(query, params)).all())
 
 
+LONG_UNHEARD_AFTER = dt.timedelta(days=3652)  # ten years
+LONG_UNHEARD_ENOUGH = 25  # tracks, for Not heard in 10 years to be offered
+
+# Played before (anywhere: the history includes imported scrobbles), but not for ten years.
+_LONG_UNHEARD = "so.plays > 0 AND so.last_played_at < :long_ago AND NOT so.hidden"
+
+
+async def long_unheard_keys(
+    db: AsyncSession,
+    user_id: int,
+    server_id: int,
+    sections: list[str],
+    now: dt.datetime | None = None,
+) -> list[int]:
+    """Every song last heard ten years ago or more (one release per song), for the playlist
+    and station source; not the ones hidden from Rediscover."""
+    query = text(f"{_SONGS} SELECT so.rating_key FROM songs so WHERE {_LONG_UNHEARD}")  # noqa: S608
+    params = {"user_id": user_id, "server_id": server_id, "sections": sections}
+    long_ago = (now or dt.datetime.now(dt.UTC)) - LONG_UNHEARD_AFTER
+    return list((await db.scalars(query, params | {"long_ago": long_ago})).all())
+
+
 async def hide_song(
     db: AsyncSession, user_id: int, server_id: int, rating_key: int, hide: bool
 ) -> None:

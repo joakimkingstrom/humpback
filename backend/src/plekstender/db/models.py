@@ -139,6 +139,9 @@ class UserServer(TimestampMixin, Base):
     last_connected_at: Mapped[dt.datetime | None]
     # When the ready-made radio stations were given out (once: deleting one keeps it gone).
     stations_seeded_at: Mapped[dt.datetime | None]
+    # The ready-made stations given out (their kinds; None with stations_seeded_at: the first
+    # three), so one added later is given out once too, and a deleted one isn't again.
+    ready_made_given: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
 
     user: Mapped[User] = relationship(back_populates="servers")
     server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")

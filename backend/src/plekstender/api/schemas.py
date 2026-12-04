@@ -4140,10 +4140,13 @@ class PublicShareOut(BaseModel):
 
 
 class StationSource(BaseModel):
-    """Where a station plays from: the whole library, the songs you've forgotten, one of your
-    playlists, or an artist, an album or a song (and the DJ goes on from there)."""
+    """Where a station plays from: the whole library, the songs you've forgotten, the ones you
+    haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
+    the DJ goes on from there)."""
 
-    kind: Literal["library", "rediscover", "playlist", "artist", "album", "song"] = "library"
+    kind: Literal["library", "rediscover", "unheard", "playlist", "artist", "album", "song"] = (
+        "library"
+    )
     ref: int | None = Field(
         default=None, description="The playlist's id, or the artist's, album's or song's key."
     )
