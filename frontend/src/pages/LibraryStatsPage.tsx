@@ -63,15 +63,15 @@ function Stats({ serverId }: { serverId: number }) {
         <CountTile label="Albums" count={s.albums} heard={heard.data ? [heard.data.albums_heard, heard.data.albums] : null} what={['album', 'albums']} />
         <CountTile label="Tracks" count={s.tracks} heard={heard.data ? [heard.data.heard, heard.data.songs] : null} what={['track', 'tracks']} to="/play/tracks?played=no" />
       </div>
-      {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />
-        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
-      </div>
+      <Growth growth={s.growth} className="min-w-0" />
       <Countries serverId={serverId} />
       <SeenLive serverId={serverId} />
       <CoverStats serverId={serverId} />
-      <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
+      {/* Side by side on a wide screen: the file types at the left, the decades taking two thirds (all of it when there are no file types). */}
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
+        <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} className="min-w-0 lg:flex-[2]" />
+      </div>
       <Words serverId={serverId} />
       <Colours serverId={serverId} />
     </div>
@@ -440,7 +440,7 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
   )
 }
 
-function Decades({ serverId, decades, undated }: { serverId: number; decades: Schemas['DecadeCount'][]; undated: number }) {
+function Decades({ serverId, decades, undated, className }: { serverId: number; decades: Schemas['DecadeCount'][]; undated: number; className?: string }) {
   const [decade, setDecade] = useState<number | null>(null)
   const [year, setYear] = useState<number | null>(null)
   const released = useReleased(serverId, year !== null ? { year } : decade !== null ? { decade } : null)
@@ -500,7 +500,7 @@ function Decades({ serverId, decades, undated }: { serverId: number; decades: Sc
   }
 
   return (
-    <Card title="Music by decade">
+    <Card title="Music by decade" className={className}>
       <nav aria-label="Decade, year" className="mb-3 flex flex-wrap items-center gap-1 text-sm">
         <button type="button" onClick={() => (setDecade(null), setYear(null))} className={decade === null ? 'font-semibold' : 'text-accent hover:underline'}>
           Every decade
