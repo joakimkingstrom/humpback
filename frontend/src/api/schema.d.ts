@@ -9827,6 +9827,25 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * HomeBox
+         * @description A widget's size on Play's home: its width in sixths of the page (a third, a half or the
+         *     whole) and its height in rows (a row of tiles with their titles).
+         */
+        HomeBox: {
+            /**
+             * W
+             * @default 3
+             * @enum {integer}
+             */
+            w: 2 | 3 | 6;
+            /**
+             * H
+             * @default 1
+             * @enum {integer}
+             */
+            h: 1 | 2 | 3;
+        };
         /** HubItemOut */
         HubItemOut: {
             /**
@@ -12874,6 +12893,13 @@ export interface components {
              */
             play_home_sizes?: {
                 [key: string]: "s" | "m" | "l";
+            };
+            /**
+             * Play Home Boxes
+             * @description Play mode's home: each widget's width and height, by widget (those not here: from `play_home_sizes`, else the widget's own).
+             */
+            play_home_boxes?: {
+                [key: string]: components["schemas"]["HomeBox"];
             };
         };
         /** PresetRoleIn */

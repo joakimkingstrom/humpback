@@ -72,21 +72,35 @@ it('edits in place: add at the top, size, and reset (asked first)', async () => 
   fireEvent.click(screen.getByRole('menuitem', { name: /On repeat/ }))
   await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added', 'yearago']))
 
-  fireEvent.click(within(screen.getByRole('group', { name: "Recently added's size" })).getByRole('button', { name: 'Large' }))
-  await waitFor(() => expect(saved.at(-1)?.play_home_sizes).toEqual({ added: 'l' }))
+  // Sized by its corner (or the arrow keys on it): wider steps from a third to a half to the
+  // whole width; down adds a row. (Saved small before: a third, one row.)
+  const corner = screen.getByRole('button', { name: 'Size Recently added: a third, 1 row' })
+  fireEvent.keyDown(corner, { key: 'ArrowRight' })
+  await waitFor(() => expect(saved.at(-1)?.play_home_boxes).toEqual({ added: { w: 3, h: 1 } }))
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Size Recently added/ }), { key: 'ArrowRight' })
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Size Recently added/ }), { key: 'ArrowDown' })
+  await waitFor(() => expect(saved.at(-1)?.play_home_boxes).toEqual({ added: { w: 6, h: 2 } }))
+  expect(screen.getByRole('button', { name: 'Size Recently added: the whole width, 2 rows' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Recently added' }).className).toMatch(/(^| )col-span-6( |$)/)
   expect(screen.getByRole('region', { name: 'Recently added' }).className).not.toContain('@2xl:col-span-3')
+  expect(screen.getByRole('region', { name: 'Recently added' }).dataset.rows).toBe('2')
+  // Hidden by its red ✕ (and put back).
+  fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added']))
+  fireEvent.click(screen.getByRole('button', { name: /Add a widget/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /A year ago/ }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'repeat', 'added']))
 
   // Moved with the arrow keys too: right (or down) is later, left (or up) earlier.
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowRight' })
-  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'yearago', 'added']))
   fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowLeft' })
-  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added', 'yearago']))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'added', 'repeat']))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowRight' })
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'repeat', 'added']))
 
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   const dialog = screen.getByRole('dialog', { name: 'Reset your home?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }))
-  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {} }))
+  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {}, play_home_boxes: {} }))
 })
 
 it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in Plex", async () => {
