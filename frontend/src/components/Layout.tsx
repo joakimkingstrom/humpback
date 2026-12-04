@@ -254,7 +254,7 @@ export function Layout() {
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
-          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden shrink-0 gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
             {nav.map((item) =>
               'items' in item ? (
                 <NavMenu key={item.label} group={item} navClass={navClass} />
@@ -270,7 +270,8 @@ export function Layout() {
               ),
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          {/* (The search takes what room there is, up to a point.) */}
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             <HeaderSearch />
             {/* (The demo is Play mode only: Explore needs a library behind it.) */}
             {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
