@@ -77,6 +77,10 @@ async def rate(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
     except PlexError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
+    # (Tracks keeps its lists of songs a little while: a rating filter's has changed.)
+    from plekstender.api.routes.tracks import forget_tracks_order
+
+    forget_tracks_order(user.id)
     return RatingOut(
         rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
     )

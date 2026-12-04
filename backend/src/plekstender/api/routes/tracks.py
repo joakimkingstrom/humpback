@@ -7,11 +7,26 @@ libraries they chose."""
 from __future__ import annotations
 
 import datetime as dt
+import time
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query
-from sqlalchemy import ColumnElement, Text, and_, case, exists, func, literal, or_, select
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    Text,
+    and_,
+    any_,
+    bindparam,
+    case,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy import cast as sql_cast
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import aliased
 
 from plekstender.api.deps import DbDep, UserDep
@@ -86,6 +101,19 @@ def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
             cover.title_norm == SongCover.title_norm,
         ),
     )
+
+
+# Each song's listed version, by the filters asked for (user, connection, filters): worked out
+# with every track ranked, so kept this long (s), for a new sort or page; this many at most.
+FIRSTS_FOR = 45.0
+FIRSTS_KEPT = 64
+_FIRSTS: dict[tuple[Any, ...], tuple[float, dict[int, int]]] = {}
+
+
+def forget_tracks_order(user_id: int) -> None:
+    """Someone's kept lists of songs go (a rating changed: the rating filters' lists with it)."""
+    for key in [k for k in _FIRSTS if k[0] == user_id]:
+        _FIRSTS.pop(key, None)
 
 
 @router.get("/library/tracks", response_model=TrackListPage)
@@ -287,28 +315,47 @@ async def list_tracks(
             .where(*filters)
             .subquery()
         )
-        firsts = select(ranked.c.rk).where(ranked.c.n == 1)
-        total = await db.scalar(select(func.count()).select_from(firsts.subquery())) or 0
+        # Which version of each song is listed, and how many there are, is the slow part (every
+        # track ranked): worked out once for these filters and kept a little while, so a new
+        # sort, the other way round, or the next page only sorts what's known.
+        cache_key = (
+            user.id,
+            us.id,
+            q,
+            tuple(tag),
+            year_from,
+            year_to,
+            rating,
+            played,
+            added_days,
+            format,
+            lyrics,
+            covers,
+        )
+        hit = _FIRSTS.get(cache_key)
+        if hit is not None and time.monotonic() - hit[0] < FIRSTS_FOR:
+            versions_of_song = hit[1]
+        else:
+            ranking = await db.execute(
+                select(ranked.c.rk, ranked.c.versions).where(ranked.c.n == 1)
+            )
+            versions_of_song = dict(ranking.all())
+            _FIRSTS[cache_key] = (time.monotonic(), versions_of_song)
+            while len(_FIRSTS) > FIRSTS_KEPT:
+                _FIRSTS.pop(next(iter(_FIRSTS)))
+        total = len(versions_of_song)
+        listed = bindparam("listed", list(versions_of_song), type_=ARRAY(BigInteger))
         rows = (
             await db.execute(
                 query(Track, Album, artist, plays, last_played, state.user_rating, FORMAT)
-                .join(ranked, and_(ranked.c.rk == Track.rating_key, ranked.c.n == 1))
-                .where(*where)
+                .where(*where, Track.rating_key == any_(listed))
                 .order_by(*order)
                 .offset(offset)
                 .limit(limit)
             )
         ).all()
         keys = [row[0].rating_key for row in rows]
-        count_of = dict(
-            (
-                await db.execute(
-                    select(ranked.c.rk, ranked.c.versions).where(
-                        ranked.c.n == 1, ranked.c.rk.in_(keys)
-                    )
-                )
-            ).all()
-        )
+        count_of = {k: versions_of_song[k] for k in keys if k in versions_of_song}
     else:
         total = await db.scalar(query(func.count()).where(*filters)) or 0
         rows = (
