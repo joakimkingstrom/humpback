@@ -26,6 +26,11 @@ beforeEach(() => {
       }
       if (url.pathname.endsWith('/library/recent')) return json(albums.slice(0, Number(url.searchParams.get('limit'))))
       if (url.pathname === '/api/stats/overview') return json({ top_albums: [], top_artists: [], top_tracks: [] })
+      if (url.pathname.endsWith('/library/artist-links'))
+        return json([
+          { rating_key: 100, title: 'Radiohead', thumb: null, links: 12, plays: 40 },
+          { rating_key: 101, title: 'Portishead', thumb: null, links: 1, plays: 9 },
+        ])
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -149,4 +154,13 @@ it('cancels the editing, with its button or Esc: back as it was', async () => {
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
   expect(saved.length).toBe(count)
+})
+
+it('shows the hubs: your artists with the most similar artists here', async () => {
+  prefs = { play_home: ['hubs'] }
+  show()
+  const hubs = await screen.findByRole('region', { name: 'Hubs' })
+  expect(await within(hubs).findByText('12 similar artists here')).toBeTruthy()
+  expect(within(hubs).getByText('1 similar artist here')).toBeTruthy()
+  expect(within(hubs).getByRole('link', { name: /Radiohead/ }).getAttribute('href')).toBe('/library/artists/100')
 })

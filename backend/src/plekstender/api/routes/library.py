@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
-from sqlalchemy import ColumnElement, and_, func, literal, or_, select, true, tuple_
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, true, tuple_
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
@@ -40,6 +40,7 @@ from plekstender.api.schemas import (
     ArtistCoversOut,
     ArtistDetail,
     ArtistFanartOut,
+    ArtistLinksOut,
     ArtistNeighbourOut,
     ArtistNeighboursOut,
     ArtistPage,
@@ -2023,6 +2024,72 @@ async def get_collection(
     return CollectionDetailOut(
         collection=found, items=[item(i) for i in items if i.get("ratingKey")]
     )
+
+
+# Each of the user's artists, and the distinct other artists of theirs it's linked to by
+# Plex's similar lists (it lists them, or they list it). Only artists Plex has a similar list
+# for (an artist it knows nothing about isn't an island).
+_ARTIST_LINKS = text(
+    """
+    WITH mine AS (
+        SELECT a.rating_key, a.title, lower(a.title) AS name, a.thumb,
+               greatest(s.view_count, s.listens) AS plays
+        FROM artists a
+        JOIN user_item_state s
+          ON s.user_id = :user_id AND s.server_id = a.server_id AND s.rating_key = a.rating_key
+        WHERE a.server_id = :server_id AND a.section_key = ANY(:sections)
+    ),
+    edges AS (
+        SELECT sa.artist_rating_key AS a, m.rating_key AS b
+        FROM similar_artists sa
+        JOIN mine m ON m.name = lower(sa.name)
+        WHERE sa.server_id = :server_id
+          AND sa.artist_rating_key IN (SELECT rating_key FROM mine)
+          AND m.rating_key <> sa.artist_rating_key
+    ),
+    links AS (SELECT a AS k, b AS other FROM edges UNION SELECT b, a FROM edges)
+    SELECT m.rating_key, m.title, m.thumb, coalesce(m.plays, 0) AS plays,
+           count(DISTINCT l.other) AS links
+    FROM mine m
+    LEFT JOIN links l ON l.k = m.rating_key
+    WHERE EXISTS (
+        SELECT 1 FROM similar_artists x
+        WHERE x.server_id = :server_id AND x.artist_rating_key = m.rating_key
+    )
+    GROUP BY m.rating_key, m.title, m.thumb, m.plays
+    """
+)
+
+
+@router.get("/library/artist-links", response_model=list[ArtistLinksOut])
+async def artist_links(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    order: Literal["islands", "hubs"] = "hubs",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[ArtistLinksOut]:
+    """Islands: the artists with the fewest similar artists in the library (the ones played
+    most first); hubs: the most. For Play's home."""
+    us = await get_user_server(db, user, server_id)
+    rows = list(
+        (
+            await db.execute(
+                _ARTIST_LINKS,
+                {"user_id": user.id, "server_id": us.server_id, "sections": us.music_section_keys},
+            )
+        ).all()
+    )
+    if order == "islands":
+        rows.sort(key=lambda r: (r.links, -r.plays, r.title.lower()))
+    else:
+        rows.sort(key=lambda r: (-r.links, -r.plays, r.title.lower()))
+    return [
+        ArtistLinksOut(
+            rating_key=r.rating_key, title=r.title, thumb=r.thumb, links=r.links, plays=r.plays
+        )
+        for r in rows[:limit]
+    ]
 
 
 @router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
