@@ -45,7 +45,6 @@ const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two
  * rows giving how many rows of them. */
 type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode }
 const SizeOf = createContext<Size>('m')
-const useSize = () => useContext(SizeOf)
 /** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
 const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
 const useRoom = () => useContext(RoomOf)
@@ -68,12 +67,11 @@ const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
-/** Tracks in a list (one column in a small card, two or three in wider ones), and gigs, before
- * the room's measured; and how high a track's line and a gig's are (px). */
-const SONGS: Record<Size, number> = { s: 4, m: 6, l: 12 }
-const GIGS: Record<Size, number> = { s: 3, m: 4, l: 6 }
+/** A track's line in a list, and a gig's (px). */
 const SONG_H = 52
-const GIG_H = 64
+const GIG_H = 112
+/** Between a list's columns (px). */
+const LINE_GAP = 24
 /** Under a tile's picture: its title and subtitle (px). */
 const TEXT_H = 48
 
@@ -591,15 +589,11 @@ function Measured({ className, fills, children }: { className: string; fills: nu
 /** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
  * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
  * wider gap between the rows. Without `scroll`, only those that fit. */
-function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
-  const { width } = useRoom()
-  const rows = useRows()
-  const list = useRef<HTMLUListElement>(null)
+/** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
+ * each a page on (`top`: how far down they sit, px). */
+function useSideways(gap: number, top: number) {
+  const list = useRef<HTMLOListElement & HTMLUListElement>(null)
   const [ends, setEnds] = useState({ left: false, right: false })
-  const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
-  const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
-  const items = Children.toArray(children)
-  const shown = scroll || !cols ? items : items.slice(0, cols * rows)
   const look = () => {
     const el = list.current
     if (!el) return
@@ -610,7 +604,7 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
   useLayoutEffect(look)
   const go = (by: -1 | 1) => {
     const el = list.current
-    el?.scrollBy({ left: by * (el.clientWidth + TILE_GAP), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    el?.scrollBy({ left: by * (el.clientWidth + gap), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   const arrow = (side: 'left' | 'right') => (
     <button
@@ -618,13 +612,49 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       aria-label={side === 'left' ? 'Back' : 'More'}
       onClick={() => go(side === 'left' ? -1 : 1)}
       className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? '-left-3' : '-right-3'}`}
-      style={{ top: tile / 2 }}
+      style={{ top }}
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 6 6 6-6 6'} />
       </svg>
     </button>
   )
+  return { list, ends, look, arrow }
+}
+
+/** A list in columns, as many lines a column as fit the card (`lineH` each), the columns at
+ * least `minW` wide filling its width; sideways to the rest, as the tiles do. */
+function Lines({ children, lineH, minW, label }: { children: ReactNode; lineH: number; minW: number; label?: string }) {
+  const { width, height } = useRoom()
+  const rows = height ? Math.max(1, Math.floor(height / lineH)) : 4
+  const cols = width ? Math.max(1, Math.floor((width + LINE_GAP) / (minW + LINE_GAP))) : 1
+  const col = width ? (width - LINE_GAP * (cols - 1)) / cols : minW
+  const { list, ends, look, arrow } = useSideways(LINE_GAP, Math.min(height, rows * lineH) / 2)
+  return (
+    <div className="group/strip relative">
+      <ol
+        ref={list}
+        onScroll={look}
+        aria-label={label}
+        className="no-scrollbar grid snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start"
+        style={{ gridAutoFlow: 'column', gridTemplateRows: `repeat(${rows}, ${lineH}px)`, gridAutoColumns: `${col}px`, columnGap: LINE_GAP }}
+      >
+        {children}
+      </ol>
+      {ends.left && arrow('left')}
+      {ends.right && arrow('right')}
+    </div>
+  )
+}
+
+function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
+  const { width } = useRoom()
+  const rows = useRows()
+  const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
+  const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
+  const items = Children.toArray(children)
+  const shown = scroll || !cols ? items : items.slice(0, cols * rows)
+  const { list, ends, look, arrow } = useSideways(TILE_GAP, tile / 2)
   return (
     <div className="group/strip relative">
       <ul
@@ -764,14 +794,11 @@ type Song = { key: number; title: string; artist: string | null; album: string |
  * click (or …) for the menu. */
 function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
-  // As many as fit: the columns as the container's breakpoints (@lg, @5xl), and the lines.
-  const { width, height } = useRoom()
-  const size = useSize()
-  const cols = width >= 1024 ? 3 : width >= 512 ? 2 : 1
-  const songs = all.slice(0, height ? cols * Math.max(1, Math.floor(height / SONG_H)) : SONGS[size])
+  // In columns, as many lines as fit the card; sideways to the rest.
+  const songs = all.slice(0, MOST_TILES)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (
-    <ol className="grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3">
+    <Lines lineH={SONG_H} minW={220} label={label}>
       {songs.map((s, i) => {
         const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
@@ -799,7 +826,7 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
           </li>
         )
       })}
-    </ol>
+    </Lines>
   )
 }
 
@@ -893,9 +920,6 @@ function YearAgo({ serverId }: { serverId: number }) {
 /** Gigs coming up near you by the artists you listen to (Explore's gigs); the ones you've got
  * tickets for first. */
 function Gigs({ serverId }: { serverId: number }) {
-  const { height } = useRoom()
-  const size = useSize()
-  const n = height ? Math.max(1, Math.floor(height / GIG_H)) : GIGS[size]
   const settings = useLiveSettings()
   const shows = useLiveShows({}, false)
   if (settings.isPending || shows.isPending) return <Spinner />
@@ -910,14 +934,14 @@ function Gigs({ serverId }: { serverId: number }) {
       </p>
     )
   const list = (shows.data?.shows ?? []).filter((show) => !isOver(show))
-  const ordered = [...list.filter((x) => x.got_ticket), ...list.filter((x) => !x.got_ticket)].slice(0, n)
+  const ordered = [...list.filter((x) => x.got_ticket), ...list.filter((x) => !x.got_ticket)].slice(0, MOST_TILES)
   if (!ordered.length) return <Empty text="No gigs found near you yet." />
   return (
-    <ul className="-mx-3 divide-y divide-border">
+    <Lines lineH={GIG_H} minW={340} label="Gigs coming up">
       {ordered.map((show) => (
         <GigRow key={show.id} show={show} serverId={serverId} />
       ))}
-    </ul>
+    </Lines>
   )
 }
 
