@@ -858,12 +858,12 @@ body.sizing .side-panel {
   }
 }
 
-/* Play: what a click does, in the pointer: an arrow with a badge in the accent colour, an
-   arrow out where it opens a page, a triangle where it plays (made in pointers.ts, in the
-   page's colours). Real play buttons keep the hand. Not in 2-tap mode, where a click opens the
-   menu. (Set on <html> by the layout.) */
+/* Play: what a click does, in the pointer: the hand where it opens a page, and where it plays
+   just a play icon in the accent colour (made in pointers.ts, in the page's colours). Real
+   play buttons keep the hand. Not in 2-tap mode, where a click opens the menu. (Set on <html>
+   by the layout.) */
 :root[data-pointers] :is(a[href^='/library/albums/'], a[href^='/library/artists/'], [data-click='open']) {
-  cursor: var(--pointer-open, pointer);
+  cursor: pointer;
 }
 :root[data-pointers] [data-click='play'] {
   cursor: var(--pointer-play, pointer);

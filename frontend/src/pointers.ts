@@ -1,20 +1,14 @@
 /**
- * Play's pointers that say what a click does: the arrow with a badge, an arrow out where it
- * opens a page and a triangle where it plays. The badge is in the accent colour (and its mark
- * in the colour on it), so they're made here, as data: URLs, whenever the colours change, and
- * handed to index.css as --pointer-open and --pointer-play.
+ * Play's pointer where a click plays: just a play icon (no arrow), a round badge in the
+ * accent colour with a triangle in the colour on it, clicking at its middle. It's made here,
+ * as a data: URL, whenever the colours change, and handed to index.css as --pointer-play.
+ * (Where a click opens a page, it's the browser's own hand.)
  */
 
-const ARROW = "<path d='M3 2v17l4.4-3.9 3 6.4 2.6-1.2-2.9-6.3H16z' fill='white' stroke='#111' stroke-width='1.5' stroke-linejoin='round'/>"
-const MARKS = {
-  open: (on: string) => `<path d='M18.8 22.5h7M23 19.1l3.4 3.4-3.4 3.4' fill='none' stroke='${on}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>`,
-  play: (on: string) => `<path d='M20 18.4v8.2l6.8-4.1z' fill='${on}'/>`,
-}
-
-/** One pointer: the arrow, and a badge (bigger than the arrow's tip, to be seen at a glance). */
-export function pointer(kind: 'open' | 'play', accent: string, on: string): string {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>${ARROW}<circle cx='22.5' cy='22.5' r='8.3' fill='${accent}' stroke='white' stroke-width='1.5'/>${MARKS[kind](on)}</svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 3 2, pointer`
+/** The play pointer, in these colours. */
+export function playPointer(accent: string, on: string): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'><circle cx='15' cy='15' r='12.5' fill='${accent}' stroke='white' stroke-width='1.6'/><path d='M12 9.6v10.8l9-5.4z' fill='${on}'/></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 15 15, pointer`
 }
 
 /** A CSS colour as the page has it now (rgb(), whatever it was written as). */
@@ -28,11 +22,7 @@ function resolved(variable: string): string {
   return colour
 }
 
-/** Make the pointers in the colours the page has now. */
+/** Make the play pointer in the colours the page has now. */
 export function applyPointers() {
-  const accent = resolved('--color-accent')
-  const on = resolved('--color-on-accent')
-  const root = document.documentElement.style
-  root.setProperty('--pointer-open', pointer('open', accent, on))
-  root.setProperty('--pointer-play', pointer('play', accent, on))
+  document.documentElement.style.setProperty('--pointer-play', playPointer(resolved('--color-accent'), resolved('--color-on-accent')))
 }
