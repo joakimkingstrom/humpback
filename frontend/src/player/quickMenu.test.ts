@@ -80,3 +80,12 @@ it('previews a song from its menu (Play has no preview button on its rows), and 
   expect(menuItems(song, ctx({ preview, previewing: true })).find((i) => i.id === 'preview')?.label).toBe('Stop the preview')
   expect(ids(album, ctx({ preview }))).not.toContain('preview')
 })
+
+it('a song in the queue: moved up to play next, or taken out (not the one playing; not on a radio)', () => {
+  const queued: MenuTarget = { ...song, queueItem: 503 } as MenuTarget
+  expect(ids(queued, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual(['play', 'next', 'remove', 'radio', 'album', 'artist'])
+  // The one playing: neither.
+  expect(ids({ ...queued, queueItem: 500 } as MenuTarget, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual(['play', 'radio', 'album', 'artist'])
+  // A station whose queue can't be changed: nor added again.
+  expect(ids(queued, ctx({ playing: true, queue: null }))).toEqual(['play', 'radio', 'album', 'artist'])
+})

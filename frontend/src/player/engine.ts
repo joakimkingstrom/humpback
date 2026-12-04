@@ -8,6 +8,7 @@ import {
   fetchItemRadio,
   fetchMoar,
   fetchQueue,
+  moveInQueue,
   removeFromQueue,
   sendTimeline,
   shuffleQueue,
@@ -66,6 +67,8 @@ export type PlayerState = {
   guestDj: GuestDj | null
   /** A passing word ("MOAR! … plays next"), gone after a few seconds. */
   note: string | null
+  /** What can be done about it ("Undo"), while it shows. */
+  noteAction: { label: string; run: () => void } | null
   /** The queue items MOAR! added (marked in the queue). */
   moar: number[]
   /** What's playing was started by autoplay (not by you). */
@@ -133,6 +136,7 @@ let state: PlayerState = {
   dj: [],
   guestDj: loadGuestDj(),
   note: null,
+  noteAction: null,
   moar: [],
   autoplayed: false,
 }
@@ -722,15 +726,16 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
 }
 
 /** Autoplay: what you started has ended, so something carries on: after an album, the
- * artist's next (or previous) album as the setting says; else (and with none there) a radio of
- * the last track. Not after a radio, nor tracks picked one by one. Whether it did. */
+ * artist's next (or previous) album as the setting says, round again after the newest (the
+ * oldest next) or the oldest (the newest); else (an artist's only album) a radio of the last
+ * track. Not after a radio, nor tracks picked one by one. Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
   const serverId = state.serverId
   const was = source
   if (!options.autoplay || !item || serverId === null || !was || was.kind === 'station' || was.kind === 'songs') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
-    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums).catch(() => null)
+    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums, true).catch(() => null)
     if (album) {
       autoStarting = true
       await start(serverId, { kind: 'album', key: album.rating_key }, album.title)
@@ -992,8 +997,11 @@ async function djAfter(item: QueueItem): Promise<void> {
   }
 }
 
-/** The DJ on what's playing (kept in this browser): it starts with what's playing now. */
-export function setGuestDj(dj: GuestDj | null) {
+/** The DJ on what's playing (kept in this browser): it starts with what's playing now. A
+ * different DJ (or none) first takes out the tracks the last one put in that haven't played
+ * yet; the one playing stays. */
+export function setGuestDj(dj: GuestDj | null): Promise<void> {
+  const was = state.guestDj
   set({ guestDj: dj })
   try {
     if (dj) localStorage.setItem(GUEST_DJ_KEY, dj)
@@ -1002,8 +1010,37 @@ export function setGuestDj(dj: GuestDj | null) {
     // private browsing: just for now
   }
   djDone.clear()
-  const item = current()
-  if (dj && item) void djAfter(item)
+  djChange = djChange.then(async () => {
+    if (was && was !== dj) await dropDjTracks()
+    const item = current()
+    if (dj && item && state.guestDj === dj) await djAfter(item)
+  })
+  return djChange
+}
+
+// DJ changes, one after another (the old DJ's tracks go before the new one's come).
+let djChange: Promise<void> = Promise.resolve()
+
+/** Takes the DJ's tracks after the playing one out of the queue. */
+async function dropDjTracks(): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item) return
+  const drop = state.items.slice(state.index + 1).filter((x) => state.dj.includes(x.item_id))
+  if (!drop.length) return
+  const gone = new Set<number>()
+  try {
+    for (const x of drop) {
+      await removeFromQueue(serverId, queueId, x.item_id)
+      gone.add(x.item_id)
+    }
+  } catch {
+    // (what couldn't be taken out stays)
+  }
+  if (state.queueId !== queueId) return
+  set({ dj: state.dj.filter((id) => !gone.has(id)) })
+  await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null // (what's next has changed)
+  remember()
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with
@@ -1047,11 +1084,11 @@ export async function moar(): Promise<void> {
 }
 
 let noteTimer: ReturnType<typeof setTimeout> | undefined
-/** A passing word in the bar (a few seconds). */
-export function showNote(text: string) {
+/** A passing word in the bar (a few seconds; longer with something to do about it). */
+export function showNote(text: string, action: { label: string; run: () => void } | null = null) {
   clearTimeout(noteTimer)
-  set({ note: text })
-  noteTimer = setTimeout(() => set({ note: null }), 4500)
+  set({ note: text, noteAction: action })
+  noteTimer = setTimeout(() => set({ note: null, noteAction: null }), action ? 8000 : 4500)
 }
 
 export function pause() {
@@ -1095,6 +1132,85 @@ export function previous() {
   if (!canGoBack()) return
   if (state.position > 3 || state.index <= 0) return seek(0)
   void playIndex(state.index - 1, { fade: skipping() })
+}
+
+/** Whether what's ahead in the queue can be changed (moved, taken out): not on a station that
+ * hides it or plays on as a radio does. */
+export function canEditQueue(player: { station: PlayingStation | null } = state): boolean {
+  return !player.station || (player.station.rules.queue === 'shown' && player.station.rules.skip)
+}
+
+/** Takes a track out of the queue (not the one playing). What it was and where, for Undo. */
+export async function removeQueueItem(itemId: number): Promise<{ ratingKey: number; after: number | null } | null> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  const i = state.items.findIndex((x) => x.item_id === itemId)
+  if (serverId === null || queueId === null || !item || i < 0 || itemId === item.item_id || !canEditQueue()) return null
+  const gone = state.items[i]
+  const after = i > 0 ? state.items[i - 1].item_id : null
+  // (Gone at once; put back if Plex says no.)
+  const was = state.items
+  set({ items: state.items.filter((x) => x.item_id !== itemId), index: i < state.index ? state.index - 1 : state.index, total: Math.max(0, state.total - 1) })
+  try {
+    await removeFromQueue(serverId, queueId, itemId)
+  } catch (error) {
+    if (state.queueId === queueId) set({ items: was, index: was.findIndex((x) => x.item_id === item.item_id), total: state.total + 1 })
+    throw error
+  }
+  set({ dj: state.dj.filter((id) => id !== itemId), moar: state.moar.filter((id) => id !== itemId) })
+  if (state.queueId === queueId) await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null // (what's next may have changed)
+  remember()
+  return { ratingKey: gone.rating_key, after }
+}
+
+/** Puts a track back (Undo): after the item it was after (null: the start). */
+export async function putBackInQueue(ratingKey: number, after: number | null): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item) return
+  const q = await addToQueue(serverId, queueId, [ratingKey], after)
+  set({ version: q.version, total: q.total })
+  await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null
+  remember()
+}
+
+/** Takes a track out of the queue, saying so, with Undo. */
+export async function removeWithUndo(itemId: number): Promise<void> {
+  const title = state.items.find((x) => x.item_id === itemId)?.title ?? 'the track'
+  try {
+    const gone = await removeQueueItem(itemId)
+    if (!gone) return
+    showNote(`Took “${title}” out of the queue`, {
+      label: 'Undo',
+      run: () => {
+        set({ note: null, noteAction: null })
+        putBackInQueue(gone.ratingKey, gone.after).catch((error) => showError(errorMessage(error)))
+      },
+    })
+  } catch (error) {
+    showError(errorMessage(error))
+  }
+}
+
+/** Moves a track (not the one playing) to after another (null: the start). */
+export async function moveQueueItem(itemId: number, after: number | null): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item || itemId === item.item_id || itemId === after || !canEditQueue()) return
+  const from = state.items.findIndex((x) => x.item_id === itemId)
+  if (from < 0) return
+  // (In its place at once; as Plex has it after.)
+  const rest = state.items.filter((x) => x.item_id !== itemId)
+  const to = after === null ? 0 : rest.findIndex((x) => x.item_id === after) + 1
+  const items = [...rest.slice(0, to), state.items[from], ...rest.slice(to)]
+  set({ items, index: items.findIndex((x) => x.item_id === item.item_id) })
+  try {
+    const q = await moveInQueue(serverId, queueId, itemId, after)
+    set({ version: q.version })
+  } finally {
+    if (state.queueId === queueId) await windowAround(item.item_id, true)
+    if (decks) spare().itemId = null
+    remember()
+  }
 }
 
 export function jumpTo(itemId: number) {

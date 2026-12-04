@@ -3,7 +3,7 @@ import { api, ApiError, errorMessage, unwrap } from '../api/client'
 import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
 import type { RadioStation } from '../api/radio'
-import { queueSongs, showError, start, startStation } from './engine'
+import { moveQueueItem, queueSongs, removeWithUndo, showError, start, startStation } from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -25,6 +25,8 @@ export type MenuTarget =
       thumb?: string | null
       /** The list it's in (an album's songs): Play plays from here. */
       songs?: number[]
+      /** It's in the queue (this item there): moved up or taken out rather than added again. */
+      queueItem?: number
     }
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
   | { kind: 'station'; serverId: number; station: string; title: string }
@@ -118,6 +120,9 @@ export function menuItems(
     previewing?: boolean
     /** Songs and albums: the page of your playlists to add it to. */
     addTo?: () => void
+    /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
+     * the item playing. */
+    queue?: { playingItem: number } | null
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -177,7 +182,16 @@ export function menuItems(
   add('play', 'Play', ICONS.play, () =>
     start(t.serverId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
   )
-  if (ctx.playing) {
+  if (t.queueItem !== undefined) {
+    // (In the queue already: moved up, or taken out.)
+    if (ctx.queue) {
+      const { playingItem } = ctx.queue
+      if (t.queueItem !== playingItem) {
+        add('next', 'Play next', ICONS.next, () => moveQueueItem(t.queueItem!, playingItem).catch((error) => showError(errorMessage(error))))
+        add('remove', 'Remove from the queue', ICONS.remove, () => removeWithUndo(t.queueItem!))
+      }
+    }
+  } else if (ctx.playing) {
     add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
@@ -210,6 +224,7 @@ const ICONS = {
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
+  remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3',
 }
 
 /** The menu that's open (for the one QuickMenu in the layout). */

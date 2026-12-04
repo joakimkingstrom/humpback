@@ -41,12 +41,12 @@ function queue(items: Item[], selected = items[0].item_id) {
 let served: ReturnType<typeof queue>
 /** Answers for other paths (by the path's end), instead of the queue. */
 const answers = new Map<string, unknown>()
-const requests: { method: string; path: string; body: unknown; player: string | null }[] = []
+const requests: { method: string; path: string; search: string; body: unknown; player: string | null }[] = []
 
 const fetchMock = vi.fn(async (input: Request) => {
   const url = new URL(input.url)
   const body = input.method === 'GET' ? null : await input.clone().json().catch(() => null)
-  requests.push({ method: input.method, path: url.pathname, body, player: input.headers.get('x-plekstender-player') })
+  requests.push({ method: input.method, path: url.pathname, search: url.search, body, player: input.headers.get('x-plekstender-player') })
   if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
   for (const [end, answer] of answers) if (url.pathname.endsWith(end)) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
   return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -339,10 +339,63 @@ it("autoplays the artist's next album when an album ends, and marks it as autopl
   await flush()
   await flush()
   const asked = requests.find((r) => r.path.endsWith('/neighbour'))
-  expect(asked).toBeTruthy()
+  // (Round again after the artist's newest: the oldest.)
+  expect(new URLSearchParams(asked!.search).get('wrap')).toBe('true')
   const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
   expect(made.at(-1)).toMatchObject({ kind: 'album', key: 201 })
   expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer OKNOTOK', autoplayed: true })
+})
+
+it('edits the queue: a track ahead moved or taken out (and put back), never the one playing', async () => {
+  served = queue(songs([300, 301, 302, 303]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  const order = () => e.getPlayerState().items.map((x) => x.rating_key)
+
+  // Moved: 303 to straight after the playing one.
+  served = queue(songs([300, 303, 301, 302]).map((x, i) => ({ ...x, item_id: [500, 503, 501, 502][i] })))
+  const moving = e.moveQueueItem(503, 500)
+  expect(order()).toEqual([300, 303, 301, 302]) // (at once)
+  await moving
+  const moved = requests.filter((r) => r.path.endsWith('/move')).map((r) => [r.path.split('/').at(-2), r.body])
+  expect(moved).toEqual([['503', { after_item_id: 500 }]])
+
+  // Taken out, then put back where it was.
+  served = queue(songs([300, 303, 302]).map((x, i) => ({ ...x, item_id: [500, 503, 502][i] })))
+  const gone = await e.removeQueueItem(501)
+  expect(gone).toEqual({ ratingKey: 301, after: 503 })
+  expect(order()).toEqual([300, 303, 302])
+  expect(requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))).toEqual(['501'])
+  await e.putBackInQueue(gone!.ratingKey, gone!.after)
+  const adds = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
+  expect(adds.at(-1)).toEqual({ rating_keys: [301], after_item_id: 503 })
+
+  // Not the one playing.
+  expect(await e.removeQueueItem(500)).toBeNull()
+})
+
+it('repeat turned on during the last track repeats the album, not autoplay', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  e.setPlayerOptions({ autoplay: true, albums: 'next', degrees: 2 })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  await e.jumpTo(502)
+  await flush()
+  expect(playingSrc(e)).toBe(302)
+  e.cycleRepeat()
+  expect(e.getPlayerState().repeat).toBe('all')
+  answers.set('/player/albums/200/neighbour', { rating_key: 201, title: 'OK Computer OKNOTOK', year: 2017 })
+  ;((HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement).dispatchEvent(new Event('ended'))
+  await flush()
+  await flush()
+  expect(requests.some((r) => r.path.endsWith('/neighbour'))).toBe(false)
+  const made = requests.filter((r) => r.method === 'POST' && r.path.endsWith('/player/queues')).map((r) => r.body)
+  expect(made.at(-1)).toMatchObject({ kind: 'album', key: 200 })
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', autoplayed: false })
+  e.cycleRepeat()
+  e.cycleRepeat()
 })
 
 it("doesn't autoplay after tracks picked one by one", async () => {
@@ -484,6 +537,38 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   // Off: no more.
   e.setGuestDj(null)
   expect(localStorage.getItem('plekstender-guest-dj')).toBeNull()
+})
+
+it("changing the DJ takes out the last one's tracks still to come; off takes them all out", async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  const gemini = { songs: [{ rating_key: 320, title: 'Exit Music', artist: 'Radiohead', bridge: true }] }
+  answers.set('/radio/dj', gemini)
+  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
+  await e.setGuestDj('gemini')
+  expect(e.getPlayerState().dj).toEqual([600])
+  const removed = () => requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))
+
+  // Off: its tracks still to come go.
+  served = queue(songs([300, 301, 302]))
+  await e.setGuestDj(null)
+  expect(removed()).toEqual(['600'])
+  expect(e.getPlayerState().dj).toEqual([])
+
+  // Another DJ: Gemini's track goes, then Stretch's comes.
+  served = queue([...songs([300]), ...songs([320], 600), ...songs([301, 302], 501)])
+  await e.setGuestDj('gemini')
+  expect(e.getPlayerState().dj).toEqual([600])
+  answers.set('/radio/dj', { songs: [{ rating_key: 330, title: 'Let Down', artist: 'Radiohead', bridge: true }] })
+  // (The queue as adding Stretch's track leaves it.)
+  answers.set('/items', queue([...songs([300]), ...songs([330], 610), ...songs([301, 302], 501)]))
+  await e.setGuestDj('stretch')
+  expect(removed()).toEqual(['600', '600'])
+  expect(e.getPlayerState().dj).toEqual([610])
+  const asked = requests.filter((r) => r.path.endsWith('/radio/dj')).map((r) => (r.body as { dj: string }).dj)
+  expect(asked).toEqual(['gemini', 'gemini', 'stretch'])
 })
 
 it('resumes a saved station: it goes on from what it had played, as far into its arc as it was', async () => {

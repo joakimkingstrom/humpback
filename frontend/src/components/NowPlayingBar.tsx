@@ -245,7 +245,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
       </svg>
       {curvable && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
-      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
+      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} action={player.noteAction} mini={Boolean(mini)} />}
     </section>
   )
 }
@@ -651,10 +651,15 @@ function clock(seconds: number): string {
 }
 
 /** A passing word ("MOAR! … plays next"), over the bar. */
-function NoteLine({ text, mini }: { text: string; mini: boolean }) {
+function NoteLine({ text, action, mini }: { text: string; action: { label: string; run: () => void } | null; mini: boolean }) {
   return (
-    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
+    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
       <span className="truncate">{text}</span>
+      {action && (
+        <button type="button" onClick={action.run} className="shrink-0 font-semibold text-accent hover:underline">
+          {action.label}
+        </button>
+      )}
     </div>
   )
 }

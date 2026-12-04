@@ -545,9 +545,12 @@ async def album_neighbour(
     db: DbDep,
     user: UserDep,
     direction: Annotated[str, Query(pattern="^(next|previous)$")] = "next",
+    wrap: bool = False,
 ) -> AlbumNeighbourOut:
     """The artist's album after (or before) this one, by release date (else year): what
-    autoplay plays when an album ends. 404: none, or the album has no date."""
+    autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
+    oldest, the newest), as long as it's another album. 404: none, or the album has no
+    date."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Album, user.id, us)
     album = await db.scalar(
@@ -563,18 +566,21 @@ async def album_neighbour(
     )
     after = direction == "next"
     order = tuple_(when, Album.rating_key)
-    found = await db.scalar(
+    artists = (
         select(Album)
         .join(state, cond)
-        .where(
-            *where,
-            Album.artist_rating_key == album.artist_rating_key,
-            when.is_not(None),
-            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key),
-        )
+        .where(*where, Album.artist_rating_key == album.artist_rating_key, when.is_not(None))
         .order_by(*((when, Album.rating_key) if after else (when.desc(), Album.rating_key.desc())))
         .limit(1)
     )
+    found = await db.scalar(
+        artists.where(
+            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key)
+        )
+    )
+    if found is None and wrap:
+        # Round again: the first one that way (the oldest, or the newest).
+        found = await db.scalar(artists.where(Album.rating_key != rating_key))
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No album there")
     return AlbumNeighbourOut(rating_key=found.rating_key, title=found.title, year=found.year)

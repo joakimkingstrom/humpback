@@ -2264,7 +2264,9 @@ export interface paths {
         /**
          * Album Neighbour
          * @description The artist's album after (or before) this one, by release date (else year): what
-         *     autoplay plays when an album ends. 404: none, or the album has no date.
+         *     autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
+         *     oldest, the newest), as long as it's another album. 404: none, or the album has no
+         *     date.
          */
         get: operations["album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get"];
         put?: never;
@@ -20078,6 +20080,7 @@ export interface operations {
         parameters: {
             query?: {
                 direction?: string;
+                wrap?: boolean;
             };
             header?: never;
             path: {
