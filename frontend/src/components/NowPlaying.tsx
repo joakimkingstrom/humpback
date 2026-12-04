@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
@@ -20,6 +20,7 @@ import {
   type PlayerState,
   setItemRating,
 } from '../player/engine'
+import { openQuickMenu } from '../player/quickMenu'
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
@@ -512,6 +513,27 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   useLayoutEffect(() => {
     scrollRowToTop(list.current?.querySelector<HTMLElement>('[data-now]') ?? null)
   }, [item.item_id, rows.length])
+  // A right click: the track's menu (one in the queue: Play next moves it up, or it's taken
+  // out; not on a station's secret album back).
+  const menu = (e: ReactMouseEvent, row: (typeof rows)[number]) => {
+    e.preventDefault()
+    const q = row.itemId !== null ? player.items.find((x) => x.item_id === row.itemId) : undefined
+    openQuickMenu(
+      {
+        kind: 'song',
+        serverId,
+        key: row.key,
+        title: row.title,
+        artist: q?.artist ?? item.artist,
+        album: q?.album ?? item.album,
+        albumKey: q?.album_rating_key ?? item.album_rating_key,
+        artistKey: q?.artist_rating_key ?? item.artist_rating_key,
+        thumb: q?.thumb ?? item.thumb,
+        queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
+      },
+      { x: e.clientX, y: e.clientY },
+    )
+  }
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
@@ -535,7 +557,7 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           const moar = row.itemId !== null && player.moar.includes(row.itemId)
           const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined}>
+            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined} onContextMenu={(e) => menu(e, row)}>
               <button
                 type="button"
                 data-song
