@@ -472,7 +472,7 @@ export function CommonSettingsPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-          <ThemeOptions />
+          <ThemeOptions about />
           <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
             <input
               type="checkbox"
@@ -489,21 +489,6 @@ export function CommonSettingsPage() {
               <span className="block text-xs text-muted">
                 Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now).
                 Off: each browser keeps its own.
-              </span>
-            </span>
-          </label>
-          <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={prefs?.cover_colours === true}
-              onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
-            />
-            <span>
-              <span className="font-medium">Colours from what's playing</span>
-              <span className="block text-xs text-muted">
-                The whole app takes its colours from the cover that's playing: the accent, and a tint of the background,
-                changing slowly from track to track. Pausing keeps them; stopping goes back to your own.
               </span>
             </span>
           </label>
