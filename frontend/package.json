@@ -48,6 +48,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^31.0.1",
     "oxlint": "^1.95.0",
+    "swagger-ui-dist": "^5.36.0",
     "tailwindcss": "^4.3.5",
     "topojson-server": "3.0.1",
     "topojson-simplify": "3.0.3",
