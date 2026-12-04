@@ -176,6 +176,28 @@ def _in_order(ids: list[int], wanted: list[int]) -> bool:
     return ids[start : start + len(wanted)] == wanted
 
 
+# Reading towards a queue's end: this many items a step, at most this many steps.
+END_STEP = 100
+END_STEPS = 100
+
+
+async def last_item(client: PlexServerClient, queue_id: int, *, player: str) -> int | None:
+    """The queue's last item (None: it's empty). Read in steps from the selected one: windows
+    centred on the last item seen, until nothing comes after it."""
+    container = await client.play_queue(queue_id, window=END_STEP, player=player)
+    last: int | None = None
+    for _ in range(END_STEPS):
+        ids = [int(i["playQueueItemID"]) for i in container.get("Metadata", [])]
+        if not ids:
+            return last
+        after = ids[ids.index(last) + 1 :] if last in ids else ids
+        if last is not None and not after:
+            return last
+        last = ids[-1]
+        container = await client.play_queue(queue_id, center=last, window=END_STEP, player=player)
+    return last
+
+
 async def insert_in_order(
     client: PlexServerClient,
     server: str,
@@ -193,6 +215,10 @@ async def insert_in_order(
     and anything out of place moved after the song it should follow, and read back again."""
     async with queue_lock(server, queue_id):
         added: list[int] = []
+        if after is None:
+            # (Plex's own "at the end" puts them after whatever was added before, the songs
+            # after that still to come: the end is after the last item.)
+            after = await last_item(client, queue_id, player=player)
         anchor = after
         for key in rating_keys:
             container = await client.play_queue_add(
