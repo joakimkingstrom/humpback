@@ -376,6 +376,22 @@ function Layout() {
             </span>
           </span>
         </label>
+        <div className="mt-4">
+          {row(
+            'Artist pictures',
+            'How much of the picture an artist’s page shows at first (the button on it changes it there).',
+            <Segmented
+              label="Artist pictures"
+              value={settings.artist_hero}
+              options={[
+                ['standard', 'Standard'],
+                ['large', 'Large'],
+                ['whole', 'Whole'],
+              ]}
+              onChange={(artist_hero) => put({ artist_hero })}
+            />,
+          )}
+        </div>
       </Card>
       <Card title="Now playing">
         <div className="space-y-4">

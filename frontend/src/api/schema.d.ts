@@ -12152,6 +12152,13 @@ export interface components {
              */
             sidebar: boolean;
             /**
+             * Artist Hero
+             * @description Play mode: how much of an artist's picture their page shows at first (the nearest size the picture allows).
+             * @default standard
+             * @enum {string}
+             */
+            artist_hero: "standard" | "large" | "whole";
+            /**
              * Fades
              * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay gapless.
              * @default true
