@@ -127,6 +127,8 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Scrobbled, not in your library.
+  [/^\/api\/stats\/missing-artists$/, 'GET', () => ['Velvet Lanterns', 'The Marmalade Unit', 'Copper Kettle Club', 'Nightbus Choir', 'Owl & Engine', 'Paper Harbour', 'Silent Disco Doctors', 'Kite Season'].map((name, i) => ({ name, listens: 640 - i * 71, last_listened_at: '2026-11-20T18:00:00Z' }))],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],
   [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],

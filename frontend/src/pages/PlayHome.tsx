@@ -13,6 +13,7 @@ import { Dialog } from '../components/Dialog'
 import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
+import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { showError, showNote, start, usePlayer } from '../player/engine'
@@ -91,6 +92,13 @@ const WIDGETS: Record<string, Widget> = {
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
+  missing: {
+    name: 'Not in your library',
+    size: 'm',
+    fills: true,
+    about: "The artists you've scrobbled most that your library doesn't have",
+    body: (id) => <MissingArtists serverId={id} />,
+  },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
@@ -691,6 +699,12 @@ function TopArtists({ serverId }: { serverId: number }) {
       ))}
     </Strip>
   )
+}
+
+/** Scrobbled, not in your library: as many as fit. */
+function MissingArtists({ serverId }: { serverId: number }) {
+  const { height } = useRoom()
+  return <ScrobbledMissing serverId={serverId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
 }
 
 function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: number; name: string; thumb: string | null } }) {

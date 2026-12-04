@@ -18,6 +18,7 @@ from plekstender.api.schemas import (
     CountryListensOut,
     PlaceDetailOut,
     PlacesOut,
+    ScrobbledArtistOut,
     SkippedItemOut,
     SkipRateOut,
     SkipsOut,
@@ -122,6 +123,22 @@ async def overview(
         longest_streak=longest,
         first_listen_at=first,
     )
+
+
+@router.get("/missing-artists", response_model=list[ScrobbledArtistOut])
+async def missing_artists(
+    db: DbDep,
+    user: UserDep,
+    server_id: int,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> list[ScrobbledArtistOut]:
+    """The artists you've listened to most (scrobbles included) who aren't in the library."""
+    library = await get_user_server(db, user, server_id)
+    found = await stats.missing_artists(db, user.id, library.server_id, limit)
+    return [
+        ScrobbledArtistOut(name=a.name, listens=a.listens, last_listened_at=a.last_listened_at)
+        for a in found
+    ]
 
 
 @router.get("/activity", response_model=StatsActivityOut)
