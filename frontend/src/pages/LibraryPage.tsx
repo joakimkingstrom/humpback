@@ -1,7 +1,7 @@
 import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton, OutsideArtist } from '../components/QuickMenu'
 import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
-import { heroBase, heroStart, heroSteps } from '../components/heroSize'
+import { heroBase, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -13,7 +13,7 @@ import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
-import { useLyricsIcons, usePlayerSettings, useTrackPreviews } from '../api/hooks'
+import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
@@ -1015,9 +1015,12 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
-  // Its size: today's, double, or the whole picture (as far as the picture allows), starting
-  // at the one chosen in Settings; the button at its top right goes to the next.
-  const start = usePlayerSettings().artist_hero
+  // Its size: the usual one, half as tall again, or the whole picture (as far as the picture
+  // allows), starting at the one last chosen; the button at its top right goes to the next.
+  // (The size chosen with the button is remembered, on the account: artist pages start there.)
+  const playerSettings = usePlayerSettings()
+  const savePreferences = useSetPreferences()
+  const start = playerSettings.artist_hero
   // (An element in state: it's there only once there's a picture.)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
@@ -1071,7 +1074,11 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
           <button
             type="button"
             aria-label={HERO_SIZING[sizing].label}
-            onClick={() => setChosen(next)}
+            onClick={() => {
+              setChosen(next)
+              const size = heroSizeOf(steps, next)
+              if (size !== start) savePreferences.mutate({ player: { ...playerSettings, artist_hero: size } })
+            }}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           >
             <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

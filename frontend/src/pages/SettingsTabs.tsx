@@ -434,13 +434,13 @@ function Layout() {
         <div className="mt-4">
           {row(
             'Artist pictures',
-            'How much of the picture an artist’s page shows at first (the button on it changes it there).',
+            'How much of the picture an artist’s page shows at first: the usual height, half as tall again, or the whole picture. The button on the picture changes it, and it’s remembered.',
             <Segmented
               label="Artist pictures"
               value={settings.artist_hero}
               options={[
                 ['standard', 'Standard'],
-                ['large', 'Large'],
+                ['large', '1½ times'],
                 ['whole', 'Whole'],
               ]}
               onChange={(artist_hero) => put({ artist_hero })}
