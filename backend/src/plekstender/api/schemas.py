@@ -995,6 +995,14 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class ScrobbledArtistOut(BaseModel):
+    """An artist in the listening history (scrobbles included) who isn't in the library."""
+
+    name: str
+    listens: int
+    last_listened_at: dt.datetime
+
+
 class YearListens(BaseModel):
     year: int
     listens: int
