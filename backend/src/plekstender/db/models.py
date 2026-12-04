@@ -1345,6 +1345,25 @@ class LiveSeen(Base):
     first_seen_at: Mapped[dt.datetime]
 
 
+class ScrobbledArtistChoice(Base):
+    """What someone said about an artist in their history the library doesn't have (Scrobbled,
+    not in your library): hidden from the list, or linked to one of the library's artists
+    (scrobbled under another name: "British Sea Power" for "Sea Power"). A linked one's listens
+    count as the library artist's (`to_key`: their name's key, as listens are matched)."""
+
+    __tablename__ = "scrobbled_artist_choices"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "artist_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    artist_key: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(default=False)
+    server_id: Mapped[int | None] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    to_key: Mapped[str | None] = mapped_column(Text)
+    chosen_at: Mapped[dt.datetime]
+
+
 class LiveHidden(Base):
     """An upcoming show the user hid ("Hide this gig"), by the same fingerprint as LiveSeen
     (a source's listings come and go; a hidden one stays hidden when it's found again)."""
