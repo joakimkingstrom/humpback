@@ -4,7 +4,7 @@ import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
-import { usePlayer } from '../player/engine'
+import { canEditQueue, usePlayer } from '../player/engine'
 import { pinFor, usePins } from '../player/pins'
 import { albumSongs, closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
@@ -86,6 +86,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     versions: (versions.data?.versions.length ?? 0) > 1,
     preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
     previewing,
+    queue: canEditQueue(player) && player.items[player.index] ? { playingItem: player.items[player.index].item_id } : null,
     go: (to) => navigate(to),
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
   })

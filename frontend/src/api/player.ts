@@ -130,6 +130,16 @@ export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics
   )
 }
 
+/** Move an item to after another (null: to the start). */
+export function moveInQueue(serverId: number, queueId: number, itemId: number, afterItemId: number | null): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move', {
+      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
+      body: { after_item_id: afterItemId },
+    }),
+  )
+}
+
 /** Take an item out of the queue. */
 export function removeFromQueue(serverId: number, queueId: number, itemId: number): Promise<void> {
   return unwrap(
