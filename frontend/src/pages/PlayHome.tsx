@@ -568,7 +568,8 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       <ul
         ref={list}
         onScroll={look}
-        className={`grid ${scroll ? 'no-scrollbar snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
+        // (Room above and below for a tile's lift and shadow, which the scrolling would cut off.)
+        className={`tile-lift -my-3 grid py-3 ${scroll ? 'no-scrollbar snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
         style={
           cols
             ? { gap: TILE_GAP, gridAutoFlow: scroll ? 'column' : 'row', gridTemplateRows: scroll ? `repeat(${rows}, auto)` : undefined, rowGap: text ? TILE_GAP : TILE_GAP + TEXT_H, gridAutoColumns: scroll ? `${tile}px` : undefined, gridTemplateColumns: scroll ? undefined : `repeat(${cols}, minmax(0, 1fr))` }

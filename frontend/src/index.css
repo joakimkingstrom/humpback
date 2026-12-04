@@ -837,3 +837,23 @@ body.sizing .side-panel {
     padding-inline: 4rem;
   }
 }
+
+/* Play's home: a tile lifts a little on hover, its picture with a soft shadow (as the
+   website's cards, quieter). */
+.tile-lift > li {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tile-lift > li :is(img, .aspect-square) {
+  transition: box-shadow 220ms ease;
+}
+.tile-lift > li:hover {
+  transform: translateY(-3px);
+}
+.tile-lift > li:hover :is(img, .aspect-square) {
+  box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-lift > li:hover {
+    transform: none;
+  }
+}
