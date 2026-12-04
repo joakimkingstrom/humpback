@@ -13,6 +13,7 @@ import { Dialog } from '../components/Dialog'
 import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
+import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { showError, showNote, start, usePlayer } from '../player/engine'
@@ -98,6 +99,13 @@ const WIDGETS: Record<string, Widget> = {
     body: (id) => <ArtistLinks serverId={id} order="islands" />,
   },
   hubs: { name: 'Hubs', size: 'l', about: 'Your artists with the most similar artists in your library', body: (id) => <ArtistLinks serverId={id} order="hubs" /> },
+  missing: {
+    name: 'Not in your library',
+    size: 'm',
+    fills: true,
+    about: "The artists you've scrobbled most that your library doesn't have",
+    body: (id) => <MissingArtists serverId={id} />,
+  },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
@@ -723,6 +731,12 @@ function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' |
       ))}
     </Strip>
   )
+}
+
+/** Scrobbled, not in your library: as many as fit. */
+function MissingArtists({ serverId }: { serverId: number }) {
+  const { height } = useRoom()
+  return <ScrobbledMissing serverId={serverId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
 }
 
 function ArtistTile({ serverId, artist, note }: { serverId: number; artist: { key: number; name: string; thumb: string | null }; note?: string }) {

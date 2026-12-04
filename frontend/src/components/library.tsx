@@ -93,6 +93,8 @@ const PHASES: Record<string, string> = {
   artist_activity: 'Checking recent plays and ratings',
   album_activity: 'Checking recent plays and ratings',
   track_activity: 'Checking recent plays and ratings',
+  // (Someone else's server: one step, their own.)
+  own_state: 'Reading your ratings and plays',
 }
 
 function SyncProgress({ run }: { run: Schemas['SyncRunOut'] }) {
@@ -129,6 +131,9 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
   if (status.isPending) return <Spinner small />
   if (status.isError) return <Notice tone="error">{errorMessage(status.error)}</Notice>
   const { active, last, last_sync_at, owner_full_sync_at, counts, incremental_minutes, full_days } = status.data
+  // On someone else's server, a sync reads your own ratings and plays (the artists, albums and
+  // tracks come with the owner's): said so, one button, and your own numbers.
+  const own = !status.data.is_owner
 
   return (
     <div className="space-y-4">
@@ -140,10 +145,10 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
           {!compact && describeSchedule(incremental_minutes, full_days)}
         </p>
       )}
-      {!active && !compact && owner_full_sync_at && (
+      {!active && !compact && own && (
         <p className="text-xs text-muted">
-          Things removed from Plex are cleared out when the server's owner does a full sync (last{' '}
-          {formatRelative(owner_full_sync_at)}).
+          This server is someone else&rsquo;s: syncing reads your own ratings and plays. The artists, albums and tracks themselves come with the
+          owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
         </p>
       )}
       {!active && last?.status === 'failed' && (
@@ -152,11 +157,17 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
       {counts.tracks > 0 && (
         <dl className="grid grid-cols-3 gap-3 text-center">
           {(
-            [
-              ['Artists', counts.artists],
-              ['Albums', counts.albums],
-              ['Tracks', counts.tracks],
-            ] as const
+            own
+              ? ([
+                  ['Tracks', counts.tracks],
+                  ['Rated by you', counts.rated_tracks],
+                  ['Your plays', counts.plays],
+                ] as const)
+              : ([
+                  ['Artists', counts.artists],
+                  ['Albums', counts.albums],
+                  ['Tracks', counts.tracks],
+                ] as const)
           ).map(([label, value]) => (
             <div key={label} className="rounded-lg bg-surface-2 px-2 py-3">
               <dt className="text-xs text-muted">{label}</dt>
@@ -165,7 +176,14 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
           ))}
         </dl>
       )}
-      {!active && (
+      {!active && own && (
+        <Tooltip content="Read your latest ratings and plays from Plex now">
+          <Button busy={start.isPending} onClick={() => start.mutate('incremental')}>
+            Sync your ratings and plays
+          </Button>
+        </Tooltip>
+      )}
+      {!active && !own && (
         <div className="flex flex-wrap gap-2">
           <Button busy={start.isPending && start.variables === 'incremental'} onClick={() => start.mutate('incremental')}>
             Sync changes

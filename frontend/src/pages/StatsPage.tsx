@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
 import { useActiveServer } from '../api/library'
+import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { localTimeZone, useSkipRate, useSkips, useStatsActivity, useStatsOverview, type SkipKind, type TopBy } from '../api/stats'
 import type { ListenFilter } from '../api/listens'
 import { ListensDialog } from '../components/listens'
@@ -253,6 +254,10 @@ export function StatsPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <MostSkipped serverId={serverId} range={range} />
           <SkipRate serverId={serverId} range={range} />
+          <Card title="Scrobbled, not in your library">
+            <p className="mb-3 text-xs text-muted">The artists you&rsquo;ve listened to most, all time, that your library doesn&rsquo;t have. Click one for Lidarr, Last.fm or gigs.</p>
+            <ScrobbledMissing serverId={serverId} />
+          </Card>
         </div>
       )}
 

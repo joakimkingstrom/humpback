@@ -174,6 +174,9 @@ async def test_shared_user_sees_only_their_part_of_the_library(
     # friend's reads only the listing, which carries their own ratings and plays.
     assert plex.library.requests["metadata"] == 0
     assert runs[0].stats["details_shared"] > 0
+    # Shown as one step: their own ratings and plays, across artists, albums and tracks.
+    assert runs[0].progress["phase"] == "own_state"
+    assert runs[0].progress["done"] == runs[0].progress["total"] > 0
 
     artists = (await friend.get(f"/api/servers/{friend_sid}/library/artists")).json()
     assert [a["title"] for a in artists["items"]] == ["Portishead", "Radiohead"]
@@ -182,6 +185,7 @@ async def test_shared_user_sees_only_their_part_of_the_library(
     assert portishead["user_rating"] is None  # the owner's ratings aren't the friend's
 
     friend_status = (await friend.get(f"/api/servers/{friend_sid}/sync")).json()
+    assert friend_status["is_owner"] is False
     assert friend_status["counts"]["tracks"] == 5
     assert friend_status["counts"]["rated_tracks"] == 1  # the friend's own rating
     # Removals are cleared by the owner's full syncs: the friend is told when the last one was.

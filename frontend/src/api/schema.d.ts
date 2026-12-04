@@ -1253,6 +1253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/missing-artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing Artists
+         * @description The artists you've listened to most (scrobbles included) who aren't in the library.
+         */
+        get: operations["missing_artists_api_stats_missing_artists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats/activity": {
         parameters: {
             query?: never;
@@ -14262,6 +14282,21 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /**
+         * ScrobbledArtistOut
+         * @description An artist in the listening history (scrobbles included) who isn't in the library.
+         */
+        ScrobbledArtistOut: {
+            /** Name */
+            name: string;
+            /** Listens */
+            listens: number;
+            /**
+             * Last Listened At
+             * Format: date-time
+             */
+            last_listened_at: string;
+        };
         /** SearchHit */
         SearchHit: {
             /** Rating Key */
@@ -15194,6 +15229,12 @@ export interface components {
              * @description On a server someone else owns: their last full sync, the kind that clears out what was removed from Plex (null for the owner, who runs those).
              */
             owner_full_sync_at: string | null;
+            /**
+             * Is Owner
+             * @description The server's owner. Someone else's syncs read their own ratings and plays (the library itself comes with the owner's).
+             * @default true
+             */
+            is_owner: boolean;
             counts: components["schemas"]["LibraryCounts"];
             /** Incremental Minutes */
             incremental_minutes: number;
@@ -18283,6 +18324,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    missing_artists_api_stats_missing_artists_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrobbledArtistOut"][];
                 };
             };
             /** @description Validation Error */
