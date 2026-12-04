@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { explorePath, isPlayPath, isShared, leavePlay, modeFor } from './mode'
+import { enterPlay, explorePath, isPlayPath, isShared, leavePlay, modeFor } from './mode'
 
 beforeEach(() => localStorage.clear())
 
@@ -31,4 +31,18 @@ it('goes back to the last page in Explore', () => {
   expect(explorePath()).toBe('/gigs/been-to')
   localStorage.setItem('plekstender-explore-path', '/play/radios')
   expect(explorePath()).toBe('/')
+})
+
+it('goes back to the last page in Play, shown in Play', () => {
+  expect(enterPlay()).toBe('/play')
+  localStorage.setItem('plekstender-play-path', '/play/radios')
+  expect(enterPlay()).toBe('/play/radios')
+  // A shared page: shown in Play when it's opened from there.
+  localStorage.setItem('plekstender-play-path', '/library/albums/12?view=list')
+  leavePlay()
+  expect(enterPlay()).toBe('/library/albums/12?view=list')
+  expect(modeFor('/library/albums/12')).toBe('play')
+  // Never an Explore-only page.
+  localStorage.setItem('plekstender-play-path', '/gigs')
+  expect(enterPlay()).toBe('/play')
 })

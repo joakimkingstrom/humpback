@@ -33,7 +33,7 @@ import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
-import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
+import { enterPlay, explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 
 type NavItem = { to: string; label: string; end?: boolean; match?: string }
 type NavGroup = { label: string; items: NavItem[] }
@@ -125,7 +125,7 @@ function ModeSwitch({ play }: { play: boolean }) {
     <Tooltip content="Play: the player">
       <button
         type="button"
-        onClick={() => switchMode(() => navigate('/play'))}
+        onClick={() => switchMode(() => navigate(enterPlay()))}
         className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
