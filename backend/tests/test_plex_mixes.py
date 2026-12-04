@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from fastapi import FastAPI
 
@@ -26,6 +28,12 @@ async def test_plex_mixes(app: FastAPI, plex: FakePlex) -> None:
     ]
     assert mixes[0]["subtitle"] == "Radiohead, Portishead and more"
     assert mixes[0]["thumb"] == "/library/metadata/9100/composite/1"
+    assert mixes[0]["covers"] == []
+    # Without a picture the app can show: its albums' covers, one per album, in its order.
+    assert mixes[1]["thumb"] is None
+    assert mixes[1]["covers"]
+    assert len(set(mixes[1]["covers"])) == len(mixes[1]["covers"]) <= 4
+    assert all(re.match(r"^/library/metadata/\d+/thumb", c) for c in mixes[1]["covers"])
 
     # Played as Plexamp plays it: a play queue of its tracks.
     queue = await owner.post(

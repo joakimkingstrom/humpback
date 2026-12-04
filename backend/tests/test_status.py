@@ -68,6 +68,10 @@ async def test_connections_status(
     )
     assert found["SearXNG (image search)"]["state"] == "ok"
     assert found["AcoustID"]["link"] == "/settings/services/files"
+    assert (found["MusicBrainz"]["state"], found["MusicBrainz"]["link"]) == (
+        "ok",
+        "/settings/services/musicbrainz",
+    )
     names = list(found)
     assert names.index("Koito") < names.index("JamBase")  # the user's own first
 
@@ -92,4 +96,12 @@ async def test_connections_status(
     assert (down["SearXNG (image search)"]["state"], down["SearXNG (image search)"]["detail"]) == (
         "error",
         "Not answering",
+    )
+
+    # No contact for MusicBrainz: it needs a look (and admins are told).
+    monkeypatch.setattr(get_settings(), "musicbrainz_contact", None)
+    unset = {c["name"]: c for c in (await owner.get("/api/status/connections")).json()}
+    assert (unset["MusicBrainz"]["state"], unset["MusicBrainz"]["detail"]) == (
+        "warning",
+        "Needs a contact: nothing is asked of it until one is set",
     )

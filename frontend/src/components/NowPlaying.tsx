@@ -503,8 +503,10 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
         }))
       : player.items.map((x) => ({ key: x.rating_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
   // The one playing: by its place in the queue (a track can be in it twice), else (the album's
-  // list) by the track. The ones before it are dimmed, as in the queue.
+  // list) by the track. The ones before it are dimmed, as in the queue (not on a real radio's
+  // album back: the album isn't played through, so nothing on it is "played").
   const nowAt = Math.max(0, fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id))
+  const dimmed = !(fromAlbum && (secret || radioLike(player)))
   const list = useRef<HTMLOListElement>(null)
   // It opens (and stays, as the tracks go by) with the one playing at the top.
   useLayoutEffect(() => {
@@ -533,7 +535,7 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           const moar = row.itemId !== null && player.moar.includes(row.itemId)
           const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={i < nowAt ? 'opacity-55' : undefined}>
+            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined}>
               <button
                 type="button"
                 data-song

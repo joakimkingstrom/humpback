@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.library import visible
+from plekstender.api.routes.library import IMAGE_PATH, visible
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -406,14 +406,50 @@ async def plex_mixes(
             if key in seen or not re.match(MIX_PATH, key) or ".." in key:
                 continue
             seen.add(key)
+            thumb = m.get("composite") or m.get("thumb")
+            if thumb and not IMAGE_PATH.match(str(thumb)):
+                # (Logged, so a new form of Plex's mix pictures can be allowed in IMAGE_PATH.)
+                log.info("A Plex mix's picture isn't one the image proxy serves: %s", thumb)
+                thumb = None
             out.append(
                 PlexMixOut(
                     title=str(m.get("title") or "A mix"),
                     key=key,
                     subtitle=m.get("summary") or m.get("subtitle") or None,
-                    thumb=m.get("composite") or m.get("thumb"),
+                    thumb=thumb,
                 )
             )
+    # Without a picture of its own, a mix shows the covers of its first few albums.
+    bare = [mix for mix in out if mix.thumb is None]
+    listed = await asyncio.gather(
+        *(client.items_of(mix.key) for mix in bare), return_exceptions=True
+    )
+    tracks = {
+        mix.key: [
+            int(i["ratingKey"]) for i in items if i.get("type") == "track" and i.get("ratingKey")
+        ][:60]
+        for mix, items in zip(bare, listed, strict=True)
+        if isinstance(items, list)
+    }
+    wanted = {k for keys in tracks.values() for k in keys}
+    album_of: dict[int, tuple[int, str]] = {}
+    if wanted:
+        rows = await db.execute(
+            select(Track.rating_key, Album.rating_key, Album.thumb)
+            .join(Album, Album.rating_key == Track.album_rating_key)
+            .where(
+                Track.server_id == us.server_id,
+                Album.server_id == us.server_id,
+                Track.rating_key.in_(wanted),
+            )
+        )
+        album_of = {track: (album, thumb) for track, album, thumb in rows.all() if thumb}
+    for mix in bare:
+        albums: dict[int, str] = {}
+        for k in tracks.get(mix.key, []):
+            if k in album_of and len(albums) < 4:
+                albums.setdefault(*album_of[k])
+        mix.covers = list(albums.values())
     return out
 
 

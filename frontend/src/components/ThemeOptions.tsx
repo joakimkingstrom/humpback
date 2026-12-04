@@ -24,7 +24,7 @@ const DEFAULT: Required<BackgroundSettings> = { mode: 'off', family: 'blue', spe
 /** Light, dark or the system's theme, colours from what's playing, and album covers behind the pages (off, covers, or one
  * colour's) with their speed: in the header's menu and on the profile. A theme chosen here is
  * this browser's, and the account's too when it keeps one (Profile → Theme). */
-export function ThemeOptions() {
+export function ThemeOptions({ about = false }: { about?: boolean }) {
   const me = useMe()
   const save = useSetPreferences()
   const reduced = useReducedMotion()
@@ -53,9 +53,23 @@ export function ThemeOptions() {
           className="w-full"
         />
       </div>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={me.data?.preferences?.cover_colours === true} onChange={(e) => save.mutate({ cover_colours: e.target.checked })} />
-        <span>Colours from what's playing</span>
+      <label className={`flex gap-2 ${about ? 'items-start' : 'items-center'}`}>
+        <input
+          type="checkbox"
+          className={about ? 'mt-0.5' : ''}
+          checked={me.data?.preferences?.cover_colours === true}
+          onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
+        />
+        <span>
+          <span className={about ? 'font-medium' : ''}>Colours from what's playing</span>
+          {/* (Said in Settings; the header's menu keeps it short.) */}
+          {about && (
+            <span className="block text-xs text-muted">
+              The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing
+              slowly from track to track. Pausing keeps them; stopping goes back to your own.
+            </span>
+          )}
+        </span>
       </label>
       {/* Not on phones: the page covers nearly all of the covers there. */}
       {room && (

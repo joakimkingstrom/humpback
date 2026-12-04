@@ -152,7 +152,7 @@ export function HeaderSearch() {
   const [phoneOpen, setPhoneOpen] = useState(false)
   return (
     <>
-      <SearchField className="hidden w-48 md:block lg:w-56" />
+      <SearchField className="hidden w-48 md:block lg:w-auto lg:min-w-56 lg:max-w-96 lg:flex-1" />
       <button
         type="button"
         aria-label="Search"

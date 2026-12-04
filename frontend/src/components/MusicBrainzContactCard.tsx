@@ -23,8 +23,9 @@ export function MusicBrainzContactCard() {
     <Card title="Contact for MusicBrainz">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          MusicBrainz asks apps to say how to reach whoever runs them, and may slow down the ones that don't. An email
-          address or a web page; it's sent only to MusicBrainz, with each request.
+          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Plekstender asks it nothing until
+          there's one: covers, new releases, band members and identifying files wait for it. An email address or a web
+          page; it's sent only to MusicBrainz, with each request.
         </p>
         {current.isPending ? (
           <Spinner small />
@@ -41,10 +42,11 @@ export function MusicBrainzContactCard() {
                 Using MUSICBRAINZ_CONTACT from the environment: <span className="font-medium">{current.data.contact}</span>. One
                 saved here takes precedence.
               </>
-            ) : (
-              'No contact is set.'
-            )}
+            ) : null}
           </p>
+        )}
+        {current.data && !current.data.source && (
+          <Notice tone="warn">No contact is set: nothing is asked of MusicBrainz until there is one.</Notice>
         )}
         <form
           className="flex flex-wrap items-end gap-2"
