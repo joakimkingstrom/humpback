@@ -1,4 +1,4 @@
-"""Plekstender's radio stations (Play → Radios): each person's own, three ready-made, their
+"""Plekstender's radio stations (Play → Radios): each person's own, a few ready-made, their
 pictures (in a playlist image look), and the next songs for one (plekstender.player.radio)."""
 
 from __future__ import annotations
@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -27,6 +28,7 @@ from plekstender.api.schemas import (
     StationSpec,
 )
 from plekstender.db.models import PlaylistArtPreset, RadioStation, UserServer
+from plekstender.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
 from plekstender.player import guest_dj, radio
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
@@ -57,7 +59,31 @@ READY_MADE: list[tuple[str, str, int, StationSpec, StationRules]] = [
         StationSpec(source=StationSource(kind="rediscover"), dj="bridge", dials=Dials(rating=1)),
         StationRules(),
     ),
+    (
+        "unheard",
+        "Not heard in 10 years",
+        6,
+        StationSpec(source=StationSource(kind="unheard"), dj="bridge"),
+        StationRules(),
+    ),
 ]
+# (Given out before ready_made_given was kept.)
+FIRST_READY_MADE = ["library", "real", "rediscover"]
+# Not heard in 10 years is listed only with this many songs for it; counted every so often.
+UNHEARD_TTL = 600.0
+_unheard: dict[tuple[int, int], tuple[float, int]] = {}
+
+
+async def _unheard_count(db: AsyncSession, us: UserServer, user_id: int) -> int:
+    key = (user_id, us.id)
+    hit = _unheard.get(key)
+    if hit and time.monotonic() - hit[0] < UNHEARD_TTL:
+        return hit[1]
+    keys = await long_unheard_keys(db, user_id, us.server_id, us.music_section_keys)
+    _unheard[key] = (time.monotonic(), len(keys))
+    if len(_unheard) > 256:
+        _unheard.pop(next(iter(_unheard)))
+    return len(keys)
 
 
 def _out(s: RadioStation) -> RadioStationOut:
@@ -79,10 +105,18 @@ def _spec(body: RadioStationIn) -> dict[str, object]:
 
 
 async def _seed(db: AsyncSession, us: UserServer) -> None:
-    """The ready-made stations, given out once."""
-    if us.stations_seeded_at is not None:
+    """The ready-made stations, each given out once (one added later too, after the others)."""
+    given = us.ready_made_given
+    if given is None:
+        given = FIRST_READY_MADE if us.stations_seeded_at is not None else []
+    new = [r for r in READY_MADE if r[0] not in given]
+    if not new:
         return
-    for i, (kind, name, picture, spec, rules) in enumerate(READY_MADE):
+    last = await db.scalar(
+        select(func.max(RadioStation.position)).where(RadioStation.user_server_id == us.id)
+    )
+    start = 0 if last is None else last + 1
+    for i, (kind, name, picture, spec, rules) in enumerate(new):
         db.add(
             RadioStation(
                 user_server_id=us.id,
@@ -91,10 +125,11 @@ async def _seed(db: AsyncSession, us: UserServer) -> None:
                 spec=spec.model_dump(),
                 rules=rules.model_dump(),
                 ready_made=kind,
-                position=i,
+                position=start + i,
             )
         )
-    us.stations_seeded_at = dt.datetime.now(dt.UTC)
+    us.ready_made_given = [r[0] for r in READY_MADE]
+    us.stations_seeded_at = us.stations_seeded_at or dt.datetime.now(dt.UTC)
     await db.commit()
 
 
@@ -113,11 +148,19 @@ async def _station(db: AsyncSession, us: UserServer, station_id: int) -> RadioSt
 async def list_stations(server_id: int, db: DbDep, user: UserDep) -> list[RadioStationOut]:
     us = await get_user_server(db, user, server_id)
     await _seed(db, us)
-    rows = await db.scalars(
-        select(RadioStation)
-        .where(RadioStation.user_server_id == us.id)
-        .order_by(RadioStation.position, RadioStation.id)
+    rows = list(
+        await db.scalars(
+            select(RadioStation)
+            .where(RadioStation.user_server_id == us.id)
+            .order_by(RadioStation.position, RadioStation.id)
+        )
     )
+    # Not heard in 10 years: only when there's enough to play.
+    unheard = [
+        s for s in rows if s.ready_made == "unheard" and s.spec["source"]["kind"] == "unheard"
+    ]
+    if unheard and await _unheard_count(db, us, user.id) < LONG_UNHEARD_ENOUGH:
+        rows = [s for s in rows if s not in unheard]
     return [_out(s) for s in rows]
 
 

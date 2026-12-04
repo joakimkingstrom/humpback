@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.history.insights import forgotten_keys
+from plekstender.history.insights import forgotten_keys, long_unheard_keys
 from plekstender.playlists.definition import Definition, Dials, NewAlbums
 from plekstender.playlists.energy import energies, song_energy
 from plekstender.sync.parse import normalise_artist
@@ -213,6 +213,8 @@ async def matching_songs(
     """Every song the definition selects (before the limit), most popular first."""
     # Songs found by a rule rather than chosen (the rules still apply to them).
     found = await forgotten_keys(db, user_id, server_id, sections) if d.forgotten else []
+    if d.long_unheard:
+        found = [*found, *await long_unheard_keys(db, user_id, server_id, sections)]
     worded = (
         await title_word_keys(db, user_id, server_id, sections, d.title_words)
         if d.title_words

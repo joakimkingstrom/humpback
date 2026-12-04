@@ -1,4 +1,4 @@
-"""Plekstender's radio: the stations (three ready-made, given out once, each with a picture in
+"""Plekstender's radio: the stations (four ready-made, given out once, each with a picture in
 a playlist image look), and the engine's next
 songs (never one already played, what's left out stays out, the bridge's songs leading the
 way, the energy arc)."""
@@ -151,3 +151,81 @@ async def test_a_station_has_a_picture(
         )
         assert refused.status_code == 422
     assert (await owner.get(f"{url}/999999/picture")).status_code == 404
+
+
+@pytest.mark.db
+async def test_not_heard_in_ten_years(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not heard in 10 years: given out to those with stations already (once), listed only
+    with enough songs for it, and playing those songs."""
+    from sqlalchemy import text
+
+    from plekstender.api.routes import radio as routes
+    from plekstender.db import get_sessionmaker
+
+    owner, sid = await owner_with_library(app, plex)
+    user_id = (await owner.get("/api/auth/me")).json()["id"]
+    url = f"/api/servers/{sid}/radio/stations"
+    # Not listed while there's too little for it.
+    assert [s["ready_made"] for s in (await owner.get(url)).json()] == [
+        "library",
+        "real",
+        "rediscover",
+    ]
+    # Someone given the first three before it was added: given it once, after the others.
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM radio_stations WHERE ready_made = 'unheard'"))
+        await db.execute(
+            text("UPDATE user_servers SET ready_made_given = NULL WHERE user_id = :u"),
+            {"u": user_id},
+        )
+        await db.commit()
+    await owner.get(url)
+    async with get_sessionmaker()() as db:
+        given = await db.scalar(
+            text("SELECT count(*) FROM radio_stations WHERE ready_made = 'unheard'")
+        )
+        assert given == 1
+
+    # Two tracks last played eleven years ago (more than enough, here).
+    monkeypatch.setattr(routes, "LONG_UNHEARD_ENOUGH", 2)
+    routes._unheard.clear()
+    async with get_sessionmaker()() as db:
+        keys = list(
+            await db.scalars(
+                text(
+                    "SELECT s.rating_key FROM user_item_state s JOIN tracks t"
+                    " ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+                    " WHERE s.user_id = :u ORDER BY s.rating_key LIMIT 2"
+                ),
+                {"u": user_id},
+            )
+        )
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 3,"
+                " last_viewed_at = now() - interval '11 years'"
+                " WHERE user_id = :u AND rating_key = ANY(:keys)"
+            ),
+            {"u": user_id, "keys": keys},
+        )
+        await db.commit()
+    stations = (await owner.get(url)).json()
+    unheard = stations[-1]
+    assert (unheard["ready_made"], unheard["name"], unheard["source"]["kind"]) == (
+        "unheard",
+        "Not heard in 10 years",
+        "unheard",
+    )
+    got = await owner.post(
+        f"/api/servers/{sid}/radio/next",
+        json={"station": {"source": {"kind": "unheard"}, "dj": "none"}, "count": 2},
+        headers=CSRF,
+    )
+    assert got.status_code == 200, got.text
+    assert sorted(s["rating_key"] for s in got.json()["songs"]) == sorted(keys)
+
+    # Deleted, it stays gone.
+    await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)
+    assert "unheard" not in [s["ready_made"] for s in (await owner.get(url)).json()]

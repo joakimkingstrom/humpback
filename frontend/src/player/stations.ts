@@ -38,6 +38,7 @@ export const GUEST_DJS: GuestDj[] = ['bridge', ...PLEX_DJS]
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',
   rediscover: 'Tracks you’ve forgotten',
+  unheard: 'Tracks not heard in 10 years',
   playlist: 'A playlist',
   artist: 'An artist',
   album: 'An album',
@@ -47,7 +48,7 @@ export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
 /** What it plays from, in words. */
 export function sourceText(spec: StationSpec): string {
   const s = spec.source
-  if (s.kind === 'library' || s.kind === 'rediscover') return SOURCE_NAMES[s.kind]
+  if (s.kind === 'library' || s.kind === 'rediscover' || s.kind === 'unheard') return SOURCE_NAMES[s.kind]
   const name = s.name ?? SOURCE_NAMES[s.kind].replace(/^An? /, '')
   return s.kind === 'playlist' ? `The playlist ${name}` : `${name} and ${s.kind}s like ${s.kind === 'artist' ? 'them' : 'it'}`
 }

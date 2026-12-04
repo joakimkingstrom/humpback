@@ -613,7 +613,7 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
                   name,
                   description: `Every track with “${word}” in the title. Made by Plekstender.`,
                   schedule: 'weekly',
-                  definition: { title_words: [word], forgotten: false, all_covers: false, whole_library: false, order: 'random', limit: null },
+                  definition: { title_words: [word], forgotten: false, long_unheard: false, all_covers: false, whole_library: false, order: 'random', limit: null },
                   display: {},
                 },
                 { onSuccess: () => navigate('/library/playlists') },

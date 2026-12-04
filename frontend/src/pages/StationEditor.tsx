@@ -408,7 +408,7 @@ function SourcePick({ serverId, source, onChange }: { serverId: number; source: 
   const search = usePlaylistSearch(serverId, ['artist', 'song'].includes(source.kind) ? term : '')
   const albums = useLibraryAlbums(serverId, source.kind === 'album' ? term : '', 'artist', null, null)
   const playlists = usePlaylists(serverId)
-  if (source.kind === 'library' || source.kind === 'rediscover') return null
+  if (source.kind === 'library' || source.kind === 'rediscover' || source.kind === 'unheard') return null
   if (source.kind === 'playlist') {
     const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
     if (!options.length) return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>

@@ -77,6 +77,8 @@ async def _pool(db: AsyncSession, us: UserServer, user_id: int, spec: StationSpe
         d = Definition(whole_library=True)
     elif src.kind == "rediscover":
         d = Definition(forgotten=True)
+    elif src.kind == "unheard":
+        d = Definition(long_unheard=True)
     else:
         playlist = await db.scalar(
             select(Playlist).where(Playlist.id == src.ref, Playlist.user_server_id == us.id)

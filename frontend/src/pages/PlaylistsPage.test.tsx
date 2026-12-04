@@ -234,6 +234,7 @@ describe('Playlists', () => {
             artists: [100, 101],
             tracks: [],
             forgotten: false,
+            long_unheard: false,
             new_albums: null,
             title_words: [],
             all_covers: false,
