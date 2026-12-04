@@ -13186,7 +13186,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -13219,7 +13219,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -14878,7 +14878,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
