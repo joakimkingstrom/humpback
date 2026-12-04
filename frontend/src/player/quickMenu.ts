@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
+import { useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { api, ApiError, errorMessage, unwrap } from '../api/client'
 import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
@@ -56,15 +56,72 @@ export function closeQuickMenu() {
   set(null)
 }
 
-/** Props for a cover or a row: a right click opens the menu; in 2-tap mode a click does too. */
+/** How long a touch is held to open the menu (as long presses elsewhere). */
+const HOLD_MS = 450
+let hold: { timer: number; x: number; y: number } | null = null
+let held = false
+const letGo = () => {
+  if (hold) window.clearTimeout(hold.timer)
+  hold = null
+}
+
+/**
+ * Props for anything in Play that's an artist, an album or a track (a cover, a row, a name):
+ * a right click opens its menu, and so does holding it on a touch screen. The click that ends
+ * a hold doesn't also open or play it. Spread them on the element (they don't touch its own
+ * click).
+ */
+export function menuProps(of: MenuTarget | (() => MenuTarget)) {
+  // (A function when making it costs something: made only when it opens.)
+  const target = () => (typeof of === 'function' ? of() : of)
+  return {
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      letGo()
+      openQuickMenu(target(), { x: e.clientX, y: e.clientY })
+    },
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      e.stopPropagation()
+      letGo()
+      held = false
+      const { clientX: x, clientY: y } = e
+      hold = {
+        x,
+        y,
+        timer: window.setTimeout(() => {
+          hold = null
+          held = true
+          openQuickMenu(target(), { x, y })
+        }, HOLD_MS),
+      }
+    },
+    // (A scroll isn't a hold.)
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) letGo()
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (!held) return
+      held = false
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    // (No callout or text selection on a long press, in Safari.)
+    style: { WebkitTouchCallout: 'none' } as const,
+  }
+}
+
+/** Props for a cover or a row: a right click (or a hold) opens the menu; in 2-tap mode a
+ * click does too. */
 export function useMenuOpeners(target: MenuTarget) {
   const { tap } = usePlayerSettings()
   return {
     twoTap: tap === 'two',
-    onContextMenu: (e: ReactMouseEvent) => {
-      e.preventDefault()
-      openQuickMenu(target, { x: e.clientX, y: e.clientY })
-    },
+    /** For the element: the right click and the hold. */
+    props: menuProps(target),
     /** For the click on a cover in 2-tap mode (call it from onClick; it says if it opened). */
     tapped: (e: ReactMouseEvent): boolean => {
       if (tap !== 'two') return false

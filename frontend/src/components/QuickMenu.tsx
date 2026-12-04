@@ -7,6 +7,7 @@ import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
 import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
 import { useItemRating, useRate } from '../api/ratings'
 import { StarRating } from './StarRating'
+import { closeNowPlaying } from '../player/nowPlaying'
 import { pinFor, usePins } from '../player/pins'
 import { albumSongs, closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
@@ -89,7 +90,11 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
     previewing,
     queue: canEditQueue(player) && player.items[player.index] ? { playingItem: player.items[player.index].item_id } : null,
-    go: (to) => navigate(to),
+    // (From now playing too: it closes, as its own links do.)
+    go: (to) => {
+      closeNowPlaying()
+      navigate(to)
+    },
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
   })
 

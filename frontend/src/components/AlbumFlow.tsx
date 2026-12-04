@@ -23,6 +23,7 @@ import { RateStars } from './RateStars'
 import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
+import { menuProps } from '../player/quickMenu'
 
 /** What the views need of an album (as Library → Albums and the artist page list them). */
 export type FlowAlbum = {
@@ -830,7 +831,11 @@ export function AlbumFlow({
 
       <div className="grid justify-items-center gap-1.5 text-center">
         {loaded ? (
-          <Link to={`/library/albums/${album.rating_key}`} className="max-w-full truncate font-display text-lg font-semibold hover:underline">
+          <Link
+            to={`/library/albums/${album.rating_key}`}
+            className="max-w-full truncate font-display text-lg font-semibold hover:underline"
+            {...menuProps({ kind: 'album', serverId, key: album.rating_key, title: album.title, artist: album.artist_title, artistKey: album.artist_rating_key, thumb: album.thumb })}
+          >
             {album.title}
           </Link>
         ) : (
@@ -840,7 +845,11 @@ export function AlbumFlow({
           {showArtist && album.artist_title && (
             <>
               {album.artist_rating_key ? (
-                <Link to={`/library/artists/${album.artist_rating_key}`} className="hover:text-text hover:underline">
+                <Link
+                  to={`/library/artists/${album.artist_rating_key}`}
+                  className="hover:text-text hover:underline"
+                  {...menuProps({ kind: 'artist', serverId, key: album.artist_rating_key, title: album.artist_title })}
+                >
                   {album.artist_title}
                 </Link>
               ) : (

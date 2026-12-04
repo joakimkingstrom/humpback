@@ -93,6 +93,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/servers\/1\/player\/stations$/, 'GET', () => ['Library Radio', 'Deep Cuts Radio', 'Time Travel Radio'].map((title, i) => ({ title, station: `/library/sections/3/stations/${i + 1}`, thumb: null }))],
   [/^\/api\/servers\/1\/player\/sessions$/, 'GET', () => []],
   [/^\/api\/servers\/1\/playlists$/, 'GET', () => []],
+  [/^\/api\/servers\/1\/ratings\/(\d+)$/, 'GET', (_b, u) => ({ rating_key: Number(u.pathname.split('/').pop()), item_type: 'album', user_rating: 7 })],
   [/^\/api\/servers\/1\/player\/queues$/, 'POST', (b) => newQueue(b as QueueAsk)],
   // Your own stations' next tracks: from anywhere in the library, none it has played.
   [/^\/api\/servers\/1\/radio\/next$/, 'POST', (b) => { const ask = b as { history?: number[]; count?: number }; const played = new Set(ask.history ?? []); return { songs: shuffled(Array.from({ length: N * 4 }, (_, i) => row(i)).filter((r) => !played.has(r.rating_key))).slice(0, ask.count ?? 6).map((r) => ({ rating_key: r.rating_key, title: r.title, artist: r.artist, bridge: false })) } }],

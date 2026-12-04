@@ -1,6 +1,6 @@
 import { useArtistPastGigs } from '../api/gigs'
 import { MoreButton } from '../components/QuickMenu'
-import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -350,7 +350,11 @@ function AlbumGrid({
         <ul className={ARTIST_GRIDS[size]} aria-label="Albums">
           {items.map((al) => (
             <li key={al.rating_key}>
-              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+              >
                 <VideoCover video={al.video}>
                   <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full transition-opacity group-hover:opacity-85" />
                 </VideoCover>
@@ -358,7 +362,11 @@ function AlbumGrid({
               </Link>
               <div className="truncate text-xs text-muted">
                 {al.artist_rating_key ? (
-                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
                     {al.artist_title}
                   </Link>
                 ) : (
@@ -517,7 +525,7 @@ function ArtistGrid({
                 </li>
               )}
             <li>
-              <Link to={`/library/artists/${a.rating_key}`} className="group block">
+              <Link to={`/library/artists/${a.rating_key}`} className="group block" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
                 <div className="relative">
                   <Artwork
                     serverId={serverId}
@@ -587,10 +595,7 @@ function TrackList({
         <li
           key={t.rating_key}
           className="group/row flex items-center gap-3 py-2 text-sm"
-          onContextMenu={(e) => {
-            e.preventDefault()
-            openQuickMenu(songTarget(t), { x: e.clientX, y: e.clientY })
-          }}
+          {...menuProps(songTarget(t))}
         >
           <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
             <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
@@ -894,7 +899,11 @@ function Releases({
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
                 <li key={al.rating_key}>
-                  <Link to={`/library/albums/${al.rating_key}`} className="group block">
+                  <Link
+                    to={`/library/albums/${al.rating_key}`}
+                    className="group block"
+                    {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                  >
                     <VideoCover video={al.video}>
                       <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
                     </VideoCover>
@@ -927,7 +936,11 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
           const songs = al.songs.map((s) => s.title)
           return (
             <li key={al.rating_key}>
-              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+              >
                 <VideoCover video={al.video}>
                   <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
                 </VideoCover>
@@ -935,7 +948,11 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
               </Link>
               <div className="truncate text-xs text-muted">
                 {al.artist_rating_key ? (
-                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
                     {al.artist_title}
                   </Link>
                 ) : (
@@ -1002,7 +1019,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
   return (
-    <div className="relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl">
+    <div className="relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })}>
       <img
         key={src}
         src={src}
@@ -1251,7 +1268,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             {a.similar.map((s) =>
               s.rating_key ? (
                 <li key={s.name}>
-                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}>
                     {s.name}
                   </Link>
                 </li>
@@ -1317,10 +1334,7 @@ export function AlbumPage() {
 /** Play the album (or shuffled), in the player. Desktop only, as the player is. */
 function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { serverId: number; albumKey: number; title: string; artist: string | null; artistKey: number | null; thumb: string | null }) {
   return (
-    <div className="hidden items-center gap-2 md:flex" onContextMenu={(e) => {
-      e.preventDefault()
-      openQuickMenu({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }, { x: e.clientX, y: e.clientY })
-    }}>
+    <div className="hidden items-center gap-2 md:flex" {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}>
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
@@ -1445,7 +1459,7 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
       <ul className="flex flex-wrap gap-2">
         {found.data.map((s) => (
           <li key={s.rating_key}>
-            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}>
               {s.name}
             </Link>
           </li>
