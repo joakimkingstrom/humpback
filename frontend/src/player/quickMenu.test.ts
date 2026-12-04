@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { menuItems, type MenuTarget } from './quickMenu'
+import { closeQuickMenu, menuItems, menuProps, useOpenMenu, type MenuTarget } from './quickMenu'
+import { act, renderHook } from '@testing-library/react'
 
 const ctx = (over: Partial<Parameters<typeof menuItems>[1]> = {}) => ({
   playing: false,
@@ -88,4 +89,53 @@ it('a song in the queue: moved up to play next, or taken out (not the one playin
   expect(ids({ ...queued, queueItem: 500 } as MenuTarget, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual(['play', 'radio', 'album', 'artist'])
   // A station whose queue can't be changed: nor added again.
   expect(ids(queued, ctx({ playing: true, queue: null }))).toEqual(['play', 'radio', 'album', 'artist'])
+})
+
+it('opens on a right click, or on holding it on a touch screen (not on a scroll)', () => {
+  vi.useFakeTimers()
+  try {
+    const open = renderHook(() => useOpenMenu())
+    const props = menuProps(() => album)
+    const ev = (over: object) => ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'touch', ...over }) as never
+
+    act(() => props.onContextMenu(ev({})))
+    expect(open.result.current).toMatchObject({ target: album, x: 40, y: 50 })
+    act(() => closeQuickMenu())
+
+    // A hold: open after a moment; the click that ends it doesn't also open the album.
+    act(() => props.onPointerDown(ev({})))
+    act(() => vi.advanceTimersByTime(460))
+    expect(open.result.current?.target).toBe(album)
+    const click = ev({})
+    props.onClickCapture(click)
+    expect((click as { preventDefault: () => void }).preventDefault).toHaveBeenCalled()
+    act(() => closeQuickMenu())
+
+    // A scroll that starts on it isn't a hold; nor is a mouse press.
+    act(() => props.onPointerDown(ev({})))
+    props.onPointerMove(ev({ clientY: 90 }))
+    act(() => props.onPointerDown(ev({ pointerType: 'mouse' })))
+    act(() => vi.advanceTimersByTime(600))
+    expect(open.result.current).toBeNull()
+    const plain = ev({})
+    props.onClickCapture(plain)
+    expect((plain as { preventDefault: () => void }).preventDefault).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('offers an artist not in the library to Lidarr (or Requests), Last.fm and gigs', () => {
+  const outside: MenuTarget = { kind: 'outside', serverId: 5, title: 'Sigur Rós' }
+  expect(ids(outside)).toEqual(['lastfm', 'gigs'])
+  expect(ids(outside, ctx({ request: true }))).toEqual(['request', 'lastfm', 'gigs'])
+  const lidarr = vi.fn()
+  expect(ids(outside, ctx({ lidarr, request: true }))).toEqual(['lidarr', 'lastfm', 'gigs'])
+  const go = vi.fn()
+  menuItems(outside, ctx({ go, request: true }))[0].action()
+  expect(go).toHaveBeenCalledWith('/library/requests?q=Sigur%20R%C3%B3s')
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  menuItems(outside, ctx())[0].action()
+  expect(opened).toHaveBeenCalledWith('https://www.last.fm/music/Sigur+R%C3%B3s', '_blank', 'noopener')
+  opened.mockRestore()
 })

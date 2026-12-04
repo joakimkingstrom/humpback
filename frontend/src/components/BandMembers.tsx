@@ -5,6 +5,8 @@ import { useArtistMembers } from '../api/library'
 import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
 import { Card, Spinner } from './ui'
+import { menuProps } from '../player/quickMenu'
+
 
 type Member = Schemas['BandMemberOut']
 
@@ -31,7 +33,7 @@ function Photo({ member, className }: { member: Member; className: string }) {
   )
 }
 
-function MemberRow({ member, onOpen }: { member: Member; onOpen: () => void }) {
+function MemberRow({ serverId, member, onOpen }: { serverId: number; member: Member; onOpen: () => void }) {
   const about = [member.instruments.join(', '), years(member)].filter(Boolean).join(' · ')
   return (
     <li className="flex items-center gap-3 py-1.5">
@@ -47,6 +49,7 @@ function MemberRow({ member, onOpen }: { member: Member; onOpen: () => void }) {
           <Link
             to={`/library/artists/${member.rating_key}`}
             aria-label={`${member.name} in your library`}
+            {...menuProps({ kind: 'artist', serverId, key: member.rating_key, title: member.name })}
             className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           >
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -113,7 +116,7 @@ export function BandMembers({ serverId, artistKey }: { serverId: number; artistK
       {current.length > 0 ? (
         <ul>
           {current.map((m) => (
-            <MemberRow key={m.mbid} member={m} onOpen={() => setOpen(m)} />
+            <MemberRow key={m.mbid} serverId={serverId} member={m} onOpen={() => setOpen(m)} />
           ))}
         </ul>
       ) : (
@@ -135,7 +138,7 @@ export function BandMembers({ serverId, artistKey }: { serverId: number; artistK
           {past && (
             <ul className="mt-1">
               {former.map((m) => (
-                <MemberRow key={m.mbid} member={m} onOpen={() => setOpen(m)} />
+                <MemberRow key={m.mbid} serverId={serverId} member={m} onOpen={() => setOpen(m)} />
               ))}
             </ul>
           )}

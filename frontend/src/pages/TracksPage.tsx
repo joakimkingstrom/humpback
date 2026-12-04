@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
@@ -13,7 +13,7 @@ import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
-import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { menuProps, type MenuTarget } from '../player/quickMenu'
 
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
@@ -54,9 +54,14 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Artist',
     width: 200,
     sort: 'artist',
-    cell: (r) =>
+    cell: (r, serverId) =>
       r.artist_rating_key ? (
-        <Link to={`/library/artists/${r.artist_rating_key}`} className="truncate hover:underline" onClick={(e) => e.stopPropagation()}>
+        <Link
+          to={`/library/artists/${r.artist_rating_key}`}
+          className="truncate hover:underline"
+          onClick={(e) => e.stopPropagation()}
+          {...menuProps({ kind: 'artist', serverId, key: r.artist_rating_key, title: r.artist ?? 'Artist' })}
+        >
           {r.artist}
         </Link>
       ) : (
@@ -67,9 +72,14 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Album',
     width: 220,
     sort: 'album',
-    cell: (r) =>
+    cell: (r, serverId) =>
       r.album_rating_key ? (
-        <Link to={`/library/albums/${r.album_rating_key}`} className="truncate hover:underline" onClick={(e) => e.stopPropagation()}>
+        <Link
+          to={`/library/albums/${r.album_rating_key}`}
+          className="truncate hover:underline"
+          onClick={(e) => e.stopPropagation()}
+          {...menuProps({ kind: 'album', serverId, key: r.album_rating_key, title: r.album_title ?? 'Album', artist: r.artist, artistKey: r.artist_rating_key, thumb: r.album_thumb })}
+        >
           {r.album_title}
         </Link>
       ) : (
@@ -769,18 +779,15 @@ function Row({
     thumb: r.album_thumb,
     songs: songs(),
   })
-  const menu = (e: ReactMouseEvent) => {
-    e.preventDefault()
-    openQuickMenu(target(), { x: e.clientX, y: e.clientY })
-  }
+  const menu = menuProps(target)
   return (
     <div
       role="row"
       aria-rowindex={index + 2}
       onDoubleClick={onPlay}
-      onContextMenu={menu}
+      {...menu}
       className={`group absolute inset-x-0 grid items-center border-b border-border/40 text-sm hover:bg-surface-2 ${version ? 'bg-surface-2/50' : ''}`}
-      style={{ top: index * ROW, height: ROW, gridTemplateColumns: template }}
+      style={{ ...menu.style, top: index * ROW, height: ROW, gridTemplateColumns: template }}
     >
       <span role="cell" className="relative flex items-center justify-end pr-3 text-xs text-muted tabular-nums">
         {playing ? <span className="text-accent">♪</span> : <span className="group-hover:invisible">{number ?? ''}</span>}

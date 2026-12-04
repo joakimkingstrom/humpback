@@ -518,7 +518,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   if (rail)
     return (
       <Tooltip content={e.title} className="h-11 items-center justify-center">
-        <button type="button" aria-label={e.title} onContextMenu={menu.onContextMenu} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
+        <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} className="rounded-md">
           {pic}
         </button>
       </Tooltip>
@@ -540,7 +540,8 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
         onDragStart={(ev) => ev.preventDefault()}
         className={`group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
-        onContextMenu={menu.onContextMenu}
+        // (Its own pointer handlers swipe it: only the right click here.)
+        onContextMenu={menu.props.onContextMenu}
         onPointerDown={swipes ? down : undefined}
         onPointerMove={swipes ? move : undefined}
         onPointerUp={up}

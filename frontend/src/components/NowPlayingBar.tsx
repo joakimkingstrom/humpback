@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
+import { menuProps } from '../player/quickMenu'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
@@ -275,13 +276,24 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold">{item.title}</span>
+        <span
+          className="truncate text-sm font-semibold"
+          {...(serverId !== null
+            ? menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })
+            : {})}
+        >
+          {item.title}
+        </span>
         <FormatBadge item={item} />
         {stars && <span className="hidden shrink-0 xl:inline-flex">{stars}</span>}
       </div>
       <div className="truncate text-xs text-muted">
         {item.artist_rating_key ? (
-          <Link to={`/library/artists/${item.artist_rating_key}`} className={link}>
+          <Link
+            to={`/library/artists/${item.artist_rating_key}`}
+            className={link}
+            {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
+          >
             {item.artist}
           </Link>
         ) : (
@@ -291,7 +303,13 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
           <>
             {' · '}
             {item.album_rating_key ? (
-              <Link to={`/library/albums/${item.album_rating_key}`} className={link}>
+              <Link
+                to={`/library/albums/${item.album_rating_key}`}
+                className={link}
+                {...(serverId !== null
+                  ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
+                  : {})}
+              >
                 {item.album}
               </Link>
             ) : (
