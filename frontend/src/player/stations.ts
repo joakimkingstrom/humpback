@@ -45,6 +45,17 @@ export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   song: 'A track',
 }
 
+/** What each source is, for its tooltip. */
+export const SOURCE_ABOUT: Record<StationSpec['source']['kind'], string> = {
+  library: 'Everything in your library, the DJ going from track to track.',
+  rediscover: "Tracks you rated 4½ stars or more but haven't played for a year.",
+  unheard: 'Tracks you last played ten years ago or more (your history, scrobbles included).',
+  playlist: 'One of your playlists, the DJ going on from its tracks.',
+  artist: 'An artist, then artists who sound like them.',
+  album: 'An album, then albums like it.',
+  song: 'A track, then tracks like it.',
+}
+
 /** What it plays from, in words. */
 export function sourceText(spec: StationSpec): string {
   const s = spec.source

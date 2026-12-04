@@ -35,7 +35,7 @@ import { DjDials, type DialValues } from '../components/DjDials'
 import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
-import { Segmented } from '../components/Segmented'
+import { Segmented, Toggles } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
@@ -974,122 +974,38 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             setDraft((d) => (d.genres.includes(name) ? d : { ...d, genres: [...d.genres, name] }))
           }} />
           {startError && <Notice tone="error">{startError}</Notice>}
-          <label className="mt-4 flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={draft.forgotten}
-              onChange={(e) => set({ forgotten: e.target.checked })}
+          {/* Rules that find tracks by themselves (found again at each refresh): any of them. */}
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-muted">Also, found again at each refresh:</p>
+            <Toggles<Found>
+              label="Also, found again at each refresh"
+              on={(Object.keys(FOUND) as Found[]).filter((k) => foundOn(draft, k))}
+              options={(Object.keys(FOUND) as Found[]).map((k) => [k, FOUND[k].name])}
+              tips={Object.fromEntries((Object.keys(FOUND) as Found[]).map((k) => [k, FOUND[k].about]))}
+              onToggle={(k, on) => setDraft((d) => foundSet(d, k, on))}
             />
-            <span>
-              <span className="font-medium">Your forgotten favourites</span>
-              <span className="block text-xs text-muted">
-                Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks
-                you play drop out and new ones come in.
-              </span>
-            </span>
-          </label>
-          <label className="mt-3 flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5" checked={draft.longUnheard} onChange={(e) => set({ longUnheard: e.target.checked })} />
-            <span>
-              <span className="font-medium">Not heard in 10 years</span>
-              <span className="block text-xs text-muted">
-                Tracks you last played ten years ago or more (your history, scrobbles included). Found again at each refresh.
-              </span>
-            </span>
-          </label>
-          <div className="mt-3 flex items-start gap-2 text-sm">
-            <input
-              id="fresh-picks"
-              type="checkbox"
-              className="mt-0.5"
-              checked={draft.newAlbums !== null}
-              onChange={(e) =>
-                // Fresh picks: named and refreshed weekly unless already chosen otherwise.
-                setDraft((d) =>
-                  e.target.checked
-                    ? {
-                        ...d,
-                        newAlbums: { days: 30, per_album: 3 },
-                        name: d.name.trim() ? d.name : 'Fresh picks',
-                        schedule: d.schedule === 'manual' ? 'weekly' : d.schedule,
-                      }
-                    : { ...d, newAlbums: null },
-                )
-              }
-            />
-            <div>
-              <label htmlFor="fresh-picks" className="font-medium">
-                The best of new albums
-              </label>
-              {draft.newAlbums ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                  <span>Albums added in the last</span>
-                  <Select
-                    size="sm"
-                    label="Albums added in the last"
-                    value={draft.newAlbums.days}
-                    options={FRESH_DAYS}
-                    onChange={(days) => set({ newAlbums: { ...draft.newAlbums!, days } })}
-                  />
-                  <span>· the top</span>
-                  <Select
-                    size="sm"
-                    label="Tracks from each album"
-                    value={draft.newAlbums.per_album}
-                    options={FRESH_SONGS}
-                    onChange={(per_album) => set({ newAlbums: { ...draft.newAlbums!, per_album } })}
-                  />
-                  <span>of each, found again at each refresh</span>
-                </div>
-              ) : (
-                <span className="block text-xs text-muted">
-                  Each recently added album's most popular tracks, so you hear what's new. Found again at each refresh.
-                </span>
-              )}
-            </div>
+            {draft.newAlbums && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span>New albums: added in the last</span>
+                <Select
+                  size="sm"
+                  label="Albums added in the last"
+                  value={draft.newAlbums.days}
+                  options={FRESH_DAYS}
+                  onChange={(days) => set({ newAlbums: { ...draft.newAlbums!, days } })}
+                />
+                <span>· the top</span>
+                <Select
+                  size="sm"
+                  label="Tracks from each album"
+                  value={draft.newAlbums.per_album}
+                  options={FRESH_SONGS}
+                  onChange={(per_album) => set({ newAlbums: { ...draft.newAlbums!, per_album } })}
+                />
+                <span>of each</span>
+              </div>
+            )}
           </div>
-          <label className="mt-3 flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={draft.allCovers}
-              onChange={(e) =>
-                setDraft((d) =>
-                  e.target.checked ? { ...d, allCovers: true, name: d.name.trim() ? d.name : 'Covers' } : { ...d, allCovers: false },
-                )
-              }
-            />
-            <span>
-              <span className="font-medium">Every cover</span>
-              <span className="block text-xs text-muted">
-                Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them).
-                Found again at each refresh, so newly found covers come in.
-              </span>
-            </span>
-          </label>
-          <label className="mt-3 flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={draft.wholeLibrary}
-              onChange={(e) =>
-                // Like Library Radio: named, shuffled, and with a size for the dials to pick.
-                setDraft((d) =>
-                  e.target.checked
-                    ? { ...d, wholeLibrary: true, name: d.name.trim() ? d.name : 'Library mix', order: 'random', limit: d.limit || 100 }
-                    : { ...d, wholeLibrary: false },
-                )
-              }
-            />
-            <span>
-              <span className="font-medium">Your whole library</span>
-              <span className="block text-xs text-muted">
-                Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the
-                hits or the deep cuts, and towards your favourites.
-              </span>
-            </span>
-          </label>
           {draft.titleWords.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Words in the title">
               {draft.titleWords.map((w) => (
@@ -1162,6 +1078,42 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
       </div>
     </div>
   )
+}
+
+/** The rules that find tracks by themselves, as the builder's "found again" choices. */
+type Found = 'forgotten' | 'unheard' | 'fresh' | 'covers' | 'library'
+const FOUND: Record<Found, { name: string; about: string }> = {
+  forgotten: {
+    name: 'Your forgotten favourites',
+    about: "Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks you play drop out and new ones come in.",
+  },
+  unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more (your history, scrobbles included).' },
+  fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks, so you hear what's new." },
+  covers: {
+    name: 'Every cover',
+    about: "Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them), newly found covers coming in.",
+  },
+  library: {
+    name: 'Your whole library',
+    about: 'Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the hits or the deep cuts, and towards your favourites.',
+  },
+}
+
+function foundOn(d: Draft, k: Found): boolean {
+  return k === 'forgotten' ? d.forgotten : k === 'unheard' ? d.longUnheard : k === 'fresh' ? d.newAlbums !== null : k === 'covers' ? d.allCovers : d.wholeLibrary
+}
+
+/** A rule turned on or off (some name the playlist, and set how it's built, when they come on). */
+function foundSet(d: Draft, k: Found, on: boolean): Draft {
+  const named = (name: string) => (d.name.trim() ? d.name : name)
+  if (k === 'forgotten') return { ...d, forgotten: on }
+  if (k === 'unheard') return { ...d, longUnheard: on }
+  if (k === 'fresh')
+    // Fresh picks: named and refreshed weekly unless already chosen otherwise.
+    return on ? { ...d, newAlbums: { days: 30, per_album: 3 }, name: named('Fresh picks'), schedule: d.schedule === 'manual' ? 'weekly' : d.schedule } : { ...d, newAlbums: null }
+  if (k === 'covers') return on ? { ...d, allCovers: true, name: named('Covers') } : { ...d, allCovers: false }
+  // Like Library Radio: named, shuffled, and with a size for the dials to pick.
+  return on ? { ...d, wholeLibrary: true, name: named('Library mix'), order: 'random', limit: d.limit || 100 } : { ...d, wholeLibrary: false }
 }
 
 function StartFrom({
