@@ -8,6 +8,8 @@ import { Tooltip } from './Tooltip'
 import { Dialog } from './Dialog'
 import { Artwork } from './library'
 import { Button, Card, Notice, Spinner } from './ui'
+import { menuProps } from '../player/quickMenu'
+
 
 type Cover = Schemas['CoverOf']
 
@@ -39,7 +41,11 @@ function SongLink({
     )
   if (albumKey)
     return (
-      <Link to={`/library/albums/${albumKey}`} className="hover:text-text hover:underline">
+      <Link
+        to={`/library/albums/${albumKey}`}
+        className="hover:text-text hover:underline"
+        {...(ratingKey ? menuProps({ kind: 'song', serverId, key: ratingKey, title, albumKey }) : {})}
+      >
         {title}
       </Link>
     )
@@ -47,9 +53,9 @@ function SongLink({
 }
 
 /** An artist's page when they're in the library. */
-function ArtistLink({ name, ratingKey }: { name: string; ratingKey: number | null | undefined }) {
+function ArtistLink({ serverId, name, ratingKey }: { serverId: number; name: string; ratingKey: number | null | undefined }) {
   return ratingKey ? (
-    <Link to={`/library/artists/${ratingKey}`} className="hover:text-text hover:underline">
+    <Link to={`/library/artists/${ratingKey}`} className="hover:text-text hover:underline" {...menuProps({ kind: 'artist', serverId, key: ratingKey, title: name })}>
       {name}
     </Link>
   ) : (
@@ -84,7 +90,7 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
     <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
       <span className="truncate">
         Cover of{' '}
-        {cover.artist && <ArtistLink name={cover.artist} ratingKey={cover.artist_rating_key} />}
+        {cover.artist && <ArtistLink serverId={serverId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
         {cover.artist && cover.title && ' · '}
         {cover.title &&
           (cover.artist ? (
@@ -137,14 +143,18 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
                   <span className="block truncate">
                     {s.artist && (
                       <>
-                        <ArtistLink name={s.artist} ratingKey={s.artist_rating_key} />
+                        <ArtistLink serverId={serverId} name={s.artist} ratingKey={s.artist_rating_key} />
                         {' · '}
                       </>
                     )}
                     {s.title}
                   </span>
                   {s.album_rating_key && (
-                    <Link to={`/library/albums/${s.album_rating_key}`} className="block truncate text-xs text-muted hover:text-text hover:underline">
+                    <Link
+                      to={`/library/albums/${s.album_rating_key}`}
+                      className="block truncate text-xs text-muted hover:text-text hover:underline"
+                      {...menuProps({ kind: 'album', serverId, key: s.album_rating_key, title: s.album_title ?? 'Album', artist: s.artist, artistKey: s.artist_rating_key, thumb: s.album_thumb })}
+                    >
                       {[s.album_title, s.year].filter(Boolean).join(' · ')}
                     </Link>
                   )}
@@ -201,7 +211,7 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
                   <span className="block truncate">
                     {c.artist && (
                       <>
-                        <ArtistLink name={c.artist} ratingKey={c.artist_rating_key} />
+                        <ArtistLink serverId={serverId} name={c.artist} ratingKey={c.artist_rating_key} />
                         {' · '}
                       </>
                     )}
@@ -226,7 +236,7 @@ export function ArtistCovers({ serverId, artistKey }: { serverId: number; artist
                     <span className="truncate">
                       {c.artist && (
                         <>
-                          <ArtistLink name={c.artist} ratingKey={c.artist_rating_key} />
+                          <ArtistLink serverId={serverId} name={c.artist} ratingKey={c.artist_rating_key} />
                           {' · '}
                         </>
                       )}

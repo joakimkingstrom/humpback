@@ -6,6 +6,7 @@ import { NewButton } from '../components/NewButton'
 import { usePlayMode } from '../player/mode'
 import { start } from '../player/engine'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { menuProps } from '../player/quickMenu'
 import { errorMessage, type Schemas } from '../api/client'
 import { imageUrl, useTags } from '../api/library'
 import {
@@ -714,14 +715,18 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
         ) : (
           <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
             {songs.data.songs.map((s, i) => (
-              <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
+              <li
+                key={s.rating_key}
+                className="flex items-center gap-3 py-2 text-sm"
+                {...menuProps(() => ({ kind: 'song', serverId, key: s.rating_key, title: s.title, artist: s.artist, album: s.album, albumKey: s.album_key, artistKey: s.artist_key, thumb: s.thumb, songs: songs.data.songs.map((x) => x.rating_key) }))}
+              >
                 <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                 <Artwork serverId={serverId} path={s.thumb} title={s.album ?? s.title} size={96} className="size-10 shrink-0 rounded-md!" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{s.title}</p>
                   <p className="truncate text-xs text-muted">
                     {s.artist_key ? (
-                      <Link to={`/library/artists/${s.artist_key}`} className="hover:text-text hover:underline">
+                      <Link to={`/library/artists/${s.artist_key}`} className="hover:text-text hover:underline" {...menuProps({ kind: 'artist', serverId, key: s.artist_key, title: s.artist ?? 'Artist' })}>
                         {s.artist}
                       </Link>
                     ) : (
@@ -731,7 +736,11 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                       <>
                         {' · '}
                         {s.album_key ? (
-                          <Link to={`/library/albums/${s.album_key}`} className="hover:text-text hover:underline">
+                          <Link
+                            to={`/library/albums/${s.album_key}`}
+                            className="hover:text-text hover:underline"
+                            {...menuProps({ kind: 'album', serverId, key: s.album_key, title: s.album, artist: s.artist, artistKey: s.artist_key, thumb: s.thumb })}
+                          >
                             {s.album}
                           </Link>
                         ) : (
