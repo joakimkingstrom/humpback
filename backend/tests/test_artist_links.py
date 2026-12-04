@@ -25,7 +25,7 @@ async def test_islands_and_hubs(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
     url = f"/api/servers/{sid}/library/artist-links"
     hubs = (await owner.get(url, params={"order": "hubs"})).json()
-    assert [(a["title"], a["links"]) for a in hubs][0] == ("Radiohead", 2)
+    assert (hubs[0]["title"], hubs[0]["links"]) == ("Radiohead", 2)
     assert sorted((a["title"], a["links"]) for a in hubs) == [
         ("Portishead", 1),
         ("Radiohead", 2),
