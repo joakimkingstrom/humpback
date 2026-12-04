@@ -687,6 +687,7 @@ class FakePlayQueues:
         self.next_queue = 6000
         self.next_item = 390_000
         self.misplace = 0
+        self.stale_last_added = False
         self.timelines: list[dict[str, str]] = []
         self.players: set[str] = set()
         self.calls: list[str] = []
@@ -830,7 +831,8 @@ class FakePlayQueues:
             item = self._item(key)
             q["items"].insert(place, item)
             place += 1
-            q["last_added"] = item["id"]
+            # (Plex sometimes names an older item as the one it added.)
+            q["last_added"] = q["items"][0]["id"] if self.stale_last_added else item["id"]
             q.setdefault("added", set()).add(item["id"])
         q["version"] += 1
         return httpx.Response(200, json=self._container(q, q["last_added"], 5))
