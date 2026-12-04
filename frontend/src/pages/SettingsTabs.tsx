@@ -68,12 +68,10 @@ function usePut() {
 }
 
 const HOLD_LENGTHS: { value: number; label: string }[] = [
-  { value: 300, label: '0.3 seconds' },
-  { value: 450, label: '0.45 seconds' },
-  { value: 600, label: '0.6 seconds' },
-  { value: 800, label: '0.8 seconds' },
   { value: 1000, label: '1 second' },
   { value: 1500, label: '1.5 seconds' },
+  { value: 2000, label: '2 seconds' },
+  { value: 3000, label: '3 seconds' },
 ]
 
 const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [

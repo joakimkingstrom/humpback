@@ -12179,7 +12179,7 @@ export interface components {
             /**
              * Hold Ms
              * @description How long a hold is (ms), until it acts.
-             * @default 450
+             * @default 1000
              */
             hold_ms: number;
             /**

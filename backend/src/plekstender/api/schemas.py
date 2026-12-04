@@ -146,7 +146,7 @@ class PlayerSettings(BaseModel):
         "the queue, open the quick menu, or go to its artist's or album's page.",
     )
     hold_ms: int = Field(
-        default=450, ge=200, le=2000, description="How long a hold is (ms), until it acts."
+        default=1000, ge=1000, le=3000, description="How long a hold is (ms), until it acts."
     )
     hold_swap: bool = Field(
         default=False,

@@ -201,7 +201,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "player": {
             "tap": "one",
             "hold": "next",
-            "hold_ms": 450,
+            "hold_ms": 1000,
             "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
@@ -275,7 +275,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "player": {
             "tap": "one",
             "hold": "next",
-            "hold_ms": 450,
+            "hold_ms": 1000,
             "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
