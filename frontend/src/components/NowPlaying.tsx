@@ -560,6 +560,7 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
                 // (A station's own album back: to read, not to play from, so its rules hold.)
                 disabled={secret}
                 onClick={() => play(row)}
+                data-click="play"
                 className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
@@ -638,6 +639,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             <button
               type="button"
               onClick={() => go(`/library/artists/${item.artist_rating_key}`)}
+              data-click="open"
               className="hover:text-text hover:underline"
               {...menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
             >
@@ -653,6 +655,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
                 <button
                   type="button"
                   onClick={() => go(`/library/albums/${item.album_rating_key}`)}
+                  data-click="open"
                   className="hover:text-text hover:underline"
                   {...menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })}
                 >

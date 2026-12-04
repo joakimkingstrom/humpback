@@ -544,6 +544,7 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
               onClick={() => void start(serverId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
               aria-label={`Play ${s.title}`}
+              data-click="play"
             >
               <span className="relative size-10 shrink-0">
                 <img src={imageUrl(serverId, s.thumb, 96) ?? undefined} alt="" className="size-10 rounded bg-surface-2 object-cover" loading="lazy" />
@@ -718,7 +719,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
   }
   return (
     <li className="group relative min-w-0">
-      <button type="button" onClick={play} aria-label={`Play ${m.title}`} className="block w-full text-left">
+      <button type="button" onClick={play} aria-label={`Play ${m.title}`} data-click="play" className="block w-full text-left">
         <MixPicture serverId={serverId} mix={m} />
         <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
         {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}

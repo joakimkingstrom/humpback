@@ -68,7 +68,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
           <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
           <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
-            <button type="button" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
+            <button type="button" data-click="open" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
               {a.title}
             </button>
           </h3>
@@ -110,7 +110,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           <p className="mb-1.5 flex flex-wrap items-center gap-x-1.5">
             <button
               type="button"
-              onClick={() => go(`/library/albums/${al.rating_key}`)}
+              data-click="open" onClick={() => go(`/library/albums/${al.rating_key}`)}
               className="font-semibold hover:underline"
               {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
             >
@@ -147,7 +147,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                 <button
                   key={x.name}
                   type="button"
-                  onClick={() => go(`/library/artists/${x.rating_key}`)}
+                  data-click="open" onClick={() => go(`/library/artists/${x.rating_key}`)}
                   className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
                   {...menuProps({ kind: 'artist', serverId, key: x.rating_key, title: x.name })}
                 >

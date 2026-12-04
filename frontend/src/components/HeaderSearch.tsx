@@ -130,6 +130,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                         id={`${id}-${i}`}
                         role="option"
                         aria-selected={i === at}
+                        data-click="open"
                         {...menu}
                         onContextMenu={(e) => {
                           menu?.onContextMenu(e)
