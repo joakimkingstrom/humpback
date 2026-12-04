@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { QueueItem } from '../api/player'
 import { current, getPlayerState, playingTime } from './engine'
-import { openKaraoke, type KaraokeMode, type Line } from './karaoke'
+import type { KaraokeMode, Line } from './karaoke'
 
 /**
  * The TV window: a second window showing what's playing (or karaoke and sing-along), big and
@@ -41,10 +41,47 @@ let seen = 0 // when the TV window last said it's there
 const listeners = new Set<() => void>()
 const isOpen = () => Date.now() - seen < GONE
 
-/** Karaoke's lines for the TV window (null: karaoke closed). */
+/** Karaoke's lines for the TV window (null: what's playing). */
 export function setTvKaraoke(next: TvKaraoke | null) {
   karaoke = next
   send()
+}
+
+/**
+ * What the TV window shows: what's playing, karaoke or sing-along. The TV's own (its switch
+ * changes only the TV, not this window), and karaoke opened here shows there too. Its
+ * lines are fetched here (TvKaraokeFeed), with karaoke's timing nudge and size when it's open
+ * here.
+ */
+export type TvTweaks = { nudge: number; size: number }
+let mode: KaraokeMode | null = null
+let tweaks: TvTweaks = { nudge: 0, size: 1 }
+const modeListeners = new Set<() => void>()
+const told = () => modeListeners.forEach((l) => l())
+export function setTvMode(next: KaraokeMode | null) {
+  mode = next
+  told()
+}
+export function setTvTweaks(next: TvTweaks) {
+  tweaks = next
+  told()
+}
+export function useTvMode(): { mode: KaraokeMode | null; tweaks: TvTweaks } {
+  const m = useSyncExternalStore(
+    (l) => {
+      modeListeners.add(l)
+      return () => modeListeners.delete(l)
+    },
+    () => mode,
+  )
+  const t = useSyncExternalStore(
+    (l) => {
+      modeListeners.add(l)
+      return () => modeListeners.delete(l)
+    },
+    () => tweaks,
+  )
+  return { mode: m, tweaks: t }
 }
 
 function send() {
@@ -100,9 +137,8 @@ export function serveTvWindow(): () => void {
   const heard = (e: MessageEvent<Message>) => {
     if (e.data.type === 'hello') seen = Date.now()
     if (e.data.type === 'bye') seen = 0
-    // The TV window's own switch: what's playing, karaoke or sing-along (opened here, so the
-    // lines come from here).
-    if (e.data.type === 'karaoke') openKaraoke(e.data.mode)
+    // The TV window's own switch: what's playing, karaoke or sing-along, on the TV only.
+    if (e.data.type === 'karaoke') setTvMode(e.data.mode)
     changed()
     send()
   }

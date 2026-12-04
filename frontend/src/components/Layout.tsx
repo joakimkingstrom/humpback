@@ -28,7 +28,7 @@ import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
-import { Karaoke } from './karaoke/Karaoke'
+import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
@@ -372,6 +372,7 @@ export function Layout() {
         <QuickMenu />
         <NowPlaying />
         <Karaoke />
+        <TvKaraokeFeed />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 

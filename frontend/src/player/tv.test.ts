@@ -31,18 +31,28 @@ it('answers a TV window while it says hello, and stops when it says goodbye', as
   tvSide.close()
 })
 
-it('opens karaoke or sing-along (or closes it) when the TV window asks, and leaving full screen for it keeps karaoke', async () => {
+it('shows karaoke or sing-along on the TV when the TV window asks, without opening it here', async () => {
   const { serveTvWindow, openTvWindow, tvWindowGoing } = await import('./tv')
+  const tv = await import('./tv')
   const karaoke = await import('./karaoke')
   const stop = serveTvWindow()
   const tvSide = new BroadcastChannel('plekstender-tv')
+  const asked: (string | null)[] = []
+  const un = { current: () => {} }
+  // (Read the TV's mode as the feed does.)
+  const { renderHook } = await import('@testing-library/react')
+  const hook = renderHook(() => tv.useTvMode())
+  un.current = () => hook.unmount()
   tvSide.postMessage({ type: 'karaoke', mode: 'sing' })
-  await vi.waitFor(() => expect(karaoke.karaokeMode()).toBe('sing'))
+  await vi.waitFor(() => expect(hook.result.current.mode).toBe('sing'))
+  asked.push(karaoke.karaokeMode())
   tvSide.postMessage({ type: 'karaoke', mode: null })
-  await vi.waitFor(() => expect(karaoke.karaokeMode()).toBeNull())
+  await vi.waitFor(() => expect(hook.result.current.mode).toBeNull())
+  expect(asked).toEqual([null]) // (karaoke here never opened)
   window.open = vi.fn() as never
   openTvWindow()
   expect(tvWindowGoing()).toBe(true)
+  un.current()
   tvSide.close()
   stop()
 })
