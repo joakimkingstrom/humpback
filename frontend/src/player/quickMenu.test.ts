@@ -237,3 +237,12 @@ it('holds as long as Settings say, and says what it did', async () => {
     vi.useRealTimers()
   }
 })
+
+it('plays, shuffles and opens a Plex collection', () => {
+  const summer: MenuTarget = { kind: 'collection', serverId: 5, key: 900, title: 'Summer' }
+  expect(ids(summer)).toEqual(['play', 'shuffle', 'collection'])
+  expect(ids(summer, ctx({ path: '/play/collections/900' }))).toEqual(['play', 'shuffle'])
+  const c = ctx()
+  menuItems(summer, c).find((i) => i.id === 'collection')!.action()
+  expect(c.go).toHaveBeenCalledWith('/play/collections/900')
+})

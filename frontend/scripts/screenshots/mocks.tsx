@@ -127,6 +127,15 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Plex's collections.
+  [/^\/api\/servers\/1\/library\/collections$/, 'GET', () => [
+    { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: null },
+    { rating_key: 951, title: 'Road Trip Classics', thumb: albumItem(7).thumb, kind: 'album', count: 9, summary: null },
+  ]],
+  [/^\/api\/servers\/1\/library\/collections\/\d+$/, 'GET', () => ({
+    collection: { rating_key: 950, title: 'Rainy Sundays', thumb: albumItem(3).thumb, kind: 'album', count: 6, summary: 'Albums for staying in while it pours.' },
+    items: [3, 5, 8, 10, 12, 14].map((a) => ({ rating_key: 200 + a, title: albumItem(a).title, thumb: albumItem(a).thumb, subtitle: ARTISTS[a], artist_rating_key: 100 + a, year: 2000 + a })),
+  })],
   // Islands and hubs: the artists by how many of their similar artists are in the library.
   [/^\/api\/servers\/1\/library\/artist-links$/, 'GET', (_, url) => { const hubs = url.searchParams.get('order') !== 'islands'; return Array.from({ length: 12 }, (_, i) => { const a = hubs ? i : N - 1 - i; const links = hubs ? 14 - i : Math.floor(i / 3); return { rating_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 } }) }],
   // Scrobbled, not in your library.

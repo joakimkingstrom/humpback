@@ -199,6 +199,21 @@ class PlexServerClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
+    async def collections(self, section_key: str) -> list[dict[str, Any]]:
+        """A library section's collections (Plex's own: of albums, artists or tracks)."""
+        data = await self._get(f"/library/sections/{section_key}/collections")
+        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
+        return items
+
+    async def collection(
+        self, rating_key: int
+    ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        """A collection (None: not found) and what's in it."""
+        about = await self.metadata([rating_key])
+        data = await self._get(f"/library/collections/{rating_key}/children")
+        items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
+        return (about[0] if about else None), items
+
     async def sessions(self) -> list[dict[str, Any]]:
         """What's playing now (all accounts on the owner's token, else the user's own)."""
         data = await self._get("/status/sessions")

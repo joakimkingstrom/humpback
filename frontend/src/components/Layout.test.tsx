@@ -82,7 +82,7 @@ describe('Layout', () => {
     // Library and Mixes are menus (their pages under them); a click on one goes to its first page.
     expect([...nav.querySelectorAll(':scope > a, :scope > div > a')].map((a) => a.textContent)).toEqual(['Home', 'Library', 'Mixes', 'Settings'])
     expect(within(screen.getByRole('menu', { name: 'Library' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Tracks'])
-    expect(within(screen.getByRole('menu', { name: 'Mixes' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Radios', 'Playlists', 'Share'])
+    expect(within(screen.getByRole('menu', { name: 'Mixes' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })

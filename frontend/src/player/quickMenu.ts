@@ -37,6 +37,8 @@ export type MenuTarget =
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
   | { kind: 'outside'; serverId: number; title: string }
+  /** One of Plex's collections. */
+  | { kind: 'collection'; serverId: number; key: number; title: string; thumb?: string | null }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -340,6 +342,12 @@ export function menuItems(
     else if (ctx.request) add('request', 'Request them', ICONS.request, () => ctx.go(`/library/requests?q=${name}`))
     add('lastfm', 'Open on Last.fm', ICONS.external, () => void window.open(`https://www.last.fm/music/${name.replace(/%20/g, '+')}`, '_blank', 'noopener'))
     add('gigs', 'Find gigs', ICONS.ticket, () => void window.open(`https://www.songkick.com/search?type=artists&query=${name}`, '_blank', 'noopener'))
+    return items
+  }
+  if (t.kind === 'collection') {
+    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'collection', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
+    if (ctx.path !== `/play/collections/${t.key}`) add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
     return items
   }
   if (t.kind === 'station') {
