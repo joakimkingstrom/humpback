@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatList, formatRelative, formatShare } from './format'
+import { describeCover, formatDuration, formatList, formatRelative, formatShare } from './format'
 
 describe('format', () => {
   it('formats track durations', () => {
@@ -27,5 +27,14 @@ describe('formatList', () => {
     expect(formatList(['Roads'])).toBe('Roads')
     expect(formatList(['Roads', 'Glory Box'])).toBe('Roads and Glory Box')
     expect(formatList(['Roads', 'Glory Box', 'Sour Times'])).toBe('Roads, Glory Box, and Sour Times')
+  })
+})
+
+describe('describeCover', () => {
+  it('names the original artist, else the song it covers', () => {
+    expect(describeCover({ artist: 'Radiohead', title: 'Creep' })).toBe('A cover: the original by Radiohead · Creep')
+    expect(describeCover({ artist: 'Radiohead', title: null })).toBe('A cover: the original by Radiohead')
+    expect(describeCover({ artist: null, title: 'Creep' })).toBe('A cover of ‘Creep’')
+    expect(describeCover({ artist: null, title: null })).toBe('A cover')
   })
 })

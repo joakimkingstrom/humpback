@@ -126,3 +126,10 @@ export function formatList(items: string[]): string {
   if (items.length <= 2) return items.join(' and ')
   return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
 }
+
+/** What a cover is of, from what's known: "A cover: the original by Radiohead · Creep", or
+ * "A cover of ‘Creep’" when only the song is known (as MusicBrainz can leave it). */
+export function describeCover(cover: { artist: string | null; title: string | null }): string {
+  if (cover.artist) return `A cover: the original by ${[cover.artist, cover.title].filter(Boolean).join(' · ')}`
+  return cover.title ? `A cover of ‘${cover.title}’` : 'A cover'
+}
