@@ -68,6 +68,7 @@ function usePut() {
 }
 
 const HOLD_LENGTHS: { value: number; label: string }[] = [
+  { value: 700, label: '0.7 seconds' },
   { value: 1000, label: '1 second' },
   { value: 1500, label: '1.5 seconds' },
   { value: 2000, label: '2 seconds' },

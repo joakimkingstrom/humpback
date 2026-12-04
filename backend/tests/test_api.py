@@ -344,3 +344,13 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "/api/auth/me/preferences", json={"play_home_boxes": {"x": box}}, headers=CSRF
         )
         assert refused.status_code == 422
+    # A hold: from 0.7 to 3 seconds.
+    held = await owner.put(
+        "/api/auth/me/preferences", json={"player": {"hold_ms": 700}}, headers=CSRF
+    )
+    assert held.json()["preferences"]["player"]["hold_ms"] == 700
+    for ms in (600, 3500):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"player": {"hold_ms": ms}}, headers=CSRF
+        )
+        assert refused.status_code == 422
