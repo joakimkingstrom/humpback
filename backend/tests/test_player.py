@@ -157,6 +157,27 @@ async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
     assert plex.queues.order(qid) == [302, 304, 300, 301, 303, 301, 300]
 
 
+async def test_plex_naming_an_older_item(app: FastAPI, plex: FakePlex) -> None:
+    """Plex sometimes names an older item as the one it added: the songs played before stay
+    where they are (not moved up as if they were the new one), and the new one is found."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+    plex.queues.stale_last_added = True
+    # Play next.
+    resp = await owner.post(
+        f"{base}/{qid}/items", json={"rating_keys": [304], "after_item_id": first}, headers=HEAD
+    )
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 303]
+    # At the end.
+    resp = await owner.post(f"{base}/{qid}/items", json={"rating_keys": [300]}, headers=HEAD)
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 303, 300]
+    assert "move" not in plex.queues.calls
+
+
 async def test_the_end_of_a_long_queue(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:

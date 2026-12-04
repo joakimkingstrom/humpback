@@ -225,9 +225,11 @@ async def insert_in_order(
                 queue_id, songs_uri(machine_id, [key]), after=anchor, player=player
             )
             new_id = _int(container.get("playQueueLastAddedItemID"))
-            if new_id is None:
-                # (A station's queue, Library Radio's: Plex adds it but doesn't say which
-                # item it is. It's the newest item of that song, around where it went.)
+            if new_id is None or not _is(container, new_id, key):
+                # Plex's word for which item it added isn't always this song's: a station's
+                # queue (Library Radio's) doesn't say, and sometimes it names an older item (one
+                # played before, or another queue's), which mustn't be moved. It's the newest
+                # item of this song (item ids only grow), around where it went.
                 new_id = _newest(container, key)
                 if new_id is None and anchor is not None:
                     around = await client.play_queue(
@@ -240,6 +242,15 @@ async def insert_in_order(
             anchor = new_id
         await _check_order(client, queue_id, after, added, player=player)
         return added
+
+
+def _is(container: dict[str, Any], item_id: int, key: int) -> bool:
+    """Whether item `item_id` is song `key`, as far as what Plex sent shows (an item it
+    didn't send can't be told: not taken on trust)."""
+    return any(
+        _int(i.get("playQueueItemID")) == item_id and _int(i.get("ratingKey")) == key
+        for i in container.get("Metadata", [])
+    )
 
 
 def _newest(container: dict[str, Any], key: int) -> int | None:
