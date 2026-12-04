@@ -637,6 +637,11 @@ class SyncStatusOut(BaseModel):
         description="On a server someone else owns: their last full sync, the kind that clears "
         "out what was removed from Plex (null for the owner, who runs those)."
     )
+    is_owner: bool = Field(
+        default=True,
+        description="The server's owner. Someone else's syncs read their own ratings and plays "
+        "(the library itself comes with the owner's).",
+    )
     counts: LibraryCounts
     # Current schedule (instance-wide, set by admins).
     incremental_minutes: int
