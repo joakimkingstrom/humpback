@@ -57,6 +57,14 @@ describe('karaoke', () => {
     )
     expect(said.words.map((w) => w.e)).toEqual([1.9, 2.9])
     expect(said.e).toBe(2.9)
+    // An end that's just the next word's start (as many files write them) says nothing:
+    // the word's own length is used.
+    const [joined] = timeline(
+      { kind: 'word', lines: [{ time_ms: 1000, text: 'Hold on', words: [{ time_ms: 1000, text: 'Hold ', end_ms: 3000 }, { time_ms: 3000, text: 'on', end_ms: 3300 }] }] },
+      200,
+    )
+    expect(joined.words[0].e).toBeCloseTo(1 + 4 * 0.17)
+    expect(joined.words[1].e).toBe(3.3)
     expect(filled(5.25, 5, 5.5)).toBeCloseTo(0.5)
     expect(filled(4, 5, 5.5)).toBe(0)
   })

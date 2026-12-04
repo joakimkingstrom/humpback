@@ -48,7 +48,11 @@ export function timeline(lyrics: Lyrics | undefined, length = Infinity): Line[] 
       .map((w, k) => {
         const t = w.time_ms / 1000
         const next = Math.min(e, (l.words![k + 1]?.time_ms ?? e * 1000) / 1000)
-        const end = w.end_ms !== null && w.end_ms !== undefined ? w.end_ms / 1000 : t + wordLength(w.text.trim())
+        // (Many files end each word where the next starts: that says nothing about a pause
+        // between them, so it's taken as no end at all. An end before the next start is.)
+        const nextMs = l.words![k + 1]?.time_ms
+        const said = w.end_ms !== null && w.end_ms !== undefined && !(nextMs !== undefined && Math.abs(nextMs - w.end_ms) <= 20)
+        const end = said ? w.end_ms! / 1000 : t + wordLength(w.text.trim())
         return { t, e: Math.max(t + 0.05, Math.min(next, end)), text: w.text.trim() }
       })
       .filter((w) => w.text)
