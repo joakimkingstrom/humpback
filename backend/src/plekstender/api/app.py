@@ -61,6 +61,7 @@ from plekstender.api.routes import (
     statuses,
     sync,
     tag_editing,
+    today,
     tracks,
 )
 from plekstender.api.routes import jobs as job_stops
@@ -181,6 +182,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         export,
         live,
         notifications,
+        today,
         job_stops,
         achievements,
         new_music,

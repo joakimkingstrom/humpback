@@ -352,6 +352,10 @@ class HomeBox(BaseModel):
     h: Literal[1, 2, 3] = 1
 
 
+TodayChart = Literal["billboard", "uk", "se"]
+TODAY_CHARTS: tuple[TodayChart, ...] = ("billboard", "uk", "se")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -452,6 +456,12 @@ class Preferences(BaseModel):
         description="Play mode's home: each widget's width and height, by widget (those not "
         "here: from `play_home_sizes`, else the widget's own).",
         max_length=40,
+    )
+    today_charts: list[TodayChart] = Field(
+        default_factory=lambda: list(TODAY_CHARTS),
+        max_length=3,
+        description="Play's Today in music: the charts whose number ones it shows (Billboard "
+        "Hot 100, the UK singles chart, Sverigetopplistan).",
     )
 
 
@@ -4363,3 +4373,37 @@ class MoarOut(BaseModel):
 
 class MoarSeenOut(BaseModel):
     count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")
+
+
+class TodayLibraryOut(BaseModel):
+    """Something in your library that happened on this day."""
+
+    kind: Literal["album", "born", "died", "formed", "split"]
+    year: int
+    years: int = Field(description="How many years ago.")
+    title: str = Field(description="The album's title, or the artist's name.")
+    artist: str | None = Field(default=None, description="An album's artist.")
+    rating_key: int = Field(description="The album or the artist.")
+    artist_key: int | None = None
+    thumb: str | None = None
+
+
+class TodayWorldOut(BaseModel):
+    """Something in music that happened on this day."""
+
+    kind: Literal["number_one", "event", "film"]
+    year: int
+    text: str = Field(description="The track (a number one), what happened, or the film.")
+    artist: str | None = Field(default=None, description="A number one's artist.")
+    chart: str | None = Field(default=None, description="A number one's chart.")
+    link: str | None = Field(default=None, description="Its Wikipedia page.")
+
+
+class TodayOut(BaseModel):
+    day: str = Field(description='"MM-DD".')
+    library: list[TodayLibraryOut]
+    number_ones: list[TodayWorldOut]
+    events: list[TodayWorldOut]
+    films: list[TodayWorldOut]
+    charts: list[str] = Field(description="The charts shown (the person's choice).")
+    pending: bool = Field(description="Still being fetched: ask again shortly.")

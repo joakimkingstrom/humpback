@@ -255,6 +255,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "tracks_view": None,
         "play_home_sizes": {},
         "play_home_boxes": {},
+        "today_charts": ["billboard", "uk", "se"],
     }
     saved = await owner.put("/api/auth/me/preferences", json={"accent": "#3e63dd"}, headers=CSRF)
     assert saved.status_code == 200
@@ -329,6 +330,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "tracks_view": None,
         "play_home_sizes": {},
         "play_home_boxes": {},
+        "today_charts": ["billboard", "uk", "se"],
     }
     # Another browser: a new session for the same account sees it.
     again, _ = await sign_in(app, plex, "owner-token")
