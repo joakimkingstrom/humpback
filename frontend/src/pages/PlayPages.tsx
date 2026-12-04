@@ -66,29 +66,32 @@ export function Stations({ serverId, large = false }: { serverId: number; large?
 export function RadioTile({ serverId, station, colour, playing }: { serverId: number; station: Station; colour: string; playing: boolean }) {
   const menu = useMenuOpeners({ kind: 'station', serverId, station: station.station, title: station.title })
   return (
-    <button
-      type="button"
-      {...menu.props}
-      onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station }, station.title)}
-      data-click="play"
-      className="group relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
-      style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
-      aria-label={`Play ${station.title}`}
-    >
-      <svg viewBox="0 0 24 24" className="absolute right-3 top-3 size-6 opacity-80" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="12" r="2" />
-        <path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
-      </svg>
-      <span className="font-display text-lg font-bold leading-tight">{station.title.replace(/ Radio$/, '')}</span>
-      <span className="text-xs opacity-75">{playing ? 'Playing' : 'Radio'}</span>
-      {!menu.twoTap && (
-        <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
-            <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-          </svg>
-        </span>
-      )}
-    </button>
+    <div className="group relative" {...menu.props}>
+      <button
+        type="button"
+        onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station }, station.title)}
+        data-click="play"
+        className="relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
+        style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
+        aria-label={`Play ${station.title}`}
+      >
+        <svg viewBox="0 0 24 24" className="absolute right-3 top-3 size-6 opacity-80" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="2" />
+          <path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
+        </svg>
+        <span className="font-display text-lg font-bold leading-tight">{station.title.replace(/ Radio$/, '')}</span>
+        {!menu.twoTap && (
+          <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
+              <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+            </svg>
+          </span>
+        )}
+      </button>
+      {/* Below, as an album's: its name and what it is. */}
+      <span className="mt-2 block truncate text-sm font-medium">{station.title}</span>
+      <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : 'Plex radio'}</span>
+    </div>
   )
 }
 

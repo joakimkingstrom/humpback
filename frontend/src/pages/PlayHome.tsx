@@ -29,30 +29,37 @@ import { shownWidgets, STANDARD } from '../player/home'
  * Saved to the account.
  */
 
-/** A widget's size: how wide its card is (in sixths of the page: a third, a half, the whole)
- * and how high (in rows: a row of tiles with their titles). (Where there isn't room, half and a
- * third go to the whole width, then a third to half.) */
-export type Box = { w: 2 | 3 | 6; h: 1 | 2 | 3 }
+/** A widget's size: how wide its card is (in sixths of the page: a third, a half, two thirds,
+ * the whole) and how high (in rows: that many rows of tiles with their titles, or a list as
+ * tall). (Where there isn't room, they go to the whole width, then a third and two thirds to
+ * half.) */
+export type Box = { w: 2 | 3 | 4 | 6; h: 1 | 2 | 3 }
 /** The old sizes (S, M, L), as boxes. */
 export type Size = 's' | 'm' | 'l'
 const OF_SIZE: Record<Size, Box> = { s: { w: 2, h: 1 }, m: { w: 3, h: 1 }, l: { w: 6, h: 1 } }
-const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 6: 'l' }
-const WIDTHS: Box['w'][] = [2, 3, 6]
-const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 6: 'the whole width' }
-type Widget = { name: string; about: string; size: Size; body: (serverId: number) => ReactNode }
+const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 4: 'm', 6: 'l' }
+const WIDTHS: Box['w'][] = [2, 3, 4, 6]
+const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
+/** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
+ * rows giving how many rows of them. */
+type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode }
 const SizeOf = createContext<Size>('m')
 const useSize = () => useContext(SizeOf)
 /** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
 const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
 const useRoom = () => useContext(RoomOf)
+/** A widget's rows (its height). */
+const RowsOf = createContext<Box['h']>(1)
+const useRows = () => useContext(RowsOf)
 /** Each card's width in the page's six columns (measured against the space the page has, which
  * the panels beside it take from). */
 const SPAN: Record<Box['w'], string> = {
   2: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
   3: 'col-span-6 @2xl:col-span-3',
+  4: 'col-span-6 @2xl:col-span-3 @5xl:col-span-4',
   6: 'col-span-6',
 }
-/** A row's height (px): a tile with its two lines of text; and the cards' gap. */
+/** A list's row (px): about a tile with its two lines of text; and the cards' gap. */
 const ROW_H = 196
 const CARD_GAP = 20
 /** At most this many tiles in a widget (it scrolls sideways to the rest). */
@@ -77,14 +84,14 @@ const WIDGETS: Record<string, Widget> = {
     about: "Your stations, and Plex's radios for your library",
     body: (id) => <Radios serverId={id} />,
   },
-  repeat: { name: 'On repeat', size: 'm', about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
+  repeat: { name: 'On repeat', size: 'm', fills: true, about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
   artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
   albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
-  rediscover: { name: 'Rediscover', size: 'm', about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  rediscover: { name: 'Rediscover', size: 'm', fills: true, about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
-  gigs: { name: 'Gigs coming up', size: 'm', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
 }
 
 export function PlayHomePage() {
@@ -282,12 +289,18 @@ function WidgetList({
   // Its size, by its corner: the width snaps to a third, a half or the whole, the height to
   // one to three rows; an outline shows where it'll snap while it's dragged.
   const [sizing, setSizing] = useState<{ id: string; box: Box; width: number; height: number } | null>(null)
+  // A row's height in this card (its body's, by its rows): a row of tiles is as tall as the
+  // tiles are wide.
+  const rowOf = (card: HTMLElement, was: Box) => {
+    const body = card.querySelector<HTMLElement>('[data-body]')
+    return body ? (body.offsetHeight + TILE_GAP) / was.h : ROW_H + TILE_GAP
+  }
   const outline = (card: HTMLElement, box: Box, was: Box) => {
     const all = list.current!.clientWidth
     const col = (all - 5 * CARD_GAP) / 6
     // (Where there isn't room for a third or a half, it's the whole width anyway.)
     const shown = card.offsetWidth >= all - 1 && was.w !== 6 ? all : box.w * col + (box.w - 1) * CARD_GAP
-    return { width: Math.min(all, shown), height: card.offsetHeight + (box.h - was.h) * (ROW_H + TILE_GAP) }
+    return { width: Math.min(all, shown), height: card.offsetHeight + (box.h - was.h) * rowOf(card, was) }
   }
   const grabCorner = (id: string, e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0) return
@@ -302,7 +315,7 @@ function WidgetList({
     const move = (ev: PointerEvent) => {
       const across = (ev.clientX - top.left + CARD_GAP / 2) / (col + CARD_GAP)
       const w = WIDTHS.reduce((a, b) => (Math.abs(b - across) < Math.abs(a - across) ? b : a))
-      const rows = was.h + (ev.clientY - top.bottom) / (ROW_H + TILE_GAP)
+      const rows = was.h + (ev.clientY - top.bottom) / rowOf(card, was)
       const h = Math.min(3, Math.max(1, Math.round(rows))) as Box['h']
       box = { w, h }
       setSizing({ id, box, ...outline(card, box, was) })
@@ -323,7 +336,7 @@ function WidgetList({
     const was = boxes[id] ?? OF_SIZE[WIDGETS[id].size]
     const i = WIDTHS.indexOf(was.w)
     const next: Box =
-      key === 'ArrowRight' ? { ...was, w: WIDTHS[Math.min(2, i + 1)] }
+      key === 'ArrowRight' ? { ...was, w: WIDTHS[Math.min(WIDTHS.length - 1, i + 1)] }
       : key === 'ArrowLeft' ? { ...was, w: WIDTHS[Math.max(0, i - 1)] }
       : key === 'ArrowDown' ? { ...was, h: Math.min(3, was.h + 1) as Box['h'] }
       : key === 'ArrowUp' ? { ...was, h: Math.max(1, was.h - 1) as Box['h'] }
@@ -386,8 +399,10 @@ function WidgetList({
               )}
               <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
             </div>
-            <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} minHeight={box.h * ROW_H + (box.h - 1) * TILE_GAP}>
-              <SizeOf.Provider value={size}>{w.body(serverId)}</SizeOf.Provider>
+            <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>
+              <SizeOf.Provider value={size}>
+                <RowsOf.Provider value={box.h}>{w.body(serverId)}</RowsOf.Provider>
+              </SizeOf.Provider>
             </Measured>
             {editing && (
               <>
@@ -504,9 +519,10 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
 
 // --- the widgets -------------------------------------------------------------------------------
 
-/** A widget's body, measured: what's in it fills the room it has (its own rows, or more when
- * a card beside it is taller). */
-function Measured({ className, minHeight, children }: { className: string; minHeight: number; children: ReactNode }) {
+/** A widget's body, measured. Tiles make it as tall as their rows; a list (`fills`: its rows'
+ * height, px) shows as many lines as fit the room it's given, its own rows or more when a card
+ * beside it is taller (it doesn't hold the card open: a short card shows fewer). */
+function Measured({ className, fills, children }: { className: string; fills: number | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
@@ -519,23 +535,22 @@ function Measured({ className, minHeight, children }: { className: string; minHe
     return () => watch.disconnect()
   }, [])
   return (
-    <div ref={box} className={className} style={{ minHeight }}>
-      <RoomOf.Provider value={room}>{children}</RoomOf.Provider>
+    <div ref={box} data-body className={`${className} ${fills ? 'relative' : ''}`} style={fills ? { minHeight: fills } : undefined}>
+      <RoomOf.Provider value={room}>{fills ? <div className="absolute inset-0 overflow-hidden">{children}</div> : children}</RoomOf.Provider>
     </div>
   )
 }
 
-/** Tiles, as many rows as fit the room (all the same height: a picture and its two lines), the
- * columns filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a
- * swipe). Without `text` (radios: their names are on them), where the lines would be is a
+/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
+ * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
  * wider gap between the rows. Without `scroll`, only those that fit. */
 function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
-  const { width, height } = useRoom()
+  const { width } = useRoom()
+  const rows = useRows()
   const list = useRef<HTMLUListElement>(null)
   const [ends, setEnds] = useState({ left: false, right: false })
   const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
   const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
-  const rows = height ? Math.max(1, Math.floor((height + TILE_GAP) / (tile + TEXT_H + TILE_GAP))) : 1
   const items = Children.toArray(children)
   const shown = scroll || !cols ? items : items.slice(0, cols * rows)
   const look = () => {
@@ -765,7 +780,7 @@ function Radios({ serverId }: { serverId: number }) {
   const theirs = plex.data ?? []
   if (!ours.length && !theirs.length) return <Empty text="No radios yet: make a station on Radios." />
   return (
-    <Strip text={false}>
+    <Strip>
       {ours.map((st) => (
         <li key={`mine-${st.id}`}>
           <StationTile serverId={serverId} station={st} />

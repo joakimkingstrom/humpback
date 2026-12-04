@@ -27,21 +27,23 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
   const playing = player.station?.id === st.id && player.status !== 'idle'
   return (
     <div className="group relative">
+      {/* Its picture plays it (its name's on it); below, as an album's, its name and what it is. */}
       <button
         type="button"
         onClick={() => void startStation(serverId, { id: st.id, name: st.name, spec: st, rules: st.rules })}
         aria-label={`Play ${st.name}`}
-        className="relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
+        data-click="play"
+        className="relative block aspect-square w-full overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
       >
-        {/* (Its name is on its picture.) */}
         <img src={stationPicture(serverId, st, 400)} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
-        <span className="relative truncate bg-gradient-to-t from-black/70 to-transparent px-3 pb-2.5 pt-6 text-xs">{playing ? 'Playing' : stationLine(st)}</span>
         <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
             <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
           </svg>
         </span>
       </button>
+      <span className="mt-2 block truncate text-sm font-medium">{st.name}</span>
+      <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : stationLine(st)}</span>
       <Tooltip content="Edit the station" className="absolute right-2 top-2">
         <button
           type="button"
