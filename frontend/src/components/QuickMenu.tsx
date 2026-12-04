@@ -4,7 +4,9 @@ import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
-import { canEditQueue, usePlayer } from '../player/engine'
+import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
+import { useItemRating, useRate } from '../api/ratings'
+import { StarRating } from './StarRating'
 import { pinFor, usePins } from '../player/pins'
 import { albumSongs, closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
@@ -171,6 +173,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
           <span className="block truncate text-xs text-muted">{sub}</span>
         </div>
       </div>
+      {page === 'main' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && <MenuStars target={t} />}
       {page === 'addto' && (t.kind === 'song' || t.kind === 'album') ? (
         <AddTo target={t} onBack={() => setPage('main')} />
       ) : (
@@ -187,6 +190,53 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
             {item.label}
           </Item>
         ))
+      )}
+    </div>
+  )
+}
+
+/** Your rating, above Play: a pick saves it, shows it a moment (with a tick), then the menu
+ * closes. Half stars by the side of the star clicked, as everywhere. */
+function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' | 'album' | 'artist' }> }) {
+  const known = useItemRating(t.serverId, t.key)
+  const rate = useRate(t.serverId)
+  const [picked, setPicked] = useState<{ value: number | null } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const value = picked ? picked.value : (known.data?.user_rating ?? null)
+  const what = t.kind === 'song' ? 'track' : t.kind
+  return (
+    <div className="mb-1 flex items-center gap-2 border-b border-border px-2 pb-2 pt-1">
+      <span className={known.isPending ? 'opacity-50' : undefined}>
+        <StarRating
+          label={`Rate the ${what}`}
+          value={value}
+          size="size-[22px]"
+          onChange={(rating) => {
+            if (saved || rate.isPending) return
+            setPicked({ value: rating })
+            rate.mutate(
+              { rating_key: t.key, rating },
+              {
+                onSuccess: () => {
+                  if (t.kind === 'song') setItemRating(t.key, rating)
+                  setSaved(true)
+                  window.setTimeout(closeQuickMenu, 600)
+                },
+                onError: () => setPicked(null),
+              },
+            )
+          }}
+        />
+      </span>
+      {saved && (
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Saved">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+      {rate.isError && (
+        <span role="alert" className="min-w-0 truncate text-[11px] text-danger">
+          {errorMessage(rate.error)}
+        </span>
       )}
     </div>
   )

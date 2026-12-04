@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import { libraryKeys } from './library'
@@ -164,5 +164,20 @@ export function useUndoItem(serverId: number) {
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+  })
+}
+
+/** Your rating of one track, album or artist (the quick menu's stars). Under the library key,
+ * so a new rating anywhere refreshes it. */
+export function useItemRating(serverId: number, ratingKey: number | null) {
+  return useQuery({
+    queryKey: [...libraryKeys.library(serverId), 'rating', ratingKey] as const,
+    enabled: ratingKey !== null,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/ratings/{rating_key}', {
+          params: { path: { server_id: serverId, rating_key: ratingKey! } },
+        }),
+      ),
   })
 }
