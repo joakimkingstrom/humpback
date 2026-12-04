@@ -5333,6 +5333,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stories
+         * @description The latest stories from the instance's feeds and your own, the ones about artists in
+         *     your library first and marked (`about=artists`: only those).
+         */
+        get: operations["stories_api_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/stories/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture
+         * @description A story's picture, fetched by the server (public addresses only, size capped).
+         */
+        get: operations["picture_api_news_stories__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mine
+         * @description Whether news is on, and your own feeds (shown only to you).
+         */
+        get: operations["mine_api_news_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Feed
+         * @description Add a feed: your own, or (admins, `everyone`) the instance's. It's read first, to check
+         *     it's a news feed.
+         */
+        post: operations["add_feed_api_news_feeds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds/{feed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Feed */
+        delete: operations["remove_feed_api_news_feeds__feed_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Settings
+         * @description News on or off, and everyone's feeds: the suggested ones (each on or off) and any added.
+         */
+        get: operations["admin_settings_api_news_admin_get"];
+        /**
+         * Switch News
+         * @description Switch news on (the server fetches the feeds from then on) or off.
+         */
+        put: operations["switch_news_api_news_admin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/admin/suggested/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Suggested
+         * @description One of the suggested feeds on or off.
+         */
+        put: operations["switch_suggested_api_news_admin_suggested__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -12188,6 +12331,104 @@ export interface components {
              * @description Releases from this many days back count as new.
              */
             new_days: number;
+        };
+        /** NewsAdminOut */
+        NewsAdminOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Feeds */
+            feeds: components["schemas"]["NewsFeedOut"][];
+        };
+        /** NewsArtistOut */
+        NewsArtistOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Name */
+            name: string;
+        };
+        /** NewsFeedIn */
+        NewsFeedIn: {
+            /** Url */
+            url: string;
+            /**
+             * Everyone
+             * @description Admins: the instance's, for everyone.
+             * @default false
+             */
+            everyone: boolean;
+        };
+        /** NewsFeedOut */
+        NewsFeedOut: {
+            /**
+             * Id
+             * @description None: a suggested feed never switched on.
+             */
+            id: number | null;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string | null;
+            /** Suggested */
+            suggested: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Stories */
+            stories: number;
+        };
+        /** NewsMineOut */
+        NewsMineOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Feeds */
+            feeds: components["schemas"]["NewsFeedOut"][];
+        };
+        /** NewsOnIn */
+        NewsOnIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** NewsOut */
+        NewsOut: {
+            /**
+             * Enabled
+             * @description News is on (an admin switches it on).
+             */
+            enabled: boolean;
+            /** Stories */
+            stories: components["schemas"]["NewsStoryOut"][];
+        };
+        /**
+         * NewsStoryOut
+         * @description A news story: its headline, where it's from and when, and the library's artists it's
+         *     about (by their names in the headline).
+         */
+        NewsStoryOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Link */
+            link: string;
+            /** Summary */
+            summary: string | null;
+            /** Site */
+            site: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Picture
+             * @description It has a picture (served at /api/news/stories/{id}/picture).
+             */
+            picture: boolean;
+            /** Artists */
+            artists: components["schemas"]["NewsArtistOut"][];
         };
         /** NfoOut */
         NfoOut: {
@@ -25896,6 +26137,240 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stories_api_news_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                about?: "all" | "artists";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_api_news_stories__item_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_news_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsMineOut"];
+                };
+            };
+        };
+    };
+    add_feed_api_news_feeds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsFeedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_feed_api_news_feeds__feed_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_settings_api_news_admin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
+                };
+            };
+        };
+    };
+    switch_news_api_news_admin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_suggested_api_news_admin_suggested__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
                 };
             };
             /** @description Validation Error */
