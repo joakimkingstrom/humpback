@@ -2899,6 +2899,7 @@ class LiveShowOut(BaseModel):
         default=None, description="When Plekstender first found it (any source)."
     )
     is_new: bool = Field(default=False, description="First found in the past week.")
+    hidden: bool = Field(default=False, description="The user hid it (Hide this gig).")
     tickets: list[LiveTicketOut] = Field(description="Ticket links, the first source's first.")
     name: str
     festival: bool
@@ -2939,6 +2940,9 @@ class LiveShowsOut(BaseModel):
     shows: list[LiveShowOut]
     artists: list[LiveArtistCount] = Field(description="Artists with shows, for the filter.")
     venues: list[LiveVenueCount] = Field(description="Venues with shows, for the filter.")
+    hidden: list[LiveShowOut] = Field(
+        default_factory=list, description="The ones the user hid (in the dates asked for)."
+    )
 
 
 class JamBaseKeyIn(BaseModel):
@@ -2958,6 +2962,11 @@ class JamBaseKeyOut(BaseModel):
 class LiveStarIn(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=20)
     starred: bool
+
+
+class LiveHiddenIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=20)
+    hidden: bool
 
 
 class LiveTicketIn(BaseModel):

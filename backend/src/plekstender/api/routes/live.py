@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
@@ -27,6 +28,7 @@ from plekstender.api.schemas import (
     LiveCalendarOut,
     LiveFeedIn,
     LiveFeedOut,
+    LiveHiddenIn,
     LiveListenedOut,
     LiveSettingsIn,
     LiveSettingsOut,
@@ -47,6 +49,7 @@ from plekstender.db.instance import (
 from plekstender.db.models import (
     GigPlaylist,
     LiveFeed,
+    LiveHidden,
     LiveSeen,
     LiveSettings,
     LiveShow,
@@ -259,7 +262,8 @@ async def shows(
     narrows to one of the user's artists, `venue` to one venue, `starred` to starred shows,
     `tickets` to the ones they have a ticket for, `new` to shows first found in the past week.
     The artist and venue lists (for the filters) count the shows the other filters allow."""
-    groups = await _upcoming(db, user.id, date_from, date_to)
+    every = await _upcoming(db, user.id, date_from, date_to, hidden=True)
+    groups = [g for g in every if not g.hidden]
     if starred:
         groups = [g for g in groups if g.starred]
     if tickets:
@@ -283,6 +287,7 @@ async def shows(
             LiveVenueCount(name=n, city=city_of.get(n), shows=c)
             for n, c in sorted(venue_counts.items(), key=lambda x: (-x[1], x[0].lower()))
         ],
+        hidden=[g for g in every if g.hidden],
     )
 
 
@@ -292,8 +297,10 @@ async def _upcoming(
     date_from: dt.date | None = None,
     date_to: dt.date | None = None,
     *where: ColumnElement[bool],
+    hidden: bool = False,
 ) -> list[LiveShowOut]:
-    """The user's upcoming gigs, soonest first, each once however many sources found it."""
+    """The user's upcoming gigs, soonest first, each once however many sources found it;
+    not the ones they hid, unless `hidden` (then marked)."""
     today = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)  # time zones: keep tonight
     start = max(date_from or today, today)
     query = (
@@ -322,9 +329,13 @@ async def _upcoming(
             )
         )
     }
+    hid = await hidden_keys(db, user_id)
     out = []
     for group in merge(list(await db.scalars(query))):
         show = _show(group, seen)
+        show.hidden = any(seen_key(r.source, r.source_id) in hid for r in group)
+        if show.hidden and not hidden:
+            continue
         show.playlist_id = next((playlists[r] for r in show_refs(group) if r in playlists), None)
         out.append(show)
     return out
@@ -456,6 +467,43 @@ async def star(body: LiveStarIn, db: DbDep, user: UserDep) -> Response:
         from plekstender.notifications import ask_did_you_go
 
         await ask_did_you_go(db, user.id, dt.datetime.now(dt.UTC))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def hidden_keys(db: DbDep, user_id: int) -> set[str]:
+    """The fingerprints of the shows the user hid."""
+    return set(await db.scalars(select(LiveHidden.key).where(LiveHidden.user_id == user_id)))
+
+
+@router.put("/hidden", status_code=status.HTTP_204_NO_CONTENT)
+async def hide(body: LiveHiddenIn, db: DbDep, user: UserDep) -> Response:
+    """Hide (or show again) a show: every source's listing of it, so it stays hidden when
+    it's found again. Hiding unstars it too (no calendar, playlist or "Did you go?")."""
+    rows = list(
+        await db.scalars(
+            select(LiveShow).where(LiveShow.user_id == user.id, LiveShow.id.in_(body.ids))
+        )
+    )
+    keys = list(dict.fromkeys(seen_key(r.source, r.source_id) for r in rows))
+    if not keys:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gig not found")
+    if body.hidden:
+        now = dt.datetime.now(dt.UTC)
+        await db.execute(
+            insert(LiveHidden)
+            .values([{"user_id": user.id, "key": k, "hidden_at": now} for k in keys])
+            .on_conflict_do_nothing(index_elements=[LiveHidden.user_id, LiveHidden.key])
+        )
+        await db.execute(
+            update(LiveShow)
+            .where(LiveShow.user_id == user.id, LiveShow.id.in_([r.id for r in rows]))
+            .values(starred_at=None, ticket_at=None)
+        )
+    else:
+        await db.execute(
+            delete(LiveHidden).where(LiveHidden.user_id == user.id, LiveHidden.key.in_(keys))
+        )
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
