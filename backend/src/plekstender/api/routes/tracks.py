@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, Text, and_, case, exists, func, literal, or_, select
 from sqlalchemy import cast as sql_cast
+from sqlalchemy.orm import aliased
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.library import _VARIOUS, _like, _release_type, plays_of, visible
@@ -64,6 +65,29 @@ def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
     )
 
 
+def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
+    """Tracks → Covers: a track that's a cover; or the original of a cover in the library
+    (the cover's original, keyed as tracks are, is this track, and the cover is a track here)."""
+    if which in ("only", "none"):
+        is_cover = exists().where(
+            SongCover.artist_key == Track.artist_key,
+            SongCover.title_norm == Track.title_norm,
+            SongCover.status == "cover",
+        )
+        return is_cover if which == "only" else ~is_cover
+    cover = aliased(Track)
+    return exists().where(
+        SongCover.status == "cover",
+        SongCover.original_artist_key == Track.artist_key,
+        SongCover.original_title_norm == Track.title_norm,
+        exists().where(
+            cover.server_id == server_id,
+            cover.artist_key == SongCover.artist_key,
+            cover.title_norm == SongCover.title_norm,
+        ),
+    )
+
+
 @router.get("/library/tracks", response_model=TrackListPage)
 async def list_tracks(
     server_id: int,
@@ -83,6 +107,11 @@ async def list_tracks(
         default=None,
         description="With lyrics (any words), synced ones (by the line or the word), by the "
         "word, or without.",
+    ),
+    covers: Literal["only", "none", "originals"] | None = Query(
+        default=None,
+        description="Covers (as the covers lookup found them): only covers; none (everything "
+        "else, not looked up yet too); originals (the tracks a cover in the library is of).",
     ),
     versions: Literal["one", "all"] = Query(
         default="one",
@@ -171,6 +200,8 @@ async def list_tracks(
         filters.append(~_has_lyrics(LYRICS_OF["yes"]))
     elif lyrics is not None:
         filters.append(_has_lyrics(LYRICS_OF[lyrics]))
+    if covers is not None:
+        filters.append(_covers_filter(covers, us.server_id))
 
     # A song: its artist and its title without any suffix (each track on its own without one).
     song_artist = func.coalesce(Track.artist_key, sql_cast(Track.artist_rating_key, Text), "")
@@ -338,7 +369,7 @@ async def list_tracks(
             SongCover.status == "cover",
         )
     )
-    covers = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}
+    cover_ofs = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}
 
     formats: list[str] = []
     if offset == 0:
@@ -383,7 +414,7 @@ async def list_tracks(
                 size=track.file_size,
                 lyrics=((found[track.rating_key] or "none") if track.rating_key in found else None),
                 versions=count_of.get(track.rating_key, 1),
-                cover_of=covers.get(track.rating_key),
+                cover_of=cover_ofs.get(track.rating_key),
             )
         )
     return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)

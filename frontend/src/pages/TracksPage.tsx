@@ -19,7 +19,7 @@ import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
  * (which, in what order, how wide: dragged at a header's right edge), and so is the sort (a
  * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
- * added lately, file type, lyrics); the filters are in the address, so Back keeps them.
+ * added lately, file type, lyrics, covers); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
  * Each song is listed once (its oldest release); one with more versions (live, demo,
  * remastered…) opens to show them under it.
@@ -178,6 +178,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
     added_days: NUMBER(params.get('added')),
     format: params.get('format') || undefined,
     lyrics: (['yes', 'synced', 'word', 'no'] as const).find((k) => k === params.get('lyrics')),
+    covers: (['only', 'none', 'originals'] as const).find((k) => k === params.get('covers')),
   }
 }
 
@@ -944,6 +945,18 @@ function Filters({
             { value: 'no', label: 'Without lyrics' },
           ]}
           onChange={(v) => setParam('lyrics', v || undefined)}
+        />
+        <Select
+          size="sm"
+          label="Covers"
+          value={filters.covers ?? ''}
+          options={[
+            any('Covers or not'),
+            { value: 'only', label: 'Only covers' },
+            { value: 'none', label: 'No covers' },
+            { value: 'originals', label: 'Originals of your covers' },
+          ]}
+          onChange={(v) => setParam('covers', v || undefined)}
         />
         {onClear && (
           <button type="button" onClick={onClear} className="px-2 text-sm text-accent hover:underline">
