@@ -278,6 +278,11 @@ class TrackRow(BaseModel):
 class TrackListPage(BaseModel):
     items: list[TrackRow]
     total: int
+    every: int = Field(
+        default=0,
+        description="How many tracks those listed are, every version of each song counted (the "
+        "same as `total` when each version is listed).",
+    )
     offset: int
     limit: int
     formats: list[str] = Field(
