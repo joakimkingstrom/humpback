@@ -13,7 +13,16 @@ const TODAY = {
     { kind: 'album', year: 1997, years: 30, title: 'OK Computer', artist: 'Radiohead', rating_key: 200, artist_key: 100, thumb: null },
     { kind: 'formed', year: 1985, years: 42, title: 'Radiohead', rating_key: 100, artist_key: 100, thumb: null },
   ],
-  number_ones: [{ kind: 'number_one', year: 2017, text: 'Shape of You', artist: 'Ed Sheeran', chart: 'se', link: 'https://en.wikipedia.org/wiki/Shape_of_You' }],
+  number_ones: [
+    {
+      kind: 'number_one',
+      year: 2017,
+      text: 'Shape of You',
+      artist: 'Ed Sheeran',
+      chart: 'se',
+      link: 'https://en.wikipedia.org/wiki/Shape_of_You',
+    },
+  ],
   events: [{ kind: 'event', year: 1991, text: 'A band plays a famous concert.', link: null }],
   films: [],
 }
@@ -56,7 +65,10 @@ it("asks for the browser's day and shows your library's first, then music's", as
 })
 
 it('says when it is still looking', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })),
+  )
   shown(<TodayInMusic serverId={1} />)
   expect(await screen.findByText(/Looking up today in music history/)).toBeTruthy()
 })

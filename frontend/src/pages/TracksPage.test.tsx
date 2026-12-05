@@ -5,9 +5,28 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 const track = (i: number, title: string) => ({
-  rating_key: 300 + i, title, artist: 'Massive Attack', artist_rating_key: 100, album_title: 'Mezzanine', album_rating_key: 200, album_thumb: null,
-  year: 1998, disc: 1, number: i + 1, duration_ms: 379_000, plays: i, last_played: null, user_rating: null, added_at: null, popularity: 1200,
-  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null, versions: 1, recent_plays: i * 4,
+  rating_key: 300 + i,
+  title,
+  artist: 'Massive Attack',
+  artist_rating_key: 100,
+  album_title: 'Mezzanine',
+  album_rating_key: 200,
+  album_thumb: null,
+  year: 1998,
+  disc: 1,
+  number: i + 1,
+  duration_ms: 379_000,
+  plays: i,
+  last_played: null,
+  user_rating: null,
+  added_at: null,
+  popularity: 1200,
+  genres: ['Trip Hop'],
+  format: 'flac',
+  size: 40_000_000,
+  lyrics: null,
+  versions: 1,
+  recent_plays: i * 4,
 })
 const rows = [track(0, 'Angel'), { ...track(1, 'Risingson'), versions: 3 }, track(2, 'Teardrop')]
 const versionsOf = [
@@ -33,7 +52,19 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'x',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+            last_connected_at: null,
+          },
+        ])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
       if (url.pathname === '/api/auth/me/preferences') {
@@ -42,9 +73,11 @@ beforeEach(() => {
         prefs = { ...prefs, ...body }
         return json({ id: 1, username: 'me', preferences: prefs })
       }
-      if (url.pathname === '/api/servers/1/library/tags') return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
+      if (url.pathname === '/api/servers/1/library/tags')
+        return json(url.searchParams.get('kind') === 'genre' ? [{ id: 7, kind: 'genre', name: 'Trip Hop', count: 3 }] : [])
       if (url.pathname === '/api/servers/1/library/tracks' && hold) await hold
-      if (url.pathname === '/api/servers/1/library/tracks' && url.searchParams.get('versions_of')) return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
+      if (url.pathname === '/api/servers/1/library/tracks' && url.searchParams.get('versions_of'))
+        return json({ items: versionsOf, total: 3, offset: 0, limit: 200, formats: [] })
       if (url.pathname === '/api/servers/1/library/tracks') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset'))
@@ -82,7 +115,9 @@ it('lists every track in the standard columns, sorted by artist', async () => {
   const table = await show()
   expect(await within(table).findByText('Teardrop')).toBeTruthy()
   expect(screen.getByText('3 tracks')).toBeTruthy()
-  const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
+  const heads = within(table)
+    .getAllByRole('columnheader')
+    .map((h) => h.textContent)
   expect(heads).toEqual(['#', 'Title', 'Artist', 'Album', 'Year', 'Length', 'Plays', 'Rating', ''])
   expect(within(table).getByRole('columnheader', { name: /Artist/ })).toHaveAttribute('aria-sort', 'ascending')
   expect(last().get('sort')).toBe('artist')
@@ -167,7 +202,9 @@ it('lists each song once, and opens one to show its versions under it', async ()
   expect(await within(table).findByText('Risingson (Live)')).toBeTruthy()
   expect(within(table).getByText('Risingson (Underdog Remix)')).toBeTruthy()
   // Under it, before the next song; the list's numbers carry on.
-  const order = within(table).getAllByRole('row').map((r) => r.textContent ?? '')
+  const order = within(table)
+    .getAllByRole('row')
+    .map((r) => r.textContent ?? '')
   const at = (t: string) => order.findIndex((x) => x.includes(t))
   expect(at('Risingson')).toBeLessThan(at('Risingson (Live)'))
   expect(at('Risingson (Underdog Remix)')).toBeLessThan(at('Teardrop'))
@@ -184,7 +221,20 @@ it('moves a column by dragging its header', async () => {
   await within(table).findByText('Angel')
   // Laid out side by side, 100 px each (jsdom lays nothing out).
   const headers = () => [...table.querySelectorAll<HTMLElement>('[data-col]')]
-  headers().forEach((el, i) => (el.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 100, width: 100, top: 0, bottom: 36, height: 36, x: i * 100, y: 0, toJSON: () => ({}) })))
+  headers().forEach(
+    (el, i) =>
+      (el.getBoundingClientRect = () => ({
+        left: i * 100,
+        right: i * 100 + 100,
+        width: 100,
+        top: 0,
+        bottom: 36,
+        height: 36,
+        x: i * 100,
+        y: 0,
+        toJSON: () => ({}),
+      })),
+  )
   const year = within(table).getByRole('columnheader', { name: /^Year/ })
   expect(headers().map((h) => h.dataset.col)).toEqual(['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'])
   // Year (the fourth) dragged to before Artist (the second).
@@ -192,9 +242,10 @@ it('moves a column by dragging its header', async () => {
   fireEvent.pointerMove(window, { clientX: 300, clientY: 10 })
   fireEvent.pointerMove(window, { clientX: 120, clientY: 10 })
   fireEvent.pointerUp(window, { clientX: 120, clientY: 10 })
-  await waitFor(() => expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'year', 'artist', 'album', 'length', 'plays', 'rating']))
+  await waitFor(() =>
+    expect(savedView().columns.map((c) => c.id)).toEqual(['title', 'year', 'artist', 'album', 'length', 'plays', 'rating']),
+  )
 })
-
 
 it('shows it loading: over the list as a new sort comes, and on a song as its versions come', async () => {
   const table = await show()

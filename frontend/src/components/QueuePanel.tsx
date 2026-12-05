@@ -6,7 +6,16 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
-import { canEditQueue, jumpTo, moveQueueItem, removeWithUndo, setItemRating, showError, usePlayer, type PlayerState } from '../player/engine'
+import {
+  canEditQueue,
+  jumpTo,
+  moveQueueItem,
+  removeWithUndo,
+  setItemRating,
+  showError,
+  usePlayer,
+  type PlayerState,
+} from '../player/engine'
 import { openQuickMenu } from '../player/quickMenu'
 import { RateStars } from './RateStars'
 import { useSwipeAway, type Upright } from './swipeAway'
@@ -32,7 +41,11 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
   const after = shows === 'shown' ? ahead : shows === 'next' && halfway ? ahead.slice(0, 1) : []
   const left = shows === 'shown' ? player.total - player.index - 1 - after.length : 0
   const hiddenLine =
-    shows === 'hidden' ? 'Nothing ahead shows on this station' : shows === 'next' && !halfway ? 'The next track shows halfway through this one' : null
+    shows === 'hidden'
+      ? 'Nothing ahead shows on this station'
+      : shows === 'next' && !halfway
+        ? 'The next track shows halfway through this one'
+        : null
   const now = player.items[player.index]
   // It opens (and stays, as the tracks go by) with the one playing at the top, under the heading.
   const head = useRef<HTMLDivElement>(null)
@@ -43,7 +56,9 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
   return (
     <>
       <div ref={head} className="sticky -top-2 z-[1] -mx-2 -mt-2 flex items-center gap-1 bg-surface px-4 pb-1 pt-3">
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">{player.label ? `Queue · ${player.label}` : 'Queue'}</span>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted">
+          {player.label ? `Queue · ${player.label}` : 'Queue'}
+        </span>
         <Tooltip content={pinned ? 'Unpin' : 'Pin to the side'}>
           <button
             type="button"
@@ -59,9 +74,23 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         // (A container: wide enough, each track's stars show.)
         <ol className="@container">
           {before.map((x) => (
-            <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
+            <QueueRow
+              key={x.item_id}
+              serverId={player.serverId!}
+              item={x}
+              faded
+              dj={player.dj.includes(x.item_id)}
+              moar={player.moar.includes(x.item_id)}
+            />
           ))}
-          <QueueRow ref={nowRow} serverId={player.serverId!} item={now} now dj={player.dj.includes(now.item_id)} moar={player.moar.includes(now.item_id)} />
+          <QueueRow
+            ref={nowRow}
+            serverId={player.serverId!}
+            item={now}
+            now
+            dj={player.dj.includes(now.item_id)}
+            moar={player.moar.includes(now.item_id)}
+          />
           <Ahead player={player} now={now} after={after} />
         </ol>
       )}
@@ -133,7 +162,9 @@ function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; af
   // The one being dragged, and where it would go (its place among the rest).
   const [drag, setDrag] = useState<{ id: number; over: number } | null>(null)
   const placeAt = (from: Element, y: number, id: number) => {
-    const others = [...(from.closest('ol')?.querySelectorAll<HTMLElement>('[data-ahead]') ?? [])].filter((r) => r.dataset.ahead !== String(id))
+    const others = [...(from.closest('ol')?.querySelectorAll<HTMLElement>('[data-ahead]') ?? [])].filter(
+      (r) => r.dataset.ahead !== String(id),
+    )
     const i = others.findIndex((r) => y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
     return i === -1 ? others.length : i
   }
@@ -183,7 +214,11 @@ function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; af
           grip={grip(x, i)}
           dragging={drag?.id === x.item_id}
           // (Where the one dragged would go: a line before this row, or after the last.)
-          dropBefore={drag !== null && drag.id !== x.item_id && drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)}
+          dropBefore={
+            drag !== null &&
+            drag.id !== x.item_id &&
+            drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)
+          }
           dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
           onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
         />
@@ -251,8 +286,19 @@ function QueueRow({
       {dropAfter && <span aria-hidden className="absolute inset-x-2 -bottom-px z-[1] h-0.5 rounded bg-accent" />}
       {/* (Behind it as it's swiped away: what letting go does.) */}
       {swipe.offset > 0 && (
-        <span aria-hidden className="absolute inset-0 flex items-center gap-1.5 rounded-lg bg-danger/85 px-3 text-xs font-semibold text-white">
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <span
+          aria-hidden
+          className="absolute inset-0 flex items-center gap-1.5 rounded-lg bg-danger/85 px-3 text-xs font-semibold text-white"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />
           </svg>
           Remove
@@ -308,7 +354,11 @@ function QueueRow({
           aria-current={now ? 'true' : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left ${faded ? 'opacity-55' : ''}`}
         >
-          {src ? <img src={src} alt="" draggable={false} className="size-8 shrink-0 rounded object-cover" /> : <span className="size-8 shrink-0 rounded bg-surface-2" />}
+          {src ? (
+            <img src={src} alt="" draggable={false} className="size-8 shrink-0 rounded object-cover" />
+          ) : (
+            <span className="size-8 shrink-0 rounded bg-surface-2" />
+          )}
           <span className="min-w-0 flex-1">
             <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
             <span className="block truncate text-xs text-muted">{item.artist}</span>
@@ -322,9 +372,18 @@ function QueueRow({
         </button>
         {/* (Its stars, once the queue is wide enough for them.) */}
         <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
-          <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3" onRated={(r) => setItemRating(item.rating_key, r)} />
+          <RateStars
+            serverId={serverId}
+            ratingKey={item.rating_key}
+            value={item.user_rating}
+            label={`Rate ${item.title}`}
+            size="size-3"
+            onRated={(r) => setItemRating(item.rating_key, r)}
+          />
         </span>
-        <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>{formatDuration(item.duration_ms)}</span>
+        <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>
+          {formatDuration(item.duration_ms)}
+        </span>
       </div>
     </li>
   )
@@ -336,7 +395,16 @@ export function PinIcon({ off = false }: { off?: boolean }) {
 
 function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string }): ReactNode {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d={d} />
     </svg>
   )

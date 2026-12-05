@@ -5,8 +5,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 
 const style = {
-  background: 'gradient', pattern: 'stripes', colors: ['#f2ad45', '#d95926', '#3a1c4a'], font: 'Anton', text_color: '#ffffff',
-  text_size: 'normal', text_case: 'upper', position: 'bottomleft', shadow: true, panel: false, tag: '',
+  background: 'gradient',
+  pattern: 'stripes',
+  colors: ['#f2ad45', '#d95926', '#3a1c4a'],
+  font: 'Anton',
+  text_color: '#ffffff',
+  text_size: 'normal',
+  text_case: 'upper',
+  position: 'bottomleft',
+  shadow: true,
+  panel: false,
+  tag: '',
 }
 let presets: Record<string, unknown>[] = []
 const fetchMock = vi.fn()
@@ -18,12 +27,33 @@ beforeEach(() => {
   ]
   fetchMock.mockImplementation(async (input: Request) => {
     const url = new URL(input.url)
-    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-    if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: '2026-11-28T10:00:00Z', counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    if (url.pathname === '/api/servers')
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
+    if (url.pathname === '/api/servers/1/sync')
+      return json({
+        active: null,
+        last: null,
+        last_sync_at: '2026-11-28T10:00:00Z',
+        counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
+        incremental_minutes: 30,
+        full_days: 7,
+      })
     if (url.pathname === '/api/artwork/fonts') return json([{ name: 'Display', fonts: ['Anton', 'Orbitron'] }])
     if (url.pathname === '/api/servers/1/playlist-art/presets') return json(presets)
-    if (url.pathname === '/api/servers/1/playlist-art/presets/1' && input.method === 'PUT') return json({ ...presets[0], ...(await input.clone().json()) })
+    if (url.pathname === '/api/servers/1/playlist-art/presets/1' && input.method === 'PUT')
+      return json({ ...presets[0], ...(await input.clone().json()) })
     if (url.pathname === '/api/servers/1/playlist-art/presets/2/role') {
       presets = presets.map((p) => ({ ...p, is_default: p.id === 2 }))
       return json(presets)
@@ -31,7 +61,14 @@ beforeEach(() => {
     if (url.pathname === '/api/servers/1/playlist-art/preview') {
       const body = await input.clone().json()
       const long = body.title.length > 60
-      return json({ image: 'data:image/jpeg;base64,AAAA', fits: !long, shown: long ? 'SONGS ABOUT THE SEA…' : body.title.toUpperCase(), rows: 2, font_px: 132, photos: 0 })
+      return json({
+        image: 'data:image/jpeg;base64,AAAA',
+        fits: !long,
+        shown: long ? 'SONGS ABOUT THE SEA…' : body.title.toUpperCase(),
+        rows: 2,
+        font_px: 132,
+        photos: 0,
+      })
     }
     return json([])
   })

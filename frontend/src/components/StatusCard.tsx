@@ -80,7 +80,12 @@ export function StatusCard() {
             {health.data.commit && (
               <>
                 {' · '}
-                <a href={`${SOURCE_URL}/commit/${health.data.commit}`} target="_blank" rel="noreferrer" className="font-mono hover:text-text hover:underline">
+                <a
+                  href={`${SOURCE_URL}/commit/${health.data.commit}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono hover:text-text hover:underline"
+                >
                   {health.data.commit.slice(0, 7)}
                 </a>
               </>

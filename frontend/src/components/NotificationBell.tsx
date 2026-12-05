@@ -63,13 +63,20 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
         aria-label={`Notifications${unread ? `: ${unread} new` : ''}${running ? ' (a job is running)' : ''}`}
         className="relative rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
       >
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
-        {running && unread === 0 && (
-          <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />
-        )}
+        {running && unread === 0 && <span className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-accent" aria-hidden />}
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums">
             {unread > 9 ? '9+' : unread}

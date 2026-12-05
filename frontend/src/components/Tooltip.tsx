@@ -10,15 +10,7 @@ const EDGE = 8
  * on keyboard focus, placed above (or below, near the top of the screen) and kept on
  * screen. The text is linked with aria-describedby, so screen readers announce it too.
  */
-export function Tooltip({
-  content,
-  children,
-  className = '',
-}: {
-  content: ReactNode
-  children: ReactNode
-  className?: string
-}) {
+export function Tooltip({ content, children, className = '' }: { content: ReactNode; children: ReactNode; className?: string }) {
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
@@ -40,10 +32,7 @@ export function Tooltip({
     const el = bubble.current
     if (!open || !target || !el) return
     const { width, height } = el.getBoundingClientRect()
-    const left = Math.min(
-      Math.max(EDGE, target.left + target.width / 2 - width / 2),
-      window.innerWidth - width - EDGE,
-    )
+    const left = Math.min(Math.max(EDGE, target.left + target.width / 2 - width / 2), window.innerWidth - width - EDGE)
     const above = target.top - height - GAP
     el.style.left = `${left}px`
     el.style.top = `${above >= EDGE ? above : target.bottom + GAP}px`

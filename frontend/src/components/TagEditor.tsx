@@ -37,20 +37,17 @@ function common(files: EditableFile[], field: TagField): string {
  * Editing an album's tags: the album-wide fields for every song at once, and per song the
  * track number, title and artist. Nothing is written until the changes are reviewed.
  */
-export function TagEditor({
-  serverId,
-  tracks,
-  onClose,
-}: {
-  serverId: number
-  tracks: TrackFile[]
-  onClose: () => void
-}) {
+export function TagEditor({ serverId, tracks, onClose }: { serverId: number; tracks: TrackFile[]; onClose: () => void }) {
   const files: EditableFile[] = useMemo(
     () =>
       tracks
         .filter((t) => t.file_id !== null && t.file_id !== undefined && !t.error)
-        .map((t) => ({ file_id: t.file_id!, tags: t.tags as Record<string, unknown>, path: t.file ?? '', title: String(t.plex.title ?? '') })),
+        .map((t) => ({
+          file_id: t.file_id!,
+          tags: t.tags as Record<string, unknown>,
+          path: t.file ?? '',
+          title: String(t.plex.title ?? ''),
+        })),
     [tracks],
   )
   const [draft, setDraft] = useState<Draft>({ album: {}, songs: {} })
@@ -269,19 +266,15 @@ const STATUS: Record<TagChangeSet['status'], { label: string; tone: 'muted' | 'a
 const undoable = (c: TagChange) => c.status === 'applied' && !c.undone
 
 /** A value as the history shows it: MusicBrainz IDs shortened, linked to their page. */
-function HistoryValue({
-  serverId,
-  field,
-  value,
-  old,
-}: {
-  serverId: number
-  field: string
-  value: TagChange['new_value']
-  old?: boolean
-}) {
+function HistoryValue({ serverId, field, value, old }: { serverId: number; field: string; value: TagChange['new_value']; old?: boolean }) {
   if ((field === 'picture' || field === 'image') && typeof value === 'string' && /^[0-9a-f]{40}$/.test(value))
-    return <img src={pictureUrl(serverId, value)} alt={old ? 'Before' : 'After'} className="inline-block size-12 rounded object-cover align-middle" />
+    return (
+      <img
+        src={pictureUrl(serverId, value)}
+        alt={old ? 'Before' : 'After'}
+        className="inline-block size-12 rounded object-cover align-middle"
+      />
+    )
   const page = MB_PAGES[field]
   const text = showFieldValue(field, value)
   if (page && typeof value === 'string' && value.length > 12) {
@@ -328,13 +321,21 @@ function ChangeRow({
       <span className="text-muted">{fieldLabel(c.field)}</span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className={written && !c.undone ? 'text-muted line-through decoration-1' : 'text-muted'}>
-          {c.old_value === null ? <span className="italic">none</span> : <HistoryValue serverId={serverId} field={c.field} value={c.old_value} old />}
+          {c.old_value === null ? (
+            <span className="italic">none</span>
+          ) : (
+            <HistoryValue serverId={serverId} field={c.field} value={c.old_value} old />
+          )}
         </span>
         <span aria-hidden className="text-muted">
           →
         </span>
         <span className={written ? 'font-medium' : 'text-muted'}>
-          {c.new_value === null ? <span className="italic">removed</span> : <HistoryValue serverId={serverId} field={c.field} value={c.new_value} />}
+          {c.new_value === null ? (
+            <span className="italic">removed</span>
+          ) : (
+            <HistoryValue serverId={serverId} field={c.field} value={c.new_value} />
+          )}
         </span>
         {c.undone && <Badge>undone</Badge>}
         {c.status === 'conflict' && (
@@ -405,8 +406,8 @@ export function TagHistory({
       <div className="space-y-2 text-sm">
         {undo.isError && <Notice tone="error">{errorMessage(undo.error)}</Notice>}
         <p className="text-xs text-muted">
-          Edits that wrote something, kept for 90 days: until then they can be undone. Ones still waiting or being written,
-          and ones that wrote nothing, are on{' '}
+          Edits that wrote something, kept for 90 days: until then they can be undone. Ones still waiting or being written, and ones that
+          wrote nothing, are on{' '}
           <Link to="/settings/jobs" className="underline hover:text-text">
             Settings → Jobs
           </Link>
@@ -448,10 +449,9 @@ export function TagHistory({
                   <div className="space-y-3 border-t border-border px-3 py-3">
                     {left > 0 && (
                       <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
-                        {formatCount(left)} {left === 1 ? 'change was' : 'changes were'} left as{' '}
-                        {left === 1 ? 'it was' : 'they were'}: the file held something other than what Plekstender
-                        expected, so it wasn't overwritten. Scan the music folder and make the edit again to update
-                        them.
+                        {formatCount(left)} {left === 1 ? 'change was' : 'changes were'} left as {left === 1 ? 'it was' : 'they were'}: the
+                        file held something other than what Plekstender expected, so it wasn't overwritten. Scan the music folder and make
+                        the edit again to update them.
                       </p>
                     )}
                     {[...byFile.entries()].map(([path, changes]) => (
@@ -472,12 +472,7 @@ export function TagHistory({
                       </p>
                     )}
                     {set.undoable > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        busy={undo.isPending}
-                        onClick={() => undo.mutate({ setId: set.id })}
-                      >
+                      <Button variant="ghost" size="xs" busy={undo.isPending} onClick={() => undo.mutate({ setId: set.id })}>
                         <UndoIcon /> Undo this edit{set.undoable > 1 ? ` (${formatCount(set.undoable)} changes)` : ''}
                       </Button>
                     )}
@@ -494,12 +489,7 @@ export function TagHistory({
                       requested={set.stop_requested}
                       what="the edit"
                       keeps="Stop keeps what's written; the rest isn't."
-                      cancel={
-                        <p>
-                          The rest isn't written, and what it has written so far is undone (as an undo edit, in the
-                          history).
-                        </p>
-                      }
+                      cancel={<p>The rest isn't written, and what it has written so far is undone (as an undo edit, in the history).</p>}
                     />
                   </div>
                 )}

@@ -111,19 +111,19 @@ function ModeSwitch({ play }: { play: boolean }) {
     return (
       <>
         <Tooltip content="Back to Explore: the rest of the app">
-        <button
-          type="button"
-          onClick={() =>
-            switchMode(() => {
-              leavePlay()
-              navigate(explorePath())
-            })
-          }
-          data-tour="mode"
-          className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
-        >
-          <span aria-hidden>←</span> Explore
-        </button>
+          <button
+            type="button"
+            onClick={() =>
+              switchMode(() => {
+                leavePlay()
+                navigate(explorePath())
+              })
+            }
+            data-tour="mode"
+            className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+          >
+            <span aria-hidden>←</span> Explore
+          </button>
         </Tooltip>
       </>
     )
@@ -160,7 +160,13 @@ export function Layout() {
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
       }),
-    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
+    [
+      playerSettings.fades,
+      playerSettings.fade_seconds,
+      playerSettings.skip_fade,
+      playerSettings.hold_fade,
+      playerSettings.skip_fade_seconds,
+    ],
   )
   // The engine follows the levelling chosen (and downmixing).
   const { loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix } = playerSettings
@@ -169,7 +175,10 @@ export function Layout() {
     [loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix],
   )
   // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
-  useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
+  useEffect(
+    () => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }),
+    [playerSettings.quality, playerSettings.quality_mobile],
+  )
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
   // Play's pointers that say what a click does (index.css); not in 2-tap mode.
@@ -180,7 +189,12 @@ export function Layout() {
   }, [pointers])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(
-    () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),
+    () =>
+      setPlayerOptions({
+        autoplay: playerSettings.autoplay,
+        albums: playerSettings.autoplay_albums,
+        degrees: playerSettings.radio_degrees,
+      }),
     [playerSettings.autoplay, playerSettings.autoplay_albums, playerSettings.radio_degrees],
   )
   // Casting (in Chrome): ready once we know whose receiver it is.
@@ -244,9 +258,7 @@ export function Layout() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <Mark className="size-12 text-text" />
-        <h1 className="font-display text-xl font-bold">
-          {online ? "Plekstender can't be reached" : "You're offline"}
-        </h1>
+        <h1 className="font-display text-xl font-bold">{online ? "Plekstender can't be reached" : "You're offline"}</h1>
         <p className="max-w-sm text-sm text-muted">
           {online
             ? 'The server is not answering right now. Check that it is running, then try again.'
@@ -272,9 +284,7 @@ export function Layout() {
 
   const nav = play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-      isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'
-    }`
+    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
@@ -288,10 +298,18 @@ export function Layout() {
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
-          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
+          <NavLink
+            to={play ? '/play' : '/'}
+            aria-label={play ? 'Play: home' : 'Plekstender home'}
+            onClick={(e) => spinPick(e.currentTarget)}
+          >
             <Wordmark />
           </NavLink>
-          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden shrink-0 gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+          <nav
+            key={play ? 'play' : 'explore'}
+            className="mode-fade mode-in hidden shrink-0 gap-1 md:flex"
+            aria-label={play ? 'Play' : 'Main'}
+          >
             {nav.map((item) =>
               'items' in item ? (
                 <NavMenu key={item.label} group={item} navClass={navClass} />
@@ -300,7 +318,9 @@ export function Layout() {
                   key={item.to}
                   to={item.to}
                   end={item.end}
-                  className={({ isActive }) => navClass({ isActive: isActive || Boolean(item.match && location.pathname.startsWith(item.match)) })}
+                  className={({ isActive }) =>
+                    navClass({ isActive: isActive || Boolean(item.match && location.pathname.startsWith(item.match)) })
+                  }
                 >
                   {item.label}
                 </NavLink>
@@ -327,7 +347,16 @@ export function Layout() {
                   className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
                 >
-                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
                     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
                     <path d="M10 17l-5-5 5-5" />
                     <path d="M5 12h11" />
@@ -469,7 +498,11 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       >
         <span className="inline-flex items-center gap-1">
           {group.label}
-          <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`} aria-hidden>
+          <svg
+            viewBox="0 0 12 12"
+            className={`size-3 opacity-60 transition-transform group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`}
+            aria-hidden
+          >
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
           </svg>
         </span>
@@ -478,7 +511,11 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       <div
         className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
       >
-        <div role="menu" aria-label={group.label} className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl">
+        <div
+          role="menu"
+          aria-label={group.label}
+          className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl"
+        >
           {group.items.map((x) => (
             <NavLink
               key={x.to}

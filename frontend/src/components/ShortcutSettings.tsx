@@ -13,8 +13,8 @@ export function ShortcutSettings() {
   return (
     <div className="space-y-6">
       <p className="max-w-2xl text-sm text-muted">
-        They work on every page, except while you're typing. To change one, press <b className="font-medium text-text">Change</b>, then the new keys
-        (a second key straight after makes a pair, as G then H); Esc stops it. Keys another shortcut had are swapped with it.
+        They work on every page, except while you're typing. To change one, press <b className="font-medium text-text">Change</b>, then the
+        new keys (a second key straight after makes a pair, as G then H); Esc stops it. Keys another shortcut had are swapped with it.
       </p>
       {said && (
         <p role="status" className="text-sm text-accent">
@@ -33,13 +33,20 @@ export function ShortcutSettings() {
                       onDone={(next) => {
                         setRecording(null)
                         if (!next) return
-                        if (next.split(' ').some((k) => TAKEN.has(k))) return setSaid(`${showKeys(next)} is used by the site already; pick another.`)
+                        if (next.split(' ').some((k) => TAKEN.has(k)))
+                          return setSaid(`${showKeys(next)} is used by the site already; pick another.`)
                         const other = set(s.id, next)
-                        setSaid(other ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}: that's ${showKeys(keys[s.id])} now.` : null)
+                        setSaid(
+                          other
+                            ? `${showKeys(next)} was ${SHORTCUTS.find((x) => x.id === other)!.name}: that's ${showKeys(keys[s.id])} now.`
+                            : null,
+                        )
                       }}
                     />
                   ) : (
-                    <kbd className="rounded-md border border-border bg-surface-2 px-2 py-0.5 font-sans text-xs font-semibold">{showKeys(keys[s.id])}</kbd>
+                    <kbd className="rounded-md border border-border bg-surface-2 px-2 py-0.5 font-sans text-xs font-semibold">
+                      {showKeys(keys[s.id])}
+                    </kbd>
                   )}
                   <button
                     type="button"
@@ -54,7 +61,12 @@ export function ShortcutSettings() {
                   </button>
                   {changed[s.id] && (
                     <Tooltip content={`Back to ${showKeys(s.keys)}`}>
-                      <button type="button" aria-label={`As it came: ${s.name}`} onClick={() => reset(s.id)} className="rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-surface-2 hover:text-text">
+                      <button
+                        type="button"
+                        aria-label={`As it came: ${s.name}`}
+                        onClick={() => reset(s.id)}
+                        className="rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                      >
                         ↺
                       </button>
                     </Tooltip>
@@ -103,7 +115,10 @@ function Recorder({ onDone }: { onDone: (keys: string | null) => void }) {
     }
   }, [])
   return (
-    <kbd aria-live="polite" className="animate-pulse rounded-md border border-accent bg-accent/10 px-2 py-0.5 font-sans text-xs font-semibold text-accent">
+    <kbd
+      aria-live="polite"
+      className="animate-pulse rounded-md border border-accent bg-accent/10 px-2 py-0.5 font-sans text-xs font-semibold text-accent"
+    >
       {got.length ? `${showKeys(got.join(' '))}…` : 'Press the keys…'}
     </kbd>
   )

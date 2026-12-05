@@ -9,7 +9,16 @@ import { useItemRating, useRate } from '../api/ratings'
 import { StarRating } from './StarRating'
 import { closeNowPlaying } from '../player/nowPlaying'
 import { pinFor, usePins } from '../player/pins'
-import { albumSongs, closeQuickMenu, menuItems, menuProps, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
+import {
+  albumSongs,
+  closeQuickMenu,
+  menuItems,
+  menuProps,
+  openQuickMenu,
+  useOpenMenu,
+  type MenuTarget,
+  type Open,
+} from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
 import { LidarrArtistDialog } from './LidarrArtist'
 import { useLidarrAvailable } from '../api/lidarr'
@@ -50,7 +59,13 @@ export function MoreButton({ target, className = '' }: { target: MenuTarget; cla
 export function OutsideArtist({ serverId, name, className }: { serverId: number; name: string; className: string }) {
   const target: MenuTarget = { kind: 'outside', serverId, title: name }
   return (
-    <button type="button" aria-haspopup="menu" className={className} {...menuProps(target, true)} onClick={(e) => openQuickMenu(target, e.currentTarget)}>
+    <button
+      type="button"
+      aria-haspopup="menu"
+      className={className}
+      {...menuProps(target, true)}
+      onClick={(e) => openQuickMenu(target, e.currentTarget)}
+    >
       {name}
     </button>
   )
@@ -66,9 +81,24 @@ export function QuickMenu() {
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
   return (
     <>
-      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} onLidarr={setLidarrOf} />}
+      {current && (
+        <Menu
+          key={`${current.x},${current.y},${current.target.title}`}
+          at={current}
+          onVersions={setVersionsOf}
+          onShare={setShareOf}
+          onLidarr={setLidarrOf}
+        />
+      )}
       {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
-      {versionsOf && <SongVersions serverId={versionsOf.serverId} ratingKey={versionsOf.key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />}
+      {versionsOf && (
+        <SongVersions
+          serverId={versionsOf.serverId}
+          ratingKey={versionsOf.key}
+          title={versionsOf.title}
+          onClose={() => setVersionsOf(null)}
+        />
+      )}
       {shareOf && <ShareDialog {...shareOf} onClose={() => setShareOf(null)} />}
     </>
   )
@@ -107,9 +137,19 @@ function Menu({
     addTo: t.kind === 'song' || t.kind === 'album' ? () => setPage('addto') : undefined,
     share:
       sharing.data?.enabled && (t.kind === 'album' || t.kind === 'song')
-        ? () => onShare({ serverId: t.serverId, kind: t.kind === 'album' ? 'album' : 'song', ratingKey: t.key, title: t.title, subtitle: t.artist })
+        ? () =>
+            onShare({
+              serverId: t.serverId,
+              kind: t.kind === 'album' ? 'album' : 'song',
+              ratingKey: t.key,
+              title: t.title,
+              subtitle: t.artist,
+            })
         : undefined,
-    mix: sharing.data?.enabled && t.kind === 'playlist' && t.id !== null ? (kind) => navigate(`/play/mixtape/${t.id}?kind=${kind}`) : undefined,
+    mix:
+      sharing.data?.enabled && t.kind === 'playlist' && t.id !== null
+        ? (kind) => navigate(`/play/mixtape/${t.id}?kind=${kind}`)
+        : undefined,
     pinned: pin ? pins.isPinned(pin) : false,
     togglePin: sidebar && pin ? () => pins.toggle(pin) : undefined,
     playing: player.status !== 'idle' && player.serverId === t.serverId,
@@ -199,12 +239,28 @@ function Menu({
           // (Plex's own radios have no picture: a radio's sign.)
           <span className="flex size-10 shrink-0 items-center justify-center rounded bg-surface-2 text-muted" aria-hidden>
             {t.kind === 'outside' && (
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+              <svg
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                aria-hidden
+              >
                 <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
               </svg>
             )}
             {(t.kind === 'station' || t.kind === 'radio') && (
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+              <svg
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                aria-hidden
+              >
                 <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
               </svg>
             )}
@@ -271,7 +327,17 @@ function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' |
         />
       </span>
       {saved && (
-        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Saved">
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4 shrink-0 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          role="img"
+          aria-label="Saved"
+        >
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       )}
@@ -312,7 +378,16 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
   if (done)
     return (
       <p role="status" className="flex items-center gap-2 px-2 py-2 text-sm">
-        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4 shrink-0 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
         <span className="min-w-0 truncate">Added to {done}</span>
@@ -327,7 +402,13 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
       <div className="max-h-64 overflow-y-auto">
         {lists.isPending && <p className="px-2 py-1.5 text-xs text-muted">Looking for your playlists…</p>}
         {(lists.data ?? []).map((p) => (
-          <Item key={p.id} icon="M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6" more={false} disabled={busy} onClick={() => void run(p.name, (keys) => addToPlaylist(t.serverId, p.id, keys))}>
+          <Item
+            key={p.id}
+            icon="M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6"
+            more={false}
+            disabled={busy}
+            onClick={() => void run(p.name, (keys) => addToPlaylist(t.serverId, p.id, keys))}
+          >
             <span className="min-w-0 flex-1 truncate">{p.name}</span>
           </Item>
         ))}
@@ -350,7 +431,11 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
             aria-label="The new playlist's name"
             className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-sm outline-none focus:border-accent"
           />
-          <button type="submit" disabled={busy || !name.trim()} className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+          <button
+            type="submit"
+            disabled={busy || !name.trim()}
+            className="rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50"
+          >
             Make it
           </button>
         </form>
@@ -364,7 +449,19 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
   )
 }
 
-function Item({ icon, onClick, more = false, disabled = false, children }: { icon: string; onClick: () => void; more?: boolean; disabled?: boolean; children: ReactNode }) {
+function Item({
+  icon,
+  onClick,
+  more = false,
+  disabled = false,
+  children,
+}: {
+  icon: string
+  onClick: () => void
+  more?: boolean
+  disabled?: boolean
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
@@ -374,12 +471,29 @@ function Item({ icon, onClick, more = false, disabled = false, children }: { ico
       onClick={onClick}
       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-50"
     >
-      <svg viewBox="0 0 24 24" className="size-[17px] shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className="size-[17px] shrink-0 text-muted"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d={icon} />
       </svg>
       {children}
       {more && (
-        <svg viewBox="0 0 24 24" className="ml-auto size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="ml-auto size-4 shrink-0 text-muted"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          aria-hidden
+        >
           <path d="m9 6 6 6-6 6" />
         </svg>
       )}

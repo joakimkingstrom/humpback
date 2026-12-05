@@ -32,13 +32,17 @@ describe('LoginPage', () => {
       vi.fn(async (input: Request) => {
         requests.push(input)
         const path = new URL(input.url).pathname
-        const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+        const json = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
         if (path === '/api/auth/setup') return json({ claimed: false })
         if (path === '/api/auth/plex/pin') return json({ detail: 'That isn’t this Plekstender’s setup code.' }, 403)
         return json({ detail: 'Not signed in' }, 401)
       }),
     )
-    vi.stubGlobal('open', vi.fn(() => null))
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null),
+    )
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>

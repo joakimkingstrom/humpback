@@ -38,8 +38,8 @@ export function ScoresPage() {
       ) : board.data.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            No scores yet{mode === 'all' ? '' : ' in this mode'}. Turn on Guess the intro under Options on the Rate page
-            (card view) to play.
+            No scores yet{mode === 'all' ? '' : ' in this mode'}. Turn on Guess the intro under Options on the Rate page (card view) to
+            play.
           </p>
         </Card>
       ) : (
@@ -94,8 +94,8 @@ export function ScoresPage() {
             ))}
           </ol>
           <p className="mt-2 text-xs text-muted">
-            Points: the seconds left when you guess right, plus 3 for the right artist (tracks and albums). A game is the
-            rounds played without a 30-minute break. Latest games count from when scores started being kept.
+            Points: the seconds left when you guess right, plus 3 for the right artist (tracks and albums). A game is the rounds played
+            without a 30-minute break. Latest games count from when scores started being kept.
           </p>
         </div>
       )}
@@ -123,7 +123,10 @@ function Latest({ row }: { row: LeaderboardRow }) {
   return (
     <span className="inline-flex flex-col items-end">
       <span className="tabular-nums">
-        {formatCount(row.last_score)} <span className="text-muted">in {row.last_rounds} {row.last_rounds === 1 ? 'round' : 'rounds'}</span>
+        {formatCount(row.last_score)}{' '}
+        <span className="text-muted">
+          in {row.last_rounds} {row.last_rounds === 1 ? 'round' : 'rounds'}
+        </span>
       </span>
       {row.last_played_at && <span className="text-xs text-muted">{formatRelative(row.last_played_at)}</span>}
     </span>

@@ -78,9 +78,9 @@ export function TastePage() {
               note={(c) => `of ${formatCount(t.genre_matched[c])} listens with a ${words.one}`}
             />
             <p className="mt-3 text-xs text-muted">
-              Your {t.genres.length} most played {words.many}. Each listen counts towards its artist's {words.many} in
-              Plex (split when an artist has several). Based on {formatShare(withGenre, totalListens)} of your listens:
-              the rest are by artists not in this library, or without a {words.one}.
+              Your {t.genres.length} most played {words.many}. Each listen counts towards its artist's {words.many} in Plex (split when an
+              artist has several). Based on {formatShare(withGenre, totalListens)} of your listens: the rest are by artists not in this
+              library, or without a {words.one}.
             </p>
           </>
         )}
@@ -117,8 +117,8 @@ export function TastePage() {
               </>
             )}
             <p className="mt-3 text-xs text-muted">
-              A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from
-              the original. Based on {formatShare(withYear, totalListens)} of your listens.
+              A track's release year is the earliest year of the albums it's on in your library, so a remaster counts from the original.
+              Based on {formatShare(withYear, totalListens)} of your listens.
             </p>
           </>
         )}

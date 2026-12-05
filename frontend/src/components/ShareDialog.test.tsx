@@ -26,7 +26,21 @@ beforeEach(() => {
         })
       if (url === '/api/servers/1/shares') {
         made.push(await input.clone().json())
-        return json({ id: 4, token: 'tok-123', kind: 'album', title: 'OK Computer', subtitle: 'Radiohead', created_at: '2026-12-02T00:00:00Z', expires_at: null, revoked_at: null, plays: 0, by: 'me' }, 201)
+        return json(
+          {
+            id: 4,
+            token: 'tok-123',
+            kind: 'album',
+            title: 'OK Computer',
+            subtitle: 'Radiohead',
+            created_at: '2026-12-02T00:00:00Z',
+            expires_at: null,
+            revoked_at: null,
+            plays: 0,
+            by: 'me',
+          },
+          201,
+        )
       }
       return json({ detail: 'no' }, 404)
     }),

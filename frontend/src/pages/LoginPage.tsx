@@ -62,9 +62,9 @@ export function LoginPage() {
           {unclaimed && (
             <div className="space-y-2 text-left text-sm">
               <p className="text-muted">
-                This Plekstender hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from
-                the web app’s log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or
-                open the frontend container’s log in your Docker tool.
+                This Plekstender hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from the web app’s
+                log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend container’s
+                log in your Docker tool.
               </p>
               <label htmlFor={codeId} className="block font-medium">
                 Setup code

@@ -29,13 +29,29 @@ beforeEach(() => {
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (path === '/api/servers')
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     if (path === '/api/servers/1/sync')
-      return json({ active: null, last: null, last_sync_at: null, counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      return json({
+        active: null,
+        last: null,
+        last_sync_at: null,
+        counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
+        incremental_minutes: 30,
+        full_days: 7,
+      })
     if (path === '/api/servers/1/library/tags') return json([])
     if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
-    if (path === '/api/servers/1/playlists/suggestions')
-      return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
+    if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
     if (path === '/api/servers/1/playlists/preview') {
       const body = await input.clone().json()
       if (body.title_words?.length && body.artists.length === 0) {
@@ -52,14 +68,27 @@ beforeEach(() => {
       }
       const songs = [song(301, 'Karma Police'), song(300, 'Paranoid Android')]
       if (body.artists.includes(101)) songs.push({ ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101 })
-      return json({ matched: songs.length, count: songs.length, duration_ms: songs.length * 240_000, artists: 1, top_artists: ['Radiohead'], songs })
+      return json({
+        matched: songs.length,
+        count: songs.length,
+        duration_ms: songs.length * 240_000,
+        artists: 1,
+        top_artists: ['Radiohead'],
+        songs,
+      })
     }
     if (path === '/api/servers/1/playlists' && input.method === 'POST') {
       const body = await input.clone().json()
       return json({ id: 7, ...body, status: 'queued' }, 201)
     }
     if (path === '/api/servers/1/playlists/1/songs')
-      return json({ built: true, songs: [{ ...song(301, 'Karma Police'), album_key: 200 }, { ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101, album: 'Dummy', album_key: 202 }] })
+      return json({
+        built: true,
+        songs: [
+          { ...song(301, 'Karma Police'), album_key: 200 },
+          { ...song(304, 'Glory Box'), artist: 'Portishead', artist_key: 101, album: 'Dummy', album_key: 202 },
+        ],
+      })
     if (path === '/api/servers/1/playlists') return json(playlists)
     return json({ detail: 'Not found' }, 404)
   })
@@ -134,7 +163,7 @@ describe('Playlists', () => {
     expect(screen.getByText('Exit Music')).toBeInTheDocument()
   })
 
-  it("links a post-gig playlist to its setlist on setlist.fm", async () => {
+  it('links a post-gig playlist to its setlist on setlist.fm', async () => {
     playlists = [
       {
         id: 8,
@@ -143,7 +172,12 @@ describe('Playlists', () => {
         definition: { tracks: [304], order: 'listed' },
         display: {
           gig: { kind: 'after', date: '2026-11-20' },
-          setlist: { songs: 2, missing: [], missing_count: 0, links: [{ artist: 'Portishead', url: 'https://www.setlist.fm/setlist/portishead/2026/x-1.html' }] },
+          setlist: {
+            songs: 2,
+            missing: [],
+            missing_count: 0,
+            links: [{ artist: 'Portishead', url: 'https://www.setlist.fm/setlist/portishead/2026/x-1.html' }],
+          },
         },
         schedule: 'manual',
         plex_playlist_key: 9,
@@ -156,14 +190,25 @@ describe('Playlists', () => {
     ]
     renderAt('/playlists')
     fireEvent.click(await screen.findByRole('button', { name: 'Details of Portishead post-gig playlist' }))
-    expect(await screen.findByRole('link', { name: 'The setlist on setlist.fm' })).toHaveAttribute('href', 'https://www.setlist.fm/setlist/portishead/2026/x-1.html')
+    expect(await screen.findByRole('link', { name: 'The setlist on setlist.fm' })).toHaveAttribute(
+      'href',
+      'https://www.setlist.fm/setlist/portishead/2026/x-1.html',
+    )
   })
 
   it('shows the playlists as covers or with details, and the rest in a popup', async () => {
     localStorage.removeItem('playlists-view')
     const base = {
-      description: 'The best of them.', definition: { artists: [100] }, display: {}, schedule: 'weekly', plex_playlist_key: 9,
-      status: 'ok', error: null, last_built_at: '2026-11-28T10:00:00Z', exportable: true, created_at: '2026-11-28T10:00:00Z',
+      description: 'The best of them.',
+      definition: { artists: [100] },
+      display: {},
+      schedule: 'weekly',
+      plex_playlist_key: 9,
+      status: 'ok',
+      error: null,
+      last_built_at: '2026-11-28T10:00:00Z',
+      exportable: true,
+      created_at: '2026-11-28T10:00:00Z',
       last_result: { count: 42, duration_ms: 10_260_000, artists: 12, top_artists: ['Radiohead', 'Portishead'], covers: [] },
     }
     playlists = [
@@ -182,7 +227,10 @@ describe('Playlists', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('The best of them.')).toBeInTheDocument()
     expect(within(dialog).getByText('Radiohead, Portishead and 10 more')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: "Plex's file paths" })).toHaveAttribute('href', '/api/servers/1/playlists/1/export.m3u8')
+    expect(within(dialog).getByRole('link', { name: "Plex's file paths" })).toHaveAttribute(
+      'href',
+      '/api/servers/1/playlists/1/export.m3u8',
+    )
     fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }))
     // Details: the image beside them, remembered.
     fireEvent.click(screen.getByRole('button', { name: 'Details' }))
@@ -193,10 +241,11 @@ describe('Playlists', () => {
     const songs = await screen.findByRole('list', { name: 'Tracks' })
     expect(screen.getByRole('heading', { name: 'With its own image' })).toBeInTheDocument()
     // (Each cover's placeholder letter first: there's no cover.)
-    expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '1OKarma PoliceRadiohead · OK Computer4:00',
-      '2DGlory BoxPortishead · Dummy4:00',
-    ])
+    expect(
+      within(songs)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['1OKarma PoliceRadiohead · OK Computer4:00', '2DGlory BoxPortishead · Dummy4:00'])
     expect(within(songs).getByRole('link', { name: 'Dummy' })).toHaveAttribute('href', '/library/albums/202')
     expect(within(songs).getByRole('link', { name: 'Portishead' })).toHaveAttribute('href', '/library/artists/101')
   })
@@ -265,7 +314,11 @@ describe('Playlists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
-    expect(saved).toMatchObject({ name: 'Forgotten favourites', schedule: 'weekly', definition: { forgotten: true, artists: [], tracks: [] } })
+    expect(saved).toMatchObject({
+      name: 'Forgotten favourites',
+      schedule: 'weekly',
+      definition: { forgotten: true, artists: [], tracks: [] },
+    })
   })
 
   it('makes Fresh picks: the best of new albums, refreshed weekly', async () => {
@@ -307,7 +360,9 @@ describe('Playlists', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Lyrics/ }))
     fireEvent.click(await screen.findByRole('option', { name: 'Only synced lyrics' }))
     // The preview asks with them.
-    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ rules: { covers: 'only', lyrics: 'synced' } }))
+    await vi.waitFor(async () =>
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ rules: { covers: 'only', lyrics: 'synced' } }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
@@ -333,14 +388,21 @@ describe('Playlists', () => {
     fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
     expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
     await vi.waitFor(async () =>
-      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ whole_library: true, dials: { energy: 2, popularity: -1, rating: 0 } }),
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+        whole_library: true,
+        dials: { energy: 2, popularity: -1, rating: 0 },
+      }),
     )
     // Only a shuffled pick leans.
     const sort = screen.getByRole('group', { name: 'Sort' })
     fireEvent.click(within(sort).getByRole('button', { name: 'Popularity' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toBeDisabled()
     // Default (as the songs were added) first.
-    expect(within(sort).getAllByRole('button').map((b) => b.textContent)).toEqual(['Default', 'Shuffle', 'Popularity'])
+    expect(
+      within(sort)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Default', 'Shuffle', 'Popularity'])
     fireEvent.click(within(sort).getByRole('button', { name: 'Shuffle' }))
     fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
     expect(within(dials).getByRole('slider', { name: 'Energy' })).toHaveValue('0')

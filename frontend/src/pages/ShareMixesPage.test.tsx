@@ -5,7 +5,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ShareMixesPage } from './ShareMixesPage'
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
-const look = { title: 'To William', note: '', message: '', hand: 'marker', shell: 'red', sound: 'played', paper: 'cream', ink: 'blue', disc: 'silver', cover: 'half' }
+const look = {
+  title: 'To William',
+  note: '',
+  message: '',
+  hand: 'marker',
+  shell: 'red',
+  sound: 'played',
+  paper: 'cream',
+  ink: 'blue',
+  disc: 'silver',
+  cover: 'half',
+}
 
 let revoke: () => Promise<Response> = async () => new Response(null, { status: 204 })
 
@@ -15,15 +26,55 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url).pathname
-      if (url === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'x',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+            last_connected_at: null,
+          },
+        ])
       if (url === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
-      if (url === '/api/servers/1/mixes') return json([{ id: 3, kind: 'tape', title: 'To William', look, count: 9, playlist_id: null, picture: false, updated_at: '2026-12-03T10:00:00Z' }])
+      if (url === '/api/servers/1/mixes')
+        return json([
+          {
+            id: 3,
+            kind: 'tape',
+            title: 'To William',
+            look,
+            count: 9,
+            playlist_id: null,
+            picture: false,
+            updated_at: '2026-12-03T10:00:00Z',
+          },
+        ])
       if (url === '/api/shares/8' && input.method === 'DELETE') return revoke()
       if (url === '/api/shares')
         return json([
           {
-            id: 8, kind: 'album', title: 'OK Computer', subtitle: 'Radiohead', by: 'me', plays: 2, expires_at: null, token: 't', created_at: '2026-12-01T10:00:00Z',
-            opens: 5, last_opened_at: '2026-12-03T10:00:00Z', listened_s: 4500, bytes_sent: 48_000_000, visitors: 3, countries: [{ code: 'NO', visitors: 2 }, { code: null, visitors: 1 }],
+            id: 8,
+            kind: 'album',
+            title: 'OK Computer',
+            subtitle: 'Radiohead',
+            by: 'me',
+            plays: 2,
+            expires_at: null,
+            token: 't',
+            created_at: '2026-12-01T10:00:00Z',
+            opens: 5,
+            last_opened_at: '2026-12-03T10:00:00Z',
+            listened_s: 4500,
+            bytes_sent: 48_000_000,
+            visitors: 3,
+            countries: [
+              { code: 'NO', visitors: 2 },
+              { code: null, visitors: 1 },
+            ],
           },
         ])
       return json({})
@@ -68,7 +119,12 @@ it("shows each link's numbers, and takes a revoked one off at once (back, with w
   expect(within(links).getByText(/48(\.0)? MB/)).toBeTruthy()
   fireEvent.click(within(links).getByRole('button', { name: 'Revoke' }))
   await vi.waitFor(() => expect(within(links).queryByText(/OK Computer/)).toBeNull())
-  answer(new Response(JSON.stringify({ detail: 'That link is someone else’s' }), { status: 404, headers: { 'content-type': 'application/json' } }))
+  answer(
+    new Response(JSON.stringify({ detail: 'That link is someone else’s' }), {
+      status: 404,
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
   expect(await within(links).findByText('That link is someone else’s')).toBeTruthy()
   expect(await within(links).findByText(/OK Computer/)).toBeTruthy()
 })

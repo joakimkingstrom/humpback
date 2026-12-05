@@ -127,7 +127,14 @@ function RatedRow({
     item.link_key === null ? null : item.kind === 'artist' ? `/library/artists/${item.link_key}` : `/library/albums/${item.link_key}`
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      <Artwork serverId={serverId} path={item.thumb} title={item.title} size={96} round={item.kind === 'artist'} className="size-10 shrink-0" />
+      <Artwork
+        serverId={serverId}
+        path={item.thumb}
+        title={item.title}
+        size={96}
+        round={item.kind === 'artist'}
+        className="size-10 shrink-0"
+      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
           {to ? (
@@ -138,26 +145,24 @@ function RatedRow({
             item.title
           )}
         </p>
-        <p className="truncate text-xs text-muted">
-          {item.subtitle ?? ' '}
-        </p>
+        <p className="truncate text-xs text-muted">{item.subtitle ?? ' '}</p>
       </div>
       <span className="hidden sm:inline">
         <Badge>{KIND_LABEL[item.kind]}</Badge>
       </span>
-      {item.rated_at && <span className="hidden min-w-12 whitespace-nowrap text-right text-xs text-muted tabular-nums sm:block">{formatTime(item.rated_at)}</span>}
+      {item.rated_at && (
+        <span className="hidden min-w-12 whitespace-nowrap text-right text-xs text-muted tabular-nums sm:block">
+          {formatTime(item.rated_at)}
+        </span>
+      )}
       <StarRating label={`Rate ${item.title}`} value={item.user_rating} onChange={onRate} />
       {/* Ratings set in Plex (or changed there since) have no undo: what was before isn't known. */}
       <span className="flex w-20 shrink-0 justify-end">
         {item.undoable && (
-          <Tooltip content={item.undo_to === null || item.undo_to === undefined ? 'Back to unrated' : `Back to ${starsText(item.undo_to)} ★`}>
-            <Button
-              variant="ghost"
-              size="xs"
-              busy={undoing}
-              onClick={onUndo}
-              aria-label={`Undo the rating of ${item.title}`}
-            >
+          <Tooltip
+            content={item.undo_to === null || item.undo_to === undefined ? 'Back to unrated' : `Back to ${starsText(item.undo_to)} ★`}
+          >
+            <Button variant="ghost" size="xs" busy={undoing} onClick={onUndo} aria-label={`Undo the rating of ${item.title}`}>
               <UndoIcon /> Undo
             </Button>
           </Tooltip>

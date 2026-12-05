@@ -1,7 +1,16 @@
 import { expect, it, vi } from 'vitest'
 import { tvTime, type TvState } from './tv'
 
-const state = (over: Partial<TvState>): TvState => ({ serverId: 5, item: null, position: 30, duration: 200, playing: true, sentAt: 1000, karaoke: null, ...over })
+const state = (over: Partial<TvState>): TvState => ({
+  serverId: 5,
+  item: null,
+  position: 30,
+  duration: 200,
+  playing: true,
+  sentAt: 1000,
+  karaoke: null,
+  ...over,
+})
 
 it('runs the clock on from the last word while playing, not while paused', () => {
   expect(tvTime(state({}), 1000)).toBe(30)

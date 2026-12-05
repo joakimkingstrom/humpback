@@ -58,7 +58,13 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
   return (
     <div className="space-y-5">
       <Field label="Background">
-        <Segmented label="Background" value={style.background} options={BACKGROUNDS} onChange={(background) => set({ background })} className="grid! w-full grid-cols-2 sm:grid-cols-3" />
+        <Segmented
+          label="Background"
+          value={style.background}
+          options={BACKGROUNDS}
+          onChange={(background) => set({ background })}
+          className="grid! w-full grid-cols-2 sm:grid-cols-3"
+        />
         {style.background === 'pattern' && (
           <div className="pt-1">
             <Segmented label="Pattern" value={style.pattern} options={PATTERNS} onChange={(pattern) => set({ pattern })} />
@@ -119,8 +125,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       </div>
       <div className="flex flex-wrap gap-5 text-sm">
         <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={style.shadow} onChange={(e) => set({ shadow: e.target.checked })} />
-          A shadow behind the letters
+          <input type="checkbox" checked={style.shadow} onChange={(e) => set({ shadow: e.target.checked })} />A shadow behind the letters
         </label>
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" checked={style.panel} onChange={(e) => set({ panel: e.target.checked })} />A panel behind the name

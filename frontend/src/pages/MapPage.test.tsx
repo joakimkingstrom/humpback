@@ -15,7 +15,17 @@ beforeEach(() => {
       // The map's shapes: an empty world is enough here.
       return json({ type: 'Topology', objects: { countries: { type: 'GeometryCollection', geometries: [] } }, arcs: [] })
     if (url.pathname === '/api/servers')
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     if (url.pathname === '/api/listens/summary') return json({ total: 10, first_at: null, last_at: null, by_source: {} })
     if (url.pathname === '/api/stats/places')
       return json({
@@ -33,7 +43,17 @@ beforeEach(() => {
         listens: country ? 7 : 9,
         listening_ms: 0,
         // Linked to the library (for pictures and links) only when it's asked for.
-        top_artists: [{ name: country ? 'Portishead' : 'Radiohead', artist: null, listens: 5, listening_ms: 0, previous_rank: null, rating_key: url.searchParams.get('server_id') === '1' ? 100 : null, thumb: null }],
+        top_artists: [
+          {
+            name: country ? 'Portishead' : 'Radiohead',
+            artist: null,
+            listens: 5,
+            listening_ms: 0,
+            previous_rank: null,
+            rating_key: url.searchParams.get('server_id') === '1' ? 100 : null,
+            thumb: null,
+          },
+        ],
         top_tracks: [],
         cities: country ? [{ name: 'Local network', listens: 7 }] : [],
       })

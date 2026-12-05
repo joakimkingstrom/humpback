@@ -12,7 +12,16 @@ const ADDED = new Set(['approved', 'downloaded', 'done'])
 
 function RequestIcon({ add }: { add: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       {add ? (
         <path d="M12 5v14M5 12h14" />
       ) : (
@@ -33,7 +42,9 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   if (!me.data?.permission || me.data.permission.permission === 'none') return null
-  const existing = me.data.requests.find((r) => r.mbid === item.mbid && r.kind === item.kind && r.status !== 'declined' && r.status !== 'failed')
+  const existing = me.data.requests.find(
+    (r) => r.mbid === item.mbid && r.kind === item.kind && r.status !== 'declined' && r.status !== 'failed',
+  )
   if (existing) {
     const added = ADDED.has(existing.status)
     return (

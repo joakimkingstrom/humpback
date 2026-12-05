@@ -117,7 +117,10 @@ function BackgroundInfo({ serverId, cover }: { serverId: number; cover: Schemas[
           <span className="min-w-0 flex-1">
             {cover.artist &&
               (cover.artist_rating_key ? (
-                <Link to={`/library/artists/${cover.artist_rating_key}`} className="block truncate text-xs text-muted hover:text-text hover:underline">
+                <Link
+                  to={`/library/artists/${cover.artist_rating_key}`}
+                  className="block truncate text-xs text-muted hover:text-text hover:underline"
+                >
                   {cover.artist}
                 </Link>
               ) : (
@@ -145,7 +148,16 @@ function BackgroundInfo({ serverId, cover }: { serverId: number; cover: Schemas[
             onClick={() => setOpen(true)}
             className="flex size-8 items-center justify-center rounded-full border border-border bg-surface/80 text-muted shadow backdrop-blur hover:text-text"
           >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
               <circle cx="12" cy="12" r="4" />
               <circle cx="12" cy="12" r="0.8" fill="currentColor" />

@@ -3,9 +3,25 @@ import type { QueueItem } from '../api/player'
 import { grade, GRADE_PILL, signalPath, summary } from './signalPath'
 
 const flac = {
-  item_id: 1, rating_key: 1, title: 'Song', artist: null, album: null, album_rating_key: null, artist_rating_key: null,
-  duration_ms: 1000, thumb: null, codec: 'flac', container: 'flac', bitrate: 912, sampling_rate: 44100, bit_depth: 16,
-  loudness: null, gain: null, peak: null, start_ramp: [], end_ramp: [],
+  item_id: 1,
+  rating_key: 1,
+  title: 'Song',
+  artist: null,
+  album: null,
+  album_rating_key: null,
+  artist_rating_key: null,
+  duration_ms: 1000,
+  thumb: null,
+  codec: 'flac',
+  container: 'flac',
+  bitrate: 912,
+  sampling_rate: 44100,
+  bit_depth: 16,
+  loudness: null,
+  gain: null,
+  peak: null,
+  start_ramp: [],
+  end_ramp: [],
 } as QueueItem
 const out = { sampleRate: 44100, channels: 2, volume: 1, muted: false }
 
@@ -36,7 +52,7 @@ it('knows a lossy file', () => {
   expect(summary(mp3, out)).toBe('A lossy file, played as it is')
 })
 
-it('grades what reaches the speakers, for the pill\'s colour', () => {
+it("grades what reaches the speakers, for the pill's colour", () => {
   const mp3 = { ...flac, codec: 'mp3', bitrate: 320, bit_depth: null }
   // Green: a lossless file as it is (the volume doesn't count); FLAC made of it for a browser
   // that can't play the file loses nothing.
@@ -59,7 +75,12 @@ it('grades what reaches the speakers, for the pill\'s colour', () => {
 
 it('says when a track is levelled', () => {
   const browser = signalPath(flac, out, null, -7.6)[2]
-  expect(browser).toEqual({ name: 'Browser', text: 'Decoded at 44.1 kHz, as it is; levelled to the same loudness as the rest (−7.6 dB)', changed: false, better: true })
+  expect(browser).toEqual({
+    name: 'Browser',
+    text: 'Decoded at 44.1 kHz, as it is; levelled to the same loudness as the rest (−7.6 dB)',
+    changed: false,
+    better: true,
+  })
   expect(signalPath(flac, out, null, 2)[2].text).toContain('(+2.0 dB)')
   expect(summary(flac, out, null, true, -7.6)).toBe('Lossless all the way, and levelled to the same loudness as the rest')
   expect(summary(flac, { ...out, sampleRate: 48000 }, null, true, -7.6)).toBe('Lossless, but not bit-perfect (resampled)')
@@ -68,7 +89,9 @@ it('says when a track is levelled', () => {
 it('says when the equaliser is on', () => {
   const browser = signalPath(flac, out, null, null, true)[2]
   expect(browser).toEqual({ name: 'Browser', text: 'Decoded at 44.1 kHz, as it is; equalised', changed: false, better: true })
-  expect(signalPath(flac, out, null, -7.6, true)[2].text).toBe('Decoded at 44.1 kHz, as it is; levelled to the same loudness as the rest (−7.6 dB); equalised')
+  expect(signalPath(flac, out, null, -7.6, true)[2].text).toBe(
+    'Decoded at 44.1 kHz, as it is; levelled to the same loudness as the rest (−7.6 dB); equalised',
+  )
   expect(summary(flac, out, null, true, null, true)).toBe('Lossless all the way, and equalised')
   expect(summary(flac, out, null, true, -7.6, true)).toBe('Lossless all the way, levelled to the same loudness as the rest, and equalised')
   expect(summary(flac, { ...out, sampleRate: 48000 }, null, true, null, true)).toBe('Lossless, but not bit-perfect (resampled)')

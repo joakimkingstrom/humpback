@@ -41,11 +41,7 @@ export function Segmented<T extends string>({
   prefix?: string
 }) {
   return (
-    <div
-      className={`inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
-      role="group"
-      aria-label={label}
-    >
+    <div className={`inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`} role="group" aria-label={label}>
       {prefix && (
         <span className={`flex items-center pl-2.5 pr-1.5 text-muted max-sm:hidden ${size === 'sm' ? 'text-xs' : 'text-sm'}`} aria-hidden>
           {prefix}

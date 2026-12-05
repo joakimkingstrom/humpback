@@ -10,18 +10,41 @@ function useCastOrAirPlay(soundOnly: boolean) {
   const cast = useCast()
   const air = useAirPlay()
   if (cast.connected)
-    return { on: true, can: true, label: `Stop casting to ${cast.device ?? 'the TV'}`, tip: `Casting to ${cast.device ?? 'a TV'}: stop`, go: stopCasting }
+    return {
+      on: true,
+      can: true,
+      label: `Stop casting to ${cast.device ?? 'the TV'}`,
+      tip: `Casting to ${cast.device ?? 'a TV'}: stop`,
+      go: stopCasting,
+    }
   if (air.connected) return { on: true, can: true, label: 'AirPlay', tip: 'Playing on AirPlay: change or stop', go: picker }
   if (air.supported)
     return {
       on: false,
       can: air.available,
       label: 'AirPlay',
-      tip: air.available ? (soundOnly ? 'Play the sound on an AirPlay speaker or TV' : 'Play it on an AirPlay speaker or TV') : 'No AirPlay speakers or TVs found on this network',
+      tip: air.available
+        ? soundOnly
+          ? 'Play the sound on an AirPlay speaker or TV'
+          : 'Play it on an AirPlay speaker or TV'
+        : 'No AirPlay speakers or TVs found on this network',
       go: picker,
     }
-  if (cast.available) return { on: false, can: true, label: 'Cast', tip: 'Play it on a TV (Chromecast)', go: () => void startCasting().catch(() => undefined) }
-  return { on: false, can: false, label: 'Cast or AirPlay', tip: 'Casting works in Chrome (Chromecast) and Safari (AirPlay)', go: () => undefined }
+  if (cast.available)
+    return {
+      on: false,
+      can: true,
+      label: 'Cast',
+      tip: 'Play it on a TV (Chromecast)',
+      go: () => void startCasting().catch(() => undefined),
+    }
+  return {
+    on: false,
+    can: false,
+    label: 'Cast or AirPlay',
+    tip: 'Casting works in Chrome (Chromecast) and Safari (AirPlay)',
+    go: () => undefined,
+  }
 }
 
 /** Chromecast or AirPlay, one button: round in now playing (AirPlay the sound only there),
@@ -41,7 +64,16 @@ export function CastButton({ round = false }: { round?: boolean }) {
         onClick={() => c.can && c.go()}
         className={`flex items-center justify-center rounded-full ${look} ${c.can ? '' : 'cursor-not-allowed opacity-40'}`}
       >
-        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={ICON} />
         </svg>
       </button>

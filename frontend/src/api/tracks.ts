@@ -67,7 +67,11 @@ export function useTrackPages(serverId: number, filters: TrackFilters, sort: Tra
 
 /** The versions of the songs opened in the table (live, demo, remastered…), each without the
  * one listed: by the listed one's key. */
-export function useTrackVersions(serverId: number, ratingKeys: number[], filters: TrackFilters): { rows: Map<number, TrackRow[]>; loading: Set<number> } {
+export function useTrackVersions(
+  serverId: number,
+  ratingKeys: number[],
+  filters: TrackFilters,
+): { rows: Map<number, TrackRow[]>; loading: Set<number> } {
   const results = useQueries({
     queries: ratingKeys.map((key) => ({
       // (Under the list's filters: the ones its count counted.)
@@ -80,9 +84,12 @@ export function useTrackVersions(serverId: number, ratingKeys: number[], filters
   const loading = new Set<number>()
   ratingKeys.forEach((key, i) => {
     const page = results[i]?.data
-    if (page) out.set(key, page.items.filter((t) => t.rating_key !== key))
+    if (page)
+      out.set(
+        key,
+        page.items.filter((t) => t.rating_key !== key),
+      )
     else if (results[i]?.isPending) loading.add(key)
   })
   return { rows: out, loading }
 }
-

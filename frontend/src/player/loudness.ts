@@ -31,7 +31,8 @@ export function trackDb(item: Gains, levelling: Levelling, album: boolean, limit
   }
   if ((item.codec ?? '').toLowerCase().startsWith('dsd')) db += levelling.dsd
   const peak = album ? (item.album_peak ?? item.peak) : item.peak
-  if (!limited && peak && peak > 0) db = Math.min(db, -20 * Math.log10(peak) - (levelling.on && !levelling.limiter ? levelling.headroom : 0))
+  if (!limited && peak && peak > 0)
+    db = Math.min(db, -20 * Math.log10(peak) - (levelling.on && !levelling.limiter ? levelling.headroom : 0))
   return db
 }
 

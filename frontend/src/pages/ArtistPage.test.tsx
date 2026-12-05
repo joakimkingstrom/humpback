@@ -5,19 +5,45 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ArtistPage } from './LibraryPage'
 
 const album = (key: number, title: string) => ({
-  rating_key: key, title, year: 1997, thumb: `/library/metadata/${key}/thumb/1`, user_rating: null, plays: 0,
-  popularity: null, release_type: 'Album', artist_rating_key: 100, artist_title: 'Radiohead',
+  rating_key: key,
+  title,
+  year: 1997,
+  thumb: `/library/metadata/${key}/thumb/1`,
+  user_rating: null,
+  plays: 0,
+  popularity: null,
+  release_type: 'Album',
+  artist_rating_key: 100,
+  artist_title: 'Radiohead',
 })
 
 // Portishead's top song is a cover (SecondHandSongs).
 const gloryBox = {
-  rating_key: 304, title: 'Glory Box', original_title: null, disc: 1, number: 11, duration_ms: 300_000,
-  popularity: 800, user_rating: null, plays: 3, album_rating_key: 202, album_title: 'Dummy', album_thumb: null,
-  listens: 0, seen_live: 0, lyrics: null,
+  rating_key: 304,
+  title: 'Glory Box',
+  original_title: null,
+  disc: 1,
+  number: 11,
+  duration_ms: 300_000,
+  popularity: 800,
+  user_rating: null,
+  plays: 3,
+  album_rating_key: 202,
+  album_title: 'Dummy',
+  album_thumb: null,
+  listens: 0,
+  seen_live: 0,
+  lyrics: null,
   cover_of: {
-    artist: 'Isaac Hayes', title: "Ike's Rap II", url: 'https://secondhandsongs.com/performance/20',
-    cover_url: 'https://secondhandsongs.com/performance/2', source: 'secondhandsongs',
-    artist_rating_key: 150, original_rating_key: 1500, original_album_rating_key: 1501, original_versions: 1,
+    artist: 'Isaac Hayes',
+    title: "Ike's Rap II",
+    url: 'https://secondhandsongs.com/performance/20',
+    cover_url: 'https://secondhandsongs.com/performance/2',
+    source: 'secondhandsongs',
+    artist_rating_key: 150,
+    original_rating_key: 1500,
+    original_album_rating_key: 1501,
+    original_versions: 1,
   },
 }
 
@@ -25,15 +51,39 @@ const gloryBox = {
 const radioheadCovers = {
   covers: [
     {
-      rating_key: 303, title: 'Lucky', album_rating_key: 201, album_title: 'OKNOTOK', year: 2017,
-      cover_of: { artist: null, title: 'Lucky Day', url: null, cover_url: 'https://musicbrainz.org/recording/3', source: 'musicbrainz', artist_rating_key: null, original_rating_key: null, original_album_rating_key: null, original_versions: 0 },
+      rating_key: 303,
+      title: 'Lucky',
+      album_rating_key: 201,
+      album_title: 'OKNOTOK',
+      year: 2017,
+      cover_of: {
+        artist: null,
+        title: 'Lucky Day',
+        url: null,
+        cover_url: 'https://musicbrainz.org/recording/3',
+        source: 'musicbrainz',
+        artist_rating_key: null,
+        original_rating_key: null,
+        original_album_rating_key: null,
+        original_versions: 0,
+      },
     },
   ],
   covered: [
     {
-      rating_key: 304, title: 'Glory Box', artist: 'Portishead', artist_rating_key: 99, album_rating_key: 202, album_title: 'Dummy', year: 1994,
-      original_title: 'Karma Police', original_rating_key: 301, original_album_rating_key: 200, original_versions: 2,
-      cover_url: 'https://secondhandsongs.com/performance/4', source: 'secondhandsongs',
+      rating_key: 304,
+      title: 'Glory Box',
+      artist: 'Portishead',
+      artist_rating_key: 99,
+      album_rating_key: 202,
+      album_title: 'Dummy',
+      year: 1994,
+      original_title: 'Karma Police',
+      original_rating_key: 301,
+      original_album_rating_key: 200,
+      original_versions: 2,
+      cover_url: 'https://secondhandsongs.com/performance/4',
+      source: 'secondhandsongs',
     },
   ],
 }
@@ -42,18 +92,44 @@ const radioheadCovers = {
 const variousCovers = {
   covers: [
     {
-      rating_key: 410, title: 'Hurt', artist: 'Johnny Cash', artist_rating_key: 160, album_rating_key: 400, album_title: 'Trip-Hop Classics', year: 2005,
-      cover_of: { artist: 'Nine Inch Nails', title: 'Hurt', url: null, cover_url: null, source: 'secondhandsongs', artist_rating_key: null, original_rating_key: null, original_album_rating_key: null, original_versions: 0 },
+      rating_key: 410,
+      title: 'Hurt',
+      artist: 'Johnny Cash',
+      artist_rating_key: 160,
+      album_rating_key: 400,
+      album_title: 'Trip-Hop Classics',
+      year: 2005,
+      cover_of: {
+        artist: 'Nine Inch Nails',
+        title: 'Hurt',
+        url: null,
+        cover_url: null,
+        source: 'secondhandsongs',
+        artist_rating_key: null,
+        original_rating_key: null,
+        original_album_rating_key: null,
+        original_versions: 0,
+      },
     },
   ],
   covered: [],
 }
 
 const artist = (key: number, title: string) => ({
-  rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 5, album_count: 2,
-  summary: null, art: null, country: { 99: 'GB', 101: 'IS' }[key] ?? null, tags: [],
+  rating_key: key,
+  title,
+  thumb: null,
+  popularity: null,
+  user_rating: null,
+  plays: 5,
+  album_count: 2,
+  summary: null,
+  art: null,
+  country: { 99: 'GB', 101: 'IS' }[key] ?? null,
+  tags: [],
   similar: key === 99 || key === 101 ? [{ name: 'Massive Attack', rating_key: null }] : [],
-  albums: [album(200, 'OK Computer'), album(201, 'Kid A')], top_tracks: key === 99 ? [gloryBox] : [],
+  albums: [album(200, 'OK Computer'), album(201, 'Kid A')],
+  top_tracks: key === 99 ? [gloryBox] : [],
   your_listens: { listens: 0, first_at: null, last_at: null, years: [], songs: [], artist_keys: [], album_key: null },
 })
 
@@ -68,13 +144,15 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
       const m = url.pathname.match(/^\/api\/servers\/1\/library\/artists\/(\d+)$/)
       const n = url.pathname.match(/^\/api\/servers\/1\/library\/artists\/(\d+)\/neighbours$/)
       if (n) {
         const order = [99, 100, 101]
         const i = order.indexOf(Number(n[1]))
-        const at = (k: number | undefined) => (k ? { rating_key: k, title: { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[k]! } : null)
+        const at = (k: number | undefined) =>
+          k ? { rating_key: k, title: { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[k]! } : null
         return json({ previous: at(order[i - 1]), next: at(order[i + 1]) })
       }
       if (url.pathname === '/api/servers/1/library/artists/100/covers') return json(radioheadCovers)
@@ -84,10 +162,25 @@ beforeEach(() => {
         return json({
           albums: [
             {
-              rating_key: 400, title: 'Trip-Hop Classics', year: 2005, thumb: null, popularity: null, critic_rating: null,
-              track_count: 12, user_rating: null, plays: 0, release_type: 'Compilation', video: null, lyrics: null,
-              artist_rating_key: 104, artist_title: 'Various Artists',
-              songs: [{ rating_key: 4001, title: 'Lucky' }, { rating_key: 4005, title: 'Airbag' }, { rating_key: 4009, title: 'Creep' }],
+              rating_key: 400,
+              title: 'Trip-Hop Classics',
+              year: 2005,
+              thumb: null,
+              popularity: null,
+              critic_rating: null,
+              track_count: 12,
+              user_rating: null,
+              plays: 0,
+              release_type: 'Compilation',
+              video: null,
+              lyrics: null,
+              artist_rating_key: 104,
+              artist_title: 'Various Artists',
+              songs: [
+                { rating_key: 4001, title: 'Lucky' },
+                { rating_key: 4005, title: 'Airbag' },
+                { rating_key: 4009, title: 'Creep' },
+              ],
             },
           ],
         })
@@ -98,15 +191,48 @@ beforeEach(() => {
           original = body.rating_key
         }
         return json({
-          title: 'Lucky Day', can_choose: true,
-          songs: [{ rating_key: 3200, title: 'Lucky Day', artist: 'The Unknowns', artist_rating_key: 120, album_rating_key: 220, album_title: 'Early', album_thumb: null, year: 1970, original: original === 3200 }],
+          title: 'Lucky Day',
+          can_choose: true,
+          songs: [
+            {
+              rating_key: 3200,
+              title: 'Lucky Day',
+              artist: 'The Unknowns',
+              artist_rating_key: 120,
+              album_rating_key: 220,
+              album_title: 'Early',
+              album_thumb: null,
+              year: 1970,
+              original: original === 3200,
+            },
+          ],
         })
       }
-      if (url.pathname === '/api/servers/1/library/tracks/301/versions') return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
+      if (url.pathname === '/api/servers/1/library/tracks/301/versions')
+        return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
       if (m) return json(artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'))
       if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 2, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: false,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
+      if (url.pathname === '/api/servers/1/sync')
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 3, albums: 2, tracks: 4, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       return json([], 200)
     }),
   )
@@ -158,7 +284,11 @@ describe('Artist page', () => {
     renderArtist()
     await screen.findByRole('link', { name: /OK Computer/ })
     const views = screen.getByRole('group', { name: 'Show the albums as' })
-    expect(within(views).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Grid', 'Crate'])
+    expect(
+      within(views)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Grid', 'Crate'])
     expect(within(views).getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(within(views).getByRole('button', { name: 'Crate' }))
     expect(await screen.findByRole('region', { name: 'Albums, as a crate of records' })).toBeInTheDocument()
@@ -187,7 +317,10 @@ describe('Artist page', () => {
     // One release of the original: its album.
     expect(screen.getByRole('link', { name: "Ike's Rap II" })).toHaveAttribute('href', '/library/albums/1501')
     // The cover itself on SecondHandSongs, as an icon.
-    expect(screen.getByRole('link', { name: 'This cover on SecondHandSongs' })).toHaveAttribute('href', 'https://secondhandsongs.com/performance/2')
+    expect(screen.getByRole('link', { name: 'This cover on SecondHandSongs' })).toHaveAttribute(
+      'href',
+      'https://secondhandsongs.com/performance/2',
+    )
   })
 
   it('lists the artist’s covers, and their tracks covered by others', async () => {
@@ -267,12 +400,15 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), art: '/library/metadata/99/art/1', fanart: { background: true, logo: false } })
+      if (path === '/api/servers/1/library/artists/99')
+        return json({ ...artist(99, 'Portishead'), art: '/library/metadata/99/art/1', fanart: { background: true, logo: false } })
       return base(input)
     })
     renderArtist(99)
     const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600')
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F99%2Fart%2F1&size=1600',
+    )
   })
 
   it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
@@ -281,19 +417,24 @@ describe('Artist page', () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-      if (path === '/api/servers/1/library/artists/99') return json({ ...artist(99, 'Portishead'), fanart: { background: true, logo: false } })
+      if (path === '/api/servers/1/library/artists/99')
+        return json({ ...artist(99, 'Portishead'), fanart: { background: true, logo: false } })
       if (path === '/api/servers/1/library/artists/99/sounds-like') return json([{ name: 'Massive Attack', rating_key: 140 }])
       return base(input)
     })
     renderArtist(99)
     const hero = await screen.findByText('Portishead', { selector: 'span' })
-    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe('/api/servers/1/library/artists/99/fanart/background')
+    expect(hero.closest('div')!.parentElement!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/servers/1/library/artists/99/fanart/background',
+    )
     expect(screen.getByRole('heading', { level: 1, name: 'Portishead' }).closest('.sr-only')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'More for Portishead' })).toBeNull()
     expect(screen.getByRole('img', { name: 'From United Kingdom' }).parentElement!.closest('div')!.textContent).toContain('plays')
     // Sounds like (by sound), beside Similar artists (by listeners).
     const sounds = await screen.findByRole('heading', { name: 'Sounds like' })
-    expect(within(sounds.closest('section') ?? sounds.parentElement!.parentElement!).getByRole('link', { name: 'Massive Attack' })).toHaveAttribute('href', '/library/artists/140')
+    expect(
+      within(sounds.closest('section') ?? sounds.parentElement!.parentElement!).getByRole('link', { name: 'Massive Attack' }),
+    ).toHaveAttribute('href', '/library/artists/140')
     localStorage.removeItem('plekstender-play-mode')
   })
 })

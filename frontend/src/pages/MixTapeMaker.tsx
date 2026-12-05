@@ -17,7 +17,30 @@ import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { CD_S, DEFAULT_LOOK, DISCS, fill, fits, handOf, HANDS, INKS, loadHand, moveSide, OWN_HAND, inkOf, minutes, PAPERS, paperOf, SHELLS, SIDE_S, sideLengths, sideSplit, TAPE_SOUNDS, type MixKind, type MixLook } from '../player/mixtape'
+import {
+  CD_S,
+  DEFAULT_LOOK,
+  DISCS,
+  fill,
+  fits,
+  handOf,
+  HANDS,
+  INKS,
+  loadHand,
+  moveSide,
+  OWN_HAND,
+  inkOf,
+  minutes,
+  PAPERS,
+  paperOf,
+  SHELLS,
+  SIDE_S,
+  sideLengths,
+  sideSplit,
+  TAPE_SOUNDS,
+  type MixKind,
+  type MixLook,
+} from '../player/mixtape'
 import { ColorPicker, FilePicker } from '../components/controls'
 import { useFonts } from '../api/artwork'
 
@@ -57,11 +80,14 @@ function Saved({ serverId, id }: { serverId: number; id: number }) {
     if (!mix.data.picture) return setPicture(null)
     void fetch(mixPicture(serverId, id))
       .then((r) => r.blob())
-      .then((b) => new Promise<string>((ok) => {
-        const reader = new FileReader()
-        reader.onload = () => ok(String(reader.result))
-        reader.readAsDataURL(b)
-      }))
+      .then(
+        (b) =>
+          new Promise<string>((ok) => {
+            const reader = new FileReader()
+            reader.onload = () => ok(String(reader.result))
+            reader.readAsDataURL(b)
+          }),
+      )
       .then(setPicture, () => setPicture(null))
   }, [mix.data, serverId, id])
   if (mix.isPending || picture === undefined) return mix.isError ? <Notice tone="error">There's no such mix.</Notice> : <Spinner />
@@ -110,7 +136,10 @@ function Maker({
   const ownFonts = (offered.data ?? []).find((g) => g.name === 'Handwriting')?.fonts.filter((f) => !builtIn.has(f)) ?? []
   const ownKeys = ownFonts.map((f) => `${OWN_HAND}${f}`)
   if (look.hand.startsWith(OWN_HAND) && !ownKeys.includes(look.hand)) ownKeys.push(look.hand)
-  const hands: [string, [string, string, number, number]][] = [...Object.entries(HANDS), ...ownKeys.map((k): [string, [string, string, number, number]] => [k, handOf(k)])]
+  const hands: [string, [string, string, number, number]][] = [
+    ...Object.entries(HANDS),
+    ...ownKeys.map((k): [string, [string, string, number, number]] => [k, handOf(k)]),
+  ]
   const ownList = ownKeys.join('|')
   useEffect(() => {
     for (const k of ownList ? ownList.split('|') : []) {
@@ -163,7 +192,9 @@ function Maker({
       setTracks((now) => {
         const from = now.list.indexOf(song)
         const i = at === -1 ? now.list.length - 1 : at > from ? at - 1 : at
-        return kind === 'tape' ? moveSide(now.list, Math.min(now.sideA, now.list.length), song, i, to) : { list: moved(now.list, song, i), sideA: now.sideA }
+        return kind === 'tape'
+          ? moveSide(now.list, Math.min(now.sideA, now.list.length), song, i, to)
+          : { list: moved(now.list, song, i), sideA: now.sideA }
       })
     }
     const up = () => {
@@ -199,7 +230,11 @@ function Maker({
       setNotice(`That won’t fit: ${minutes(room('A'))} left on side A, ${minutes(room('B'))} on side B`)
       return false
     }
-    setTracks(side === 'A' ? { list: [...picked.slice(0, split), song, ...picked.slice(split)], sideA: split + 1 } : { list: [...picked, song], sideA: split })
+    setTracks(
+      side === 'A'
+        ? { list: [...picked.slice(0, split), song, ...picked.slice(split)], sideA: split + 1 }
+        : { list: [...picked, song], sideA: split },
+    )
     setNotice(side === onto ? null : `Side ${onto} is full: it’s on side ${side}`)
     return true
   }
@@ -225,7 +260,11 @@ function Maker({
   const keep = async () => {
     setKeeping(true)
     try {
-      const out = await keepMix(serverId, { kind, look: mixLook, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' }, mixId)
+      const out = await keepMix(
+        serverId,
+        { kind, look: mixLook, songs: picked.map((s) => s.rating_key), playlist_id: playlistId, picture: pictureUrl ?? '' },
+        mixId,
+      )
       setMixId(out.id)
       setKept('Saved: it’s in Mixes → Share')
       void qc.invalidateQueries({ queryKey: mixKeys.all(serverId) })
@@ -259,10 +298,18 @@ function Maker({
     return () => window.clearTimeout(t)
   }, [notice])
 
-  const ready = look.title.trim() !== '' && picked.length > 0 && (picture === null || pictureUrl !== null) && (tape ? lenA <= SIDE_S && lenB <= SIDE_S : total <= CD_S)
+  const ready =
+    look.title.trim() !== '' &&
+    picked.length > 0 &&
+    (picture === null || pictureUrl !== null) &&
+    (tape ? lenA <= SIDE_S && lenB <= SIDE_S : total <= CD_S)
   // A side's heading in the track list (side B's tells dragging which side a track goes on).
   const sideHead = (side: 'A' | 'B', empty: boolean) => (
-    <li key={`side-${side}`} data-head={side} className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted first:pt-0">
+    <li
+      key={`side-${side}`}
+      data-head={side}
+      className="flex items-baseline gap-2 px-1.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-muted first:pt-0"
+    >
       Side {side}
       {empty && <span className="font-normal normal-case tracking-normal">nothing on it yet</span>}
     </li>
@@ -312,7 +359,15 @@ function Maker({
             />
           </Field>
           <Field title="Written on it" about={`In handwriting, on the card${tape ? ' and the cassette' : ' and the disc'}.`}>
-            <input type="text" value={look.title} maxLength={28} onChange={(e) => put({ title: e.target.value })} aria-label="Title" placeholder="To William" className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
+            <input
+              type="text"
+              value={look.title}
+              maxLength={28}
+              onChange={(e) => put({ title: e.target.value })}
+              aria-label="Title"
+              placeholder="To William"
+              className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+            />
             <textarea
               value={look.note}
               maxLength={100}
@@ -323,8 +378,18 @@ function Maker({
               className="w-full max-w-md resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
             />
           </Field>
-          <Field title="A note beside it" about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}>
-            <textarea value={look.message} maxLength={240} rows={4} onChange={(e) => put({ message: e.target.value })} aria-label="The note" className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" />
+          <Field
+            title="A note beside it"
+            about={`On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.`}
+          >
+            <textarea
+              value={look.message}
+              maxLength={240}
+              rows={4}
+              onChange={(e) => put({ message: e.target.value })}
+              aria-label="The note"
+              className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+            />
             <div role="radiogroup" aria-label="Its handwriting" className="grid grid-cols-3 gap-2">
               {hands.map(([k, [family, label, size, weight]]) => (
                 <Tooltip key={k} content={label} className="block">
@@ -335,7 +400,13 @@ function Maker({
                     aria-label={label}
                     onClick={() => put({ hand: k })}
                     className={`w-full truncate rounded-lg px-1.5 py-2 text-center leading-tight ring-1 ring-border ${look.hand === k ? 'ring-2 ring-accent' : ''}`}
-                    style={{ fontFamily: `'${family}', cursive`, fontSize: Math.round(size * 0.78), fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) }}
+                    style={{
+                      fontFamily: `'${family}', cursive`,
+                      fontSize: Math.round(size * 0.78),
+                      fontWeight: weight,
+                      color: inkOf(look.ink),
+                      background: paperOf(look.paper),
+                    }}
                   >
                     {look.message.trim().split('\n').at(-1)?.slice(0, 18) || 'Love, Anita'}
                   </button>
@@ -348,7 +419,13 @@ function Maker({
               title="Tape quality"
               about="A filter that makes the music sound as if it's played from a real cassette: warmer, a softer top, the pitch drifting a little, a hiss under it. The more worn the tape, the more of it. Whoever listens can switch it off."
             >
-              <Segmented label="Tape quality" value={look.sound} options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])} onChange={(sound) => put({ sound })} className="flex-wrap" />
+              <Segmented
+                label="Tape quality"
+                value={look.sound}
+                options={(Object.entries(TAPE_SOUNDS) as [MixLook['sound'], [string, string]][]).map(([k, [n]]) => [k, n])}
+                onChange={(sound) => put({ sound })}
+                className="flex-wrap"
+              />
               <p className="text-xs text-muted">{TAPE_SOUNDS[look.sound][1]}.</p>
             </Field>
           )}
@@ -357,7 +434,17 @@ function Maker({
               {tape ? (
                 <>
                   <span>Cassette</span>
-                  <Swatches label="The cassette’s colour" value={look.shell} set={Object.fromEntries(Object.entries(SHELLS).map(([k, [c, , n]]) => [k, [c, n]])) as Record<MixLook['shell'], [string, string]>} onChange={(shell) => put({ shell })} />
+                  <Swatches
+                    label="The cassette’s colour"
+                    value={look.shell}
+                    set={
+                      Object.fromEntries(Object.entries(SHELLS).map(([k, [c, , n]]) => [k, [c, n]])) as Record<
+                        MixLook['shell'],
+                        [string, string]
+                      >
+                    }
+                    onChange={(shell) => put({ shell })}
+                  />
                 </>
               ) : (
                 <>
@@ -420,8 +507,22 @@ function Maker({
                 </div>
                 {(presets.data?.length ?? 0) > 0 && (
                   <Tooltip content="Other pictures, in the same looks">
-                    <Button variant="ghost" size="sm" aria-label="Other pictures" onClick={() => setSeed(Math.floor(Math.random() * 100_000))}>
-                      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Other pictures"
+                      onClick={() => setSeed(Math.floor(Math.random() * 100_000))}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="size-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
                         <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
                       </svg>
                     </Button>
@@ -442,7 +543,12 @@ function Maker({
                 ))}
               </div>
             )}
-            <FilePicker accept="image/*" label="Your own picture" hint="A photo or an image: it's made square" onFile={(file) => void own(file)} />
+            <FilePicker
+              accept="image/*"
+              label="Your own picture"
+              hint="A photo or an image: it's made square"
+              onFile={(file) => void own(file)}
+            />
             {picture !== null && (
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
                 <span className="w-[6rem]">The picture</span>
@@ -487,7 +593,11 @@ function Maker({
                 )}
               </div>
               {query.trim().length >= 2 && (
-                <ul role="listbox" aria-label="Found" className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1">
+                <ul
+                  role="listbox"
+                  aria-label="Found"
+                  className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1"
+                >
                   {found.isPending && <li className="px-2 py-1.5 text-xs text-muted">Looking…</li>}
                   {found.data?.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nothing found.</li>}
                   {found.data?.map((s) => (
@@ -505,7 +615,15 @@ function Maker({
                           {s.title}
                         </span>
                         <span className="text-xs text-muted tabular-nums">{minutes((s.duration_ms ?? 0) / 1000)}</span>
-                        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-muted group-hover/found:text-text" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="size-4 shrink-0 text-muted group-hover/found:text-text"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2.2}
+                          strokeLinecap="round"
+                          aria-hidden
+                        >
                           <path d="M12 5v14M5 12h14" />
                         </svg>
                       </button>
@@ -520,7 +638,9 @@ function Maker({
                 <Fragment key={s.rating_key}>
                   {tape && i === split && sideHead('B', false)}
                   <li data-row>
-                    <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}>
+                    <div
+                      className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-surface-2 ${dragging === s.rating_key ? 'bg-surface-2 ring-1 ring-accent' : ''}`}
+                    >
                       <Tooltip content="Drag to move it (or the arrow keys)">
                         <button
                           type="button"
@@ -547,8 +667,21 @@ function Maker({
                       </span>
                       <span className="text-muted tabular-nums">{minutes(secs(s))}</span>
                       <Tooltip content="Take it off">
-                        <button type="button" aria-label={`Take ${s.title} off`} onClick={() => setTracks({ list: picked.filter((x) => x !== s), sideA: i < split ? split - 1 : split })} className="rounded-md p-1 text-muted hover:bg-surface hover:text-text">
-                          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                        <button
+                          type="button"
+                          aria-label={`Take ${s.title} off`}
+                          onClick={() => setTracks({ list: picked.filter((x) => x !== s), sideA: i < split ? split - 1 : split })}
+                          className="rounded-md p-1 text-muted hover:bg-surface hover:text-text"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2.2}
+                            strokeLinecap="round"
+                            aria-hidden
+                          >
                             <path d="M6 6l12 12M18 6 6 18" />
                           </svg>
                         </button>
@@ -561,13 +694,16 @@ function Maker({
             </ol>
             <div className="flex flex-wrap justify-between gap-2 px-1.5 text-xs text-muted">
               <span>
-                {picked.length} tracks · {tape ? `${minutes(Math.max(0, SIDE_S - lenA))} left on side A, ${minutes(Math.max(0, SIDE_S - lenB))} on side B` : `${minutes(Math.max(0, CD_S - total))} left`}
+                {picked.length} tracks ·{' '}
+                {tape
+                  ? `${minutes(Math.max(0, SIDE_S - lenA))} left on side A, ${minutes(Math.max(0, SIDE_S - lenB))} on side B`
+                  : `${minutes(Math.max(0, CD_S - total))} left`}
               </span>
               <span>
                 {tape ? (
                   <>
-                    <span className={lenA > SIDE_S ? 'text-warn' : ''}>Side A {minutes(lenA)}</span> · <span className={lenB > SIDE_S ? 'text-warn' : ''}>Side B {minutes(lenB)}</span> of 45:00
-                    each
+                    <span className={lenA > SIDE_S ? 'text-warn' : ''}>Side A {minutes(lenA)}</span> ·{' '}
+                    <span className={lenB > SIDE_S ? 'text-warn' : ''}>Side B {minutes(lenB)}</span> of 45:00 each
                   </>
                 ) : (
                   <span className={total > CD_S ? 'text-warn' : ''}>{minutes(total)} of 74:00</span>
@@ -580,7 +716,10 @@ function Maker({
                   <Select
                     label="A track to put on"
                     value={adding || String(rest[0].rating_key)}
-                    options={rest.map((s) => ({ value: String(s.rating_key), label: `${s.artist ? `${s.artist} · ` : ''}${s.title} (${minutes(secs(s))})` }))}
+                    options={rest.map((s) => ({
+                      value: String(s.rating_key),
+                      label: `${s.artist ? `${s.artist} · ` : ''}${s.title} (${minutes(secs(s))})`,
+                    }))}
                     onChange={setAdding}
                   />
                 </div>
@@ -594,7 +733,11 @@ function Maker({
               {kept}
             </p>
           )}
-          {!sharing.data?.enabled && <Notice tone="info">Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Common).</Notice>}
+          {!sharing.data?.enabled && (
+            <Notice tone="info">
+              Public links are off, so you can try it but not give it: an admin can turn them on (Settings → Common).
+            </Notice>
+          )}
           {/* (Narrow windows: no preview beside it, so the buttons are here.) */}
           <div className="border-t border-border pt-4 xl:hidden">{actions}</div>
         </form>
@@ -677,18 +820,51 @@ function squared(file: File): Promise<string> {
 }
 
 /** A playlist image look, as a picture for the mix (in its own colours, once changed). */
-function PresetPick({ serverId, preset, seed, colours, songs, on, onPick }: { serverId: number; preset: ArtPreset; seed: number; colours: string[] | null; songs: number[]; on: boolean; onPick: () => void }) {
+function PresetPick({
+  serverId,
+  preset,
+  seed,
+  colours,
+  songs,
+  on,
+  onPick,
+}: {
+  serverId: number
+  preset: ArtPreset
+  seed: number
+  colours: string[] | null
+  songs: number[]
+  on: boolean
+  onPick: () => void
+}) {
   const image = useArtPreview(serverId, previewOf(preset, seed, colours, songs))
   return (
     <Tooltip content={preset.name}>
-      <button type="button" role="radio" aria-checked={on} aria-label={preset.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={preset.name}
+        onClick={onPick}
+        className={`size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}
+      >
         {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
       </button>
     </Tooltip>
   )
 }
 
-function Swatches<K extends string>({ label, value, set, onChange }: { label: string; value: K; set: Record<K, [string, string]>; onChange: (v: K) => void }) {
+function Swatches<K extends string>({
+  label,
+  value,
+  set,
+  onChange,
+}: {
+  label: string
+  value: K
+  set: Record<K, [string, string]>
+  onChange: (v: K) => void
+}) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {(Object.entries(set) as [K, [string, string]][]).map(([k, [colour, name]]) => (
@@ -715,7 +891,11 @@ function Trying({ onClose, children }: { onClose: () => void; children: ReactNod
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
-  return <div role="dialog" aria-modal="true" aria-label="The mix, as they'll see it">{children}</div>
+  return (
+    <div role="dialog" aria-modal="true" aria-label="The mix, as they'll see it">
+      {children}
+    </div>
+  )
 }
 
 function Field({ title, about, children }: { title: string; about?: string; children: ReactNode }) {

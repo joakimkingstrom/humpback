@@ -2,8 +2,25 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const item = { item_id: 500, rating_key: 300, title: 'Glory Box', artist: 'Portishead', album: 'Dummy', album_rating_key: 202, artist_rating_key: 101, thumb: '/t/202', duration_ms: 300_000 }
-const state = { serverId: 5, status: 'playing', items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Roads' }], index: 0, position: 12, duration: 300 }
+const item = {
+  item_id: 500,
+  rating_key: 300,
+  title: 'Glory Box',
+  artist: 'Portishead',
+  album: 'Dummy',
+  album_rating_key: 202,
+  artist_rating_key: 101,
+  thumb: '/t/202',
+  duration_ms: 300_000,
+}
+const state = {
+  serverId: 5,
+  status: 'playing',
+  items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Roads' }],
+  index: 0,
+  position: 12,
+  duration: 300,
+}
 let time = 12
 const voice = vi.fn()
 vi.mock('../../player/engine', () => ({
@@ -30,7 +47,16 @@ beforeEach(() => {
   lyrics = {
     kind: 'word',
     lines: [
-      { time_ms: 11_000, text: 'Give me a reason', words: [{ time_ms: 11_000, text: 'Give ' }, { time_ms: 11_500, text: 'me ' }, { time_ms: 12_000, text: 'a ' }, { time_ms: 12_500, text: 'reason' }] },
+      {
+        time_ms: 11_000,
+        text: 'Give me a reason',
+        words: [
+          { time_ms: 11_000, text: 'Give ' },
+          { time_ms: 11_500, text: 'me ' },
+          { time_ms: 12_000, text: 'a ' },
+          { time_ms: 12_500, text: 'reason' },
+        ],
+      },
       { time_ms: 15_000, text: 'to love you', words: [] },
     ],
   }
@@ -39,7 +65,8 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       if (path.endsWith('/lyrics')) return json(lyrics)
-      if (path.includes('/library/artists/')) return json({ rating_key: 101, title: 'Portishead', albums: [{ rating_key: 203, title: 'Portishead', thumb: '/t/203' }] })
+      if (path.includes('/library/artists/'))
+        return json({ rating_key: 101, title: 'Portishead', albums: [{ rating_key: 203, title: 'Portishead', thumb: '/t/203' }] })
       return new Response('{}', { status: 404 })
     }),
   )

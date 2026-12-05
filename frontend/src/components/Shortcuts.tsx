@@ -21,7 +21,9 @@ function typing(target: EventTarget | null): boolean {
 /** A dialog of its own is open (Rewind's story, a form): the shortcuts wait. Now playing and
  * karaoke aren't such: they're where you'd use them. */
 function otherDialog(): boolean {
-  return [...document.querySelectorAll('[role=dialog][aria-modal=true]')].some((d) => !['Now playing', 'Karaoke', 'Sing along'].includes(d.getAttribute('aria-label') ?? ''))
+  return [...document.querySelectorAll('[role=dialog][aria-modal=true]')].some(
+    (d) => !['Now playing', 'Karaoke', 'Sing along'].includes(d.getAttribute('aria-label') ?? ''),
+  )
 }
 
 /** The site's keyboard shortcuts (Settings → Player → Keyboard shortcuts), listened for on
@@ -94,7 +96,11 @@ export function Shortcuts() {
       const combo = comboOf(e)
       if (!combo) return
       // (Space on a button or a link is that button's.)
-      if (combo === 'Space' && (e.target as HTMLElement | null)?.closest?.('button, a, [role=button], [role=menuitem], [role=tab], [role=option], summary')) return
+      if (
+        combo === 'Space' &&
+        (e.target as HTMLElement | null)?.closest?.('button, a, [role=button], [role=menuitem], [role=tab], [role=option], summary')
+      )
+        return
       const { keys: k } = now.current
       const before = first.current
       first.current = null

@@ -41,7 +41,13 @@ export function SongVersions({
         <ol className="divide-y divide-border">
           {versions.map((v) => (
             <li key={v.rating_key} className={`flex items-center gap-3 py-2 text-sm ${v.current ? 'rounded-lg bg-surface-2/60 px-2' : ''}`}>
-              <Artwork serverId={serverId} path={v.album_thumb} title={v.album_title ?? v.title} size={96} className="size-10 shrink-0 rounded" />
+              <Artwork
+                serverId={serverId}
+                path={v.album_thumb}
+                title={v.album_title ?? v.title}
+                size={96}
+                className="size-10 shrink-0 rounded"
+              />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">
                   {v.title}
@@ -64,7 +70,13 @@ export function SongVersions({
               <span className="hidden w-12 text-right text-xs text-muted tabular-nums sm:inline">
                 {v.plays ? `${formatCount(v.plays)}×` : ''}
               </span>
-              <RateStars serverId={serverId} ratingKey={v.rating_key} value={v.user_rating} label={`Rate ${v.title} (${v.album_title ?? ''})`} size="size-4" />
+              <RateStars
+                serverId={serverId}
+                ratingKey={v.rating_key}
+                value={v.user_rating}
+                label={`Rate ${v.title} (${v.album_title ?? ''})`}
+                size="size-4"
+              />
               <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(v.duration_ms)}</span>
               <PlayButton serverId={serverId} ratingKey={v.rating_key} title={v.title} size="size-7" />
             </li>

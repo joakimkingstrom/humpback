@@ -49,9 +49,7 @@ function useWorld() {
 }
 
 function fill(s: number) {
-  return s < 0
-    ? 'var(--color-surface-2)'
-    : `color-mix(in oklab, var(--color-chart) ${STEPS[s]}%, var(--color-surface-2))`
+  return s < 0 ? 'var(--color-surface-2)' : `color-mix(in oklab, var(--color-chart) ${STEPS[s]}%, var(--color-surface-2))`
 }
 
 /**
@@ -87,8 +85,7 @@ export function ListensMap({
               .filter((f) => f.properties.c === area.continent && !FIT_EXCLUDE[area.continent]?.includes(f.properties.a2))
               .map((f) => mainland(f, 1))
           : shapes.filter((f) => f.properties.a2 === area.country).map((f) => mainland(f, 0.3))
-    const target: GeoPermissibleObjects =
-      focus.length > 0 ? { type: 'FeatureCollection', features: focus } : { type: 'Sphere' }
+    const target: GeoPermissibleObjects = focus.length > 0 ? { type: 'FeatureCollection', features: focus } : { type: 'Sphere' }
     const pad = area.level === 'world' ? 4 : 24
     const projection = geoNaturalEarth1().fitExtent(
       [
@@ -108,8 +105,7 @@ export function ListensMap({
   if (world.isError || !drawn) return <p className="text-sm text-danger">The map could not be loaded.</p>
 
   const inArea = (f: Country) =>
-    area.level === 'world' ||
-    (area.level === 'continent' ? f.properties.c === area.continent : f.properties.a2 === area.country)
+    area.level === 'world' || (area.level === 'continent' ? f.properties.c === area.continent : f.properties.a2 === area.country)
 
   const choose = (f: Country) => {
     const code = f.properties.a2
@@ -153,7 +149,11 @@ export function ListensMap({
               tabIndex={active && !dim ? 0 : undefined}
               role={active ? 'button' : undefined}
               aria-label={active ? `${countryName(code)}: ${formatCount(listens)} ${listens === 1 ? unit[0] : unit[1]}` : undefined}
-              className={active ? 'cursor-pointer outline-none transition-opacity hover:brightness-110 focus-visible:stroke-[var(--color-text)] focus-visible:[stroke-width:2]' : ''}
+              className={
+                active
+                  ? 'cursor-pointer outline-none transition-opacity hover:brightness-110 focus-visible:stroke-[var(--color-text)] focus-visible:[stroke-width:2]'
+                  : ''
+              }
               onClick={() => choose(f)}
               onKeyDown={(e) => onKey(e, f)}
               onMouseMove={(e) => {

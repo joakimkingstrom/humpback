@@ -96,7 +96,14 @@ export function ScrollTabs<K extends string>({
         onPointerDown={(e) => {
           if (e.button !== 0 || !bar.current) return
           const key = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab as K | undefined
-          const p = { id: e.pointerId, x: e.clientX, scroll: bar.current.scrollLeft, key: key ?? null, timer: null as number | null, mode: 'press' as const }
+          const p = {
+            id: e.pointerId,
+            x: e.clientX,
+            scroll: bar.current.scrollLeft,
+            key: key ?? null,
+            timer: null as number | null,
+            mode: 'press' as const,
+          }
           press.current = p
           if (key)
             p.timer = window.setTimeout(() => {

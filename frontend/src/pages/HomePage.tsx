@@ -1,51 +1,33 @@
-import { Link } from "react-router";
-import { errorMessage } from "../api/client";
-import { useMe, useServers } from "../api/hooks";
-import { useActiveServer } from "../api/library";
-import {
-  LatestRatings,
-  OnThisDay,
-  RecentlyAdded,
-  TopThisMonth,
-  UpcomingGigs,
-  YourListening,
-} from "../components/HomeSections";
-import { SyncPanel } from "../components/library";
-import { StatusCard } from "../components/StatusCard";
-import {
-  Card,
-  Notice,
-  PageTitle,
-  Spinner,
-} from "../components/ui";
-import { ServersPage } from "./ServersPage";
+import { Link } from 'react-router'
+import { errorMessage } from '../api/client'
+import { useMe, useServers } from '../api/hooks'
+import { useActiveServer } from '../api/library'
+import { LatestRatings, OnThisDay, RecentlyAdded, TopThisMonth, UpcomingGigs, YourListening } from '../components/HomeSections'
+import { SyncPanel } from '../components/library'
+import { StatusCard } from '../components/StatusCard'
+import { Card, Notice, PageTitle, Spinner } from '../components/ui'
+import { ServersPage } from './ServersPage'
 
 export function HomePage() {
-  const { data: me } = useMe();
-  const servers = useServers();
-  const { active } = useActiveServer();
-  const libraryServer =
-    active && active.music_section_keys.length > 0 ? active : null;
+  const { data: me } = useMe()
+  const servers = useServers()
+  const { active } = useActiveServer()
+  const libraryServer = active && active.music_section_keys.length > 0 ? active : null
 
-  if (servers.isPending) return <Spinner />;
-  if (servers.isError)
-    return <Notice tone="error">{errorMessage(servers.error)}</Notice>;
-  if (servers.data.length === 0) return <ServersPage firstRun />;
+  if (servers.isPending) return <Spinner />
+  if (servers.isError) return <Notice tone="error">{errorMessage(servers.error)}</Notice>
+  if (servers.data.length === 0) return <ServersPage firstRun />
 
-  const needsLibrary = servers.data.some(
-    (s) => s.music_section_keys.length === 0,
-  );
+  const needsLibrary = servers.data.some((s) => s.music_section_keys.length === 0)
 
   return (
     <>
-      <PageTitle subtitle="Your music at a glance.">
-        Hi {me?.username}
-      </PageTitle>
+      <PageTitle subtitle="Your music at a glance.">Hi {me?.username}</PageTitle>
 
       {needsLibrary && (
         <div className="mb-4">
           <Notice tone="warn">
-            Pick a music library for each server in{" "}
+            Pick a music library for each server in{' '}
             <Link className="underline" to="/settings">
               Settings
             </Link>
@@ -69,9 +51,7 @@ export function HomePage() {
           .map((s) => (
             <Card
               key={s.id}
-              title={
-                servers.data.length > 1 ? `Library · ${s.name}` : "Library"
-              }
+              title={servers.data.length > 1 ? `Library · ${s.name}` : 'Library'}
               action={
                 <Link to="/library/artists" className="text-sm text-accent">
                   Browse
@@ -86,9 +66,8 @@ export function HomePage() {
           <StatusCard />
         </div>
       </div>
-
     </>
-  );
+  )
 }
 
 export function NotFoundPage() {
@@ -99,5 +78,5 @@ export function NotFoundPage() {
         Back home
       </Link>
     </>
-  );
+  )
 }

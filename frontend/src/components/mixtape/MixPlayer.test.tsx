@@ -32,7 +32,18 @@ afterEach(() => {
 const line = () => document.querySelector('[aria-live="polite"]')?.textContent ?? ''
 
 const show = (kind: 'tape' | 'cd') =>
-  render(<MixPlayer kind={kind} look={look} songs={songs} seconds={seconds} picture={null} by="Sam" lasts="until Dec 24" stream={(n) => `/s/tok/tracks/${n}/stream`} />)
+  render(
+    <MixPlayer
+      kind={kind}
+      look={look}
+      songs={songs}
+      seconds={seconds}
+      picture={null}
+      by="Sam"
+      lasts="until Dec 24"
+      stream={(n) => `/s/tok/tracks/${n}/stream`}
+    />,
+  )
 
 it('a CD: shut until it’s opened, then it plays; a song on the card plays it', () => {
   show('cd')

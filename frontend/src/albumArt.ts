@@ -50,7 +50,9 @@ export function mainColour(img: HTMLImageElement): Rgb | null {
   try {
     g.drawImage(img, 0, 0, 12, 12)
     const px = g.getImageData(0, 0, 12, 12).data
-    let r = 0, gr = 0, b = 0
+    let r = 0,
+      gr = 0,
+      b = 0
     for (let k = 0; k < px.length; k += 4) {
       r += px[k]
       gr += px[k + 1]
@@ -125,10 +127,32 @@ export function sleeveBack({
   g.strokeStyle = g.fillStyle = 'rgba(255,255,255,.09)'
   g.lineWidth = 2
   const kind = Math.floor(r() * 4)
-  if (kind === 0) for (let k = -400; k < 400; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 400, 400); g.stroke() }
-  if (kind === 1) for (let y = 10; y < 400; y += 18) for (let x = 10 + (y % 36 ? 9 : 0); x < 400; x += 18) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill() }
-  if (kind === 2) for (let k = 1; k < 14; k++) { g.beginPath(); g.arc(320, 330, k * 26, 0, 7); g.stroke() }
-  if (kind === 3) for (let y = 20; y < 400; y += 16) { g.beginPath(); for (let x = 0; x <= 400; x += 10) g.lineTo(x, y + Math.sin(x / 22 + y) * 4); g.stroke() }
+  if (kind === 0)
+    for (let k = -400; k < 400; k += 16) {
+      g.beginPath()
+      g.moveTo(k, 0)
+      g.lineTo(k + 400, 400)
+      g.stroke()
+    }
+  if (kind === 1)
+    for (let y = 10; y < 400; y += 18)
+      for (let x = 10 + (y % 36 ? 9 : 0); x < 400; x += 18) {
+        g.beginPath()
+        g.arc(x, y, 2.4, 0, 7)
+        g.fill()
+      }
+  if (kind === 2)
+    for (let k = 1; k < 14; k++) {
+      g.beginPath()
+      g.arc(320, 330, k * 26, 0, 7)
+      g.stroke()
+    }
+  if (kind === 3)
+    for (let y = 20; y < 400; y += 16) {
+      g.beginPath()
+      for (let x = 0; x <= 400; x += 10) g.lineTo(x, y + Math.sin(x / 22 + y) * 4)
+      g.stroke()
+    }
   g.fillStyle = 'rgba(0,0,0,.28)'
   g.fillRect(22, 58, 356, 262)
   g.fillStyle = 'rgba(255,255,255,.95)'
@@ -282,8 +306,15 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
   /** Soft folds across the plastic: a pale band with a bright and a dark edge. */
   const wrinkles = (n: number, strength: number) => {
     for (let k = 0; k < n; k++) {
-      const x = r() * W, y = r() * H, a = 0.5 + (r() - 0.5) * 1.5, len = 90 + r() * 230, w = 5 + r() * 16
-      const dx = Math.cos(a) * len, dy = Math.sin(a) * len, nx = (-Math.sin(a) * w) / 2, ny = (Math.cos(a) * w) / 2
+      const x = r() * W,
+        y = r() * H,
+        a = 0.5 + (r() - 0.5) * 1.5,
+        len = 90 + r() * 230,
+        w = 5 + r() * 16
+      const dx = Math.cos(a) * len,
+        dy = Math.sin(a) * len,
+        nx = (-Math.sin(a) * w) / 2,
+        ny = (Math.cos(a) * w) / 2
       line(x, y, x + dx, y + dy, `rgba(255,255,255,${0.04 * strength})`, w)
       line(x + nx, y + ny, x + dx + nx, y + dy + ny, `rgba(255,255,255,${(0.1 + r() * 0.12) * strength})`, 1.2)
       line(x - nx, y - ny, x + dx - nx, y + dy - ny, `rgba(0,0,0,${0.08 * strength})`, 1.2)
@@ -319,7 +350,10 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
     stroke(19, 10, 'rgba(255,255,255,.16)', 6) // the weld, a paler band
     line(4, 3.5, W - 4, 3.5, 'rgba(255,255,255,.5)', 3) // the open top, thinner
     line(4, 6.5, W - 4, 6.5, 'rgba(0,0,0,.22)', 1.6)
-    for (const [cx, cy] of [[14, H - 14], [W - 14, H - 14]]) {
+    for (const [cx, cy] of [
+      [14, H - 14],
+      [W - 14, H - 14],
+    ]) {
       const gl = g.createRadialGradient(cx, cy, 0, cx, cy, 26)
       gl.addColorStop(0, 'rgba(255,255,255,.6)')
       gl.addColorStop(1, 'rgba(255,255,255,0)')
@@ -403,7 +437,11 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
     g.stroke()
     line(8, fy + 3, 8, H - 8, 'rgba(255,255,255,.2)', 2) // the side seams
     line(W - 8, fy + 3, W - 8, H - 8, 'rgba(255,255,255,.2)', 2)
-    for (const [cx, cy] of [[cut * 0.55, fy * 0.5], [W - cut * 0.55, fy * 0.5]]) { // cut corners catch the light
+    for (const [cx, cy] of [
+      [cut * 0.55, fy * 0.5],
+      [W - cut * 0.55, fy * 0.5],
+    ]) {
+      // cut corners catch the light
       const gl = g.createRadialGradient(cx, cy, 0, cx, cy, 22)
       gl.addColorStop(0, 'rgba(255,255,255,.45)')
       gl.addColorStop(1, 'rgba(255,255,255,0)')
@@ -428,7 +466,12 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
     const sx = ax + u * 0.05
     line(sx, 14, sx, H - 14, 'rgba(255,255,255,.34)', 1.6)
     line(sx + 1.8, 14, sx + 1.8, H - 14, 'rgba(0,0,0,.14)', 1.2)
-    for (const [cx, cy, dx, dy] of [[1, 1, 1, 1], [W - 1, 1, -1, 1], [1, H - 1, 1, -1], [W - 1, H - 1, -1, -1]]) {
+    for (const [cx, cy, dx, dy] of [
+      [1, 1, 1, 1],
+      [W - 1, 1, -1, 1],
+      [1, H - 1, 1, -1],
+      [W - 1, H - 1, -1, -1],
+    ]) {
       const t = 24 + r() * 8
       g.beginPath()
       g.moveTo(cx, cy)
@@ -456,7 +499,12 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
     g.lineWidth = 1
     g.stroke()
   }
-  const art = { url: c.toDataURL('image/png'), pad, clip, round: type === 'rigid' ? '3.6% / 3.2%' : type === 'bag' ? '1.6%' : type === 'wrap' ? '1%' : '' }
+  const art = {
+    url: c.toDataURL('image/png'),
+    pad,
+    clip,
+    round: type === 'rigid' ? '3.6% / 3.2%' : type === 'bag' ? '1.6%' : type === 'wrap' ? '1%' : '',
+  }
   sleeveCache.set(key, art)
   return art
 }
@@ -465,15 +513,25 @@ export function plasticSleeve(type: SleeveType, seed: number): PlasticArt | null
  * moves (`--gp`, 0 to 1), so the light seems to move over it. `size` and `pos` give each layer's
  * size and how far it slides. */
 export const GLARES: { name: string; bg: string; size?: string; pos?: number[] }[] = [
-  { name: 'Band and streak', bg: 'linear-gradient(100deg, transparent 38%, rgba(255,255,255,.36) 44%, rgba(255,255,255,.1) 50%, transparent 52.5%, transparent 60%, rgba(255,255,255,.26) 61.2%, transparent 63.5%)' },
+  {
+    name: 'Band and streak',
+    bg: 'linear-gradient(100deg, transparent 38%, rgba(255,255,255,.36) 44%, rgba(255,255,255,.1) 50%, transparent 52.5%, transparent 60%, rgba(255,255,255,.26) 61.2%, transparent 63.5%)',
+  },
   {
     name: 'Two columns',
     bg: 'linear-gradient(90deg, transparent 30%, rgba(255,255,255,.3) 36%, transparent 43%, transparent 62%, rgba(255,255,255,.26) 68%, transparent 76%), repeating-linear-gradient(180deg, transparent 0 13px, rgba(255,255,255,.035) 13px 17px, transparent 17px 31px, rgba(255,255,255,.025) 31px 33px)',
     size: '240% 100%, 100% 100%',
     pos: [1, 0],
   },
-  { name: 'Window', bg: 'radial-gradient(ellipse 14% 11% at 30% 26%, rgba(255,255,255,.5), rgba(255,255,255,.12) 55%, transparent 100%), linear-gradient(112deg, transparent 20%, rgba(255,255,255,.12) 28%, transparent 36%)', size: '190% 100%, 190% 100%' },
-  { name: 'Haze', bg: 'linear-gradient(115deg, rgba(255,255,255,.26), transparent 30%, transparent 52%, rgba(255,255,255,.2) 84%, rgba(255,255,255,.05))' },
+  {
+    name: 'Window',
+    bg: 'radial-gradient(ellipse 14% 11% at 30% 26%, rgba(255,255,255,.5), rgba(255,255,255,.12) 55%, transparent 100%), linear-gradient(112deg, transparent 20%, rgba(255,255,255,.12) 28%, transparent 36%)',
+    size: '190% 100%, 190% 100%',
+  },
+  {
+    name: 'Haze',
+    bg: 'linear-gradient(115deg, rgba(255,255,255,.26), transparent 30%, transparent 52%, rgba(255,255,255,.2) 84%, rgba(255,255,255,.05))',
+  },
   { name: 'Matte', bg: 'linear-gradient(120deg, rgba(255,255,255,.1), transparent 48%, rgba(255,255,255,.05))' },
 ]
 
@@ -495,7 +553,8 @@ export function glareStyle(glare: number): { background: string; backgroundSize:
 
 /** How far to slide the reflection (0 to 1) for an album `d` places from the one in front, lying
  * at `angle` degrees and `lift` (0 to 1) of the way through a flip. */
-export const glarePosition = (d: number, angle: number, lift = 0) => Math.max(0, Math.min(1, 0.5 - d * 0.09 + (angle / 90) * 0.25 + lift * 0.5))
+export const glarePosition = (d: number, angle: number, lift = 0) =>
+  Math.max(0, Math.min(1, 0.5 - d * 0.09 + (angle / 90) * 0.25 + lift * 0.5))
 
 /** The filter that fades a worn cover's colours. */
 export const wornFilter = (w: number) => (w ? `saturate(${1 - 0.4 * w}) sepia(${0.22 * w}) contrast(${1 - 0.08 * w})` : '')
@@ -529,12 +588,24 @@ export function wearOverlay(seed: number, wear: number): string | null {
   g.restore()
   const edge = 2 + 9 * level
   for (let k = 0; k < 900 * level; k++) {
-    const side = Math.floor(r() * 4), along = r() * 400, depth = Math.pow(r(), 2.2) * edge
-    const [x, y] = [[along, depth], [400 - depth, along], [along, 400 - depth], [depth, along]][side]
+    const side = Math.floor(r() * 4),
+      along = r() * 400,
+      depth = Math.pow(r(), 2.2) * edge
+    const [x, y] = [
+      [along, depth],
+      [400 - depth, along],
+      [along, 400 - depth],
+      [depth, along],
+    ][side]
     g.fillStyle = `rgba(250,246,236,${0.25 + r() * 0.5})`
     g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 2.5)
   }
-  for (const [cx, cy] of [[0, 0], [400, 0], [0, 400], [400, 400]]) {
+  for (const [cx, cy] of [
+    [0, 0],
+    [400, 0],
+    [0, 400],
+    [400, 400],
+  ]) {
     const grd = g.createRadialGradient(cx, cy, 0, cx, cy, 10 + 26 * level)
     grd.addColorStop(0, `rgba(250,246,236,${0.75 * level})`)
     grd.addColorStop(1, 'rgba(250,246,236,0)')
@@ -542,7 +613,10 @@ export function wearOverlay(seed: number, wear: number): string | null {
     g.fillRect(cx - 40, cy - 40, 80, 80)
   }
   for (let k = 0; k < 40 * level; k++) {
-    const x = r() * 400, y = r() * 400, len = 8 + r() * 40, a = (r() - 0.5) * 1.2
+    const x = r() * 400,
+      y = r() * 400,
+      len = 8 + r() * 40,
+      a = (r() - 0.5) * 1.2
     g.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.16})`
     g.lineWidth = 0.6 + r()
     g.beginPath()
@@ -551,13 +625,22 @@ export function wearOverlay(seed: number, wear: number): string | null {
     g.stroke()
   }
   if (level >= 0.6) {
-    const cx = r() > 0.5 ? 400 : 0, cy = r() > 0.5 ? 400 : 0, sx = cx ? -1 : 1, sy = cy ? -1 : 1
+    const cx = r() > 0.5 ? 400 : 0,
+      cy = r() > 0.5 ? 400 : 0,
+      sx = cx ? -1 : 1,
+      sy = cy ? -1 : 1
     const s = 40 + 40 * level
     g.lineWidth = 1.5
     g.strokeStyle = 'rgba(255,255,255,.45)'
-    g.beginPath(); g.moveTo(cx + sx * s, cy); g.lineTo(cx, cy + sy * s * 0.9); g.stroke()
+    g.beginPath()
+    g.moveTo(cx + sx * s, cy)
+    g.lineTo(cx, cy + sy * s * 0.9)
+    g.stroke()
     g.strokeStyle = 'rgba(0,0,0,.35)'
-    g.beginPath(); g.moveTo(cx + sx * (s + 2), cy); g.lineTo(cx, cy + sy * (s * 0.9 + 2)); g.stroke()
+    g.beginPath()
+    g.moveTo(cx + sx * (s + 2), cy)
+    g.lineTo(cx, cy + sy * (s * 0.9 + 2))
+    g.stroke()
   }
   if (level >= 0.85) {
     // The worst: the record's own outline rubbed through the cardboard, a pale ring with a
@@ -576,7 +659,8 @@ export function wearOverlay(seed: number, wear: number): string | null {
     g.arc(0, 0, 172, 0, Math.PI * 2)
     g.stroke()
     g.restore()
-    const x0 = 60 + r() * 160, len = 50 + r() * 90
+    const x0 = 60 + r() * 160,
+      len = 50 + r() * 90
     g.fillStyle = 'rgba(245,240,228,.85)'
     g.fillRect(x0, 0, len, 3)
     g.fillStyle = 'rgba(0,0,0,.4)'
@@ -619,7 +703,8 @@ export function vinylOf(seed: number, title: string, year: number | null | undef
 }
 
 const GROOVES = 'repeating-radial-gradient(circle, rgb(0 0 0 / .12) 0 1.5px, rgb(255 255 255 / .03) 1.5px 3px)'
-const LIGHT = 'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
+const LIGHT =
+  'conic-gradient(from 20deg, transparent, rgb(255 255 255 / .16) 6%, transparent 14%, transparent 45%, rgb(255 255 255 / .1) 55%, transparent 68%)'
 
 /** A record's label is the same real size on a 7, 10 and 12 inch record (and so is the hole in
  * it), so a smaller record has a bigger share of label: 32 % of a 12 inch one's width. How far
@@ -760,7 +845,9 @@ function pinwheel(seed: number): string | null {
   const WHITE: [number, number, number] = [236, 238, 236]
   const pick = (k: number) => hslRgb((hue + k * (80 + Math.floor(r() * 100))) % 360, 0.78, 0.5)
   const kind = Math.floor(r() * 3)
-  const c1 = pick(0), c2 = pick(1), c3 = pick(2)
+  const c1 = pick(0),
+    c2 = pick(1),
+    c3 = pick(2)
   const wedges = kind === 0 ? [c1, WHITE, c2, WHITE] : kind === 1 ? [c1, c2, c3] : [c1, c2]
   const n = wedges.length
   const twist = (0.35 + r() * 0.5) * (r() < 0.5 ? 1 : -1)
@@ -769,12 +856,15 @@ function pinwheel(seed: number): string | null {
   const edge = 0.05 // how soft a wedge's edge is, of a wedge
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
-      const dx = x - R + 0.5, dy = y - R + 0.5, rad = Math.hypot(dx, dy) / R
+      const dx = x - R + 0.5,
+        dy = y - R + 0.5,
+        rad = Math.hypot(dx, dy) / R
       let t = (Math.atan2(dy, dx) / (Math.PI * 2) + 1 + turn - twist * rad * 0.5) % 1
       t *= n
       const i = Math.floor(t)
       const f = t - i
-      const a = wedges[i % n]!, b = wedges[(i + 1) % n]!
+      const a = wedges[i % n]!,
+        b = wedges[(i + 1) % n]!
       const m = f < 1 - edge ? 0 : (f - (1 - edge)) / edge // blend only in the last bit of a wedge
       const k = m * m * (3 - 2 * m)
       const o = (y * S + x) * 4

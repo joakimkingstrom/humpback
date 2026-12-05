@@ -37,9 +37,26 @@ beforeEach(() => {
       case '/api/auth/me':
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false, preferences })
       case '/api/servers':
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: false,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       case '/api/servers/1/sync':
-        return json({ active: null, last: null, last_sync_at: null, counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       case '/api/servers/1/releases/new':
         return json({
           items: [
@@ -54,7 +71,12 @@ beforeEach(() => {
         })
       case '/api/servers/1/releases/missing':
         return json({
-          artists: [{ ...radiohead, releases: [release(2, 'Kid A', { first_release_date: '2000-10-02' }), release(3, 'Amnesiac', { first_release_date: '2001' })] }],
+          artists: [
+            {
+              ...radiohead,
+              releases: [release(2, 'Kid A', { first_release_date: '2000-10-02' }), release(3, 'Amnesiac', { first_release_date: '2001' })],
+            },
+          ],
           total_artists: 3,
           coverage: { artists: 10, with_mbid: 8, checked: 5 },
         })
@@ -66,7 +88,20 @@ beforeEach(() => {
         return json({ id: 5, title: 'Out Now', state: 'monitored' })
       case '/api/lidarr/albums/5/releases':
         return json([
-          { guid: 'flac', indexer_id: 3, indexer: 'Indexer', title: 'Radiohead - Out Now (FLAC)', size: 450_000_000, quality: 'FLAC', protocol: 'torrent', seeders: 12, leechers: 1, age_days: 3, approved: true, rejections: [] },
+          {
+            guid: 'flac',
+            indexer_id: 3,
+            indexer: 'Indexer',
+            title: 'Radiohead - Out Now (FLAC)',
+            size: 450_000_000,
+            quality: 'FLAC',
+            protocol: 'torrent',
+            seeders: 12,
+            leechers: 1,
+            age_days: 3,
+            approved: true,
+            rejections: [],
+          },
         ])
       case '/api/lidarr/releases':
         return json(null, 204)
@@ -132,7 +167,9 @@ it('shows new releases from followed artists, and hides one', async () => {
   await vi.waitFor(() => expect(preferences.releases).toMatchObject({ follow_top: 200 }))
   fireEvent.click(within(out).getByRole('button', { name: 'Hide A Fresh One' }))
   await vi.waitFor(() =>
-    expect(fetchMock.mock.calls.some(([r]) => r.method === 'PUT' && r.url.endsWith('/releases/hidden/00000006-0000-4000-8000-000000000000'))).toBe(true),
+    expect(
+      fetchMock.mock.calls.some(([r]) => r.method === 'PUT' && r.url.endsWith('/releases/hidden/00000006-0000-4000-8000-000000000000')),
+    ).toBe(true),
   )
 })
 
@@ -148,7 +185,8 @@ it('downloads an album with Lidarr: chosen from what the indexers have', async (
   expect(screen.getByText(/FLAC · 450 MB · 12 seeders · 3 days old · Indexer/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Download' }))
   expect(await screen.findByText(/Sent to your download client/)).toBeInTheDocument()
-  const posted = (path: string) => fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === path && r.method === 'POST').map(([r]) => r)
+  const posted = (path: string) =>
+    fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === path && r.method === 'POST').map(([r]) => r)
   expect(await posted('/api/lidarr/albums')[0].clone().json()).toEqual({ mbid: '00000008-0000-4000-8000-000000000000', search: false })
   expect(await posted('/api/lidarr/releases')[0].clone().json()).toEqual({ guid: 'flac', indexer_id: 3 })
 })
@@ -164,7 +202,7 @@ it('shows only the albums out lately that are not in the library, if asked', asy
   expect(localStorage.getItem('releases-out-filter')).toBe('missing')
 })
 
-it("shows how albums stand in Lidarr as icons", async () => {
+it('shows how albums stand in Lidarr as icons', async () => {
   lidarrOn = true
   lidarrStates = { '00000006-0000-4000-8000-000000000000': 'downloaded', '00000008-0000-4000-8000-000000000000': 'unmonitored' }
   renderAt('/library/releases')
@@ -214,8 +252,11 @@ it('lists what is missing by artist, with how far the MusicBrainz lookups are', 
   fireEvent.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
   expect(within(artist).getByText('Album · 2001')).toBeInTheDocument()
-  expect(within(artist).getByRole('link', { name: /Kid A/ })).toHaveAttribute('href', 'https://musicbrainz.org/release-group/00000002-0000-4000-8000-000000000000')
-  expect(screen.getByText('3 artists have releases you don\'t')).toBeInTheDocument()
+  expect(within(artist).getByRole('link', { name: /Kid A/ })).toHaveAttribute(
+    'href',
+    'https://musicbrainz.org/release-group/00000002-0000-4000-8000-000000000000',
+  )
+  expect(screen.getByText("3 artists have releases you don't")).toBeInTheDocument()
   expect(screen.getByText(/Still reading releases from MusicBrainz: 5 of 8 artists so far/)).toBeInTheDocument()
   expect(screen.getByText(/2 of your 10 artists have no MusicBrainz ID in Plex/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'More artists' })).toBeInTheDocument()

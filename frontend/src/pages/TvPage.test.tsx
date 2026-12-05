@@ -6,14 +6,26 @@ import { TvPage } from './TvPage'
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } })
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => json({ albums: [] })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ albums: [] })),
+  )
 })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-const item = { item_id: 1, rating_key: 300, title: 'Walk on the Mild Side', artist: 'Satin Tube', album: 'Grate Slowly and See', thumb: null, artist_rating_key: 100, album_rating_key: 200 }
+const item = {
+  item_id: 1,
+  rating_key: 300,
+  title: 'Walk on the Mild Side',
+  artist: 'Satin Tube',
+  album: 'Grate Slowly and See',
+  thumb: null,
+  artist_rating_key: 100,
+  album_rating_key: 200,
+}
 const lines = [{ t: 0, e: 4, text: 'Took the long way round', words: [] }]
 
 it('shows what the player plays, then karaoke, as the player tells it', async () => {
@@ -33,7 +45,12 @@ it('shows what the player plays, then karaoke, as the player tells it', async ()
   await vi.waitFor(() => expect(hellos).toContain('hello'))
 
   const say = (over: Partial<TvState>) =>
-    act(() => player.postMessage({ type: 'state', state: { serverId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, ...over } }))
+    act(() =>
+      player.postMessage({
+        type: 'state',
+        state: { serverId: 5, item, position: 1, duration: 200, playing: true, sentAt: Date.now(), karaoke: null, ...over },
+      }),
+    )
   say({})
   expect(await screen.findByText('Walk on the Mild Side')).toBeTruthy()
   expect(screen.getByText('Satin Tube · Grate Slowly and See')).toBeTruthy()

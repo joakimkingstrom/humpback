@@ -17,8 +17,7 @@ export const playlistKeys = {
   search: (serverId: number, q: string) => ['servers', serverId, 'playlist-search', q] as const,
   suggestions: (serverId: number, artists: number[], tracks: number[]) =>
     ['servers', serverId, 'playlist-suggestions', { artists, tracks }] as const,
-  preview: (serverId: number, definition: Definition | null) =>
-    ['servers', serverId, 'playlist-preview', definition] as const,
+  preview: (serverId: number, definition: Definition | null) => ['servers', serverId, 'playlist-preview', definition] as const,
 }
 
 const building = (p: Playlist) => p.status === 'queued' || p.status === 'running'
@@ -26,8 +25,7 @@ const building = (p: Playlist) => p.status === 'queued' || p.status === 'running
 export function usePlaylists(serverId: number) {
   return useQuery({
     queryKey: playlistKeys.all(serverId),
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/playlists', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/playlists', { params: { path: { server_id: serverId } } })),
     // Watch builds finish.
     refetchInterval: (query) => (query.state.data?.some(building) ? 2000 : false),
   })
@@ -37,8 +35,7 @@ export function usePlaylists(serverId: number) {
 export function usePlexPlaylists(serverId: number) {
   return useQuery({
     queryKey: playlistKeys.plex(serverId),
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/playlists/plex', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/playlists/plex', { params: { path: { server_id: serverId } } })),
     staleTime: 5 * 60_000,
   })
 }
@@ -246,7 +243,19 @@ export function newPlaylistOf(serverId: number, name: string, ratingKeys: number
   return unwrap(
     api.POST('/api/servers/{server_id}/playlists', {
       params: { path: { server_id: serverId } },
-      body: { name, definition: { tracks: ratingKeys, order: 'listed', limit: null, forgotten: false, long_unheard: false, all_covers: false, whole_library: false }, schedule: 'manual' },
+      body: {
+        name,
+        definition: {
+          tracks: ratingKeys,
+          order: 'listed',
+          limit: null,
+          forgotten: false,
+          long_unheard: false,
+          all_covers: false,
+          whole_library: false,
+        },
+        schedule: 'manual',
+      },
     }),
   )
 }

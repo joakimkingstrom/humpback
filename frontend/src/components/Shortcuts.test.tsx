@@ -54,7 +54,15 @@ async function show(children: React.ReactNode) {
       <MemoryRouter initialEntries={['/library/albums']}>
         <Shortcuts />
         <Routes>
-          <Route path="*" element={<><Where />{children}</>} />
+          <Route
+            path="*"
+            element={
+              <>
+                <Where />
+                {children}
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

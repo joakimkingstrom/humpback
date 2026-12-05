@@ -40,8 +40,8 @@ export function CastSettings() {
     <Card title="Casting">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while it plays: Plekstender’s shows the cover, what’s playing,
-          and karaoke and sing-along when they’re open.
+          In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while it plays: Plekstender’s
+          shows the cover, what’s playing, and karaoke and sing-along when they’re open.
         </p>
         <Segmented<Receiver>
           label="The Chromecast’s receiver"
@@ -56,17 +56,26 @@ export function CastSettings() {
         {showing === 'plekstender' && (
           <div className="space-y-2 text-muted">
             <p>
-              Nothing to set up: the TV loads Plekstender’s receiver from <span className="text-text">{hosted.replace(/^https:\/\//, '')}</span>. The music and
-              covers still come straight from this Plekstender.
+              Nothing to set up: the TV loads Plekstender’s receiver from{' '}
+              <span className="text-text">{hosted.replace(/^https:\/\//, '')}</span>. The music and covers still come straight from this
+              Plekstender.
             </p>
             <Notice tone="info">
-              It depends on that address: the Chromecast needs to reach it (on the internet), and its uptime can’t be guaranteed. If it isn’t, cast with Google’s
-              receiver instead, or register your own.
+              It depends on that address: the Chromecast needs to reach it (on the internet), and its uptime can’t be guaranteed. If it
+              isn’t, cast with Google’s receiver instead, or register your own.
             </Notice>
-            {!hostedReady && <Notice tone="warn">Plekstender’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.</Notice>}
+            {!hostedReady && (
+              <Notice tone="warn">
+                Plekstender’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.
+              </Notice>
+            )}
           </div>
         )}
-        {showing === 'google' && <p className="text-muted">Google’s default receiver plays the music with its own simple screen: the cover and title, no karaoke.</p>}
+        {showing === 'google' && (
+          <p className="text-muted">
+            Google’s default receiver plays the music with its own simple screen: the cover and title, no karaoke.
+          </p>
+        )}
         {showing === 'own' && (
           <>
             {ownId && chosen === 'own' ? (
@@ -84,7 +93,13 @@ export function CastSettings() {
                   Add a new application: a <b className="text-text">Custom Receiver</b>, with this receiver address:
                   {address ? (
                     <span className="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-1 pl-3">
-                      <input readOnly value={address} aria-label="The receiver’s address" className="min-w-0 flex-1 bg-transparent text-text outline-none" onFocus={(e) => e.currentTarget.select()} />
+                      <input
+                        readOnly
+                        value={address}
+                        aria-label="The receiver’s address"
+                        className="min-w-0 flex-1 bg-transparent text-text outline-none"
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
                       <Tooltip content={copied ? 'Copied' : 'Copy the address'}>
                         <Button size="sm" onClick={() => void navigator.clipboard?.writeText(address).then(() => setCopied(true))}>
                           {copied ? 'Copied' : 'Copy'}
@@ -92,10 +107,14 @@ export function CastSettings() {
                       </Tooltip>
                     </span>
                   ) : (
-                    <Notice tone="warn">It needs one of the app’s addresses to be https (APP_URL, or one in EXTRA_ORIGINS) that the Chromecast can reach.</Notice>
+                    <Notice tone="warn">
+                      It needs one of the app’s addresses to be https (APP_URL, or one in EXTRA_ORIGINS) that the Chromecast can reach.
+                    </Notice>
                   )}
                 </li>
-                <li>Until it’s published, add your Chromecast’s serial number under Devices, and restart the Chromecast once it says Ready.</li>
+                <li>
+                  Until it’s published, add your Chromecast’s serial number under Devices, and restart the Chromecast once it says Ready.
+                </li>
                 <li>Put the application’s ID here.</li>
               </ol>
             )}
@@ -109,15 +128,19 @@ export function CastSettings() {
                 onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^0-9A-F]/g, ''))}
                 className="w-40 rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm uppercase"
               />
-              <Button variant="primary" disabled={value.length !== 8 || (value === ownId && chosen === 'own')} onClick={() => void save('own', value)}>
+              <Button
+                variant="primary"
+                disabled={value.length !== 8 || (value === ownId && chosen === 'own')}
+                onClick={() => void save('own', value)}
+              >
                 Save
               </Button>
             </div>
           </>
         )}
         <p className="text-xs text-muted">
-          The Chromecast fetches each track itself, from the address you opened Plekstender at (a link that works for 12 hours), so cast from an address it can reach:
-          the local one, say, rather than the Tailscale one.
+          The Chromecast fetches each track itself, from the address you opened Plekstender at (a link that works for 12 hours), so cast
+          from an address it can reach: the local one, say, rather than the Tailscale one.
         </p>
         {error && <Notice tone="error">{error}</Notice>}
       </div>

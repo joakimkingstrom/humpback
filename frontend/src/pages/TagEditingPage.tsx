@@ -138,9 +138,9 @@ function TagEditing({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Albums whose files don't match Plex, have no MusicBrainz release ID, or are missing tags. Pick a few and look them
-        up on MusicBrainz, write Plex's metadata into them, rename their files, or add lyrics: each album becomes its own
-        edit, which you can undo on its album page.
+        Albums whose files don't match Plex, have no MusicBrainz release ID, or are missing tags. Pick a few and look them up on
+        MusicBrainz, write Plex's metadata into them, rename their files, or add lyrics: each album becomes its own edit, which you can undo
+        on its album page.
       </p>
       <div className="flex flex-wrap gap-2">
         <Link
@@ -172,7 +172,10 @@ function TagEditing({ serverId }: { serverId: number }) {
           }}
           options={ISSUES.map((o) => ({
             value: o.value,
-            label: o.value === 'all' ? `${o.label} (${formatCount(page.data?.albums ?? 0)})` : `${o.label} (${formatCount(counts[o.value] ?? 0)})`,
+            label:
+              o.value === 'all'
+                ? `${o.label} (${formatCount(page.data?.albums ?? 0)})`
+                : `${o.label} (${formatCount(counts[o.value] ?? 0)})`,
           }))}
         />
         <input
@@ -201,8 +204,8 @@ function TagEditing({ serverId }: { serverId: number }) {
       </label>
       {(page.data?.not_in_plex ?? 0) > 0 && (
         <p className="text-xs text-muted">
-          {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in Plex at
-          all: identify them by sound on{' '}
+          {formatCount(page.data!.not_in_plex)} {page.data!.not_in_plex === 1 ? "file isn't" : "files aren't"} in Plex at all: identify them
+          by sound on{' '}
           <Link to="/settings/files/unknown" className="text-accent hover:underline">
             Settings → Music files → Unknown files
           </Link>
@@ -216,7 +219,11 @@ function TagEditing({ serverId }: { serverId: number }) {
         <Notice tone="error">{errorMessage(page.error)}</Notice>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted">
-          {hiddenHere > 0 ? 'Every album on this page has been fixed.' : issue === 'any' && !q ? 'Every album looks fine.' : 'No albums match.'}
+          {hiddenHere > 0
+            ? 'Every album on this page has been fixed.'
+            : issue === 'any' && !q
+              ? 'Every album looks fine.'
+              : 'No albums match.'}
         </p>
       ) : (
         <>
@@ -286,7 +293,9 @@ function TagEditing({ serverId }: { serverId: number }) {
           onClose={closeAction}
         />
       )}
-      {action === 'plex' && <BulkPlex serverId={serverId} albums={chosen} canWrite={canWrite} onWritten={onWritten} onClose={closeAction} />}
+      {action === 'plex' && (
+        <BulkPlex serverId={serverId} albums={chosen} canWrite={canWrite} onWritten={onWritten} onClose={closeAction} />
+      )}
       {action === 'rename' && <BulkRename serverId={serverId} albums={chosen} canWrite={canWrite} onClose={() => setAction(null)} />}
       {action === 'lyrics' && (
         <LyricsDialog serverId={serverId} albums={chosen.map((a) => a.rating_key)} canWrite={canWrite} onClose={() => setAction(null)} />
@@ -356,7 +365,14 @@ function AlbumRow({
               }}
             >
               <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-                <path d="M3.5 6.5h6.5a3 3 0 0 1 0 6H6.5M3.5 6.5l3-3M3.5 6.5l3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  d="M3.5 6.5h6.5a3 3 0 0 1 0 6H6.5M3.5 6.5l3-3M3.5 6.5l3 3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </Button>
           </Tooltip>
@@ -584,7 +600,12 @@ function BulkMusicBrainz({
                 ) : (
                   <>
                     <p className="text-xs">
-                      <a href={`https://musicbrainz.org/release/${rel.id}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                      <a
+                        href={`https://musicbrainz.org/release/${rel.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-accent hover:underline"
+                      >
                         {rel.title}
                       </a>{' '}
                       by {rel.artist} · {[rel.date?.slice(0, 4), rel.country, rel.formats, rel.label].filter(Boolean).join(', ')}

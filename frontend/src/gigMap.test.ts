@@ -6,7 +6,7 @@ const gig = (id: number, venue: string, lat: number | null, lon: number | null):
   id, date: `2020-01-0${id}`, name: null, venue, city: 'London', country: 'GB', latitude: lat, longitude: lon,
   place_precision: lat == null ? null : 'venue', notes: null, artists: [{ name: 'X', server_id: null, rating_key: null }],
   setlists: [], source: 'manual', url: null,
-})  // prettier-ignore
+}) // prettier-ignore
 
 describe('gig map', () => {
   it('puts gigs at the same venue in one place, most first, and leaves out unplaced ones', () => {
@@ -47,7 +47,7 @@ describe('gig map', () => {
     expect(style.sources.osm).toMatchObject({ type: 'vector', url: 'https://tiles.openfreemap.org/planet' })
     expect(style.layers.map((l) => l.id)).toEqual([
       'land', 'water', 'countries', 'streets', 'roads', 'motorways', 'street-names', 'neighbourhoods', 'towns', 'cities', 'country-names',
-    ])  // prettier-ignore
+    ]) // prettier-ignore
     const used = new Set(JSON.stringify(style.layers).match(/#[0-9a-f]{3}\b/g))
     expect(used.size).toBeLessThanOrEqual(7)
   })

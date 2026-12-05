@@ -5,15 +5,7 @@ import { Tooltip } from '../components/Tooltip'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useAlbum, useArtist, useTags } from '../api/library'
-import {
-  useRate,
-  useRateQueue,
-  useUndoRating,
-  type RateItem,
-  type RateKind,
-  type RateOrder,
-  type RatePool,
-} from '../api/ratings'
+import { useRate, useRateQueue, useUndoRating, type RateItem, type RateKind, type RateOrder, type RatePool } from '../api/ratings'
 import { Artwork, Stars } from '../components/library'
 import { Mark } from '../components/Mark'
 import { PlayButton } from '../components/PlayButton'
@@ -53,7 +45,15 @@ const ORDERS: [RateOrder, string][] = [
 
 function loadSettings(): Settings {
   const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches
-  const defaults: Settings = { kind: 'track', pool: 'listened', order: 'weighted', layout: wide ? 'desktop' : 'swipe', tag: null, game: false, autoplay: false }
+  const defaults: Settings = {
+    kind: 'track',
+    pool: 'listened',
+    order: 'weighted',
+    layout: wide ? 'desktop' : 'swipe',
+    tag: null,
+    game: false,
+    autoplay: false,
+  }
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') }
   } catch {
@@ -196,7 +196,8 @@ function Rater({ serverId }: { serverId: number }) {
         />
         <Button
           variant="secondary"
-          size="none" className="border border-border px-3 py-[7px] text-sm md:hidden"
+          size="none"
+          className="border border-border px-3 py-[7px] text-sm md:hidden"
           aria-expanded={optionsOpen}
           aria-controls="rate-options"
           onClick={() => setOptionsOpen((o) => !o)}
@@ -206,10 +207,7 @@ function Rater({ serverId }: { serverId: number }) {
             <path d="M2 4.5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </Button>
-        <div
-          id="rate-options"
-          className={`${optionsOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 md:flex md:w-auto`}
-        >
+        <div id="rate-options" className={`${optionsOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 md:flex md:w-auto`}>
           <Select
             label="Genre, style, or mood"
             value={settings.tag ?? 0}
@@ -299,7 +297,8 @@ function Rater({ serverId }: { serverId: number }) {
         ) : (
           <Card>
             <p className="text-sm text-muted">
-              Nothing left to rate here. Try another selection{settings.pool === 'listened' ? ', or import your listening history on ' : '.'}
+              Nothing left to rate here. Try another selection
+              {settings.pool === 'listened' ? ', or import your listening history on ' : '.'}
               {settings.pool === 'listened' && (
                 <Link to="/settings/export/history" className="text-accent underline">
                   Settings → Export &amp; import → History
@@ -320,11 +319,7 @@ function Rater({ serverId }: { serverId: number }) {
           onCancel={() => update({ game: false })}
         />
       ) : settings.layout === 'swipe' ? (
-        <SwipeView
-          {...props}
-          onSwiped={(item) => swiped.current.push(item)}
-          setAutoplay={(autoplay) => update({ autoplay })}
-        />
+        <SwipeView {...props} onSwiped={(item) => swiped.current.push(item)} setAutoplay={(autoplay) => update({ autoplay })} />
       ) : settings.kind === 'track' ? (
         <SongsGrid {...props} />
       ) : settings.kind === 'album' ? (
@@ -350,11 +345,7 @@ function current(item: { rating_key: number; user_rating: number | null }, overr
 
 function details(item: RateItem): string {
   const parts =
-    item.kind === 'track'
-      ? [item.subtitle, item.album_title, item.year]
-      : item.kind === 'album'
-        ? [item.subtitle, item.year]
-        : []
+    item.kind === 'track' ? [item.subtitle, item.album_title, item.year] : item.kind === 'album' ? [item.subtitle, item.year] : []
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -503,7 +494,13 @@ function SwipeView({
       : `translate(${leaving === 'right' ? '' : '-'}120vw, ${drag.dy}px) rotate(${leaving === 'right' ? 20 : -20}deg)`
     : `translate(${drag.dx}px, ${Math.max(0, drag.dy)}px) rotate(${drag.dx / 20}deg)`
   const tint =
-    result.kind === 'rate' ? (result.rating >= 5 ? 'ring-accent' : 'ring-danger') : result.kind === 'skip' ? 'ring-muted' : 'ring-transparent'
+    result.kind === 'rate'
+      ? result.rating >= 5
+        ? 'ring-accent'
+        : 'ring-danger'
+      : result.kind === 'skip'
+        ? 'ring-muted'
+        : 'ring-transparent'
 
   return (
     // As wide as fits the screen's height too, so the card and the stars need no scrolling.
@@ -524,8 +521,8 @@ function SwipeView({
       )}
       {game && unplayable >= MAX_UNPLAYABLE && (
         <Notice tone="warn">
-          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file in Plex). Try
-          another selection, or{' '}
+          The last {MAX_UNPLAYABLE} cards couldn't be played (silent intros, very short titles, or no file in Plex). Try another selection,
+          or{' '}
           <button type="button" className="underline" onClick={keepGoing}>
             keep going
           </button>
@@ -582,7 +579,9 @@ function SwipeView({
               size={600}
               round={item.kind === 'artist'}
               className="pointer-events-none w-full"
-              style={game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined}
+              style={
+                game ? { filter: `blur(${round.reveal.blur}px)`, transform: 'scale(1.08)', transition: 'filter 150ms linear' } : undefined
+              }
             />
           </div>
           {game && (round.phase === 'won' || round.phase === 'lost') && (
@@ -640,11 +639,12 @@ function SwipeView({
                 ) : (
                   <Button
                     variant="secondary"
-                    size="sm" className="w-full"
+                    size="sm"
+                    className="w-full"
                     busy={playlistAdd.isPending}
                     onClick={() => playlistAdd.mutate({ mode: settings.kind, target: item.rating_key })}
                   >
-                    ＋ Top 5 tracks by {item.kind === 'artist' ? item.title : item.subtitle ?? 'this artist'} to “{gameSettings.playlist}”
+                    ＋ Top 5 tracks by {item.kind === 'artist' ? item.title : (item.subtitle ?? 'this artist')} to “{gameSettings.playlist}”
                   </Button>
                 )}
                 {playlistAdd.isError && playlistAdd.variables?.target === item.rating_key && (
@@ -797,7 +797,10 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
                 <p className="truncate text-sm font-medium">{item.title}</p>
                 <p className="truncate text-xs text-muted">{details(item)}</p>
               </div>
-              <Tooltip content="Plays (Plex or your listening history, whichever is higher)" className="hidden w-20 justify-end sm:inline-flex">
+              <Tooltip
+                content="Plays (Plex or your listening history, whichever is higher)"
+                className="hidden w-20 justify-end sm:inline-flex"
+              >
                 <span className="text-xs text-muted tabular-nums">{formatCount(item.plays)} plays</span>
               </Tooltip>
               <span className="hidden w-10 text-right text-xs text-muted tabular-nums md:block">{formatDuration(item.duration_ms)}</span>
@@ -944,9 +947,7 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
   const item = queue.items[0]
   const artist = useArtist(serverId, item.rating_key)
   const value = current(item, overrides)
-  const albums = artist.data
-    ? [...artist.data.albums].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)).slice(0, 6)
-    : []
+  const albums = artist.data ? [...artist.data.albums].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)).slice(0, 6) : []
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,16rem)_1fr]">
@@ -972,7 +973,12 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
                     <li key={al.rating_key} className="min-w-0 space-y-1.5">
                       <Artwork serverId={serverId} path={al.thumb} title={al.title} size={256} className="w-full" />
                       <p className="truncate text-sm font-medium">{al.title}</p>
-                      <StarRating label={`Rate ${al.title}`} value={current(al, overrides)} size="size-4" onChange={(r) => rate(al.rating_key, r)} />
+                      <StarRating
+                        label={`Rate ${al.title}`}
+                        value={current(al, overrides)}
+                        size="size-4"
+                        onChange={(r) => rate(al.rating_key, r)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -999,4 +1005,3 @@ function ArtistRater({ serverId, queue, overrides, rate }: ViewProps) {
     </div>
   )
 }
-

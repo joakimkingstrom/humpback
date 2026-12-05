@@ -74,7 +74,10 @@ export function filled(t: number, from: number, to: number): number {
 /** What karaoke shows at a time: its two slots (taking turns: even lines on top, odd below;
  * the line being sung in its slot, the next one waiting in the other), the dots counting in
  * (how many are left, 0 to 3), and whether it's an instrumental bit (the seconds to go). */
-export function karaokeAt(lines: Line[], t: number): { slots: [number, number]; sung: number; dots: number; instrumental: number | null; title: boolean; done: boolean } {
+export function karaokeAt(
+  lines: Line[],
+  t: number,
+): { slots: [number, number]; sung: number; dots: number; instrumental: number | null; title: boolean; done: boolean } {
   const cur = lineAt(lines, t)
   if (!lines.length || cur < 0) return { slots: [-1, -1], sung: -1, dots: 0, instrumental: null, title: false, done: lines.length > 0 }
   const line = lines[cur]

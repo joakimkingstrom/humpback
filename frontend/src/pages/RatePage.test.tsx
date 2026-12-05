@@ -36,9 +36,26 @@ beforeEach(() => {
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (path === '/api/servers')
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     if (path === '/api/servers/1/sync')
-      return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      return json({
+        active: null,
+        last: null,
+        last_sync_at: null,
+        counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
+        incremental_minutes: 30,
+        full_days: 7,
+      })
     if (path === '/api/servers/1/rate/queue') return json(queuePages.shift() ?? [])
     if (path === '/api/servers/1/ratings') {
       const body = await input.clone().json()
@@ -104,9 +121,7 @@ describe('RatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Albums' }))
     expect(await screen.findByRole('heading', { name: 'OK Computer' })).toBeInTheDocument()
     const bodies = await Promise.all(
-      fetchMock.mock.calls
-        .filter(([r]) => new URL(r.url).pathname === '/api/servers/1/rate/queue')
-        .map(([r]) => r.clone().json()),
+      fetchMock.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/servers/1/rate/queue').map(([r]) => r.clone().json()),
     )
     expect(bodies.at(-1)).toMatchObject({ kind: 'album', pool: 'listened', exclude: [] })
   })

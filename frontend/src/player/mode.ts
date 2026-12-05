@@ -14,7 +14,13 @@ import { useLocation } from 'react-router'
 const MODE_KEY = 'plekstender-play-mode'
 const BACK_KEY = 'plekstender-explore-path'
 const PLAY_BACK_KEY = 'plekstender-play-path'
-const SHARED = [/^\/library\/albums(\/\d+)?$/, /^\/library\/artists(\/\d+)?$/, /^\/library\/playlists(\/.*)?$/, /^\/settings(\/.*)?$/, /^\/profile$/]
+const SHARED = [
+  /^\/library\/albums(\/\d+)?$/,
+  /^\/library\/artists(\/\d+)?$/,
+  /^\/library\/playlists(\/.*)?$/,
+  /^\/settings(\/.*)?$/,
+  /^\/profile$/,
+]
 
 export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/')
 export const isShared = (path: string) => SHARED.some((r) => r.test(path))

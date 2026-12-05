@@ -5,16 +5,55 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TagEditingPage } from './TagEditingPage'
 
 const album = (key: number, title: string, extra = {}) => ({
-  rating_key: key, title, year: 1997, thumb: null, artist_rating_key: 100, artist_title: 'Radiohead',
-  files: 12, differs: 0, differing_fields: [], no_mbid: 12, missing: 0, errors: 0, ...extra,
+  rating_key: key,
+  title,
+  year: 1997,
+  thumb: null,
+  artist_rating_key: 100,
+  artist_title: 'Radiohead',
+  files: 12,
+  differs: 0,
+  differing_fields: [],
+  no_mbid: 12,
+  missing: 0,
+  errors: 0,
+  ...extra,
 })
 const release = (id: string, title: string, score: number, tracks: number) => ({
-  id, score, title, artist: 'Radiohead', date: '1997-05-21', country: 'GB', formats: 'CD', track_count: tracks,
-  label: 'Parlophone', catalog_number: null, type: 'Album', status: 'Official', disambiguation: null, barcode: null,
+  id,
+  score,
+  title,
+  artist: 'Radiohead',
+  date: '1997-05-21',
+  country: 'GB',
+  formats: 'CD',
+  track_count: tracks,
+  label: 'Parlophone',
+  catalog_number: null,
+  type: 'Album',
+  status: 'Official',
+  disambiguation: null,
+  barcode: null,
 })
 const best: Record<number, unknown> = {
-  200: { release: release('11111111-1111-1111-1111-111111111111', 'OK Computer', 100, 12), source: 'search', files: 12, matched: 12, changes: 40, clear: true, note: null },
-  201: { release: release('22222222-2222-2222-2222-222222222222', 'Kid A', 85, 11), source: 'search', files: 12, matched: 11, changes: 30, clear: false, note: '1 of 12 files didn’t match a track.' },
+  200: {
+    release: release('11111111-1111-1111-1111-111111111111', 'OK Computer', 100, 12),
+    source: 'search',
+    files: 12,
+    matched: 12,
+    changes: 40,
+    clear: true,
+    note: null,
+  },
+  201: {
+    release: release('22222222-2222-2222-2222-222222222222', 'Kid A', 85, 11),
+    source: 'search',
+    files: 12,
+    matched: 11,
+    changes: 30,
+    clear: false,
+    note: '1 of 12 files didn’t match a track.',
+  },
 }
 let fetchMock: ReturnType<typeof vi.fn>
 let kidASkipped = false
@@ -24,25 +63,51 @@ beforeEach(() => {
   localStorage.removeItem('tag-editing-hide-skipped')
   fetchMock = vi.fn(async (input: Request) => {
     const url = new URL(input.url)
-    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     switch (url.pathname) {
       case '/api/auth/me':
         return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: true })
       case '/api/servers':
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       case '/api/servers/1/sync':
-        return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 2, tracks: 24, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 1, albums: 2, tracks: 24, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       case '/api/servers/1/files/summary':
         return json({ mapped: true, tag_editing: true, files: 24, matched: 24, errors: 0, active: null, last: null })
       case '/api/servers/1/files/albums': {
         // More than the page shows: The Bends is beyond it (asked for by "Next 50 albums").
         const hiding = url.searchParams.get('skipped_within') !== '0'
         const items = [album(200, 'OK Computer', { differs: 2, differing_fields: ['title', 'year'] })]
-        if (!(hiding && kidASkipped)) items.push(album(201, 'Kid A', { skipped_at: kidASkipped && !hiding ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null }))
+        if (!(hiding && kidASkipped))
+          items.push(
+            album(201, 'Kid A', { skipped_at: kidASkipped && !hiding ? new Date(Date.now() - 3 * 86_400_000).toISOString() : null }),
+          )
         if (url.searchParams.get('limit') === '200') items.push(album(202, 'The Bends'))
         return json({
           items,
-          total: items.length, offset: 0, limit: 50, albums: 5, counts: { any: 2, differs: 1, no_mbid: 2, missing: 0, errors: 0 }, not_in_plex: 3,
+          total: items.length,
+          offset: 0,
+          limit: 50,
+          albums: 5,
+          counts: { any: 2, differs: 1, no_mbid: 2, missing: 0, errors: 0 },
+          not_in_plex: 3,
           skipped_hidden: hiding && kidASkipped ? 1 : 0,
         })
       }
@@ -59,7 +124,23 @@ beforeEach(() => {
       case '/api/servers/1/files/albums/201/musicbrainz/best':
         return json(best[201])
       case '/api/servers/1/files/albums/200/musicbrainz':
-        return json({ id: 9, kind: 'edit', description: 'x', status: 'queued', error: null, user: 'me', created_at: new Date().toISOString(), applied_at: null, total: 40, counts: {}, undoable: 0, changes: [] }, 201)
+        return json(
+          {
+            id: 9,
+            kind: 'edit',
+            description: 'x',
+            status: 'queued',
+            error: null,
+            user: 'me',
+            created_at: new Date().toISOString(),
+            applied_at: null,
+            total: 40,
+            counts: {},
+            undoable: 0,
+            changes: [],
+          },
+          201,
+        )
       default:
         return json({ detail: 'Not found' }, 404)
     }
@@ -128,7 +209,8 @@ describe('Tag editing', () => {
     )
     // Hiding skipped albums is on unless turned off.
     expect(await screen.findByRole('checkbox', { name: /Hide albums skipped in the last 90 days/ })).toBeChecked()
-    const asked = () => fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).filter((u) => u.pathname === '/api/servers/1/files/albums')
+    const asked = () =>
+      fetchMock.mock.calls.map(([r]) => new URL((r as Request).url)).filter((u) => u.pathname === '/api/servers/1/files/albums')
     expect(asked()[0].searchParams.get('skipped_within')).toBe('90')
 
     fireEvent.click(screen.getByLabelText('Select all on this page'))

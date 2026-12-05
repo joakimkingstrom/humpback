@@ -83,8 +83,8 @@ export function GigExportCard() {
           </a>
         </div>
         <p className="text-xs text-muted">
-          No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere,
-          import one of these files there.
+          No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere, import one of
+          these files there.
         </p>
       </div>
     </Card>

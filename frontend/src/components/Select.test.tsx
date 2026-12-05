@@ -53,7 +53,17 @@ describe('Select', () => {
     render(<Fonts />)
     const button = screen.getByRole('button', { name: 'Font' })
     const at = (top: number) =>
-      (button.getBoundingClientRect = () => ({ top, bottom: top + 36, left: 0, right: 100, width: 100, height: 36, x: 0, y: top, toJSON: () => ({}) }))
+      (button.getBoundingClientRect = () => ({
+        top,
+        bottom: top + 36,
+        left: 0,
+        right: 100,
+        width: 100,
+        height: 36,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }))
     at(window.innerHeight - 60) // the bottom of the window
     fireEvent.click(button)
     expect(await screen.findByRole('listbox')).toHaveClass('bottom-full')
@@ -70,10 +80,30 @@ describe('Select', () => {
       </div>,
     )
     const body = screen.getByTestId('body')
-    body.getBoundingClientRect = () => ({ top: 100, bottom: 400, left: 0, right: 500, width: 500, height: 300, x: 0, y: 100, toJSON: () => ({}) })
+    body.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 0,
+      right: 500,
+      width: 500,
+      height: 300,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    })
     const button = screen.getByRole('button', { name: 'Font' })
     // Plenty of window below, but the dialog's body ends 40 px under the button.
-    button.getBoundingClientRect = () => ({ top: 324, bottom: 360, left: 0, right: 100, width: 100, height: 36, x: 0, y: 324, toJSON: () => ({}) })
+    button.getBoundingClientRect = () => ({
+      top: 324,
+      bottom: 360,
+      left: 0,
+      right: 100,
+      width: 100,
+      height: 36,
+      x: 0,
+      y: 324,
+      toJSON: () => ({}),
+    })
     fireEvent.click(button)
     expect(await screen.findByRole('listbox')).toHaveClass('bottom-full')
   })

@@ -41,9 +41,7 @@ function detailOf(error: unknown): string | undefined {
 }
 
 /** Turns an openapi-fetch result into data or a thrown ApiError. */
-export async function unwrap<T>(
-  promise: Promise<{ data?: T; error?: unknown; response: Response }>,
-): Promise<T> {
+export async function unwrap<T>(promise: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await promise
   if (!response.ok) {
     throw new ApiError(response.status, detailOf(error) ?? `Request failed (${response.status})`)

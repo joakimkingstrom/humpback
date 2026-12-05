@@ -56,9 +56,7 @@ function ServerPicker({
   choose: (id: number) => void
 }) {
   if (servers.length < 2) return null
-  return (
-    <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
-  )
+  return <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
 }
 
 /** Library: three main tabs (Library, Edit, Explore) with the server picker at the end of their
@@ -87,13 +85,7 @@ export function LibraryLayout() {
   if (play) {
     return (
       <>
-        <PageTitle
-          action={
-            path === '/library/playlists' ? (
-              <NewButton to="/library/playlists/new" label="New playlist" />
-            ) : undefined
-          }
-        >
+        <PageTitle action={path === '/library/playlists' ? <NewButton to="/library/playlists/new" label="New playlist" /> : undefined}>
           {path.startsWith('/library/artists') ? 'Artists' : path.startsWith('/library/playlists') ? 'Playlists' : 'Albums'}
         </PageTitle>
         <Outlet />

@@ -16,7 +16,19 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'x',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+            last_connected_at: null,
+          },
+        ])
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', preferences: prefs })
       if (url.pathname === '/api/auth/me/preferences') {
         const body = await input.json()
@@ -125,7 +137,8 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null, covers: [] }])
+      if (url.pathname === '/api/servers/1/player/mixes')
+        return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null, covers: [] }])
       if (url.pathname === '/api/servers/1/player/mixes/tracks') return json([300, 301])
       if (input.method === 'POST') {
         posted.push({ url: url.pathname, body: await input.clone().json() })
@@ -138,11 +151,14 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
   show()
   const card = await screen.findByRole('region', { name: 'Mixes for you' })
   fireEvent.click(await within(card).findByRole('button', { name: 'Play Radiohead Mix' }))
-  await waitFor(() => expect(posted.find((p) => p.url.endsWith('/player/queues'))?.body).toMatchObject({ kind: 'mix', mix: '/library/metadata/300,301' }))
+  await waitFor(() =>
+    expect(posted.find((p) => p.url.endsWith('/player/queues'))?.body).toMatchObject({ kind: 'mix', mix: '/library/metadata/300,301' }),
+  )
   fireEvent.click(within(card).getByRole('button', { name: 'Keep Radiohead Mix as a playlist' }))
-  await waitFor(() => expect(posted.find((p) => p.url.endsWith('/playlists/import'))?.body).toEqual({ name: 'Radiohead Mix', rating_keys: [300, 301] }))
+  await waitFor(() =>
+    expect(posted.find((p) => p.url.endsWith('/playlists/import'))?.body).toEqual({ name: 'Radiohead Mix', rating_keys: [300, 301] }),
+  )
 })
-
 
 it('cancels the editing, with its button or Esc: back as it was', async () => {
   show()
@@ -150,7 +166,9 @@ it('cancels the editing, with its button or Esc: back as it was', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
   await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['added']))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: ['added', 'yearago'], play_home_sizes: { added: 's' }, play_home_boxes: {} }))
+  await waitFor(() =>
+    expect(saved.at(-1)).toMatchObject({ play_home: ['added', 'yearago'], play_home_sizes: { added: 's' }, play_home_boxes: {} }),
+  )
   expect(await screen.findByRole('region', { name: 'A year ago' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
 
@@ -168,7 +186,11 @@ it('shows the hubs: your artists with the most similar artists here', async () =
   const hubs = await screen.findByRole('region', { name: 'Hubs' })
   expect(await within(hubs).findByText('12 similar artists here')).toBeTruthy()
   expect(within(hubs).getByText('1 similar artist here')).toBeTruthy()
-  expect(within(hubs).getByRole('link', { name: /Radiohead/ }).getAttribute('href')).toBe('/library/artists/100')
+  expect(
+    within(hubs)
+      .getByRole('link', { name: /Radiohead/ })
+      .getAttribute('href'),
+  ).toBe('/library/artists/100')
 })
 
 it('keeps a sideways list at its start until it is scrolled', async () => {

@@ -44,8 +44,7 @@ export function useListens(filter: ListenFilter = {}) {
   return useInfiniteQuery({
     queryKey: [...listenKeys.list, query],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/api/listens', { params: { query: { ...query, offset: pageParam, limit: PAGE } } })),
+    queryFn: ({ pageParam }) => unwrap(api.GET('/api/listens', { params: { query: { ...query, offset: pageParam, limit: PAGE } } })),
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + p.items.length, 0)
       return loaded < last.total ? loaded : undefined
@@ -56,8 +55,7 @@ export function useListens(filter: ListenFilter = {}) {
 export function useDeleteListen() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) =>
-      unwrap(api.DELETE('/api/listens/{listen_id}', { params: { path: { listen_id: id } } })),
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/listens/{listen_id}', { params: { path: { listen_id: id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: listenKeys.all }),
   })
 }
@@ -65,8 +63,7 @@ export function useDeleteListen() {
 export function useDeleteListens() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (source: ListenSource | null) =>
-      unwrap(api.DELETE('/api/listens', { params: { query: source ? { source } : {} } })),
+    mutationFn: (source: ListenSource | null) => unwrap(api.DELETE('/api/listens', { params: { query: source ? { source } : {} } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: listenKeys.all }),
   })
 }
@@ -96,16 +93,13 @@ export function useLastFmStatus() {
 }
 
 export function useListenBrainzImport() {
-  return useImportStatus(listenKeys.listenbrainzImport, () =>
-    unwrap(api.GET('/api/listens/imports/listenbrainz')),
-  )
+  return useImportStatus(listenKeys.listenbrainzImport, () => unwrap(api.GET('/api/listens/imports/listenbrainz')))
 }
 
 export function useStartListenBrainzImport() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (username: string) =>
-      unwrap(api.POST('/api/listens/imports/listenbrainz', { body: { username } })),
+    mutationFn: (username: string) => unwrap(api.POST('/api/listens/imports/listenbrainz', { body: { username } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: listenKeys.listenbrainzImport }),
   })
 }
@@ -134,10 +128,7 @@ export function useStartLastFmImport() {
 export function useResumeImport() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) =>
-      unwrap(
-        api.POST('/api/listens/imports/{import_id}/resume', { params: { path: { import_id: id } } }),
-      ),
+    mutationFn: (id: number) => unwrap(api.POST('/api/listens/imports/{import_id}/resume', { params: { path: { import_id: id } } })),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: listenKeys.lastfm })
       void qc.invalidateQueries({ queryKey: listenKeys.listenbrainzImport })

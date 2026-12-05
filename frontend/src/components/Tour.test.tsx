@@ -11,7 +11,17 @@ function json(body: unknown) {
 
 beforeEach(() => {
   // (jsdom lays nothing out: everything is somewhere on screen here.)
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, left: 100, width: 200, height: 50, bottom: 150, right: 300, x: 100, y: 100, toJSON: () => ({}) } as DOMRect)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    top: 100,
+    left: 100,
+    width: 200,
+    height: 50,
+    bottom: 150,
+    right: 300,
+    x: 100,
+    y: 100,
+    toJSON: () => ({}),
+  } as DOMRect)
   Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => {

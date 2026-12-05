@@ -86,15 +86,7 @@ export function ListenList({ items, deletable = false }: { items: Schemas['Liste
 }
 
 /** A dialog with the listens behind something (a chart's bar, a heatmap square…). */
-export function ListensDialog({
-  title,
-  filter,
-  onClose,
-}: {
-  title: string
-  filter: ListenFilter
-  onClose: () => void
-}) {
+export function ListensDialog({ title, filter, onClose }: { title: string; filter: ListenFilter; onClose: () => void }) {
   const listens = useListens({ counted: true, ...filter })
   const total = listens.data?.pages[0]?.total
   return (

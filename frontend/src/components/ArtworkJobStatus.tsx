@@ -13,14 +13,12 @@ const KINDS: Record<Kind, { running: string; done: string; page: string }> = {
   import: { running: 'Importing artist logos', done: 'Artist logos imported', page: '/settings/export/logos' },
 }
 
-const PUT_BACK =
-  "Plex selects the picture each artist had before again. An artist.jpg already saved in an artist's folder stays."
+const PUT_BACK = "Plex selects the picture each artist had before again. An artist.jpg already saved in an artist's folder stays."
 
 /** Stop and Cancel… for a running artwork job, saying what each keeps or takes back. */
 export function ArtworkJobStop({ job, compact = false }: { job: ArtworkJob; compact?: boolean }) {
   const props = { kind: 'artwork' as const, jobId: job.id, requested: job.stop_requested, compact }
-  if (job.kind === 'export')
-    return <JobStop {...props} what="the export" keeps="Stop throws the unfinished zip away." />
+  if (job.kind === 'export') return <JobStop {...props} what="the export" keeps="Stop throws the unfinished zip away." />
   const things = job.kind === 'covers' ? 'covers' : 'logos'
   return (
     <JobStop
@@ -53,11 +51,30 @@ function summary(job: ArtworkJob): string {
       .map(([n, text]) => `${n} ${text}`)
       .join(', ')
   if (job.kind === 'covers')
-    return parts([[s.applied, 'applied'], [s.not_found, 'without a match'], [s.already, 'already as big'], [s.failed, 'failed']]) || 'Nothing to do.'
+    return (
+      parts([
+        [s.applied, 'applied'],
+        [s.not_found, 'without a match'],
+        [s.already, 'already as big'],
+        [s.failed, 'failed'],
+      ]) || 'Nothing to do.'
+    )
   if (job.kind === 'fanart')
-    return parts([[s.applied, 'applied'], [s.no_logo, 'without a logo'], [s.no_mbid, 'not on MusicBrainz'], [s.failed, 'failed']]) || 'Nothing to do.'
+    return (
+      parts([
+        [s.applied, 'applied'],
+        [s.no_logo, 'without a logo'],
+        [s.no_mbid, 'not on MusicBrainz'],
+        [s.failed, 'failed'],
+      ]) || 'Nothing to do.'
+    )
   if (job.kind === 'export') return `${s.exported ?? 0} exported.`
-  return parts([[s.applied, 'applied'], [s.failed, 'failed']]) || 'Done.'
+  return (
+    parts([
+      [s.applied, 'applied'],
+      [s.failed, 'failed'],
+    ]) || 'Done.'
+  )
 }
 
 /** The job in the bell's list: what it's doing and how far it's got, then what it did. */
@@ -75,7 +92,10 @@ export function ArtworkJobItem({ job, onClose, onNavigate }: { job: ArtworkJob; 
         {running ? (
           <>
             <p className="font-medium">
-              {kind.running}… <span className="font-normal tabular-nums text-muted">{done} / {total || '?'}</span>
+              {kind.running}…{' '}
+              <span className="font-normal tabular-nums text-muted">
+                {done} / {total || '?'}
+              </span>
             </p>
             <div
               className="h-1.5 overflow-hidden rounded-full bg-surface-2"

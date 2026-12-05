@@ -21,7 +21,17 @@ type Album = {
  * one. Server owners can look for a better cover from there (the sources, now and new side
  * by side, Save to Plex), without leaving the album.
  */
-export function AlbumCoverView({ serverId, album, children, className = '' }: { serverId: number; album: Album; children: ReactNode; className?: string }) {
+export function AlbumCoverView({
+  serverId,
+  album,
+  children,
+  className = '',
+}: {
+  serverId: number
+  album: Album
+  children: ReactNode
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const [finding, setFinding] = useState(false)
   const { active } = useActiveServer()
@@ -33,7 +43,12 @@ export function AlbumCoverView({ serverId, album, children, className = '' }: { 
   }
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Show ${album.title} larger`} className={`block cursor-zoom-in ${className}`}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Show ${album.title} larger`}
+        className={`block cursor-zoom-in ${className}`}
+      >
         {children}
       </button>
       {open && (

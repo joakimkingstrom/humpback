@@ -10,7 +10,10 @@ function JobProgress({ job, label }: { job: Schemas['ArtworkJobOut']; label: str
   return (
     <div className="space-y-2" aria-live="polite">
       <p className="text-xs">
-        {label}… <span className="text-muted tabular-nums">{done} / {total || '?'}</span>
+        {label}…{' '}
+        <span className="text-muted tabular-nums">
+          {done} / {total || '?'}
+        </span>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
         <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
@@ -30,8 +33,8 @@ export function LogoPackExport({ serverId }: { serverId: number }) {
       <div className="space-y-4 text-sm">
         <div className="space-y-2">
           <p className="text-xs text-muted">
-            Export the images of every artist marked Done or Custom as a zip, to back them up or share them. Packs
-            match artists by MusicBrainz ID, so they work on other servers too.
+            Export the images of every artist marked Done or Custom as a zip, to back them up or share them. Packs match artists by
+            MusicBrainz ID, so they work on other servers too.
           </p>
           {active(latestExport) ? (
             <JobProgress job={latestExport!} label="Exporting" />
@@ -49,7 +52,6 @@ export function LogoPackExport({ serverId }: { serverId: number }) {
           )}
           {exportJob.isError && <Notice tone="error">{errorMessage(exportJob.error)}</Notice>}
         </div>
-
       </div>
     </Card>
   )
@@ -73,8 +75,8 @@ export function LogoPackImport({ serverId }: { serverId: number }) {
     <Card title="Import artist logos">
       <div className="space-y-4 text-sm">
         <p className="text-xs text-muted">
-          A pack exported from Plekstender (here or on another server). Artists are matched by MusicBrainz ID, then
-          by name; you choose which to apply.
+          A pack exported from Plekstender (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose
+          which to apply.
         </p>
         <div className="space-y-2">
           <FilePicker label="Import a pack (.zip)" accept=".zip,application/zip" onFile={onFile} />

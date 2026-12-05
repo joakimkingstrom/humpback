@@ -6,15 +6,7 @@ import { formatCount } from '../format'
 type Progress = { done?: number; total?: number; looked_up?: number; written?: number }
 
 /** A lyrics lookup in the bell's list: how far it's got, then what it did. */
-export function LyricsJobItem({
-  job,
-  onClose,
-  onNavigate,
-}: {
-  job: Schemas['FileScanOut']
-  onClose: () => void
-  onNavigate: () => void
-}) {
+export function LyricsJobItem({ job, onClose, onNavigate }: { job: Schemas['FileScanOut']; onClose: () => void; onNavigate: () => void }) {
   const running = isRunning(job)
   const { done = 0, total = 0, looked_up = 0, written = 0 } = (job.progress ?? {}) as Progress
   const did = [looked_up && `${formatCount(looked_up)} looked up`, written && `${formatCount(written)} files written`]

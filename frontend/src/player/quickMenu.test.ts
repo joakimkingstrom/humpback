@@ -26,7 +26,14 @@ it('has only what applies to an album', () => {
 
 it('has a song’s, with its versions only when there are some', () => {
   expect(ids(song)).toEqual(['play', 'radio', 'album', 'artist'])
-  expect(ids(song, ctx({ playing: true, versions: true, path: '/library/albums/200' }))).toEqual(['play', 'next', 'queue', 'radio', 'versions', 'artist'])
+  expect(ids(song, ctx({ playing: true, versions: true, path: '/library/albums/200' }))).toEqual([
+    'play',
+    'next',
+    'queue',
+    'radio',
+    'versions',
+    'artist',
+  ])
 })
 
 it('has an artist’s and a radio’s', () => {
@@ -36,7 +43,9 @@ it('has an artist’s and a radio’s', () => {
 
 it('goes where it says', () => {
   const c = ctx()
-  menuItems(album, c).find((i) => i.id === 'artist')!.action()
+  menuItems(album, c)
+    .find((i) => i.id === 'artist')!
+    .action()
   expect(c.go).toHaveBeenCalledWith('/library/artists/100')
 })
 
@@ -44,7 +53,9 @@ it('pins and unpins from the menu, when there is a sidebar', () => {
   const togglePin = vi.fn()
   expect(ids(album, ctx({ togglePin }))).toContain('pin')
   expect(menuItems(album, ctx({ togglePin, pinned: true })).find((i) => i.id === 'pin')!.label).toBe('Unpin from the sidebar')
-  menuItems(album, ctx({ togglePin })).find((i) => i.id === 'pin')!.action()
+  menuItems(album, ctx({ togglePin }))
+    .find((i) => i.id === 'pin')!
+    .action()
   expect(togglePin).toHaveBeenCalled()
   // No sidebar: no pin; and songs aren't pinned.
   expect(ids(album)).not.toContain('pin')
@@ -68,7 +79,9 @@ it('offers a public link for an album or a song when links are on', () => {
   expect(ids(album, ctx({ share }))).toContain('share')
   expect(ids(song, ctx({ share }))).toContain('share')
   expect(ids(album)).not.toContain('share')
-  menuItems(song, ctx({ share })).find((i) => i.id === 'share')!.action()
+  menuItems(song, ctx({ share }))
+    .find((i) => i.id === 'share')!
+    .action()
   expect(share).toHaveBeenCalled()
 })
 
@@ -86,7 +99,12 @@ it('a song in the queue: moved up to play next, or taken out (not the one playin
   const queued: MenuTarget = { ...song, queueItem: 503 } as MenuTarget
   expect(ids(queued, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual(['play', 'next', 'remove', 'radio', 'album', 'artist'])
   // The one playing: neither.
-  expect(ids({ ...queued, queueItem: 500 } as MenuTarget, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual(['play', 'radio', 'album', 'artist'])
+  expect(ids({ ...queued, queueItem: 500 } as MenuTarget, ctx({ playing: true, queue: { playingItem: 500 } }))).toEqual([
+    'play',
+    'radio',
+    'album',
+    'artist',
+  ])
   // A station whose queue can't be changed: nor added again.
   expect(ids(queued, ctx({ playing: true, queue: null }))).toEqual(['play', 'radio', 'album', 'artist'])
 })
@@ -96,7 +114,16 @@ it('opens on a right click, or on holding it on a touch screen (not on a scroll)
   try {
     const open = renderHook(() => useOpenMenu())
     const props = menuProps(() => album)
-    const ev = (over: object) => ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'touch', nativeEvent: {}, ...over }) as never
+    const ev = (over: object) =>
+      ({
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+        clientX: 40,
+        clientY: 50,
+        pointerType: 'touch',
+        nativeEvent: {},
+        ...over,
+      }) as never
 
     act(() => props.onContextMenu(ev({})))
     expect(open.result.current).toMatchObject({ target: album, x: 40, y: 50 })
@@ -167,7 +194,18 @@ it('holds with a mouse in Play, and swaps click and hold on what plays', () => {
     play.addEventListener('click', played)
     row.append(play)
     const ev = (over: object) =>
-      ({ preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 40, clientY: 50, pointerType: 'mouse', button: 0, nativeEvent: {}, currentTarget: row, target: row, ...over }) as never
+      ({
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+        clientX: 40,
+        clientY: 50,
+        pointerType: 'mouse',
+        button: 0,
+        nativeEvent: {},
+        currentTarget: row,
+        target: row,
+        ...over,
+      }) as never
 
     // Outside Play a mouse press is only a press.
     const props = menuProps(song)
@@ -222,7 +260,17 @@ it('holds as long as Settings say, and says what it did', async () => {
     setHolding({ action: 'artist', swap: false, ms: 1000, go })
     const row = document.createElement('li')
     const props = menuProps(song)
-    const ev = { preventDefault: vi.fn(), stopPropagation: vi.fn(), clientX: 1, clientY: 1, pointerType: 'mouse', button: 0, nativeEvent: {}, currentTarget: row, target: row } as never
+    const ev = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      clientX: 1,
+      clientY: 1,
+      pointerType: 'mouse',
+      button: 0,
+      nativeEvent: {},
+      currentTarget: row,
+      target: row,
+    } as never
     act(() => props.onPointerDown(ev))
     act(() => vi.advanceTimersByTime(600))
     expect(go).not.toHaveBeenCalled()
@@ -243,6 +291,8 @@ it('plays, shuffles and opens a Plex collection', () => {
   expect(ids(summer)).toEqual(['play', 'shuffle', 'collection'])
   expect(ids(summer, ctx({ path: '/play/collections/900' }))).toEqual(['play', 'shuffle'])
   const c = ctx()
-  menuItems(summer, c).find((i) => i.id === 'collection')!.action()
+  menuItems(summer, c)
+    .find((i) => i.id === 'collection')!
+    .action()
   expect(c.go).toHaveBeenCalledWith('/play/collections/900')
 })

@@ -33,8 +33,8 @@ export function LastFmKeyCard() {
           <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer" className="text-accent underline">
             last.fm/api/account/create
           </a>{' '}
-          (the callback URL can be left empty); it shows the API key and the shared secret. Scrobbling works with any key;
-          from 1 December 2026, importing only works with a key whose owner has Last.fm Pro.
+          (the callback URL can be left empty); it shows the API key and the shared secret. Scrobbling works with any key; from 1 December
+          2026, importing only works with a key whose owner has Last.fm Pro.
         </p>
         {key.isPending ? (
           <Spinner small />
@@ -69,7 +69,11 @@ export function LastFmKeyCard() {
                 onSuccess: (out) => {
                   setSaved(
                     out.note ??
-                      (apiKey.trim() && secret.trim() ? 'Saved. Last.fm accepted the key and secret.' : apiKey.trim() ? 'Saved. Last.fm accepted the key.' : 'Saved. Last.fm accepted the secret.'),
+                      (apiKey.trim() && secret.trim()
+                        ? 'Saved. Last.fm accepted the key and secret.'
+                        : apiKey.trim()
+                          ? 'Saved. Last.fm accepted the key.'
+                          : 'Saved. Last.fm accepted the secret.'),
                   )
                   setApiKey('')
                   setSecret('')
@@ -112,8 +116,7 @@ export function LastFmKeyCard() {
             </label>
           </div>
           <p id={`${id}-secret`} className="text-xs text-muted">
-            The secret is only needed for scrobbling. A new key without its secret turns scrobbling off until the secret
-            is added too.
+            The secret is only needed for scrobbling. A new key without its secret turns scrobbling off until the secret is added too.
           </p>
           {(!keyOk || !secretOk) && (
             <p className="text-xs text-danger">The key and the secret are each 32 letters and digits (0–9, a–f).</p>

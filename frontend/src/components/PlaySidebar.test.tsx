@@ -6,12 +6,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 const day = 864e5
 const session = (id: number, label: string, ago: number) => ({
-  id, label, source: { kind: 'station', station: '/library/sections/3/stations/1', shuffle: false }, queue_id: 77, item_id: 5, position: 81,
+  id,
+  label,
+  source: { kind: 'station', station: '/library/sections/3/stations/1', shuffle: false },
+  queue_id: 77,
+  item_id: 5,
+  position: 81,
   songs: [
     { rating_key: 300, title: 'Teardrop', artist: 'Massive Attack', thumb: null },
     { rating_key: 301, title: 'Glory Box', artist: 'Portishead', thumb: null },
   ],
-  created_at: new Date(Date.now() - ago).toISOString(), expires_at: new Date(Date.now() - ago + 7 * day).toISOString(),
+  created_at: new Date(Date.now() - ago).toISOString(),
+  expires_at: new Date(Date.now() - ago + 7 * day).toISOString(),
 })
 let calls: string[] = []
 let plexLists: unknown[] = []
@@ -26,10 +32,27 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const url = new URL(input.url).pathname
       calls.push(`${input.method} ${url}`)
-      if (url === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'x',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+            last_connected_at: null,
+          },
+        ])
       if (url === '/api/auth/me')
-        return json({ id: 1, username: 'me', preferences: { play_pins: [{ kind: 'album', key: '200', title: 'OK Computer', subtitle: 'Radiohead', thumb: null }] } })
-      if (url.endsWith('/player/stations')) return json([{ title: 'Library Radio', station: '/library/sections/3/stations/1', thumb: null }])
+        return json({
+          id: 1,
+          username: 'me',
+          preferences: { play_pins: [{ kind: 'album', key: '200', title: 'OK Computer', subtitle: 'Radiohead', thumb: null }] },
+        })
+      if (url.endsWith('/player/stations'))
+        return json([{ title: 'Library Radio', station: '/library/sections/3/stations/1', thumb: null }])
       if (url.endsWith('/playlists')) return json([])
       if (url.endsWith('/playlists/plex')) return json(plexLists)
       if (url.endsWith('/player/sessions')) return json([session(2, 'Library Radio', 3600e3), session(1, 'Deep Cuts Radio', 2 * day)])
@@ -106,7 +129,17 @@ it('forgets a session', async () => {
 })
 
 it("shows a radio's and a playlist's picture in its menu", async () => {
-  const station = { id: 7, name: 'Sunday morning', picture: 'preset', picture_preset: 'dusk', source: { kind: 'library' }, dj: null, dials: {}, leave_out: {}, rules: { queue: 'shown', skip: true, back: true } }
+  const station = {
+    id: 7,
+    name: 'Sunday morning',
+    picture: 'preset',
+    picture_preset: 'dusk',
+    source: { kind: 'library' },
+    dj: null,
+    dials: {},
+    leave_out: {},
+    rules: { queue: 'shown', skip: true, back: true },
+  }
   const playlist = { id: 4, name: 'Rainy Sunday', plex_playlist_key: 900, art: { applied: 'abc' }, last_result: { covers: [] } }
   const base = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -171,7 +204,11 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Road trip')).toBeTruthy()
   // The pointer says what a click does: a playlist's name plays it, an album's opens its page.
   expect(within(lists).getByText('Rainy Sunday').closest('button')!.dataset.click).toBe('play')
-  expect(within(screen.getByRole('region', { name: 'Recently played' })).getByText('Mezzanine').closest('button')!.dataset.click).toBe('open')
+  expect(
+    within(screen.getByRole('region', { name: 'Recently played' }))
+      .getByText('Mezzanine')
+      .closest('button')!.dataset.click,
+  ).toBe('open')
   // Rainy Sunday was played too, but it's in Playlists already: not in Recently played twice.
   expect(within(screen.getByRole('region', { name: 'Recently played' })).queryByText('Rainy Sunday')).toBeNull()
   // A swipe right takes Rainy Sunday off the sidebar.
@@ -185,7 +222,10 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   // iPad, with enough in the sidebar to scroll): it goes by the touch events.
   const recent = screen.getByRole('region', { name: 'Recently played' })
   const album = within(recent).getByText('Mezzanine').closest('[data-testid=swipe-row]')!
-  const finger = (x: number, y: number) => ({ touches: [{ identifier: 4, clientX: x, clientY: y }], changedTouches: [{ identifier: 4, clientX: x, clientY: y }] })
+  const finger = (x: number, y: number) => ({
+    touches: [{ identifier: 4, clientX: x, clientY: y }],
+    changedTouches: [{ identifier: 4, clientX: x, clientY: y }],
+  })
   fireEvent.pointerDown(album, { button: 0, clientX: 150, clientY: 10, pointerId: 9, pointerType: 'touch' })
   fireEvent.touchStart(album, finger(150, 10))
   fireEvent.pointerCancel(album, { pointerId: 9, pointerType: 'touch' })
@@ -204,13 +244,27 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
   const editor = screen.getByRole('group', { name: 'Edit the sidebar' })
   fireEvent.click(within(editor).getByRole('checkbox', { name: 'Recently played' }))
-  await waitFor(() => expect((saved.at(-1)?.play_sidebar as { sections: { id: string; shown: boolean }[] }).sections.find((s) => s.id === 'recent')?.shown).toBe(false))
+  await waitFor(() =>
+    expect(
+      (saved.at(-1)?.play_sidebar as { sections: { id: string; shown: boolean }[] }).sections.find((s) => s.id === 'recent')?.shown,
+    ).toBe(false),
+  )
   fireEvent.click(within(editor).getByRole('button', { name: /Put back the 1 taken off/ }))
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] }).hidden).toEqual([]))
 })
 
 it('lists your other playlists in Plex too (made in Plex or Plexamp, or imported)', async () => {
-  plexLists = [{ key: 900, title: 'Road trip', summary: null, smart: false, tracks: 12, duration_ms: 3_000_000, picture: '/playlists/900/composite/1' }]
+  plexLists = [
+    {
+      key: 900,
+      title: 'Road trip',
+      summary: null,
+      smart: false,
+      tracks: 12,
+      duration_ms: 3_000_000,
+      picture: '/playlists/900/composite/1',
+    },
+  ]
   await show()
   const section = await screen.findByRole('region', { name: 'Playlists' })
   expect(await within(section).findByText('Road trip')).toBeTruthy()

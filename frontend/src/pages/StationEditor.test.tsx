@@ -5,10 +5,31 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { StationEditorPage } from './StationEditor'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
-const style = (colors: string[]) => ({ background: 'gradient', pattern: 'stripes', colors, font: 'Anton', text_color: '#ffffff', text_size: 'normal', text_case: 'upper', position: 'bottomleft', shadow: true, panel: false, tag: '' })
+const style = (colors: string[]) => ({
+  background: 'gradient',
+  pattern: 'stripes',
+  colors,
+  font: 'Anton',
+  text_color: '#ffffff',
+  text_size: 'normal',
+  text_case: 'upper',
+  position: 'bottomleft',
+  shadow: true,
+  panel: false,
+  tag: '',
+})
 const station = {
-  id: 4, name: 'Late night', picture: 7, picture_preset: null, picture_colours: null, source: { kind: 'library' }, dj: 'bridge', left_out: [],
-  dials: { energy: 0, popularity: 0, rating: 0 }, rules: { queue: 'shown', skip: true, back: true }, ready_made: null,
+  id: 4,
+  name: 'Late night',
+  picture: 7,
+  picture_preset: null,
+  picture_colours: null,
+  source: { kind: 'library' },
+  dj: 'bridge',
+  left_out: [],
+  dials: { energy: 0, popularity: 0, rating: 0 },
+  rules: { queue: 'shown', skip: true, back: true },
+  ready_made: null,
 }
 let put: Record<string, unknown>[]
 let drawn: { style: { colors: string[] } }[]
@@ -20,7 +41,19 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }])
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'x',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+            last_connected_at: null,
+          },
+        ])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/servers/1/radio/stations') return json([station])
       if (url.pathname === '/api/servers/1/radio/stations/4' && input.method === 'PUT') {
@@ -38,7 +71,8 @@ beforeEach(() => {
         return json({ image: 'data:image/png;base64,AA==' })
       }
       if (url.pathname === '/api/servers/1/library/albums') return json({ items: [], total: 0, offset: 0, limit: 60, types: {} })
-      if (url.pathname === '/api/servers/1/library/tags' && url.searchParams.get('kind') === 'style') return json([{ id: 31, kind: 'style', name: 'Christmas', count: 12 }])
+      if (url.pathname === '/api/servers/1/library/tags' && url.searchParams.get('kind') === 'style')
+        return json([{ id: 31, kind: 'style', name: 'Christmas', count: 12 }])
       return json([])
     }),
   )
@@ -101,4 +135,3 @@ it('leaves out what you pick from the search (Safari too: the field keeps its fo
   expect(await screen.findByRole('button', { name: 'Stop leaving out Christmas' })).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Christmas' })).toBeNull()
 })
-

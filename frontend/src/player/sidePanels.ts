@@ -54,7 +54,10 @@ function load() {
   loaded = true
   const saved = read<Panels>(KEY, START)
   // Unpinned, About and lyrics doesn't come back by itself.
-  panels = { queue: { ...START.queue, ...saved.queue }, info: { ...START.info, ...saved.info, shown: Boolean(saved.info?.pinned && saved.info.shown) } }
+  panels = {
+    queue: { ...START.queue, ...saved.queue },
+    info: { ...START.info, ...saved.info, shown: Boolean(saved.info?.pinned && saved.info.shown) },
+  }
   widths = read(WIDTHS_KEY, {})
 }
 
@@ -75,7 +78,11 @@ export function getPanels(): Panels {
 }
 export function usePanels(): Panels {
   load()
-  return useSyncExternalStore(subscribe, () => panels, () => panels)
+  return useSyncExternalStore(
+    subscribe,
+    () => panels,
+    () => panels,
+  )
 }
 
 /** The queue pinned beside the page (unpinning hides it too). */
@@ -104,7 +111,11 @@ export function widthOf(k: Sizer): number {
 }
 export function useWidth(k: Sizer): number {
   load()
-  return useSyncExternalStore(subscribe, () => widths[k] ?? WIDTHS[k].start, () => WIDTHS[k].start)
+  return useSyncExternalStore(
+    subscribe,
+    () => widths[k] ?? WIDTHS[k].start,
+    () => WIDTHS[k].start,
+  )
 }
 /** A panel's width (kept between the least and most it can be); null: as it was. */
 export function setWidth(k: Sizer, w: number | null) {
@@ -116,4 +127,3 @@ export function setWidth(k: Sizer, w: number | null) {
   write(WIDTHS_KEY, widths)
   for (const l of listeners) l()
 }
-

@@ -50,7 +50,18 @@ it('asks a new person to connect a server and pick its library, once a visit', a
 })
 
 it('leaves people with a library alone', async () => {
-  servers = [{ id: 1, machine_identifier: 'x', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'], last_connected_at: null }]
+  servers = [
+    {
+      id: 1,
+      machine_identifier: 'x',
+      name: 'Home',
+      is_owner: true,
+      approved: true,
+      connection_kind: 'local',
+      music_section_keys: ['3'],
+      last_connected_at: null,
+    },
+  ]
   show()
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.queryByRole('dialog')).toBeNull()

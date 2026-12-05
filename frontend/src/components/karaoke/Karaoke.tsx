@@ -4,8 +4,28 @@ import { imageUrl, useArtist } from '../../api/library'
 import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
 import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
-import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
-import { openTvWindow, setTvKaraoke, setTvMode, setTvTweaks, TV_WINDOW_ICON, tvWindowGoing, useTvMode, useTvWindowOpen, type TvItem } from '../../player/tv'
+import {
+  filled,
+  karaokeAt,
+  openKaraoke,
+  singRowAt,
+  singRows,
+  timeline,
+  useKaraoke,
+  type KaraokeMode,
+  type Line,
+} from '../../player/karaoke'
+import {
+  openTvWindow,
+  setTvKaraoke,
+  setTvMode,
+  setTvTweaks,
+  TV_WINDOW_ICON,
+  tvWindowGoing,
+  useTvMode,
+  useTvWindowOpen,
+  type TvItem,
+} from '../../player/tv'
 import { Tooltip } from '../Tooltip'
 import './karaoke.css'
 
@@ -41,7 +61,11 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   const [quieter, setQuieter] = useState(false)
   const [nudge, setNudge] = useState(0)
   const [size, setSize] = useState(1)
-  const lyrics = useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', item.rating_key], queryFn: () => fetchLyrics(serverId, item.rating_key), staleTime: 60 * 60_000 })
+  const lyrics = useQuery<Lyrics>({
+    queryKey: ['player', serverId, 'lyrics', item.rating_key],
+    queryFn: () => fetchLyrics(serverId, item.rating_key),
+    staleTime: 60 * 60_000,
+  })
   const lines = useMemo(() => timeline(lyrics.data, player.duration || Infinity), [lyrics.data, player.duration])
   const t = useClock() + nudge
   const covers = useCovers(serverId, item)
@@ -65,7 +89,13 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   // where this one is the remote.
   useEffect(() => {
     const el = root.current
-    const entered = !tvWindow && !document.fullscreenElement && el?.requestFullscreen ? el.requestFullscreen().then(() => true, () => false) : Promise.resolve(false)
+    const entered =
+      !tvWindow && !document.fullscreenElement && el?.requestFullscreen
+        ? el.requestFullscreen().then(
+            () => true,
+            () => false,
+          )
+        : Promise.resolve(false)
     return () => {
       setVoiceQuieter(false)
       void entered.then((yes) => {
@@ -147,8 +177,18 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               </button>
             ))}
           </div>
-          <Tooltip content={tvWindow ? 'The TV window is open (bring it forward)' : 'Show the lyrics in their own window, for a TV or a second screen'}>
-            <button type="button" className="ko-round ko-glass" aria-label="Show it in a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
+          <Tooltip
+            content={
+              tvWindow ? 'The TV window is open (bring it forward)' : 'Show the lyrics in their own window, for a TV or a second screen'
+            }
+          >
+            <button
+              type="button"
+              className="ko-round ko-glass"
+              aria-label="Show it in a TV window"
+              aria-pressed={tvWindow}
+              onClick={openTvWindow}
+            >
               <Icon d={TV_WINDOW_ICON} />
             </button>
           </Tooltip>
@@ -160,7 +200,10 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               <b className="block truncate font-semibold">{item.title}</b>
               <span className="block truncate text-[12.5px] text-[#f1efe9]/60">{item.artist}</span>
               <div className="mt-1.5 h-[3px] overflow-hidden rounded-sm bg-white/15">
-                <i className="block h-full bg-accent" style={{ width: `${player.duration ? Math.min(100, (player.position / player.duration) * 100) : 0}%` }} />
+                <i
+                  className="block h-full bg-accent"
+                  style={{ width: `${player.duration ? Math.min(100, (player.position / player.duration) * 100) : 0}%` }}
+                />
               </div>
             </div>
             <Tooltip content={player.status === 'playing' ? 'Pause' : 'Play'}>
@@ -193,7 +236,12 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               )}
               <span className="ko-lbl">Lyrics</span>
               <Tooltip content="The lyrics a quarter of a second earlier">
-                <button type="button" className="ko-ib" aria-label="Lyrics earlier" onClick={() => setNudge((n) => Math.round((n - 0.25) * 100) / 100)}>
+                <button
+                  type="button"
+                  className="ko-ib"
+                  aria-label="Lyrics earlier"
+                  onClick={() => setNudge((n) => Math.round((n - 0.25) * 100) / 100)}
+                >
                   <Icon d="M6 12h12" />
                 </button>
               </Tooltip>
@@ -201,7 +249,12 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
                 {nudge === 0 ? 'on time' : `${nudge > 0 ? '+' : ''}${nudge.toFixed(2)} s`}
               </span>
               <Tooltip content="The lyrics a quarter of a second later">
-                <button type="button" className="ko-ib" aria-label="Lyrics later" onClick={() => setNudge((n) => Math.round((n + 0.25) * 100) / 100)}>
+                <button
+                  type="button"
+                  className="ko-ib"
+                  aria-label="Lyrics later"
+                  onClick={() => setNudge((n) => Math.round((n + 0.25) * 100) / 100)}
+                >
                   <Icon d="M12 6v12M6 12h12" />
                 </button>
               </Tooltip>
@@ -232,7 +285,12 @@ function useOnTv(on: boolean, k: { mode: KaraokeMode; ratingKey: number; lines: 
   useEffect(() => {
     if (!on) return
     sent.current = true
-    const timed = lines.map((l) => ({ t: ms(l.t), e: ms(l.e), text: l.text, words: l.words.map((w) => ({ t: ms(w.t), e: ms(w.e), text: w.text })) }))
+    const timed = lines.map((l) => ({
+      t: ms(l.t),
+      e: ms(l.e),
+      text: l.text,
+      words: l.words.map((w) => ({ t: ms(w.t), e: ms(w.e), text: w.text })),
+    }))
     tellReceiver({ type: 'karaoke', mode, ratingKey, lines: timed, byWord, nudge, size })
   }, [on, mode, ratingKey, lines, byWord, nudge, size])
   useEffect(
@@ -263,7 +321,9 @@ export function useCovers(serverId: number, item: Pick<TvItem, 'thumb' | 'artist
   const artist = useArtist(serverId, item.artist_rating_key ?? 0)
   return useMemo(() => {
     const own = imageUrl(serverId, item.thumb, 1200)
-    const others = (artist.data?.albums ?? []).filter((a) => a.rating_key !== item.album_rating_key && a.thumb).map((a) => imageUrl(serverId, a.thumb, 1200))
+    const others = (artist.data?.albums ?? [])
+      .filter((a) => a.rating_key !== item.album_rating_key && a.thumb)
+      .map((a) => imageUrl(serverId, a.thumb, 1200))
     return [own, ...others].filter((x): x is string => !!x).slice(0, 5)
   }, [serverId, item.thumb, item.album_rating_key, artist.data])
 }
@@ -289,7 +349,12 @@ export function Covers({ covers }: { covers: string[] }) {
       const pic = pics[n % pics.length]
       const [s0, x0, y0, s1, x1, y1] = MOVES[n % MOVES.length]
       pics.forEach((p) => p.classList.toggle('is-on', p === pic))
-      if (!still && pic.animate) pic.animate([{ transform: `scale(${s0}) translate(${x0}, ${y0})` }, { transform: `scale(${s1}) translate(${x1}, ${y1})` }], { duration: 13000, easing: 'ease-in-out', fill: 'forwards' })
+      if (!still && pic.animate)
+        pic.animate([{ transform: `scale(${s0}) translate(${x0}, ${y0})` }, { transform: `scale(${s1}) translate(${x1}, ${y1})` }], {
+          duration: 13000,
+          easing: 'ease-in-out',
+          fill: 'forwards',
+        })
       n++
     }
     step()
@@ -306,7 +371,17 @@ export function Covers({ covers }: { covers: string[] }) {
 }
 
 /** Karaoke: a title card, then two lines taking turns; dots to count in, instrumental bits. */
-export function KaraokeLines({ lines, t, item, byWord }: { lines: Line[]; t: number; item: Pick<TvItem, 'title' | 'artist'>; byWord: boolean }) {
+export function KaraokeLines({
+  lines,
+  t,
+  item,
+  byWord,
+}: {
+  lines: Line[]
+  t: number
+  item: Pick<TvItem, 'title' | 'artist'>
+  byWord: boolean
+}) {
   const at = karaokeAt(lines, t)
   return (
     <>
@@ -340,7 +415,9 @@ export function KaraokeLines({ lines, t, item, byWord }: { lines: Line[]; t: num
 
 function KaraokeLine({ line, t, waiting }: { line: Line | null; t: number; waiting: boolean }) {
   if (!line) return <div className="ko-line is-gone" />
-  const parts = line.words.length ? line.words.map((w) => ({ text: w.text, f: filled(t, w.t, w.e) })) : [{ text: line.text, f: filled(t, line.t, line.e) }]
+  const parts = line.words.length
+    ? line.words.map((w) => ({ text: w.text, f: filled(t, w.t, w.e) }))
+    : [{ text: line.text, f: filled(t, line.t, line.e) }]
   return (
     <div className={`ko-line ${waiting ? 'is-waiting' : ''}`}>
       {parts.map((p, k) => (
@@ -380,14 +457,16 @@ export function SingAlong({ lines, t }: { lines: Line[]; t: number }) {
           )
         return (
           <div key={r.line} className={`ko-row ${state}`}>
-            {line.words.length
-              ? line.words.map((w, i) => (
-                  <span key={i}>
-                    {i > 0 && ' '}
-                    <span className={`ko-sw ${t >= w.t ? 'is-sung' : ''}`}>{w.text}</span>
-                  </span>
-                ))
-              : <span className="ko-sw is-sung">{line.text}</span>}
+            {line.words.length ? (
+              line.words.map((w, i) => (
+                <span key={i}>
+                  {i > 0 && ' '}
+                  <span className={`ko-sw ${t >= w.t ? 'is-sung' : ''}`}>{w.text}</span>
+                </span>
+              ))
+            ) : (
+              <span className="ko-sw is-sung">{line.text}</span>
+            )}
           </div>
         )
       })}
@@ -397,7 +476,16 @@ export function SingAlong({ lines, t }: { lines: Line[]; t: number }) {
 
 function Icon({ d, fill = false }: { d: string; fill?: boolean }): ReactNode {
   return (
-    <svg viewBox="0 0 24 24" className="size-5" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className="size-5"
+      fill={fill ? 'currentColor' : 'none'}
+      stroke={fill ? 'none' : 'currentColor'}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d={d} />
     </svg>
   )

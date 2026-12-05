@@ -33,7 +33,10 @@ function Heading({ children }: { children: ReactNode }) {
 /** The year, at the left (`again`: the same as the line above's, so left blank). */
 function Year({ year, again = false }: { year: number; again?: boolean }) {
   return (
-    <span className={`w-10 shrink-0 pt-px text-sm font-semibold tabular-nums text-muted ${again ? 'invisible' : ''}`} aria-hidden={again || undefined}>
+    <span
+      className={`w-10 shrink-0 pt-px text-sm font-semibold tabular-nums text-muted ${again ? 'invisible' : ''}`}
+      aria-hidden={again || undefined}
+    >
       {year}
     </span>
   )
@@ -46,7 +49,10 @@ function Mine({ serverId, item }: { serverId: number; item: LibraryItem }) {
   const round = item.years % 10 === 0
   return (
     <li>
-      <Link to={album ? `/library/albums/${item.rating_key}` : `/library/artists/${item.rating_key}`} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2">
+      <Link
+        to={album ? `/library/albums/${item.rating_key}` : `/library/artists/${item.rating_key}`}
+        className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2"
+      >
         <img
           src={imageUrl(serverId, item.thumb, 96) ?? undefined}
           alt=""
@@ -59,7 +65,9 @@ function Mine({ serverId, item }: { serverId: number; item: LibraryItem }) {
             {[album ? item.artist : null, `${SAID[item.kind]} ${item.year}`].filter(Boolean).join(' · ')}
           </span>
         </span>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${round ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted'}`}>
+        <span
+          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${round ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted'}`}
+        >
           {item.years} {item.years === 1 ? 'year' : 'years'}
         </span>
       </Link>
@@ -164,7 +172,12 @@ export function TodayInMusic({ serverId }: { serverId: number }) {
           Wikipedia
         </a>{' '}
         (
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+        <a
+          href="https://creativecommons.org/licenses/by-sa/4.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-text"
+        >
           CC BY-SA
         </a>
         ),{' '}

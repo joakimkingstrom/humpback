@@ -17,8 +17,19 @@ describe('.nfo cards', () => {
   it("shows an album.nfo and offers its release when the files don't have it", async () => {
     vi.stubGlobal('fetch', async () =>
       json({
-        path: 'Radiohead/OK Computer/album.nfo', kind: 'album', error: null, file_release_ids: [], plex_mbid: null,
-        data: { musicbrainz_albumid: RELEASE, release_date: '1997-05-21', label: 'Parlophone', genres: ['Rock'], moods: ['Bleak'], review: 'A landmark.' },
+        path: 'Radiohead/OK Computer/album.nfo',
+        kind: 'album',
+        error: null,
+        file_release_ids: [],
+        plex_mbid: null,
+        data: {
+          musicbrainz_albumid: RELEASE,
+          release_date: '1997-05-21',
+          label: 'Parlophone',
+          genres: ['Rock'],
+          moods: ['Bleak'],
+          review: 'A landmark.',
+        },
       }),
     )
     const onApply = vi.fn()
@@ -31,10 +42,14 @@ describe('.nfo cards', () => {
     expect(onApply).toHaveBeenCalledWith(RELEASE)
   })
 
-  it("says when Plex has another artist ID than the artist.nfo", async () => {
+  it('says when Plex has another artist ID than the artist.nfo', async () => {
     vi.stubGlobal('fetch', async () =>
       json({
-        path: 'Radiohead/artist.nfo', kind: 'artist', error: null, file_release_ids: [], plex_mbid: 'ffffffff-0000-4000-8000-000000000000',
+        path: 'Radiohead/artist.nfo',
+        kind: 'artist',
+        error: null,
+        file_release_ids: [],
+        plex_mbid: 'ffffffff-0000-4000-8000-000000000000',
         data: { musicbrainz_artistid: 'a74b1b7f-71a5-4011-9441-d0b5e4122711', born: '1985', biography: 'An English rock band.' },
       }),
     )

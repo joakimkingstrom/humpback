@@ -18,8 +18,8 @@ export function ShareMixesPage() {
         </div>
       </div>
       <p className="max-w-2xl text-sm text-muted">
-        A mix tape or a CD to give someone, with a note and a picture, played as one from its link. And the links you’ve made, to
-        listen without logging in.
+        A mix tape or a CD to give someone, with a note and a picture, played as one from its link. And the links you’ve made, to listen
+        without logging in.
       </p>
       <YourMixes serverId={active!.id} />
       {/* (Its own card, titled "Your public links".) */}

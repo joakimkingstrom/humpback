@@ -19,9 +19,26 @@ beforeEach(() => {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
         case '/api/servers':
-          return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: false,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
         case '/api/servers/1/sync':
-          return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+          return json({
+            active: null,
+            last: null,
+            last_sync_at: null,
+            counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
+            incremental_minutes: 30,
+            full_days: 7,
+          })
         case '/api/servers/1/library/tags/7':
           return json({
             id: 7,
@@ -32,8 +49,18 @@ beforeEach(() => {
             artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, popularity: null, user_rating: null, plays: 12, album_count: 2 }],
             albums: [
               {
-                rating_key: 200, title: 'OK Computer', year: 1997, thumb: null, popularity: null, critic_rating: null,
-                track_count: 12, user_rating: null, plays: 5, release_type: 'Album', artist_rating_key: 100, artist_title: 'Radiohead',
+                rating_key: 200,
+                title: 'OK Computer',
+                year: 1997,
+                thumb: null,
+                popularity: null,
+                critic_rating: null,
+                track_count: 12,
+                user_rating: null,
+                plays: 5,
+                release_type: 'Album',
+                artist_rating_key: 100,
+                artist_title: 'Radiohead',
               },
             ],
             related: [

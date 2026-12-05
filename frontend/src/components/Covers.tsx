@@ -10,7 +10,6 @@ import { Artwork } from './library'
 import { Button, Card, Notice, Spinner } from './ui'
 import { menuProps } from '../player/quickMenu'
 
-
 type Cover = Schemas['CoverOf']
 
 const SITES: Record<string, string> = { secondhandsongs: 'SecondHandSongs', musicbrainz: 'MusicBrainz' }
@@ -55,7 +54,11 @@ function SongLink({
 /** An artist's page when they're in the library. */
 function ArtistLink({ serverId, name, ratingKey }: { serverId: number; name: string; ratingKey: number | null | undefined }) {
   return ratingKey ? (
-    <Link to={`/library/artists/${ratingKey}`} className="hover:text-text hover:underline" {...menuProps({ kind: 'artist', serverId, key: ratingKey, title: name })}>
+    <Link
+      to={`/library/artists/${ratingKey}`}
+      className="hover:text-text hover:underline"
+      {...menuProps({ kind: 'artist', serverId, key: ratingKey, title: name })}
+    >
       {name}
     </Link>
   ) : (
@@ -70,7 +73,16 @@ function SourceLink({ url, source }: { url: string | null | undefined; source: s
   return (
     <Tooltip content={label} className="shrink-0">
       <a href={url} target="_blank" rel="noreferrer" aria-label={label} className="block rounded p-0.5 text-muted hover:text-text">
-        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d="M14 4h6v6" />
           <path d="M20 4l-9 9" />
           <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
@@ -89,8 +101,7 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
   return (
     <span className="flex min-w-0 items-center gap-1 text-xs text-muted">
       <span className="truncate">
-        Cover of{' '}
-        {cover.artist && <ArtistLink serverId={serverId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
+        Cover of {cover.artist && <ArtistLink serverId={serverId} name={cover.artist} ratingKey={cover.artist_rating_key} />}
         {cover.artist && cover.title && ' · '}
         {cover.title &&
           (cover.artist ? (
@@ -102,7 +113,12 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
               versions={cover.original_versions ?? 0}
             />
           ) : (
-            <button type="button" onClick={() => setChoosing(true)} className="hover:text-text hover:underline" title="Tracks with this title in the library">
+            <button
+              type="button"
+              onClick={() => setChoosing(true)}
+              className="hover:text-text hover:underline"
+              title="Tracks with this title in the library"
+            >
               {cover.title}
             </button>
           ))}
@@ -124,7 +140,11 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
   return (
     <Dialog
       title={title ? `Tracks called “${title}”` : 'Tracks with this title'}
-      subtitle={found.data?.can_choose ? 'In the library, by other artists: choose the one this is a cover of.' : 'In the library, by other artists.'}
+      subtitle={
+        found.data?.can_choose
+          ? 'In the library, by other artists: choose the one this is a cover of.'
+          : 'In the library, by other artists.'
+      }
       onClose={onClose}
     >
       {found.isPending ? (
@@ -138,7 +158,13 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
           <ul className="divide-y divide-border" aria-label="Tracks with this title">
             {songs.map((s) => (
               <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
-                <Artwork serverId={serverId} path={s.album_thumb} title={s.album_title ?? s.title} size={96} className="size-10 shrink-0 rounded" />
+                <Artwork
+                  serverId={serverId}
+                  path={s.album_thumb}
+                  title={s.album_title ?? s.title}
+                  size={96}
+                  className="size-10 shrink-0 rounded"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">
                     {s.artist && (
@@ -153,7 +179,15 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
                     <Link
                       to={`/library/albums/${s.album_rating_key}`}
                       className="block truncate text-xs text-muted hover:text-text hover:underline"
-                      {...menuProps({ kind: 'album', serverId, key: s.album_rating_key, title: s.album_title ?? 'Album', artist: s.artist, artistKey: s.artist_rating_key, thumb: s.album_thumb })}
+                      {...menuProps({
+                        kind: 'album',
+                        serverId,
+                        key: s.album_rating_key,
+                        title: s.album_title ?? 'Album',
+                        artist: s.artist,
+                        artistKey: s.artist_rating_key,
+                        thumb: s.album_thumb,
+                      })}
                     >
                       {[s.album_title, s.year].filter(Boolean).join(' · ')}
                     </Link>
@@ -163,7 +197,12 @@ function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey
                   <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">The original</span>
                 ) : (
                   found.data.can_choose && (
-                    <Button size="xs" variant="ghost" busy={choose.isPending && choose.variables === s.rating_key} onClick={() => choose.mutate(s.rating_key)}>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      busy={choose.isPending && choose.variables === s.rating_key}
+                      onClick={() => choose.mutate(s.rating_key)}
+                    >
                       This is the original
                     </Button>
                   )

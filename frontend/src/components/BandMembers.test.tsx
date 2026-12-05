@@ -45,9 +45,16 @@ describe('BandMembers', () => {
       status: 'done',
       members: [
         member({
-          mbid: 't', name: 'Thom Yorke', instruments: ['lead vocals', 'guitar'], begin: '1985-01-01', founder: true,
-          rating_key: 106, bio: 'Thom Yorke is an English musician.', page_url: 'https://en.wikipedia.org/wiki/Thom_Yorke',
-          photo: '/api/band-member-photos/t', photo_page: 'https://commons.wikimedia.org/wiki/File:Thom.jpg',
+          mbid: 't',
+          name: 'Thom Yorke',
+          instruments: ['lead vocals', 'guitar'],
+          begin: '1985-01-01',
+          founder: true,
+          rating_key: 106,
+          bio: 'Thom Yorke is an English musician.',
+          page_url: 'https://en.wikipedia.org/wiki/Thom_Yorke',
+          photo: '/api/band-member-photos/t',
+          photo_page: 'https://commons.wikimedia.org/wiki/File:Thom.jpg',
         }),
         member({ mbid: 'e', name: 'An Early Member', instruments: ['drums'], begin: '1985', end: '1986', current: false }),
       ],
@@ -62,7 +69,10 @@ describe('BandMembers', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Thom Yorke is an English musician.')).toBeInTheDocument()
     expect(within(dialog).getByText(/founding member/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: 'Photo: Wikimedia Commons' })).toHaveAttribute('href', 'https://commons.wikimedia.org/wiki/File:Thom.jpg')
+    expect(within(dialog).getByRole('link', { name: 'Photo: Wikimedia Commons' })).toHaveAttribute(
+      'href',
+      'https://commons.wikimedia.org/wiki/File:Thom.jpg',
+    )
   })
 
   it('says it is looking them up, and shows nothing for a solo artist', async () => {

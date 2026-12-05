@@ -2,7 +2,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useMe } from '../api/hooks'
-import { EXPIRIES, revokeShareLink, saveSharing, SHARE_KINDS, sharingKeys, useShareLinks, useSharing, type ShareKind, type ShareLink, type Sharing } from '../api/sharing'
+import {
+  EXPIRIES,
+  revokeShareLink,
+  saveSharing,
+  SHARE_KINDS,
+  sharingKeys,
+  useShareLinks,
+  useSharing,
+  type ShareKind,
+  type ShareLink,
+  type Sharing,
+} from '../api/sharing'
 import { formatBytes, formatCount, formatDate, formatListeningTime, formatRelative } from '../format'
 import { countryName } from '../places'
 import { FlagIcon } from './Flag'
@@ -13,7 +24,10 @@ import { QUALITIES, type Quality } from '../player/quality'
 
 const BANDWIDTH: { value: number; label: string }[] = [
   { value: 0, label: 'No limit' },
-  ...[100, 250, 500, 1000, 2000, 5000, 10_000, 25_000, 50_000, 100_000].map((mb) => ({ value: mb, label: `${mb >= 1000 ? `${mb / 1000} GB` : `${mb} MB`} a day` })),
+  ...[100, 250, 500, 1000, 2000, 5000, 10_000, 25_000, 50_000, 100_000].map((mb) => ({
+    value: mb,
+    label: `${mb >= 1000 ? `${mb / 1000} GB` : `${mb} MB`} a day`,
+  })),
 ]
 
 /** Settings → Common → Sharing: public links (an admin turns them on; everyone sees and can
@@ -35,7 +49,13 @@ function AdminSharing({ value }: { value: Sharing }) {
     const next = { ...value, ...patch }
     setError(null)
     try {
-      const saved = await saveSharing({ enabled: next.enabled, address: next.address, expiry: next.expiry, bandwidth_mb: next.bandwidth_mb, quality: next.quality })
+      const saved = await saveSharing({
+        enabled: next.enabled,
+        address: next.address,
+        expiry: next.expiry,
+        bandwidth_mb: next.bandwidth_mb,
+        quality: next.quality,
+      })
       qc.setQueryData(sharingKeys.settings, saved)
     } catch (e) {
       setError(errorMessage(e))
@@ -46,16 +66,24 @@ function AdminSharing({ value }: { value: Sharing }) {
     <Card title="Public links">
       <div className="space-y-4 text-sm">
         <label className={`flex items-start gap-3 ${value.can_enable ? '' : 'opacity-60'}`}>
-          <input type="checkbox" className="mt-0.5" checked={value.enabled} disabled={!value.can_enable} onChange={(e) => void put({ enabled: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={value.enabled}
+            disabled={!value.can_enable}
+            onChange={(e) => void put({ enabled: e.target.checked })}
+          />
           <span>
             <span className="font-medium">Public links</span>
-            <span className="block text-xs text-muted">Links to an album or a track that anyone can open and listen to (not download), without logging in.</span>
+            <span className="block text-xs text-muted">
+              Links to an album or a track that anyone can open and listen to (not download), without logging in.
+            </span>
           </span>
         </label>
         {!value.can_enable && (
           <Notice tone="warn">
-            None of the app's addresses is https (APP_URL is {value.addresses[0]?.url}): public links need https. Give it one (APP_URL, the Tailscale one, or one in
-            EXTRA_ORIGINS) and they can be turned on.
+            None of the app's addresses is https (APP_URL is {value.addresses[0]?.url}): public links need https. Give it one (APP_URL, the
+            Tailscale one, or one in EXTRA_ORIGINS) and they can be turned on.
           </Notice>
         )}
         {error && <Notice tone="error">{error}</Notice>}
@@ -81,7 +109,12 @@ function AdminSharing({ value }: { value: Sharing }) {
                 <span className="block font-medium">New links use</span>
                 <span className="text-xs text-muted">Offered first; whoever makes one can pick another.</span>
               </span>
-              <Select label="New links use" value={value.address ?? https[0]?.url ?? ''} options={https.map((a) => ({ value: a.url, label: `${a.url.replace(/^https:\/\//, '')} · ${a.source}` }))} onChange={(address) => void put({ address })} />
+              <Select
+                label="New links use"
+                value={value.address ?? https[0]?.url ?? ''}
+                options={https.map((a) => ({ value: a.url, label: `${a.url.replace(/^https:\/\//, '')} · ${a.source}` }))}
+                onChange={(address) => void put({ address })}
+              />
               <span>
                 <span className="block font-medium">Links last</span>
                 <span className="text-xs text-muted">What a new link offers first.</span>
@@ -91,10 +124,17 @@ function AdminSharing({ value }: { value: Sharing }) {
                 <span className="block font-medium">Bandwidth</span>
                 <span className="text-xs text-muted">Each link. An hour of CD-quality FLAC is about 600 MB.</span>
               </span>
-              <Select label="Bandwidth" value={value.bandwidth_mb ?? 0} options={BANDWIDTH} onChange={(mb) => void put({ bandwidth_mb: mb || null })} />
+              <Select
+                label="Bandwidth"
+                value={value.bandwidth_mb ?? 0}
+                options={BANDWIDTH}
+                onChange={(mb) => void put({ bandwidth_mb: mb || null })}
+              />
               <span>
                 <span className="block font-medium">Quality</span>
-                <span className="text-xs text-muted">The most a link sends: tracks above it are converted, and use less of the bandwidth.</span>
+                <span className="text-xs text-muted">
+                  The most a link sends: tracks above it are converted, and use less of the bandwidth.
+                </span>
               </span>
               <Select<Quality> label="Quality" value={value.quality} options={QUALITIES} onChange={(quality) => void put({ quality })} />
             </div>
@@ -102,8 +142,9 @@ function AdminSharing({ value }: { value: Sharing }) {
           </>
         )}
         <p className="text-xs text-muted">
-          People outside your network can only open a link at an address that reaches the app from outside (a public hostname, or Tailscale with Funnel on). Plekstender isn’t responsible for what
-          you share: it’s up to each person to know which music they may share, and with whom.
+          People outside your network can only open a link at an address that reaches the app from outside (a public hostname, or Tailscale
+          with Funnel on). Plekstender isn’t responsible for what you share: it’s up to each person to know which music they may share, and
+          with whom.
         </p>
       </div>
     </Card>
@@ -135,7 +176,9 @@ export function ShareLinksList({ all }: { all: boolean }) {
     <>
       {error && <Notice tone="error">{error}</Notice>}
       {list.length === 0 ? (
-        <p className="text-xs text-muted">{links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}</p>
+        <p className="text-xs text-muted">
+          {links.isPending ? '' : 'No links yet: make one from an album’s or a track’s menu (Share a link).'}
+        </p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {list.map((l) => (
@@ -180,7 +223,16 @@ function LinkNumbers({ link: l }: { link: ShareLink }) {
   const stat = (tip: string, icon: string, text: string) => (
     <Tooltip content={tip}>
       <span className="inline-flex items-center gap-1">
-        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={icon} />
         </svg>
         {text}
@@ -202,7 +254,8 @@ function LinkNumbers({ link: l }: { link: ShareLink }) {
         formatCount(l.visitors),
       )}
       {stat(`Played ${formatCount(l.plays)} ${l.plays === 1 ? 'time' : 'times'}`, 'M7 4.5v15l12-7.5z', formatCount(l.plays))}
-      {l.listened_s > 0 && stat('Listened to in all', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H3zM17 14h4v6h-4z', formatListeningTime(l.listened_s * 1000))}
+      {l.listened_s > 0 &&
+        stat('Listened to in all', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H3zM17 14h4v6h-4z', formatListeningTime(l.listened_s * 1000))}
       {l.bytes_sent > 0 && stat('Sent in all', 'M12 4v12M7 11l5 5 5-5M5 20h14', formatBytes(l.bytes_sent))}
       {known.length > 0 && (
         <span className="inline-flex flex-wrap items-center gap-1.5">

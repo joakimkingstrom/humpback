@@ -50,8 +50,7 @@ export function useArtistCountries(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'countries'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/stats/countries', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/stats/countries', { params: { path: { server_id: serverId } } })),
   })
 }
 
@@ -75,8 +74,7 @@ export function useColours(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'colours'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/stats/colours', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/stats/colours', { params: { path: { server_id: serverId } } })),
   })
 }
 
@@ -98,8 +96,7 @@ export function useFileTypes(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'file-types'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/stats/file-types', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/stats/file-types', { params: { path: { server_id: serverId } } })),
   })
 }
 
@@ -108,8 +105,7 @@ export function useSeenLive(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'seen-live'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/stats/seen-live', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/stats/seen-live', { params: { path: { server_id: serverId } } })),
   })
 }
 
@@ -118,7 +114,6 @@ export function useCoverStats(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'cover-stats'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/stats/covers', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/stats/covers', { params: { path: { server_id: serverId } } })),
   })
 }

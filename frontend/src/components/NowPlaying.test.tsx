@@ -5,9 +5,25 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
-  item_id: 500 + i, rating_key: 300 + i, title: titles[i], artist: 'Radiohead', album: 'OK Computer', album_rating_key: 200,
-  artist_rating_key: 100, duration_ms: 200_000, thumb: null, codec: 'flac', container: 'flac', bitrate: 900, sampling_rate: 44100,
-  bit_depth: 16, loudness: -9, gain: -3, peak: 1, start_ramp: [], end_ramp: [],
+  item_id: 500 + i,
+  rating_key: 300 + i,
+  title: titles[i],
+  artist: 'Radiohead',
+  album: 'OK Computer',
+  album_rating_key: 200,
+  artist_rating_key: 100,
+  duration_ms: 200_000,
+  thumb: null,
+  codec: 'flac',
+  container: 'flac',
+  bitrate: 900,
+  sampling_rate: 44100,
+  bit_depth: 16,
+  loudness: -9,
+  gain: -3,
+  peak: 1,
+  start_ramp: [],
+  end_ramp: [],
 })
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 
@@ -19,9 +35,23 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const url = new URL(input.url).pathname
       if (url.endsWith('/timeline')) return new Response(null, { status: 204 })
-      if (url.endsWith('/lyrics')) return json({ kind: 'synced', lines: [{ time_ms: 0, text: 'In the next world war', words: [] }, { time_ms: 4000, text: 'In a jackknifed juggernaut', words: [] }] })
-      if (url.includes('/library/albums/')) return json({ rating_key: 200, title: 'OK Computer', summary: 'The third album.', tracks: titles.map((t, i) => ({ rating_key: 300 + i, title: t, original_title: null, duration_ms: 200_000 })) })
-      if (url.includes('/library/artists/')) return json({ rating_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
+      if (url.endsWith('/lyrics'))
+        return json({
+          kind: 'synced',
+          lines: [
+            { time_ms: 0, text: 'In the next world war', words: [] },
+            { time_ms: 4000, text: 'In a jackknifed juggernaut', words: [] },
+          ],
+        })
+      if (url.includes('/library/albums/'))
+        return json({
+          rating_key: 200,
+          title: 'OK Computer',
+          summary: 'The third album.',
+          tracks: titles.map((t, i) => ({ rating_key: 300 + i, title: t, original_title: null, duration_ms: 200_000 })),
+        })
+      if (url.includes('/library/artists/'))
+        return json({ rating_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
       if (url.includes('/auth/me')) return json({ preferences: {} })
       return json({ queue_id: 77, version: 1, selected_item_id: 500, total: 3, shuffled: false, items: titles.map((_, i) => item(i)) })
     }),
@@ -69,7 +99,11 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: /Karma Police/ })))
   expect(engine.getPlayerState().index).toBe(2)
   // (The ones before it are dimmed: played.)
-  expect(within(dialog).getByRole('button', { name: /Airbag/ }).closest('li')).toHaveClass('opacity-55')
+  expect(
+    within(dialog)
+      .getByRole('button', { name: /Airbag/ })
+      .closest('li'),
+  ).toHaveClass('opacity-55')
 
   // About, and the lyrics.
   fireEvent.click(within(dialog).getByRole('button', { name: 'About and lyrics' }))
@@ -85,7 +119,7 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
 })
 
-it('keeps the corner\'s controls in one button until it\'s clicked', async () => {
+it("keeps the corner's controls in one button until it's clicked", async () => {
   const { NowPlaying } = await import('./NowPlaying')
   const engine = await import('../player/engine')
   const view = await import('../player/nowPlaying')
@@ -123,14 +157,58 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
       return json({
         status: 'done',
         members: [
-          { mbid: 'a', name: 'Thom Yorke', instruments: ['vocals', 'guitar'], begin: '1985', end: null, current: true, founder: true, rating_key: null, bio: null, page_url: null, photo: null, photo_page: null },
-          { mbid: 'b', name: 'Jonny Greenwood', instruments: ['guitar'], begin: '1986', end: null, current: true, founder: false, rating_key: null, bio: null, page_url: null, photo: null, photo_page: null },
+          {
+            mbid: 'a',
+            name: 'Thom Yorke',
+            instruments: ['vocals', 'guitar'],
+            begin: '1985',
+            end: null,
+            current: true,
+            founder: true,
+            rating_key: null,
+            bio: null,
+            page_url: null,
+            photo: null,
+            photo_page: null,
+          },
+          {
+            mbid: 'b',
+            name: 'Jonny Greenwood',
+            instruments: ['guitar'],
+            begin: '1986',
+            end: null,
+            current: true,
+            founder: false,
+            rating_key: null,
+            bio: null,
+            page_url: null,
+            photo: null,
+            photo_page: null,
+          },
         ],
       })
     if (url.includes('/library/artists/'))
-      return json({ rating_key: 100, title: 'Radiohead', country: 'GB', summary: 'An English band.', similar: [], art: null, thumb: null, tags: [{ id: 1, kind: 'genre', name: 'Alternative' }] })
+      return json({
+        rating_key: 100,
+        title: 'Radiohead',
+        country: 'GB',
+        summary: 'An English band.',
+        similar: [],
+        art: null,
+        thumb: null,
+        tags: [{ id: 1, kind: 'genre', name: 'Alternative' }],
+      })
     if (url.includes('/library/albums/'))
-      return json({ rating_key: 200, title: 'OK Computer', year: 1997, summary: 'The third album.', critic_rating: 9, plays: 23, user_rating: 9, tracks: [] })
+      return json({
+        rating_key: 200,
+        title: 'OK Computer',
+        year: 1997,
+        summary: 'The third album.',
+        critic_rating: 9,
+        plays: 23,
+        user_rating: 9,
+        tracks: [],
+      })
     return base(input)
   })
   const { NowPlaying } = await import('./NowPlaying')

@@ -16,12 +16,31 @@ it('finds how long an intro or an ending stays quiet', () => {
   expect(quietSpan(ramp)).toBeCloseTo(0.4 + (0.76 / 12.81) * 8.1, 3)
   expect(quietSpan([[0, 0]])).toBe(0) // loud from the start
   expect(quietSpan([])).toBeNull()
-  expect(quietSpan([[-30, 0], [-20, 6]])).toBe(6) // quiet all along what's known
+  expect(
+    quietSpan([
+      [-30, 0],
+      [-20, 6],
+    ]),
+  ).toBe(6) // quiet all along what's known
 })
 
 it('overlaps a quiet ending with a quiet intro, within the length set', () => {
-  const out = song({ album_rating_key: 1, end_ramp: [[-40, 0], [-20, 3], [0, 6]] }) // quiet for its last 4.65 s
-  const into = song({ album_rating_key: 2, start_ramp: [[-40, 0], [-9, 2], [0, 4]] }) // quiet for 2 s
+  const out = song({
+    album_rating_key: 1,
+    end_ramp: [
+      [-40, 0],
+      [-20, 3],
+      [0, 6],
+    ],
+  }) // quiet for its last 4.65 s
+  const into = song({
+    album_rating_key: 2,
+    start_ramp: [
+      [-40, 0],
+      [-9, 2],
+      [0, 4],
+    ],
+  }) // quiet for 2 s
   const plan = fadePlan(out, into, on)!
   expect(plan.start).toBeCloseTo(6.65)
   expect(plan.out).toBeCloseTo(6.65)

@@ -26,7 +26,10 @@ const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
   connected: { text: 'Last.fm is connected. Your new Plex plays will be scrobbled there.' },
   refused: { tone: 'error', text: 'Last.fm didn’t confirm the sign-in. Try connecting again.' },
   expired: { tone: 'error', text: 'That Last.fm sign-in had expired or wasn’t started here. Try connecting again.' },
-  unavailable: { tone: 'error', text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and its shared secret).' },
+  unavailable: {
+    tone: 'error',
+    text: 'Last.fm scrobbling isn’t set up on this server (an admin needs to add the API key and its shared secret).',
+  },
   failed: { tone: 'error', text: 'Last.fm couldn’t be reached. Try again in a moment.' },
   full: { tone: 'error', text: 'You already have the most scrobble services allowed. Remove one to add Last.fm.' },
 }
@@ -93,7 +96,9 @@ export function ServicesPage() {
     <div className="space-y-4">
       <p className="text-sm text-muted">{found.about}</p>
       {/* (A kind with one card, Covers say, gives it both columns, up to a reading width.) */}
-      <div className="grid items-start gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2 [&>:only-child]:max-w-4xl">{CARDS[found.slug]()}</div>
+      <div className="grid items-start gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2 [&>:only-child]:max-w-4xl">
+        {CARDS[found.slug]()}
+      </div>
     </div>
   )
 }

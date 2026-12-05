@@ -96,7 +96,10 @@ export function ScrobbleServicesCard() {
           <Select<Choice>
             label="Add a scrobble service"
             value=""
-            options={[{ value: '', label: 'Add a scrobble service…' }, ...SERVICES.map((s) => ({ value: s.value, label: s.label, group: s.group }))]}
+            options={[
+              { value: '', label: 'Add a scrobble service…' },
+              ...SERVICES.map((s) => ({ value: s.value, label: s.label, group: s.group })),
+            ]}
             onChange={setChoice}
           />
         )}
@@ -159,13 +162,12 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
         <Spinner small />
       ) : lastfm.data?.available ? (
         <p className="text-muted">
-          You’ll go to last.fm to let Plekstender scrobble for you, then come back here. Your Last.fm password isn’t
-          shared with Plekstender. Plays from then on are sent (like ListenBrainz above).
+          You’ll go to last.fm to let Plekstender scrobble for you, then come back here. Your Last.fm password isn’t shared with
+          Plekstender. Plays from then on are sent (like ListenBrainz above).
         </p>
       ) : (
         <p className="text-muted">
-          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings →
-          Scrobbling).
+          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings → Scrobbling).
         </p>
       )}
       <div className="flex gap-2">

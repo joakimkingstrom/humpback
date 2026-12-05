@@ -153,8 +153,8 @@ export function LyricsPanel({
         <span>
           Write lyrics as they're found
           <span className="block text-xs text-muted">
-            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already.
-            Tracks looked up before are written too, without asking LRCLIB again.
+            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already. Tracks looked up
+            before are written too, without asking LRCLIB again.
           </span>
         </span>
       </label>
@@ -172,11 +172,13 @@ export function LyricsPanel({
     </div>
   )
   const writeOff = !canWrite && (
-    <Notice tone="warn">Writing to the files is off. Turn on tag editing on{' '}
+    <Notice tone="warn">
+      Writing to the files is off. Turn on tag editing on{' '}
       <Link to="/settings/files/scan" className="underline">
         Settings → Music files → Folder scan
       </Link>
-      .</Notice>
+      .
+    </Notice>
   )
 
   return (
@@ -227,9 +229,7 @@ export function LyricsPanel({
               {confirmCancel && (
                 <Dialog title="Cancel the lookup?" onClose={() => setConfirmCancel(false)}>
                   <div className="space-y-4 text-sm">
-                    <p>
-                      The lyrics this lookup has found are thrown away: a later lookup asks LRCLIB for them again.
-                    </p>
+                    <p>The lyrics this lookup has found are thrown away: a later lookup asks LRCLIB for them again.</p>
                     {p.applied_set_id && (
                       <label className="flex items-start gap-2">
                         <input
@@ -285,8 +285,8 @@ export function LyricsPanel({
 
           {wroteAsFound ? (
             <Notice>
-              {busy ? 'Lyrics are written as they\'re found' : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`}
-              , as one edit. Undo it from the edit history on {history}.
+              {busy ? "Lyrics are written as they're found" : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`},
+              as one edit. Undo it from the edit history on {history}.
             </Notice>
           ) : written ? (
             <Notice>

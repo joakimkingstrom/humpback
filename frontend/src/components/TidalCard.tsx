@@ -17,9 +17,8 @@ export function TidalCard() {
     <Card title="Tidal">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Album covers from Tidal’s catalogue (Library → Edit → Album covers) and importing public Tidal playlists from
-          their links (Playlists). The same app is used for both, so it shows under Services → Playlists and Artwork. Make
-          a free app at{' '}
+          Album covers from Tidal’s catalogue (Library → Edit → Album covers) and importing public Tidal playlists from their links
+          (Playlists). The same app is used for both, so it shows under Services → Playlists and Artwork. Make a free app at{' '}
           <a href="https://developer.tidal.com" target="_blank" rel="noreferrer" className="text-accent underline">
             developer.tidal.com
           </a>{' '}
@@ -52,7 +51,13 @@ export function TidalCard() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block font-medium">Client ID</span>
-              <input value={id} onChange={(e) => (setSaved(false), setId(e.target.value))} autoComplete="off" spellCheck={false} className={field} />
+              <input
+                value={id}
+                onChange={(e) => (setSaved(false), setId(e.target.value))}
+                autoComplete="off"
+                spellCheck={false}
+                className={field}
+              />
             </label>
             <label className="block">
               <span className="mb-1 block font-medium">Client secret</span>
@@ -71,7 +76,11 @@ export function TidalCard() {
               Check and save
             </Button>
             {tidal.data?.configured && (
-              <Button variant="ghost" busy={save.isPending && save.variables?.client_id == null} onClick={() => (setSaved(false), save.mutate({}))}>
+              <Button
+                variant="ghost"
+                busy={save.isPending && save.variables?.client_id == null}
+                onClick={() => (setSaved(false), save.mutate({}))}
+              >
                 Remove
               </Button>
             )}

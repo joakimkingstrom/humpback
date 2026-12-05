@@ -16,7 +16,17 @@ beforeEach(() => {
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: admin })
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: owner, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: owner,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     }),
   )
 })
@@ -140,6 +150,9 @@ describe('Settings', () => {
     expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument() // (App's list)
     cleanup()
     renderAt('/settings/scrobbling')
-    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'App' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Settings tabs' })).getByRole('link', { name: 'App' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 })

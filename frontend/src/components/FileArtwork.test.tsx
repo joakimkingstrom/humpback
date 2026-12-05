@@ -8,7 +8,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const SHA = 'b019bbad1610d7421de3e67b00dce3c3560a4b98'
 
 function setup(folderImages: unknown[]) {
@@ -16,7 +17,11 @@ function setup(folderImages: unknown[]) {
     const url = new URL(input.url)
     if (url.pathname.endsWith('/albums/200/artwork'))
       return json({
-        songs: 12, without_cover: 2, folder: 'Radiohead/OK Computer', plex_poster: true, folder_images: folderImages,
+        songs: 12,
+        without_cover: 2,
+        folder: 'Radiohead/OK Computer',
+        plex_poster: true,
+        folder_images: folderImages,
         covers: [{ sha1: SHA, mime: 'image/jpeg', bytes: 2_400_000, width: 3000, height: 3000, files: 10, oversized: true }],
       })
     if (input.method === 'POST') return json({ id: 9, status: 'queued' }, 201)
@@ -39,7 +44,17 @@ describe('Album artwork in the files', () => {
   afterEach(() => localStorage.clear())
 
   it('embeds the folder cover in every track, player-sized', async () => {
-    const fetch = setup([{ path: 'Radiohead/OK Computer/cover.jpg', kind: 'cover', sha1: 'c'.repeat(40), width: 1200, height: 1200, size: 300_000, error: null }])
+    const fetch = setup([
+      {
+        path: 'Radiohead/OK Computer/cover.jpg',
+        kind: 'cover',
+        sha1: 'c'.repeat(40),
+        width: 1200,
+        height: 1200,
+        size: 300_000,
+        error: null,
+      },
+    ])
     expect(await screen.findByText('10 of 12 tracks · 3000×3000 · 2.4 MB')).toBeInTheDocument()
     expect(screen.getByText('Too big for some players')).toBeInTheDocument()
     expect(screen.getByText('2 without a cover.')).toBeInTheDocument()
@@ -51,7 +66,7 @@ describe('Album artwork in the files', () => {
     })
   })
 
-  it("offers to save a cover.jpg when the folder has none", async () => {
+  it('offers to save a cover.jpg when the folder has none', async () => {
     const fetch = setup([])
     expect(await screen.findByText('No cover.jpg or folder.jpg.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: "the tracks' cover" }))

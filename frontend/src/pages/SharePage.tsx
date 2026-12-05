@@ -88,7 +88,12 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
 
   useEffect(() => {
     if (!('mediaSession' in navigator) || !song) return
-    navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artist ?? share.artist ?? '', album: album ? share.title : '', artwork: [{ src: publicCover(token, 512), sizes: '512x512' }] })
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.title,
+      artist: song.artist ?? share.artist ?? '',
+      album: album ? share.title : '',
+      artwork: [{ src: publicCover(token, 512), sizes: '512x512' }],
+    })
     navigator.mediaSession.setActionHandler('nexttrack', album ? () => playAt(at + 1) : null)
     navigator.mediaSession.setActionHandler('previoustrack', album ? () => playAt(Math.max(0, at - 1)) : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,7 +177,9 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
           <div className="w-full max-w-md space-y-6">
             <div className="min-w-0">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{album ? 'An album' : 'A track'}</p>
-              <h1 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{album ? song?.title : share.title}</h1>
+              <h1 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">
+                {album ? song?.title : share.title}
+              </h1>
               <p className="mt-2 text-lg text-muted">
                 {[share.artist, album ? share.title : null, share.year].filter(Boolean).join(' · ')}
               </p>
@@ -237,8 +244,8 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
           </div>
         </main>
         <footer className="px-6 py-4 text-center text-xs text-muted">
-          Listen only: there's nothing to download · the link works {share.expires_at ? `until ${formatDate(share.expires_at)}` : 'until it’s revoked'} · made with
-          Plekstender
+          Listen only: there's nothing to download · the link works{' '}
+          {share.expires_at ? `until ${formatDate(share.expires_at)}` : 'until it’s revoked'} · made with Plekstender
         </footer>
       </div>
     </div>
@@ -247,8 +254,22 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
 
 function Round({ label, onClick, d }: { label: string; onClick: () => void; d: string }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface/60 hover:text-text">
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface/60 hover:text-text"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d={d} />
       </svg>
     </button>

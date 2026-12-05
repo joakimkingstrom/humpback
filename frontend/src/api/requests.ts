@@ -64,7 +64,9 @@ export function useDecideRequest() {
   return {
     approve: useMutation({
       mutationFn: ({ id, monitor }: { id: number; monitor?: Schemas['ApproveIn']['monitor'] }) =>
-        unwrap(api.POST('/api/requests/{request_id}/approve', { params: { path: { request_id: id } }, body: { monitor: monitor ?? 'future' } })),
+        unwrap(
+          api.POST('/api/requests/{request_id}/approve', { params: { path: { request_id: id } }, body: { monitor: monitor ?? 'future' } }),
+        ),
       onSuccess: done,
     }),
     decline: useMutation({

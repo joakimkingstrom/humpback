@@ -30,7 +30,16 @@ export function InfoNote({ label, children }: { label: string; children: ReactNo
         onClick={() => setOpen((o) => !o)}
         className="rounded-full p-0.5 text-muted hover:text-text"
       >
-        <svg viewBox="0 0 24 24" className="size-[1.1rem]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[1.1rem]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <circle cx="12" cy="12" r="9" />
           <path d="M12 11v5.5M12 7.8v.1" />
         </svg>
