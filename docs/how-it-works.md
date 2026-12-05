@@ -751,6 +751,12 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - The folder is kept under 1 GB: the hourly cleanup job removes the least recently used (`disk_cache.trim`, which the preview clips and the conversions use too). It can be deleted at any time; covers come back as they're asked for.
 - The route gives its database connection back before any wait on Plex.
 
+## Covers in files: two faults the tests found (5 Dec)
+
+- An Ogg Vorbis or Opus file keeps its pictures as text, one block each. A block that wasn't a picture (cut short by another tagger, say) made the whole file's cover unreadable and unwritable: mutagen's own error for it wasn't among those passed over. Now that block is skipped when reading, and dropped when a cover is written, as other unreadable blocks already were.
+- A folder picture (cover.jpg) is written beside itself under a hidden name (`.cover.jpg.plekstender`) and then moved over, so it's whole or not there. When the write or the move failed (a full disk), that hidden file stayed in the music folder. Now it's removed (`pictures.write_whole`, which the picture store and the thumbnails use too).
+- `tests/test_pictures.py` covers what the picture code does when things aren't as it expects: broken and unsupported files, read-only files, a cover that changed since the scan, sources that went or changed, paths and links out of the music folder, failed writes, and Ogg, ID3v2.3 and PNG-in-M4A covers.
+
 ## Now playing: the corner's controls in one button (5 Dec)
 
 - The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
