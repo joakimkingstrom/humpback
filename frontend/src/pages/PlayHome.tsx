@@ -45,7 +45,8 @@ const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 4: 'm', 6: 'l' }
 const WIDTHS: Box['w'][] = [2, 3, 4, 6]
 const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
 /** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
- * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card. */
+ * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card
+ * (shown while editing the page). */
 /** `to`: where its title goes (a page with more of the same). */
 type Widget = { name: string; about: string; size: Size; fills?: boolean; to?: string; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
@@ -499,7 +500,8 @@ function WidgetList({
                   w.name
                 )}
               </h2>
-              {w.settings && !editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
+              {/* (Its settings are part of arranging the page: the cog shows while editing.) */}
+              {w.settings && editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
             </div>
             <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>
               <SizeOf.Provider value={size}>
