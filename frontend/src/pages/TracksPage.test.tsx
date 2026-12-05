@@ -20,6 +20,8 @@ let asked: URL[]
 let saved: Record<string, unknown>[]
 let hold: Promise<void> | null = null
 let queued: unknown[]
+let total: number
+let every: number
 
 beforeEach(() => {
   vi.resetModules()
@@ -29,6 +31,9 @@ beforeEach(() => {
   saved = []
   queued = []
   hold = null
+  total = 3
+  every = 3
+  sessionStorage.clear()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -48,7 +53,7 @@ beforeEach(() => {
       if (url.pathname === '/api/servers/1/library/tracks') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset'))
-        return json({ items: offset ? [] : rows, total: 3, offset, limit: 100, formats: offset ? [] : ['flac', 'mp3'] })
+        return json({ items: offset ? [] : rows, total, every, offset, limit: 100, formats: offset ? [] : ['flac', 'mp3'] })
       }
       if (url.pathname === '/api/servers/1/player/queues' && input.method === 'POST') {
         queued.push(await input.json())
@@ -241,3 +246,30 @@ it('sorts as the address asks (On repeat: plays in the last 30 days), for this v
   await waitFor(() => expect(last().get('sort')).toBe('plays'))
   await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'plays', desc: true }))
 })
+
+it('sorts further by a shift-clicked column, each its own way', async () => {
+  const table = await show()
+  await within(table).findByText('Angel')
+  fireEvent.click(within(table).getByRole('button', { name: 'Year' }))
+  await waitFor(() => expect(last().get('sort')).toBe('year'))
+  expect(last().getAll('then')).toEqual([])
+  // Then by plays (most first, as counts go), then by title.
+  fireEvent.click(within(table).getByRole('button', { name: 'Plays' }), { shiftKey: true })
+  await waitFor(() => expect(last().getAll('then')).toEqual(['plays:desc']))
+  expect(last().get('sort')).toBe('year')
+  fireEvent.click(within(table).getByRole('button', { name: 'Title' }), { shiftKey: true })
+  await waitFor(() => expect(last().getAll('then')).toEqual(['plays:desc', 'title']))
+  // Numbered in the header; a further sort shift-clicked again turns round.
+  expect(within(table).getByRole('button', { name: 'Plays, sorted second, descending' })).toHaveTextContent('2')
+  fireEvent.click(within(table).getByRole('button', { name: /^Plays, sorted second/ }), { shiftKey: true })
+  await waitFor(() => expect(last().getAll('then')).toEqual(['plays', 'title']))
+  // A fourth: the last one makes way.
+  fireEvent.click(within(table).getByRole('button', { name: 'Length' }), { shiftKey: true })
+  await waitFor(() => expect(last().getAll('then')).toEqual(['plays', 'length']))
+  await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'year', then: [{ sort: 'plays', desc: false }, { sort: 'length', desc: false }] }))
+  // A plain click: sorted by that alone (as it was at first: from what was fetched then).
+  fireEvent.click(within(table).getByRole('button', { name: 'Artist' }))
+  await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'artist', desc: false, then: [] }))
+  expect(within(table).queryByRole('button', { name: /sorted second/ })).toBeNull()
+})
+

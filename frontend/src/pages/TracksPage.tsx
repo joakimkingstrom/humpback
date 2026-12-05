@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
-import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
+import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type SortKey, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
 import { errorMessage } from '../api/client'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
@@ -18,7 +18,7 @@ import { menuProps, type MenuTarget } from '../player/quickMenu'
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
  * (which, in what order, how wide: dragged at a header's right edge), and so is the sort (a
- * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
+ * header's click; a shift-click sorts further by it, up to three deep). Searched and filtered (genre, style or mood, decade, rating, played or not,
  * added lately, file type, lyrics, covers); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
  * Each song is listed once (its oldest release); one with more versions (live, demo,
@@ -128,6 +128,7 @@ const DEFAULT_VIEW: TracksView = {
   columns: (['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'] as ColumnId[]).map((id) => ({ id, width: COLUMNS[id].width })),
   sort: 'artist',
   desc: false,
+  then: [],
 }
 
 /** A saved view, without what's no longer a column (and the title always there). */
@@ -135,8 +136,11 @@ function cleaned(view: TracksView | null | undefined): TracksView {
   if (!view) return DEFAULT_VIEW
   const columns = view.columns.filter((c, i, all) => c.id in COLUMNS && all.findIndex((x) => x.id === c.id) === i)
   if (!columns.some((c) => c.id === 'title')) columns.unshift({ id: 'title', width: COLUMNS.title.width })
-  const sort = Object.values(COLUMNS).some((c) => c.sort === view.sort) ? view.sort : 'artist'
-  return { columns, sort, desc: view.desc }
+  const sortable = (key: string) => Object.values(COLUMNS).some((c) => c.sort === key)
+  const sort = sortable(view.sort) ? view.sort : 'artist'
+  // (Each further sort a column's, once, not the first's.)
+  const then = (view.then ?? []).filter((k, i, all) => sortable(k.sort) && k.sort !== sort && all.findIndex((x) => x.sort === k.sort) === i).slice(0, 2)
+  return { columns, sort, desc: view.desc, then }
 }
 
 /** The column the address asks the list to be sorted by (`?sort=recent`: On repeat's title
@@ -152,7 +156,7 @@ function viewShown(view: TracksView, asked: ColumnId | null): TracksView {
   if (!asked) return view
   const col = COLUMNS[asked]
   const columns = view.columns.some((c) => c.id === asked) ? view.columns : [...view.columns, { id: asked, width: col.width }]
-  return { columns, sort: col.sort!, desc: Boolean(col.most) }
+  return { columns, sort: col.sort!, desc: Boolean(col.most), then: [] }
 }
 
 export function TracksPage() {
@@ -220,7 +224,7 @@ function Tracks({ serverId }: { serverId: number }) {
     setDraft(next)
     if (save) savePrefs.mutate({ tracks_view: next })
     // (Sorted another way by hand: the address no longer asks for its own.)
-    if (asked && (next.sort !== view.sort || next.desc !== view.desc))
+    if (asked && (next.sort !== view.sort || next.desc !== view.desc || next.then?.length))
       setAddress(
         (p) => {
           const out = new URLSearchParams(p)
@@ -277,7 +281,7 @@ function Tracks({ serverId }: { serverId: number }) {
     }
   }, [])
   // The rows in view (and a few more); back at the top for another sort or filter.
-  const filterKey = JSON.stringify([filters, view.sort, view.desc])
+  const filterKey = JSON.stringify([filters, view.sort, view.desc, view.then])
   const [scrolled, setScrolled] = useState({ key: filterKey, start: 0, end: 40 })
   const range = scrolled.key === filterKey ? scrolled : { start: 0, end: 40 }
   const onScroll = () => {
@@ -307,7 +311,7 @@ function Tracks({ serverId }: { serverId: number }) {
   // what's drawn down by at most that many) to the last.
   const wantedPages: number[] = []
   for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
-  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
+  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, view.then ?? [], wantedPages)
   // Where the opened songs' versions go: under each where it is in the list now (it can move
   // as the list reloads: plays and ratings change), else where it was opened.
   const placeOf = (key: number, was: number): number => {
@@ -532,13 +536,30 @@ function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => voi
 
 function Header({ view, template, put }: { view: TracksView; template: string; put: (next: TracksView, save?: boolean) => void }) {
   const row = useRef<HTMLDivElement>(null)
-  // A header dragged sideways moves its column (dropped between two others); a click sorts.
+  // A header dragged sideways moves its column (dropped between two others); a click sorts by
+  // it (alone: the other way round if it already was); a shift-click sorts further by it,
+  // after those there are (up to three in all; the last one makes way), or turns it round.
   const order = useDragOrder('x', (id, to) => put(moved(view, id, to)))
   const cells = () => [...(row.current?.querySelectorAll<HTMLElement>('[data-col]') ?? [])]
-  const sortBy = (c: Column) => {
+  const then = view.then ?? []
+  const sortBy = (c: Column, further: boolean) => {
     if (!c.sort || order.wasDragged()) return
-    put({ ...view, sort: c.sort, desc: view.sort === c.sort ? !view.desc : Boolean(c.most) })
+    if (!further || c.sort === view.sort) {
+      const desc = view.sort === c.sort ? !view.desc : Boolean(c.most)
+      put({ ...view, sort: c.sort, desc, then: further ? then : [] })
+      return
+    }
+    const next: SortKey[] = then.some((k) => k.sort === c.sort)
+      ? then.map((k) => (k.sort === c.sort ? { ...k, desc: !k.desc } : k))
+      : [...then.slice(0, 1), { sort: c.sort, desc: Boolean(c.most) }]
+    put({ ...view, then: next })
   }
+  /** Where a column is among the sorts (0: the first; -1: not), and which way. */
+  const sortOf = (key: string | undefined): { at: number; desc: boolean } =>
+    key === view.sort ? { at: 0, desc: view.desc } : (() => {
+      const at = then.findIndex((k) => k.sort === key)
+      return { at: at < 0 ? -1 : at + 1, desc: at < 0 ? false : then[at].desc }
+    })()
   const dropAt = order.drag?.line ?? null
   const widen = (id: ColumnId, width: number | null, save: boolean) =>
     put(
@@ -562,28 +583,34 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
       </span>
       {view.columns.map((c) => {
         const col = COLUMNS[c.id]
-        const sorted = col.sort && view.sort === col.sort
+        const { at, desc } = sortOf(col.sort)
+        const sorted = at === 0
         return (
           <div
             key={c.id}
             data-col={c.id}
             role="columnheader"
             aria-sort={sorted ? (view.desc ? 'descending' : 'ascending') : undefined}
-            title={`${col.label}: drag to move`}
+            title={`${col.label}: ${col.sort ? 'click to sort, shift-click to sort further by it, ' : ''}drag to move`}
             onPointerDown={(e) => order.start(e, c.id, cells, () => row.current)}
             className={`group/h relative flex min-w-0 cursor-grab items-center touch-none ${order.drag?.id === c.id ? 'opacity-40' : ''}`}
           >
             {col.sort ? (
               <button
                 type="button"
-                onClick={() => sortBy(col)}
-                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${sorted ? 'text-text' : ''}`}
+                onClick={(e) => sortBy(col, e.shiftKey)}
+                aria-label={at > 0 ? `${col.label}, sorted ${ordinal(at + 1)}, ${desc ? 'descending' : 'ascending'}` : undefined}
+                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${at >= 0 ? 'text-text' : ''}`}
               >
                 <span className="truncate">{col.label}</span>
-                {sorted && (
-                  <svg viewBox="0 0 24 24" className={`size-3 shrink-0 ${view.desc ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                {at >= 0 && (
+                  <span className="relative inline-flex shrink-0">
+                    <svg viewBox="0 0 24 24" className={`size-3 ${desc ? '' : 'rotate-180'} ${at > 0 ? 'opacity-70' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                    {/* (Sorted further too: which sort each is, at the arrow's corner.) */}
+                    {then.length > 0 && <span className="absolute -right-1.5 -top-1.5 text-[9px] leading-none tabular-nums text-muted">{at + 1}</span>}
+                  </span>
                 )}
               </button>
             ) : (
@@ -1019,3 +1046,9 @@ function Filters({
     </div>
   )
 }
+
+/** "second", "third". */
+function ordinal(n: number): string {
+  return n === 2 ? 'second' : n === 3 ? 'third' : `${n}th`
+}
+
