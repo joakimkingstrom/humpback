@@ -273,9 +273,9 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
     assert next(t for t in page if t["title"].startswith("Karma"))["album_title"] == "OK Computer"
 
 
-async def test_a_rating_shows_at_once_though_lists_are_kept(app: FastAPI, plex: FakePlex) -> None:
-    """Each song's listed version is worked out once and kept a little while (a new sort or
-    page only sorts it); a rating forgets it, so a rating filter's list is right at once."""
+async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
+    """Nothing is kept between requests: a rating filter's list is right as soon as a track
+    has been rated."""
     from tests.fakes import CSRF
 
     owner, sid = await owner_with_library(app, plex)

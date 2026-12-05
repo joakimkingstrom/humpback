@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     database_url: str | None = None
     postgres_host: str = "db"
     postgres_port: int = 5432
+    # Database connections each process keeps open (DB_POOL_SIZE), and how many more it may
+    # open when busy (DB_POOL_OVERFLOW). The web app and the worker have a pool each, so
+    # Postgres needs room for twice the sum (its own limit is 100 unless changed).
+    db_pool_size: int = Field(default=10, ge=1)
+    db_pool_overflow: int = Field(default=20, ge=0)
+    # The web app stops a query that has run for this many seconds (0: never), so one that
+    # runs away doesn't keep a connection and a processor busy. Background jobs aren't limited.
+    db_statement_timeout: int = Field(default=60, ge=0)
     postgres_user: str = "plekstender"
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "plekstender"

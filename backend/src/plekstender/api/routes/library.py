@@ -259,27 +259,6 @@ async def _artists_by_country(
     return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
 
 
-def _release_type() -> Any:
-    """An album's release type in SQL, as `_release_types` works it out: its Subformat
-    (Compilation, Live…) if Plex set one, else its Format (Album, EP, Single), else Album."""
-
-    def first(kind: str) -> Any:
-        return (
-            select(func.min(Tag.name))
-            .select_from(ItemTag)
-            .join(Tag, ItemTag.tag_id == Tag.id)
-            .where(
-                ItemTag.server_id == Album.server_id,
-                ItemTag.rating_key == Album.rating_key,
-                Tag.kind == kind,
-            )
-            .correlate(Album)
-            .scalar_subquery()
-        )
-
-    return func.coalesce(first("subformat"), first("format"), literal("Album"))
-
-
 def album_has_tag(server_id: int, tag_id: int) -> ColumnElement[bool]:
     """The album has the tag, or its artist has it."""
     tagged = select(ItemTag.rating_key).where(
@@ -339,7 +318,7 @@ async def list_albums(
     or mood (the album's or its artist's) and by release type, and sorted."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Album, user.id, us)
-    kind = _release_type()
+    kind = Album.release_type
     filters = _album_filters(us, where, q, tag)
 
     def query(*columns: Any) -> Any:
@@ -469,7 +448,7 @@ async def album_index(
     state, cond, where = visible(Album, user.id, us)
     filters = _album_filters(us, where, q, tag)
     if release_type:
-        filters.append(_release_type() == release_type)
+        filters.append(Album.release_type == release_type)
     name = {
         "artist": func.coalesce(Artist.title_sort, Artist.title),
         "title": func.coalesce(Album.title_sort, Album.title),
@@ -695,7 +674,6 @@ async def get_tag(
             .limit(TAG_PAGE_LIMIT)
         )
     ).all()
-    types = await _release_types(db, us.server_id, [a.rating_key for a, *_ in album_rows])
 
     return TagDetail(
         id=tag.id,
@@ -715,7 +693,7 @@ async def get_tag(
                 track_count=a.track_count,
                 user_rating=rating,
                 plays=plays,
-                release_type=types.get(a.rating_key, "Album"),
+                release_type=a.release_type,
                 artist_rating_key=a.artist_rating_key,
                 artist_title=artist_title,
             )
@@ -779,29 +757,6 @@ async def _tags_for(db: DbDep, server_id: int, rating_key: int) -> list[TagOut]:
         .order_by(Tag.kind, Tag.name)
     )
     return [TagOut(id=i, kind=k, name=n) for i, k, n in rows.all()]
-
-
-async def _release_types(db: DbDep, server_id: int, keys: list[int]) -> dict[int, str]:
-    """Each album's release type: its Subformat (Compilation, Live…) if Plex set one,
-    else its Format (Album, EP, Single)."""
-    if not keys:
-        return {}
-    rows = await db.execute(
-        select(ItemTag.rating_key, Tag.kind, Tag.name)
-        .join(Tag, ItemTag.tag_id == Tag.id)
-        .where(
-            ItemTag.server_id == server_id,
-            ItemTag.rating_key.in_(keys),
-            Tag.kind.in_(RELEASE_KINDS),
-        )
-        .order_by(Tag.name)
-    )
-    found: dict[int, dict[str, str]] = {}
-    for key, kind, name in rows.all():
-        found.setdefault(key, {}).setdefault(kind, name)
-    return {
-        key: tags.get("subformat") or tags.get("format") or "Album" for key, tags in found.items()
-    }
 
 
 VIDEO_TYPES = {
@@ -877,7 +832,6 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
         .order_by(Album.year.nulls_last(), Album.title)
     )
     found = rows.all()
-    types = await _release_types(db, us.server_id, [a.rating_key for a, _, _ in found])
     videos = await album_videos(db, us.server_id, [a.rating_key for a, _, _ in found])
     ranks = await play_ranks(db, user_id, us, [a.rating_key for a, _, _ in found])
     return [
@@ -892,7 +846,7 @@ async def _albums(db: DbDep, user_id: int, us: UserServer, *filters: Any) -> lis
             user_rating=rating,
             plays=plays,
             play_rank=ranks.get(a.rating_key),
-            release_type=types.get(a.rating_key, "Album"),
+            release_type=a.release_type,
             video=(
                 f"/api/servers/{us.id}/library/albums/{a.rating_key}/video"
                 if a.rating_key in videos
@@ -1828,17 +1782,17 @@ async def _song_sources(
 
     rows = (await db.execute(query)).all()
     albums = {a.rating_key: a for _, _, a in rows}
-    types = await _release_types(db, us.server_id, list(albums))
-
-    def kind(a: Album) -> str:
-        return types.get(a.rating_key, "Album")
 
     def rank(a: Album) -> tuple[int, int, int]:
-        return (_SOURCE_TYPES[kind(a)], a.year if a.year is not None else 9999, a.rating_key)
+        return (
+            _SOURCE_TYPES[a.release_type],
+            a.year if a.year is not None else 9999,
+            a.rating_key,
+        )
 
     first: dict[tuple[str | None, str], Album] = {}
     for title, artist_key, candidate in rows:
-        if kind(candidate) not in _SOURCE_TYPES:
+        if candidate.release_type not in _SOURCE_TYPES:
             continue
         key = song(title, artist_key)
         if key not in first or rank(candidate) < rank(first[key]):
@@ -1875,7 +1829,7 @@ async def _song_sources(
             artist=artist_names.get(a.artist_rating_key) if a.artist_rating_key else None,
             year=a.year,
             thumb=a.thumb,
-            release_type=kind(a),
+            release_type=a.release_type,
             songs=len(counts[a.rating_key]),
             tracks=[
                 SourceSong(rating_key=t.rating_key, title=t.title, disc=t.disc, number=t.number)
@@ -2388,9 +2342,6 @@ async def song_versions(
         ).all()
         if core_title(row[0].title) == core
     ]
-    types = await _release_types(
-        db, us.server_id, [a.rating_key for _, _, _, a in rows if a is not None]
-    )
     rows.sort(
         key=lambda r: (
             r[3].year if r[3] is not None and r[3].year is not None else 9999,
@@ -2414,7 +2365,7 @@ async def song_versions(
                 album_title=a.title if a else None,
                 album_thumb=a.thumb if a else None,
                 year=a.year if a else None,
-                release_type=types.get(a.rating_key, "Album") if a else None,
+                release_type=a.release_type if a else None,
                 duration_ms=t.duration_ms,
                 user_rating=rating,
                 plays=plays,
