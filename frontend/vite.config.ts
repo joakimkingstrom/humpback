@@ -21,8 +21,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // One jsdom per worker, not one per test file (each file still runs in a context of its
-    // own): making 152 of them was nearly half of the run.
-    pool: 'vmThreads',
+    // own): making 152 of them was nearly half of the run. Worker processes, not threads:
+    // threads of one process share BroadcastChannel, and the TV tests heard each other.
+    pool: 'vmForks',
     setupFiles: ['./src/test/setup.ts'],
   },
 })
