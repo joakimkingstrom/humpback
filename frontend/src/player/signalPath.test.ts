@@ -54,7 +54,7 @@ it('grades what reaches the speakers, for the pill\'s colour', () => {
   expect(grade(mp3, out)).toBe('fair')
   expect(grade(mp3, out, null, true)).toBe('fair')
   expect(grade(flac, out, 'aac256')).toBe('fair')
-  expect(Object.values(GRADE_PILL).filter((c) => c.includes('improved'))).toEqual(['border-grade-improved/70 bg-grade-improved/10'])
+  expect(Object.values(GRADE_PILL).filter((c) => c.includes('improved'))).toEqual(['border-grade-improved/50 bg-grade-improved/15'])
 })
 
 it('says when a track is levelled', () => {

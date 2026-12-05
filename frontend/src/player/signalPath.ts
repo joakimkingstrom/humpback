@@ -53,10 +53,10 @@ export function grade(item: QueueItem, out: Output, target: Target | null = null
 /** A pill in a grade's colour: its border, softened, and a light tint of the same behind the
  * text (blue is `improved`'s alone). */
 export const GRADE_PILL: Record<Grade, string> = {
-  best: 'border-grade-best/70 bg-grade-best/10',
-  improved: 'border-grade-improved/70 bg-grade-improved/10',
-  good: 'border-grade-good/70 bg-grade-good/10',
-  fair: 'border-grade-fair/70 bg-grade-fair/10',
+  best: 'border-grade-best/50 bg-grade-best/15',
+  improved: 'border-grade-improved/50 bg-grade-improved/15',
+  good: 'border-grade-good/50 bg-grade-good/15',
+  fair: 'border-grade-fair/50 bg-grade-fair/15',
 }
 
 const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`
