@@ -333,13 +333,13 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
+  useEqualiser() // (drawn again when it's changed)
   if (!label) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
   // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
   const level = levelOfTrack(item)
-  useEqualiser() // (drawn again when it's changed)
   const eq = equalised()
   const how = summary(item, out, target, browserPlays(item), level, eq)
   return (
