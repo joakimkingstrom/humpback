@@ -5553,6 +5553,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today
+         * @description What happened on this day (the browser's), in your library and in music.
+         */
+        get: operations["today_api_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -13449,6 +13469,11 @@ export interface components {
             play_home_boxes?: {
                 [key: string]: components["schemas"]["HomeBox"];
             };
+            /**
+             * Today Charts
+             * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
+             */
+            today_charts?: ("billboard" | "uk" | "se")[];
         };
         /** PresetRoleIn */
         PresetRoleIn: {
@@ -16132,6 +16157,102 @@ export interface components {
             time_ms: number;
             /** Duration Ms */
             duration_ms: number;
+        };
+        /**
+         * TodayLibraryOut
+         * @description Something in your library that happened on this day.
+         */
+        TodayLibraryOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "born" | "died" | "formed" | "split";
+            /** Year */
+            year: number;
+            /**
+             * Years
+             * @description How many years ago.
+             */
+            years: number;
+            /**
+             * Title
+             * @description The album's title, or the artist's name.
+             */
+            title: string;
+            /**
+             * Artist
+             * @description An album's artist.
+             */
+            artist?: string | null;
+            /**
+             * Rating Key
+             * @description The album or the artist.
+             */
+            rating_key: number;
+            /** Artist Key */
+            artist_key?: number | null;
+            /** Thumb */
+            thumb?: string | null;
+        };
+        /** TodayOut */
+        TodayOut: {
+            /**
+             * Day
+             * @description "MM-DD".
+             */
+            day: string;
+            /** Library */
+            library: components["schemas"]["TodayLibraryOut"][];
+            /** Number Ones */
+            number_ones: components["schemas"]["TodayWorldOut"][];
+            /** Events */
+            events: components["schemas"]["TodayWorldOut"][];
+            /** Films */
+            films: components["schemas"]["TodayWorldOut"][];
+            /**
+             * Charts
+             * @description The charts shown (the person's choice).
+             */
+            charts: string[];
+            /**
+             * Pending
+             * @description Still being fetched: ask again shortly.
+             */
+            pending: boolean;
+        };
+        /**
+         * TodayWorldOut
+         * @description Something in music that happened on this day.
+         */
+        TodayWorldOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "number_one" | "event" | "film";
+            /** Year */
+            year: number;
+            /**
+             * Text
+             * @description The track (a number one), what happened, or the film.
+             */
+            text: string;
+            /**
+             * Artist
+             * @description A number one's artist.
+             */
+            artist?: string | null;
+            /**
+             * Chart
+             * @description A number one's chart.
+             */
+            chart?: string | null;
+            /**
+             * Link
+             * @description Its Wikipedia page.
+             */
+            link?: string | null;
         };
         /** TopItemOut */
         TopItemOut: {
@@ -26481,6 +26602,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    today_api_today_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                /** @description The browser's day. */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
+                };
             };
             /** @description Validation Error */
             422: {

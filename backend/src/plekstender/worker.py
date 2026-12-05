@@ -118,6 +118,34 @@ async def enqueue_news_refresh() -> None:
         pass
 
 
+# --- today in music ----------------------------------------------------------------------
+
+
+@app.periodic(cron="23 4 * * *", periodic_id="today")
+@app.task(queue="maintenance", queueing_lock="today")
+async def refresh_today(timestamp: int | None = None, days: list[str] | None = None) -> None:
+    """Each night (while anyone has the widget): Today in music's events, films, number ones
+    and artists' days, what's due of them (plekstender.today)."""
+    from plekstender import today
+
+    async with (
+        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        get_sessionmaker()() as db,
+    ):
+        done = await today.refresh(db, http, days)
+    if any(done.values()):
+        log.info("today in music: %s", done)
+
+
+async def enqueue_today_refresh(days: list[str] | None = None) -> None:
+    """Fetch what the widget is missing now (`days`: "MM-DD", the days whose events to fetch;
+    yesterday, today and tomorrow when not given)."""
+    try:
+        await refresh_today.defer_async(days=days)
+    except AlreadyEnqueued:
+        pass
+
+
 # --- sonic neighbours (Islands and Hubs) ------------------------------------------------
 
 
