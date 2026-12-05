@@ -11,7 +11,7 @@ has to be counted or taken in turn by all of them, moves here:
   minute at most).
 
 Revision ID: d1f6b3c8e479
-Revises: b8d4f1a6c257
+Revises: c9e5a2b7d368
 Create Date: 2026-12-05 23:00:00.000000
 """
 
@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d1f6b3c8e479"
-down_revision: str | None = "b8d4f1a6c257"
+down_revision: str | None = "c9e5a2b7d368"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
