@@ -186,3 +186,13 @@ it('keeps a sideways list at its start until it is scrolled', async () => {
   list.dispatchEvent(new Event('load'))
   expect(list.scrollLeft).toBe(300)
 })
+
+it("shows a widget's cog only while the page is being edited", async () => {
+  prefs = { play_home: ['todaynumberones'] }
+  show()
+  await screen.findByRole('region', { name: 'Number ones on this day' })
+  expect(screen.queryByRole('button', { name: 'Number ones on this day: settings' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Number ones on this day: settings' }))
+  expect(screen.getByRole('dialog', { name: 'Number ones on this day: settings' })).toBeTruthy()
+})

@@ -148,10 +148,10 @@ const SOURCES = {
   ),
 }
 
-/** Where it's from, at the bottom. */
+/** Where it's from, pinned to the bottom of the card (under the list, which scrolls). */
 function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
   return (
-    <p className="mt-3 px-1.5 text-xs text-muted">
+    <p className="mt-3 shrink-0 px-1.5 text-xs text-muted">
       From{' '}
       {sources.map((s, i) => (
         <span key={s}>
@@ -165,8 +165,20 @@ function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
 }
 
 /** A Today in music widget: today's, once it's in (`nothing`: what it says when there's
- * none); its list scrolls in its card. */
-function Today({ serverId, has, nothing, children }: { serverId: number; has: (t: Schemas['TodayOut']) => boolean; nothing: string; children: (t: Schemas['TodayOut']) => ReactNode }) {
+ * none); its list scrolls in its card, and where it's `from` stays at the card's bottom. */
+function Today({
+  serverId,
+  has,
+  nothing,
+  from,
+  children,
+}: {
+  serverId: number
+  has: (t: Schemas['TodayOut']) => boolean
+  nothing: string
+  from?: (keyof typeof SOURCES)[]
+  children: (t: Schemas['TodayOut']) => ReactNode
+}) {
   const found = useToday(serverId)
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
@@ -180,9 +192,12 @@ function Today({ serverId, has, nothing, children }: { serverId: number; has: (t
       <p className="text-sm text-muted">{nothing}</p>
     )
   return (
-    <div className="h-full overflow-y-auto overscroll-y-contain">
-      {children(today)}
-      {today.pending && <p className="mt-2 px-1.5 text-xs text-muted">More on its way…</p>}
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        {children(today)}
+        {today.pending && <p className="mt-2 px-1.5 text-xs text-muted">More on its way…</p>}
+      </div>
+      {from && <From sources={from} />}
     </div>
   )
 }
@@ -208,16 +223,13 @@ export function TodayReleases({ serverId }: { serverId: number }) {
 /** Births and deaths: your artists born, formed, split up or died on this day, newest first. */
 export function TodayPeople({ serverId }: { serverId: number }) {
   return (
-    <Today serverId={serverId} has={(t) => people(t).length > 0} nothing="None of your artists were born, formed, split up or died on this day.">
+    <Today serverId={serverId} has={(t) => people(t).length > 0} nothing="None of your artists were born, formed, split up or died on this day." from={['wikidata', 'musicbrainz']}>
       {(t) => (
-        <>
-          <ul aria-label="Births and deaths">
-            {people(t).map((x) => (
-              <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} />
-            ))}
-          </ul>
-          <From sources={['wikidata', 'musicbrainz']} />
-        </>
+        <ul aria-label="Births and deaths">
+          {people(t).map((x) => (
+            <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} />
+          ))}
+        </ul>
       )}
     </Today>
   )
@@ -227,16 +239,18 @@ export function TodayPeople({ serverId }: { serverId: number }) {
  * library where they're in it. */
 export function TodayNumberOnes({ serverId }: { serverId: number }) {
   return (
-    <Today serverId={serverId} has={(t) => t.number_ones.length > 0} nothing="No number ones found for this day (the cog chooses the charts).">
+    <Today
+      serverId={serverId}
+      has={(t) => t.number_ones.length > 0}
+      nothing="No number ones found for this day. To choose the charts, edit the page and click the cog."
+      from={['wikipedia']}
+    >
       {(t) => (
-        <>
-          <ul aria-label="Number ones">
-            {t.number_ones.map((x, i) => (
-              <NumberOne key={`${x.chart}-${x.year}`} item={x} again={t.number_ones[i - 1]?.year === x.year} />
-            ))}
-          </ul>
-          <From sources={['wikipedia']} />
-        </>
+        <ul aria-label="Number ones">
+          {t.number_ones.map((x, i) => (
+            <NumberOne key={`${x.chart}-${x.year}`} item={x} again={t.number_ones[i - 1]?.year === x.year} />
+          ))}
+        </ul>
       )}
     </Today>
   )
@@ -245,7 +259,7 @@ export function TodayNumberOnes({ serverId }: { serverId: number }) {
 /** On this day in music: what happened, and films about music out on this day, newest first. */
 export function TodayMore({ serverId }: { serverId: number }) {
   return (
-    <Today serverId={serverId} has={(t) => t.events.length + t.films.length > 0} nothing="Nothing found for this day.">
+    <Today serverId={serverId} has={(t) => t.events.length + t.films.length > 0} nothing="Nothing found for this day." from={['wikipedia', 'wikidata']}>
       {(t) => (
         <>
           {t.events.length > 0 && (
@@ -272,7 +286,6 @@ export function TodayMore({ serverId }: { serverId: number }) {
               </ul>
             </section>
           )}
-          <From sources={['wikipedia', 'wikidata']} />
         </>
       )}
     </Today>
