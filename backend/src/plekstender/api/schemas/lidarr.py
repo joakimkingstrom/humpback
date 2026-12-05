@@ -1,0 +1,146 @@
+"""Lidarr, and the automatic actions for new music."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+LidarrAccess = Literal["admins", "everyone"]
+
+
+class LidarrAdminOut(BaseModel):
+    configured: bool
+    url: str | None = None
+    root_folder: str | None = None
+    quality_profile_id: int | None = None
+    metadata_profile_id: int | None = None
+    access: LidarrAccess = "admins"
+
+
+class LidarrCheckIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+    api_key: str | None = Field(
+        default=None, max_length=100, description="Left out: the saved one."
+    )
+
+
+class LidarrFolderOut(BaseModel):
+    path: str
+    free_space: int | None = None
+
+
+class LidarrProfileOut(BaseModel):
+    id: int
+    name: str
+
+
+class LidarrOptionsOut(BaseModel):
+    """What the Lidarr at that address offers, to choose from."""
+
+    version: str
+    root_folders: list[LidarrFolderOut]
+    quality_profiles: list[LidarrProfileOut]
+    metadata_profiles: list[LidarrProfileOut]
+
+
+class LidarrIn(LidarrCheckIn):
+    root_folder: str = Field(min_length=1, max_length=500)
+    quality_profile_id: int
+    metadata_profile_id: int
+    access: LidarrAccess = "admins"
+
+
+class LidarrStatusOut(BaseModel):
+    available: bool = Field(description="Lidarr is connected and you may use it.")
+
+
+LidarrAlbumState = Literal["absent", "monitored", "unmonitored", "downloaded"]
+
+
+class LidarrStatesIn(BaseModel):
+    mbids: list[str] = Field(max_length=300, description="Release group MBIDs.")
+
+
+class LidarrAlbumIn(BaseModel):
+    mbid: str = Field(pattern=r"^[0-9a-f-]{36}$", description="The release group's MBID.")
+    search: bool = Field(
+        default=False,
+        description="Have Lidarr search its indexers and download the best now (else it's "
+        "only monitored: grabbed when it turns up, or chosen by hand).",
+    )
+
+
+class LidarrAlbumOut(BaseModel):
+    id: int
+    title: str
+    state: LidarrAlbumState
+
+
+class LidarrReleaseOut(BaseModel):
+    guid: str
+    indexer_id: int
+    indexer: str | None
+    title: str
+    size: int | None
+    quality: str | None
+    protocol: str | None = Field(description="torrent or usenet.")
+    seeders: int | None
+    leechers: int | None
+    age_days: int | None
+    approved: bool = Field(description="Lidarr would take it (its profile allows it).")
+    rejections: list[str]
+
+
+class LidarrGrabIn(BaseModel):
+    guid: str = Field(min_length=1, max_length=2000)
+    indexer_id: int
+
+
+class LidarrArtistOut(BaseModel):
+    mbid: str
+    name: str
+    disambiguation: str | None
+    kind: str | None = Field(description="Group, Person, ... as MusicBrainz says.")
+    overview: str | None = Field(description="The start of Lidarr's biography.")
+    in_lidarr: bool
+
+
+class LidarrArtistIn(BaseModel):
+    mbid: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    monitor: Literal["none", "future", "latest", "all"] = Field(
+        default="future",
+        description="Which albums Lidarr gets: none yet, new ones, the latest and new ones, "
+        "or all.",
+    )
+    search: bool = Field(default=False, description="Look for the monitored albums now.")
+
+
+class LidarrArtistAddedOut(BaseModel):
+    id: int
+    name: str
+
+
+class NewMusicLyricsWrite(BaseModel):
+    sidecar: bool = Field(default=True, description="A .lrc (synced) or .txt next to each song.")
+    lyricsfile: bool = Field(default=False, description="A .lyricsfile.yaml next to each song.")
+    embedded: bool = Field(default=False, description="The plain lyrics in each song's tags.")
+    overwrite: bool = Field(default=False, description="Replace lyrics the files already have.")
+
+
+class NewMusicIn(BaseModel):
+    logos: bool = Field(description="fanart.tv's most liked logo for new artists.")
+    covers: bool = Field(description="The best cover match for new albums.")
+    lyrics: bool = Field(description="Look up lyrics for new albums' songs.")
+    lyrics_write: NewMusicLyricsWrite | None = Field(
+        default=None,
+        description="Where found lyrics are written (tag editing on); none: only looked up.",
+    )
+
+
+class NewMusicOut(NewMusicIn):
+    since: dt.datetime | None = Field(description="Added to Plex after this counts as new.")
+    fanart_ready: bool = Field(description="fanart.tv has an API key (logos need one).")
+    folder_ready: bool = Field(description="The music folder is set up (lyrics need it).")
+    tag_editing: bool = Field(description="Tag editing is on (writing lyrics needs it).")

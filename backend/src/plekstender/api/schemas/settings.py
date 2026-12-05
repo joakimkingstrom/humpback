@@ -1,0 +1,468 @@
+"""Each account's settings and preferences: the player, Play's background, the sidebar,
+the Tracks view, the home page, the intro game, releases, gig playlists."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from plekstender.player.transcode import Quality
+
+
+class GameSettings(BaseModel):
+    """Guess the intro, per account."""
+
+    round_seconds: Literal[15, 20, 25, 30] = Field(default=30, description="Length of a round.")
+    max_guesses: int = Field(default=3, ge=0, le=10, description="Guesses per round; 0 = any.")
+    artist_feedback: bool = Field(
+        default=True, description="Song and album modes: say whether the artist guessed is right."
+    )
+    playlist: str = Field(
+        default="Guess the intro",
+        min_length=1,
+        max_length=100,
+        description="The Plex playlist songs are added to (created when missing).",
+    )
+    popularity: Literal["popular", "mixed", "deep"] = Field(
+        default="popular", description="Well-known songs, any, or deep cuts."
+    )
+
+
+BestCoverSource = Literal["deezer", "itunes", "tidal", "coverartarchive"]
+CoverTab = Literal[
+    "deezer", "itunes", "coverartarchive", "tidal", "fanart", "plex", "search", "upload"
+]  # fmt: skip
+BEST_COVER_SOURCES: tuple[BestCoverSource, ...] = ("deezer", "itunes", "tidal", "coverartarchive")
+
+
+ReleaseKind = Literal["album", "ep", "single", "live", "compilation", "other"]
+
+
+def _default_release_kinds() -> list[ReleaseKind]:
+    return ["album", "ep"]
+
+
+class ReleaseSettings(BaseModel):
+    """Library -> Releases, per account."""
+
+    kinds: list[ReleaseKind] = Field(
+        default_factory=_default_release_kinds, max_length=6, description="Kinds shown."
+    )
+    follow_rating: int = Field(
+        default=8,
+        ge=0,
+        le=10,
+        description="Follow artists rated this or more (0-10, half stars = 1); 0: not by rating.",
+    )
+    follow_top: int = Field(
+        default=50, ge=0, le=5000, description="Follow your N most played artists; 0: none."
+    )
+
+
+class GigPlaylistSettings(BaseModel):
+    """Playlists made for gigs (in Plex), per account."""
+
+    before: bool = Field(
+        default=False,
+        description="Before a starred gig: the songs the artists have been playing lately.",
+    )
+    after: bool = Field(default=False, description="After a gig you went to: its setlist.")
+    delete_after: int = Field(
+        default=0,
+        ge=0,
+        le=365,
+        description="Delete gig playlists this many units after the gig; 0: keep them.",
+    )
+    delete_unit: Literal["days", "weeks", "months"] = Field(
+        default="weeks", description="The unit of delete_after."
+    )
+
+
+class GigPlaylistOut(BaseModel):
+    kind: Literal["before", "after"]
+    gig_date: dt.date
+    songs: int = Field(description="Songs found in the library (0: none, so no playlist).")
+    playlist_id: int | None = Field(description="None: none made, or deleted since.")
+    name: str | None
+    server_id: int | None = Field(description="The server (your connection) it's on.")
+    status: str | None
+
+
+class GigPlaylistsOut(BaseModel):
+    setlistfm: bool = Field(description="setlist.fm is set up (an admin's key): needed.")
+    items: list[GigPlaylistOut] = Field(description="The latest, newest gig first.")
+
+
+CoverFamily = Literal[
+    "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "white", "grey", "black"
+]
+
+
+class BackgroundSettings(BaseModel):
+    """Album covers slowly panning behind the pages."""
+
+    mode: Literal["off", "covers", "colour"] = Field(
+        default="off",
+        description="covers: light covers in light mode, dark ones in dark mode; colour: only "
+        "covers of one colour family.",
+    )
+    family: CoverFamily = Field(default="blue", description="The colour, in colour mode.")
+    speed: Literal["slow", "normal", "fast"] = Field(
+        default="normal", description="How long each cover stays (about 30, 22 or 14 s)."
+    )
+    blur: int = Field(
+        default=0,
+        ge=0,
+        le=24,
+        description="How much the covers are blurred behind the page's content (px; 0: not at "
+        "all), fading out towards its edges.",
+    )
+
+
+class BackgroundCover(BaseModel):
+    rating_key: int
+    thumb: str
+    title: str = Field(default="", description="The album's.")
+    artist: str | None = Field(default=None, description="Its album artist.")
+    artist_rating_key: int | None = None
+
+
+class PlayerSettings(BaseModel):
+    """The player's settings (Settings → Player), per account."""
+
+    tap: Literal["one", "two"] = Field(
+        default="one",
+        description="1-tap: a cover's play button plays it and its … opens the quick menu. "
+        "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
+    )
+    hold: Literal["next", "queue", "menu", "artist", "album"] = Field(
+        default="next",
+        description="In Play, holding a track, an album or an artist: play it next, add it to "
+        "the queue, open the quick menu, or go to its artist's or album's page.",
+    )
+    hold_ms: int = Field(
+        default=1000, ge=700, le=3000, description="How long a hold is (ms), until it acts."
+    )
+    hold_swap: bool = Field(
+        default=False,
+        description="Swapped: a click on what plays does the hold's action, and holding it plays "
+        "it (with nothing playing yet, a click still plays).",
+    )
+    mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
+    cover_side: Literal["left", "right"] = Field(
+        default="left", description="Now playing: the cover on the left or the right."
+    )
+    track_list: Literal["flip", "fade"] = Field(
+        default="flip",
+        description="Now playing: a click on the cover turns it over to the track list, or "
+        "fades it in.",
+    )
+    sidebar: bool = Field(
+        default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
+    )
+    artist_hero: Literal["standard", "large", "whole"] = Field(
+        default="standard",
+        description="Play mode: how much of an artist's picture their page shows at first "
+        "(the nearest size the picture allows).",
+    )
+    fades: bool = Field(
+        default=True,
+        description="Sweet fades: each song fades into the next, overlapping its quiet ending "
+        "with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay "
+        "gapless.",
+    )
+    fade_seconds: int = Field(default=15, ge=5, le=30, description="The longest a fade is.")
+    skip_fade: bool = Field(
+        default=False,
+        description="A click on Next (and Previous, or a song in the queue) fades into the "
+        "next song, rather than skipping at once.",
+    )
+    hold_fade: bool = Field(
+        default=True,
+        description="A long press on Next fades into the next song, rather than skipping at once.",
+    )
+    skip_fade_seconds: int = Field(
+        default=3, ge=1, le=10, description="How long a fade when you skip takes."
+    )
+    autoplay: bool = Field(
+        default=True,
+        description="When what you started ends (an album, a playlist, an artist, a mix; not "
+        "tracks picked one by one), something carries on: see autoplay_albums.",
+    )
+    autoplay_albums: Literal["next", "previous", "radio"] = Field(
+        default="next",
+        description="After an album: the artist's next album (by release date), their "
+        "previous one, or a radio of its last track. Anything else, and an album with none "
+        "before or after it: a radio of the last track.",
+    )
+    history: bool = Field(
+        default=True,
+        description="What plays here goes into Plex's history (and from there into Plekstender's "
+        "and any scrobbling). Off: nothing played here is recorded, for trying things out (a "
+        "staging build) or listening privately.",
+    )
+    autoplay_recent: bool = Field(
+        default=False,
+        description="Whether what autoplay starts goes into Play's Recently played.",
+    )
+    radio_degrees: int = Field(
+        default=2,
+        ge=1,
+        le=6,
+        description="Plex's radios: how far they roam from where they started (degrees of "
+        "separation: 1 close by ... 6 far and wide).",
+    )
+    moar_mode: Literal["artist", "alike"] = Field(
+        default="artist",
+        description="MOAR!: another song by the playing artist, or one that sounds like it.",
+    )
+    quality: Quality = Field(
+        default="original",
+        description="How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC "
+        "16-bit), or AAC at a bitrate. Higher files are converted.",
+    )
+    quality_mobile: Quality = Field(
+        default="original",
+        description="The same on mobile data (where the browser says so: Chrome on Android; "
+        "elsewhere `quality` is used).",
+    )
+    loudness: bool = Field(
+        default=False,
+        description="Loudness levelling: each track played at the same loudness (Plex's "
+        "analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the "
+        "album's).",
+    )
+    preamp_db: int = Field(
+        default=0, ge=-12, le=12, description="Levelling: dB to add to the reference level."
+    )
+    limiter: bool = Field(
+        default=True,
+        description="Levelling: a limiter at the end, so a track turned up never clips.",
+    )
+    dsd_gain_db: int = Field(
+        default=0, ge=0, le=12, description="dB added to DSD files (they're quiet as PCM)."
+    )
+    headroom_db: int = Field(
+        default=0,
+        ge=0,
+        le=12,
+        description="Levelling without the limiter: dB everything is turned down, so the "
+        "loudest have room before they clip.",
+    )
+    downmix: bool = Field(default=False, description="Multichannel files (5.1…) played as stereo.")
+    moar_pick: float = Field(
+        default=0.5,
+        ge=0,
+        le=1,
+        description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
+        "your ratings together).",
+    )
+
+
+SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]
+
+
+class SidebarSection(BaseModel):
+    id: SidebarSectionId
+    shown: bool = True
+    count: int | None = Field(
+        default=None, ge=1, le=50, description="At most this many items (None: all of them)."
+    )
+
+
+def _sidebar_sections() -> list[SidebarSection]:
+    return [
+        SidebarSection(id="sessions"),
+        SidebarSection(id="pinned"),
+        SidebarSection(id="recent", count=5),
+        SidebarSection(id="radios"),
+        SidebarSection(id="playlists"),
+    ]
+
+
+class SidebarLayout(BaseModel):
+    """Play's sidebar, as each person has it: its sections (in order, shown or not, how many
+    items each), and the items taken off it (a swipe right)."""
+
+    sections: list[SidebarSection] = Field(default_factory=_sidebar_sections, max_length=10)
+    hidden: list[str] = Field(
+        default_factory=list,
+        max_length=300,
+        description='Items taken off the sidebar, by kind and key ("playlist:4", "radio:2", …).',
+    )
+
+
+class Pin(BaseModel):
+    """Something pinned to Play's sidebar, with what the sidebar shows for it."""
+
+    kind: Literal["album", "artist", "playlist", "station"]
+    key: str = Field(
+        min_length=1,
+        max_length=300,
+        description="The album's, artist's or Plex playlist's rating key, or a station's key.",
+    )
+    title: str = Field(max_length=500)
+    subtitle: str | None = Field(default=None, max_length=500)
+    thumb: str | None = Field(default=None, max_length=1000)
+
+
+TrackColumnId = Literal[
+    "number",
+    "title",
+    "artist",
+    "album",
+    "year",
+    "length",
+    "plays",
+    "recent",
+    "last_played",
+    "rating",
+    "added",
+    "popularity",
+    "genre",
+    "format",
+    "size",
+    "lyrics",
+    "cover",
+]
+
+
+class TracksColumn(BaseModel):
+    id: TrackColumnId
+    width: int = Field(ge=40, le=800, description="In pixels.")
+
+
+class TracksView(BaseModel):
+    """Play's Tracks page, as each person has it."""
+
+    columns: list[TracksColumn] = Field(min_length=1, max_length=20)  # (each column once)
+    sort: str = Field(default="artist", max_length=20)
+    desc: bool = False
+
+
+class HomeBox(BaseModel):
+    """A widget's size on Play's home: its width in sixths of the page (a third, a half, two
+    thirds or the whole) and its height in rows (a row of tiles with their titles)."""
+
+    w: Literal[2, 3, 4, 6] = 3
+    h: Literal[1, 2, 3] = 1
+
+
+TodayChart = Literal["billboard", "uk", "se"]
+TODAY_CHARTS: tuple[TodayChart, ...] = ("billboard", "uk", "se")
+
+
+class Preferences(BaseModel):
+    """Per-user settings, stored on the account so they follow the user across devices."""
+
+    accent: str | None = Field(
+        default=None,
+        pattern=r"^#[0-9a-f]{6}$",
+        description="Accent colour; None = the brand amber.",
+    )
+    skip_threshold: int = Field(
+        default=80,
+        ge=10,
+        le=95,
+        description=(
+            "A play counts as skipped when less than this % of the track was heard and "
+            "another track started straight after."
+        ),
+    )
+    phone_start: Literal["rate", "home"] = Field(
+        default="rate", description="The page the app opens on, on a phone."
+    )
+    game: GameSettings = Field(default_factory=GameSettings)
+    releases: ReleaseSettings = Field(default_factory=ReleaseSettings)
+    gig_playlists: GigPlaylistSettings = Field(default_factory=GigPlaylistSettings)
+    theme: Literal["dark", "light"] | None = Field(
+        default=None, description="Light or dark on every device; None: each browser's own choice."
+    )
+    achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
+    player: PlayerSettings = Field(default_factory=PlayerSettings)
+    play_pins: list[Pin] = Field(
+        default_factory=list, max_length=60, description="Play's sidebar: what's pinned."
+    )
+    play_recent: list[Pin] = Field(
+        default_factory=list,
+        max_length=30,
+        description="Play's sidebar: the albums, playlists and radios played lately, newest first.",
+    )
+    play_sidebar: SidebarLayout = Field(default_factory=lambda: SidebarLayout())
+    background: BackgroundSettings = Field(default_factory=BackgroundSettings)
+    lyrics_icons: bool = Field(
+        default=False,
+        description="Small icons on song and album rows: what lyrics their files have.",
+    )
+    track_previews: bool = Field(
+        default=False,
+        description="A play button on song rows (album and artist pages): a 40-second preview.",
+    )
+    instance_notifications: bool = Field(
+        default=True, description="Admins: notifications about this Plekstender's services."
+    )
+    cover_source: Literal[
+        "deezer", "itunes", "coverartarchive", "tidal", "fanart", "plex", "search"
+    ] = Field(default="deezer", description="Album covers: the source an album opens on.")
+    best_cover_sources: list[BestCoverSource] = Field(
+        default_factory=lambda: list(BEST_COVER_SOURCES),
+        min_length=1,
+        max_length=4,
+        description="Album covers: where a best match may come from.",
+    )
+    cover_tabs: list[CoverTab] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Album covers: the sources' tabs in this order (others after them).",
+    )
+    square_covers: bool = Field(
+        default=False,
+        description="Album covers: crop a cover chosen by hand to a square, unless unticked "
+        "(best matches always are).",
+    )
+    cover_colours: bool = Field(
+        default=False,
+        description="The whole app takes its colours from the cover that's playing, changing "
+        "slowly from track to track (stopping goes back to the accent chosen).",
+    )
+    shortcuts: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=60,
+        description='Keyboard shortcuts changed from their keys as they come ("next": "Shift+N"), '
+        "by what they do.",
+    )
+    play_home: list[str] | None = Field(
+        default=None,
+        description="Play mode's home: the widgets shown, in order (None: the standard set).",
+        max_length=40,
+    )
+    tracks_view: TracksView | None = Field(
+        default=None,
+        description="Play's Tracks page: its columns (in order, with their widths) and sort; "
+        "None: as it comes.",
+    )
+    play_home_sizes: dict[str, Literal["s", "m", "l"]] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's size (small, medium, large; medium unless "
+        "said), by widget.",
+        max_length=40,
+    )
+    play_home_boxes: dict[str, HomeBox] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's width and height, by widget (those not "
+        "here: from `play_home_sizes`, else the widget's own).",
+        max_length=40,
+    )
+    today_charts: list[TodayChart] = Field(
+        default_factory=lambda: list(TODAY_CHARTS),
+        max_length=3,
+        description="Play's Today in music: the charts whose number ones it shows (Billboard "
+        "Hot 100, the UK singles chart, Sverigetopplistan).",
+    )
+    tour_offered: bool | None = Field(
+        default=None,
+        description="The tour (Show me around): False until it's been offered, once, to a new "
+        "account; None for accounts from before it (never offered).",
+    )
