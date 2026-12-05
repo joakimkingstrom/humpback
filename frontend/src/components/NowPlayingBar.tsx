@@ -1,4 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { menuProps } from '../player/quickMenu'
@@ -34,7 +45,18 @@ import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openNowPlaying } from '../player/nowPlaying'
 import { grade, GRADE_PILL, signalPath, summary } from '../player/signalPath'
-import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
+import {
+  BAR_HEIGHT,
+  between,
+  curve,
+  geometry,
+  linePoints,
+  MINI_SIZES,
+  playedPath,
+  trackPath,
+  type Geometry,
+  type MiniSize,
+} from '../player/shape'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
 import { QueueList } from './QueuePanel'
 import { CastButton } from './CastButton'
@@ -96,7 +118,17 @@ function useMiniPlayer(): [MiniSize | null, (on: boolean) => void] {
 
 const MOVE = curve()
 
-function Frame({ player, item, mini, setMini }: { player: PlayerState; item: QueueItem; mini: MiniSize | null; setMini: (on: boolean) => void }) {
+function Frame({
+  player,
+  item,
+  mini,
+  setMini,
+}: {
+  player: PlayerState
+  item: QueueItem
+  mini: MiniSize | null
+  setMini: (on: boolean) => void
+}) {
   const frame = useRef<HTMLElement>(null)
   const clip = useRef<HTMLDivElement>(null)
   const cover = useRef<HTMLDivElement>(null)
@@ -195,8 +227,16 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
   const busy = player.status === 'playing' || player.status === 'loading'
   const src = imageUrl(player.serverId!, item.thumb, 320)
   return (
-    <section ref={frame} aria-label="Now playing" className="np-in fixed z-30 max-md:hidden" style={{ left: 0, bottom: 0, width: '100%', height: BAR_HEIGHT }}>
-      <div ref={clip} className="absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <section
+      ref={frame}
+      aria-label="Now playing"
+      className="np-in fixed z-30 max-md:hidden"
+      style={{ left: 0, bottom: 0, width: '100%', height: BAR_HEIGHT }}
+    >
+      <div
+        ref={clip}
+        className="absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
           <SongText item={item} serverId={player.serverId} />
           <Controls player={player} />
@@ -214,7 +254,12 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
           </div>
         </div>
       </div>
-      <div ref={cover} data-np-cover className="group/mini absolute overflow-hidden bg-surface-2 shadow" style={{ left: 10, top: 10, width: 56, height: 56 }}>
+      <div
+        ref={cover}
+        data-np-cover
+        className="group/mini absolute overflow-hidden bg-surface-2 shadow"
+        style={{ left: 10, top: 10, width: 56, height: 56 }}
+      >
         {src && <img src={src} alt="" className="size-full object-cover" draggable={false} />}
         {!isMini && !mini && (
           <Tooltip content="Now playing" className="absolute inset-0">
@@ -231,25 +276,44 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
         {isMini && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover/mini:opacity-100 focus-within:opacity-100">
             <Tooltip content={busy ? 'Pause' : 'Play'}>
-              <button type="button" aria-label={busy ? 'Pause' : 'Play'} onClick={toggle} className="flex size-10 items-center justify-center rounded-full bg-white/90 text-black">
+              <button
+                type="button"
+                aria-label={busy ? 'Pause' : 'Play'}
+                onClick={toggle}
+                className="flex size-10 items-center justify-center rounded-full bg-white/90 text-black"
+              >
                 <PlayPauseGlyph busy={busy} />
               </button>
             </Tooltip>
             <Tooltip content="Back to the bar" className="absolute right-1 top-1">
-              <button type="button" aria-label="Back to the bar" onClick={() => setMini(false)} className="flex size-6 items-center justify-center rounded-full bg-black/50 text-white">
+              <button
+                type="button"
+                aria-label="Back to the bar"
+                onClick={() => setMini(false)}
+                className="flex size-6 items-center justify-center rounded-full bg-black/50 text-white"
+              >
                 <Icon d="M15 3h6v6M21 3l-7 7" className="size-3.5" />
               </button>
             </Tooltip>
           </div>
         )}
       </div>
-      <svg className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''} ${curved ? 'np-curved' : ''}`} width="1" height="1" aria-hidden>
+      <svg
+        className={`pointer-events-none absolute left-0 top-0 overflow-visible ${hot ? 'np-hot' : ''} ${curved ? 'np-curved' : ''}`}
+        width="1"
+        height="1"
+        aria-hidden
+      >
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {curvable && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
-      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} action={player.noteAction} mini={Boolean(mini)} />}
+      {player.error ? (
+        <ErrorLine text={player.error} mini={Boolean(mini)} />
+      ) : (
+        player.note && <NoteLine text={player.note} action={player.noteAction} mini={Boolean(mini)} />
+      )}
     </section>
   )
 }
@@ -274,7 +338,14 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
  * narrower window, or a longer title, they make way rather than cut the words short). */
 function SongText({ item, serverId }: { item: QueueItem; serverId: number | null }) {
   const stars = serverId !== null && (
-    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-6" onRated={(r) => setItemRating(item.rating_key, r)} />
+    <RateStars
+      serverId={serverId}
+      ratingKey={item.rating_key}
+      value={item.user_rating}
+      label={`Rate ${item.title}`}
+      size="size-6"
+      onRated={(r) => setItemRating(item.rating_key, r)}
+    />
   )
   const link = 'hover:text-text hover:underline'
   const root = useRef<HTMLDivElement>(null)
@@ -305,7 +376,18 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
         <div
           className="truncate text-sm font-semibold"
           {...(serverId !== null
-            ? menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })
+            ? menuProps({
+                kind: 'song',
+                serverId,
+                key: item.rating_key,
+                title: item.title,
+                artist: item.artist,
+                album: item.album,
+                albumKey: item.album_rating_key,
+                artistKey: item.artist_rating_key,
+                thumb: item.thumb,
+                queueItem: item.item_id,
+              })
             : {})}
         >
           {item.title}
@@ -315,7 +397,9 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
             <Link
               to={`/library/artists/${item.artist_rating_key}`}
               className={link}
-              {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
+              {...(serverId !== null
+                ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })
+                : {})}
             >
               {item.artist}
             </Link>
@@ -331,7 +415,15 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
                   to={`/library/albums/${item.album_rating_key}`}
                   className={link}
                   {...(serverId !== null
-                    ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
+                    ? menuProps({
+                        kind: 'album',
+                        serverId,
+                        key: item.album_rating_key,
+                        title: item.album,
+                        artist: item.artist,
+                        artistKey: item.artist_rating_key,
+                        thumb: item.thumb,
+                      })
                     : {})}
                 >
                   {item.album}
@@ -504,7 +596,9 @@ function IconButton({
         {...press}
         onDoubleClick={() => !disabled && onDoubleClick?.()}
         className={`relative flex size-9 items-center justify-center rounded-full transition-colors ${
-          disabled ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
+          disabled
+            ? 'cursor-not-allowed text-muted opacity-40'
+            : `hover:bg-surface-2 ${pressed ? 'text-accent' : 'text-muted hover:text-text'}`
         } ${className}`}
       >
         {children}
@@ -524,12 +618,25 @@ function HistoryButton() {
   return (
     <IconButton
       label={on ? 'Plays are recorded' : 'Plays aren’t recorded'}
-      tip={on ? 'Plays go into Plex’s history (and scrobbles): click to stop that while trying things' : 'Not recorded: nothing played here goes into Plex’s history or scrobbles. Click to record again'}
+      tip={
+        on
+          ? 'Plays go into Plex’s history (and scrobbles): click to stop that while trying things'
+          : 'Not recorded: nothing played here goes into Plex’s history or scrobbles. Click to record again'
+      }
       pressed={!on}
       onClick={() => save.mutate({ player: { ...settings, history: !on } })}
       className={on ? '' : '!text-warn'}
     >
-      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className="size-[18px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5M12 7v5l3 2" />
         {!on && <path d="M3 3l18 18" />}
       </svg>
@@ -607,7 +714,16 @@ function Controls({ player }: { player: PlayerState }) {
 
 function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d={d} />
     </svg>
   )
@@ -725,7 +841,10 @@ const NOTE_PLACE = (mini: boolean) => (mini ? 'fixed bottom-4 right-4 z-40' : 'a
 /** A passing word ("MOAR! … plays next"). */
 function NoteLine({ text, action, mini }: { text: string; action: { label: string; run: () => void } | null; mini: boolean }) {
   return (
-    <div role="status" className={`${NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg`}>
+    <div
+      role="status"
+      className={`${NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg`}
+    >
       <span className="truncate">{text}</span>
       {action && (
         <button type="button" onClick={action.run} className="shrink-0 font-semibold text-accent hover:underline">
@@ -777,7 +896,11 @@ function QueueButton({ player }: { player: PlayerState }) {
     if (queue.pinned) setOpen(false)
   }, [queue.pinned])
   const side = queue.pinned && queue.shown
-  const tip = side ? 'Hide the queue (it stays pinned)' : queue.pinned ? 'The queue (pinned to the side)' : "What's playing next (double-click to pin it to the side)"
+  const tip = side
+    ? 'Hide the queue (it stays pinned)'
+    : queue.pinned
+      ? 'The queue (pinned to the side)'
+      : "What's playing next (double-click to pin it to the side)"
   return (
     <div ref={box} className="relative">
       <IconButton
@@ -796,7 +919,10 @@ function QueueButton({ player }: { player: PlayerState }) {
       {open &&
         // (In the page, not the bar: the bar's blur would keep it inside the bar.)
         createPortal(
-          <div ref={list} className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+          <div
+            ref={list}
+            className="fixed bottom-[86px] right-4 z-40 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl"
+          >
             <QueueList player={player} pinned={false} onSaved={() => setOpen(false)} />
           </div>,
           document.body,
@@ -809,7 +935,11 @@ function QueueButton({ player }: { player: PlayerState }) {
  * double-click pins it. */
 function InfoButton() {
   const { info } = usePanels()
-  const tip = info.shown ? `Hide About and lyrics${info.pinned ? ' (it stays pinned)' : ''}` : info.pinned ? 'About and lyrics (pinned)' : 'About and lyrics (double-click to pin it)'
+  const tip = info.shown
+    ? `Hide About and lyrics${info.pinned ? ' (it stays pinned)' : ''}`
+    : info.pinned
+      ? 'About and lyrics (pinned)'
+      : 'About and lyrics (double-click to pin it)'
   return (
     <IconButton
       label="About and lyrics"
@@ -833,7 +963,11 @@ function Volume({ player }: { player: PlayerState }) {
   return (
     <div className="hidden items-center gap-1 sm:flex">
       <IconButton label={player.muted ? 'Unmute' : 'Mute'} onClick={toggleMute}>
-        {level === 0 ? <Icon d="M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6" /> : <Icon d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />}
+        {level === 0 ? (
+          <Icon d="M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6" />
+        ) : (
+          <Icon d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+        )}
       </IconButton>
       <input
         type="range"

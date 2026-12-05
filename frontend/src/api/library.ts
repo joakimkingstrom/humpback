@@ -352,7 +352,10 @@ export function useMarkCover(serverId: number, key: number) {
       return unwrap(
         mark === 'forget'
           ? api.DELETE('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params })
-          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params, body: { rating_key: null, cover: mark === 'cover' } }),
+          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', {
+              params,
+              body: { rating_key: null, cover: mark === 'cover' },
+            }),
       )
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),

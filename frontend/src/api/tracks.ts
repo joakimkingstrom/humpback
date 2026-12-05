@@ -42,7 +42,14 @@ const trackKeys = {
 
 /** The pages with these rows in them (and always the first: it has the total and the file
  * types), keyed by page number. */
-export function useTrackPages(serverId: number, filters: TrackFilters, sort: TrackSort, desc: boolean, further: SortKey[], pages: number[]) {
+export function useTrackPages(
+  serverId: number,
+  filters: TrackFilters,
+  sort: TrackSort,
+  desc: boolean,
+  further: SortKey[],
+  pages: number[],
+) {
   const wanted = [...new Set([0, ...pages])]
   const then = further.map((k) => (k.desc ? `${k.sort}:desc` : k.sort))
   const results = useQueries({

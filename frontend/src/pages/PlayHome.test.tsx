@@ -210,7 +210,10 @@ it('keeps a sideways list at its start until it is scrolled', async () => {
 })
 
 it('lets a tall widget have two beside it, one above the other', async () => {
-  prefs = { play_home: ['added', 'yearago', 'hubs'], play_home_boxes: { added: { w: 4, h: 1 }, yearago: { w: 2, h: 2 }, hubs: { w: 4, h: 1 } } }
+  prefs = {
+    play_home: ['added', 'yearago', 'hubs'],
+    play_home_boxes: { added: { w: 4, h: 1 }, yearago: { w: 2, h: 2 }, hubs: { w: 4, h: 1 } },
+  }
   show()
   // (As many of the grid's rows as it's tall: the others take one each.)
   expect((await screen.findByRole('region', { name: 'A year ago' })).style.gridRow).toBe('span 2')

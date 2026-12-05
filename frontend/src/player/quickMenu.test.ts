@@ -39,7 +39,9 @@ it('has a song’s, with its versions only when there are some', () => {
 it('lets an admin mark a song as a cover', () => {
   const cover = vi.fn()
   expect(ids(song, ctx({ cover }))).toEqual(['play', 'radio', 'cover', 'album', 'artist'])
-  menuItems(song, ctx({ cover })).find((i) => i.id === 'cover')!.action()
+  menuItems(song, ctx({ cover }))
+    .find((i) => i.id === 'cover')!
+    .action()
   expect(cover).toHaveBeenCalled()
 })
 

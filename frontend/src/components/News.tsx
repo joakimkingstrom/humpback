@@ -3,7 +3,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
-import { useAddNewsFeed, useMyNews, useNews, useNewsAdmin, useNewsSources, useRemoveNewsFeed, useSwitchNews, useSwitchSuggested } from '../api/news'
+import {
+  useAddNewsFeed,
+  useMyNews,
+  useNews,
+  useNewsAdmin,
+  useNewsSources,
+  useRemoveNewsFeed,
+  useSwitchNews,
+  useSwitchSuggested,
+} from '../api/news'
 import { formatRelative } from '../format'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
@@ -94,7 +103,10 @@ export function NewsSources() {
   // (from the account, which changes as soon as a switch is turned)
   const out = (me.data?.preferences?.news_left_out ?? sources.filter((f) => f.left_out).map((f) => f.id)).filter((id) => known.has(id))
   const turn = (id: number, on: boolean) =>
-    save.mutate({ news_left_out: on ? out.filter((x) => x !== id) : [...out, id] }, { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) })
+    save.mutate(
+      { news_left_out: on ? out.filter((x) => x !== id) : [...out, id] },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+    )
   return (
     <div>
       <p className="mb-2 text-sm font-semibold">News from</p>

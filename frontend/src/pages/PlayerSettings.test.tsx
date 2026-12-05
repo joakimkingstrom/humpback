@@ -54,7 +54,7 @@ it('turns loudness levelling on, with the preamp and the rest', async () => {
   await waitFor(() => expect(saved.at(-1)).toMatchObject({ player: { downmix: true } }))
 })
 
-it("splits Playing into its parts, each its own page", async () => {
+it('splits Playing into its parts, each its own page', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/settings/player/playing']}>

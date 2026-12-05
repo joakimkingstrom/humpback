@@ -82,5 +82,6 @@ it('says which of its choices open another site', () => {
   show()
   act(() => openQuickMenu({ kind: 'outside', serverId: 5, title: 'Paramore' }, { x: 10, y: 10 }))
   // (An icon at the row's end: the choice's own, and the one that says it leaves the app.)
-  for (const name of ['Open on Last.fm', 'Find gigs on Songkick']) expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
+  for (const name of ['Open on Last.fm', 'Find gigs on Songkick'])
+    expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
 })

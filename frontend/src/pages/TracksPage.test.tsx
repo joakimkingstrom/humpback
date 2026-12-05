@@ -317,7 +317,15 @@ it('sorts further by a shift-clicked column, each its own way', async () => {
   // A fourth: the last one makes way.
   fireEvent.click(within(table).getByRole('button', { name: 'Length' }), { shiftKey: true })
   await waitFor(() => expect(last().getAll('then')).toEqual(['plays', 'length']))
-  await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'year', then: [{ sort: 'plays', desc: false }, { sort: 'length', desc: false }] }))
+  await waitFor(() =>
+    expect(saved.at(-1)?.tracks_view).toMatchObject({
+      sort: 'year',
+      then: [
+        { sort: 'plays', desc: false },
+        { sort: 'length', desc: false },
+      ],
+    }),
+  )
   // A plain click: sorted by that alone (as it was at first: from what was fetched then).
   fireEvent.click(within(table).getByRole('button', { name: 'Artist' }))
   await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'artist', desc: false, then: [] }))
@@ -354,4 +362,3 @@ it('comes back to where it was in the list', async () => {
   await waitFor(() => expect(last().get('sort')).toBe('year'))
   await waitFor(() => expect(table.scrollTop).toBe(0))
 })
-

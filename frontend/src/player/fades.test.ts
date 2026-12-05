@@ -64,8 +64,31 @@ it('fades a skip: the next song comes in as a sweet fade brings it in; the curve
   expect(skipFade(on, 'click', song({ start_ramp: [] }))).toEqual({ out: 3, in: 3 })
   // A quiet intro (2 s): it's quiet already, so it comes in over the rest of the fade; never
   // quicker than half a second.
-  expect(skipFade({ ...on, skipSeconds: 5 }, 'click', song({ start_ramp: [[-40, 0], [-9, 2], [0, 3]] }))).toEqual({ out: 5, in: 3 })
-  expect(skipFade(on, 'click', song({ start_ramp: [[-40, 0], [-9, 8]] }))).toEqual({ out: 3, in: 0.5 })
+  expect(
+    skipFade(
+      { ...on, skipSeconds: 5 },
+      'click',
+      song({
+        start_ramp: [
+          [-40, 0],
+          [-9, 2],
+          [0, 3],
+        ],
+      }),
+    ),
+  ).toEqual({ out: 5, in: 3 })
+  expect(
+    skipFade(
+      on,
+      'click',
+      song({
+        start_ramp: [
+          [-40, 0],
+          [-9, 8],
+        ],
+      }),
+    ),
+  ).toEqual({ out: 3, in: 0.5 })
   // Loud from its start: in over the whole fade.
   expect(skipFade(on, 'click', song({ start_ramp: [[0, 0]] }))).toEqual({ out: 3, in: 3 })
   expect(skipFade({ ...on, onSkip: false })).toBeNull()
