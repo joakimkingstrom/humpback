@@ -7,6 +7,7 @@ see in the libraries they picked.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import random
 from collections import Counter
@@ -220,7 +221,9 @@ async def name_words(
             .group_by(Track.artist_rating_key, Track.title_norm)
         )
     titles = list(await db.scalars(query))
-    return [WordCount(word=w, count=n) for w, n in words(titles, limit)]
+    # (Counted in a thread: half a second for 100,000 titles, and others shouldn't wait.)
+    counted = await asyncio.to_thread(words, titles, limit)
+    return [WordCount(word=w, count=n) for w, n in counted]
 
 
 async def _artist_countries(
