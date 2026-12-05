@@ -156,7 +156,7 @@ worker job (`prune-history`, `maintenance.py`) removes what nothing reads once i
   written. That's the undo history: what every changed tag and lyrics file was and became, in
   full. An edit can be undone from Tag history for 90 days; after that its record goes (the
   files aren't touched) and it can't be undone from the app. Without this the history was
-  two thirds of a database's size.
+  a third of a database's size.
 
 Everything else is kept: listens, play sessions, lyrics found, release groups.
 
