@@ -220,20 +220,25 @@ function View({
         </RoundButton>
       </div>
 
+      {/* The cover and the track, in the room the panel leaves (centred in that, not in the
+          whole window: the track's row ran under the panel). The cover gives way before the
+          row does. */}
       <div
-        className={`side-panel mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${right ? 'flex-row-reverse' : ''}`}
-        style={panel ? { paddingRight: pw + 32 } : undefined}
+        className="side-panel absolute inset-y-0 left-0 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw : 0 }}
       >
-        <div
-          ref={coverBox}
-          className={`relative aspect-square shrink-0 transition-[width] duration-500 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
-        >
-          {/* (Another album: the cover's the right way up again.) */}
-          <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
-        </div>
-        {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
-        <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
-          <Info serverId={serverId} item={item} player={player} panel={panel} />
+        <div className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 ${right ? 'flex-row-reverse' : ''}`}>
+          <div
+            ref={coverBox}
+            className={`relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
+          >
+            {/* (Another album: the cover's the right way up again.) */}
+            <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
+          </div>
+          {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
+          <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
+            <Info serverId={serverId} item={item} player={player} panel={panel} />
+          </div>
         </div>
       </div>
 
