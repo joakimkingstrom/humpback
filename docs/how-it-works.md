@@ -729,6 +729,15 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Home → Latest ratings** shows as many as fit whole in the card (at least six): it's as tall as the card beside it, and the list is laid over its area so it can't make the row taller itself.
 - Page layouts with columns (artist and album pages, Artwork, Album covers, Gigs, Settings) let their columns shrink below their content (`minmax(0, …)`), so a long title is cut short instead of making the page wider than the header.
 
+## The format and lyrics pills say how good (5 Dec)
+
+- The format pill (the play bar, now playing) and the lyrics pill (now playing) have a border in a colour, a little thicker than before (1.5 px), from one scale (`--color-grade-*`, `grade()` and `GRADE_BORDER` in `player/signalPath.ts`):
+  - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
+  - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
+  - **orange**, fair: a lossy file, or one converted to lossy;
+  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it.
+- The signal path says when a track is levelled, and by how much ("levelled to the same loudness as the rest (−7.6 dB)", from `engine.levelOfTrack`); its dots use the same colours. The format pill's tooltip is the path's one-line summary.
+
 ## Covers kept on the server (5 Dec)
 
 - A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.

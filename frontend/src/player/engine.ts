@@ -373,6 +373,14 @@ function levelOf(d: Deck): number {
   return gainOf(trackDb(state.items[at], levelling, asAlbum(state.items, at), Boolean(chain) && levelling.limiter))
 }
 
+/** The gain loudness levelling plays a track at (dB), or null when it isn't levelled (it's
+ * off, or Plex has no loudness for the track): for the signal path. */
+export function levelOfTrack(item: QueueItem): number | null {
+  if (!levelling.on || item.gain == null) return null
+  const at = state.items.findIndex((x) => x.item_id === item.item_id)
+  return trackDb(item, levelling, at >= 0 && asAlbum(state.items, at), Boolean(chain) && levelling.limiter)
+}
+
 /** Turn the voice down (karaoke), or back. Where Web Audio can't, nothing changes. */
 export function setVoiceQuieter(on: boolean) {
   if (!chain && !on) return

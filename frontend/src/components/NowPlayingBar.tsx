@@ -12,6 +12,7 @@ import {
   current,
   cycleRepeat,
   dismissError,
+  levelOfTrack,
   next,
   previous,
   restore,
@@ -30,7 +31,7 @@ import {
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openNowPlaying } from '../player/nowPlaying'
-import { signalPath, summary } from '../player/signalPath'
+import { grade, GRADE_BORDER, signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
 import { QueueList } from './QueuePanel'
@@ -326,21 +327,29 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
 /** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
 /** The file's format; a click shows the signal path (in the bar and in now playing). */
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
+  const player = usePlayer()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
   if (!label) return null
+  // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
+  // that, levelled; yellow: lossless but resampled or converted; orange: lossy).
+  const out = { ...outputOf(), volume: player.volume, muted: player.muted }
+  const target = streamTarget(item)
+  const level = levelOfTrack(item)
+  const how = summary(item, out, target, browserPlays(item), level)
   return (
     <>
-      <Tooltip content="Signal path" className="shrink-0">
+      <Tooltip content={`Signal path · ${how}`} className="shrink-0">
         <button
           type="button"
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          className={`rounded border px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[18px]' : 'text-[10px]'} ${
-            open ? 'border-accent text-accent' : 'border-border text-muted hover:border-muted hover:text-text'
-          }`}
+          data-grade={grade(item, out, target, level !== null)}
+          className={`rounded border-[1.5px] px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[17px]' : 'text-[10px]'} ${
+            GRADE_BORDER[grade(item, out, target, level !== null)]
+          } ${open ? 'text-text' : 'text-muted hover:text-text'}`}
         >
           {label}
         </button>
@@ -372,7 +381,8 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
   const box = useRef<HTMLDivElement>(null)
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
-  const steps = signalPath(item, out, target)
+  const level = levelOfTrack(item)
+  const steps = signalPath(item, out, target, level)
   useLayoutEffect(() => {
     const el = box.current
     const r = anchor?.getBoundingClientRect()
@@ -409,7 +419,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
         {steps.map((step) => (
           <li key={step.name} className="relative flex gap-3">
             <span
-              className={`relative mt-1 size-[11px] shrink-0 rounded-full border-2 border-surface ${step.changed ? 'bg-warn' : 'bg-ok'}`}
+              className={`relative mt-1 size-[11px] shrink-0 rounded-full border-2 border-surface ${step.changed ? 'bg-grade-good' : step.better ? 'bg-grade-improved' : 'bg-grade-best'}`}
               aria-hidden
             />
             <div className="min-w-0">
@@ -419,7 +429,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item))}</p>
+      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item), level)}</p>
     </div>,
     document.body,
   )
