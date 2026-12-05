@@ -16261,6 +16261,16 @@ export interface components {
              * @description Its Wikipedia page.
              */
             link?: string | null;
+            /**
+             * Album Key
+             * @description A number one in your library: the album it's on.
+             */
+            album_key?: number | null;
+            /**
+             * Artist Key
+             * @description A number one's artist, when they're in your library.
+             */
+            artist_key?: number | null;
         };
         /** TopItemOut */
         TopItemOut: {

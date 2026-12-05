@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { localDay } from '../api/today'
-import { TodayCharts, TodayInMusic } from './TodayInMusic'
+import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from './TodayInMusic'
 
 const TODAY = {
   day: '05-21',
@@ -13,7 +13,10 @@ const TODAY = {
     { kind: 'album', year: 1997, years: 30, title: 'OK Computer', artist: 'Radiohead', rating_key: 200, artist_key: 100, thumb: null },
     { kind: 'formed', year: 1985, years: 42, title: 'Radiohead', rating_key: 100, artist_key: 100, thumb: null },
   ],
-  number_ones: [{ kind: 'number_one', year: 2017, text: 'Shape of You', artist: 'Ed Sheeran', chart: 'se', link: 'https://en.wikipedia.org/wiki/Shape_of_You' }],
+  number_ones: [
+    { kind: 'number_one', year: 2017, text: 'Shape of You', artist: 'Ed Sheeran', chart: 'se', link: 'https://en.wikipedia.org/wiki/Shape_of_You', album_key: null, artist_key: null },
+    { kind: 'number_one', year: 1997, text: 'Paranoid Android', artist: 'Radiohead', chart: 'billboard', link: null, album_key: 200, artist_key: 100 },
+  ],
   events: [{ kind: 'event', year: 1991, text: 'A band plays a famous concert.', link: null }],
   films: [],
 }
@@ -35,29 +38,43 @@ function shown(ui: React.ReactNode) {
   )
 }
 
-it("asks for the browser's day and shows your library's first, then music's", async () => {
+it("asks for the browser's day; each widget shows its own", async () => {
   const fetch = vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(TODAY) : json({ id: 1, preferences: {} })))
   vi.stubGlobal('fetch', fetch)
-  shown(<TodayInMusic serverId={1} />)
-  expect(await screen.findByText('OK Computer')).toBeTruthy()
+  shown(
+    <>
+      <TodayReleases serverId={1} />
+      <TodayPeople serverId={1} />
+      <TodayNumberOnes serverId={1} />
+      <TodayMore serverId={1} />
+    </>,
+  )
+  const released = await screen.findByRole('list', { name: 'Released on this day' })
   const asked = fetch.mock.calls.map(([r]) => new URL(r.url)).find((u) => u.pathname === '/api/today')!
   expect(asked.searchParams.get('date')).toBe(localDay())
-  expect(screen.getByText('Radiohead · Out 1997')).toBeTruthy()
-  expect(screen.getByText('Formed 1985')).toBeTruthy()
+  // (One question for all four.)
+  expect(fetch.mock.calls.filter(([r]) => new URL(r.url).pathname === '/api/today')).toHaveLength(1)
+  expect(within(released).getByText('Radiohead · Out 1997')).toBeTruthy()
+  expect(within(released).queryByText('Formed 1985')).toBeNull()
+  expect(within(screen.getByRole('list', { name: 'Births and deaths' })).getByText('Formed 1985')).toBeTruthy()
   // A round anniversary stands out.
   expect(screen.getByText('30 years').className).toContain('text-accent')
   expect(screen.getByText('42 years').className).not.toContain('text-accent')
   expect(screen.getByText('OK Computer').closest('a')!.getAttribute('href')).toBe('/library/albums/200')
-  expect(screen.getByText('Shape of You').closest('a')!.getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Shape_of_You')
-  expect(screen.getByText('Ed Sheeran · Sverigetopplistan')).toBeTruthy()
+  // Number ones: to Wikipedia, or to your library when they're in it.
+  const ones = screen.getByRole('list', { name: 'Number ones' })
+  expect(within(ones).getByText('Shape of You').closest('a')!.getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Shape_of_You')
+  expect(within(ones).getByRole('link', { name: 'Paranoid Android' }).getAttribute('href')).toBe('/library/albums/200')
+  expect(within(ones).getByRole('link', { name: 'Radiohead' }).getAttribute('href')).toBe('/library/artists/100')
+  expect(within(ones).queryByRole('link', { name: 'Ed Sheeran' })).toBeNull()
   expect(screen.getByText('A band plays a famous concert.')).toBeTruthy()
-  expect(screen.queryByText('Films out on this day')).toBeNull()
-  expect(screen.getByText('Wikipedia')).toBeTruthy()
+  expect(screen.queryByText('Films about music')).toBeNull()
+  expect(screen.getAllByText('Wikipedia').length).toBeGreaterThan(0)
 })
 
 it('says when it is still looking', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })))
-  shown(<TodayInMusic serverId={1} />)
+  shown(<TodayMore serverId={1} />)
   expect(await screen.findByText(/Looking up today in music history/)).toBeTruthy()
 })
 

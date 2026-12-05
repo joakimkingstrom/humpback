@@ -15,4 +15,10 @@ describe('shownWidgets', () => {
   it('drops widgets that no longer exist, and repeats', () => {
     expect(shownWidgets(['gone', 'radios', 'radios', 'added'], known)).toEqual(['radios', 'added'])
   })
+  it('shows a widget since split as the ones it became, in its place', () => {
+    const today = ['todayreleases', 'todaypeople', 'todaynumberones', 'todaymore']
+    expect(shownWidgets(['played', 'today', 'added'], [...known, ...today])).toEqual(['played', ...today, 'added'])
+    // (One of them added since: not twice.)
+    expect(shownWidgets(['todaymore', 'today'], [...known, ...today])).toEqual(['todaymore', 'todayreleases', 'todaypeople', 'todaynumberones'])
+  })
 })

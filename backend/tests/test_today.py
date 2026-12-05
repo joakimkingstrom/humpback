@@ -12,11 +12,13 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from plekstender import today
+from plekstender.api.routes import today as today_route
+from plekstender.api.schemas import TodayWorldOut
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import Artist
+from plekstender.db.models import Artist, UserServer
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
@@ -132,7 +134,7 @@ async def test_today_in_music(
         assert await today.refresh(db, http, ["05-21"]) == {}
 
     me = (await owner.get("/api/auth/me")).json()
-    prefs = me["preferences"] | {"play_home": ["played", "today"]}
+    prefs = me["preferences"] | {"play_home": ["played", "todaymore"]}
     assert prefs["today_charts"] == ["billboard", "uk", "se"]
     await owner.put("/api/auth/me/preferences", json=prefs, headers=CSRF)
 
@@ -158,10 +160,10 @@ async def test_today_in_music(
     assert [(e["year"], e["text"], e["link"]) for e in body["events"]] == [
         (1991, "A band plays a famous concert.", "https://en.wikipedia.org/wiki/A_Band")
     ]
-    # The best known first; a film counts from its first release.
+    # The best known, newest first; a film counts from its first release.
     assert [(f["year"], f["text"]) for f in body["films"]] == [
-        (1980, "Concert"),
         (1984, "Rock Film"),
+        (1980, "Concert"),
     ]
     tens = [
         (n["chart"], n["year"], n["text"], n["artist"])
@@ -211,3 +213,21 @@ def test_music_events_and_days() -> None:
         "born": dt.date(1968, 10, 7)
     }
     assert json.dumps(today.films_by_day([])) == "{}"
+
+
+async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None:
+    """A number one that's in your library links to its album, and its artist to theirs."""
+    owner, _ = await owner_with_library(app, plex)
+    async with get_sessionmaker()() as db:
+        user_id = (await owner.get("/api/auth/me")).json()["id"]
+        us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
+        assert us is not None
+        ones = [
+            TodayWorldOut(
+                kind="number_one", year=1997, text="Paranoid Android", artist="Radiohead"
+            ),
+            TodayWorldOut(kind="number_one", year=2007, text="Not Theirs", artist="Radiohead"),
+            TodayWorldOut(kind="number_one", year=2016, text="One Dance", artist="Drake"),
+        ]
+        await today_route._in_library(db, user_id, us, ones)
+    assert [(n.album_key, n.artist_key) for n in ones] == [(200, 100), (None, 100), (None, None)]

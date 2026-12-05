@@ -159,16 +159,16 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     charts: ['billboard', 'uk', 'se'],
     pending: false,
     library: [
+      { kind: 'album', year: 2019, years: 7, title: MUSIC[5].title, artist: ARTISTS[5], rating_key: 205, artist_key: 105, thumb: `/cover/${MUSIC[5].title}` },
       { kind: 'album', year: 2006, years: 20, title: MUSIC[2].title, artist: ARTISTS[2], rating_key: 202, artist_key: 102, thumb: `/cover/${MUSIC[2].title}` },
       { kind: 'formed', year: 1991, years: 35, title: ARTISTS[4], rating_key: 104, artist_key: 104, thumb: `/cover/${ARTISTS[4]}?round` },
       { kind: 'born', year: 1972, years: 54, title: ARTISTS[1], rating_key: 101, artist_key: 101, thumb: `/cover/${ARTISTS[1]}?round` },
-      { kind: 'album', year: 2019, years: 7, title: MUSIC[5].title, artist: ARTISTS[5], rating_key: 205, artist_key: 105, thumb: `/cover/${MUSIC[5].title}` },
     ],
     number_ones: [
       { kind: 'number_one', year: 2016, text: 'Paper Planes at Midnight', artist: 'The Lantern Kids', chart: 'billboard', link: null },
       { kind: 'number_one', year: 2016, text: 'Golden Hour Again', artist: 'Mira Holt', chart: 'uk', link: null },
       { kind: 'number_one', year: 2016, text: 'Snö i april', artist: 'Ellen Vik', chart: 'se', link: null },
-      { kind: 'number_one', year: 2006, text: 'Satellite Heart', artist: 'Nova Lane', chart: 'billboard', link: null },
+      { kind: 'number_one', year: 2006, text: 'Walk on the Mild Side', artist: ARTISTS[0], chart: 'billboard', link: null, album_key: 200, artist_key: 100 },
       { kind: 'number_one', year: 2006, text: 'Rain on the Westway', artist: 'The Harbour Lights', chart: 'uk', link: null },
       { kind: 'number_one', year: 1996, text: 'Slow Motion Summer', artist: 'Jody Blue', chart: 'billboard', link: null },
     ],
