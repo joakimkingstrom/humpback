@@ -25,7 +25,7 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const artists = found.data.slice(0, rows)
-  const icon = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 hover:bg-surface-2 hover:text-text focus-visible:opacity-100 group-hover:opacity-100'
+  const icon = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 hover:bg-surface-2 focus-visible:opacity-100 group-hover:opacity-100'
   return (
     <div className="space-y-3">
       {artists.length === 0 ? (
@@ -36,22 +36,22 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
             <li key={a.key} className="group flex items-center gap-2 text-sm">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
               <OutsideArtist serverId={serverId} name={a.name} className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left font-medium hover:bg-surface-2" />
-              <span className="shrink-0 text-xs text-muted tabular-nums">
-                {formatCount(a.listens)} {a.listens === 1 ? 'listen' : 'listens'}
-              </span>
               <Tooltip content="They're in your library under another name: link them">
-                <button type="button" aria-label={`Link ${a.name} to an artist in your library`} onClick={() => setLinking(a)} className={icon}>
+                <button type="button" aria-label={`Link ${a.name} to an artist in your library`} onClick={() => setLinking(a)} className={`${icon} hover:text-text`}>
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
                   </svg>
                 </button>
               </Tooltip>
+              <span className="shrink-0 text-xs text-muted tabular-nums">
+                {formatCount(a.listens)} {a.listens === 1 ? 'listen' : 'listens'}
+              </span>
               <Tooltip content="Hide them from this list">
                 <button
                   type="button"
                   aria-label={`Hide ${a.name}`}
                   onClick={() => choose.mutate({ key: a.key, name: a.name, choice: 'hide' })}
-                  className={icon}
+                  className={`${icon} hover:text-danger`}
                 >
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                     <path d="M6 6l12 12M18 6 6 18" />
