@@ -37,7 +37,7 @@ import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
-import { GRADE_BORDER } from '../player/signalPath'
+import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 
@@ -700,7 +700,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
                 type="button"
                 onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
                 data-grade={lyricKind === 'word' ? 'best' : 'good'}
-                className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_BORDER[lyricKind === 'word' ? 'best' : 'good']}`}
+                className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
               >
                 {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
               </button>

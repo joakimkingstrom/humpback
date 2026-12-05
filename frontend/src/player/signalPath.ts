@@ -33,7 +33,7 @@ function rateSent(item: QueueItem, target: Target | null): number | null {
 
 /**
  * How good what reaches the speakers is, for the colour of the format pill's border (the
- * lyrics pill has the same colours: `GRADE_BORDER`):
+ * lyrics pill has the same colours: `GRADE_PILL`):
  * - best: a lossless file as it is, all the way (the volume aside);
  * - improved: as best, and levelled (each track at the same loudness): made better on the way;
  * - good: lossless, but resampled to the output's rate, or converted to a lower lossless form;
@@ -50,12 +50,13 @@ export function grade(item: QueueItem, out: Output, target: Target | null = null
   return levelled ? 'improved' : 'best'
 }
 
-/** A pill's border in a grade's colour (blue is `improved`'s alone). */
-export const GRADE_BORDER: Record<Grade, string> = {
-  best: 'border-grade-best',
-  improved: 'border-grade-improved',
-  good: 'border-grade-good',
-  fair: 'border-grade-fair',
+/** A pill in a grade's colour: its border, softened, and a light tint of the same behind the
+ * text (blue is `improved`'s alone). */
+export const GRADE_PILL: Record<Grade, string> = {
+  best: 'border-grade-best/70 bg-grade-best/10',
+  improved: 'border-grade-improved/70 bg-grade-improved/10',
+  good: 'border-grade-good/70 bg-grade-good/10',
+  fair: 'border-grade-fair/70 bg-grade-fair/10',
 }
 
 const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`

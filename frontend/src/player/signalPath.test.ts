@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { grade, GRADE_BORDER, signalPath, summary } from './signalPath'
+import { grade, GRADE_PILL, signalPath, summary } from './signalPath'
 
 const flac = {
   item_id: 1, rating_key: 1, title: 'Song', artist: null, album: null, album_rating_key: null, artist_rating_key: null,
@@ -54,7 +54,7 @@ it('grades what reaches the speakers, for the pill\'s colour', () => {
   expect(grade(mp3, out)).toBe('fair')
   expect(grade(mp3, out, null, true)).toBe('fair')
   expect(grade(flac, out, 'aac256')).toBe('fair')
-  expect(Object.values(GRADE_BORDER).filter((c) => c.includes('improved'))).toEqual(['border-grade-improved'])
+  expect(Object.values(GRADE_PILL).filter((c) => c.includes('improved'))).toEqual(['border-grade-improved/70 bg-grade-improved/10'])
 })
 
 it('says when a track is levelled', () => {

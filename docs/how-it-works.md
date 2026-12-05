@@ -687,7 +687,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
 
 ## The format and lyrics pills say how good (5 Dec)
 
-- The format pill (the play bar, now playing) and the lyrics pill (now playing) have a border in a colour, a little thicker than before (1.5 px), from one scale (`--color-grade-*`, `grade()` and `GRADE_BORDER` in `player/signalPath.ts`):
+- The format pill (the play bar, now playing) and the lyrics pill (now playing) have a border in a colour (a little thicker than before, 1.5 px, and softened) and a light tint of the same colour behind the text, from one scale (`--color-grade-*`, `grade()` and `GRADE_PILL` in `player/signalPath.ts`):
   - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
   - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
   - **orange**, fair: a lossy file, or one converted to lossy;

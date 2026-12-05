@@ -31,7 +31,7 @@ import {
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openNowPlaying } from '../player/nowPlaying'
-import { grade, GRADE_BORDER, signalPath, summary } from '../player/signalPath'
+import { grade, GRADE_PILL, signalPath, summary } from '../player/signalPath'
 import { BAR_HEIGHT, between, curve, geometry, linePoints, MINI_SIZES, playedPath, trackPath, type Geometry, type MiniSize } from '../player/shape'
 import { pinQueue, showInfo, showQueue, usePanels } from '../player/sidePanels'
 import { QueueList } from './QueuePanel'
@@ -348,7 +348,7 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
           data-grade={grade(item, out, target, level !== null)}
           className={`rounded border-[1.5px] px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[17px]' : 'text-[10px]'} ${
-            GRADE_BORDER[grade(item, out, target, level !== null)]
+            GRADE_PILL[grade(item, out, target, level !== null)]
           } ${open ? 'text-text' : 'text-muted hover:text-text'}`}
         >
           {label}

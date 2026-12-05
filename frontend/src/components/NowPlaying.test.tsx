@@ -60,9 +60,9 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   // The pills' borders say how good: line-synced lyrics are good (word by word is the best);
   // a FLAC played as it is is the best there is.
   expect(within(dialog).getByText('LYRICS')).toHaveAttribute('data-grade', 'good')
-  expect(within(dialog).getByText('LYRICS')).toHaveClass('border-grade-good')
+  expect(within(dialog).getByText('LYRICS')).toHaveClass('border-grade-good/70', 'bg-grade-good/10')
   expect(within(dialog).getByText('FLAC 16/44.1')).toHaveAttribute('data-grade', 'best')
-  expect(within(dialog).getByText('FLAC 16/44.1')).toHaveClass('border-grade-best')
+  expect(within(dialog).getByText('FLAC 16/44.1')).toHaveClass('border-grade-best/70', 'bg-grade-best/10')
 
   // The cover turns over to the album's songs; one plays at a click.
   fireEvent.click(within(dialog).getByRole('button', { name: 'Show the track list' }))
