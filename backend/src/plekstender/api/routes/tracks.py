@@ -7,10 +7,11 @@ libraries they chose."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, cast, get_args
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import (
     ColumnElement,
     Text,
@@ -61,6 +62,9 @@ TrackSort = Literal[
     "size",
     "recent",
 ]
+# A further sort (`then`): a column, ":desc" for most first.
+THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
+
 # "Lately", for the plays a track has had lately (the `recent` sort, On repeat): this many days.
 RECENT_DAYS = 30
 
@@ -190,6 +194,14 @@ async def list_tracks(
     ),
     sort: TrackSort = "artist",
     desc: bool = False,
+    then: Annotated[
+        list[str],
+        Query(
+            max_length=2,
+            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
+            'for most first ("year", "plays:desc").',
+        ),
+    ] = [],  # noqa: B006 (FastAPI copies it)
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
 ) -> TrackListPage:
@@ -198,6 +210,12 @@ async def list_tracks(
     played or not, added lately, file type, and lyrics; sorted by any column. By default each
     song is listed once, as its oldest release, with how many versions there are of it
     (`versions_of` lists them)."""
+    further: list[tuple[str, bool]] = []
+    for asked in then:
+        if not re.match(THEN, asked):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked!r}")
+        column, _, how = asked.partition(":")
+        further.append((column, how == "desc"))
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
     plays = plays_of(state)
@@ -231,6 +249,7 @@ async def list_tracks(
             Artist.rating_key,
             Artist.title,
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
+            func.lower(func.btrim(Artist.title)).label("name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.server_id == us.server_id)
@@ -242,7 +261,7 @@ async def list_tracks(
     # (Only worked out for the whole library when that's what it's sorted by.)
     recent = (
         _recent_plays(user.id, us.server_id).cte("recent").prefix_with("MATERIALIZED")
-        if sort == "recent"
+        if sort == "recent" or any(column == "recent" for column, _ in further)
         else None
     )
 
@@ -322,8 +341,17 @@ async def list_tracks(
             return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
         filters = [*filters, song_artist == its[0], song_title == its[1]]
         sort, desc, versions = "year", False, "all"
+        further = []
 
-    by_artist = func.coalesce(func.lower(Track.original_title), ar.c.sort_name)
+    # The artist sorted by: the track's own artist without who's featured (worked out when
+    # it's stored), so a featured artist doesn't take a track away from the rest of its
+    # album; the album artist's sort name ("Beatles, The") when it's the album's own artist,
+    # or there's no other.
+    by_artist = case(
+        (Track.artist_alone.is_(None), ar.c.sort_name),
+        (Track.artist_alone == ar.c.name, ar.c.sort_name),
+        else_=Track.artist_alone,
+    )
     primary: dict[str, Any] = {
         "title": func.lower(func.coalesce(Track.title_sort, Track.title)),
         "artist": by_artist,
@@ -339,10 +367,11 @@ async def list_tracks(
         "size": Track.file_size,
         "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
     }
-    # What the list is put in order by: the column asked for, then as an album's tracks are,
-    # within each artist.
+    # What the list is put in order by: the column asked for, those asked for after it, then
+    # as an album's tracks are, within each artist.
     order_by = (
         primary[sort].label("first"),
+        *(primary[column].label(f"then{n}") for n, (column, _) in enumerate(further)),
         by_artist.label("by_artist"),
         al.c.year.label("year"),
         al.c.title_lower.label("by_album"),
@@ -390,11 +419,22 @@ async def list_tracks(
         listed_rows = listing(*order_by, literal(1).label("versions")).where(*filters)
     listed = listed_rows.cte("listed").prefix_with("MATERIALIZED")
     total_of = select(func.count()).select_from(listed)
+    every_of = select(func.coalesce(func.sum(listed.c.versions), 0)).select_from(listed)
+
+    def way(column: Any, most_first: bool) -> Any:
+        return (column.desc() if most_first else column.asc()).nulls_last()
+
     found_rows = (
         await db.execute(
-            select(listed.c.rk, listed.c.versions, total_of.scalar_subquery())
+            select(
+                listed.c.rk,
+                listed.c.versions,
+                total_of.scalar_subquery(),
+                every_of.scalar_subquery(),
+            )
             .order_by(
-                (listed.c.first.desc() if desc else listed.c.first.asc()).nulls_last(),
+                way(listed.c.first, desc),
+                *(way(listed.c[f"then{n}"], most) for n, (_, most) in enumerate(further)),
                 listed.c.by_artist,
                 listed.c.year.nulls_last(),
                 listed.c.by_album,
@@ -406,12 +446,15 @@ async def list_tracks(
             .limit(limit)
         )
     ).all()
-    keys = [rk for rk, _, _ in found_rows]
-    count_of = {rk: n for rk, n, _ in found_rows}
+    keys = [rk for rk, _, _, _ in found_rows]
+    count_of = {rk: n for rk, n, _, _ in found_rows}
     if found_rows:
-        total = found_rows[0][2]
-    else:  # (past the end, or nothing at all)
-        total = (await db.scalar(total_of) or 0) if offset else 0
+        total, every = found_rows[0][2], int(found_rows[0][3])
+    elif offset:  # (past the end)
+        total = await db.scalar(total_of) or 0
+        every = int(await db.scalar(every_of) or 0)
+    else:  # (nothing at all)
+        total = every = 0
 
     # The page's rows, in the order found.
     by_key = {
@@ -561,4 +604,6 @@ async def list_tracks(
                 cover_of=cover_ofs.get(track.rating_key),
             )
         )
-    return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)
+    return TrackListPage(
+        items=items, total=total, every=every, offset=offset, limit=limit, formats=formats
+    )

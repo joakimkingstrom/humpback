@@ -352,3 +352,48 @@ async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex)
         "Karma Police (Remastered)": 1,
     }
     assert next(t for t in every if t["title"] == "Lucky")["recent_plays"] == 0
+
+
+async def test_sorted_by_the_artist_without_who_is_featured(app: FastAPI, plex: FakePlex) -> None:
+    """By artist: a featured artist doesn't take a track away from the rest of its album (the
+    albums by year, each in its own order); further sorts break ties in turn; the count of
+    every version is there for the page's note."""
+    from sqlalchemy import update
+
+    from plekstender.db.models import Track
+
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/library/tracks"
+    async with get_sessionmaker()() as db:
+        for key, by in ((300, "Radiohead feat. Zed"), (301, "Radiohead (featuring Abe)")):
+            await db.execute(update(Track).where(Track.rating_key == key).values(original_title=by))
+        await db.commit()
+
+    def radiohead(page: dict[str, Any]) -> list[int]:
+        return [t["rating_key"] for t in page["items"] if t["rating_key"] in (300, 301, 302)]
+
+    every = (await owner.get(url, params={"versions": "all"})).json()
+    # OK Computer (1997): Paranoid Android (2), Karma Police (6); then OKNOTOK (2017). Not
+    # by the names, which would put both after OKNOTOK's, and Zed after Abe.
+    assert radiohead(every) == [300, 301, 302]
+    assert every["every"] == every["total"]
+
+    songs = (await owner.get(url)).json()
+    # Each song once: Karma Police's remaster under it, counted in every version.
+    assert radiohead(songs) == [300, 301]
+    assert songs["every"] == songs["total"] + 1
+
+    # The year, newest first; then by title, Z to A.
+    by_year = (
+        await owner.get(
+            url, params={"versions": "all", "sort": "year", "desc": True, "then": ["title:desc"]}
+        )
+    ).json()
+    assert radiohead(by_year) == [302, 300, 301]
+    by_year = (
+        await owner.get(url, params={"versions": "all", "sort": "year", "then": ["title"]})
+    ).json()
+    assert radiohead(by_year) == [301, 300, 302]
+
+    for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
+        assert (await owner.get(url, params={"then": wrong})).status_code == 422

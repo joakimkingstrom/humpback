@@ -16357,6 +16357,12 @@ export interface components {
             items: components["schemas"]["TrackRow"][];
             /** Total */
             total: number;
+            /**
+             * Every
+             * @description How many tracks those listed are, every version of each song counted (the same as `total` when each version is listed).
+             * @default 0
+             */
+            every: number;
             /** Offset */
             offset: number;
             /** Limit */
@@ -16543,6 +16549,19 @@ export interface components {
             width: number;
         };
         /**
+         * TracksSortKey
+         * @description A further sort on the Tracks page (shift-click a column's header).
+         */
+        TracksSortKey: {
+            /** Sort */
+            sort: string;
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
+        };
+        /**
          * TracksView
          * @description Play's Tracks page, as each person has it.
          */
@@ -16559,6 +16578,11 @@ export interface components {
              * @default false
              */
             desc: boolean;
+            /**
+             * Then
+             * @description Sorted further by these, in turn.
+             */
+            then?: components["schemas"]["TracksSortKey"][];
         };
         /**
          * Transform
@@ -18550,6 +18574,8 @@ export interface operations {
                 versions_of?: number | null;
                 sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent";
                 desc?: boolean;
+                /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
+                then?: string[];
                 offset?: number;
                 limit?: number;
             };

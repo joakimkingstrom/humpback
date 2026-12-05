@@ -334,12 +334,22 @@ class TracksColumn(BaseModel):
     width: int = Field(ge=40, le=800, description="In pixels.")
 
 
+class TracksSortKey(BaseModel):
+    """A further sort on the Tracks page (shift-click a column's header)."""
+
+    sort: str = Field(max_length=20)
+    desc: bool = False
+
+
 class TracksView(BaseModel):
     """Play's Tracks page, as each person has it."""
 
     columns: list[TracksColumn] = Field(min_length=1, max_length=20)  # (each column once)
     sort: str = Field(default="artist", max_length=20)
     desc: bool = False
+    then: list[TracksSortKey] = Field(
+        default_factory=list, max_length=2, description="Sorted further by these, in turn."
+    )
 
 
 class HomeBox(BaseModel):
