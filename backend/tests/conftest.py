@@ -79,9 +79,9 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 @pytest.fixture(autouse=True)
 def nothing_kept() -> None:
     """What a process keeps for a while between requests starts empty in every test."""
-    from plekstender.history import heard
+    from plekstender import kept
 
-    heard.forget()
+    kept.forget_all()
 
 
 @pytest.fixture(scope="session")
