@@ -79,6 +79,36 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
 })
 
+it('keeps the corner\'s controls in one button until it\'s clicked', async () => {
+  const { NowPlaying } = await import('./NowPlaying')
+  const engine = await import('../player/engine')
+  const view = await import('../player/nowPlaying')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlaying />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  act(() => view.openNowPlaying())
+  const dialog = screen.getByRole('dialog', { name: 'Now playing' })
+  // Tucked away: only the button they come out of, and the way out of the screen.
+  expect(within(dialog).queryByRole('button', { name: 'Full screen' })).toBeNull()
+  expect(within(dialog).queryByRole('button', { name: 'Mute' })).toBeNull()
+  expect(within(dialog).getByRole('button', { name: 'Close now playing' })).toBeInTheDocument()
+  const show = within(dialog).getByRole('button', { name: 'Show the controls' })
+  expect(show).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(show)
+  expect(within(dialog).getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Mute' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'The cover on the right' })).toBeInTheDocument()
+  const hide = within(dialog).getByRole('button', { name: 'Hide the controls' })
+  expect(hide).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(hide)
+  expect(within(dialog).queryByRole('button', { name: 'Full screen' })).toBeNull()
+})
+
 it('About, as in the mockup: facts, members, the album with its stars, your plays and rating; and a swipe opens it', async () => {
   const base = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (input) => {
