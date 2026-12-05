@@ -728,6 +728,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Home → Latest ratings** shows as many as fit whole in the card (at least six): it's as tall as the card beside it, and the list is laid over its area so it can't make the row taller itself.
 - Page layouts with columns (artist and album pages, Artwork, Album covers, Gigs, Settings) let their columns shrink below their content (`minmax(0, …)`), so a long title is cut short instead of making the page wider than the header.
 
+## Covers kept on the server (5 Dec)
+
+- A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.
+- Plex's artwork paths end in a version (`/library/metadata/200/thumb/1700000000`), so a kept copy never goes out of date: a new cover has a new path. Only those are kept: an item's cover or background, as a JPEG, in one of the six sizes the route serves. A playlist's or a mix's picture (one person's) and a path without a version always come from Plex.
+- A kept copy is served without asking Plex, so only to someone whose own account can see the item (they have its row in `user_item_state`); for anything else the request goes to Plex with their token, as before, and Plex decides.
+- The folder is kept under 1 GB: the hourly cleanup job removes the least recently used (`disk_cache.trim`, which the preview clips and the conversions use too). It can be deleted at any time; covers come back as they're asked for.
+- The route gives its database connection back before any wait on Plex.
+
 ## The original design
 
 How each feature was first planned. Where the sections above say otherwise, they describe what

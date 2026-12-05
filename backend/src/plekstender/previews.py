@@ -24,6 +24,7 @@ import httpx
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import disk_cache
 from plekstender.config import Settings
 from plekstender.db.models import Track, TrackIntro
 from plekstender.plex.server import PlexServerClient
@@ -282,16 +283,4 @@ async def get_clip(
 
 def trim_cache(settings: Settings, max_bytes: int = MAX_CACHE_BYTES) -> int:
     """Remove the least recently made clips beyond `max_bytes`. Returns files removed."""
-    root = previews_dir(settings)
-    if not root.exists():
-        return 0
-    files = sorted((p for p in root.rglob("*.m4a") if p.is_file()), key=lambda p: p.stat().st_mtime)
-    total = sum(p.stat().st_size for p in files)
-    removed = 0
-    for path in files:
-        if total <= max_bytes:
-            break
-        total -= path.stat().st_size
-        path.unlink(missing_ok=True)
-        removed += 1
-    return removed
+    return disk_cache.trim(previews_dir(settings), max_bytes, "*.m4a")
