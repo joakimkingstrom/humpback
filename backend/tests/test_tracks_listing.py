@@ -17,7 +17,6 @@ from sqlalchemy import Text, and_, case, func, literal, or_, select, update
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.routes.library import _VARIOUS, _like, plays_of, visible
 from plekstender.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import (
@@ -32,6 +31,7 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
+from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 from plekstender.sync.parse import core_title, normalise_artist
 from plekstender.sync.runner import RELEASE_TYPE
 from plekstender.tags.read import LYRICS_READER
@@ -116,7 +116,7 @@ async def reference(
 
     filters: list[Any] = list(where)
     if q:
-        like = _like(q)
+        like = like_pattern(q)
         filters.append(
             or_(
                 Track.title.ilike(like, escape="\\"),
@@ -195,7 +195,7 @@ async def reference(
         Track.rating_key,
     ]
     album_kind = func.lower(_old_release_type())
-    various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(_VARIOUS))
+    various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(VARIOUS))
     live = or_(
         album_kind == "live",
         Album.title.op("~*")(r"(\mlive\M|^\d{4}-\d{2}-\d{2})"),
