@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
@@ -459,6 +459,16 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
   // (An album's or an artist's own page counts too: it's in the library.)
   const here = group.items.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`))
   const [open, setOpen] = useState(false)
+  // Shut after a click on one of its pages (or its name), even with the pointer still on it and
+  // the page's link focused (Chrome focuses a clicked link; the menu shows while it has focus),
+  // until the pointer or the focus leaves it.
+  const [shut, setShut] = useState(false)
+  const close = (e: MouseEvent<HTMLElement>) => {
+    setOpen(false)
+    setShut(true)
+    // (A click, not Enter on a key: the focus needn't stay.)
+    if (e.detail > 0) e.currentTarget.blur()
+  }
   const byFinger = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const [shownAt, setShownAt] = useState(pathname)
@@ -481,7 +491,13 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
     }
   }, [open])
   return (
-    <div ref={box} className="group/menu relative">
+    <div
+      ref={box}
+      className="group/menu relative"
+      onMouseLeave={() => setShut(false)}
+      // (Focus moving on to something else; not the blur after a click, which goes nowhere.)
+      onBlur={(e) => e.relatedTarget && !box.current?.contains(e.relatedTarget as Node) && setShut(false)}
+    >
       <NavLink
         to={group.items[0].to}
         aria-haspopup="true"
@@ -492,7 +508,8 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
           if (byFinger.current && !open) {
             e.preventDefault()
             setOpen(true)
-          } else setOpen(false)
+            setShut(false)
+          } else close(e)
           byFinger.current = false
         }}
       >
@@ -500,7 +517,7 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
           {group.label}
           <svg
             viewBox="0 0 12 12"
-            className={`size-3 opacity-60 transition-transform group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`}
+            className={`size-3 opacity-60 transition-transform ${shut ? '' : `group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`}`}
             aria-hidden
           >
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
@@ -509,7 +526,7 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
       </NavLink>
       {/* (pt-1.5: no gap to cross between the name and the menu) */}
       <div
-        className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 ${shut ? 'invisible opacity-0' : `group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}`}
       >
         <div
           role="menu"
@@ -522,7 +539,7 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
               to={x.to}
               end={x.end}
               role="menuitem"
-              onClick={() => setOpen(false)}
+              onClick={close}
               className={({ isActive }) =>
                 `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
               }
