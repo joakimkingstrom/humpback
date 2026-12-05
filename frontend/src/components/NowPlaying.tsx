@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
@@ -27,6 +27,7 @@ import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { useWidth } from '../player/sidePanels'
+import { nowPlayingLayout, useWindowSize } from '../player/nowPlayingLayout'
 import { About, LyricsView, useLyrics } from './AboutLyrics'
 import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
@@ -161,6 +162,10 @@ function View({
   // The panel slides out with what it showed (and shows nothing until it's first opened); its
   // width is dragged at its left edge.
   const pw = useWidth('np')
+  // The cover, the gap and the track info's scale: in proportion on every window, and all
+  // shrinking together (the room either side too) when the panel opens.
+  const [ww, wh] = useWindowSize()
+  const sizes = nowPlayingLayout(ww, wh, panel ? pw : 0)
   const swipe = useRef<{ x: number; y: number; open: boolean } | null>(null)
   const [shownTab, setShownTab] = useState(panel)
   if (panel && panel !== shownTab) setShownTab(panel)
@@ -220,25 +225,25 @@ function View({
         </RoundButton>
       </div>
 
-      {/* The cover and the track, in the room the panel leaves (centred in that, not in the
-          whole window: the track's row ran under the panel). The cover gives way before the
-          row does. */}
+      {/* The cover and the track, centred in the room the panel leaves (not in the whole
+          window: the track's row ran under the panel). On a window too small for both, the
+          cover gives way before the row does. */}
       <div
         className="side-panel absolute inset-y-0 left-0 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
         style={{ right: panel ? pw : 0 }}
       >
-        <div className={`mx-auto flex h-full max-w-6xl items-center gap-12 px-10 ${right ? 'flex-row-reverse' : ''}`}>
+        <div className={`flex h-full items-center justify-center px-10 ${right ? 'flex-row-reverse' : ''}`} style={{ gap: sizes.gap }}>
           <div
             ref={coverBox}
-            className={`relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
+            className="relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] motion-reduce:transition-none"
+            style={{ width: sizes.cover }}
           >
             {/* (Another album: the cover's the right way up again.) */}
             <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
           </div>
-          {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
-          <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
+          <InfoScaled scale={sizes.info} box={infoBox}>
             <Info serverId={serverId} item={item} player={player} panel={panel} />
-          </div>
+          </InfoScaled>
         </div>
       </div>
 
@@ -825,6 +830,40 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           <DjButton big />
           <MoarButton big />
         </span>
+      </div>
+    </div>
+  )
+}
+
+/** The track info at a scale (it grows and shrinks with the cover): drawn at its own size and
+ * scaled, in a box as big as it looks, so the row lays out around what's seen. (A transform,
+ * not zoom: its menus and the progress line measure where things are on screen.) */
+function InfoScaled({ scale, box, children }: { scale: number; box: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<[number, number] | null>(null)
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    const measure = () => setSize((was) => (was && was[0] === el.offsetWidth && was[1] === el.offsetHeight ? was : [el.offsetWidth, el.offsetHeight]))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <div
+      ref={box}
+      className="relative flex-none transition-[width,height] duration-500 motion-reduce:transition-none"
+      style={size ? { width: size[0] * scale, height: size[1] * scale } : undefined}
+    >
+      {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
+      <div
+        ref={inner}
+        className="w-min min-w-[20rem] max-w-xl origin-top-left transition-transform duration-500 motion-reduce:transition-none"
+        style={{ transform: `scale(${scale})` }}
+      >
+        {children}
       </div>
     </div>
   )
