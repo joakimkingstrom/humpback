@@ -17,6 +17,7 @@ import { UnsplashKeyCard } from '../components/UnsplashKeyCard'
 import { LastFmKeyCard } from '../components/LastFmKeyCard'
 import { Notice, Spinner } from '../components/ui'
 import { SERVICE_KINDS, type ServiceKind } from '../settingsSections'
+import { NewsAdminCard } from '../components/News'
 import { ListenBrainzCard } from './ListeningSettingsPage'
 import { FanartKeyCard } from './SettingsPage'
 
@@ -58,6 +59,7 @@ const CARDS: Record<ServiceKind, () => ReactNode> = {
     </>
   ),
   covers: () => <CoverSongsCard />,
+  news: () => <NewsAdminCard />,
   playlists: () => (
     <>
       <SpotifyAppCard />

@@ -369,16 +369,20 @@ export function Donut({
   caption,
   unit,
   center,
+  compact = false,
 }: {
   slices: DonutSlice[]
   caption: string
   unit: (n: number) => string
   center?: { value: string; label: string }
+  /** For a narrow card: a smaller ring, and each part's count under its name (not in a column
+   * of its own), so the legend fits beside the ring. */
+  compact?: boolean
 }) {
   const [hover, setHover] = useState<string | null>(null)
   const total = slices.reduce((n, s) => n + s.value, 0)
   const share = (n: number) => formatShare(n, total)
-  const size = 168
+  const size = compact ? 140 : 168
   const c = size / 2
   const outer = c - 2
   const inner = outer * 0.64
@@ -389,7 +393,7 @@ export function Donut({
     paths.push({ slice, a, b: a + (slice.value / total) * Math.PI * 2 })
   }
   return (
-    <div className="flex flex-wrap items-center gap-6">
+    <div className={`flex flex-wrap items-center ${compact ? 'gap-4' : 'gap-6'}`}>
       <div className="relative shrink-0" style={{ width: size, height: size }} onMouseLeave={() => setHover(null)}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={caption}>
           {total === 0 ? (
@@ -418,7 +422,7 @@ export function Donut({
           </div>
         )}
       </div>
-      <ul className="min-w-0 flex-1 basis-48 space-y-1.5 text-sm" aria-hidden onMouseLeave={() => setHover(null)}>
+      <ul className={`min-w-0 flex-1 space-y-1.5 text-sm ${compact ? 'basis-36' : 'basis-48'}`} aria-hidden onMouseLeave={() => setHover(null)}>
         {slices.map((s) => (
           <li
             key={s.key}
@@ -428,10 +432,15 @@ export function Donut({
             <span className="size-3 shrink-0 translate-y-0.5 self-start rounded-[3px]" style={{ background: s.color }} />
             <span className="min-w-0 flex-1">
               <span className="font-medium">{s.label}</span>
-              {s.note && <span className="block truncate text-xs text-muted">{s.note}</span>}
+              {compact ? (
+                // (A number stays with its unit, and a dot with what's before it: lines break after the dots and commas.)
+                <span className="block text-xs text-muted tabular-nums">{[unit(s.value), s.note].filter(Boolean).join('\u00a0· ').replace(/(?<=\d) | (?=\d)/g, '\u00a0')}</span>
+              ) : (
+                s.note && <span className="block truncate text-xs text-muted">{s.note}</span>
+              )}
             </span>
             <span className="tabular-nums">{share(s.value)}</span>
-            <span className="w-24 shrink-0 text-right text-xs text-muted tabular-nums">{unit(s.value)}</span>
+            {!compact && <span className="w-24 shrink-0 text-right text-xs text-muted tabular-nums">{unit(s.value)}</span>}
           </li>
         ))}
       </ul>

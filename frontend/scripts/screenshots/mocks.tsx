@@ -127,6 +127,19 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Music news.
+  [/^\/api\/news$/, 'GET', (_, url) => {
+    const mine = url.searchParams.get('about') === 'artists'
+    const all = [
+      { id: 1, title: `${ARTISTS[0]} announce a second album of errand songs, recorded in the same greengrocer’s`, artists: [{ rating_key: 100, name: ARTISTS[0] }], site: 'The Guardian (Music)', hours: 2 },
+      { id: 2, title: 'Vinyl outsells everything else for the fifth year running', artists: [], site: 'NME', hours: 3 },
+      { id: 3, title: `${ARTISTS[2]} add a Stockholm date to their spring tour`, artists: [{ rating_key: 102, name: ARTISTS[2] }], site: 'Stereogum', hours: 5 },
+      { id: 4, title: 'The quiet return of the cassette single', artists: [], site: 'Pitchfork', hours: 8 },
+      { id: 5, title: 'A festival line-up made entirely of kazoo orchestras', artists: [], site: 'Consequence', hours: 11 },
+    ]
+    const shown = all.filter((s) => !mine || s.artists.length).sort((a, b) => Number(!a.artists.length) - Number(!b.artists.length))
+    return { enabled: true, stories: shown.map((s) => ({ id: s.id, title: s.title, link: 'https://example.com', summary: null, site: s.site, published_at: new Date(Date.now() - s.hours * 3600_000).toISOString(), picture: false, artists: s.artists })) }
+  }],
   // Heard so far.
   [/^\/api\/servers\/1\/library\/heard$/, 'GET', () => ({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 })],
   // Plex's collections.
@@ -141,6 +154,33 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   // Islands and hubs: the artists by how many of their similar artists are in the library.
   [/^\/api\/servers\/1\/library\/artist-links$/, 'GET', (_, url) => { const hubs = url.searchParams.get('order') !== 'islands'; return Array.from({ length: 12 }, (_, i) => { const a = hubs ? i : N - 1 - i; const links = hubs ? 14 - i : Math.floor(i / 3); return { rating_key: 100 + a, title: ARTISTS[a], thumb: artItem(a).thumb, links, plays: 200 - i * 9 } }) }],
   // Scrobbled, not in your library.
+  [/^\/api\/today$/, 'GET', () => ({
+    day: '12-04',
+    charts: ['billboard', 'uk', 'se'],
+    pending: false,
+    library: [
+      { kind: 'album', year: 2006, years: 20, title: MUSIC[2].title, artist: ARTISTS[2], rating_key: 202, artist_key: 102, thumb: `/cover/${MUSIC[2].title}` },
+      { kind: 'formed', year: 1991, years: 35, title: ARTISTS[4], rating_key: 104, artist_key: 104, thumb: `/cover/${ARTISTS[4]}?round` },
+      { kind: 'born', year: 1972, years: 54, title: ARTISTS[1], rating_key: 101, artist_key: 101, thumb: `/cover/${ARTISTS[1]}?round` },
+      { kind: 'album', year: 2019, years: 7, title: MUSIC[5].title, artist: ARTISTS[5], rating_key: 205, artist_key: 105, thumb: `/cover/${MUSIC[5].title}` },
+    ],
+    number_ones: [
+      { kind: 'number_one', year: 2016, text: 'Paper Planes at Midnight', artist: 'The Lantern Kids', chart: 'billboard', link: null },
+      { kind: 'number_one', year: 2016, text: 'Golden Hour Again', artist: 'Mira Holt', chart: 'uk', link: null },
+      { kind: 'number_one', year: 2016, text: 'Snö i april', artist: 'Ellen Vik', chart: 'se', link: null },
+      { kind: 'number_one', year: 2006, text: 'Satellite Heart', artist: 'Nova Lane', chart: 'billboard', link: null },
+      { kind: 'number_one', year: 2006, text: 'Rain on the Westway', artist: 'The Harbour Lights', chart: 'uk', link: null },
+      { kind: 'number_one', year: 1996, text: 'Slow Motion Summer', artist: 'Jody Blue', chart: 'billboard', link: null },
+    ],
+    events: [
+      { kind: 'event', year: 1984, text: 'Forty musicians gather in a London studio to record a charity single in a single day.', link: null },
+      { kind: 'event', year: 1969, text: 'A free festival on a farm draws half a million people over three days of rain and music.', link: null },
+    ],
+    films: [
+      { kind: 'film', year: 2000, text: 'Backstage Pass', link: null },
+      { kind: 'film', year: 1984, text: 'Turn It Up to Eleven', link: null },
+    ],
+  })],
   [/^\/api\/stats\/missing-artists$/, 'GET', () => ['Velvet Lanterns', 'The Marmalade Unit', 'Copper Kettle Club', 'Nightbus Choir', 'Owl & Engine', 'Paper Harbour', 'Silent Disco Doctors', 'Kite Season'].map((name, i) => ({ name, listens: 640 - i * 71, last_listened_at: '2026-11-20T18:00:00Z' }))],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/sounds-like$/, 'GET', (_, url) => { const a = Number(/artists\/(\d+)/.exec(url.pathname)![1]) - 100; return [5, 9, 13].map((k) => ({ name: ARTISTS[(a + k) % N], rating_key: 100 + ((a + k) % N) })) }],
   [/^\/api\/shares$/, 'GET', () => []],

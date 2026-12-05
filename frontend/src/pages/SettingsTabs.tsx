@@ -10,6 +10,7 @@ import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
+import { YourNewsFeedsCard } from '../components/News'
 import { useTheme } from '../theme'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
@@ -571,6 +572,8 @@ export function CommonSettingsPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
         <AppearancePage />
       </section>
+      {/* (Only while news is on.) */}
+      <YourNewsFeedsCard />
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
         <ServersPage />

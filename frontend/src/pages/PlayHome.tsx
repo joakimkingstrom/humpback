@@ -14,6 +14,7 @@ import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
 import { HeardSoFar } from '../components/HeardSoFar'
+import { NewsList } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -22,6 +23,7 @@ import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
+import { TodayCharts, TodayInMusic } from '../components/TodayInMusic'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -43,8 +45,8 @@ const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 4: 'm', 6: 'l' }
 const WIDTHS: Box['w'][] = [2, 3, 4, 6]
 const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
 /** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
- * rows giving how many rows of them. */
-type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode }
+ * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card. */
+type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
 /** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
 const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
@@ -103,7 +105,17 @@ const WIDGETS: Record<string, Widget> = {
     about: "The artists you've scrobbled most that your library doesn't have",
     body: (id) => <MissingArtists serverId={id} />,
   },
+  news: { name: 'Music news', size: 'm', fills: true, about: 'The latest music news, stories about your artists first', body: (id) => <NewsList serverId={id} /> },
+  artistnews: { name: 'News about your artists', size: 'm', fills: true, about: 'Music news about artists in your library', body: (id) => <NewsList serverId={id} artists /> },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  today: {
+    name: 'Today in music',
+    size: 'm',
+    fills: true,
+    about: 'Anniversaries in your library, and number ones, events and films from this day',
+    body: (id) => <TodayInMusic serverId={id} />,
+    settings: () => <TodayCharts />,
+  },
 }
 
 export function PlayHomePage() {
@@ -422,7 +434,7 @@ function WidgetList({
             className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
             style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           >
-            <div className="mb-3 flex items-center gap-2">
+            <div className="relative mb-3 flex items-center gap-2">
               {editing && (
                 <Tooltip content="Drag to move (or the arrow keys)">
                   <button
@@ -442,6 +454,7 @@ function WidgetList({
                 </Tooltip>
               )}
               <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
+              {w.settings && !editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
             </div>
             <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>
               <SizeOf.Provider value={size}>
@@ -489,6 +502,49 @@ function WidgetList({
           </section>
         )
       })}
+    </div>
+  )
+}
+
+/** A widget's own settings: a cog at the right of its title, opening them in a panel under it
+ * (closed by a click elsewhere, or Esc). */
+function WidgetSettings({ name, children }: { name: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  return (
+    <div ref={box} className="ml-auto">
+      <Tooltip content={`${name}: settings`}>
+        <button
+          type="button"
+          aria-label={`${name}: settings`}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex size-8 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : 'text-muted'}`}
+        >
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
+      </Tooltip>
+      {open && (
+        <div role="dialog" aria-label={`${name}: settings`} className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl">
+          {children}
+        </div>
+      )}
     </div>
   )
 }
