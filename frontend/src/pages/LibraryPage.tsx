@@ -69,21 +69,6 @@ const SORTS: { value: ArtistSort; label: string }[] = [
 ]
 const ARTIST_SORT_KEYS = SORTS.map((s) => s.value)
 
-export function ServerPicker({
-  servers,
-  active,
-  choose,
-}: {
-  servers: Schemas['ServerOut'][]
-  active: Schemas['ServerOut']
-  choose: (id: number) => void
-}) {
-  if (servers.length < 2) return null
-  return (
-    <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
-  )
-}
-
 /** Library → Artists or Albums: the old address (/library, ?view=albums) goes to the page. */
 export function LibraryPage() {
   const [params] = useSearchParams()
