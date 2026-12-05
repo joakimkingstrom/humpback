@@ -181,6 +181,18 @@ it('shows what was played lately, takes a pinned one out of its own section, and
   fireEvent.pointerMove(row, { clientX: 110, clientY: 11, pointerId: 1 })
   fireEvent.pointerUp(row, { clientX: 110, clientY: 11, pointerId: 1 })
   await waitFor(() => expect((saved.at(-1)?.play_sidebar as { hidden: string[] } | undefined)?.hidden).toEqual(['playlist:4']))
+  // A finger's swipe left pins Mezzanine, though its pointer is cancelled on the way (an
+  // iPad, with enough in the sidebar to scroll): it goes by the touch events.
+  const recent = screen.getByRole('region', { name: 'Recently played' })
+  const album = within(recent).getByText('Mezzanine').closest('[data-testid=swipe-row]')!
+  const finger = (x: number, y: number) => ({ touches: [{ identifier: 4, clientX: x, clientY: y }], changedTouches: [{ identifier: 4, clientX: x, clientY: y }] })
+  fireEvent.pointerDown(album, { button: 0, clientX: 150, clientY: 10, pointerId: 9, pointerType: 'touch' })
+  fireEvent.touchStart(album, finger(150, 10))
+  fireEvent.pointerCancel(album, { pointerId: 9, pointerType: 'touch' })
+  fireEvent.touchMove(album, finger(110, 12))
+  fireEvent.touchMove(album, finger(60, 13))
+  fireEvent.touchEnd(album, { touches: [], changedTouches: [{ identifier: 4, clientX: 60, clientY: 13 }] })
+  await waitFor(() => expect(within(screen.getByRole('region', { name: 'Pinned' })).getByText('Mezzanine')).toBeTruthy())
   // A trackpad's sideways swipe right unpins Road trip.
   const pinned = screen.getByRole('region', { name: 'Pinned' })
   const pinnedRow = within(pinned).getByText('Road trip').closest('[data-testid=swipe-row]')!

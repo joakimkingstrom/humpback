@@ -90,4 +90,35 @@ describe('Layout', () => {
     expect(search.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
   })
+
+  it('Play: a finger\'s tap on a menu\'s name opens the menu; a second goes to its first page', async () => {
+    const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    phone(false)
+    renderAt('/play')
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Play' })
+    const library = within(nav).getByRole('link', { name: 'Library' })
+    const menu = screen.getByRole('menu', { name: 'Library' }).parentElement!
+    expect(menu).toHaveClass('invisible')
+    // (Nothing to hover with: the tap doesn't go to Artists, it shows what's under Library.)
+    fireEvent.pointerDown(library, { pointerType: 'touch' })
+    fireEvent.click(library)
+    expect(menu).toHaveClass('visible')
+    expect(library).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Play home')).toBeInTheDocument()
+    // A tap elsewhere closes it.
+    fireEvent.pointerDown(document.body)
+    expect(menu).toHaveClass('invisible')
+    // Open again, and a tap on one of its pages goes there and closes it.
+    fireEvent.pointerDown(library, { pointerType: 'touch' })
+    fireEvent.click(library)
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Library' })).getByRole('menuitem', { name: 'Albums' }))
+    expect(menu).toHaveClass('invisible')
+    // A mouse's click still goes straight to the first page.
+    fireEvent.pointerDown(library, { pointerType: 'mouse' })
+    fireEvent.click(library)
+    expect(menu).toHaveClass('invisible')
+    expect(library).not.toHaveAttribute('aria-expanded')
+  })
 })

@@ -16,6 +16,7 @@ import { useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { resumeSaved, sessionKind, sessionStamp } from '../player/sessions'
 import { errorMessage } from '../api/client'
 import { MoreButton } from './QuickMenu'
+import { onTouchSwipe, TOUCH_EVENTS } from './swipeAway'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -463,8 +464,30 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
       window.clearTimeout(timer)
     }
   }, [swipes, rail])
+  // A finger's swipe, by touch events (see `onTouchSwipe`): the mouse's is below.
+  useEffect(() => {
+    const el = rowEl.current
+    if (!el || !swipes || rail || !TOUCH_EVENTS) return
+    return onTouchSwipe(el, {
+      move: (x) => {
+        dragged.current = true
+        setDx(Math.max(ends.current.onPin ? -120 : 0, Math.min(ends.current.onRemove ? 120 : 0, x)))
+      },
+      end: (x) => {
+        if (x > SWIPE) ends.current.onRemove?.()
+        else if (x < -SWIPE) ends.current.onPin?.()
+        setDx(0)
+        // (Not a tap, should one follow at once; often none does after a finger's swipe.)
+        window.setTimeout(() => (dragged.current = false), 400)
+      },
+      cancel: () => {
+        setDx(0)
+        dragged.current = false
+      },
+    })
+  }, [swipes, rail])
   const down = (ev: ReactPointerEvent) => {
-    if (ev.button !== 0) return
+    if (ev.button !== 0 || (TOUCH_EVENTS && ev.pointerType === 'touch')) return
     drag.current = { x: ev.clientX, y: ev.clientY, on: false, id: ev.pointerId }
     dragged.current = false
   }
@@ -485,7 +508,8 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
     dragged.current = true
     setDx(Math.max(onPin ? -120 : 0, Math.min(onRemove ? 120 : 0, x)))
   }
-  const up = () => {
+  const up = (ev: ReactPointerEvent) => {
+    if (TOUCH_EVENTS && ev.pointerType === 'touch') return // (its swipe goes by touch events)
     const d = drag.current
     drag.current = null
     if (d?.on) {
