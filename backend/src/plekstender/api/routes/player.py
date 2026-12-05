@@ -12,7 +12,6 @@ import datetime as dt
 import logging
 import re
 from collections import Counter
-from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
@@ -227,7 +226,6 @@ async def stream_converted(
     track: Track,
     target: transcode.Target,
     byte_range: str | None,
-    counted: Callable[[int], Awaitable[None]] | None = None,
 ) -> StreamingResponse:
     """A track converted to `target` (made the first time, then from the cache), in ranges."""
     if byte_range and not RANGE.match(byte_range):
@@ -236,15 +234,10 @@ async def stream_converted(
         path = await transcode.transcoded(settings, client, track, target)
     except transcode.TranscodeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return await serve_file(path, transcode.media_type(target), byte_range, counted)
+    return await serve_file(path, transcode.media_type(target), byte_range)
 
 
-async def serve_file(
-    path: Path,
-    media_type: str,
-    byte_range: str | None,
-    counted: Callable[[int], Awaitable[None]] | None = None,
-) -> StreamingResponse:
+async def serve_file(path: Path, media_type: str, byte_range: str | None) -> StreamingResponse:
     """A file on disk in byte ranges (one range: what audio elements ask for)."""
     size = (await asyncio.to_thread(path.stat)).st_size
     start, end, code = 0, size - 1, status.HTTP_200_OK
@@ -272,8 +265,6 @@ async def serve_file(
                 if not chunk:
                     break
                 left -= len(chunk)
-                if counted is not None:
-                    await counted(len(chunk))
                 yield chunk
 
     headers = {
@@ -287,14 +278,9 @@ async def serve_file(
 
 
 async def stream_file(
-    client: PlexServerClient,
-    track: Track,
-    byte_range: str | None,
-    player: str | None,
-    counted: Callable[[int], Awaitable[None]] | None = None,
+    client: PlexServerClient, track: Track, byte_range: str | None, player: str | None
 ) -> StreamingResponse:
-    """A song's file as it is, from Plex, with byte ranges for seeking (`counted` is told the
-    bytes sent, as they go: a shared link's daily allowance)."""
+    """A song's file as it is, from Plex, with byte ranges for seeking."""
     rating_key = track.rating_key
     if not track.part_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This track has no file")
@@ -335,8 +321,6 @@ async def stream_file(
     async def body() -> Any:
         try:
             async for chunk in resp.aiter_raw(64 * 1024):
-                if counted is not None:
-                    await counted(len(chunk))
                 yield chunk
         finally:
             await close()

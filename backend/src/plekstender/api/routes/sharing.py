@@ -8,7 +8,9 @@ import asyncio
 import base64
 import binascii
 import datetime as dt
-from typing import Annotated
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -511,28 +513,51 @@ async def public_stream(
         link.plays += 1
         await sharing.seen(db, settings, link.id, listener)
         await db.commit()
-    link_id = link.id
-
-    async def counted(size: int) -> None:
-        sharing.count_bytes(link_id, size)
-        async with get_sessionmaker()() as s:  # (kept: what the link has sent in all)
-            await s.execute(
-                update(ShareLink)
-                .where(ShareLink.id == link_id)
-                .values(bytes_sent=ShareLink.bytes_sent + size)
-            )
-            await s.commit()
 
     # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
     # the admin's cap, converted.
     client = server_client(us, cipher, settings, http)
     target = transcode.capped(tracks[n], limits.quality)
     if target is not None:
-        resp = await stream_converted(settings, client, tracks[n], target, byte_range, counted)
+        resp = await stream_converted(settings, client, tracks[n], target, byte_range)
     else:
-        resp = await stream_file(client, tracks[n], byte_range, None, counted)
+        resp = await stream_file(client, tracks[n], byte_range, None)
+    resp.body_iterator = _counted(link.id, resp.body_iterator)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp
+
+
+SAVE_EVERY = 1_000_000  # bytes sent between two writes of a link's total
+
+
+async def _counted(link_id: int, body: Any) -> AsyncIterator[bytes]:
+    """`body`, with what it sends counted: towards the link's allowance for the day as it
+    goes, and into the link's total a megabyte at a time and when the stream ends (not a
+    write to the database for every 64 kB)."""
+    unsaved = 0
+
+    async def save() -> None:
+        nonlocal unsaved
+        size, unsaved = unsaved, 0
+        if size:
+            async with get_sessionmaker()() as db:
+                await db.execute(
+                    update(ShareLink)
+                    .where(ShareLink.id == link_id)
+                    .values(bytes_sent=ShareLink.bytes_sent + size)
+                )
+                await db.commit()
+
+    try:
+        async with aclosing(body):  # (the response's own generator: its clean-up runs)
+            async for chunk in body:
+                sharing.count_bytes(link_id, len(chunk))
+                unsaved += len(chunk)
+                if unsaved >= SAVE_EVERY:
+                    await save()
+                yield chunk
+    finally:
+        await asyncio.shield(save())  # (also when the listener has gone)
 
 
 @public_router.post(
