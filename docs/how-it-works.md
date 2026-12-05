@@ -650,6 +650,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
 - In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
 
+## The equaliser (5 Dec)
+
+- Settings → Player → Playing → Equaliser: ten bands an octave apart (31 Hz to 16 kHz) and a preamp, each −12 to +12 dB in half decibels, with presets to start from (More bass, Voices forward, Small speakers…) and a button back to flat. A double click on a slider puts that band back at 0.
+- It's kept in the browser (`localStorage`, `player/equaliser.ts`), not with the account's player settings: an equaliser is set for what the music comes out of, and a browser is the nearest a page gets to that (which output device is in use isn't known to a page without asking for the microphone).
+- In the engine it's part of the levelling chain: both decks (and karaoke's cut) go into a preamp gain, then ten BiquadFilters in a row (a low shelf, eight peaking filters with Q 1.41, a high shelf), then the limiter. Off, the bands sit at 0 dB, which leaves the sound as it is; changes are eased over 30 ms so dragging a slider doesn't click. The chain is made the first time the equaliser is on.
+- While the equaliser turns anything up (its highest band plus the preamp is above 0 dB), the limiter is on whatever levelling's own switch says, so a boosted band can't clip; turning the preamp down keeps clear of it.
+- Safari plays without it (the chain would cost AirPlay, as with levelling), and so does a TV that's cast to. The signal path says "equalised" on the browser's step, and the format pill goes blue for a lossless file that's equalised, as it does for one that's levelled.
+
 ## The demo (3 Dec)
 
 - demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
@@ -691,7 +699,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
   - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
   - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
   - **orange**, fair: a lossy file, or one converted to lossy;
-  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it.
+  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it, or the equaliser.
 - The signal path says when a track is levelled, and by how much ("levelled to the same loudness as the rest (−7.6 dB)", from `engine.levelOfTrack`); its dots use the same colours. The format pill's tooltip is the path's one-line summary.
 
 ## Polish (27 Nov)
