@@ -63,15 +63,15 @@ function Stats({ serverId }: { serverId: number }) {
         <CountTile label="Albums" count={s.albums} heard={heard.data ? [heard.data.albums_heard, heard.data.albums] : null} what={['album', 'albums']} />
         <CountTile label="Tracks" count={s.tracks} heard={heard.data ? [heard.data.heard, heard.data.songs] : null} what={['track', 'tracks']} to="/play/tracks?played=no" />
       </div>
-      {/* Side by side on a wide screen, the library over time taking two thirds (all of it when there are no file types). */}
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <Growth growth={s.growth} className="min-w-0 lg:flex-[2]" />
-        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
-      </div>
+      <Growth growth={s.growth} className="min-w-0" />
       <Countries serverId={serverId} />
       <SeenLive serverId={serverId} />
       <CoverStats serverId={serverId} />
-      <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} />
+      {/* Side by side on a wide screen: the file types at the left, the decades taking two thirds (all of it when there are no file types). */}
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <FileTypes serverId={serverId} className="min-w-0 lg:flex-1" />
+        <Decades serverId={serverId} decades={s.decades} undated={s.undated_albums} className="min-w-0 lg:flex-[2]" />
+      </div>
       <Words serverId={serverId} />
       <Colours serverId={serverId} />
     </div>
@@ -172,6 +172,7 @@ function FileTypes({ serverId, className }: { serverId: number; className?: stri
         caption="Tracks by file type"
         unit={songs}
         center={{ value: formatCount(files), label: files === 1 ? 'file' : 'files' }}
+        compact
       />
       {sized && partly && (
         <p className="mt-3 text-xs text-muted">Not every file's size is known yet: the next full library sync fills them in.</p>
@@ -300,21 +301,30 @@ function SeenLive({ serverId }: { serverId: number }) {
         {s.artists.length > 0 ? (
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Most of their tracks seen live</p>
-            {/* A row, sideways to the rest. */}
+            {/* Bars standing up, side by side (sideways to the rest): each artist's share of
+                their tracks seen live, the share above it and the artist below. */}
             <ol
-              className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-1 pb-1 [&>li]:snap-start"
+              className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-1 [&>li]:snap-start"
               aria-label="Artists with the most of their tracks seen live"
             >
               {s.artists.map((a) => (
-                <li key={a.rating_key} className="w-36 shrink-0">
-                  <Link to={`/library/artists/${a.rating_key}`} className="group block text-center">
-                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={160} round className="mx-auto size-28 text-sm" />
-                    <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{a.title}</span>
-                    <span className="block text-xs tabular-nums text-muted">
-                      {formatCount(a.seen)} of {formatCount(a.tracks)} · <span className="font-semibold text-text">{formatShare(a.seen, a.tracks)}</span>
+                <li key={a.rating_key} className="w-24 shrink-0">
+                  <Link
+                    to={`/library/artists/${a.rating_key}`}
+                    className="group flex flex-col items-center text-center"
+                    aria-label={`${a.title}: ${formatCount(a.seen)} of ${formatCount(a.tracks)} tracks seen live, ${formatShare(a.seen, a.tracks)}`}
+                  >
+                    <span className="text-sm font-semibold tabular-nums">{formatShare(a.seen, a.tracks)}</span>
+                    <span className="mt-1 flex h-36 w-10 items-end overflow-hidden rounded-md bg-surface-2" aria-hidden>
+                      <span
+                        className="block w-full rounded-md bg-accent transition-[height] duration-700"
+                        style={{ height: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }}
+                      />
                     </span>
-                    <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(2, (a.seen / a.tracks) * 100)}%` }} />
+                    <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} round className="mt-2 size-14 text-xs" />
+                    <span className="mt-1.5 block w-full truncate text-xs font-medium group-hover:underline">{a.title}</span>
+                    <span className="block text-[11px] tabular-nums text-muted">
+                      {formatCount(a.seen)} of {formatCount(a.tracks)}
                     </span>
                   </Link>
                 </li>
@@ -431,7 +441,7 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
   )
 }
 
-function Decades({ serverId, decades, undated }: { serverId: number; decades: Schemas['DecadeCount'][]; undated: number }) {
+function Decades({ serverId, decades, undated, className }: { serverId: number; decades: Schemas['DecadeCount'][]; undated: number; className?: string }) {
   const [decade, setDecade] = useState<number | null>(null)
   const [year, setYear] = useState<number | null>(null)
   const released = useReleased(serverId, year !== null ? { year } : decade !== null ? { decade } : null)
@@ -491,7 +501,7 @@ function Decades({ serverId, decades, undated }: { serverId: number; decades: Sc
   }
 
   return (
-    <Card title="Music by decade">
+    <Card title="Music by decade" className={className}>
       <nav aria-label="Decade, year" className="mb-3 flex flex-wrap items-center gap-1 text-sm">
         <button type="button" onClick={() => (setDecade(null), setYear(null))} className={decade === null ? 'font-semibold' : 'text-accent hover:underline'}>
           Every decade
