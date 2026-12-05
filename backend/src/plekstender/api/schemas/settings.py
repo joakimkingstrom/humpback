@@ -465,6 +465,11 @@ class Preferences(BaseModel):
         "here: from `play_home_sizes`, else the widget's own).",
         max_length=40,
     )
+    news_left_out: list[int] = Field(
+        default_factory=list,
+        max_length=200,
+        description="Play's news widgets: the feeds (by id) whose stories you've left out.",
+    )
     today_charts: list[TodayChart] = Field(
         default_factory=lambda: list(TODAY_CHARTS),
         max_length=3,

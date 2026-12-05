@@ -20,7 +20,9 @@ from plekstender.api.schemas import (
     NewsMineOut,
     NewsOnIn,
     NewsOut,
+    NewsSourceOut,
     NewsStoryOut,
+    Preferences,
 )
 from plekstender.artwork.fetch import FetchError, fetch
 from plekstender.db.models import Artist, NewsFeed, NewsItem, UserItemState
@@ -81,12 +83,14 @@ async def stories(
     if not await enabled(db):
         return NewsOut(enabled=False, stories=[])
     us = await get_user_server(db, user, server_id)
+    left_out = Preferences.model_validate(user.preferences or {}).news_left_out
     rows = await db.execute(
         select(NewsItem, NewsFeed.title, NewsFeed.url)
         .join(NewsFeed, NewsFeed.id == NewsItem.feed_id)
         .where(
             NewsFeed.enabled.is_(True),
             or_(NewsFeed.user_id.is_(None), NewsFeed.user_id == user.id),
+            NewsFeed.id.not_in(left_out),
         )
         .order_by(NewsItem.published_at.desc())
         .limit(300)
@@ -153,6 +157,30 @@ async def picture(item_id: int, db: DbDep, user: UserDep, http: HttpDep) -> Resp
 
 
 # --- your own feeds ------------------------------------------------------------------------
+
+
+@router.get("/sources", response_model=list[NewsSourceOut])
+async def sources(db: DbDep, user: UserDep) -> list[NewsSourceOut]:
+    """The feeds your news comes from (the server's, then your own), each with whether you've
+    left it out (a news widget's cog; kept in `Preferences.news_left_out`)."""
+    left_out = set(Preferences.model_validate(user.preferences or {}).news_left_out)
+    feeds = await db.scalars(
+        select(NewsFeed)
+        .where(
+            NewsFeed.enabled.is_(True),
+            or_(NewsFeed.user_id.is_(None), NewsFeed.user_id == user.id),
+        )
+        .order_by(NewsFeed.user_id.is_not(None), NewsFeed.id)
+    )
+    return [
+        NewsSourceOut(
+            id=f.id,
+            name=f.title or httpx.URL(f.url).host,
+            yours=f.user_id is not None,
+            left_out=f.id in left_out,
+        )
+        for f in feeds
+    ]
 
 
 @router.get("/mine", response_model=NewsMineOut)

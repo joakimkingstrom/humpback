@@ -14,7 +14,7 @@ import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
 import { HeardSoFar } from '../components/HeardSoFar'
-import { NewsList } from '../components/News'
+import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -107,8 +107,22 @@ const WIDGETS: Record<string, Widget> = {
     about: "The artists you've scrobbled most that your library doesn't have",
     body: (id) => <MissingArtists serverId={id} />,
   },
-  news: { name: 'Music news', size: 'm', fills: true, about: 'The latest music news, stories about your artists first', body: (id) => <NewsList serverId={id} /> },
-  artistnews: { name: 'News about your artists', size: 'm', fills: true, about: 'Music news about artists in your library', body: (id) => <NewsList serverId={id} artists /> },
+  news: {
+    name: 'Music news',
+    size: 'm',
+    fills: true,
+    about: 'The latest music news, stories about your artists first',
+    body: (id) => <NewsList serverId={id} />,
+    settings: () => <NewsSources />,
+  },
+  artistnews: {
+    name: 'News feed',
+    size: 'm',
+    fills: true,
+    about: 'Music news about artists in your library',
+    body: (id) => <NewsList serverId={id} artists />,
+    settings: () => <NewsSources />,
+  },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
   today: {
     name: 'Today in music',

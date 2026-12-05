@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { NewsAdminCard, NewsList } from './News'
+import { NewsAdminCard, NewsList, NewsSources } from './News'
 
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let on: boolean
@@ -26,6 +26,15 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       if (url.pathname === '/api/news') return json({ enabled: on, stories: on ? [story(1, "Radiohead's new album", [{ rating_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [] })
+      if (url.pathname === '/api/news/sources')
+        return json([
+          { id: 1, name: 'The Guardian (Music)', yours: false, left_out: false },
+          { id: 7, name: 'A blog', yours: true, left_out: true },
+        ])
+      if (url.pathname === '/api/auth/me/preferences') {
+        sent.push([url.pathname, await input.json()])
+        return json({})
+      }
       if (url.pathname.startsWith('/api/news/admin')) {
         if (input.method === 'PUT') sent.push([url.pathname, await input.json()])
         return json({ enabled: on, feeds: [{ id: null, url: 'https://www.theguardian.com/music/rss', title: 'The Guardian (Music)', suggested: 'guardian', enabled: false, fetched_at: null, error: null, stories: 0 }] })
@@ -65,4 +74,15 @@ it('lets an admin switch news and a suggested feed on', async () => {
   show(<NewsAdminCard />)
   fireEvent.click(await screen.findByRole('switch', { name: 'The Guardian (Music): on or off' }))
   await waitFor(() => expect(sent.at(-1)).toEqual(['/api/news/admin/suggested/guardian', { enabled: true }]))
+})
+
+it("lets you leave a news source out (the cog's panel), and back in", async () => {
+  show(<NewsSources />)
+  const guardian = await screen.findByRole('switch', { name: 'The Guardian (Music)' })
+  expect(guardian.getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('switch', { name: /A blog/ }).getAttribute('aria-checked')).toBe('false')
+  fireEvent.click(guardian)
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_left_out: [7, 1] }]))
+  fireEvent.click(screen.getByRole('switch', { name: /A blog/ }))
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_left_out: [] }]))
 })
