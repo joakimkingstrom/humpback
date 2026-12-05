@@ -5,6 +5,60 @@ const AWAY_AT = 0.35
 /** Movement before a press becomes a swipe (px). */
 const START = 10
 
+/** Whether fingers come as touch events here (then they're what a finger's swipe goes by). */
+export const TOUCH_EVENTS = typeof window !== 'undefined' && 'ontouchstart' in window
+
+/**
+ * A finger's sideways swipe on `el`, by touch events. Not pointer events: on an iPad a finger's
+ * pointer is cancelled as soon as the list it's in could scroll (the queue or the sidebar with
+ * enough in it), though the finger goes sideways, and the swipe never started. Touch events keep
+ * coming. `move` gets how far it's gone (px, left is negative) once it's sideways, `end` where
+ * it was let go; a finger going up or down is left to scroll.
+ */
+export function onTouchSwipe(el: HTMLElement, to: { move: (dx: number) => void; end: (dx: number) => void; cancel: () => void }): () => void {
+  let at: { id: number; x: number; y: number; on: boolean } | null = null
+  const mine = (e: TouchEvent) => (at ? [...e.changedTouches].find((t) => t.identifier === at!.id) : undefined)
+  const cancel = () => {
+    if (at?.on) to.cancel()
+    at = null
+  }
+  const start = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return cancel() // (a second finger: not a swipe)
+    const t = e.changedTouches[0]
+    at = { id: t.identifier, x: t.clientX, y: t.clientY, on: false }
+  }
+  const move = (e: TouchEvent) => {
+    const t = mine(e)
+    if (!t || !at) return
+    const dx = t.clientX - at.x
+    const dy = t.clientY - at.y
+    if (!at.on) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < START) return
+      if (Math.abs(dx) < Math.abs(dy)) return void (at = null) // (scrolling)
+      at.on = true
+    }
+    if (e.cancelable) e.preventDefault() // (the list stays where it is while the row moves)
+    to.move(dx)
+  }
+  const end = (e: TouchEvent) => {
+    const t = mine(e)
+    if (!t || !at) return
+    const was = at
+    at = null
+    if (was.on) to.end(t.clientX - was.x)
+  }
+  el.addEventListener('touchstart', start, { passive: true })
+  el.addEventListener('touchmove', move, { passive: false })
+  el.addEventListener('touchend', end)
+  el.addEventListener('touchcancel', cancel)
+  return () => {
+    el.removeEventListener('touchstart', start)
+    el.removeEventListener('touchmove', move)
+    el.removeEventListener('touchend', end)
+    el.removeEventListener('touchcancel', cancel)
+  }
+}
+
 /** Dragging the row up or down instead (with a mouse or a pen: a finger scrolls): where it's
  * held, then each move, then let go. */
 export type Upright = { start: () => void; move: (row: Element, y: number) => void; drop: () => void; cancel: () => void }
@@ -60,10 +114,27 @@ export function useSwipeAway<T extends HTMLElement>(onAway: () => void, enabled 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled])
 
+  // A finger's swipe, by touch events (see `onTouchSwipe`).
+  useEffect(() => {
+    const el = row.current
+    if (!el || !enabled || !TOUCH_EVENTS) return
+    return onTouchSwipe(el, {
+      move: (dx) => setOffset(Math.max(0, dx)),
+      end: (dx) => {
+        // (Not a tap, should one follow at once; often none does after a finger's swipe.)
+        justSwiped.current = true
+        window.setTimeout(() => (justSwiped.current = false), 400)
+        settle(Math.max(0, dx))
+      },
+      cancel: () => setOffset(0),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled])
+
   const handlers = enabled
     ? {
         onPointerDown: (e: ReactPointerEvent) => {
-          if (e.button !== 0) return
+          if (e.button !== 0 || (TOUCH_EVENTS && e.pointerType === 'touch')) return
           press.current = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false }
         },
         onPointerMove: (e: ReactPointerEvent) => {
@@ -91,7 +162,8 @@ export function useSwipeAway<T extends HTMLElement>(onAway: () => void, enabled 
           if (p.on === 'up') upright?.drop()
           else settle(Math.max(0, e.clientX - p.x))
         },
-        onPointerCancel: () => {
+        onPointerCancel: (e: ReactPointerEvent) => {
+          if (TOUCH_EVENTS && e.pointerType === 'touch') return // (its swipe goes by touch events)
           if (press.current?.on === 'up') upright?.cancel()
           press.current = null
           setOffset(0)

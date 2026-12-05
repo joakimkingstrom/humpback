@@ -7,7 +7,7 @@ afterEach(cleanup)
 function Row({ onAway, upright, onClick }: { onAway: () => void; upright: Upright; onClick: () => void }) {
   const swipe = useSwipeAway<HTMLDivElement>(onAway, true, upright)
   return (
-    <div ref={swipe.ref} {...swipe.handlers} data-testid="row">
+    <div ref={swipe.ref} {...swipe.handlers} data-testid="row" style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}>
       <button type="button" onClick={() => !swipe.swiped() && onClick()}>
         Airbag
       </button>
@@ -46,4 +46,54 @@ it('leaves a finger going up or down to scroll the list', () => {
   fireEvent.pointerUp(row, { clientX: 50, clientY: 160, pointerId: 2, pointerType: 'touch' })
   expect(up.start).not.toHaveBeenCalled()
   expect(up.drop).not.toHaveBeenCalled()
+})
+
+const finger = (x: number, y: number) => {
+  const touch = { identifier: 7, clientX: x, clientY: y }
+  return { touches: [touch], changedTouches: [touch] }
+}
+
+it('takes a row away when a finger swipes it right, though its pointer was cancelled (an iPad, in a list that scrolls)', () => {
+  const onAway = vi.fn()
+  const onClick = vi.fn()
+  render(<Row onAway={onAway} upright={upright()} onClick={onClick} />)
+  const row = screen.getByTestId('row')
+  Object.defineProperty(row, 'offsetWidth', { value: 300 })
+  // What an iPad sends: the pointer goes down, and is cancelled as the finger starts to move;
+  // the touch events carry on.
+  fireEvent.pointerDown(row, { button: 0, clientX: 20, clientY: 100, pointerId: 3, pointerType: 'touch' })
+  fireEvent.touchStart(row, finger(20, 100))
+  fireEvent.touchMove(row, finger(26, 101)) // (not yet)
+  expect(row.style.transform).toBe('')
+  fireEvent.pointerCancel(row, { pointerId: 3, pointerType: 'touch' })
+  const moved = fireEvent.touchMove(row, finger(80, 104))
+  expect(moved).toBe(false) // (kept from scrolling the list)
+  expect(row.style.transform).toBe('translateX(60px)')
+  fireEvent.pointerCancel(row, { pointerId: 3, pointerType: 'touch' })
+  expect(row.style.transform).toBe('translateX(60px)') // (still in hand)
+  fireEvent.touchMove(row, finger(190, 106))
+  fireEvent.touchEnd(row, { touches: [], changedTouches: [{ identifier: 7, clientX: 190, clientY: 106 }] })
+  expect(onAway).toHaveBeenCalledOnce()
+  // The tap that may follow isn't a click on it.
+  fireEvent.click(screen.getByRole('button', { name: 'Airbag' }))
+  expect(onClick).not.toHaveBeenCalled()
+})
+
+it('lets a finger scroll the list, and lets a short swipe go back', () => {
+  const onAway = vi.fn()
+  render(<Row onAway={onAway} upright={upright()} onClick={vi.fn()} />)
+  const row = screen.getByTestId('row')
+  Object.defineProperty(row, 'offsetWidth', { value: 300 })
+  fireEvent.touchStart(row, finger(20, 100))
+  expect(fireEvent.touchMove(row, finger(24, 150))).toBe(true) // (up and down: the browser's)
+  fireEvent.touchMove(row, finger(120, 150))
+  expect(row.style.transform).toBe('')
+  fireEvent.touchEnd(row, { touches: [], changedTouches: [{ identifier: 7, clientX: 120, clientY: 150 }] })
+  // A short one slides back.
+  fireEvent.touchStart(row, finger(20, 100))
+  fireEvent.touchMove(row, finger(70, 100))
+  expect(row.style.transform).toBe('translateX(50px)')
+  fireEvent.touchEnd(row, { touches: [], changedTouches: [{ identifier: 7, clientX: 70, clientY: 100 }] })
+  expect(row.style.transform).toBe('')
+  expect(onAway).not.toHaveBeenCalled()
 })

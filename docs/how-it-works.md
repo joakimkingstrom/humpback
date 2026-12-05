@@ -738,6 +738,11 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Home → Latest ratings** shows as many as fit whole in the card (at least six): it's as tall as the card beside it, and the list is laid over its area so it can't make the row taller itself.
 - Page layouts with columns (artist and album pages, Artwork, Album covers, Gigs, Settings) let their columns shrink below their content (`minmax(0, …)`), so a long title is cut short instead of making the page wider than the header.
 
+## Fingers: swipes in lists that scroll, and Play's menus (5 Dec)
+
+- **Swiping a row** (the queue's, the sidebar's) with a finger goes by touch events, not pointer events (`onTouchSwipe` in `components/swipeAway.ts`). On an iPad a finger's pointer is cancelled as soon as the list it's in could scroll, though the finger goes sideways, so with enough in the queue or the sidebar a swipe never started. Touch events keep coming; once the finger is going sideways the list is kept from scrolling, and a finger going up or down scrolls as before. The mouse and the trackpad swipe as they did.
+- **Play's Library and Mixes menus** open while the pointer's on them. A finger has nothing to hover with, so a tap on the name went straight to its first page. Now a finger's first tap opens the menu, a second on the name goes to the first page, and a tap elsewhere closes it. A mouse's click is unchanged.
+
 ## Covers kept on the server (5 Dec)
 
 - A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.
