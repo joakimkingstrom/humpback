@@ -2,7 +2,7 @@
 the records of finished background tasks that nothing reads once they're old.
 
 Also the undo history of edits to music files, after 90 days: it holds what every changed
-tag and lyrics file was and became, in full, and was two thirds of a database's size.
+tag and lyrics file was and became, in full, and was a third of a database's size.
 
 Kept: what the app shows or works from (listens, play sessions, lyrics found, release
 groups...). Postgres's autovacuum reuses the space freed.
