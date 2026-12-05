@@ -11,12 +11,21 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from plekstender import casting, sharing
-from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.deps import (
+    AdminDep,
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    StreamHttpDep,
+    UserDep,
+)
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.config import Settings
+from plekstender.db import release
 from plekstender.db.models import Album, Artist, Track, User, UserServer
 from plekstender.player import screen
 from plekstender.player.transcode import TranscodeError
@@ -126,11 +135,12 @@ async def cast_stream(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
 ) -> StreamingResponse:
     """The song, for a Chromecast, in ranges."""
     us, _, track = await _song(db, settings, token)
+    await release(db)
     resp = await stream_file(
         server_client(us, cipher, settings, http), track, request.headers.get("range"), None
     )
@@ -199,7 +209,7 @@ async def airplay_screen(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
     lossless: Annotated[bool, Query(alias="l")] = False,
 ) -> StreamingResponse:
@@ -220,6 +230,7 @@ async def airplay_screen(
         if track.artist_rating_key
         else None
     )
+    await release(db)  # (the cover from Plex, then the video made: seconds, the first time)
     client = server_client(us, cipher, settings, http)
     cover: bytes | None = None
     if thumb := (album.thumb if album else None) or track.thumb:

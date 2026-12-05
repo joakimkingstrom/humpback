@@ -69,7 +69,7 @@ from plekstender.api.routes import (
 from plekstender.api.routes import jobs as job_stops
 from plekstender.auth import setup
 from plekstender.config import Settings, get_settings
-from plekstender.db import get_engine, get_sessionmaker
+from plekstender.db import get_engine, get_sessionmaker, limit_statements
 from plekstender.db.instance import get_tailscale_url
 from plekstender.worker import app as jobs
 
@@ -101,17 +101,26 @@ async def _other_addresses(settings: Settings) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    limit_statements(settings.db_statement_timeout)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        agent = {"User-Agent": f"Plekstender/{__version__}"}
         async with (
             httpx.AsyncClient(
-                headers={"User-Agent": f"Plekstender/{__version__}"},
+                headers=agent,
                 limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
             ) as http,
+            # Tracks being played: one connection each for as long as they play, so not
+            # counted against the 50 above (see `StreamHttpDep`).
+            httpx.AsyncClient(
+                headers=agent,
+                limits=httpx.Limits(max_connections=None, max_keepalive_connections=20),
+            ) as stream_http,
             jobs.open_async(),
         ):
             app.state.http = http
+            app.state.stream_http = stream_http
             await _offer_setup_code(settings)
             await _other_addresses(settings)
             # A Tailscale disconnect stays, whatever its container does.
