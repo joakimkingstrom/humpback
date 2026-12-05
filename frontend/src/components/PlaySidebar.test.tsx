@@ -127,7 +127,7 @@ it("shows a radio's and a playlist's picture in its menu", async () => {
   )
   fireEvent.contextMenu(await within(await screen.findByRole('region', { name: 'Your radios' })).findByText('Sunday morning'))
   let menu = await screen.findByRole('menu', { name: 'Sunday morning' })
-  expect(menu.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/servers\/1\/radio\/stations\/7\/picture\?size=96/)
+  expect(menu.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/servers\/1\/radio\/stations\/7\/picture\?size=120/)
   expect(within(menu).getByText('Your station')).toBeTruthy()
   fireEvent.keyDown(document, { key: 'Escape' })
   fireEvent.contextMenu(await within(screen.getByRole('region', { name: 'Playlists' })).findByText('Rainy Sunday'))

@@ -12,7 +12,10 @@ export type RadioStationIn = StationSpec & { name: string; picture: number; pict
 
 /** A station's picture: its name in its playlist image look, drawn by the server (the address
  * changes with what it shows, so a browser keeps it until then). */
+// The server draws station pictures 120 to 1000 pixels wide (and refuses anything smaller).
+const SMALLEST = 120
 export function stationPicture(serverId: number, st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset' | 'picture_colours'>, size = 300): string {
+  size = Math.max(size, SMALLEST)
   const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
   return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
 }
