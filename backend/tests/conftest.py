@@ -11,6 +11,7 @@ import tempfile
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -19,7 +20,17 @@ if TYPE_CHECKING:
 
     from tests.fakes import FakeLastFm, FakeListenBrainz, FakePlex
 
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+BASE_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+# Run in parallel (pytest -n 4), each worker has a database of its own, named after the one
+# given ("…_gw0", "…_gw1"): the tests wipe and fill theirs as they please.
+WORKER = os.environ.get("PYTEST_XDIST_WORKER")
+TEST_DATABASE_URL = (
+    urlsplit(BASE_DATABASE_URL)
+    ._replace(path=f"{urlsplit(BASE_DATABASE_URL).path}_{WORKER}")
+    .geturl()
+    if BASE_DATABASE_URL and WORKER
+    else BASE_DATABASE_URL
+)
 
 os.environ["APP_SECRET_KEY"] = "test-secret-key-test-secret-key-0123456789"
 os.environ["APP_URL"] = "http://testserver"
@@ -68,10 +79,16 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 @pytest.fixture(scope="session")
 def migrated_db() -> None:
     import psycopg
+    from psycopg import sql
 
     from plekstender.config import get_settings
     from plekstender.migrate import migrate
 
+    if WORKER and BASE_DATABASE_URL:  # this worker's own database, made the first time
+        name = urlsplit(get_settings().libpq_url).path.lstrip("/")
+        with psycopg.connect(BASE_DATABASE_URL, autocommit=True) as conn:
+            if not conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
+                conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
     with psycopg.connect(get_settings().libpq_url, autocommit=True) as conn:
         conn.execute("DROP SCHEMA public CASCADE")
         conn.execute("CREATE SCHEMA public")
