@@ -46,7 +46,8 @@ const WIDTHS: Box['w'][] = [2, 3, 4, 6]
 const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
 /** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
  * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card. */
-type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
+/** `to`: where its title goes (a page with more of the same). */
+type Widget = { name: string; about: string; size: Size; fills?: boolean; to?: string; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
 /** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
 const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
@@ -83,10 +84,11 @@ const WIDGETS: Record<string, Widget> = {
     about: "Your stations, and Plex's radios for your library",
     body: (id) => <Radios serverId={id} />,
   },
-  repeat: { name: 'On repeat', size: 'm', fills: true, about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
+  // (Its title: every track by how often it was played these 30 days.)
+  repeat: { name: 'On repeat', size: 'm', fills: true, to: '/play/tracks?sort=recent', about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
   artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
   albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
-  rediscover: { name: 'Rediscover', size: 'm', fills: true, about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  rediscover: { name: 'Rediscover', size: 'm', fills: true, to: '/play/rediscover', about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
@@ -453,7 +455,15 @@ function WidgetList({
                   </button>
                 </Tooltip>
               )}
-              <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
+              <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">
+                {w.to && !editing ? (
+                  <Link to={w.to} data-click="open" className="hover:underline">
+                    {w.name}
+                  </Link>
+                ) : (
+                  w.name
+                )}
+              </h2>
               {w.settings && !editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
             </div>
             <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>

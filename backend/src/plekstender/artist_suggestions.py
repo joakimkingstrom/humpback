@@ -14,8 +14,8 @@ from sqlalchemy import Text, any_, bindparam, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.routes.library import plays_of, visible
 from plekstender.db.models import Artist, HiddenSuggestion, Listen, SimilarArtist, UserServer
+from plekstender.library.queries import plays_of, visible
 from plekstender.sync.parse import normalise_artist
 
 # Library artists listed with each suggestion (the ones played most first).

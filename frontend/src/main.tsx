@@ -36,6 +36,7 @@ import { RatePage } from './pages/RatePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RatingsPage } from './pages/RatingsPage'
 import { RediscoverPage } from './pages/RediscoverPage'
+import { PlayRediscoverPage } from './pages/PlayRediscover'
 import { ReleasesPage } from './pages/ReleasesPage'
 import { RewindPage } from './pages/RewindPage'
 import { ScoresPage } from './pages/ScoresPage'
@@ -117,6 +118,7 @@ const router = createBrowserRouter([
       { path: 'play/collections', element: <PlayCollectionsPage /> },
       { path: 'play/collections/:key', element: <PlayCollectionPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
+      { path: 'play/rediscover', element: <PlayRediscoverPage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
       { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },

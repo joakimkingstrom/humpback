@@ -18,8 +18,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.routes.library import visible
 from plekstender.db.models import MoarAdded, Track, UserServer
+from plekstender.library.queries import visible
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 

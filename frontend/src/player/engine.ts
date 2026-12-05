@@ -21,6 +21,7 @@ import {
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
 import { isLossless, targetFor, type Target } from './quality'
+import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
@@ -288,9 +289,13 @@ export function playingTime(): number {
 // Audio's is stereo, so through the chain everything is) and the output, in stereo when
 // downmixing. Safari doesn't get it for levelling: an element in Web Audio may not reach
 // AirPlay, so there levelling only turns tracks down, by the element's volume.
-type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
+// Before the limiter, both decks together go through the equaliser: its preamp, then a band
+// for each of BANDS (the lowest and highest as shelves). Off, every band is at 0 dB, which
+// leaves the sound as it is.
+type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode; pre: GainNode; bands: BiquadFilterNode[] }
 let chain: Chain | null = null
 let levelling: Levelling = NO_LEVELLING
+let equaliser: Equaliser = currentEqualiser()
 
 function makeChain(): Chain | null {
   if (chain) return chain
@@ -299,6 +304,15 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    const pre = ctx.createGain()
+    const bands = BANDS.map((hz, i) => {
+      const band = ctx.createBiquadFilter()
+      band.type = i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking'
+      band.frequency.value = hz
+      band.Q.value = 1.41 // (an octave wide)
+      return band
+    })
+    bands.reduce<AudioNode>((from, band) => from.connect(band), pre).connect(limiter)
     const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
@@ -309,7 +323,7 @@ function makeChain(): Chain | null {
       fade.gain.value = d.gain
       const level = ctx.createGain()
       source.connect(fade).connect(level)
-      level.connect(limiter)
+      level.connect(pre)
       const split = ctx.createChannelSplitter(2)
       level.connect(split)
       const mid = ctx.createGain()
@@ -328,12 +342,12 @@ function makeChain(): Chain | null {
       mid.connect(low).connect(high).connect(cut)
       cut.connect(merge, 0, 0)
       cut.connect(merge, 0, 1)
-      merge.connect(limiter)
+      merge.connect(pre)
       fades.push(fade)
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, fades, levels, cuts, limiter }
+    chain = { ctx, fades, levels, cuts, limiter, pre, bands }
     tuneChain()
     return chain
   } catch {
@@ -342,11 +356,13 @@ function makeChain(): Chain | null {
 }
 
 /** The limiter (on: catches anything over -1 dB; off: lets everything through) and the output
- * (stereo when downmixing, else as many channels as the device has). */
+ * (stereo when downmixing, else as many channels as the device has). The limiter is also on
+ * while the equaliser turns anything up, whatever levelling's own says: a band at +6 dB on a
+ * track mastered to the top would clip. */
 function tuneChain() {
   if (!chain) return
   const { limiter, ctx } = chain
-  const on = levelling.limiter
+  const on = levelling.limiter || (equaliser.on && boost(equaliser) > 0)
   limiter.threshold.value = on ? -1 : 0
   limiter.knee.value = 0
   limiter.ratio.value = on ? 20 : 1
@@ -354,14 +370,33 @@ function tuneChain() {
   limiter.release.value = 0.15
   ctx.destination.channelCount = levelling.downmix ? 2 : Math.max(2, ctx.destination.maxChannelCount)
   ctx.destination.channelInterpretation = 'speakers'
+  // The equaliser: moved to where it's set over a moment, so a slider being dragged doesn't click.
+  const at = ctx.currentTime
+  chain.pre.gain.setTargetAtTime(equaliser.on ? gainOf(equaliser.preamp) : 1, at, 0.03)
+  chain.bands.forEach((band, i) => band.gain.setTargetAtTime(equaliser.on ? (equaliser.gains[i] ?? 0) : 0, at, 0.03))
 }
 
 const safari = () => typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
 
+/** Whether the equaliser can work here: it needs the sound chain, which Safari doesn't get
+ * (see above), nor a browser without Web Audio. */
+export const equaliserWorks = () => typeof window !== 'undefined' && 'AudioContext' in window && !safari()
+
+/** Whether what's playing goes through the equaliser's curve (it's on, and the chain's there). */
+export const equalised = () => equaliser.on && chain !== null && remote === null
+
+// The equaliser as it's set (this browser's): now, and whenever it's changed.
+function applyEqualiser(next: Equaliser) {
+  equaliser = next
+  if (next.on && equaliserWorks()) makeChain()
+  tuneChain()
+}
+watchEqualiser(applyEqualiser)
+
 /** The levelling chosen (Layout, from the player's settings). */
 export function setLevelling(next: Levelling) {
   levelling = next
-  if (!safari() && (next.on || next.downmix || next.dsd > 0)) makeChain()
+  if (!safari() && (next.on || next.downmix || next.dsd > 0 || equaliser.on)) makeChain()
   tuneChain()
   applyVolume()
 }

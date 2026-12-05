@@ -30,7 +30,6 @@ from plekstender.api.deps import (
     UserDep,
 )
 from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.library import visible
 from plekstender.api.routes.player import stream_converted, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
@@ -60,6 +59,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
+from plekstender.library.queries import visible
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import DecryptionError, TokenCipher

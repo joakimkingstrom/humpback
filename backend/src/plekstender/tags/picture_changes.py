@@ -50,6 +50,7 @@ from plekstender.tags.pictures import (
     prepare,
     sha1,
     thumbnail,
+    write_whole,
 )
 from plekstender.tags.read import COVERS_READER
 from plekstender.tags.rename import MoveError, _within
@@ -182,9 +183,7 @@ def _apply_image(
         path.unlink(missing_ok=True)
     elif new_sha1 != current:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f".{path.name}.plekstender")
-        temporary.write_bytes(data)
-        temporary.replace(path)
+        write_whole(path, data, path.with_name(f".{path.name}.plekstender"))
     change.old_value, change.new_value = current, new_sha1
     if data is None:
         return None

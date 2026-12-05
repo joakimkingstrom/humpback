@@ -26,6 +26,7 @@ from plekstender.db.models import (
     UserItemState,
 )
 from plekstender.history import heard, stats
+from plekstender.kept import Kept
 
 SETTING_KEY = "achievements"
 
@@ -144,6 +145,13 @@ async def set_enabled_for_everyone(db: AsyncSession, enabled: bool) -> None:
     await _put(db, SETTING_KEY, {"enabled": enabled})
 
 
+# The numbers are a dozen counts over everything a person has (their library, their ratings,
+# their whole listening history), asked for by every open tab while the app is open. They
+# move slowly, so each person's are kept an hour, in each process: an achievement reached
+# is unlocked, and celebrated, within the hour.
+_numbers: Kept[dict[str, int]] = Kept(keep_for=3600.0)
+
+
 async def metrics(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) -> dict[str, int]:
     """The numbers achievements are about, for one person."""
     out: dict[str, int] = {}
@@ -228,11 +236,15 @@ class Progress:
 
 async def evaluate(db: AsyncSession, user_id: int, tz: ZoneInfo | None = None) -> list[Progress]:
     """Every achievement with the person's progress; newly reached ones are unlocked (and
-    stay unlocked even if a number later goes down)."""
-    numbers = await metrics(db, user_id, tz)
+    stay unlocked even if a number later goes down). The numbers are worked out once an hour
+    (see `_numbers`); what's unlocked and what's been celebrated is always as it is now."""
+    key = (user_id, str(tz) if tz else "UTC")
+    known = _numbers.get(key)
+    numbers = known if known is not None else _numbers.put(key, await metrics(db, user_id, tz))
     now = dt.datetime.now(dt.UTC)
+    # (Numbers from before unlocked what they reach when they were worked out.)
     reached = [a.id for a in CATALOGUE if numbers.get(a.metric, 0) >= a.goal]
-    if reached:
+    if reached and known is None:
         await db.execute(
             insert(UserAchievement)
             .values([{"user_id": user_id, "achievement": i, "unlocked_at": now} for i in reached])

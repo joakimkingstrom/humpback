@@ -6,6 +6,7 @@ import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 import { CastSettings } from '../components/CastSettings'
+import { EqualiserCard } from '../components/EqualiserCard'
 import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
@@ -236,6 +237,7 @@ function Playing() {
         </div>
       </Card>
       <Levelling settings={settings} put={put} />
+      <EqualiserCard />
     </div>
   )
 }

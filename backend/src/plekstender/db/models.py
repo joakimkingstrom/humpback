@@ -906,7 +906,6 @@ class ReleaseGroup(Base):
     __tablename__ = "release_groups"
     __table_args__ = (
         PrimaryKeyConstraint("artist_mbid", "mbid"),
-        Index("ix_release_groups_mbid", "mbid"),
         Index("ix_release_groups_released", "released"),
     )
 

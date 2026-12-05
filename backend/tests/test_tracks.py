@@ -53,6 +53,7 @@ async def test_every_track_as_a_table(app: FastAPI, plex: FakePlex) -> None:
         "number": 2,
         "duration_ms": 240_000,
         "plays": 5,
+        "recent_plays": 0,
         "last_played": None,
         "user_rating": 10.0,
         "added_at": None,
@@ -294,3 +295,60 @@ async def test_a_rating_shows_at_once(app: FastAPI, plex: FakePlex) -> None:
     )
     assert rated.status_code == 200, rated.text
     assert await rated_at_least_four() == before | {303}
+
+
+async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex) -> None:
+    """On repeat's page: the tracks by how often they were listened to lately (the history,
+    matched by artist and title as the play counts are)."""
+    import datetime as dt
+
+    from plekstender.db.models import Listen
+    from plekstender.sync.parse import normalise_artist, normalise_title
+
+    owner, sid = await owner_with_library(app, plex)
+    now = dt.datetime.now(dt.UTC)
+    async with get_sessionmaker()() as db:
+        user = (await db.scalars(select(User))).one()
+        other = User(
+            plex_account_id=4242,
+            plex_uuid="someone-else",
+            username="someone-else",
+            plex_token_enc="x",
+        )
+        db.add(other)
+        await db.flush()
+
+        def listen(artist: str, title: str, days: int, who: int = user.id) -> Listen:
+            return Listen(
+                user_id=who, listened_at=now - dt.timedelta(days=days), source="lastfm",
+                artist_name=artist, track_name=title,
+                artist_key=normalise_artist(artist), track_key=normalise_title(title),
+            )  # fmt: skip
+
+        db.add_all(
+            [
+                *(listen("Radiohead", "Paranoid Android", d) for d in (1, 2, 29)),
+                listen("Portishead", "Glory Box", 3),
+                listen("Radiohead", "Karma Police", 5),
+                listen("Radiohead", "Lucky", 31),  # (too long ago)
+                listen("Somebody Else", "Lucky", 1),  # (another artist's song of that name)
+                listen("Radiohead", "Lucky", 1, who=other.id),  # (someone else's listen)
+            ]
+        )
+        await db.commit()
+
+    url = f"/api/servers/{sid}/library/tracks"
+    page = (await owner.get(url, params={"sort": "recent", "desc": True})).json()
+    top = [(t["title"], t["recent_plays"]) for t in page["items"]][:3]
+    # (Karma Police before Glory Box at one each: then by artist, as every sort goes on.)
+    assert top[0] == ("Paranoid Android", 3)
+    assert sorted(top[1:]) == [("Glory Box", 1), ("Karma Police", 1)]
+    assert all(t["recent_plays"] == 0 for t in page["items"][3:])
+    assert page["total"] == len(page["items"])
+    # Every version of a song has its song's count, and other sorts say it too.
+    every = (await owner.get(url, params={"versions": "all"})).json()["items"]
+    assert {t["title"]: t["recent_plays"] for t in every if t["title"].startswith("Karma")} == {
+        "Karma Police": 1,
+        "Karma Police (Remastered)": 1,
+    }
+    assert next(t for t in every if t["title"] == "Lucky")["recent_plays"] == 0

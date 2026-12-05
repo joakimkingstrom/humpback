@@ -303,9 +303,11 @@ it('draws a fade with Web Audio, as one smooth curve, where it can', async () =>
     n.gain = {
       value: 1,
       cancelScheduledValues: () => undefined,
+      setTargetAtTime: () => undefined,
       setValueCurveAtTime: (points: Float32Array, _at: number, seconds: number) => curves.push({ points, seconds }),
     }
     n.frequency = { value: 0 }
+    n.Q = { value: 0 }
     return n
   }
   class FakeContext {
@@ -718,4 +720,78 @@ it('levels loudness by the volume where there is no Web Audio: down, never up pa
   await flush()
   expect(el().volume).toBeCloseTo(0.8, 5) // (it can't be turned up this way)
   e.setLevelling({ on: false, preamp: 0, limiter: true, dsd: 0, headroom: 0, downmix: false })
+})
+
+it('turns the equaliser\'s bands in the sound chain, with a limiter while anything is up', async () => {
+  // (A stand-in AudioContext that keeps what each band and gain was last set to.)
+  const filters: { type: string; frequency: { value: number }; gain: { value: number } }[] = []
+  const gains: { gain: { value: number } }[] = []
+  const param = () => {
+    const p = { value: 1, cancelScheduledValues: () => undefined, setValueCurveAtTime: () => undefined, setTargetAtTime: (v: number) => void (p.value = v) }
+    return p
+  }
+  const node = () => ({ connect: (to: unknown) => to, gain: param(), frequency: { value: 0 }, Q: { value: 0 }, type: '' })
+  const limiter = { ...node(), threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 } }
+  class FakeContext {
+    state = 'running'
+    currentTime = 0
+    destination = { channelCount: 2, maxChannelCount: 2 }
+    createMediaElementSource = node
+    createGain = () => {
+      const n = node()
+      gains.push(n)
+      return n
+    }
+    createChannelSplitter = node
+    createChannelMerger = node
+    createBiquadFilter = () => {
+      const n = node()
+      filters.push(n)
+      return n
+    }
+    createDynamicsCompressor = () => limiter
+    resume = async () => undefined
+  }
+  vi.stubGlobal('AudioContext', FakeContext)
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  const eq = await import('./equaliser')
+  e.setLevelling({ on: false, preamp: 0, limiter: false, dsd: 0, headroom: 0, downmix: false })
+  await e.start(5, { kind: 'songs', rating_keys: [300, 301] })
+  await flush()
+  expect(filters).toHaveLength(0) // (off: the sound isn't taken through Web Audio for it)
+  expect(e.equalised()).toBe(false)
+
+  eq.setEqualiser({ on: true, preamp: -6, gains: [6, 4, 2, 0, 0, 0, 0, 0, 0, -3] })
+  const bands = filters.filter((f) => f.type !== 'highpass' && f.type !== 'lowpass')
+  expect(bands.map((b) => b.type)).toEqual(['lowshelf', ...Array(8).fill('peaking'), 'highshelf'])
+  expect(bands.map((b) => b.frequency.value)).toEqual([...eq.BANDS])
+  expect(bands.map((b) => b.gain.value)).toEqual([6, 4, 2, 0, 0, 0, 0, 0, 0, -3])
+  const pre = gains[0] // (made first: both decks go into it)
+  expect(pre.gain.value).toBeCloseTo(0.501, 2) // (-6 dB)
+  expect(e.equalised()).toBe(true)
+  expect(limiter.ratio.value).toBe(1) // (nothing ends up above where it was: no limiter)
+
+  eq.setEqualiser({ on: true, preamp: 0, gains: [6, 4, 2, 0, 0, 0, 0, 0, 0, -3] })
+  expect(limiter.ratio.value).toBe(20)
+  expect(limiter.threshold.value).toBe(-1)
+
+  // Off: the bands stay where they are in the chain, flat.
+  eq.setEqualiser({ on: false, preamp: 0, gains: [6, 4, 2, 0, 0, 0, 0, 0, 0, -3] })
+  expect(bands.every((b) => b.gain.value === 0)).toBe(true)
+  expect(pre.gain.value).toBe(1)
+  expect(limiter.ratio.value).toBe(1)
+  expect(e.equalised()).toBe(false)
+})
+
+it("leaves Safari's sound alone, so AirPlay keeps working", async () => {
+  const made = vi.fn()
+  vi.stubGlobal('AudioContext', class { constructor() { made() } })
+  vi.stubGlobal('WebKitPlaybackTargetAvailabilityEvent', class {})
+  const e = await engine()
+  const eq = await import('./equaliser')
+  eq.setEqualiser({ on: true, preamp: 0, gains: [6, 0, 0, 0, 0, 0, 0, 0, 0, 0] })
+  expect(made).not.toHaveBeenCalled()
+  expect(e.equaliserWorks()).toBe(false)
+  expect(e.equalised()).toBe(false)
 })
