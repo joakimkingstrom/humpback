@@ -758,7 +758,6 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} onRated={(r) => setItemRating(item.rating_key, r)} />
           <span className="flex-1" />
-          {item.cover_of?.artist && <CoverNote cover={item.cover_of} go={go} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
               <button
@@ -773,6 +772,11 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           )}
           {label && <FormatBadge item={item} big />}
         </div>
+        {item.cover_of?.artist && (
+          <div className="mt-2 flex min-w-0">
+            <CoverNote cover={item.cover_of} go={go} />
+          </div>
+        )}
       </div>
 
       <Progress player={player} />
