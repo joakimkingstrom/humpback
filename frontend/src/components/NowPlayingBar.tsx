@@ -300,7 +300,8 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
   }, [item.item_id, item.title, item.artist, item.album, item.year, roomy])
   return (
     <div ref={root} className="flex min-w-0 flex-1 items-center gap-3">
-      <div ref={words} className="min-w-0 flex-1">
+      {/* (As wide as its words: the stars and the format follow right after them.) */}
+      <div ref={words} className="min-w-0">
         <div
           className="truncate text-sm font-semibold"
           {...(serverId !== null
@@ -321,9 +322,10 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
           ) : (
             item.artist
           )}
-          {item.album && (
+        </div>
+        {item.album && (
+          <div className="truncate text-xs text-muted">
             <>
-              {' · '}
               {item.album_rating_key ? (
                 <Link
                   to={`/library/albums/${item.album_rating_key}`}
@@ -339,8 +341,8 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
               )}
               {item.year != null && ` (${item.year})`}
             </>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {roomy && (
         <div ref={extras} className="flex shrink-0 items-center gap-3">
