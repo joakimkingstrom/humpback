@@ -159,7 +159,12 @@ class GuardedTransport(httpx.AsyncBaseTransport):
 
 
 @asynccontextmanager
-async def _open(http: httpx.AsyncClient, url: str) -> AsyncIterator[httpx.Response]:
+async def _open(
+    http: httpx.AsyncClient,
+    url: str,
+    headers: dict[str, str] | None = None,
+    also: tuple[int, ...] = (),
+) -> AsyncIterator[httpx.Response]:
     """A streamed GET of a public URL, redirects followed by hand (each hop checked, and
     connected to the address that was checked). `http` isn't used for the request itself:
     it goes through a client that can only reach approved addresses."""
@@ -179,6 +184,7 @@ async def _open(http: httpx.AsyncClient, url: str) -> AsyncIterator[httpx.Respon
                         "User-Agent": USER_AGENT,
                         # Formats Pillow reads everywhere first (some hosts default to AVIF).
                         "Accept": "image/png,image/jpeg,image/webp,image/gif;q=0.9,image/*;q=0.5",
+                        **(headers or {}),
                     },
                 ) as resp,
             ):
@@ -188,7 +194,7 @@ async def _open(http: httpx.AsyncClient, url: str) -> AsyncIterator[httpx.Respon
                         raise FetchError("Redirect without a location.")
                     url = urljoin(url, location)
                     continue
-                if resp.status_code != 200:
+                if resp.status_code != 200 and resp.status_code not in also:
                     raise FetchError(f"The image couldn't be downloaded (HTTP {resp.status_code}).")
                 yield resp
                 return
@@ -239,3 +245,36 @@ async def image_size(
         except httpx.HTTPError as exc:
             raise FetchError("The image couldn't be downloaded.") from exc
     raise FetchError("That isn't an image Plekstender can read.")
+
+
+async def fetch_feed(
+    http: httpx.AsyncClient,
+    url: str,
+    *,
+    etag: str | None = None,
+    modified: str | None = None,
+    max_bytes: int = 5 * 1024 * 1024,
+) -> tuple[bytes | None, str | None, str | None]:
+    """GET a public feed, asking only for what's changed since `etag` / `modified`. Returns
+    (the body, or None when it hasn't changed; its ETag; its Last-Modified)."""
+    ask = {
+        "Accept": (
+            "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5"
+        )
+    }
+    if etag:
+        ask["If-None-Match"] = etag
+    if modified:
+        ask["If-Modified-Since"] = modified
+    async with _open(http, url, ask, also=(304,)) as resp:
+        if resp.status_code == 304:
+            return None, etag, modified
+        body = bytearray()
+        try:
+            async for chunk in resp.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    raise FetchError("The feed is too large.")
+        except httpx.HTTPError as exc:
+            raise FetchError("The feed couldn't be downloaded.") from exc
+        return bytes(body), resp.headers.get("etag"), resp.headers.get("last-modified")

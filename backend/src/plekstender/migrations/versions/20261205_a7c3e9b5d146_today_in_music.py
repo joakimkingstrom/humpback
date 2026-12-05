@@ -5,7 +5,7 @@ films by day of the year, the charts' number ones, artists' birthdays and the li
 each was last fetched.
 
 Revision ID: a7c3e9b5d146
-Revises: e5f9a3b7c124
+Revises: f6a1b8c2d935
 Create Date: 2026-12-05 12:00:00.000000
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "a7c3e9b5d146"
-down_revision: str | None = "e5f9a3b7c124"
+down_revision: str | None = "f6a1b8c2d935"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -92,6 +92,32 @@ async def sync_library(run_id: int) -> None:
         await enqueue_sonic_scans([us.server_id], only_new=True)  # (a first one, at once)
 
 
+# --- music news --------------------------------------------------------------------------
+
+
+@app.periodic(cron="13 * * * *", periodic_id="news")
+@app.task(queue="maintenance", queueing_lock="news")
+async def refresh_news(timestamp: int | None = None) -> None:
+    """Every hour (while news is on): the feeds' new stories (plekstender.news)."""
+    from plekstender import news
+
+    async with (
+        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        get_sessionmaker()() as db,
+    ):
+        added = await news.refresh(db, http)
+    if added:
+        log.info("news: %s new stories", added)
+
+
+async def enqueue_news_refresh() -> None:
+    """Fetch the feeds now (a feed added, or news switched on)."""
+    try:
+        await refresh_news.defer_async()
+    except AlreadyEnqueued:
+        pass
+
+
 # --- today in music ----------------------------------------------------------------------
 
 

@@ -127,6 +127,19 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [/^\/api\/gigs\/artist\/1\/\d+$/, 'GET', () => []],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/appears-on$/, 'GET', () => ({ albums: [] })],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/covers$/, 'GET', () => ({ covers: [], covered: [] })],
+  // Music news.
+  [/^\/api\/news$/, 'GET', (_, url) => {
+    const mine = url.searchParams.get('about') === 'artists'
+    const all = [
+      { id: 1, title: `${ARTISTS[0]} announce a second album of errand songs, recorded in the same greengrocer’s`, artists: [{ rating_key: 100, name: ARTISTS[0] }], site: 'The Guardian (Music)', hours: 2 },
+      { id: 2, title: 'Vinyl outsells everything else for the fifth year running', artists: [], site: 'NME', hours: 3 },
+      { id: 3, title: `${ARTISTS[2]} add a Stockholm date to their spring tour`, artists: [{ rating_key: 102, name: ARTISTS[2] }], site: 'Stereogum', hours: 5 },
+      { id: 4, title: 'The quiet return of the cassette single', artists: [], site: 'Pitchfork', hours: 8 },
+      { id: 5, title: 'A festival line-up made entirely of kazoo orchestras', artists: [], site: 'Consequence', hours: 11 },
+    ]
+    const shown = all.filter((s) => !mine || s.artists.length).sort((a, b) => Number(!a.artists.length) - Number(!b.artists.length))
+    return { enabled: true, stories: shown.map((s) => ({ id: s.id, title: s.title, link: 'https://example.com', summary: null, site: s.site, published_at: new Date(Date.now() - s.hours * 3600_000).toISOString(), picture: false, artists: s.artists })) }
+  }],
   // Heard so far.
   [/^\/api\/servers\/1\/library\/heard$/, 'GET', () => ({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 })],
   // Plex's collections.
