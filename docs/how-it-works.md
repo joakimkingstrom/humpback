@@ -729,10 +729,6 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Home → Latest ratings** shows as many as fit whole in the card (at least six): it's as tall as the card beside it, and the list is laid over its area so it can't make the row taller itself.
 - Page layouts with columns (artist and album pages, Artwork, Album covers, Gigs, Settings) let their columns shrink below their content (`minmax(0, …)`), so a long title is cut short instead of making the page wider than the header.
 
-## Now playing: the corner's controls in one button (5 Dec)
-
-- The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
-
 ## Covers kept on the server (5 Dec)
 
 - A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.
@@ -740,6 +736,10 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - A kept copy is served without asking Plex, so only to someone whose own account can see the item (they have its row in `user_item_state`); for anything else the request goes to Plex with their token, as before, and Plex decides.
 - The folder is kept under 1 GB: the hourly cleanup job removes the least recently used (`disk_cache.trim`, which the preview clips and the conversions use too). It can be deleted at any time; covers come back as they're asked for.
 - The route gives its database connection back before any wait on Plex.
+
+## Now playing: the corner's controls in one button (5 Dec)
+
+- The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
 
 ## The original design
 
