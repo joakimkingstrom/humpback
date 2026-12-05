@@ -69,14 +69,26 @@ def test_kinds_of_lyrics(tmp_path: Path) -> None:
     assert found == {"a.flac": "word", "b.mp3": "plain"}
 
 
-async def test_lrclib_requests_are_spaced(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.db
+async def test_lrclib_requests_are_spaced(
+    monkeypatch: pytest.MonkeyPatch, migrated_db: None
+) -> None:
+    """Each request takes the next turn at LRCLIB (`shared.gate`: the turns are the
+    database's, so every process keeps to the limit together)."""
+    from sqlalchemy import text
+
+    from plekstender import shared
+    from plekstender.db import get_sessionmaker
+
+    async with get_sessionmaker()() as db:
+        await db.execute(text("DELETE FROM rate_gates WHERE name = 'lrclib'"))
+        await db.commit()
     waits: list[float] = []
 
     async def sleep(seconds: float) -> None:
         waits.append(seconds)
 
-    monkeypatch.setattr(lrclib.asyncio, "sleep", sleep)
-    monkeypatch.setattr(lrclib, "_last", 0.0)
+    monkeypatch.setattr(shared.asyncio, "sleep", sleep)
     with respx.mock() as web:
         web.get(f"{LRCLIB}/api/search").mock(return_value=httpx.Response(200, json=[]))
         async with httpx.AsyncClient() as http:

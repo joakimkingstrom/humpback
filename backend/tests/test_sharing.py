@@ -26,10 +26,8 @@ pytestmark = pytest.mark.db
 
 @pytest.fixture(autouse=True)
 def _fresh() -> Iterator[None]:
-    sharing.forget_counts()
     yield
     origins.forget()
-    sharing.forget_counts()
 
 
 async def test_public_links(app: FastAPI, plex: FakePlex) -> None:

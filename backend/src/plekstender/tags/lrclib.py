@@ -14,13 +14,12 @@ person using Plekstender.
 from __future__ import annotations
 
 import asyncio
-import time
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-from plekstender import __version__
+from plekstender import __version__, shared
 
 USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
 LENGTH_SLACK = 3  # seconds a search result's length may differ from the file's
@@ -29,7 +28,6 @@ MAX_LYRICSFILE = 1_000_000  # word timings make these bigger
 INTERVAL = 0.7  # seconds between requests (LRCLIB's limit for identified apps)
 
 _lock = asyncio.Lock()
-_last = 0.0
 
 
 class LrclibError(Exception):
@@ -66,13 +64,9 @@ def _found(data: dict[str, Any]) -> Found | None:
 
 async def _get(http: httpx.AsyncClient, base: str, path: str, params: dict[str, str]) -> Any | None:
     """JSON from LRCLIB; None for "not found". Retries once after a pause when it's busy."""
-    global _last
     for attempt in range(2):
         async with _lock:
-            wait = _last + INTERVAL - time.monotonic()
-            if wait > 0:
-                await asyncio.sleep(wait)
-            _last = time.monotonic()
+            await shared.gate("lrclib", INTERVAL)
         try:
             resp = await http.get(
                 f"{base.rstrip('/')}{path}",

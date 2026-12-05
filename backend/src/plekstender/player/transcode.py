@@ -18,10 +18,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 from pathlib import Path
 from typing import Literal, get_args
 
-from plekstender import disk_cache
+from plekstender import disk_cache, shared
 from plekstender.config import Settings
 from plekstender.db.models import Track
 from plekstender.plex.server import PlexServerClient
@@ -106,11 +107,16 @@ async def transcoded(
             await asyncio.to_thread(path.touch)  # (recently used: kept longest)
             return path
         await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
-        partial = path.with_name(path.name + ".part")
+        # (Each process writes a file of its own until it's whole.)
+        partial = path.with_name(f"{path.name}.{os.getpid()}.part")
         exe = ffmpeg_exe(settings)
         make = _command(target)
         try:
-            async with _semaphore:
+            # One process makes it (the same track asked for twice lands in two of them):
+            # the others wait here, and find it made.
+            async with _semaphore, shared.lock(f"file:{path}"):
+                if await asyncio.to_thread(path.exists):
+                    return path
                 code, text = await _run_piped(exe, client, track.part_key, partial, make, TIMEOUT)
                 if code != 0 or not partial.exists() or partial.stat().st_size == 0:
                     log.debug("piped transcode failed (%s), downloading: %s", code, text[-500:])

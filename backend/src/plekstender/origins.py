@@ -7,6 +7,7 @@ with Plex and Last.fm comes back to the one the person is on, if it's one of the
 
 from __future__ import annotations
 
+import time
 from urllib.parse import urlsplit
 
 from fastapi import Request
@@ -31,6 +32,31 @@ def add(url: str) -> None:
 
 def forget() -> None:
     _added.clear()
+
+
+_asked = 0.0
+ASK_EVERY = 5.0  # seconds, at most, between two looks in the database for it
+
+
+async def learnt(origin: str) -> bool:
+    """Whether `origin` is the Tailscale address after all. It's learnt by whichever web
+    process served the admin's Tailscale page, and kept in the database: that's where the
+    other processes find it, the first time a request comes from it."""
+    global _asked
+    if time.monotonic() - _asked < ASK_EVERY:
+        return False
+    _asked = time.monotonic()
+    from plekstender.db import get_sessionmaker
+    from plekstender.db.instance import get_tailscale_url
+
+    try:
+        async with get_sessionmaker()() as db:
+            url = await get_tailscale_url(db)
+    except Exception:  # (the database is away: it stays unknown)
+        return False
+    if url:
+        add(url)
+    return origin.lower() in _added
 
 
 def allowed(settings: Settings) -> set[str]:

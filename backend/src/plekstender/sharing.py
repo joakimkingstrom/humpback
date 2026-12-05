@@ -18,17 +18,17 @@ import datetime as dt
 import hashlib
 import hmac
 import secrets
-import time
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import case, delete, or_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import origins
 from plekstender.config import Settings
 from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.db.models import ShareVisitor
+from plekstender.db.models import ShareLink, SharePlayStart, ShareVisitor
 from plekstender.history.geo import geo_lookup
 from plekstender.player.transcode import Quality
 from plekstender.security.crypto import TokenCipher, hash_session_token
@@ -137,51 +137,38 @@ def mix_fits(kind: Literal["tape", "cd"], durations: list[int], side_a: int | No
     return sum(durations[:split]) <= SIDE_MS and sum(durations[split:]) <= SIDE_MS
 
 
-# --- the allowances, counted in the web app -------------------------------------------------
+# --- the allowances and the counts: kept in the database, so that several web processes
+# (WEB_WORKERS) count together, and a restart doesn't forget the day's --------------------
 
-_bytes: dict[tuple[int, str], int] = {}  # (link, day) → bytes sent
-
-
-def _day() -> str:
-    return dt.datetime.now(dt.UTC).date().isoformat()
+SAME_PLAY = dt.timedelta(seconds=60)
+SAME_OPEN = dt.timedelta(minutes=30)
 
 
-def over_bandwidth(link_id: int, cap_mb: int | None) -> bool:
-    return cap_mb is not None and _bytes.get((link_id, _day()), 0) >= cap_mb * 1_000_000
+def _today() -> dt.date:
+    return dt.datetime.now(dt.UTC).date()
 
 
-def count_bytes(link_id: int, n: int) -> None:
-    key = (link_id, _day())
-    _bytes[key] = _bytes.get(key, 0) + n
-    if len(_bytes) > 10_000:  # (yesterday's go)
-        today = _day()
-        for k in [k for k in _bytes if k[1] != today]:
-            del _bytes[k]
+def over_bandwidth(link: ShareLink, cap_mb: int | None) -> bool:
+    """Whether the link has sent its allowance for today (UTC)."""
+    return (
+        cap_mb is not None and link.bytes_day == _today() and link.bytes_today >= cap_mb * 1_000_000
+    )
 
 
-_started: dict[tuple[int, int, str], float] = {}  # (link, track, listener) → when it started
-SAME_PLAY_S = 60.0
-
-
-def is_new_play(link_id: int, n: int, listener: str, byte_range: str | None) -> bool:
-    """Whether a request starts a play: the whole file, or from its start to its end (not
-    Safari's first "bytes=0-1" look, nor a seek), and not the same listener starting the
-    same track again within a minute (a retry, or refreshing to count it up)."""
-    if byte_range not in (None, "", "bytes=0-"):
-        return False
-    now = time.monotonic()
-    key = (link_id, n, listener)
-    if now - _started.get(key, -SAME_PLAY_S) < SAME_PLAY_S:
-        return False
-    _started[key] = now
-    if len(_started) > 10_000:
-        for k in [k for k, at in _started.items() if now - at >= SAME_PLAY_S]:
-            del _started[k]
-    return True
-
-
-_opened: dict[tuple[int, str], float] = {}  # (link, visitor) → when they last opened it
-SAME_OPEN_S = 30 * 60.0
+def sent(link_id: int, size: int) -> Any:
+    """The statement that adds `size` bytes to what a link has sent: in all, and today."""
+    today = _today()
+    return (
+        update(ShareLink)
+        .where(ShareLink.id == link_id)
+        .values(
+            bytes_sent=ShareLink.bytes_sent + size,
+            bytes_today=case(
+                (ShareLink.bytes_day == today, ShareLink.bytes_today + size), else_=size
+            ),
+            bytes_day=today,
+        )
+    )
 
 
 def visitor_of(settings: Settings, link_id: int, address: str) -> str:
@@ -193,17 +180,50 @@ def visitor_of(settings: Settings, link_id: int, address: str) -> str:
     ]
 
 
-def is_new_open(link_id: int, visitor: str) -> bool:
-    """Whether opening the page counts: not the same person again within half an hour."""
-    now = time.monotonic()
-    key = (link_id, visitor)
-    if now - _opened.get(key, -SAME_OPEN_S) < SAME_OPEN_S:
+async def is_new_play(
+    db: AsyncSession,
+    settings: Settings,
+    link_id: int,
+    n: int,
+    listener: str,
+    byte_range: str | None,
+) -> bool:
+    """Whether a request starts a play: the whole file, or from its start to its end (not
+    Safari's first "bytes=0-1" look, nor a seek), and not the same listener starting the
+    same track again within a minute (a retry, or refreshing to count it up). Noted in the
+    same statement that decides it, so two processes can't both count one. The caller
+    commits."""
+    if byte_range not in (None, "", "bytes=0-"):
         return False
-    _opened[key] = now
-    if len(_opened) > 10_000:
-        for k in [k for k, at in _opened.items() if now - at >= SAME_OPEN_S]:
-            del _opened[k]
-    return True
+    now = dt.datetime.now(dt.UTC)
+    start = insert(SharePlayStart).values(
+        link_id=link_id, track=n, visitor=visitor_of(settings, link_id, listener), started_at=now
+    )
+    counted = await db.execute(
+        start.on_conflict_do_update(
+            index_elements=["link_id", "track", "visitor"],
+            set_={"started_at": now},
+            where=SharePlayStart.started_at < now - SAME_PLAY,
+        ).returning(SharePlayStart.link_id)
+    )
+    return counted.first() is not None
+
+
+async def is_new_open(db: AsyncSession, link_id: int, visitor: str) -> bool:
+    """Whether opening the page counts: not the same person again within half an hour.
+    After `seen` (which makes their row). The caller commits."""
+    now = dt.datetime.now(dt.UTC)
+    counted = await db.execute(
+        update(ShareVisitor)
+        .where(
+            ShareVisitor.link_id == link_id,
+            ShareVisitor.visitor == visitor,
+            or_(ShareVisitor.opened_at.is_(None), ShareVisitor.opened_at < now - SAME_OPEN),
+        )
+        .values(opened_at=now)
+        .returning(ShareVisitor.link_id)
+    )
+    return counted.first() is not None
 
 
 async def seen(db: AsyncSession, settings: Settings, link_id: int, address: str) -> str:
@@ -226,8 +246,11 @@ async def seen(db: AsyncSession, settings: Settings, link_id: int, address: str)
     return visitor
 
 
-def forget_counts() -> None:
-    """(For tests.)"""
-    _bytes.clear()
-    _started.clear()
-    _opened.clear()
+async def forget_old_starts(db: AsyncSession) -> None:
+    """Starts of plays from over a day ago (they only matter for a minute). The caller
+    commits."""
+    await db.execute(
+        delete(SharePlayStart).where(
+            SharePlayStart.started_at < dt.datetime.now(dt.UTC) - dt.timedelta(days=1)
+        )
+    )

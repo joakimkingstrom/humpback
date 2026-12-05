@@ -15,6 +15,14 @@ from sqlalchemy.ext.asyncio import (
 from plekstender.config import get_settings
 
 _statement_timeout_s = 0
+_processes = 1
+
+
+def share_pool(processes: int) -> None:
+    """This process is one of `processes` that share the pool's size between them (the web
+    app's, with WEB_WORKERS): called before it first connects."""
+    global _processes
+    _processes = max(1, processes)
 
 
 def limit_statements(seconds: int) -> None:
@@ -37,8 +45,10 @@ def get_engine() -> AsyncEngine:
     return create_async_engine(
         settings.sqlalchemy_url,
         pool_pre_ping=True,
-        pool_size=settings.db_pool_size,
-        max_overflow=settings.db_pool_overflow,
+        # (Its share: all the web app's processes together stay within the two settings,
+        # and so within what Postgres allows. Never fewer than two and one.)
+        pool_size=max(2, -(-settings.db_pool_size // _processes)),
+        max_overflow=max(1, -(-settings.db_pool_overflow // _processes)),
         connect_args={"options": options},
     )
 

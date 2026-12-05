@@ -12,7 +12,7 @@ from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__, release_covers
+from plekstender import __version__, release_covers, sharing
 from plekstender.artist_countries import look_up as look_up_artist_countries
 from plekstender.artwork.folders import check_server as check_folder_mapping
 from plekstender.artwork.folders import write_queued as write_queued_folder
@@ -1228,6 +1228,7 @@ async def cleanup_sessions(timestamp: int) -> None:
             )
             .values(status="error", error="Interrupted (the worker stopped). Build it again.")
         )
+        await sharing.forget_old_starts(db)
         await db.commit()
     remove_old_uploads(get_settings(), dt.timedelta(days=1))
     trim_preview_cache(get_settings())
