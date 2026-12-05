@@ -17,7 +17,7 @@ export const DJ_NAMES: Record<StationSpec['dj'], string> = {
 
 export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
   none: 'Each track mostly one that sounds like the last, and now and then one from anywhere.',
-  bridge: 'As that, and when two tracks are far apart a few lead the way between them: one or two when they’re fairly close, up to five when far.',
+  bridge: 'As that, with an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.',
   arc: 'The energy builds for half an hour, then winds down for a quarter of one, and round again.',
   stretch: 'Wanders further afield: a sonic path of one to three tracks leads to each next one.',
   gemini: 'After each track, the one that sounds most like it.',
@@ -27,7 +27,7 @@ export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
 }
 
 /** The bridge on what's playing (not a station: there's no "as that" before it). */
-export const GUEST_BRIDGE_ABOUT = 'When two of your tracks are far apart, a few lead the way between them: one or two when they’re fairly close, up to five when far.'
+export const GUEST_BRIDGE_ABOUT = 'Like an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.'
 
 /** The DJs, in their groups: Plekstender's own, and the Plex DJs (as Plexamp has them). */
 export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']
@@ -38,16 +38,28 @@ export const GUEST_DJS: GuestDj[] = ['bridge', ...PLEX_DJS]
 export const SOURCE_NAMES: Record<StationSpec['source']['kind'], string> = {
   library: 'The whole library',
   rediscover: 'Tracks you’ve forgotten',
+  unheard: 'Tracks not heard in 10 years',
   playlist: 'A playlist',
   artist: 'An artist',
   album: 'An album',
   song: 'A track',
 }
 
+/** What each source is, for its tooltip. */
+export const SOURCE_ABOUT: Record<StationSpec['source']['kind'], string> = {
+  library: 'Everything in your library, the DJ going from track to track.',
+  rediscover: "Tracks you rated 4½ stars or more but haven't played for a year.",
+  unheard: 'Tracks you last played ten years ago or more (your history, scrobbles included).',
+  playlist: 'One of your playlists, the DJ going on from its tracks.',
+  artist: 'An artist, then artists who sound like them.',
+  album: 'An album, then albums like it.',
+  song: 'A track, then tracks like it.',
+}
+
 /** What it plays from, in words. */
 export function sourceText(spec: StationSpec): string {
   const s = spec.source
-  if (s.kind === 'library' || s.kind === 'rediscover') return SOURCE_NAMES[s.kind]
+  if (s.kind === 'library' || s.kind === 'rediscover' || s.kind === 'unheard') return SOURCE_NAMES[s.kind]
   const name = s.name ?? SOURCE_NAMES[s.kind].replace(/^An? /, '')
   return s.kind === 'playlist' ? `The playlist ${name}` : `${name} and ${s.kind}s like ${s.kind === 'artist' ? 'them' : 'it'}`
 }

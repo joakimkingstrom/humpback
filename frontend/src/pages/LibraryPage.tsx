@@ -1,6 +1,7 @@
 import { useArtistPastGigs } from '../api/gigs'
-import { MoreButton } from '../components/QuickMenu'
-import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { MoreButton, OutsideArtist } from '../components/QuickMenu'
+import { menuProps, openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { heroBase, heroSizeOf, heroStart, heroSteps } from '../components/heroSize'
 import { start as startPlaying, usePlayer } from '../player/engine'
 import { usePlayMode } from '../player/mode'
 import { useArtistGigs, useArtistsWithGigs } from '../api/live'
@@ -12,7 +13,7 @@ import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
-import { useLyricsIcons, usePlayerSettings, useTrackPreviews } from '../api/hooks'
+import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
 import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
@@ -350,7 +351,11 @@ function AlbumGrid({
         <ul className={ARTIST_GRIDS[size]} aria-label="Albums">
           {items.map((al) => (
             <li key={al.rating_key}>
-              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+              >
                 <VideoCover video={al.video}>
                   <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full transition-opacity group-hover:opacity-85" />
                 </VideoCover>
@@ -358,7 +363,11 @@ function AlbumGrid({
               </Link>
               <div className="truncate text-xs text-muted">
                 {al.artist_rating_key ? (
-                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
                     {al.artist_title}
                   </Link>
                 ) : (
@@ -517,7 +526,7 @@ function ArtistGrid({
                 </li>
               )}
             <li>
-              <Link to={`/library/artists/${a.rating_key}`} className="group block">
+              <Link to={`/library/artists/${a.rating_key}`} className="group block" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
                 <div className="relative">
                   <Artwork
                     serverId={serverId}
@@ -587,10 +596,7 @@ function TrackList({
         <li
           key={t.rating_key}
           className="group/row flex items-center gap-3 py-2 text-sm"
-          onContextMenu={(e) => {
-            e.preventDefault()
-            openQuickMenu(songTarget(t), { x: e.clientX, y: e.clientY })
-          }}
+          {...menuProps(songTarget(t))}
         >
           <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
             <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
@@ -894,7 +900,11 @@ function Releases({
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
                 <li key={al.rating_key}>
-                  <Link to={`/library/albums/${al.rating_key}`} className="group block">
+                  <Link
+                    to={`/library/albums/${al.rating_key}`}
+                    className="group block"
+                    {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                  >
                     <VideoCover video={al.video}>
                       <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
                     </VideoCover>
@@ -927,7 +937,11 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
           const songs = al.songs.map((s) => s.title)
           return (
             <li key={al.rating_key}>
-              <Link to={`/library/albums/${al.rating_key}`} className="group block">
+              <Link
+                to={`/library/albums/${al.rating_key}`}
+                className="group block"
+                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+              >
                 <VideoCover video={al.video}>
                   <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
                 </VideoCover>
@@ -935,7 +949,11 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
               </Link>
               <div className="truncate text-xs text-muted">
                 {al.artist_rating_key ? (
-                  <Link to={`/library/artists/${al.artist_rating_key}`} className="hover:text-text hover:underline">
+                  <Link
+                    to={`/library/artists/${al.artist_rating_key}`}
+                    className="hover:text-text hover:underline"
+                    {...menuProps({ kind: 'artist', serverId, key: al.artist_rating_key, title: al.artist_title ?? 'Artist' })}
+                  >
                     {al.artist_title}
                   </Link>
                 ) : (
@@ -983,6 +1001,13 @@ function heroPicture(a: HeroArtist): 'fanart' | 'plex' | null {
   return a.art ? 'plex' : a.fanart?.background ? 'fanart' : null
 }
 
+/** The hero's size button: what the next size is. */
+const HERO_SIZING = {
+  larger: { label: 'Show more of the picture', icon: 'M7 9l5-5 5 5M7 15l5 5 5-5' },
+  whole: { label: 'Show the whole picture', icon: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' },
+  collapse: { label: 'Back to the usual size', icon: 'M7 4l5 5 5-5M7 20l5-5 5 5' },
+}
+
 /** Play mode's artist header: the artist's picture from Plex (else fanart.tv's background), the
  * logo (else the name), and play and shuffle. Nothing to show: no header. */
 function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArtist }) {
@@ -990,6 +1015,28 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const [background, setBackground] = useState<'fanart' | 'plex' | null>(() => heroPicture(a))
   const [logo, setLogo] = useState(a.fanart ? a.fanart.logo : true)
   const [shown, setShown] = useState(false)
+  // Its size: the usual one, half as tall again, or the whole picture (as far as the picture
+  // allows), starting at the one last chosen; the button at its top right goes to the next.
+  // (The size chosen with the button is remembered, on the account: artist pages start there.)
+  const playerSettings = usePlayerSettings()
+  const savePreferences = useSetPreferences()
+  const start = playerSettings.artist_hero
+  // (An element in state: it's there only once there's a picture.)
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  const [room, setRoom] = useState({ width: 0, window: window.innerWidth })
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return
+    const seen = new ResizeObserver(() => setRoom({ width: box.clientWidth, window: window.innerWidth }))
+    seen.observe(box)
+    return () => seen.disconnect()
+  }, [box])
+  const base = heroBase(room.window)
+  const steps = natural && room.width ? heroSteps(room.width, base, natural) : [base]
+  const [chosen, setChosen] = useState<number | null>(null)
+  const at = Math.min(chosen ?? heroStart(steps, start), steps.length - 1)
+  const next = (at + 1) % steps.length
+  const sizing = steps.length > 1 ? (next === 0 ? 'collapse' : next === steps.length - 1 ? 'whole' : 'larger') : null
   // Not asked about yet (fanart.tv): ask now, for next time (and show it, if there's no other).
   useEffect(() => {
     if (a.fanart !== null && a.fanart !== undefined) return
@@ -1001,17 +1048,45 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
   const src = background === 'fanart' ? `${fanart}/background` : background === 'plex' ? imageUrl(serverId, a.art, 1600) : null
   if (!src) return null
   const round = 'flex items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105'
+  const menu = menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title })
   return (
-    <div className="relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl">
+    <div
+      ref={setBox}
+      {...menu}
+      className={`relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
+    >
       <img
         key={src}
         src={src}
         alt=""
-        onLoad={() => setShown(true)}
+        onLoad={(e) => {
+          setShown(true)
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+          if (w && h) setNatural({ w, h })
+        }}
         onError={() => setBackground(background === 'plex' && a.fanart?.background !== false ? 'fanart' : null)}
         className={`absolute inset-0 size-full object-cover object-[50%_30%] transition-opacity duration-700 ${shown ? 'opacity-100' : 'opacity-0'}`}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+      {sizing && (
+        <Tooltip content={HERO_SIZING[sizing].label} className="absolute right-3 top-3">
+          <button
+            type="button"
+            aria-label={HERO_SIZING[sizing].label}
+            onClick={() => {
+              setChosen(next)
+              const size = heroSizeOf(steps, next)
+              if (size !== start) savePreferences.mutate({ player: { ...playerSettings, artist_hero: size } })
+            }}
+            className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
+          >
+            <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d={HERO_SIZING[sizing].icon} />
+            </svg>
+          </button>
+        </Tooltip>
+      )}
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
           <img src={`${fanart}/logo`} alt={a.title} onError={() => setLogo(false)} className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]" />
@@ -1251,14 +1326,14 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             {a.similar.map((s) =>
               s.rating_key ? (
                 <li key={s.name}>
-                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}>
                     {s.name}
                   </Link>
                 </li>
               ) : (
                 <li key={s.name}>
                   <Tooltip content="Not in your library">
-                    <span className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">{s.name}</span>
+                    <OutsideArtist serverId={serverId} name={s.name} className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted hover:text-text" />
                   </Tooltip>
                 </li>
               ),
@@ -1317,10 +1392,7 @@ export function AlbumPage() {
 /** Play the album (or shuffled), in the player. Desktop only, as the player is. */
 function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { serverId: number; albumKey: number; title: string; artist: string | null; artistKey: number | null; thumb: string | null }) {
   return (
-    <div className="hidden items-center gap-2 md:flex" onContextMenu={(e) => {
-      e.preventDefault()
-      openQuickMenu({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb }, { x: e.clientX, y: e.clientY })
-    }}>
+    <div className="hidden items-center gap-2 md:flex" {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}>
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
@@ -1445,7 +1517,7 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
       <ul className="flex flex-wrap gap-2">
         {found.data.map((s) => (
           <li key={s.rating_key}>
-            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25">
+            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}>
               {s.name}
             </Link>
           </li>

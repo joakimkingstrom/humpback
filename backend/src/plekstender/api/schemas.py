@@ -140,6 +140,19 @@ class PlayerSettings(BaseModel):
         description="1-tap: a cover's play button plays it and its … opens the quick menu. "
         "2-tap: a click opens the menu (the choice is the second tap); no play or … buttons.",
     )
+    hold: Literal["next", "queue", "menu", "artist", "album"] = Field(
+        default="next",
+        description="In Play, holding a track, an album or an artist: play it next, add it to "
+        "the queue, open the quick menu, or go to its artist's or album's page.",
+    )
+    hold_ms: int = Field(
+        default=1000, ge=700, le=3000, description="How long a hold is (ms), until it acts."
+    )
+    hold_swap: bool = Field(
+        default=False,
+        description="Swapped: a click on what plays does the hold's action, and holding it plays "
+        "it (with nothing playing yet, a click still plays).",
+    )
     mini_size: Literal["s", "m", "l"] = Field(default="m", description="The mini player's size.")
     cover_side: Literal["left", "right"] = Field(
         default="left", description="Now playing: the cover on the left or the right."
@@ -151,6 +164,11 @@ class PlayerSettings(BaseModel):
     )
     sidebar: bool = Field(
         default=True, description="Play mode: the sidebar (what's pinned, radios, playlists)."
+    )
+    artist_hero: Literal["standard", "large", "whole"] = Field(
+        default="standard",
+        description="Play mode: how much of an artist's picture their page shows at first "
+        "(the nearest size the picture allows).",
     )
     fades: bool = Field(
         default=True,
@@ -326,6 +344,18 @@ class TracksView(BaseModel):
     desc: bool = False
 
 
+class HomeBox(BaseModel):
+    """A widget's size on Play's home: its width in sixths of the page (a third, a half, two
+    thirds or the whole) and its height in rows (a row of tiles with their titles)."""
+
+    w: Literal[2, 3, 4, 6] = 3
+    h: Literal[1, 2, 3] = 1
+
+
+TodayChart = Literal["billboard", "uk", "se"]
+TODAY_CHARTS: tuple[TodayChart, ...] = ("billboard", "uk", "se")
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -420,6 +450,23 @@ class Preferences(BaseModel):
         description="Play mode's home: each widget's size (small, medium, large; medium unless "
         "said), by widget.",
         max_length=40,
+    )
+    play_home_boxes: dict[str, HomeBox] = Field(
+        default_factory=dict,
+        description="Play mode's home: each widget's width and height, by widget (those not "
+        "here: from `play_home_sizes`, else the widget's own).",
+        max_length=40,
+    )
+    today_charts: list[TodayChart] = Field(
+        default_factory=lambda: list(TODAY_CHARTS),
+        max_length=3,
+        description="Play's Today in music: the charts whose number ones it shows (Billboard "
+        "Hot 100, the UK singles chart, Sverigetopplistan).",
+    )
+    tour_offered: bool | None = Field(
+        default=None,
+        description="The tour (Show me around): False until it's been offered, once, to a new "
+        "account; None for accounts from before it (never offered).",
     )
 
 
@@ -604,6 +651,11 @@ class SyncStatusOut(BaseModel):
     owner_full_sync_at: dt.datetime | None = Field(
         description="On a server someone else owns: their last full sync, the kind that clears "
         "out what was removed from Plex (null for the owner, who runs those)."
+    )
+    is_owner: bool = Field(
+        default=True,
+        description="The server's owner. Someone else's syncs read their own ratings and plays "
+        "(the library itself comes with the owner's).",
     )
     counts: LibraryCounts
     # Current schedule (instance-wide, set by admins).
@@ -956,6 +1008,141 @@ class LibrarySearchOut(BaseModel):
 class SimilarArtistOut(BaseModel):
     name: str
     rating_key: int | None  # set when the artist is in your library
+
+
+class HeardSoFarOut(BaseModel):
+    """How much of the library's songs you've heard (each song once, whatever its versions)."""
+
+    heard: int
+    songs: int
+    share: int = Field(description="Whole per cent, rounded down (100: every song).")
+    artists_heard: int = Field(default=0, description="Artists with any track played.")
+    artists: int = 0
+    albums_heard: int = Field(default=0, description="Albums with any track played.")
+    albums: int = 0
+
+
+class ArtistLinksOut(BaseModel):
+    """An artist in the library, and how many of the library's other artists are similar to
+    it (by Plex's similar lists, either way: they list it, or it lists them)."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    links: int
+    plays: int
+
+
+class ScrobbledArtistOut(BaseModel):
+    """An artist in the listening history (scrobbles included) who isn't in the library."""
+
+    key: str = Field(description="Their name as listens are matched (to hide or link them).")
+    name: str
+    listens: int
+    last_listened_at: dt.datetime
+
+
+class CollectionOut(BaseModel):
+    """One of Plex's collections in a music library."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    kind: Literal["album", "artist", "track"] = Field(description="What it collects.")
+    count: int
+    summary: str | None = None
+
+
+class CollectionItemOut(BaseModel):
+    """An album, artist or track in a collection."""
+
+    rating_key: int
+    title: str
+    thumb: str | None
+    subtitle: str | None = Field(default=None, description="An album's or a track's artist.")
+    artist_rating_key: int | None = None
+    year: int | None = None
+
+
+class CollectionDetailOut(BaseModel):
+    collection: CollectionOut
+    items: list[CollectionItemOut]
+
+
+class ScrobbledChoiceOut(BaseModel):
+    """An artist in the history hidden from "Scrobbled, not in your library", or linked to one
+    of the library's artists."""
+
+    key: str
+    name: str
+    hidden: bool
+    server_id: int | None = None
+    rating_key: int | None = None
+    linked_to: str | None = Field(default=None, description="The library artist's name.")
+
+
+class ScrobbledChoiceIn(BaseModel):
+    key: str = Field(min_length=1, max_length=500)
+    name: str = Field(min_length=1, max_length=500)
+    choice: Literal["hide", "link", "clear"]
+    server_id: int | None = Field(default=None, description="Linking: the server (yours).")
+    rating_key: int | None = Field(default=None, description="Linking: the library artist.")
+
+
+class NewsArtistOut(BaseModel):
+    rating_key: int
+    name: str
+
+
+class NewsStoryOut(BaseModel):
+    """A news story: its headline, where it's from and when, and the library's artists it's
+    about (by their names in the headline)."""
+
+    id: int
+    title: str
+    link: str
+    summary: str | None
+    site: str
+    published_at: dt.datetime
+    picture: bool = Field(
+        description="It has a picture (served at /api/news/stories/{id}/picture)."
+    )
+    artists: list[NewsArtistOut]
+
+
+class NewsOut(BaseModel):
+    enabled: bool = Field(description="News is on (an admin switches it on).")
+    stories: list[NewsStoryOut]
+
+
+class NewsFeedOut(BaseModel):
+    id: int | None = Field(description="None: a suggested feed never switched on.")
+    url: str
+    title: str | None
+    suggested: str | None
+    enabled: bool
+    fetched_at: dt.datetime | None
+    error: str | None
+    stories: int
+
+
+class NewsAdminOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsMineOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsFeedIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000, pattern=r"^https?://")
+    everyone: bool = Field(default=False, description="Admins: the instance's, for everyone.")
+
+
+class NewsOnIn(BaseModel):
+    enabled: bool
 
 
 class YearListens(BaseModel):
@@ -2013,6 +2200,10 @@ class PlexMixOut(BaseModel):
     key: str = Field(description="Its tracks, as Plex gives them (to play, or keep).")
     subtitle: str | None = None
     thumb: str | None = Field(default=None, description="Its picture (Plex's, often four covers).")
+    covers: list[str] = Field(
+        default_factory=list,
+        description="Without a picture of its own: up to four covers of its albums, to show.",
+    )
 
 
 STATION_PATH = (
@@ -2040,6 +2231,7 @@ class StationOut(BaseModel):
 class LyricWordOut(BaseModel):
     time_ms: int
     text: str
+    end_ms: int | None = Field(default=None, description="When it ends, when the file says.")
 
 
 class LyricLineOut(BaseModel):
@@ -2079,12 +2271,12 @@ class HubOut(BaseModel):
 
 
 class QueueCreate(BaseModel):
-    """What to play: songs (in this order), an album, a playlist, an artist, a station, or one
-    of Plex's mixes."""
+    """What to play: songs (in this order), an album, a playlist, an artist, a station, one
+    of Plex's mixes, or a Plex collection."""
 
-    kind: Literal["songs", "album", "playlist", "artist", "station", "mix"]
+    kind: Literal["songs", "album", "playlist", "artist", "station", "mix", "collection"]
     rating_keys: list[int] = Field(default_factory=list, max_length=500)
-    key: int | None = Field(default=None, description="The album, playlist or artist.")
+    key: int | None = Field(default=None, description="The album, playlist, artist or collection.")
     station: str | None = Field(
         default=None, pattern=STATION_PATH, description="A station's key, as Plex gives it."
     )
@@ -2871,6 +3063,7 @@ class LiveShowOut(BaseModel):
         default=None, description="When Plekstender first found it (any source)."
     )
     is_new: bool = Field(default=False, description="First found in the past week.")
+    hidden: bool = Field(default=False, description="The user hid it (Hide this gig).")
     tickets: list[LiveTicketOut] = Field(description="Ticket links, the first source's first.")
     name: str
     festival: bool
@@ -2911,6 +3104,9 @@ class LiveShowsOut(BaseModel):
     shows: list[LiveShowOut]
     artists: list[LiveArtistCount] = Field(description="Artists with shows, for the filter.")
     venues: list[LiveVenueCount] = Field(description="Venues with shows, for the filter.")
+    hidden: list[LiveShowOut] = Field(
+        default_factory=list, description="The ones the user hid (in the dates asked for)."
+    )
 
 
 class JamBaseKeyIn(BaseModel):
@@ -2930,6 +3126,11 @@ class JamBaseKeyOut(BaseModel):
 class LiveStarIn(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=20)
     starred: bool
+
+
+class LiveHiddenIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=20)
+    hidden: bool
 
 
 class LiveTicketIn(BaseModel):
@@ -4103,10 +4304,13 @@ class PublicShareOut(BaseModel):
 
 
 class StationSource(BaseModel):
-    """Where a station plays from: the whole library, the songs you've forgotten, one of your
-    playlists, or an artist, an album or a song (and the DJ goes on from there)."""
+    """Where a station plays from: the whole library, the songs you've forgotten, the ones you
+    haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
+    the DJ goes on from there)."""
 
-    kind: Literal["library", "rediscover", "playlist", "artist", "album", "song"] = "library"
+    kind: Literal["library", "rediscover", "unheard", "playlist", "artist", "album", "song"] = (
+        "library"
+    )
     ref: int | None = Field(
         default=None, description="The playlist's id, or the artist's, album's or song's key."
     )
@@ -4141,12 +4345,14 @@ class StationSpec(BaseModel):
     source: StationSource = Field(default_factory=StationSource)
     dj: StationDj = Field(
         default="bridge",
-        description="Plekstender's: none; bridge (a few songs that lead from one to the next when "
-        "they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, "
-        "then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the "
-        "next, further afield); gemini (the closest-sounding track after each); freeze (two "
-        "more like each, holding the mood); contempo (one from the same era after each); "
-        "groupie (another by the same artist after each).",
+        description=(
+            "Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from "
+            "one to the next when they're far apart, more varied than Stretch); arc (energy "
+            "builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): "
+            "stretch (a sonic path to the next, further afield); gemini (the closest-sounding "
+            "track after each); freeze (two more like each, holding the mood); contempo (one "
+            "from the same era after each); groupie (another by the same artist after each)."
+        ),
     )
     left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
     dials: Dials = Field(default_factory=Dials)
@@ -4228,3 +4434,37 @@ class MoarOut(BaseModel):
 
 class MoarSeenOut(BaseModel):
     count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")
+
+
+class TodayLibraryOut(BaseModel):
+    """Something in your library that happened on this day."""
+
+    kind: Literal["album", "born", "died", "formed", "split"]
+    year: int
+    years: int = Field(description="How many years ago.")
+    title: str = Field(description="The album's title, or the artist's name.")
+    artist: str | None = Field(default=None, description="An album's artist.")
+    rating_key: int = Field(description="The album or the artist.")
+    artist_key: int | None = None
+    thumb: str | None = None
+
+
+class TodayWorldOut(BaseModel):
+    """Something in music that happened on this day."""
+
+    kind: Literal["number_one", "event", "film"]
+    year: int
+    text: str = Field(description="The track (a number one), what happened, or the film.")
+    artist: str | None = Field(default=None, description="A number one's artist.")
+    chart: str | None = Field(default=None, description="A number one's chart.")
+    link: str | None = Field(default=None, description="Its Wikipedia page.")
+
+
+class TodayOut(BaseModel):
+    day: str = Field(description='"MM-DD".')
+    library: list[TodayLibraryOut]
+    number_ones: list[TodayWorldOut]
+    events: list[TodayWorldOut]
+    films: list[TodayWorldOut]
+    charts: list[str] = Field(description="The charts shown (the person's choice).")
+    pending: bool = Field(description="Still being fetched: ask again shortly.")

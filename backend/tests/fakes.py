@@ -131,6 +131,10 @@ class FakeLibrary:
         self.items: dict[int, dict[str, Any]] = {}
         self.details: dict[int, dict[str, Any]] = {}
         self.hidden_from: dict[int, set[str]] = {}
+        # Plex collections in the library: of albums (made in Plex).
+        self.collections: dict[int, dict[str, Any]] = {
+            900: {"title": "Summer", "subtype": "album", "children": [201, 200]}
+        }
         self.state: dict[str, dict[int, dict[str, Any]]] = {t: {} for t in SERVER_TOKENS}
         self.activity_filters_supported = True
         self.multi_key_metadata = True
@@ -291,6 +295,35 @@ class FakeLibrary:
             json={"MediaContainer": {"size": len(page), "totalSize": len(items), "Metadata": page}},
         )
 
+    def _collection(self, key: int) -> dict[str, Any]:
+        c = self.collections[key]
+        return {
+            "ratingKey": str(key),
+            "type": "collection",
+            "title": c["title"],
+            "subtype": c["subtype"],
+            "librarySectionID": int(SECTION),
+            "childCount": len(c["children"]),
+            "thumb": f"/library/collections/{key}/composite/1",
+        }
+
+    def collections_list(self, request: httpx.Request) -> httpx.Response:
+        if request.headers.get("X-Plex-Token", "") not in SERVER_TOKENS:
+            return httpx.Response(401)
+        found = [self._collection(k) for k in self.collections]
+        return httpx.Response(200, json={"MediaContainer": {"size": len(found), "Metadata": found}})
+
+    def collection_children(self, request: httpx.Request) -> httpx.Response:
+        token = request.headers.get("X-Plex-Token", "")
+        if token not in SERVER_TOKENS:
+            return httpx.Response(401)
+        key = int(request.url.path.split("/")[3])
+        if key not in self.collections:
+            return httpx.Response(404)
+        visible = {int(i["ratingKey"]): i for i in self._visible(token)}
+        found = [visible[k] for k in self.collections[key]["children"] if k in visible]
+        return httpx.Response(200, json={"MediaContainer": {"size": len(found), "Metadata": found}})
+
     def metadata(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("X-Plex-Token", "")
         if token not in SERVER_TOKENS:
@@ -299,6 +332,10 @@ class FakeLibrary:
         match = re.search(r"/library/metadata/([\d,]+)$", request.url.path)
         assert match
         keys = [int(k) for k in match.group(1).split(",")]
+        if keys[0] in self.collections:
+            return httpx.Response(
+                200, json={"MediaContainer": {"Metadata": [self._collection(keys[0])]}}
+            )
         if not self.multi_key_metadata:
             keys = keys[:1]
         visible = {int(i["ratingKey"]): i for i in self._visible(token)}
@@ -591,6 +628,12 @@ class FakePlex:
             )
         )
         router.get(f"{SERVER_URI}/library/sections").mock(side_effect=self._sections)
+        router.get(f"{SERVER_URI}/library/sections/{SECTION}/collections").mock(
+            side_effect=self.library.collections_list
+        )
+        router.get(url__regex=rf"{re.escape(SERVER_URI)}/library/collections/\d+/children").mock(
+            side_effect=self.library.collection_children
+        )
         router.get(f"{SERVER_URI}/library/sections/{SECTION}/all").mock(
             side_effect=self.library.list_items
         )
@@ -687,6 +730,7 @@ class FakePlayQueues:
         self.next_queue = 6000
         self.next_item = 390_000
         self.misplace = 0
+        self.stale_last_added = False
         self.timelines: list[dict[str, str]] = []
         self.players: set[str] = set()
         self.calls: list[str] = []
@@ -727,6 +771,14 @@ class FakePlayQueues:
             return out
         if "/stations/" in path or "/station/" in path:
             return [int(t["ratingKey"]) for t in tracks]
+        if m := re.match(r"/library/collections/(\d+)/children$", path):
+            albums = self.library.collections.get(int(m[1]), {}).get("children", [])
+            return [
+                int(t["ratingKey"])
+                for a in albums
+                for t in tracks
+                if int(t["parentRatingKey"]) == a
+            ]
         return []
 
     def _item(self, key: int) -> dict[str, Any]:
@@ -814,7 +866,15 @@ class FakePlayQueues:
         self.calls.append("add")
         ids = [i["id"] for i in q["items"]]
         after = int(params["after"]) if "after" in params else None
-        place = ids.index(after) + 1 if after in ids else len(ids)
+        if after is None:
+            # (As Plex does: without `after`, after the selected song and what was added
+            # after it before, not at the very end.)
+            at = ids.index(q["selected"]) + 1
+            while at < len(ids) and ids[at] in q.setdefault("added", set()):
+                at += 1
+            place = at
+        else:
+            place = ids.index(after) + 1 if after in ids else len(ids)
         if self.misplace:  # (lands a place too far on, as a scrambled DJ insert does)
             self.misplace -= 1
             place = min(place + 1, len(ids))
@@ -822,7 +882,9 @@ class FakePlayQueues:
             item = self._item(key)
             q["items"].insert(place, item)
             place += 1
-            q["last_added"] = item["id"]
+            # (Plex sometimes names an older item as the one it added.)
+            q["last_added"] = q["items"][0]["id"] if self.stale_last_added else item["id"]
+            q.setdefault("added", set()).add(item["id"])
         q["version"] += 1
         return httpx.Response(200, json=self._container(q, q["last_added"], 5))
 
@@ -907,7 +969,12 @@ class FakePlayQueues:
                             "composite": "/library/metadata/9100/composite/1",
                         },
                         {"title": "Odd", "key": "/somewhere/../else"},
-                        {"title": "Trip Hop Mix", "key": "/library/metadata/304,300"},
+                        {
+                            "title": "Trip Hop Mix",
+                            "key": "/library/metadata/304,300",
+                            # (A picture the image proxy doesn't serve.)
+                            "composite": "/somewhere/else/composite/7?w=300",
+                        },
                     ],
                 }
             )

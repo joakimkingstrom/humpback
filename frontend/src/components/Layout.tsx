@@ -5,6 +5,7 @@ import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
+import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
 import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
 import { setQuality } from '../player/quality'
@@ -26,14 +27,18 @@ import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
+import { GetStarted } from './GetStarted'
+import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
-import { Karaoke } from './karaoke/Karaoke'
+import { Karaoke, TvKaraokeFeed } from './karaoke/Karaoke'
 import { NowPlaying } from './NowPlaying'
 import { InfoSide } from './InfoPanel'
 import { QueueSide } from './QueuePanel'
 import { Tooltip } from './Tooltip'
-import { explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
+import { setHolding } from '../player/quickMenu'
+import { closeNowPlaying } from '../player/nowPlaying'
+import { enterPlay, explorePath, leavePlay, switchMode, usePlayMode } from '../player/mode'
 
 type NavItem = { to: string; label: string; end?: boolean; match?: string }
 type NavGroup = { label: string; items: NavItem[] }
@@ -56,6 +61,7 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
     items: [
       { to: '/play/radios', label: 'Radios' },
       { to: '/library/playlists', label: 'Playlists' },
+      { to: '/play/collections', label: 'Collections' },
       { to: '/play/share', label: 'Share' },
     ],
   },
@@ -113,6 +119,7 @@ function ModeSwitch({ play }: { play: boolean }) {
               navigate(explorePath())
             })
           }
+          data-tour="mode"
           className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
         >
           <span aria-hidden>←</span> Explore
@@ -125,7 +132,8 @@ function ModeSwitch({ play }: { play: boolean }) {
     <Tooltip content="Play: the player">
       <button
         type="button"
-        onClick={() => switchMode(() => navigate('/play'))}
+        onClick={() => switchMode(() => navigate(enterPlay()))}
+        data-tour="mode"
         className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -164,6 +172,12 @@ export function Layout() {
   useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
+  // Play's pointers that say what a click does (index.css); not in 2-tap mode.
+  const pointers = play && playerSettings.tap !== 'two'
+  useEffect(() => {
+    if (pointers) document.documentElement.dataset.pointers = ''
+    else delete document.documentElement.dataset.pointers
+  }, [pointers])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(
     () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),
@@ -178,6 +192,25 @@ export function Layout() {
   const online = useOnline()
   const location = useLocation()
   const navigate = useNavigate()
+  // Play's click and hold (Settings → Player). Swapping needs 1-tap (in 2-tap a click opens
+  // the menu).
+  const { hold, hold_ms: ms, hold_swap: swap, tap } = playerSettings
+  useEffect(() => {
+    setHolding(
+      play
+        ? {
+            action: hold,
+            swap: swap && tap !== 'two',
+            ms,
+            go: (to) => {
+              closeNowPlaying()
+              void navigate(to)
+            },
+          }
+        : null,
+    )
+    return () => setHolding(null)
+  }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
   const [theme, setTheme] = useTheme()
   const room = useRoomForBackgrounds()
@@ -191,7 +224,11 @@ export function Layout() {
   // The user's accent colour, worked out for the current theme.
   // Or, with the setting on, colours from the cover that's playing.
   const cover = usePlayingColour(me?.preferences?.cover_colours === true)
-  useEffect(() => applyAppColours(accent, cover, theme), [accent, cover, theme])
+  useEffect(() => {
+    applyAppColours(accent, cover, theme)
+    // (Play's pointers are drawn in them.)
+    applyPointers()
+  }, [accent, cover, theme])
   useAppTime(Boolean(me))
   // A theme saved to the account wins over this browser's own choice.
   const savedTheme = me?.preferences?.theme ?? null
@@ -254,7 +291,7 @@ export function Layout() {
           <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
             <Wordmark />
           </NavLink>
-          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden shrink-0 gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
             {nav.map((item) =>
               'items' in item ? (
                 <NavMenu key={item.label} group={item} navClass={navClass} />
@@ -270,7 +307,8 @@ export function Layout() {
               ),
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          {/* (The search takes what room there is, up to a point.) */}
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             <HeaderSearch />
             {/* (The demo is Play mode only: Explore needs a library behind it.) */}
             {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
@@ -343,8 +381,12 @@ export function Layout() {
         {active && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
+        <GetStarted />
+        {import.meta.env.MODE !== 'demo' && <TourOffer />}
+        <TourHost />
         <NowPlaying />
         <Karaoke />
+        <TvKaraokeFeed />
       </div>
       <AchievementCelebration enabled={me.preferences?.achievements !== false} />
 

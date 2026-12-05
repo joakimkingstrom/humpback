@@ -20,6 +20,7 @@ import {
   type PlayerState,
   setItemRating,
 } from '../player/engine'
+import { menuProps, type MenuTarget } from '../player/quickMenu'
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
@@ -32,6 +33,7 @@ import { Sizer } from './Sizer'
 import { backLine, seeded } from '../albumArt'
 import { CastButton } from './CastButton'
 import { nextTip, useLongPress } from './longPress'
+import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
@@ -209,6 +211,7 @@ function View({
         <RoundButton label="Full screen" onClick={fullscreen}>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </RoundButton>
+        <TvWindowButton />
         <RoundButton label="Close now playing" onClick={closeNowPlaying}>
           <path d="m6 9 6 6 6-6" />
         </RoundButton>
@@ -478,6 +481,9 @@ function sleeve(colour: string | null | undefined, seed: number): string | null 
   return `${pattern}, color-mix(in srgb, ${colour} 72%, black)`
 }
 
+/** The note on a station's album back, once someone said not to show it again (this browser). */
+const ALBUM_BACK_TOLD = 'plekstender-album-back-told'
+
 /** The album's songs (when an album plays), or what the queue has; on a station that keeps
  * what's next to itself (its rules), the back of the album the track is from, saying so. */
 function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
@@ -485,12 +491,8 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   // (As the queue does: a station that hides what's next hides it here too.)
   const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
   const fromAlbum = secret || (player.items.length > 0 && player.items.every((x) => x.album_rating_key === item.album_rating_key))
-  const [told, setTold] = useState(secret)
-  useEffect(() => {
-    if (!told) return
-    const t = window.setTimeout(() => setTold(false), 6000)
-    return () => window.clearTimeout(t)
-  }, [told])
+  // Why it's the album's back, in a popup until it's closed; or never again, once asked.
+  const [told, setTold] = useState(() => secret && !localStorage.getItem(ALBUM_BACK_TOLD))
   const album = useAlbum(serverId, fromAlbum && item.album_rating_key ? item.album_rating_key : 0)
   const rows: { key: number; title: string; sub: string | null; ms: number | null; itemId: number | null }[] =
     fromAlbum && album.data
@@ -503,13 +505,33 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
         }))
       : player.items.map((x) => ({ key: x.rating_key, title: x.title, sub: x.artist, ms: x.duration_ms, itemId: x.item_id }))
   // The one playing: by its place in the queue (a track can be in it twice), else (the album's
-  // list) by the track. The ones before it are dimmed, as in the queue.
+  // list) by the track. The ones before it are dimmed, as in the queue (not on a real radio's
+  // album back: the album isn't played through, so nothing on it is "played").
   const nowAt = Math.max(0, fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id))
+  const dimmed = !(fromAlbum && (secret || radioLike(player)))
   const list = useRef<HTMLOListElement>(null)
   // It opens (and stays, as the tracks go by) with the one playing at the top.
   useLayoutEffect(() => {
     scrollRowToTop(list.current?.querySelector<HTMLElement>('[data-now]') ?? null)
   }, [item.item_id, rows.length])
+  // A right click (or a hold): the track's menu (one in the queue: Play next moves it up, or
+  // it's taken out; not on a station's secret album back).
+  const menuOf = (row: (typeof rows)[number]): MenuTarget => {
+    const q = row.itemId !== null ? player.items.find((x) => x.item_id === row.itemId) : undefined
+    return {
+      kind: 'song',
+      serverId,
+      key: row.key,
+      title: row.title,
+      artist: q?.artist ?? item.artist,
+      album: q?.album ?? item.album,
+      albumKey: q?.album_rating_key ?? item.album_rating_key,
+      artistKey: q?.artist_rating_key ?? item.artist_rating_key,
+      thumb: q?.thumb ?? item.thumb,
+      queueItem: !secret && row.itemId !== null ? row.itemId : undefined,
+    }
+  }
+  const playable = !secret && (!player.station || player.station.rules.skip)
   const play = (row: (typeof rows)[number]) => {
     if (row.itemId !== null) return jumpTo(row.itemId)
     void start(serverId, { kind: 'songs', rating_keys: rows.map((r) => r.key), start_rating_key: row.key }, item.album)
@@ -517,9 +539,28 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   return (
     <div className="relative flex h-full flex-col p-5 text-left">
       {told && (
-        <p role="status" className="absolute inset-x-5 top-3 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white shadow-lg backdrop-blur [animation:fade-in_.3s_ease-out]">
-          The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.
-        </p>
+        <div
+          role="dialog"
+          aria-label="The back of the album"
+          className="absolute inset-x-5 top-3 z-10 rounded-xl bg-black/85 p-4 text-sm text-white shadow-xl backdrop-blur [animation:fade-in_.3s_ease-out]"
+        >
+          <p>The back of the album this track is from: what&rsquo;s next on {player.station?.name ?? 'this station'} stays a surprise.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(ALBUM_BACK_TOLD, '1')
+                setTold(false)
+              }}
+              className="rounded-full px-3 py-1.5 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+            >
+              Don&rsquo;t show this again
+            </button>
+            <button type="button" onClick={() => setTold(false)} className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111] hover:bg-white">
+              OK
+            </button>
+          </div>
+        </div>
       )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
@@ -533,13 +574,15 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           const moar = row.itemId !== null && player.moar.includes(row.itemId)
           const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={i < nowAt ? 'opacity-55' : undefined}>
+            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined} {...menuProps(menuOf(row))}>
               <button
                 type="button"
                 data-song
-                // (A station's own album back: to read, not to play from, so its rules hold.)
-                disabled={secret}
+                // (A station's own album back, or a real radio, where nothing's skipped to: to
+                // read, not to play from, so its rules hold; no play pointer either.)
+                disabled={!playable}
                 onClick={() => play(row)}
+                data-click={playable ? 'play' : undefined}
                 className={`flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-sm disabled:cursor-default ${
                   sleeve ? `hover:bg-white/12 ${now ? 'bg-white/17 font-semibold' : ''}` : `hover:bg-surface-2 ${now ? 'text-accent' : ''}`
                 }`}
@@ -607,10 +650,21 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
     <div className="space-y-6">
       <div className="min-w-0">
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
-        <h2 className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl">{item.title}</h2>
+        <h2
+          className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
+          {...menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })}
+        >
+          {item.title}
+        </h2>
         <p className="mt-2 truncate text-lg text-muted">
           {item.artist_rating_key ? (
-            <button type="button" onClick={() => go(`/library/artists/${item.artist_rating_key}`)} className="hover:text-text hover:underline">
+            <button
+              type="button"
+              onClick={() => go(`/library/artists/${item.artist_rating_key}`)}
+              data-click="open"
+              className="hover:text-text hover:underline"
+              {...menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' })}
+            >
               {item.artist}
             </button>
           ) : (
@@ -620,7 +674,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
             <>
               {' · '}
               {item.album_rating_key ? (
-                <button type="button" onClick={() => go(`/library/albums/${item.album_rating_key}`)} className="hover:text-text hover:underline">
+                <button
+                  type="button"
+                  onClick={() => go(`/library/albums/${item.album_rating_key}`)}
+                  data-click="open"
+                  className="hover:text-text hover:underline"
+                  {...menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })}
+                >
                   {item.album}
                 </button>
               ) : (
@@ -717,7 +777,17 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
       </svg>
       <span className="truncate">
-        A cover · the original by <b className="font-semibold">{cover.artist}</b>
+        {cover.artist ? (
+          <>
+            A cover · the original by <b className="font-semibold">{cover.artist}</b>
+          </>
+        ) : cover.title ? (
+          <>
+            A cover of <b className="font-semibold">{cover.title}</b>
+          </>
+        ) : (
+          'A cover'
+        )}
       </span>
     </>
   )

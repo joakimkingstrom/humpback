@@ -5,7 +5,7 @@ import { fetchLyrics, type Lyrics, type QueueItem } from '../../api/player'
 import { tellReceiver, useCast } from '../../player/cast'
 import { current, playingTime, setVoiceQuieter, toggle, usePlayer } from '../../player/engine'
 import { filled, karaokeAt, openKaraoke, singRowAt, singRows, timeline, useKaraoke, type KaraokeMode, type Line } from '../../player/karaoke'
-import { openTvWindow, setTvKaraoke, tvWindowGoing, useTvWindowOpen, type TvItem } from '../../player/tv'
+import { openTvWindow, setTvKaraoke, setTvMode, setTvTweaks, TV_WINDOW_ICON, tvWindowGoing, useTvMode, useTvWindowOpen, type TvItem } from '../../player/tv'
 import { Tooltip } from '../Tooltip'
 import './karaoke.css'
 
@@ -48,9 +48,17 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
   const tv = useCast()
   const byWord = lyrics.data?.kind === 'word'
   useOnTv(tv.connected && tv.own && !lyrics.isPending, { mode, ratingKey: item.rating_key, lines, byWord, nudge, size })
-  // The TV window shows it too, whenever it's open.
-  useEffect(() => setTvKaraoke({ mode, lines, byWord, nudge, size }), [mode, lines, byWord, nudge, size])
-  useEffect(() => () => setTvKaraoke(null), [])
+  // The TV window shows it too (its own switch changes only the TV), with this one's timing
+  // nudge and size; back to what's playing there when this closes.
+  useEffect(() => setTvMode(mode), [mode])
+  useEffect(() => setTvTweaks({ nudge, size }), [nudge, size])
+  useEffect(
+    () => () => {
+      setTvMode(null)
+      setTvTweaks({ nudge: 0, size: 1 })
+    },
+    [],
+  )
   const tvWindow = useTvWindowOpen()
 
   // Full screen while it's open (and the voice back as it was after); not with a TV window,
@@ -139,9 +147,9 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
               </button>
             ))}
           </div>
-          <Tooltip content={tvWindow ? 'The TV window is open' : 'Open a TV window: the lyrics big, without controls, to put on a TV or a second screen'}>
-            <button type="button" className="ko-round ko-glass" aria-label="Open a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
-              <Icon d="M3 5h18v12H3zM8 21h8M12 17v4" />
+          <Tooltip content={tvWindow ? 'The TV window is open (bring it forward)' : 'Show the lyrics in their own window, for a TV or a second screen'}>
+            <button type="button" className="ko-round ko-glass" aria-label="Show it in a TV window" aria-pressed={tvWindow} onClick={openTvWindow}>
+              <Icon d={TV_WINDOW_ICON} />
             </button>
           </Tooltip>
         </div>
@@ -393,4 +401,28 @@ function Icon({ d, fill = false }: { d: string; fill?: boolean }): ReactNode {
       <path d={d} />
     </svg>
   )
+}
+
+/**
+ * The TV window's karaoke and sing-along: its lines, for what's playing, fetched here whenever
+ * the TV shows them (whether karaoke's open in this window or not). In Layout, once.
+ */
+export function TvKaraokeFeed() {
+  const { mode, tweaks } = useTvMode()
+  const open = useTvWindowOpen()
+  const player = usePlayer()
+  const item = player.items[player.index]
+  const serverId = player.serverId
+  const on = Boolean(mode && open && item && serverId !== null)
+  const lyrics = useQuery<Lyrics>({
+    queryKey: ['player', serverId, 'lyrics', item?.rating_key],
+    queryFn: () => fetchLyrics(serverId!, item!.rating_key),
+    enabled: on,
+    staleTime: 60 * 60_000,
+  })
+  const lines = useMemo(() => timeline(lyrics.data, player.duration || Infinity), [lyrics.data, player.duration])
+  const byWord = lyrics.data?.kind === 'word'
+  const ready = on && lyrics.isSuccess
+  useEffect(() => setTvKaraoke(ready && mode ? { mode, lines, byWord, ...tweaks } : null), [ready, mode, lines, byWord, tweaks])
+  return null
 }

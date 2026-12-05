@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
@@ -11,15 +11,15 @@ import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
+import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
-import { openQuickMenu, type MenuTarget } from '../player/quickMenu'
+import { menuProps, type MenuTarget } from '../player/quickMenu'
 
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
  * (which, in what order, how wide: dragged at a header's right edge), and so is the sort (a
  * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
- * added lately, file type, lyrics); the filters are in the address, so Back keeps them.
+ * added lately, file type, lyrics, covers); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
  * Each song is listed once (its oldest release); one with more versions (live, demo,
  * remastered…) opens to show them under it.
@@ -54,9 +54,14 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Artist',
     width: 200,
     sort: 'artist',
-    cell: (r) =>
+    cell: (r, serverId) =>
       r.artist_rating_key ? (
-        <Link to={`/library/artists/${r.artist_rating_key}`} className="truncate hover:underline" onClick={(e) => e.stopPropagation()}>
+        <Link
+          to={`/library/artists/${r.artist_rating_key}`}
+          className="truncate hover:underline"
+          onClick={(e) => e.stopPropagation()}
+          {...menuProps({ kind: 'artist', serverId, key: r.artist_rating_key, title: r.artist ?? 'Artist' })}
+        >
           {r.artist}
         </Link>
       ) : (
@@ -67,9 +72,14 @@ const COLUMNS: Record<ColumnId, Column> = {
     label: 'Album',
     width: 220,
     sort: 'album',
-    cell: (r) =>
+    cell: (r, serverId) =>
       r.album_rating_key ? (
-        <Link to={`/library/albums/${r.album_rating_key}`} className="truncate hover:underline" onClick={(e) => e.stopPropagation()}>
+        <Link
+          to={`/library/albums/${r.album_rating_key}`}
+          className="truncate hover:underline"
+          onClick={(e) => e.stopPropagation()}
+          {...menuProps({ kind: 'album', serverId, key: r.album_rating_key, title: r.album_title ?? 'Album', artist: r.artist, artistKey: r.artist_rating_key, thumb: r.album_thumb })}
+        >
           {r.album_title}
         </Link>
       ) : (
@@ -99,7 +109,7 @@ const COLUMNS: Record<ColumnId, Column> = {
     cell: (r) =>
       r.cover_of ? (
         // (Whose song it is, as the cover note on now playing says it.)
-        <Tooltip content={`A cover: the original by ${[r.cover_of.artist, r.cover_of.title].filter(Boolean).join(' · ') || 'another artist'}`}>
+        <Tooltip content={describeCover(r.cover_of)}>
           <span className="inline-flex text-muted" aria-label="A cover">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
@@ -178,6 +188,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
     added_days: NUMBER(params.get('added')),
     format: params.get('format') || undefined,
     lyrics: (['yes', 'synced', 'word', 'no'] as const).find((k) => k === params.get('lyrics')),
+    covers: (['only', 'none', 'originals'] as const).find((k) => k === params.get('covers')),
   }
 }
 
@@ -768,18 +779,15 @@ function Row({
     thumb: r.album_thumb,
     songs: songs(),
   })
-  const menu = (e: ReactMouseEvent) => {
-    e.preventDefault()
-    openQuickMenu(target(), { x: e.clientX, y: e.clientY })
-  }
+  const menu = menuProps(target)
   return (
     <div
       role="row"
       aria-rowindex={index + 2}
       onDoubleClick={onPlay}
-      onContextMenu={menu}
+      {...menu}
       className={`group absolute inset-x-0 grid items-center border-b border-border/40 text-sm hover:bg-surface-2 ${version ? 'bg-surface-2/50' : ''}`}
-      style={{ top: index * ROW, height: ROW, gridTemplateColumns: template }}
+      style={{ ...menu.style, top: index * ROW, height: ROW, gridTemplateColumns: template }}
     >
       <span role="cell" className="relative flex items-center justify-end pr-3 text-xs text-muted tabular-nums">
         {playing ? <span className="text-accent">♪</span> : <span className="group-hover:invisible">{number ?? ''}</span>}
@@ -944,6 +952,18 @@ function Filters({
             { value: 'no', label: 'Without lyrics' },
           ]}
           onChange={(v) => setParam('lyrics', v || undefined)}
+        />
+        <Select
+          size="sm"
+          label="Covers"
+          value={filters.covers ?? ''}
+          options={[
+            any('Covers or not'),
+            { value: 'only', label: 'Only covers' },
+            { value: 'none', label: 'No covers' },
+            { value: 'originals', label: 'Originals of your covers' },
+          ]}
+          onChange={(v) => setParam('covers', v || undefined)}
         />
         {onClear && (
           <button type="button" onClick={onClear} className="px-2 text-sm text-accent hover:underline">

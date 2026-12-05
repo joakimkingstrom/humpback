@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
@@ -121,25 +122,55 @@ export function GigPlaylistsCard() {
         {made.isPending ? (
           <Spinner small />
         ) : items.length > 0 ? (
-          <ul className="space-y-1.5 border-t border-border pt-3">
-            {items.map((p) => (
-              <li key={`${p.kind}-${p.gig_date}-${p.playlist_id ?? p.name}`} className="flex items-baseline justify-between gap-3">
-                {p.playlist_id ? (
-                  <Link to={`/library/playlists/${p.playlist_id}`} className="min-w-0 truncate hover:underline">
-                    {p.name}
-                  </Link>
-                ) : (
-                  <span className="min-w-0 truncate text-muted">
-                    {p.kind === 'before' ? 'Before' : 'After'} the gig on {formatDate(p.gig_date)}:{' '}
-                    {p.songs === 0 ? 'none of its tracks are in your library' : 'deleted'}
-                  </span>
-                )}
-                {p.playlist_id && <span className="shrink-0 text-xs text-muted">{p.songs} tracks</span>}
-              </li>
-            ))}
-          </ul>
+          <GigPlaylistList items={items} />
         ) : null}
       </div>
     </Card>
+  )
+}
+
+type GigPlaylistItem = Schemas['GigPlaylistOut']
+
+/** The gigs' playlists: those in Plex, then (folded away until opened) those deleted or never
+ * made. */
+function GigPlaylistList({ items }: { items: GigPlaylistItem[] }) {
+  const [open, setOpen] = useState(false)
+  const kept = items.filter((p) => p.playlist_id)
+  const gone = items.filter((p) => !p.playlist_id)
+  const key = (p: GigPlaylistItem) => `${p.kind}-${p.gig_date}-${p.playlist_id ?? p.name}`
+  return (
+    <div className="space-y-1.5 border-t border-border pt-3">
+      {kept.length > 0 && (
+        <ul className="space-y-1.5">
+          {kept.map((p) => (
+            <li key={key(p)} className="flex items-baseline justify-between gap-3">
+              <Link to={`/library/playlists/${p.playlist_id}`} className="min-w-0 truncate hover:underline">
+                {p.name}
+              </Link>
+              <span className="shrink-0 text-xs text-muted">{p.songs} tracks</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {gone.length > 0 && (
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 text-xs text-muted hover:text-text">
+            <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+            Deleted or not made ({gone.length})
+          </button>
+          {open && (
+            <ul className="space-y-1.5">
+              {gone.map((p) => (
+                <li key={key(p)} className="min-w-0 truncate text-muted">
+                  {p.kind === 'before' ? 'Before' : 'After'} the gig on {formatDate(p.gig_date)}: {p.songs === 0 ? 'none of its tracks are in your library' : 'deleted'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   )
 }

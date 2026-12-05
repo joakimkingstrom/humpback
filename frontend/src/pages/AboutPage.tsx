@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { Mark } from '../components/Mark'
+import { TourButtons } from '../components/Tour'
 import { Button, Card, Notice } from '../components/ui'
 import { formatDate } from '../format'
 
@@ -39,6 +40,7 @@ export function AboutPage() {
           </div>
         </div>
       </Card>
+      <TourButtons />
       <Card title="Version">
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-3">

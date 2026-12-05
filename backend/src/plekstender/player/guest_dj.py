@@ -123,7 +123,7 @@ async def _tracks(
         )
         .where(_seen(us, user_id), Track.rating_key.in_(list(keys)))
     )
-    return {t.rating_key: (t, year) for t, year in rows.tuples()}
+    return {t.rating_key: (t, year) for t, year in rows.all()}
 
 
 def _song(t: Track) -> RadioSong:

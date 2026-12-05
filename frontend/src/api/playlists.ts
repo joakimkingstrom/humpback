@@ -246,7 +246,7 @@ export function newPlaylistOf(serverId: number, name: string, ratingKeys: number
   return unwrap(
     api.POST('/api/servers/{server_id}/playlists', {
       params: { path: { server_id: serverId } },
-      body: { name, definition: { tracks: ratingKeys, order: 'listed', limit: null, forgotten: false, all_covers: false, whole_library: false }, schedule: 'manual' },
+      body: { name, definition: { tracks: ratingKeys, order: 'listed', limit: null, forgotten: false, long_unheard: false, all_covers: false, whole_library: false }, schedule: 'manual' },
     }),
   )
 }

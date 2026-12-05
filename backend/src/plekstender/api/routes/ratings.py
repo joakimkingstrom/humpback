@@ -18,6 +18,7 @@ from plekstender.api.schemas import (
     RatingIn,
     RatingOut,
 )
+from plekstender.db.models import UserItemState
 from plekstender.plex.tv import PlexError
 from plekstender.ratings.queue import build_queue
 from plekstender.ratings.service import NotRateable, set_rating, undo_last
@@ -76,6 +77,10 @@ async def rate(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
     except PlexError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Plex didn't save it: {exc}") from exc
+    # (Tracks keeps its lists of songs a little while: a rating filter's has changed.)
+    from plekstender.api.routes.tracks import forget_tracks_order
+
+    forget_tracks_order(user.id)
     return RatingOut(
         rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
     )
@@ -162,6 +167,18 @@ async def undo_item(
     if undone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing to undo")
     state, _ = undone
+    return RatingOut(
+        rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
+    )
+
+
+@router.get("/ratings/{rating_key}", response_model=RatingOut)
+async def item_rating(server_id: int, rating_key: int, db: DbDep, user: UserDep) -> RatingOut:
+    """Your rating of one track, album or artist (for the stars in Play's quick menu)."""
+    us = await get_user_server(db, user, server_id)
+    state = await db.get(UserItemState, (user.id, us.server_id, rating_key))
+    if state is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     return RatingOut(
         rating_key=state.rating_key, item_type=state.item_type, user_rating=state.user_rating
     )

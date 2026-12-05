@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap } from './client'
+import { api, unwrap, type Schemas } from './client'
 
 /** The viewer's IANA time zone, so days and hours in stats are local. */
 export function localTimeZone(): string {
@@ -140,5 +140,46 @@ export function usePlaceDetail(range: string, area: MapArea, serverId: number | 
         }),
       ),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Heard so far: the library's songs you've played, each once. */
+export function useHeardSoFar(serverId: number) {
+  return useQuery({
+    queryKey: ['servers', serverId, 'library', 'heard'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/heard', { params: { path: { server_id: serverId } } })),
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** The artists you've listened to most (scrobbles included) who aren't in the library. */
+export function useScrobbledMissing(serverId: number | null, limit = 30) {
+  return useQuery({
+    queryKey: ['listens', 'stats', 'missing-artists', serverId, limit],
+    enabled: serverId !== null,
+    queryFn: () => unwrap(api.GET('/api/stats/missing-artists', { params: { query: { server_id: serverId!, limit } } })),
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** The artists hidden from Scrobbled, not in your library, and the ones linked to a library one. */
+export function useScrobbledChoices(enabled = true) {
+  return useQuery({
+    queryKey: ['listens', 'stats', 'missing-artists', 'choices'],
+    enabled,
+    queryFn: () => unwrap(api.GET('/api/stats/missing-artists/choices')),
+  })
+}
+
+/** Hide an artist from the list, link them to one of the library's artists, or clear that. */
+export function useChooseScrobbled() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['ScrobbledChoiceIn']) => unwrap(api.PUT('/api/stats/missing-artists/choices', { body })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['listens', 'stats', 'missing-artists'] })
+      // (A link moves listens: the counts and the stats follow.)
+      qc.invalidateQueries({ queryKey: ['listens', 'stats'] })
+    },
   })
 }

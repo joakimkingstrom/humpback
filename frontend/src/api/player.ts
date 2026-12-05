@@ -89,9 +89,9 @@ export function fetchStations(serverId: number): Promise<Station[]> {
 
 /** An artist's, an album's or a song's radio: the station Plex keeps for it. */
 /** The artist's album after (or before) this one, by release date (null: none). */
-export async function fetchAlbumNeighbour(serverId: number, ratingKey: number, direction: 'next' | 'previous'): Promise<Schemas['AlbumNeighbourOut'] | null> {
+export async function fetchAlbumNeighbour(serverId: number, ratingKey: number, direction: 'next' | 'previous', wrap = false): Promise<Schemas['AlbumNeighbourOut'] | null> {
   const { data } = await api.GET('/api/servers/{server_id}/player/albums/{rating_key}/neighbour', {
-    params: { path: { server_id: serverId, rating_key: ratingKey }, query: { direction } },
+    params: { path: { server_id: serverId, rating_key: ratingKey }, query: { direction, wrap } },
   })
   return data ?? null
 }
@@ -127,6 +127,16 @@ export function useLevels(serverId: number | null, ratingKey: number | undefined
 export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
   return unwrap(
     api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+  )
+}
+
+/** Move an item to after another (null: to the start). */
+export function moveInQueue(serverId: number, queueId: number, itemId: number, afterItemId: number | null): Promise<Queue> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move', {
+      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
+      body: { after_item_id: afterItemId },
+    }),
   )
 }
 

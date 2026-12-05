@@ -1,9 +1,9 @@
-import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
+import { useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { api, ApiError, errorMessage, unwrap } from '../api/client'
 import { fetchItemRadio } from '../api/player'
 import { usePlayerSettings } from '../api/hooks'
 import type { RadioStation } from '../api/radio'
-import { queueSongs, showError, start, startStation } from './engine'
+import { canEditQueue, getPlayerState, moveQueueItem, queueSongs, removeWithUndo, showError, showNote, start, startStation } from './engine'
 
 /**
  * The quick-actions menu (as in the Play mockup): what you can do with an album, a song, an
@@ -25,6 +25,8 @@ export type MenuTarget =
       thumb?: string | null
       /** The list it's in (an album's songs): Play plays from here. */
       songs?: number[]
+      /** It's in the queue (this item there): moved up or taken out rather than added again. */
+      queueItem?: number
     }
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
   | { kind: 'station'; serverId: number; station: string; title: string }
@@ -33,6 +35,10 @@ export type MenuTarget =
   | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
   /** One of your stations (Plekstender's own radio). */
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
+  /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
+  | { kind: 'outside'; serverId: number; title: string }
+  /** One of Plex's collections. */
+  | { kind: 'collection'; serverId: number; key: number; title: string; thumb?: string | null }
 
 export type Open = { target: MenuTarget; x: number; y: number }
 let open: Open | null = null
@@ -54,15 +60,211 @@ export function closeQuickMenu() {
   set(null)
 }
 
-/** Props for a cover or a row: a right click opens the menu; in 2-tap mode a click does too. */
+/** How long a press is held, unless Settings → Player says otherwise (as long presses
+ * elsewhere). */
+export const HOLD_MS = 450
+
+/** What holding something in Play does (Settings → Player). */
+export type HoldAction = 'next' | 'queue' | 'menu' | 'artist' | 'album'
+type Holding = { action: HoldAction; swap: boolean; ms: number; go: (to: string) => void }
+let holding: Holding | null = null
+/** Play's click and hold (set by the layout); null outside Play, where only a touch hold
+ * does anything (it opens the menu). */
+export function setHolding(next: Holding | null) {
+  holding = next
+}
+
+/** How long a hold is (ms): Settings → Player's, in Play. */
+const holdMs = () => holding?.ms ?? HOLD_MS
+
+const playingOn = (serverId: number) => {
+  const p = getPlayerState()
+  return p.status !== 'idle' && p.serverId === serverId
+}
+
+/**
+ * What a hold does to `t` (the action chosen), or null when that action isn't one for it (a
+ * radio, an artist to play next): the menu then. Playing next or adding with nothing playing
+ * plays it.
+ */
+export function holdAction(t: MenuTarget, action: HoldAction, go: (to: string) => void, at: { x: number; y: number }): (() => void | Promise<void>) | null {
+  if (action === 'menu') return () => openQuickMenu(t, at)
+  // (Each says what it did, in a note.)
+  if (action === 'artist') {
+    const key = t.kind === 'artist' ? t.key : t.kind === 'album' || t.kind === 'song' ? t.artistKey : null
+    const name = t.kind === 'artist' ? t.title : t.kind === 'album' || t.kind === 'song' ? t.artist : null
+    return key
+      ? () => {
+          go(`/library/artists/${key}`)
+          showNote(name ? `Going to ${name}` : 'Going to the artist')
+        }
+      : null
+  }
+  if (action === 'album') {
+    const key = t.kind === 'album' ? t.key : t.kind === 'song' ? t.albumKey : null
+    const name = t.kind === 'album' ? t.title : t.kind === 'song' ? t.album : null
+    return key
+      ? () => {
+          go(`/library/albums/${key}`)
+          showNote(name ? `Going to ${name}` : 'Going to the album')
+        }
+      : null
+  }
+  const said = (title: string) =>
+    showNote(!playingOn(t.serverId) ? `Playing: ${title}` : action === 'next' ? `Next: ${title}` : `Added to the queue: ${title}`)
+  if (t.kind === 'song' && t.queueItem !== undefined) {
+    // (In the queue already: moved up to play next.)
+    const p = getPlayerState()
+    const now = p.items[p.index]
+    if (action !== 'next' || !now || t.queueItem === now.item_id || !canEditQueue(p)) return null
+    const item = t.queueItem
+    return () =>
+      moveQueueItem(item, now.item_id)
+        .then(() => said(t.title))
+        .catch((error) => showError(errorMessage(error)))
+  }
+  const where = action === 'next' ? 'next' : 'end'
+  if (t.kind === 'song')
+    return async () => {
+      said(t.title)
+      await queueSongs(t.serverId, [t.key], where)
+    }
+  if (t.kind === 'album')
+    return async () => {
+      said(t.title)
+      await queueSongs(t.serverId, await albumSongs(t.serverId, t.key), where, t.title)
+    }
+  return null
+}
+
+// --- the ring that fills while something's held -----------------------------------------------
+
+let ring: HTMLElement | null = null
+function ringAt(x: number, y: number, touch: boolean) {
+  ringOff()
+  const el = document.createElement('div')
+  el.className = 'hold-ring'
+  el.setAttribute('aria-hidden', 'true')
+  // (Above a finger, which would hide it.)
+  el.style.left = `${x}px`
+  el.style.top = `${touch ? y - 56 : y}px`
+  el.style.setProperty('--hold-ms', `${holdMs()}ms`)
+  el.innerHTML = '<svg viewBox="0 0 40 40"><circle class="hold-ring-track" cx="20" cy="20" r="15" /><circle class="hold-ring-fill" cx="20" cy="20" r="15" pathLength="100" /></svg>'
+  document.body.append(el)
+  ring = el
+}
+function ringOff() {
+  ring?.remove()
+  ring = null
+}
+
+let hold: { timer: number; x: number; y: number } | null = null
+let held = false
+// (A click Plekstender makes itself on a swapped play: it plays.)
+let passing = false
+const letGo = () => {
+  if (hold) window.clearTimeout(hold.timer)
+  hold = null
+  ringOff()
+}
+type Marked = { holdTaken?: boolean }
+
+/** In swap mode, the thing in `el` that plays on a click (where the press or click was). */
+const playerIn = (el: Element, at: EventTarget | null) => {
+  const found = at instanceof Element ? at.closest<HTMLElement>('[data-click="play"]') : null
+  return found && el.contains(found) ? found : null
+}
+
+/**
+ * Props for anything in Play that's an artist, an album or a track (a cover, a row, a name):
+ * a right click opens its menu, and holding it does what Settings → Player says (in Play;
+ * elsewhere a touch hold opens the menu). The click that ends a hold doesn't also open or
+ * play it. With click and hold swapped, a click on what plays does the hold's action and a
+ * hold plays it. Spread them on the element (they don't touch its own click). `menuOnly`:
+ * a hold opens the menu whatever's chosen (the … button).
+ */
+export function menuProps(of: MenuTarget | (() => MenuTarget), menuOnly = false) {
+  // (A function when making it costs something: made only when it opens.)
+  const target = () => (typeof of === 'function' ? of() : of)
+  const action = (at: { x: number; y: number }) => {
+    const t = target()
+    const h = holding
+    return (h && !menuOnly && holdAction(t, h.action, h.go, at)) || (() => openQuickMenu(t, at))
+  }
+  return {
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      letGo()
+      openQuickMenu(target(), { x: e.clientX, y: e.clientY })
+    },
+    onPointerDown: (e: ReactPointerEvent) => {
+      const touch = e.pointerType === 'touch'
+      // (The innermost one takes it: an artist's name in a row.)
+      const marked = e.nativeEvent as Marked
+      if (marked.holdTaken || (!touch && (!holding || e.button !== 0))) return
+      marked.holdTaken = true
+      if (touch) e.stopPropagation()
+      letGo()
+      held = false
+      const { clientX: x, clientY: y } = e
+      const el = e.currentTarget
+      const player = holding?.swap && !menuOnly ? playerIn(el, e.target) : null
+      ringAt(x, y, touch)
+      hold = {
+        x,
+        y,
+        timer: window.setTimeout(() => {
+          letGo()
+          held = true
+          if (player) {
+            passing = true
+            player.click()
+            passing = false
+          } else void action({ x, y })()
+        }, holdMs()),
+      }
+    },
+    // (A scroll or a drag isn't a hold.)
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) letGo()
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onPointerLeave: letGo,
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (passing) return
+      if (held) {
+        held = false
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+      // Swapped: a click on what plays does the hold's action (but plays when nothing is
+      // playing yet, and when the action isn't one for it).
+      const h = holding
+      if (!h?.swap || menuOnly || !playerIn(e.currentTarget, e.target)) return
+      const t = target()
+      if ((h.action === 'next' || h.action === 'queue') && !playingOn(t.serverId)) return
+      const run = holdAction(t, h.action, h.go, { x: e.clientX, y: e.clientY })
+      if (!run) return
+      e.preventDefault()
+      e.stopPropagation()
+      void run()
+    },
+    // (No callout or text selection on a long press, in Safari.)
+    style: { WebkitTouchCallout: 'none' } as const,
+  }
+}
+
+/** Props for a cover or a row: a right click (or a hold) opens the menu; in 2-tap mode a
+ * click does too. */
 export function useMenuOpeners(target: MenuTarget) {
   const { tap } = usePlayerSettings()
   return {
     twoTap: tap === 'two',
-    onContextMenu: (e: ReactMouseEvent) => {
-      e.preventDefault()
-      openQuickMenu(target, { x: e.clientX, y: e.clientY })
-    },
+    /** For the element: the right click and the hold. */
+    props: menuProps(target),
     /** For the click on a cover in 2-tap mode (call it from onClick; it says if it opened). */
     tapped: (e: ReactMouseEvent): boolean => {
       if (tap !== 'two') return false
@@ -118,6 +320,13 @@ export function menuItems(
     previewing?: boolean
     /** Songs and albums: the page of your playlists to add it to. */
     addTo?: () => void
+    /** What's ahead in the queue can be changed (a song in it: moved up, or taken out), and
+     * the item playing. */
+    queue?: { playingItem: number } | null
+    /** An artist not in the library: Lidarr's on (the item opens its dialog), or else you
+     * can ask for music (the item goes to Requests). */
+    lidarr?: () => void
+    request?: boolean
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
@@ -125,6 +334,20 @@ export function menuItems(
   const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
   const pin = () => {
     if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
+    return items
+  }
+  if (t.kind === 'outside') {
+    const name = encodeURIComponent(t.title)
+    if (ctx.lidarr) add('lidarr', 'Add to Lidarr…', ICONS.download, ctx.lidarr)
+    else if (ctx.request) add('request', 'Request them', ICONS.request, () => ctx.go(`/library/requests?q=${name}`))
+    add('lastfm', 'Open on Last.fm', ICONS.external, () => void window.open(`https://www.last.fm/music/${name.replace(/%20/g, '+')}`, '_blank', 'noopener'))
+    add('gigs', 'Find gigs', ICONS.ticket, () => void window.open(`https://www.songkick.com/search?type=artists&query=${name}`, '_blank', 'noopener'))
+    return items
+  }
+  if (t.kind === 'collection') {
+    add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'collection', key: t.key }, t.title))
+    add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
+    if (ctx.path !== `/play/collections/${t.key}`) add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
     return items
   }
   if (t.kind === 'station') {
@@ -177,7 +400,16 @@ export function menuItems(
   add('play', 'Play', ICONS.play, () =>
     start(t.serverId, { kind: 'songs', rating_keys: songs, start_rating_key: t.key }, t.album ?? t.title),
   )
-  if (ctx.playing) {
+  if (t.queueItem !== undefined) {
+    // (In the queue already: moved up, or taken out.)
+    if (ctx.queue) {
+      const { playingItem } = ctx.queue
+      if (t.queueItem !== playingItem) {
+        add('next', 'Play next', ICONS.next, () => moveQueueItem(t.queueItem!, playingItem).catch((error) => showError(errorMessage(error))))
+        add('remove', 'Remove from the queue', ICONS.remove, () => removeWithUndo(t.queueItem!))
+      }
+    }
+  } else if (ctx.playing) {
     add('next', 'Play next', ICONS.next, () => queueSongs(t.serverId, [t.key], 'next'))
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
@@ -210,6 +442,11 @@ const ICONS = {
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   pin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z',
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  request: 'M4 5h16v11H8l-4 4zM12 8v5M9.5 10.5h5',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  ticket: 'M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM14 4v16',
+  remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3',
 }
 
 /** The menu that's open (for the one QuickMenu in the layout). */

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
+import { menuProps } from '../player/quickMenu'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
@@ -245,7 +246,7 @@ function Frame({ player, item, mini, setMini }: { player: PlayerState; item: Que
       </svg>
       {curvable && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
-      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} mini={Boolean(mini)} />}
+      {player.error ? <ErrorLine text={player.error} mini={Boolean(mini)} /> : player.note && <NoteLine text={player.note} action={player.noteAction} mini={Boolean(mini)} />}
     </section>
   )
 }
@@ -275,13 +276,24 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold">{item.title}</span>
+        <span
+          className="truncate text-sm font-semibold"
+          {...(serverId !== null
+            ? menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })
+            : {})}
+        >
+          {item.title}
+        </span>
         <FormatBadge item={item} />
         {stars && <span className="hidden shrink-0 xl:inline-flex">{stars}</span>}
       </div>
       <div className="truncate text-xs text-muted">
         {item.artist_rating_key ? (
-          <Link to={`/library/artists/${item.artist_rating_key}`} className={link}>
+          <Link
+            to={`/library/artists/${item.artist_rating_key}`}
+            className={link}
+            {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
+          >
             {item.artist}
           </Link>
         ) : (
@@ -291,7 +303,13 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
           <>
             {' · '}
             {item.album_rating_key ? (
-              <Link to={`/library/albums/${item.album_rating_key}`} className={link}>
+              <Link
+                to={`/library/albums/${item.album_rating_key}`}
+                className={link}
+                {...(serverId !== null
+                  ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
+                  : {})}
+              >
                 {item.album}
               </Link>
             ) : (
@@ -650,11 +668,20 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** A passing word ("MOAR! … plays next"), over the bar. */
-function NoteLine({ text, mini }: { text: string; mini: boolean }) {
+/** Where a passing word goes: over the bar at its right end; with the mini player (in the
+ * bottom-left corner), in the bottom-right corner of the window. */
+const NOTE_PLACE = (mini: boolean) => (mini ? 'fixed bottom-4 right-4 z-40' : 'absolute bottom-full right-4 mb-3')
+
+/** A passing word ("MOAR! … plays next"). */
+function NoteLine({ text, action, mini }: { text: string; action: { label: string; run: () => void } | null; mini: boolean }) {
   return (
-    <div role="status" className={`absolute bottom-full mb-3 flex max-w-md items-center rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg ${mini ? 'left-0' : 'left-4'}`}>
+    <div role="status" className={`${NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs shadow-lg`}>
       <span className="truncate">{text}</span>
+      {action && (
+        <button type="button" onClick={action.run} className="shrink-0 font-semibold text-accent hover:underline">
+          {action.label}
+        </button>
+      )}
     </div>
   )
 }
@@ -663,7 +690,7 @@ function ErrorLine({ text, mini, alone = false }: { text: string; mini: boolean;
   return (
     <div
       role="status"
-      className={`${alone ? '' : 'absolute bottom-full mb-3'} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg ${mini ? 'left-0' : 'left-4'}`}
+      className={`${alone ? '' : NOTE_PLACE(mini)} flex max-w-md items-center gap-2 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-warn shadow-lg`}
     >
       <span className="truncate">{text}</span>
       <button type="button" onClick={dismissError} className="shrink-0 text-muted underline hover:text-text">

@@ -169,6 +169,8 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
     assert sum(c.requests for c in found.values()) == len(asked)
     glory = found[("portishead", "glory box")]
     assert (glory.original_artist, glory.original_title) == ("Isaac Hayes", "Ike's Rap II")
+    # (And keyed as tracks are, to find the library's originals.)
+    assert (glory.original_artist_key, glory.original_title_norm) == ("isaac hayes", "ike's rap ii")
     assert glory.performance_url == "https://secondhandsongs.com/performance/2"
     assert glory.original_url == "https://secondhandsongs.com/performance/20"
 

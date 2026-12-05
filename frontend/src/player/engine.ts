@@ -8,6 +8,7 @@ import {
   fetchItemRadio,
   fetchMoar,
   fetchQueue,
+  moveInQueue,
   removeFromQueue,
   sendTimeline,
   shuffleQueue,
@@ -66,6 +67,8 @@ export type PlayerState = {
   guestDj: GuestDj | null
   /** A passing word ("MOAR! … plays next"), gone after a few seconds. */
   note: string | null
+  /** What can be done about it ("Undo"), while it shows. */
+  noteAction: { label: string; run: () => void } | null
   /** The queue items MOAR! added (marked in the queue). */
   moar: number[]
   /** What's playing was started by autoplay (not by you). */
@@ -133,6 +136,7 @@ let state: PlayerState = {
   dj: [],
   guestDj: loadGuestDj(),
   note: null,
+  noteAction: null,
   moar: [],
   autoplayed: false,
 }
@@ -237,6 +241,9 @@ function wire(deck: Deck, n: number) {
     if (mine() && Number.isFinite(el.duration)) set({ duration: el.duration })
   })
   el.addEventListener('playing', () => {
+    // (The Web Audio chain, made before anything was clicked, waits to be let go: as soon as
+    // something plays, or nothing's heard.)
+    if (chain?.ctx.state === 'suspended') void chain.ctx.resume()
     if (!mine()) return
     failures = 0
     set({ status: 'playing' })
@@ -281,7 +288,7 @@ export function playingTime(): number {
 // Audio's is stereo, so through the chain everything is) and the output, in stereo when
 // downmixing. Safari doesn't get it for levelling: an element in Web Audio may not reach
 // AirPlay, so there levelling only turns tracks down, by the element's volume.
-type Chain = { ctx: AudioContext; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
+type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
 let chain: Chain | null = null
 let levelling: Levelling = NO_LEVELLING
 
@@ -292,12 +299,16 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
     for (const d of getDecks()) {
       const source = ctx.createMediaElementSource(d.el)
+      // (Its fades: drawn by the audio thread, smoothly, whatever the page is doing.)
+      const fade = ctx.createGain()
+      fade.gain.value = d.gain
       const level = ctx.createGain()
-      source.connect(level)
+      source.connect(fade).connect(level)
       level.connect(limiter)
       const split = ctx.createChannelSplitter(2)
       level.connect(split)
@@ -318,10 +329,11 @@ function makeChain(): Chain | null {
       cut.connect(merge, 0, 0)
       cut.connect(merge, 0, 1)
       merge.connect(limiter)
+      fades.push(fade)
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, levels, cuts, limiter }
+    chain = { ctx, fades, levels, cuts, limiter }
     tuneChain()
     return chain
   } catch {
@@ -438,10 +450,17 @@ function applyVolume() {
     const level = levelOf(d)
     if (chain) {
       chain.levels[i].gain.value = level
+      // (Its fade's gain: drawn by the ramp while one runs, else where the deck's gain is.)
+      if (!ramps.has(d)) {
+        const g = chain.fades[i].gain
+        g.cancelScheduledValues(0) // (a curve still running too)
+        g.value = d.gain
+      }
       if (chain.ctx.state === 'suspended' && !d.el.paused) void chain.ctx.resume()
     }
-    // (Without the chain, the element's volume can only turn a track down: never past 1.)
-    d.el.volume = Math.max(0, Math.min(1, state.volume * d.gain * (chain ? 1 : Math.min(1, level))))
+    // (Without the chain, the element's volume can only turn a track down: never past 1; and
+    // it carries the fades, in steps.)
+    d.el.volume = Math.max(0, Math.min(1, state.volume * (chain ? 1 : d.gain * Math.min(1, level))))
     d.el.muted = state.muted
   })
 }
@@ -453,31 +472,75 @@ let fades: FadeOptions = { on: true, seconds: 15, onSkip: true }
 /** The fade settings the engine follows (Settings → Player; kept up to date by the app). */
 export function setFades(next: FadeOptions) {
   fades = next
+  // (Fades are smoothest drawn by Web Audio: the chain, where it's fine to have one.)
+  if (!safari() && (next.on || next.onSkip)) makeChain()
 }
 
-const ramps = new Map<Deck, ReturnType<typeof setInterval>>()
+const ramps = new Map<Deck, () => void>()
 
-/** A deck's fade over `seconds`, along `curve` (progress 0 to 1 → level), then `done`. */
+/**
+ * A deck's fade over `seconds`, along `curve` (progress 0 to 1 → level), then `done`. With the
+ * Web Audio chain the curve's drawn by the audio thread, sample by sample: smooth, whatever the
+ * page is doing (a timer in a tab out of sight runs once a second). Without it (Safari), the
+ * element's volume steps along it, from a worker's timer that isn't slowed like that.
+ */
 function ramp(deck: Deck, seconds: number, curve: (p: number) => number, done?: () => void) {
   stopRamp(deck)
   const t0 = Date.now()
+  const at = decks ? decks.indexOf(deck) : -1
+  const g = chain && at >= 0 ? chain.fades[at].gain : null
+  let drawn = false
+  if (chain && g && seconds > 0) {
+    const points = new Float32Array(Math.max(2, Math.round(seconds * 60)))
+    points.forEach((_, k) => (points[k] = Math.max(0, curve(k / (points.length - 1)))))
+    try {
+      g.cancelScheduledValues(0) // (any curve still running: a new one may not overlap it)
+      g.setValueCurveAtTime(points, chain.ctx.currentTime, seconds)
+      drawn = true
+    } catch {
+      // (Not drawn: stepped below instead.)
+    }
+  }
   const step = () => {
     const p = seconds > 0 ? (Date.now() - t0) / (seconds * 1000) : 1
-    deck.gain = curve(p)
-    applyVolume()
+    deck.gain = curve(Math.min(1, p))
+    if (!chain) applyVolume()
+    else if (g && !drawn) g.value = deck.gain
     if (p >= 1) {
       stopRamp(deck)
+      applyVolume()
       done?.()
     }
   }
-  ramps.set(deck, setInterval(step, 50))
+  ramps.set(deck, ticking(step))
   step()
 }
 
 function stopRamp(deck: Deck) {
-  const t = ramps.get(deck)
-  if (t !== undefined) clearInterval(t)
+  const stop = ramps.get(deck)
   ramps.delete(deck)
+  stop?.()
+}
+
+/** `fn` every 25 ms till the returned function's called: from a worker's timer where there can
+ * be one (a page's own timers run once a second in a tab out of sight), else the page's. */
+function ticking(fn: () => void): () => void {
+  if (typeof Worker === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    const t = setInterval(fn, 25)
+    return () => clearInterval(t)
+  }
+  try {
+    const src = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' }))
+    const worker = new Worker(src)
+    worker.onmessage = fn
+    return () => {
+      worker.terminate()
+      URL.revokeObjectURL(src)
+    }
+  } catch {
+    const t = setInterval(fn, 25)
+    return () => clearInterval(t)
+  }
 }
 
 /** Let go of a deck (its song stops, its fade ends). */
@@ -722,15 +785,16 @@ async function advance(step: 1 | -1, fade?: { out: number; in: number }): Promis
 }
 
 /** Autoplay: what you started has ended, so something carries on: after an album, the
- * artist's next (or previous) album as the setting says; else (and with none there) a radio of
- * the last track. Not after a radio, nor tracks picked one by one. Whether it did. */
+ * artist's next (or previous) album as the setting says, round again after the newest (the
+ * oldest next) or the oldest (the newest); else (an artist's only album) a radio of the last
+ * track. Not after a radio, nor tracks picked one by one. Whether it did. */
 async function autoplay(): Promise<boolean> {
   const item = current()
   const serverId = state.serverId
   const was = source
   if (!options.autoplay || !item || serverId === null || !was || was.kind === 'station' || was.kind === 'songs') return false
   if (was.kind === 'album' && was.key && options.albums !== 'radio') {
-    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums).catch(() => null)
+    const album = await fetchAlbumNeighbour(serverId, was.key, options.albums, true).catch(() => null)
     if (album) {
       autoStarting = true
       await start(serverId, { kind: 'album', key: album.rating_key }, album.title)
@@ -992,8 +1056,11 @@ async function djAfter(item: QueueItem): Promise<void> {
   }
 }
 
-/** The DJ on what's playing (kept in this browser): it starts with what's playing now. */
-export function setGuestDj(dj: GuestDj | null) {
+/** The DJ on what's playing (kept in this browser): it starts with what's playing now. A
+ * different DJ (or none) first takes out the tracks the last one put in that haven't played
+ * yet; the one playing stays. */
+export function setGuestDj(dj: GuestDj | null): Promise<void> {
+  const was = state.guestDj
   set({ guestDj: dj })
   try {
     if (dj) localStorage.setItem(GUEST_DJ_KEY, dj)
@@ -1002,8 +1069,37 @@ export function setGuestDj(dj: GuestDj | null) {
     // private browsing: just for now
   }
   djDone.clear()
-  const item = current()
-  if (dj && item) void djAfter(item)
+  djChange = djChange.then(async () => {
+    if (was && was !== dj) await dropDjTracks()
+    const item = current()
+    if (dj && item && state.guestDj === dj) await djAfter(item)
+  })
+  return djChange
+}
+
+// DJ changes, one after another (the old DJ's tracks go before the new one's come).
+let djChange: Promise<void> = Promise.resolve()
+
+/** Takes the DJ's tracks after the playing one out of the queue. */
+async function dropDjTracks(): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item) return
+  const drop = state.items.slice(state.index + 1).filter((x) => state.dj.includes(x.item_id))
+  if (!drop.length) return
+  const gone = new Set<number>()
+  try {
+    for (const x of drop) {
+      await removeFromQueue(serverId, queueId, x.item_id)
+      gone.add(x.item_id)
+    }
+  } catch {
+    // (what couldn't be taken out stays)
+  }
+  if (state.queueId !== queueId) return
+  set({ dj: state.dj.filter((id) => !gone.has(id)) })
+  await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null // (what's next has changed)
+  remember()
 }
 
 /** Songs right after the playing one (in this order), or at the end of the queue; with
@@ -1047,11 +1143,11 @@ export async function moar(): Promise<void> {
 }
 
 let noteTimer: ReturnType<typeof setTimeout> | undefined
-/** A passing word in the bar (a few seconds). */
-export function showNote(text: string) {
+/** A passing word in the bar (a few seconds; longer with something to do about it). */
+export function showNote(text: string, action: { label: string; run: () => void } | null = null) {
   clearTimeout(noteTimer)
-  set({ note: text })
-  noteTimer = setTimeout(() => set({ note: null }), 4500)
+  set({ note: text, noteAction: action })
+  noteTimer = setTimeout(() => set({ note: null, noteAction: null }), action ? 8000 : 4500)
 }
 
 export function pause() {
@@ -1095,6 +1191,85 @@ export function previous() {
   if (!canGoBack()) return
   if (state.position > 3 || state.index <= 0) return seek(0)
   void playIndex(state.index - 1, { fade: skipping() })
+}
+
+/** Whether what's ahead in the queue can be changed (moved, taken out): not on a station that
+ * hides it or plays on as a radio does. */
+export function canEditQueue(player: { station: PlayingStation | null } = state): boolean {
+  return !player.station || (player.station.rules.queue === 'shown' && player.station.rules.skip)
+}
+
+/** Takes a track out of the queue (not the one playing). What it was and where, for Undo. */
+export async function removeQueueItem(itemId: number): Promise<{ ratingKey: number; after: number | null } | null> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  const i = state.items.findIndex((x) => x.item_id === itemId)
+  if (serverId === null || queueId === null || !item || i < 0 || itemId === item.item_id || !canEditQueue()) return null
+  const gone = state.items[i]
+  const after = i > 0 ? state.items[i - 1].item_id : null
+  // (Gone at once; put back if Plex says no.)
+  const was = state.items
+  set({ items: state.items.filter((x) => x.item_id !== itemId), index: i < state.index ? state.index - 1 : state.index, total: Math.max(0, state.total - 1) })
+  try {
+    await removeFromQueue(serverId, queueId, itemId)
+  } catch (error) {
+    if (state.queueId === queueId) set({ items: was, index: was.findIndex((x) => x.item_id === item.item_id), total: state.total + 1 })
+    throw error
+  }
+  set({ dj: state.dj.filter((id) => id !== itemId), moar: state.moar.filter((id) => id !== itemId) })
+  if (state.queueId === queueId) await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null // (what's next may have changed)
+  remember()
+  return { ratingKey: gone.rating_key, after }
+}
+
+/** Puts a track back (Undo): after the item it was after (null: the start). */
+export async function putBackInQueue(ratingKey: number, after: number | null): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item) return
+  const q = await addToQueue(serverId, queueId, [ratingKey], after)
+  set({ version: q.version, total: q.total })
+  await windowAround(item.item_id, true)
+  if (decks) spare().itemId = null
+  remember()
+}
+
+/** Takes a track out of the queue, saying so, with Undo. */
+export async function removeWithUndo(itemId: number): Promise<void> {
+  const title = state.items.find((x) => x.item_id === itemId)?.title ?? 'the track'
+  try {
+    const gone = await removeQueueItem(itemId)
+    if (!gone) return
+    showNote(`Took “${title}” out of the queue`, {
+      label: 'Undo',
+      run: () => {
+        set({ note: null, noteAction: null })
+        putBackInQueue(gone.ratingKey, gone.after).catch((error) => showError(errorMessage(error)))
+      },
+    })
+  } catch (error) {
+    showError(errorMessage(error))
+  }
+}
+
+/** Moves a track (not the one playing) to after another (null: the start). */
+export async function moveQueueItem(itemId: number, after: number | null): Promise<void> {
+  const [serverId, queueId, item] = [state.serverId, state.queueId, current()]
+  if (serverId === null || queueId === null || !item || itemId === item.item_id || itemId === after || !canEditQueue()) return
+  const from = state.items.findIndex((x) => x.item_id === itemId)
+  if (from < 0) return
+  // (In its place at once; as Plex has it after.)
+  const rest = state.items.filter((x) => x.item_id !== itemId)
+  const to = after === null ? 0 : rest.findIndex((x) => x.item_id === after) + 1
+  const items = [...rest.slice(0, to), state.items[from], ...rest.slice(to)]
+  set({ items, index: items.findIndex((x) => x.item_id === item.item_id) })
+  try {
+    const q = await moveInQueue(serverId, queueId, itemId, after)
+    set({ version: q.version })
+  } finally {
+    if (state.queueId === queueId) await windowAround(item.item_id, true)
+    if (decks) spare().itemId = null
+    remember()
+  }
 }
 
 export function jumpTo(itemId: number) {

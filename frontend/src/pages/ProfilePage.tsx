@@ -6,6 +6,7 @@ import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
+import { TourButtons } from '../components/Tour'
 
 function useProfile() {
   return useQuery({ queryKey: ['me', 'profile'], queryFn: () => unwrap(api.GET('/api/auth/me/profile')) })
@@ -120,14 +121,16 @@ export function ProfilePage() {
         </Card>
         <Card title="Track previews">
           <Toggle
-            label="A play button on every track"
+            label="A preview button on every track"
             checked={prefs?.track_previews ?? false}
             onChange={(track_previews) => save.mutate({ track_previews })}
           >
-            On album and artist pages, a button before each track that plays 40 seconds of it (from where the music
-            starts), as on Rate.
+            On album and artist pages in Explore, a round button with a note on each track: it plays 40 seconds of the
+            track (from where the music starts), as on Rate. In Play, previews are in a track's quick menu instead
+            (right click, or its …).
           </Toggle>
         </Card>
+        <TourButtons />
         <Card title="Achievements">
           <Toggle label="Achievements" checked={prefs?.achievements ?? true} onChange={(achievements) => save.mutate({ achievements })}>
             Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one

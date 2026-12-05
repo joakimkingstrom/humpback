@@ -234,6 +234,7 @@ describe('Playlists', () => {
             artists: [100, 101],
             tracks: [],
             forgotten: false,
+            long_unheard: false,
             new_albums: null,
             title_words: [],
             all_covers: false,
@@ -254,8 +255,8 @@ describe('Playlists', () => {
   it('starts a forgotten favourites playlist from History → Rediscover', async () => {
     renderAt('/playlists/new?forgotten=1')
     expect(await screen.findByDisplayValue('Forgotten favourites')).toBeInTheDocument()
-    const forgotten = screen.getByRole('checkbox', { name: /Your forgotten favourites/ })
-    expect(forgotten).toBeChecked()
+    const forgotten = screen.getByRole('button', { name: /Your forgotten favourites/ })
+    expect(forgotten.getAttribute('aria-pressed')).toBe('true')
     expect(await screen.findByText('Glory Box')).toBeInTheDocument() // the preview
     // Without it, and nothing else chosen, there's nothing to save.
     fireEvent.click(forgotten)
@@ -269,7 +270,7 @@ describe('Playlists', () => {
 
   it('makes Fresh picks: the best of new albums, refreshed weekly', async () => {
     renderAt('/playlists/new')
-    const fresh = await screen.findByRole('checkbox', { name: 'The best of new albums' })
+    const fresh = await screen.findByRole('button', { name: 'The best of new albums' })
     fireEvent.click(fresh)
     // Named for you (and kept if you'd named it), refreshed weekly.
     expect(await screen.findByDisplayValue('Fresh picks')).toBeInTheDocument()
@@ -300,7 +301,7 @@ describe('Playlists', () => {
 
   it('keeps only covers, or only tracks with lyrics of a kind', async () => {
     renderAt('/playlists/new')
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'The best of new albums' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'The best of new albums' }))
     fireEvent.click(screen.getByRole('button', { name: /^Covers/ }))
     fireEvent.click(await screen.findByRole('option', { name: 'Only covers' }))
     fireEvent.click(screen.getByRole('button', { name: /^Lyrics/ }))
@@ -315,7 +316,7 @@ describe('Playlists', () => {
 
   it('makes a playlist of every cover, with no artist chosen', async () => {
     renderAt('/playlists/new')
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Every cover/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Every cover/ }))
     expect(screen.getByDisplayValue('Covers')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
@@ -325,7 +326,7 @@ describe('Playlists', () => {
 
   it('mixes the whole library, leaning the way the DJ dials say', async () => {
     renderAt('/playlists/new')
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Your whole library/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
     expect(screen.getByDisplayValue('Library mix')).toBeInTheDocument()
     const dials = screen.getByRole('region', { name: 'DJ dials' })
     fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })

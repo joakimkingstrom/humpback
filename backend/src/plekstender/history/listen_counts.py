@@ -12,14 +12,25 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_GROUPED = """
+# The user's listens, an artist scrobbled under another name linked to the library's one
+# ("Scrobbled, not in your library") counted as theirs.
+_MINE = """
+    SELECT coalesce(c.to_key, l.artist_key) AS artist_key, l.album_key, l.track_key,
+           l.listened_at
+    FROM listens l
+    LEFT JOIN scrobbled_artist_choices c
+      ON c.user_id = l.user_id AND c.artist_key = l.artist_key AND c.to_key IS NOT NULL
+    WHERE l.user_id = :user_id AND l.duplicate_of IS NULL
+"""
+
+_GROUPED = f"""
+    mine AS ({_MINE}),
     la AS (
         SELECT artist_key, album_key, track_key, count(*) AS n, max(listened_at) AS last_at
-        FROM listens
-        WHERE user_id = :user_id AND duplicate_of IS NULL
+        FROM mine
         GROUP BY artist_key, album_key, track_key
     )
-"""
+"""  # noqa: S608 - constant SQL fragment
 
 _RESET = text(
     "UPDATE user_item_state SET listens = 0, last_listened_at = NULL "
@@ -75,14 +86,13 @@ _ALBUMS = text(
 )
 
 _ARTISTS = text(
-    """
+    f"""
     WITH counts AS (
         SELECT ar.server_id, ar.rating_key, l.n
         FROM user_item_state s
         JOIN artists ar ON ar.server_id = s.server_id AND ar.rating_key = s.rating_key
         JOIN (
-            SELECT artist_key, count(*) AS n FROM listens
-            WHERE user_id = :user_id AND duplicate_of IS NULL
+            SELECT artist_key, count(*) AS n FROM ({_MINE}) mine
             GROUP BY artist_key
         ) l ON l.artist_key = ar.name_key
         WHERE s.user_id = :user_id AND s.item_type = 'artist'
@@ -91,7 +101,7 @@ _ARTISTS = text(
     FROM counts
     WHERE s.user_id = :user_id AND s.server_id = counts.server_id
       AND s.rating_key = counts.rating_key
-    """
+    """  # noqa: S608 - constant SQL fragment
 )
 
 

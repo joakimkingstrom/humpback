@@ -496,7 +496,7 @@ async def add_songs(
     new = [k for k in dict.fromkeys(body.rating_keys) if k in seen and k not in definition.tracks]
     if len(definition.tracks) + len(new) > MAX_ALWAYS:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"A playlist can always have at most {MAX_ALWAYS:,} tracks.",
         )
     if not new:

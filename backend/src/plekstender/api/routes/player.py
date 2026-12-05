@@ -11,6 +11,7 @@ import asyncio
 import datetime as dt
 import logging
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
@@ -24,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.library import visible
+from plekstender.api.routes.library import IMAGE_PATH, visible
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -406,14 +407,88 @@ async def plex_mixes(
             if key in seen or not re.match(MIX_PATH, key) or ".." in key:
                 continue
             seen.add(key)
+            thumb = m.get("composite") or m.get("thumb")
+            if thumb and not IMAGE_PATH.match(str(thumb)):
+                # (Logged, so a new form of Plex's mix pictures can be allowed in IMAGE_PATH.)
+                log.info("A Plex mix's picture isn't one the image proxy serves: %s", thumb)
+                thumb = None
             out.append(
                 PlexMixOut(
                     title=str(m.get("title") or "A mix"),
                     key=key,
                     subtitle=m.get("summary") or m.get("subtitle") or None,
-                    thumb=m.get("composite") or m.get("thumb"),
+                    thumb=thumb,
                 )
             )
+    # Its picture: the artist it's built on (Plex's own mix pictures don't always come
+    # through): the one it's named after ("Paramore Mix"), else the one most of its first
+    # tracks are by. Without one with a picture, the covers of its first few albums.
+    artists = {
+        title.lower(): (key, thumb)
+        for key, title, thumb in (
+            await db.execute(
+                select(Artist.rating_key, Artist.title, Artist.thumb).where(
+                    Artist.server_id == us.server_id,
+                    Artist.section_key.in_(us.music_section_keys),
+                    Artist.thumb.is_not(None),
+                )
+            )
+        ).all()
+    }
+    named = {
+        mix.key: artists[base.lower()][1]
+        for mix in out
+        if (base := re.sub(r"\s+(mix|radio)$", "", mix.title, flags=re.I)).lower() in artists
+    }
+    for mix in out:
+        if mix.key in named:
+            mix.thumb = named[mix.key]
+    bare = [mix for mix in out if mix.key not in named]
+    listed = await asyncio.gather(
+        *(client.items_of(mix.key) for mix in bare), return_exceptions=True
+    )
+    tracks = {
+        mix.key: [
+            int(i["ratingKey"]) for i in items if i.get("type") == "track" and i.get("ratingKey")
+        ][:60]
+        for mix, items in zip(bare, listed, strict=True)
+        if isinstance(items, list)
+    }
+    wanted = {k for keys in tracks.values() for k in keys}
+    album_of: dict[int, tuple[int, str]] = {}
+    artist_of: dict[int, str] = {}
+    if wanted:
+        rows = await db.execute(
+            select(Track.rating_key, Album.rating_key, Album.thumb, Artist.thumb)
+            .join(Album, Album.rating_key == Track.album_rating_key)
+            .outerjoin(
+                Artist,
+                (Artist.server_id == Track.server_id)
+                & (Artist.rating_key == Track.artist_rating_key),
+            )
+            .where(
+                Track.server_id == us.server_id,
+                Album.server_id == us.server_id,
+                Track.rating_key.in_(wanted),
+            )
+        )
+        for track, album, cover, picture in rows.all():
+            if cover:
+                album_of[track] = (album, cover)
+            if picture:
+                artist_of[track] = picture
+    for mix in bare:
+        keys = tracks.get(mix.key, [])
+        most = Counter(artist_of[k] for k in keys[:20] if k in artist_of).most_common(1)
+        if most:
+            mix.thumb = most[0][0]
+            continue
+        albums: dict[int, str] = {}
+        for k in keys:
+            if k in album_of and len(albums) < 4:
+                albums.setdefault(*album_of[k])
+        mix.covers = list(albums.values())
+        mix.thumb = None if mix.covers else mix.thumb
     return out
 
 
@@ -509,9 +584,12 @@ async def album_neighbour(
     db: DbDep,
     user: UserDep,
     direction: Annotated[str, Query(pattern="^(next|previous)$")] = "next",
+    wrap: bool = False,
 ) -> AlbumNeighbourOut:
     """The artist's album after (or before) this one, by release date (else year): what
-    autoplay plays when an album ends. 404: none, or the album has no date."""
+    autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
+    oldest, the newest), as long as it's another album. 404: none, or the album has no
+    date."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Album, user.id, us)
     album = await db.scalar(
@@ -527,18 +605,21 @@ async def album_neighbour(
     )
     after = direction == "next"
     order = tuple_(when, Album.rating_key)
-    found = await db.scalar(
+    artists = (
         select(Album)
         .join(state, cond)
-        .where(
-            *where,
-            Album.artist_rating_key == album.artist_rating_key,
-            when.is_not(None),
-            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key),
-        )
+        .where(*where, Album.artist_rating_key == album.artist_rating_key, when.is_not(None))
         .order_by(*((when, Album.rating_key) if after else (when.desc(), Album.rating_key.desc())))
         .limit(1)
     )
+    found = await db.scalar(
+        artists.where(
+            order > tuple_(its_when, rating_key) if after else order < tuple_(its_when, rating_key)
+        )
+    )
+    if found is None and wrap:
+        # Round again: the first one that way (the oldest, or the newest).
+        found = await db.scalar(artists.where(Album.rating_key != rating_key))
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No album there")
     return AlbumNeighbourOut(rating_key=found.rating_key, title=found.title, year=found.year)
@@ -586,7 +667,7 @@ async def recently_played(
     )
     return [
         HubItemOut(kind="album", rating_key=a.rating_key, title=a.title, subtitle=by, thumb=a.thumb)
-        for a, by in rows.tuples()
+        for a, by in rows.all()
     ]
 
 
@@ -656,7 +737,10 @@ async def lyrics(
             LyricLineOut(
                 time_ms=line.time_ms,
                 text=line.text,
-                words=[LyricWordOut(time_ms=w.time_ms, text=w.text) for w in line.words],
+                words=[
+                    LyricWordOut(time_ms=w.time_ms, text=w.text, end_ms=w.end_ms)
+                    for w in line.words
+                ],
             )
             for line in lines
         ],
@@ -689,23 +773,25 @@ def _source_uri(us: UserServer, body: QueueCreate) -> str:
     machine = us.server.machine_identifier
     if body.kind == "songs":
         if not body.rating_keys:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No tracks")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
         return songs_uri(machine, body.rating_keys)
     if body.kind == "station":
         if not body.station:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which station?")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
         query = "?type=10" if "/station/" in body.station else ""
         if body.max_degrees:
             query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
         return library_uri(machine, body.station + query)
     if body.kind == "mix":
         if not body.mix or ".." in body.mix:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which mix?")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which mix?")
         return library_uri(machine, body.mix)
     if body.key is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Which one?")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
     if body.kind == "playlist":
         return library_uri(machine, f"/playlists/{body.key}/items")
+    if body.kind == "collection":
+        return library_uri(machine, f"/library/collections/{body.key}/children")
     return library_uri(machine, f"/library/metadata/{body.key}")
 
 

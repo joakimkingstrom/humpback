@@ -197,6 +197,10 @@ async def test_rating_writes_to_plex_and_undo(app: FastAPI, plex: FakePlex) -> N
     )
     assert rated.status_code == 200, rated.text
     assert rated.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
+    # (Read back one item at a time, for the quick menu's stars.)
+    one = await owner.get(f"/api/servers/{sid}/ratings/303")
+    assert one.json() == {"rating_key": 303, "item_type": "track", "user_rating": 7.0}
+    assert (await owner.get(f"/api/servers/{sid}/ratings/999999")).status_code == 404
     assert plex.library.rates == [("srv-owner", 303, 7.0)]
     album = (await owner.get(f"/api/servers/{sid}/library/albums/201")).json()
     assert {t["title"]: t["user_rating"] for t in album["tracks"]}["Lucky"] == 7.0

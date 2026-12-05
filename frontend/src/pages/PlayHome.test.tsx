@@ -26,6 +26,11 @@ beforeEach(() => {
       }
       if (url.pathname.endsWith('/library/recent')) return json(albums.slice(0, Number(url.searchParams.get('limit'))))
       if (url.pathname === '/api/stats/overview') return json({ top_albums: [], top_artists: [], top_tracks: [] })
+      if (url.pathname.endsWith('/library/artist-links'))
+        return json([
+          { rating_key: 100, title: 'Radiohead', thumb: null, links: 12, plays: 40 },
+          { rating_key: 101, title: 'Portishead', thumb: null, links: 1, plays: 9 },
+        ])
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -72,21 +77,38 @@ it('edits in place: add at the top, size, and reset (asked first)', async () => 
   fireEvent.click(screen.getByRole('menuitem', { name: /On repeat/ }))
   await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added', 'yearago']))
 
-  fireEvent.click(within(screen.getByRole('group', { name: "Recently added's size" })).getByRole('button', { name: 'Large' }))
-  await waitFor(() => expect(saved.at(-1)?.play_home_sizes).toEqual({ added: 'l' }))
+  // Sized by its corner (or the arrow keys on it): wider steps from a third to a half to the
+  // whole width; down adds a row. (Saved small before: a third, one row.)
+  const corner = screen.getByRole('button', { name: 'Size Recently added: a third, 1 row' })
+  fireEvent.keyDown(corner, { key: 'ArrowRight' })
+  await waitFor(() => expect(saved.at(-1)?.play_home_boxes).toEqual({ added: { w: 3, h: 1 } }))
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Size Recently added/ }), { key: 'ArrowRight' })
+  // (Two thirds, then the whole.)
+  expect(screen.getByRole('button', { name: 'Size Recently added: two thirds, 1 row' })).toBeTruthy()
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Size Recently added/ }), { key: 'ArrowRight' })
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Size Recently added/ }), { key: 'ArrowDown' })
+  await waitFor(() => expect(saved.at(-1)?.play_home_boxes).toEqual({ added: { w: 6, h: 2 } }))
+  expect(screen.getByRole('button', { name: 'Size Recently added: the whole width, 2 rows' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Recently added' }).className).toMatch(/(^| )col-span-6( |$)/)
   expect(screen.getByRole('region', { name: 'Recently added' }).className).not.toContain('@2xl:col-span-3')
+  expect(screen.getByRole('region', { name: 'Recently added' }).dataset.rows).toBe('2')
+  // Hidden by its red ✕ (and put back).
+  fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added']))
+  fireEvent.click(screen.getByRole('button', { name: /Add a widget/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /A year ago/ }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'repeat', 'added']))
 
   // Moved with the arrow keys too: right (or down) is later, left (or up) earlier.
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowRight' })
-  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'yearago', 'added']))
   fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowLeft' })
-  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['repeat', 'added', 'yearago']))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'added', 'repeat']))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Recently added' }), { key: 'ArrowRight' })
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['yearago', 'repeat', 'added']))
 
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   const dialog = screen.getByRole('dialog', { name: 'Reset your home?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }))
-  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {} }))
+  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: null, play_home_sizes: {}, play_home_boxes: {} }))
 })
 
 it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in Plex", async () => {
@@ -97,7 +119,7 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null }])
+      if (url.pathname === '/api/servers/1/player/mixes') return json([{ title: 'Radiohead Mix', key: '/library/metadata/300,301', subtitle: 'Radiohead and more', thumb: null, covers: [] }])
       if (url.pathname === '/api/servers/1/player/mixes/tracks') return json([300, 301])
       if (input.method === 'POST') {
         posted.push({ url: url.pathname, body: await input.clone().json() })
@@ -115,3 +137,46 @@ it("shows Plex's own mixes: a click plays one, and one is kept as a playlist in 
   await waitFor(() => expect(posted.find((p) => p.url.endsWith('/playlists/import'))?.body).toEqual({ name: 'Radiohead Mix', rating_keys: [300, 301] }))
 })
 
+
+it('cancels the editing, with its button or Esc: back as it was', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hide A year ago' }))
+  await waitFor(() => expect(saved.at(-1)?.play_home).toEqual(['added']))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(saved.at(-1)).toMatchObject({ play_home: ['added', 'yearago'], play_home_sizes: { added: 's' }, play_home_boxes: {} }))
+  expect(await screen.findByRole('region', { name: 'A year ago' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+
+  // Esc does the same; nothing changed, nothing saved.
+  const count = saved.length
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+  expect(saved.length).toBe(count)
+})
+
+it('shows the hubs: your artists with the most similar artists here', async () => {
+  prefs = { play_home: ['hubs'] }
+  show()
+  const hubs = await screen.findByRole('region', { name: 'Hubs' })
+  expect(await within(hubs).findByText('12 similar artists here')).toBeTruthy()
+  expect(within(hubs).getByText('1 similar artist here')).toBeTruthy()
+  expect(within(hubs).getByRole('link', { name: /Radiohead/ }).getAttribute('href')).toBe('/library/artists/100')
+})
+
+it('keeps a sideways list at its start until it is scrolled', async () => {
+  show()
+  const added = await screen.findByRole('region', { name: 'Recently added' })
+  await waitFor(() => expect(within(added).getAllByRole('listitem').length).toBeGreaterThan(0))
+  const list = within(added).getAllByRole('list')[0]
+  // A browser re-snapping it as a picture comes in: back to the start.
+  list.scrollLeft = 300
+  list.dispatchEvent(new Event('load'))
+  expect(list.scrollLeft).toBe(0)
+  // Scrolled by hand: left where it is.
+  fireEvent.pointerDown(list)
+  list.scrollLeft = 300
+  list.dispatchEvent(new Event('load'))
+  expect(list.scrollLeft).toBe(300)
+})

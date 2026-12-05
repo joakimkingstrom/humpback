@@ -4,10 +4,16 @@ import { usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
-import { usePlayer } from '../player/engine'
+import { canEditQueue, setItemRating, usePlayer } from '../player/engine'
+import { useItemRating, useRate } from '../api/ratings'
+import { StarRating } from './StarRating'
+import { closeNowPlaying } from '../player/nowPlaying'
 import { pinFor, usePins } from '../player/pins'
-import { albumSongs, closeQuickMenu, menuItems, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
+import { albumSongs, closeQuickMenu, menuItems, menuProps, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
+import { LidarrArtistDialog } from './LidarrArtist'
+import { useLidarrAvailable } from '../api/lidarr'
+import { useMyRequests } from '../api/requests'
 import { ShareDialog } from './ShareDialog'
 import { useSharing } from '../api/sharing'
 import { useQueryClient } from '@tanstack/react-query'
@@ -39,6 +45,17 @@ export function MoreButton({ target, className = '' }: { target: MenuTarget; cla
   )
 }
 
+/** An artist who isn't in the library (a similar one): a click, a right click or a hold
+ * opens what you can do (add them to Lidarr, look them up, find gigs). */
+export function OutsideArtist({ serverId, name, className }: { serverId: number; name: string; className: string }) {
+  const target: MenuTarget = { kind: 'outside', serverId, title: name }
+  return (
+    <button type="button" aria-haspopup="menu" className={className} {...menuProps(target, true)} onClick={(e) => openQuickMenu(target, e.currentTarget)}>
+      {name}
+    </button>
+  )
+}
+
 // --- the menu ---------------------------------------------------------------------------------
 
 /** The one menu (in the layout). */
@@ -46,9 +63,11 @@ export function QuickMenu() {
   const current = useOpenMenu()
   const [versionsOf, setVersionsOf] = useState<{ serverId: number; key: number; title: string } | null>(null)
   const [shareOf, setShareOf] = useState<Shared | null>(null)
+  const [lidarrOf, setLidarrOf] = useState<string | null>(null)
   return (
     <>
-      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} />}
+      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} onLidarr={setLidarrOf} />}
+      {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
       {versionsOf && <SongVersions serverId={versionsOf.serverId} ratingKey={versionsOf.key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />}
       {shareOf && <ShareDialog {...shareOf} onClose={() => setShareOf(null)} />}
     </>
@@ -57,13 +76,25 @@ export function QuickMenu() {
 
 type Shared = { serverId: number; kind: 'album' | 'song'; ratingKey: number; title: string; subtitle?: string | null }
 
-function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverId: number; key: number; title: string }) => void; onShare: (s: Shared) => void }) {
+function Menu({
+  at,
+  onVersions,
+  onShare,
+  onLidarr,
+}: {
+  at: Open
+  onVersions: (v: { serverId: number; key: number; title: string }) => void
+  onShare: (s: Shared) => void
+  onLidarr: (name: string) => void
+}) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const player = usePlayer()
   const versions = useSongVersions(t.serverId, t.kind === 'song' ? t.key : null)
+  const lidarr = useLidarrAvailable()
+  const requests = useMyRequests()
   const { sidebar } = usePlayerSettings()
   const pins = usePins()
   const pin = pinFor(t)
@@ -86,7 +117,14 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
     versions: (versions.data?.versions.length ?? 0) > 1,
     preview: t.kind === 'song' ? () => (previewing ? stopAudio() : (unlockAudio(), void playTrack(t.serverId, t.key))) : undefined,
     previewing,
-    go: (to) => navigate(to),
+    queue: canEditQueue(player) && player.items[player.index] ? { playingItem: player.items[player.index].item_id } : null,
+    lidarr: t.kind === 'outside' && lidarr ? () => onLidarr(t.title) : undefined,
+    request: Boolean(requests.data?.permission && requests.data.permission.permission !== 'none'),
+    // (From now playing too: it closes, as its own links do.)
+    go: (to) => {
+      closeNowPlaying()
+      navigate(to)
+    },
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
   })
 
@@ -143,7 +181,9 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
             ? 'Playlist'
             : t.kind === 'radio'
               ? 'Your station'
-              : 'Radio'
+              : t.kind === 'outside'
+                ? 'Not in your library'
+                : 'Radio'
   return (
     <div
       ref={box}
@@ -158,6 +198,11 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
         ) : (
           // (Plex's own radios have no picture: a radio's sign.)
           <span className="flex size-10 shrink-0 items-center justify-center rounded bg-surface-2 text-muted" aria-hidden>
+            {t.kind === 'outside' && (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
+              </svg>
+            )}
             {(t.kind === 'station' || t.kind === 'radio') && (
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                 <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5" />
@@ -170,6 +215,7 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
           <span className="block truncate text-xs text-muted">{sub}</span>
         </div>
       </div>
+      {page === 'main' && (t.kind === 'song' || t.kind === 'album' || t.kind === 'artist') && <MenuStars target={t} />}
       {page === 'addto' && (t.kind === 'song' || t.kind === 'album') ? (
         <AddTo target={t} onBack={() => setPage('main')} />
       ) : (
@@ -186,6 +232,53 @@ function Menu({ at, onVersions, onShare }: { at: Open; onVersions: (v: { serverI
             {item.label}
           </Item>
         ))
+      )}
+    </div>
+  )
+}
+
+/** Your rating, above Play: a pick saves it, shows it a moment (with a tick), then the menu
+ * closes. Half stars by the side of the star clicked, as everywhere. */
+function MenuStars({ target: t }: { target: Extract<MenuTarget, { kind: 'song' | 'album' | 'artist' }> }) {
+  const known = useItemRating(t.serverId, t.key)
+  const rate = useRate(t.serverId)
+  const [picked, setPicked] = useState<{ value: number | null } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const value = picked ? picked.value : (known.data?.user_rating ?? null)
+  const what = t.kind === 'song' ? 'track' : t.kind
+  return (
+    <div className="mb-1 flex items-center gap-2 border-b border-border px-2 pb-2 pt-1">
+      <span className={known.isPending ? 'opacity-50' : undefined}>
+        <StarRating
+          label={`Rate the ${what}`}
+          value={value}
+          size="size-[22px]"
+          onChange={(rating) => {
+            if (saved || rate.isPending) return
+            setPicked({ value: rating })
+            rate.mutate(
+              { rating_key: t.key, rating },
+              {
+                onSuccess: () => {
+                  if (t.kind === 'song') setItemRating(t.key, rating)
+                  setSaved(true)
+                  window.setTimeout(closeQuickMenu, 600)
+                },
+                onError: () => setPicked(null),
+              },
+            )
+          }}
+        />
+      </span>
+      {saved && (
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Saved">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+      {rate.isError && (
+        <span role="alert" className="min-w-0 truncate text-[11px] text-danger">
+          {errorMessage(rate.error)}
+        </span>
       )}
     </div>
   )

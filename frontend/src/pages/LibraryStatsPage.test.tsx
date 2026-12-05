@@ -118,7 +118,7 @@ describe('Library stats', () => {
         expect.objectContaining({
           name: 'Tracks about Love',
           schedule: 'weekly',
-          definition: { title_words: ['Love'], forgotten: false, all_covers: false, whole_library: false, order: 'random', limit: null },
+          definition: { title_words: ['Love'], forgotten: false, long_unheard: false, all_covers: false, whole_library: false, order: 'random', limit: null },
         }),
       ]),
     )
@@ -143,9 +143,10 @@ describe('Library stats', () => {
       'OGG30 tracks3.0%',
       'Other20 tracks2.0%',
     ])
-    expect(screen.getByText('60 MB · OPUS 12, Unknown 8')).toBeInTheDocument()
-    // How much room each type takes, and how many files in all in the middle.
-    expect(screen.getByText('18 GB')).toBeInTheDocument()
+    // Each type's tracks and the room it takes under its name (the legend fits beside the ring).
+    expect(screen.getByText('20 tracks · 60 MB · OPUS 12, Unknown 8')).toBeInTheDocument()
+    expect(screen.getByText('600 tracks · 18 GB')).toBeInTheDocument()
+    // How many files in all in the middle.
     expect(within(types.parentElement!.parentElement!).getByText('1,000')).toBeInTheDocument()
     expect(screen.getByText('files')).toBeInTheDocument()
     expect(screen.queryByText('20.9 GB')).not.toBeInTheDocument()

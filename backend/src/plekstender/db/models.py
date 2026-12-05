@@ -139,6 +139,9 @@ class UserServer(TimestampMixin, Base):
     last_connected_at: Mapped[dt.datetime | None]
     # When the ready-made radio stations were given out (once: deleting one keeps it gone).
     stations_seeded_at: Mapped[dt.datetime | None]
+    # The ready-made stations given out (their kinds; None with stations_seeded_at: the first
+    # three), so one added later is given out once too, and a deleted one isn't again.
+    ready_made_given: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
 
     user: Mapped[User] = relationship(back_populates="servers")
     server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")
@@ -835,6 +838,7 @@ class SongCover(Base):
     __table_args__ = (
         PrimaryKeyConstraint("artist_key", "title_norm"),
         Index("ix_song_covers_checked", "checked_at"),
+        Index("ix_song_covers_original", "original_artist_key", "original_title_norm"),
     )
 
     artist_key: Mapped[str] = mapped_column(Text)
@@ -844,6 +848,10 @@ class SongCover(Base):
     status: Mapped[str] = mapped_column(String(12))
     original_artist: Mapped[str | None] = mapped_column(Text)
     original_title: Mapped[str | None] = mapped_column(Text)
+    # The original as tracks are keyed (normalise_artist, normalise_title): the library's tracks
+    # that are the original of a cover (Tracks → Covers → Only originals).
+    original_artist_key: Mapped[str | None] = mapped_column(Text)
+    original_title_norm: Mapped[str | None] = mapped_column(Text)
     # Pages on the source: this recording, and the original's.
     performance_url: Mapped[str | None] = mapped_column(Text)
     original_url: Mapped[str | None] = mapped_column(Text)
@@ -1337,6 +1345,106 @@ class LiveSeen(Base):
     first_seen_at: Mapped[dt.datetime]
 
 
+class SonicNeighbour(Base):
+    """An artist Plex's sonic analysis says sounds like another, on a server (scanned weekly by
+    plekstender.sonic, for Play's Islands and Hubs)."""
+
+    __tablename__ = "sonic_neighbours"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "artist_rating_key", "neighbour_rating_key"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    artist_rating_key: Mapped[int] = mapped_column(BigInteger)
+    neighbour_rating_key: Mapped[int] = mapped_column(BigInteger)
+
+
+class SonicScan(Base):
+    """When a server's artists were last asked for their sonic neighbours (and what came of it:
+    none at all when the server has no sonic analysis)."""
+
+    __tablename__ = "sonic_scans"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    scanned_at: Mapped[dt.datetime]
+    artists: Mapped[int] = mapped_column(default=0)
+    links: Mapped[int] = mapped_column(default=0)
+
+
+class ScrobbledArtistChoice(Base):
+    """What someone said about an artist in their history the library doesn't have (Scrobbled,
+    not in your library): hidden from the list, or linked to one of the library's artists
+    (scrobbled under another name: "British Sea Power" for "Sea Power"). A linked one's listens
+    count as the library artist's (`to_key`: their name's key, as listens are matched)."""
+
+    __tablename__ = "scrobbled_artist_choices"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "artist_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    artist_key: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(default=False)
+    server_id: Mapped[int | None] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    to_key: Mapped[str | None] = mapped_column(Text)
+    chosen_at: Mapped[dt.datetime]
+
+
+class NewsFeed(Base):
+    """A music news feed (RSS or Atom): the instance's (an admin's choice, `user_id` None; a
+    suggested one by its `suggested` key) or someone's own (shown only to them)."""
+
+    __tablename__ = "news_feeds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    suggested: Mapped[str | None] = mapped_column(String(32))
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    etag: Mapped[str | None] = mapped_column(Text)
+    last_modified: Mapped[str | None] = mapped_column(Text)
+    fetched_at: Mapped[dt.datetime | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    added_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class NewsItem(Base):
+    """A story from a news feed, kept two weeks."""
+
+    __tablename__ = "news_items"
+    __table_args__ = (
+        UniqueConstraint("feed_id", "guid"),
+        Index("ix_news_items_published", "published_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feed_id: Mapped[int] = mapped_column(ForeignKey("news_feeds.id", ondelete="CASCADE"))
+    guid: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    link: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(Text)
+    published_at: Mapped[dt.datetime]
+    fetched_at: Mapped[dt.datetime]
+
+
+class LiveHidden(Base):
+    """An upcoming show the user hid ("Hide this gig"), by the same fingerprint as LiveSeen
+    (a source's listings come and go; a hidden one stays hidden when it's found again)."""
+
+    __tablename__ = "live_hidden"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(64))
+    hidden_at: Mapped[dt.datetime]
+
+
 class Gig(Base):
     """A gig the user went to: added by hand, from a starred Live gig, or imported."""
 
@@ -1567,3 +1675,70 @@ class MoarAdded(Base):
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class TodayPage(Base):
+    """Today in music (plekstender.today): what's kept for a day of the year ("12-04"), by
+    source: Wikipedia's music events ("events") or Wikidata's music films ("films"). Shared by
+    every server."""
+
+    __tablename__ = "today_pages"
+    __table_args__ = (PrimaryKeyConstraint("source", "day"),)
+
+    source: Mapped[str] = mapped_column(String(16))
+    day: Mapped[str] = mapped_column(String(5))
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    fetched_at: Mapped[dt.datetime]
+
+
+class TodayCheck(Base):
+    """Today in music: when something was last fetched ("films", "page:<Wikipedia page>"), and
+    the error if it failed (tried again the next day)."""
+
+    __tablename__ = "today_checks"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class NumberOne(Base):
+    """A chart's number one from the week it got there (until the next), read from Wikipedia's
+    lists (`page`): the Billboard Hot 100 ("billboard"), the UK singles chart ("uk") and
+    Sverigetopplistan ("se")."""
+
+    __tablename__ = "number_ones"
+    __table_args__ = (PrimaryKeyConstraint("chart", "starts"),)
+
+    chart: Mapped[str] = mapped_column(String(16))
+    starts: Mapped[dt.date] = mapped_column(Date)
+    title: Mapped[str] = mapped_column(Text)
+    artist: Mapped[str] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    page: Mapped[str] = mapped_column(Text)
+
+
+class ArtistDay(Base):
+    """An artist's birthday, day of death, or a band's forming or split (full dates only), by
+    the artist's MusicBrainz ID: from Wikidata, or MusicBrainz where Wikidata has nothing."""
+
+    __tablename__ = "artist_days"
+    __table_args__ = (
+        PrimaryKeyConstraint("mbid", "kind"),
+        Index("ix_artist_days_month_day", "month_day"),
+    )
+
+    mbid: Mapped[str] = mapped_column(String(36))
+    kind: Mapped[str] = mapped_column(String(8))  # born | died | formed | split
+    day: Mapped[dt.date] = mapped_column(Date)
+    month_day: Mapped[str] = mapped_column(String(5))  # "12-04"
+
+
+class ArtistDayCheck(Base):
+    """When an artist's days were last looked up, and where they were found (None: nowhere)."""
+
+    __tablename__ = "artist_day_checks"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    source: Mapped[str | None] = mapped_column(String(16))
+    checked_at: Mapped[dt.datetime]

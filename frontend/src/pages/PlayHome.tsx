@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { YourStations } from '../components/RadioStations'
+import { StationTile } from '../components/RadioStations'
+import { useRadioStations } from '../api/radio'
 import { api, errorMessage, unwrap } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl } from '../api/library'
@@ -12,47 +13,67 @@ import { Dialog } from '../components/Dialog'
 import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
+import { HeardSoFar } from '../components/HeardSoFar'
+import { NewsList } from '../components/News'
+import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { showError, showNote, start, usePlayer } from '../player/engine'
 import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
-import { openQuickMenu, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
-import { AlbumTile, Stations } from './PlayPages'
+import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
+import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
+import { TodayCharts, TodayInMusic } from '../components/TodayInMusic'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
  * edited on the page: the pencil, then add a widget (at the top), drag one by its handle,
- * size it (S, M, L: how wide its card is), hide it; Done, or Reset (asked first). Each in its
- * own card, side by side as they fit. Saved to the account.
+ * size it by its corner (a third, a half or the whole width; one to three rows high), hide it
+ * (the red ✕); Done, or Reset (asked first). Each in its own card, side by side as they fit.
+ * Saved to the account.
  */
 
-/** A widget's size: how wide its card is. Large: the whole width; medium: half; small: a
- * third. (Where there isn't room, half and a third go to the whole width, then a third to half.) */
+/** A widget's size: how wide its card is (in sixths of the page: a third, a half, two thirds,
+ * the whole) and how high (in rows: that many rows of tiles with their titles, or a list as
+ * tall). (Where there isn't room, they go to the whole width, then a third and two thirds to
+ * half.) */
+export type Box = { w: 2 | 3 | 4 | 6; h: 1 | 2 | 3 }
+/** The old sizes (S, M, L), as boxes. */
 export type Size = 's' | 'm' | 'l'
-type Widget = { name: string; about: string; size: Size; body: (serverId: number) => ReactNode }
+const OF_SIZE: Record<Size, Box> = { s: { w: 2, h: 1 }, m: { w: 3, h: 1 }, l: { w: 6, h: 1 } }
+const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 4: 'm', 6: 'l' }
+const WIDTHS: Box['w'][] = [2, 3, 4, 6]
+const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
+/** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
+ * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card. */
+type Widget = { name: string; about: string; size: Size; fills?: boolean; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
-const useSize = () => useContext(SizeOf)
+/** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
+const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
+const useRoom = () => useContext(RoomOf)
+/** A widget's rows (its height). */
+const RowsOf = createContext<Box['h']>(1)
+const useRows = () => useContext(RowsOf)
 /** Each card's width in the page's six columns (measured against the space the page has, which
  * the panels beside it take from). */
-const SPAN: Record<Size, string> = {
-  s: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
-  m: 'col-span-6 @2xl:col-span-3',
-  l: 'col-span-6',
+const SPAN: Record<Box['w'], string> = {
+  2: 'col-span-6 @2xl:col-span-3 @5xl:col-span-2',
+  3: 'col-span-6 @2xl:col-span-3',
+  4: 'col-span-6 @2xl:col-span-3 @5xl:col-span-4',
+  6: 'col-span-6',
 }
-/** At most this many covers in a row (as many as fit in the card are shown). */
-const MOST_TILES = 12
+/** A list's row (px): about a tile with its two lines of text; and the cards' gap. */
+const ROW_H = 196
+const CARD_GAP = 20
+/** At most this many tiles in a widget (it scrolls sideways to the rest). */
+const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
-/** Tracks in a list (one column in a small card, two or three in wider ones), and gigs. */
-const SONGS: Record<Size, number> = { s: 4, m: 6, l: 12 }
-const GIGS: Record<Size, number> = { s: 3, m: 4, l: 6 }
-const SIZES: [Size, string, string][] = [
-  ['s', 'S', 'Small: a third of the width'],
-  ['m', 'M', 'Medium: half the width'],
-  ['l', 'L', 'Large: the whole width'],
-]
+/** A gig's row in a list (about, px). */
+const GIG_H = 100
+/** Under a tile's picture: its title and subtitle (px). */
+const TEXT_H = 48
 
 const WIDGETS: Record<string, Widget> = {
   played: { name: 'Recently played', size: 'l', about: 'The albums you played lately', body: (id) => <RecentlyPlayed serverId={id} /> },
@@ -62,14 +83,39 @@ const WIDGETS: Record<string, Widget> = {
     about: "Your stations, and Plex's radios for your library",
     body: (id) => <Radios serverId={id} />,
   },
-  repeat: { name: 'On repeat', size: 'm', about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
+  repeat: { name: 'On repeat', size: 'm', fills: true, about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
   artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
   albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
-  rediscover: { name: 'Rediscover', size: 'm', about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  rediscover: { name: 'Rediscover', size: 'm', fills: true, about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
   mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
-  gigs: { name: 'Gigs coming up', size: 'm', about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar serverId={id} /> },
+  islands: {
+    name: 'Islands',
+    size: 'l',
+    about: 'Your artists with the fewest similar artists in your library',
+    body: (id) => <ArtistLinks serverId={id} order="islands" />,
+  },
+  hubs: { name: 'Hubs', size: 'l', about: 'Your artists with the most similar artists in your library', body: (id) => <ArtistLinks serverId={id} order="hubs" /> },
+  missing: {
+    name: 'Not in your library',
+    size: 'm',
+    fills: true,
+    about: "The artists you've scrobbled most that your library doesn't have",
+    body: (id) => <MissingArtists serverId={id} />,
+  },
+  news: { name: 'Music news', size: 'm', fills: true, about: 'The latest music news, stories about your artists first', body: (id) => <NewsList serverId={id} /> },
+  artistnews: { name: 'News about your artists', size: 'm', fills: true, about: 'Music news about artists in your library', body: (id) => <NewsList serverId={id} artists /> },
+  gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  today: {
+    name: 'Today in music',
+    size: 'm',
+    fills: true,
+    about: 'Anniversaries in your library, and number ones, events and films from this day',
+    body: (id) => <TodayInMusic serverId={id} />,
+    settings: () => <TodayCharts />,
+  },
 }
 
 export function PlayHomePage() {
@@ -78,21 +124,42 @@ export function PlayHomePage() {
   const save = useSetPreferences()
   const [editing, setEditing] = useState(false)
   const [order, setOrder] = useState<string[] | null>(null) // (while editing)
-  const [sized, setSized] = useState<Record<string, Size> | null>(null) // (while editing)
+  const [sized, setSized] = useState<Record<string, Box> | null>(null) // (while editing)
   const [resetting, setResetting] = useState(false)
+  // What the page was when editing began (as saved), for Cancel; and whether it's changed.
+  const before = useRef<{ play_home: string[] | null; play_home_sizes: Record<string, Size>; play_home_boxes: Record<string, Box> } | null>(null)
+  const [changed, setChanged] = useState(false)
   if (blocker) return blocker
   const serverId = active!.id
   const saved = shownWidgets(me.data?.preferences?.play_home, Object.keys(WIDGETS))
   const shown = order ?? saved
-  const sizes: Record<string, Size> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, w.size])), ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}) }
+  const savedBoxes = (): Record<string, Box> => ({
+    // (Sized before boxes: S, M and L, one row high.)
+    ...Object.fromEntries(Object.entries(me.data?.preferences?.play_home_sizes ?? {}).map(([id, s]) => [id, OF_SIZE[s]])),
+    ...me.data?.preferences?.play_home_boxes,
+  })
+  const boxes: Record<string, Box> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, OF_SIZE[w.size]])), ...(sized ?? savedBoxes()) }
   const put = (next: string[]) => {
     setOrder(next)
+    setChanged(true)
     save.mutate({ play_home: next })
   }
-  const resize = (id: string, size: Size) => {
-    const next = { ...(sized ?? me.data?.preferences?.play_home_sizes ?? {}), [id]: size }
+  const resize = (id: string, box: Box) => {
+    const next = { ...(sized ?? savedBoxes()), [id]: box }
     setSized(next)
-    save.mutate({ play_home_sizes: next })
+    setChanged(true)
+    save.mutate({ play_home_boxes: next })
+  }
+  const stop = () => {
+    setEditing(false)
+    setOrder(null)
+    setSized(null)
+    setChanged(false)
+  }
+  // Cancel: back to how it was (saved again, when anything changed).
+  const cancel = () => {
+    if (changed && before.current) save.mutate(before.current)
+    stop()
   }
   return (
     <div>
@@ -105,13 +172,14 @@ export function PlayHomePage() {
                 Reset
               </button>
             </Tooltip>
+            <Tooltip content="Put it back as it was (Esc)">
+              <button type="button" onClick={cancel} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text">
+                Cancel
+              </button>
+            </Tooltip>
             <button
               type="button"
-              onClick={() => {
-                setEditing(false)
-                setOrder(null)
-                setSized(null)
-              }}
+              onClick={stop}
               className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong"
             >
               Done
@@ -123,8 +191,10 @@ export function PlayHomePage() {
               type="button"
               aria-label="Change what's here"
               onClick={() => {
+                const p = me.data?.preferences
+                before.current = { play_home: p?.play_home ?? null, play_home_sizes: p?.play_home_sizes ?? {}, play_home_boxes: p?.play_home_boxes ?? {} }
                 setOrder(saved)
-                setSized(me.data?.preferences?.play_home_sizes ?? {})
+                setSized(savedBoxes())
                 setEditing(true)
               }}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
@@ -138,7 +208,7 @@ export function PlayHomePage() {
       </div>
       {/* (Added at the top, where it's seen.) */}
       {editing && <AddWidget hidden={Object.keys(WIDGETS).filter((id) => !shown.includes(id))} onAdd={(id) => put([id, ...shown])} />}
-      <WidgetList serverId={serverId} shown={shown} sizes={sizes} editing={editing} onChange={put} onResize={resize} />
+      <WidgetList serverId={serverId} shown={shown} boxes={boxes} editing={editing} onChange={put} onResize={resize} onCancel={cancel} />
       {resetting && (
         <Dialog title="Reset your home?" onClose={() => setResetting(false)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
@@ -148,7 +218,8 @@ export function PlayHomePage() {
                 onClick={() => {
                   setOrder(STANDARD)
                   setSized({})
-                  save.mutate({ play_home: null, play_home_sizes: {} })
+                  setChanged(true)
+                  save.mutate({ play_home: null, play_home_sizes: {}, play_home_boxes: {} })
                   setResetting(false)
                 }}
               >
@@ -173,19 +244,31 @@ export function PlayHomePage() {
 function WidgetList({
   serverId,
   shown,
-  sizes,
+  boxes,
   editing,
   onChange,
   onResize,
+  onCancel,
 }: {
   serverId: number
   shown: string[]
-  sizes: Record<string, Size>
+  boxes: Record<string, Box>
   editing: boolean
   onChange: (next: string[]) => void
-  onResize: (id: string, size: Size) => void
+  onResize: (id: string, box: Box) => void
+  /** Esc while editing (not while a dialog or a list of choices is open: Esc closes that). */
+  onCancel: () => void
 }) {
   const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!editing) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="listbox"]')) return
+      onCancel()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [editing, onCancel])
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   const before = useRef(new Map<string, { x: number; y: number }>())
 
@@ -202,7 +285,7 @@ function WidgetList({
       }
     }
     before.current = new Map()
-  }, [shown, sizes, drag?.id])
+  }, [shown, boxes, drag?.id])
   const remember = () => {
     const map = new Map<string, { x: number; y: number }>()
     for (const child of (list.current?.children ?? []) as HTMLCollectionOf<HTMLElement>) {
@@ -259,6 +342,69 @@ function WidgetList({
     window.addEventListener('pointerup', up)
   }
 
+  // Its size, by its corner: the width snaps to a third, a half or the whole, the height to
+  // one to three rows; an outline shows where it'll snap while it's dragged.
+  const [sizing, setSizing] = useState<{ id: string; box: Box; width: number; height: number } | null>(null)
+  // A row's height in this card (its body's, by its rows): a row of tiles is as tall as the
+  // tiles are wide.
+  const rowOf = (card: HTMLElement, was: Box) => {
+    const body = card.querySelector<HTMLElement>('[data-body]')
+    return body ? (body.offsetHeight + TILE_GAP) / was.h : ROW_H + TILE_GAP
+  }
+  const outline = (card: HTMLElement, box: Box, was: Box) => {
+    const all = list.current!.clientWidth
+    const col = (all - 5 * CARD_GAP) / 6
+    // (Where there isn't room for a third or a half, it's the whole width anyway.)
+    const shown = card.offsetWidth >= all - 1 && was.w !== 6 ? all : box.w * col + (box.w - 1) * CARD_GAP
+    return { width: Math.min(all, shown), height: card.offsetHeight + (box.h - was.h) * rowOf(card, was) }
+  }
+  const grabCorner = (id: string, e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const card = e.currentTarget.closest('section') as HTMLElement
+    const was = boxes[id] ?? OF_SIZE[WIDGETS[id].size]
+    const area = list.current!.getBoundingClientRect()
+    const top = card.getBoundingClientRect()
+    const col = (area.width - 5 * CARD_GAP) / 6
+    let box = was
+    setSizing({ id, box, ...outline(card, box, was) })
+    const move = (ev: PointerEvent) => {
+      const across = (ev.clientX - top.left + CARD_GAP / 2) / (col + CARD_GAP)
+      const w = WIDTHS.reduce((a, b) => (Math.abs(b - across) < Math.abs(a - across) ? b : a))
+      const rows = was.h + (ev.clientY - top.bottom) / rowOf(card, was)
+      const h = Math.min(3, Math.max(1, Math.round(rows))) as Box['h']
+      box = { w, h }
+      setSizing({ id, box, ...outline(card, box, was) })
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setSizing(null)
+      if (box.w !== was.w || box.h !== was.h) {
+        remember()
+        onResize(id, box)
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const sizeBy = (id: string, key: string): boolean => {
+    const was = boxes[id] ?? OF_SIZE[WIDGETS[id].size]
+    const i = WIDTHS.indexOf(was.w)
+    const next: Box =
+      key === 'ArrowRight' ? { ...was, w: WIDTHS[Math.min(WIDTHS.length - 1, i + 1)] }
+      : key === 'ArrowLeft' ? { ...was, w: WIDTHS[Math.max(0, i - 1)] }
+      : key === 'ArrowDown' ? { ...was, h: Math.min(3, was.h + 1) as Box['h'] }
+      : key === 'ArrowUp' ? { ...was, h: Math.max(1, was.h - 1) as Box['h'] }
+      : was // prettier-ignore
+    if (next === was) return false
+    if (next.w !== was.w || next.h !== was.h) {
+      remember()
+      onResize(id, next)
+    }
+    return true
+  }
+
   const moveBy = (id: string, step: -1 | 1) => {
     const at = shown.indexOf(id)
     const to = at + step
@@ -271,11 +417,12 @@ function WidgetList({
   }
 
   return (
-    <div ref={list} className="relative grid grid-cols-6 items-stretch gap-5 @container">
+    <div ref={list} className="relative grid grid-cols-6 items-stretch @container" style={{ gap: CARD_GAP }}>
       {shown.map((id) => {
         const w = WIDGETS[id]
         const lifted = drag?.id === id
-        const size = sizes[id] ?? w.size
+        const box = boxes[id] ?? OF_SIZE[w.size]
+        const size = SIZE_OF[box.w]
         return (
           <section
             key={id}
@@ -283,10 +430,11 @@ function WidgetList({
             aria-label={w.name}
             // Each in its own card (the page was flat without them); dashed while editing.
             data-size={size}
-            className={`relative min-w-0 rounded-2xl border bg-surface p-4 @container sm:p-5 ${SPAN[size]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
+            data-rows={box.h}
+            className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
             style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           >
-            <div className="mb-3 flex items-center gap-2">
+            <div className="relative mb-3 flex items-center gap-2">
               {editing && (
                 <Tooltip content="Drag to move (or the arrow keys)">
                   <button
@@ -306,47 +454,97 @@ function WidgetList({
                 </Tooltip>
               )}
               <h2 className="min-w-0 truncate font-display text-xl font-bold tracking-tight">{w.name}</h2>
-              {editing && (
-                <div className="ml-auto flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label={`${w.name}'s size`}>
-                  {SIZES.map(([v, short, long]) => (
-                    <Tooltip key={v} content={long}>
-                      <button
-                        type="button"
-                        aria-label={long.split(':')[0]}
-                        aria-pressed={size === v}
-                        onClick={() => {
-                          remember()
-                          onResize(id, v)
-                        }}
-                        className={`h-6 w-7 rounded-md text-xs font-semibold ${size === v ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
-                      >
-                        {short}
-                      </button>
-                    </Tooltip>
-                  ))}
-                </div>
-              )}
-              {editing && (
-                <Tooltip content={`Hide ${w.name}`}>
+              {w.settings && !editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
+            </div>
+            <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>
+              <SizeOf.Provider value={size}>
+                <RowsOf.Provider value={box.h}>{w.body(serverId)}</RowsOf.Provider>
+              </SizeOf.Provider>
+            </Measured>
+            {editing && (
+              <>
+                {/* Hide it: a red ✕ on its corner. */}
+                <Tooltip content={`Hide ${w.name}`} className="absolute -right-2.5 -top-2.5 z-[2]">
                   <button
                     type="button"
                     aria-label={`Hide ${w.name}`}
                     onClick={() => onChange(shown.filter((x) => x !== id))}
-                    className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                    className="flex size-6 items-center justify-center rounded-full bg-danger text-white shadow-md transition-transform hover:scale-110"
                   >
-                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                      <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12 12 0 0 1-3 4M6.6 6.6A12 12 0 0 0 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 4.2-1" />
+                    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
+                      <path d="M6 6l12 12M18 6 6 18" />
                     </svg>
                   </button>
                 </Tooltip>
-              )}
-            </div>
-            <div className={editing ? 'pointer-events-none opacity-80' : ''}>
-              <SizeOf.Provider value={size}>{w.body(serverId)}</SizeOf.Provider>
-            </div>
+                {/* Its size: drag the corner (or the arrow keys on it). */}
+                <Tooltip content="Drag to size it (or the arrow keys)" className="absolute bottom-1 right-1 z-[2]">
+                  <button
+                    type="button"
+                    aria-label={`Size ${w.name}: ${WIDTH_NAMES[box.w]}, ${box.h} ${box.h === 1 ? 'row' : 'rows'}`}
+                    onPointerDown={(e) => grabCorner(id, e)}
+                    onKeyDown={(e) => sizeBy(id, e.key) && e.preventDefault()}
+                    className="flex size-7 cursor-nwse-resize touch-none items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                      <path d="M20 10 10 20M20 15l-5 5M20 4 4 20" />
+                    </svg>
+                  </button>
+                </Tooltip>
+                {sizing?.id === id && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute left-[-1px] top-[-1px] z-[3] rounded-2xl border-2 border-dashed border-accent bg-accent/5 transition-[width,height] duration-150"
+                    style={{ width: sizing.width, height: sizing.height }}
+                  />
+                )}
+              </>
+            )}
           </section>
         )
       })}
+    </div>
+  )
+}
+
+/** A widget's own settings: a cog at the right of its title, opening them in a panel under it
+ * (closed by a click elsewhere, or Esc). */
+function WidgetSettings({ name, children }: { name: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  return (
+    <div ref={box} className="ml-auto">
+      <Tooltip content={`${name}: settings`}>
+        <button
+          type="button"
+          aria-label={`${name}: settings`}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex size-8 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : 'text-muted'}`}
+        >
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </button>
+      </Tooltip>
+      {open && (
+        <div role="dialog" aria-label={`${name}: settings`} className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl">
+          {children}
+        </div>
+      )}
     </div>
   )
 }
@@ -421,28 +619,134 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
 
 // --- the widgets -------------------------------------------------------------------------------
 
-/** Covers in one row: as many as fit in the card (each at least TILE_MIN wide). */
-function Row({ children }: { children: ReactNode }) {
-  const row = useRef<HTMLUListElement>(null)
-  const [fits, setFits] = useState<number | null>(null)
+/** A widget's body, measured. Tiles make it as tall as their rows; a list (`fills`: its rows'
+ * height, px) shows as many lines as fit the room it's given, its own rows or more when a card
+ * beside it is taller (it doesn't hold the card open: a short card shows fewer). */
+function Measured({ className, fills, children }: { className: string; fills: number | null; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
-    const el = row.current
+    const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () => el.clientWidth && setFits(Math.max(2, Math.floor((el.clientWidth + TILE_GAP) / (TILE_MIN + TILE_GAP))))
+    const measure = () => setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight ? r : { width: el.clientWidth, height: el.clientHeight }))
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const items = Children.toArray(children)
   return (
-    <ul
-      ref={row}
-      className="grid"
-      style={{ gap: TILE_GAP, gridTemplateColumns: fits ? `repeat(${fits}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${TILE_MIN}px, 1fr))` }}
+    <div ref={box} data-body className={`${className} ${fills ? 'relative' : ''}`} style={fills ? { minHeight: fills } : undefined}>
+      <RoomOf.Provider value={room}>{fills ? <div className="absolute inset-0 overflow-hidden">{children}</div> : children}</RoomOf.Provider>
+    </div>
+  )
+}
+
+/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
+ * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
+ * wider gap between the rows. Without `scroll`, only those that fit. */
+/** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
+ * each a page on (`top`: how far down they sit, px). */
+function useSideways(gap: number, top: number) {
+  const list = useRef<HTMLOListElement & HTMLUListElement>(null)
+  const [ends, setEnds] = useState({ left: false, right: false })
+  const look = () => {
+    const el = list.current
+    if (!el) return
+    const left = el.scrollLeft > 2
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+    setEnds((e) => (e.left === left && e.right === right ? e : { left, right }))
+  }
+  // At its start until it's scrolled: a browser re-snapping it as it's laid out (Safari, as
+  // the widgets are measured and their pictures come in) left it at its far end.
+  const moved = useRef(false)
+  const toStart = () => {
+    const el = list.current
+    if (el && !moved.current && el.scrollLeft !== 0) el.scrollLeft = 0
+  }
+  useLayoutEffect(() => {
+    toStart()
+    look()
+  })
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const mine = () => (moved.current = true)
+    const kept = () => toStart()
+    el.addEventListener('wheel', mine, { passive: true })
+    el.addEventListener('pointerdown', mine)
+    el.addEventListener('touchstart', mine, { passive: true })
+    el.addEventListener('keydown', mine)
+    el.addEventListener('load', kept, true) // (a picture in it)
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(kept)
+    watch?.observe(el)
+    return () => {
+      el.removeEventListener('wheel', mine)
+      el.removeEventListener('pointerdown', mine)
+      el.removeEventListener('touchstart', mine)
+      el.removeEventListener('keydown', mine)
+      el.removeEventListener('load', kept, true)
+      watch?.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const go = (by: -1 | 1) => {
+    moved.current = true
+    const el = list.current
+    el?.scrollBy({ left: by * (el.clientWidth + gap), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+  const arrow = (side: 'left' | 'right') => (
+    <button
+      type="button"
+      aria-label={side === 'left' ? 'Back' : 'More'}
+      onClick={() => go(side === 'left' ? -1 : 1)}
+      className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? '-left-3' : '-right-3'}`}
+      style={{ top }}
     >
-      {fits ? items.slice(0, fits) : items}
-    </ul>
+      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 6 6 6-6 6'} />
+      </svg>
+    </button>
+  )
+  return { list, ends, look, arrow }
+}
+
+/** A list that scrolls up and down in its card (its lines in columns where the card's wide). */
+function Scrolling({ children, label, columns = true }: { children: ReactNode; label?: string; columns?: boolean }) {
+  return (
+    <div className="h-full overflow-y-auto overscroll-y-contain">
+      <ol aria-label={label} className={columns ? 'grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3' : '-mx-3 divide-y divide-border'}>
+        {children}
+      </ol>
+    </div>
+  )
+}
+
+function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
+  const { width } = useRoom()
+  const rows = useRows()
+  const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
+  const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
+  const items = Children.toArray(children)
+  const shown = scroll || !cols ? items : items.slice(0, cols * rows)
+  const { list, ends, look, arrow } = useSideways(TILE_GAP, tile / 2)
+  return (
+    <div className="group/strip relative">
+      <ul
+        ref={list}
+        onScroll={look}
+        // (Room above and below for a tile's lift and shadow, which the scrolling would cut off.)
+        className={`tile-lift -my-3 grid py-3 ${scroll ? 'no-scrollbar snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
+        style={
+          cols
+            ? { gap: TILE_GAP, gridAutoFlow: scroll ? 'column' : 'row', gridTemplateRows: scroll ? `repeat(${rows}, auto)` : undefined, rowGap: text ? TILE_GAP : TILE_GAP + TEXT_H, gridAutoColumns: scroll ? `${tile}px` : undefined, gridTemplateColumns: scroll ? undefined : `repeat(${cols}, minmax(0, 1fr))` }
+            : { gap: TILE_GAP, gridTemplateColumns: `repeat(auto-fill, minmax(${TILE_MIN}px, 1fr))` }
+        }
+      >
+        {shown}
+      </ul>
+      {scroll && ends.left && arrow('left')}
+      {scroll && ends.right && arrow('right')}
+    </div>
   )
 }
 const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted">{text}</p>
@@ -470,11 +774,11 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
   if (!albums.length && hubs.isPending && hubs.fetchStatus !== 'idle') return <Spinner />
   if (!albums.length) return <Empty text="Nothing played lately." />
   return (
-    <Row>
+    <Strip>
       {albums.map((a) => (
         <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }} />
       ))}
-    </Row>
+    </Strip>
   )
 }
 
@@ -485,11 +789,11 @@ function TopAlbums({ serverId }: { serverId: number }) {
   const albums = (month.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this month yet." />
   return (
-    <Row>
+    <Strip>
       {albums.map((a) => (
         <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }} />
       ))}
-    </Row>
+    </Strip>
   )
 }
 
@@ -500,22 +804,54 @@ function TopArtists({ serverId }: { serverId: number }) {
   const artists = (month.data?.top_artists ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!artists.length) return <Empty text="Nobody played this month yet." />
   return (
-    <Row>
+    <Strip>
       {artists.map((a) => (
         <ArtistTile key={a.rating_key} serverId={serverId} artist={{ key: a.rating_key!, name: a.name, thumb: a.thumb }} />
       ))}
-    </Row>
+    </Strip>
   )
 }
 
-function ArtistTile({ serverId, artist }: { serverId: number; artist: { key: number; name: string; thumb: string | null } }) {
+/** Islands and hubs: your artists by how many of their similar artists (Plex's lists, either
+ * way) are in your library, the fewest or the most. */
+function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' | 'hubs' }) {
+  const found = useQuery({
+    queryKey: ['servers', serverId, 'library', 'artist-links', order],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/artist-links', { params: { path: { server_id: serverId }, query: { order, limit: MOST_TILES } } })),
+    staleTime: 10 * 60_000,
+  })
+  if (found.isPending) return <Spinner />
+  const artists = found.data ?? []
+  if (!artists.length) return <Empty text="Plex hasn't said which artists are similar yet (it does once the library's synced)." />
+  return (
+    <Strip>
+      {artists.map((a) => (
+        <ArtistTile
+          key={a.rating_key}
+          serverId={serverId}
+          artist={{ key: a.rating_key, name: a.title, thumb: a.thumb }}
+          note={a.links === 0 ? 'No similar artists here' : `${a.links} similar ${a.links === 1 ? 'artist' : 'artists'} here`}
+        />
+      ))}
+    </Strip>
+  )
+}
+
+/** Scrobbled, not in your library: as many as fit. */
+function MissingArtists({ serverId }: { serverId: number }) {
+  const { height } = useRoom()
+  return <ScrobbledMissing serverId={serverId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
+}
+
+function ArtistTile({ serverId, artist, note }: { serverId: number; artist: { key: number; name: string; thumb: string | null }; note?: string }) {
   const target: MenuTarget = { kind: 'artist', serverId, key: artist.key, title: artist.name, thumb: artist.thumb }
   const menu = useMenuOpeners(target)
   return (
-    <li className="group relative min-w-0 text-center" onContextMenu={menu.onContextMenu}>
+    <li className="group relative min-w-0 text-center" {...menu.props}>
       <Link to={`/library/artists/${artist.key}`} className="block" onClick={(e) => menu.tapped(e)}>
         <img src={imageUrl(serverId, artist.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow" loading="lazy" />
         <span className="mt-2 block truncate text-sm font-medium">{artist.name}</span>
+        {note && <span className="block truncate text-xs text-muted">{note}</span>}
       </Link>
       {!menu.twoTap && (
         <span className="absolute right-1 top-1 rounded-full bg-black/55 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [&>button]:text-white">
@@ -530,23 +866,23 @@ type Song = { key: number; title: string; artist: string | null; album: string |
 
 /** Tracks in columns (as many as the card has room for): a click plays them from there; right
  * click (or …) for the menu. */
-function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; label: string }) {
+function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
+  // All of them, scrolling up and down in the card (in columns where it's wide).
+  const songs = all.slice(0, MOST_TILES)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (
-    <ol className="grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3">
+    <Scrolling label={label}>
       {songs.map((s, i) => {
         const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
-          <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" onContextMenu={(e) => {
-            e.preventDefault()
-            openQuickMenu(target, { x: e.clientX, y: e.clientY })
-          }}>
+          <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" {...menuProps(target)}>
             <button
               type="button"
               onClick={() => void start(serverId, { kind: 'songs', rating_keys: songs.map((x) => x.key), start_rating_key: s.key }, label)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
               aria-label={`Play ${s.title}`}
+              data-click="play"
             >
               <span className="relative size-10 shrink-0">
                 <img src={imageUrl(serverId, s.thumb, 96) ?? undefined} alt="" className="size-10 rounded bg-surface-2 object-cover" loading="lazy" />
@@ -564,16 +900,15 @@ function Songs({ serverId, songs, label }: { serverId: number; songs: Song[]; la
           </li>
         )
       })}
-    </ol>
+    </Scrolling>
   )
 }
 
 function OnRepeat({ serverId }: { serverId: number }) {
-  const n = SONGS[useSize()]
   const month = useStatsOverview('30d', serverId)
   if (month.isPending) return <Spinner />
   // (A top track's rating_key is its album's: the track itself is track_rating_key.)
-  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key).slice(0, n)
+  const songs = (month.data?.top_tracks ?? []).filter((t) => t.track_rating_key)
   if (!songs.length) return <Empty text="Nothing on repeat this month yet." />
   return (
     <Songs
@@ -585,10 +920,9 @@ function OnRepeat({ serverId }: { serverId: number }) {
 }
 
 function Rediscover({ serverId }: { serverId: number }) {
-  const n = SONGS[useSize()]
   const found = useRediscover(serverId)
   if (found.isPending) return <Spinner />
-  const songs = (found.data?.forgotten.items ?? []).slice(0, n)
+  const songs = found.data?.forgotten.items ?? []
   if (!songs.length) return <Empty text="Nothing to rediscover: you've been playing your favourites." />
   return (
     <Songs
@@ -608,22 +942,36 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
   if (recent.isPending) return <Spinner />
   if (!Array.isArray(recent.data) || !recent.data.length) return <Empty text="Nothing new yet." />
   return (
-    <Row>
+    <Strip>
       {recent.data.map((a) => (
         <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }} />
       ))}
-    </Row>
+    </Strip>
   )
 }
 
-/** Your stations and Plex's radios (bigger tiles when large). */
+/** Your stations, then Plex's radios: one strip (no text under them: their names are on them). */
 function Radios({ serverId }: { serverId: number }) {
-  const large = useSize() === 'l'
+  const mine = useRadioStations(serverId)
+  const plex = usePlexStations(serverId)
+  const player = usePlayer()
+  if (mine.isPending || plex.isPending) return <Spinner />
+  const ours = mine.data ?? []
+  const theirs = plex.data ?? []
+  if (!ours.length && !theirs.length) return <Empty text="No radios yet: make a station on Radios." />
   return (
-    <div className="space-y-4">
-      <YourStations serverId={serverId} large={large} />
-      <Stations serverId={serverId} large={large} />
-    </div>
+    <Strip>
+      {ours.map((st) => (
+        <li key={`mine-${st.id}`}>
+          <StationTile serverId={serverId} station={st} />
+        </li>
+      ))}
+      {theirs.map((s, i) => (
+        <li key={s.station}>
+          <RadioTile serverId={serverId} station={s} colour={RADIO_COLOURS[i % RADIO_COLOURS.length]} playing={player.label === s.title && player.status !== 'idle'} />
+        </li>
+      ))}
+    </Strip>
   )
 }
 
@@ -635,18 +983,18 @@ function YearAgo({ serverId }: { serverId: number }) {
   const albums = (then.data?.top_albums ?? []).filter((a) => a.rating_key).slice(0, n)
   if (!albums.length) return <Empty text="Nothing played this week last year." />
   return (
-    <Row>
+    <Strip scroll={false}>
       {albums.map((a) => (
         <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }} />
       ))}
-    </Row>
+    </Strip>
   )
 }
 
 /** Gigs coming up near you by the artists you listen to (Explore's gigs); the ones you've got
  * tickets for first. */
 function Gigs({ serverId }: { serverId: number }) {
-  const n = GIGS[useSize()]
+  const { height } = useRoom()
   const settings = useLiveSettings()
   const shows = useLiveShows({}, false)
   if (settings.isPending || shows.isPending) return <Spinner />
@@ -661,14 +1009,18 @@ function Gigs({ serverId }: { serverId: number }) {
       </p>
     )
   const list = (shows.data?.shows ?? []).filter((show) => !isOver(show))
-  const ordered = [...list.filter((x) => x.got_ticket), ...list.filter((x) => !x.got_ticket)].slice(0, n)
+  // The ones you've got tickets for, all of them (scrolling to the rest of those), then
+  // others, as many as the card has room for.
+  const tickets = list.filter((x) => x.got_ticket)
+  const fit = height ? Math.max(1, Math.floor(height / GIG_H)) : 4
+  const ordered = [...tickets, ...list.filter((x) => !x.got_ticket)].slice(0, Math.max(fit, tickets.length))
   if (!ordered.length) return <Empty text="No gigs found near you yet." />
   return (
-    <ul className="-mx-3 divide-y divide-border">
+    <Scrolling label="Gigs coming up" columns={false}>
       {ordered.map((show) => (
         <GigRow key={show.id} show={show} serverId={serverId} />
       ))}
-    </ul>
+    </Scrolling>
   )
 }
 
@@ -679,12 +1031,28 @@ function PlexMixes({ serverId }: { serverId: number }) {
   if (mixes.isPending) return <Spinner />
   if (!mixes.data?.length) return <Empty text="Plex has no mixes for this library yet (they need Plex Pass and its sonic analysis)." />
   return (
-    <Row>
+    <Strip>
       {mixes.data.slice(0, MOST_TILES).map((m) => (
         <MixTile key={m.key} serverId={serverId} mix={m} />
       ))}
-    </Row>
+    </Strip>
   )
+}
+
+/** A mix's picture: Plex's, else (when the app can't show Plex's) its albums' covers. */
+function MixPicture({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
+  const box = 'aspect-square w-full overflow-hidden rounded-lg bg-surface-2 shadow'
+  const covers = m.covers ?? []
+  if (!m.thumb && covers.length >= 4)
+    return (
+      <span className={`grid grid-cols-2 ${box}`} aria-hidden>
+        {covers.slice(0, 4).map((c) => (
+          <img key={c} src={imageUrl(serverId, c, 200) ?? undefined} alt="" loading="lazy" className="size-full object-cover" />
+        ))}
+      </span>
+    )
+  const src = m.thumb ?? covers[0]
+  return src ? <img src={imageUrl(serverId, src, 300) ?? undefined} alt="" className={`${box} object-cover`} loading="lazy" /> : <span className={`block ${box}`} aria-hidden />
 }
 
 function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
@@ -705,8 +1073,8 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
   }
   return (
     <li className="group relative min-w-0">
-      <button type="button" onClick={play} aria-label={`Play ${m.title}`} className="block w-full text-left">
-        <img src={imageUrl(serverId, m.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-lg bg-surface-2 object-cover shadow" loading="lazy" />
+      <button type="button" onClick={play} aria-label={`Play ${m.title}`} data-click="play" className="block w-full text-left">
+        <MixPicture serverId={serverId} mix={m} />
         <span className="mt-2 block truncate text-sm font-medium">{m.title}</span>
         {m.subtitle && <span className="block truncate text-xs text-muted">{m.subtitle}</span>}
       </button>

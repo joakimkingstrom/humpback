@@ -4,8 +4,10 @@ its tracks, the way Picard offers them.
 MusicBrainz allows one request per second per client, so requests wait their turn; answers
 are kept for a day (in memory) so going back and forth between releases is quick. When it's
 busy (503, over its rate limit) a request waits and tries again a few times. Requests carry
-Plekstender's User-Agent, with the admin's contact (MUSICBRAINZ_CONTACT) if one is set, and
-nothing about the person using it.
+Plekstender's User-Agent with the admin's contact, and nothing about the person using it.
+MusicBrainz asks every app for a way to reach whoever runs it, so nothing is sent until an
+admin sets one (Settings -> Services -> MusicBrainz, or MUSICBRAINZ_CONTACT): until then
+every request raises NoContact, which the features using it take as "not now".
 """
 
 from __future__ import annotations
@@ -47,6 +49,15 @@ class NotFound(MusicBrainzError):
     """MusicBrainz has no such thing (400 / 404), as opposed to being unreachable or busy."""
 
 
+class NoContact(MusicBrainzError):
+    """No contact is set, so nothing is sent to MusicBrainz."""
+
+
+NO_CONTACT = (
+    "MusicBrainz needs a contact first: an admin adds one on Settings → Services → MusicBrainz."
+)
+
+
 def clear_cache() -> None:
     _cache.clear()
     forget_contact()
@@ -61,8 +72,11 @@ async def _get(
     if hit is not None and time.monotonic() - hit[0] < CACHE_FOR:
         _cache.move_to_end(key)
         return hit[1]
+    who = await contact()
+    if not who:
+        raise NoContact(NO_CONTACT)
+    agent = user_agent(who)
     # Waits hold the lock: while MusicBrainz says it's busy, nothing else here asks it.
-    agent = user_agent(await contact())
     async with _lock:
         for attempt in range(len(BUSY_WAITS) + 1):
             wait = _last + INTERVAL - time.monotonic()

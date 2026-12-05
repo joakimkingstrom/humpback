@@ -844,6 +844,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/library/heard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heard So Far
+         * @description Heard so far: the songs in the libraries you use that you've played (Plex's count or
+         *     your history's, scrobbles included), each song once.
+         */
+        get: operations["heard_so_far_api_servers__server_id__library_heard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Collections
+         * @description Plex's collections in the music libraries you use, by title (made and changed in Plex).
+         */
+        get: operations["list_collections_api_servers__server_id__library_collections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/collections/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Collection
+         * @description A collection and what's in it (its albums, artists or tracks, in its order).
+         */
+        get: operations["get_collection_api_servers__server_id__library_collections__rating_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artist-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artist Links
+         * @description Islands: the artists with the fewest similar artists in the library (the ones played
+         *     most first); hubs: the most. For Play's home.
+         */
+        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
         parameters: {
             query?: never;
@@ -1232,6 +1314,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/missing-artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing Artists
+         * @description The artists you've listened to most (scrobbles included) who aren't in the library.
+         */
+        get: operations["missing_artists_api_stats_missing_artists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/missing-artists/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scrobbled Choices
+         * @description The artists hidden from Scrobbled, not in your library, and the ones linked to one of
+         *     the library's artists.
+         */
+        get: operations["scrobbled_choices_api_stats_missing_artists_choices_get"];
+        /**
+         * Choose Scrobbled
+         * @description Hide an artist from the list, link them to one of the library's artists (their listens
+         *     count as that artist's from then on), or clear that (back on the list).
+         */
+        put: operations["choose_scrobbled_api_stats_missing_artists_choices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats/activity": {
         parameters: {
             query?: never;
@@ -1556,6 +1684,26 @@ export interface paths {
          * @description Undo your latest rating of one item (repeatable, stepping further back).
          */
         post: operations["undo_item_api_servers__server_id__ratings__rating_key__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/ratings/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item Rating
+         * @description Your rating of one track, album or artist (for the stars in Play's quick menu).
+         */
+        get: operations["item_rating_api_servers__server_id__ratings__rating_key__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2264,7 +2412,9 @@ export interface paths {
         /**
          * Album Neighbour
          * @description The artist's album after (or before) this one, by release date (else year): what
-         *     autoplay plays when an album ends. 404: none, or the album has no date.
+         *     autoplay plays when an album ends. `wrap`: after the newest, the oldest (before the
+         *     oldest, the newest), as long as it's another album. 404: none, or the album has no
+         *     date.
          */
         get: operations["album_neighbour_api_servers__server_id__player_albums__rating_key__neighbour_get"];
         put?: never;
@@ -5035,6 +5185,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide
+         * @description Hide (or show again) a show: every source's listing of it, so it stays hidden when
+         *     it's found again. Hiding unstars it too (no calendar, playlist or "Did you go?").
+         */
+        put: operations["hide_api_live_hidden_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/tickets": {
         parameters: {
             query?: never;
@@ -5162,6 +5333,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stories
+         * @description The latest stories from the instance's feeds and your own, the ones about artists in
+         *     your library first and marked (`about=artists`: only those).
+         */
+        get: operations["stories_api_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/stories/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture
+         * @description A story's picture, fetched by the server (public addresses only, size capped).
+         */
+        get: operations["picture_api_news_stories__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mine
+         * @description Whether news is on, and your own feeds (shown only to you).
+         */
+        get: operations["mine_api_news_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Feed
+         * @description Add a feed: your own, or (admins, `everyone`) the instance's. It's read first, to check
+         *     it's a news feed.
+         */
+        post: operations["add_feed_api_news_feeds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/feeds/{feed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Feed */
+        delete: operations["remove_feed_api_news_feeds__feed_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Settings
+         * @description News on or off, and everyone's feeds: the suggested ones (each on or off) and any added.
+         */
+        get: operations["admin_settings_api_news_admin_get"];
+        /**
+         * Switch News
+         * @description Switch news on (the server fetches the feeds from then on) or off.
+         */
+        put: operations["switch_news_api_news_admin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/news/admin/suggested/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Suggested
+         * @description One of the suggested feeds on or off.
+         */
+        put: operations["switch_suggested_api_news_admin_suggested__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -5233,6 +5547,26 @@ export interface paths {
          * @description Admins: hide one about the instance for every admin.
          */
         post: operations["hide_for_everyone_api_notifications__notification_id__hide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today
+         * @description What happened on this day (the browser's), in your library and in music.
+         */
+        get: operations["today_api_today_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7689,6 +8023,23 @@ export interface components {
             /** Logo */
             logo: boolean;
         };
+        /**
+         * ArtistLinksOut
+         * @description An artist in the library, and how many of the library's other artists are similar to
+         *     it (by Plex's similar lists, either way: they list it, or it lists them).
+         */
+        ArtistLinksOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /** Links */
+            links: number;
+            /** Plays */
+            plays: number;
+        };
         /** ArtistNeighbourOut */
         ArtistNeighbourOut: {
             /** Rating Key */
@@ -8228,6 +8579,55 @@ export interface components {
             name: string;
             /** Listens */
             listens: number;
+        };
+        /** CollectionDetailOut */
+        CollectionDetailOut: {
+            collection: components["schemas"]["CollectionOut"];
+            /** Items */
+            items: components["schemas"]["CollectionItemOut"][];
+        };
+        /**
+         * CollectionItemOut
+         * @description An album, artist or track in a collection.
+         */
+        CollectionItemOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Subtitle
+             * @description An album's or a track's artist.
+             */
+            subtitle?: string | null;
+            /** Artist Rating Key */
+            artist_rating_key?: number | null;
+            /** Year */
+            year?: number | null;
+        };
+        /**
+         * CollectionOut
+         * @description One of Plex's collections in a music library.
+         */
+        CollectionOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Kind
+             * @description What it collects.
+             * @enum {string}
+             */
+            kind: "album" | "artist" | "track";
+            /** Count */
+            count: number;
+            /** Summary */
+            summary?: string | null;
         };
         /** ColourFamily */
         ColourFamily: {
@@ -8809,6 +9209,12 @@ export interface components {
              * @default false
              */
             forgotten: boolean;
+            /**
+             * Long Unheard
+             * @description Also the songs you last heard ten years ago or more (your history, scrobbles included; picked again at each refresh, and the rules still apply).
+             * @default false
+             */
+            long_unheard: boolean;
             /** @description Also the best songs of albums added lately (picked again at each refresh; the rules still apply). */
             new_albums?: components["schemas"]["NewAlbums"] | null;
             /**
@@ -9798,12 +10204,68 @@ export interface components {
             database: boolean;
             worker: components["schemas"]["WorkerHealth"];
         };
+        /**
+         * HeardSoFarOut
+         * @description How much of the library's songs you've heard (each song once, whatever its versions).
+         */
+        HeardSoFarOut: {
+            /** Heard */
+            heard: number;
+            /** Songs */
+            songs: number;
+            /**
+             * Share
+             * @description Whole per cent, rounded down (100: every song).
+             */
+            share: number;
+            /**
+             * Artists Heard
+             * @description Artists with any track played.
+             * @default 0
+             */
+            artists_heard: number;
+            /**
+             * Artists
+             * @default 0
+             */
+            artists: number;
+            /**
+             * Albums Heard
+             * @description Albums with any track played.
+             * @default 0
+             */
+            albums_heard: number;
+            /**
+             * Albums
+             * @default 0
+             */
+            albums: number;
+        };
         /** HideSuggestionIn */
         HideSuggestionIn: {
             /** Key */
             key: string;
             /** Name */
             name: string;
+        };
+        /**
+         * HomeBox
+         * @description A widget's size on Play's home: its width in sixths of the page (a third, a half, two
+         *     thirds or the whole) and its height in rows (a row of tiles with their titles).
+         */
+        HomeBox: {
+            /**
+             * W
+             * @default 3
+             * @enum {integer}
+             */
+            w: 2 | 3 | 4 | 6;
+            /**
+             * H
+             * @default 1
+             * @enum {integer}
+             */
+            h: 1 | 2 | 3;
         };
         /** HubItemOut */
         HubItemOut: {
@@ -10804,6 +11266,13 @@ export interface components {
             /** Show Count */
             show_count: number | null;
         };
+        /** LiveHiddenIn */
+        LiveHiddenIn: {
+            /** Ids */
+            ids: number[];
+            /** Hidden */
+            hidden: boolean;
+        };
         /** LiveListenedOut */
         LiveListenedOut: {
             /**
@@ -10924,6 +11393,12 @@ export interface components {
              */
             is_new: boolean;
             /**
+             * Hidden
+             * @description The user hid it (Hide this gig).
+             * @default false
+             */
+            hidden: boolean;
+            /**
              * Tickets
              * @description Ticket links, the first source's first.
              */
@@ -10998,6 +11473,11 @@ export interface components {
              * @description Venues with shows, for the filter.
              */
             venues: components["schemas"]["LiveVenueCount"][];
+            /**
+             * Hidden
+             * @description The ones the user hid (in the dates asked for).
+             */
+            hidden?: components["schemas"]["LiveShowOut"][];
         };
         /** LiveStarIn */
         LiveStarIn: {
@@ -11057,6 +11537,11 @@ export interface components {
             time_ms: number;
             /** Text */
             text: string;
+            /**
+             * End Ms
+             * @description When it ends, when the file says.
+             */
+            end_ms?: number | null;
         };
         /** LyricsApplyIn */
         LyricsApplyIn: {
@@ -11867,6 +12352,104 @@ export interface components {
              */
             new_days: number;
         };
+        /** NewsAdminOut */
+        NewsAdminOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Feeds */
+            feeds: components["schemas"]["NewsFeedOut"][];
+        };
+        /** NewsArtistOut */
+        NewsArtistOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Name */
+            name: string;
+        };
+        /** NewsFeedIn */
+        NewsFeedIn: {
+            /** Url */
+            url: string;
+            /**
+             * Everyone
+             * @description Admins: the instance's, for everyone.
+             * @default false
+             */
+            everyone: boolean;
+        };
+        /** NewsFeedOut */
+        NewsFeedOut: {
+            /**
+             * Id
+             * @description None: a suggested feed never switched on.
+             */
+            id: number | null;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string | null;
+            /** Suggested */
+            suggested: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Stories */
+            stories: number;
+        };
+        /** NewsMineOut */
+        NewsMineOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Feeds */
+            feeds: components["schemas"]["NewsFeedOut"][];
+        };
+        /** NewsOnIn */
+        NewsOnIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** NewsOut */
+        NewsOut: {
+            /**
+             * Enabled
+             * @description News is on (an admin switches it on).
+             */
+            enabled: boolean;
+            /** Stories */
+            stories: components["schemas"]["NewsStoryOut"][];
+        };
+        /**
+         * NewsStoryOut
+         * @description A news story: its headline, where it's from and when, and the library's artists it's
+         *     about (by their names in the headline).
+         */
+        NewsStoryOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Link */
+            link: string;
+            /** Summary */
+            summary: string | null;
+            /** Site */
+            site: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Picture
+             * @description It has a picture (served at /api/news/stories/{id}/picture).
+             */
+            picture: boolean;
+            /** Artists */
+            artists: components["schemas"]["NewsArtistOut"][];
+        };
         /** NfoOut */
         NfoOut: {
             /** Path */
@@ -12084,6 +12667,25 @@ export interface components {
              */
             tap: "one" | "two";
             /**
+             * Hold
+             * @description In Play, holding a track, an album or an artist: play it next, add it to the queue, open the quick menu, or go to its artist's or album's page.
+             * @default next
+             * @enum {string}
+             */
+            hold: "next" | "queue" | "menu" | "artist" | "album";
+            /**
+             * Hold Ms
+             * @description How long a hold is (ms), until it acts.
+             * @default 1000
+             */
+            hold_ms: number;
+            /**
+             * Hold Swap
+             * @description Swapped: a click on what plays does the hold's action, and holding it plays it (with nothing playing yet, a click still plays).
+             * @default false
+             */
+            hold_swap: boolean;
+            /**
              * Mini Size
              * @description The mini player's size.
              * @default m
@@ -12110,6 +12712,13 @@ export interface components {
              * @default true
              */
             sidebar: boolean;
+            /**
+             * Artist Hero
+             * @description Play mode: how much of an artist's picture their page shows at first (the nearest size the picture allows).
+             * @default standard
+             * @enum {string}
+             */
+            artist_hero: "standard" | "large" | "whole";
             /**
              * Fades
              * @description Sweet fades: each song fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness ramps); an album's songs stay gapless.
@@ -12635,6 +13244,11 @@ export interface components {
              * @description Its picture (Plex's, often four covers).
              */
             thumb?: string | null;
+            /**
+             * Covers
+             * @description Without a picture of its own: up to four covers of its albums, to show.
+             */
+            covers?: string[];
         };
         /**
          * PlexPlaylistOut
@@ -12848,6 +13462,23 @@ export interface components {
             play_home_sizes?: {
                 [key: string]: "s" | "m" | "l";
             };
+            /**
+             * Play Home Boxes
+             * @description Play mode's home: each widget's width and height, by widget (those not here: from `play_home_sizes`, else the widget's own).
+             */
+            play_home_boxes?: {
+                [key: string]: components["schemas"]["HomeBox"];
+            };
+            /**
+             * Today Charts
+             * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
+             */
+            today_charts?: ("billboard" | "uk" | "se")[];
+            /**
+             * Tour Offered
+             * @description The tour (Show me around): False until it's been offered, once, to a new account; None for accounts from before it (never offered).
+             */
+            tour_offered?: boolean | null;
         };
         /** PresetRoleIn */
         PresetRoleIn: {
@@ -12978,20 +13609,20 @@ export interface components {
         };
         /**
          * QueueCreate
-         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, or one
-         *     of Plex's mixes.
+         * @description What to play: songs (in this order), an album, a playlist, an artist, a station, one
+         *     of Plex's mixes, or a Plex collection.
          */
         QueueCreate: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix";
+            kind: "songs" | "album" | "playlist" | "artist" | "station" | "mix" | "collection";
             /** Rating Keys */
             rating_keys?: number[];
             /**
              * Key
-             * @description The album, playlist or artist.
+             * @description The album, playlist, artist or collection.
              */
             key?: number | null;
             /**
@@ -13181,7 +13812,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -13214,7 +13845,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -14100,6 +14731,70 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /**
+         * ScrobbledArtistOut
+         * @description An artist in the listening history (scrobbles included) who isn't in the library.
+         */
+        ScrobbledArtistOut: {
+            /**
+             * Key
+             * @description Their name as listens are matched (to hide or link them).
+             */
+            key: string;
+            /** Name */
+            name: string;
+            /** Listens */
+            listens: number;
+            /**
+             * Last Listened At
+             * Format: date-time
+             */
+            last_listened_at: string;
+        };
+        /** ScrobbledChoiceIn */
+        ScrobbledChoiceIn: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "hide" | "link" | "clear";
+            /**
+             * Server Id
+             * @description Linking: the server (yours).
+             */
+            server_id?: number | null;
+            /**
+             * Rating Key
+             * @description Linking: the library artist.
+             */
+            rating_key?: number | null;
+        };
+        /**
+         * ScrobbledChoiceOut
+         * @description An artist in the history hidden from "Scrobbled, not in your library", or linked to one
+         *     of the library's artists.
+         */
+        ScrobbledChoiceOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Server Id */
+            server_id?: number | null;
+            /** Rating Key */
+            rating_key?: number | null;
+            /**
+             * Linked To
+             * @description The library artist's name.
+             */
+            linked_to?: string | null;
+        };
         /** SearchHit */
         SearchHit: {
             /** Rating Key */
@@ -14844,8 +15539,9 @@ export interface components {
         };
         /**
          * StationSource
-         * @description Where a station plays from: the whole library, the songs you've forgotten, one of your
-         *     playlists, or an artist, an album or a song (and the DJ goes on from there).
+         * @description Where a station plays from: the whole library, the songs you've forgotten, the ones you
+         *     haven't heard for ten years, one of your playlists, or an artist, an album or a song (and
+         *     the DJ goes on from there).
          */
         StationSource: {
             /**
@@ -14853,7 +15549,7 @@ export interface components {
              * @default library
              * @enum {string}
              */
-            kind: "library" | "rediscover" | "playlist" | "artist" | "album" | "song";
+            kind: "library" | "rediscover" | "unheard" | "playlist" | "artist" | "album" | "song";
             /**
              * Ref
              * @description The playlist's id, or the artist's, album's or song's key.
@@ -14873,7 +15569,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (a few songs that lead from one to the next when they're far apart: 1-2 when close, 3-5 when far); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -15031,6 +15727,12 @@ export interface components {
              * @description On a server someone else owns: their last full sync, the kind that clears out what was removed from Plex (null for the owner, who runs those).
              */
             owner_full_sync_at: string | null;
+            /**
+             * Is Owner
+             * @description The server's owner. Someone else's syncs read their own ratings and plays (the library itself comes with the owner's).
+             * @default true
+             */
+            is_owner: boolean;
             counts: components["schemas"]["LibraryCounts"];
             /** Incremental Minutes */
             incremental_minutes: number;
@@ -15460,6 +16162,102 @@ export interface components {
             time_ms: number;
             /** Duration Ms */
             duration_ms: number;
+        };
+        /**
+         * TodayLibraryOut
+         * @description Something in your library that happened on this day.
+         */
+        TodayLibraryOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "born" | "died" | "formed" | "split";
+            /** Year */
+            year: number;
+            /**
+             * Years
+             * @description How many years ago.
+             */
+            years: number;
+            /**
+             * Title
+             * @description The album's title, or the artist's name.
+             */
+            title: string;
+            /**
+             * Artist
+             * @description An album's artist.
+             */
+            artist?: string | null;
+            /**
+             * Rating Key
+             * @description The album or the artist.
+             */
+            rating_key: number;
+            /** Artist Key */
+            artist_key?: number | null;
+            /** Thumb */
+            thumb?: string | null;
+        };
+        /** TodayOut */
+        TodayOut: {
+            /**
+             * Day
+             * @description "MM-DD".
+             */
+            day: string;
+            /** Library */
+            library: components["schemas"]["TodayLibraryOut"][];
+            /** Number Ones */
+            number_ones: components["schemas"]["TodayWorldOut"][];
+            /** Events */
+            events: components["schemas"]["TodayWorldOut"][];
+            /** Films */
+            films: components["schemas"]["TodayWorldOut"][];
+            /**
+             * Charts
+             * @description The charts shown (the person's choice).
+             */
+            charts: string[];
+            /**
+             * Pending
+             * @description Still being fetched: ask again shortly.
+             */
+            pending: boolean;
+        };
+        /**
+         * TodayWorldOut
+         * @description Something in music that happened on this day.
+         */
+        TodayWorldOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "number_one" | "event" | "film";
+            /** Year */
+            year: number;
+            /**
+             * Text
+             * @description The track (a number one), what happened, or the film.
+             */
+            text: string;
+            /**
+             * Artist
+             * @description A number one's artist.
+             */
+            artist?: string | null;
+            /**
+             * Chart
+             * @description A number one's chart.
+             */
+            chart?: string | null;
+            /**
+             * Link
+             * @description Its Wikipedia page.
+             */
+            link?: string | null;
         };
         /** TopItemOut */
         TopItemOut: {
@@ -17360,6 +18158,134 @@ export interface operations {
             };
         };
     };
+    heard_so_far_api_servers__server_id__library_heard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardSoFarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_collections_api_servers__server_id__library_collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_api_servers__server_id__library_collections__rating_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artist_links_api_servers__server_id__library_artist_links_get: {
+        parameters: {
+            query?: {
+                order?: "islands" | "hubs";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistLinksOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
         parameters: {
             query?: never;
@@ -17607,6 +18533,8 @@ export interface operations {
                 format?: string | null;
                 /** @description With lyrics (any words), synced ones (by the line or the word), by the word, or without. */
                 lyrics?: ("yes" | "synced" | "word" | "no") | null;
+                /** @description Covers (as the covers lookup found them): only covers; none (everything else, not looked up yet too); originals (the tracks a cover in the library is of). */
+                covers?: ("only" | "none" | "originals") | null;
                 /** @description one: each song once (its oldest release, with how many versions it has); all: every version as a row of its own. */
                 versions?: "one" | "all";
                 /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
@@ -18085,6 +19013,89 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StatsOverviewOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    missing_artists_api_stats_missing_artists_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrobbledArtistOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scrobbled_choices_api_stats_missing_artists_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrobbledChoiceOut"][];
+                };
+            };
+        };
+    };
+    choose_scrobbled_api_stats_missing_artists_choices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScrobbledChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -18661,6 +19672,38 @@ export interface operations {
         };
     };
     undo_item_api_servers__server_id__ratings__rating_key__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_rating_api_servers__server_id__ratings__rating_key__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -20073,6 +21116,7 @@ export interface operations {
         parameters: {
             query?: {
                 direction?: string;
+                wrap?: boolean;
             };
             header?: never;
             path: {
@@ -24986,6 +26030,37 @@ export interface operations {
             };
         };
     };
+    hide_api_live_hidden_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveHiddenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     got_ticket_api_live_tickets_put: {
         parameters: {
             query?: never;
@@ -25201,6 +26276,240 @@ export interface operations {
             };
         };
     };
+    stories_api_news_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                about?: "all" | "artists";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_api_news_stories__item_id__picture_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_news_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsMineOut"];
+                };
+            };
+        };
+    };
+    add_feed_api_news_feeds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsFeedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_feed_api_news_feeds__feed_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_settings_api_news_admin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
+                };
+            };
+        };
+    };
+    switch_news_api_news_admin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_suggested_api_news_admin_suggested__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsOnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_notifications_api_notifications_get: {
         parameters: {
             query?: never;
@@ -25298,6 +26607,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    today_api_today_get: {
+        parameters: {
+            query: {
+                server_id: number;
+                /** @description The browser's day. */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
+                };
             };
             /** @description Validation Error */
             422: {

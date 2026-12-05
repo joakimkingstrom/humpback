@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.config import Settings
+from plekstender.db.instance import get_library_settings
 from plekstender.db.models import (
     Album,
     Artist,
@@ -108,7 +109,13 @@ class Sync:
     us: UserServer
     started: dt.datetime
     full_requested: bool
+    # A full sync of the owner's this recent has the artists' and albums' details (tags,
+    # similar artists: the same for everyone), so someone else's full sync needn't fetch them.
+    owner_fresh_for: dt.timedelta = dt.timedelta(0)
     stats: Counter[str] = field(default_factory=Counter)
+    # Someone other than the owner: the listing is their own ratings and plays, shown as one
+    # step ("own_state"), counted across artists, albums and tracks: (done before, all).
+    _own: tuple[int, int] | None = None
     modes: dict[str, str] = field(default_factory=dict)
     _tag_ids: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -180,10 +187,28 @@ class Sync:
         self, section: str, item_type: str, filters: dict[str, Any] | None, phase: str
     ) -> set[int]:
         keys: set[int] = set()
+        own = self._own
         async for items, done, total in self._pages(section, item_type, filters):
             keys.update(await self._store(section, item_type, items))
-            await self._progress(section, phase, done, total)
+            if own is None:
+                await self._progress(section, phase, done, total)
+            else:
+                await self._progress(
+                    section, "own_state", own[0] + done, max(own[1], own[0] + done)
+                )
+        if own is not None:
+            self._own = (own[0] + len(keys), own[1])
         return keys
+
+    async def _own_total(self, section: str, filters: dict[str, Any] | None) -> int:
+        """How many artists, albums and tracks the listing will read (for one progress bar)."""
+        total = 0
+        for item_type in ITEM_TYPES:
+            _, n = await self.client.list_items(
+                section, PLEX_TYPES[item_type], start=0, size=0, filters=filters
+            )
+            total += n
+        return total
 
     # --- details: tags and similar artists ---------------------------------------------
 
@@ -336,6 +361,11 @@ class Sync:
         )
         library_section.last_owner_full_sync_at = self.started
 
+    def _owner_has_details(self, library_section: LibrarySection) -> bool:
+        """Someone other than the server's owner, after a recent full sync of the owner's."""
+        at = library_section.last_owner_full_sync_at
+        return not self.us.is_owner and at is not None and self.started - at < self.owner_fresh_for
+
     # --- one library section -------------------------------------------------------------
 
     async def sync_section(self, section: str) -> None:
@@ -351,16 +381,24 @@ class Sync:
         )
 
         detail_keys: dict[str, set[int]] = {"artist": set(), "album": set()}
+        if not self.us.is_owner:
+            self._own = (0, await self._own_total(section, filters))
         for item_type in ITEM_TYPES:
             keys = await self._list_and_store(section, item_type, filters, f"{item_type}s")
             if item_type in detail_keys:
                 detail_keys[item_type] |= keys
+        self._own = None
 
         if not full and since is not None:
             await self._state_changes(section, since - INCREMENTAL_OVERLAP)
 
-        for item_type in ("artist", "album"):
-            await self._fetch_details(section, item_type, sorted(detail_keys[item_type]))
+        if full and self._owner_has_details(library_section):
+            # (Everyone's ratings and plays come with the listing above; the details are
+            # the library's, read by the owner's own full syncs, which see everything.)
+            self.stats["details_shared"] += sum(len(k) for k in detail_keys.values())
+        else:
+            for item_type in ("artist", "album"):
+                await self._fetch_details(section, item_type, sorted(detail_keys[item_type]))
 
         if full:
             await self._sweep(section, library_section)
@@ -402,7 +440,16 @@ async def run_sync(
     sync: Sync | None = None
     try:
         client = client_for(settings, http, us)
-        sync = Sync(db, client, run, us, started=started, full_requested=run.kind == "full")
+        library = await get_library_settings(db)
+        sync = Sync(
+            db,
+            client,
+            run,
+            us,
+            started=started,
+            full_requested=run.kind == "full",
+            owner_fresh_for=dt.timedelta(days=library.full_days),
+        )
         for section in list(us.music_section_keys):
             await sync.sync_section(section)
         await recompute_popularity(db, us.server_id)

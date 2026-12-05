@@ -17,6 +17,7 @@ import { UnsplashKeyCard } from '../components/UnsplashKeyCard'
 import { LastFmKeyCard } from '../components/LastFmKeyCard'
 import { Notice, Spinner } from '../components/ui'
 import { SERVICE_KINDS, type ServiceKind } from '../settingsSections'
+import { NewsAdminCard } from '../components/News'
 import { ListenBrainzCard } from './ListeningSettingsPage'
 import { FanartKeyCard } from './SettingsPage'
 
@@ -58,6 +59,7 @@ const CARDS: Record<ServiceKind, () => ReactNode> = {
     </>
   ),
   covers: () => <CoverSongsCard />,
+  news: () => <NewsAdminCard />,
   playlists: () => (
     <>
       <SpotifyAppCard />
@@ -90,7 +92,8 @@ export function ServicesPage() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">{found.about}</p>
-      <div className="grid items-start gap-4 xl:grid-cols-2">{CARDS[found.slug]()}</div>
+      {/* (A kind with one card, Covers say, gives it both columns, up to a reading width.) */}
+      <div className="grid items-start gap-4 xl:grid-cols-2 xl:[&>:only-child]:col-span-2 [&>:only-child]:max-w-4xl">{CARDS[found.slug]()}</div>
     </div>
   )
 }

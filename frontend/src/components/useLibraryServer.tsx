@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useActiveServer, useSyncStatus } from '../api/library'
 import { SyncPanel } from './library'
-import { Card, Notice, Spinner } from './ui'
+import { Button, Card, Notice, Spinner } from './ui'
+import { openGetStarted } from '../getStarted'
 
 /** Resolves the active server, or explains why the library can't be shown yet. */
 export function useLibraryServer() {
@@ -12,17 +13,19 @@ export function useLibraryServer() {
   let blocker: ReactNode = null
   if (servers.isPending || (active && sync.isPending)) blocker = <Spinner />
   else if (servers.isError) blocker = <Notice tone="error">{errorMessage(servers.error)}</Notice>
-  else if (!active)
+  else if (!active || active.music_section_keys.length === 0)
     blocker = (
-      <Notice>
-        Connect a Plex server in <Link to="/settings" className="underline">Settings</Link> first.
-      </Notice>
-    )
-  else if (active.music_section_keys.length === 0)
-    blocker = (
-      <Notice>
-        Pick a music library for {active.name} in <Link to="/settings" className="underline">Settings</Link>.
-      </Notice>
+      <Card title="Get started">
+        <p className="mb-4 text-sm text-muted">
+          {active
+            ? `Pick a music library on ${active.name}: everything here works from it.`
+            : 'Connect your Plex server and pick its music library: everything here works from it.'}{' '}
+          (Or in <Link to="/settings" className="underline">Settings</Link>.)
+        </p>
+        <Button variant="primary" onClick={openGetStarted}>
+          {active ? 'Pick a library' : 'Get started'}
+        </Button>
+      </Card>
     )
   else if (sync.data && sync.data.counts.tracks === 0)
     blocker = (

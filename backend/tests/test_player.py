@@ -151,9 +151,52 @@ async def test_songs_go_in_in_order(app: FastAPI, plex: FakePlex) -> None:
     assert "move" not in plex.queues.calls  # (nothing to put right)
     assert [i["rating_key"] for i in resp.json()["items"]][:4] == [302, 304, 300, 301]
 
-    # At the end, also in order.
+    # At the end, also in order: at the very end, not after what was added before (as
+    # Plex's own "at the end" would put them, before 303).
     await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301, 300]}, headers=HEAD)
     assert plex.queues.order(qid) == [302, 304, 300, 301, 303, 301, 300]
+
+
+async def test_plex_naming_an_older_item(app: FastAPI, plex: FakePlex) -> None:
+    """Plex sometimes names an older item as the one it added: the songs played before stay
+    where they are (not moved up as if they were the new one), and the new one is found."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+    plex.queues.stale_last_added = True
+    # Play next.
+    resp = await owner.post(
+        f"{base}/{qid}/items", json={"rating_keys": [304], "after_item_id": first}, headers=HEAD
+    )
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 303]
+    # At the end.
+    resp = await owner.post(f"{base}/{qid}/items", json={"rating_keys": [300]}, headers=HEAD)
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 303, 300]
+    assert "move" not in plex.queues.calls
+
+
+async def test_the_end_of_a_long_queue(
+    app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The end is found in steps when the queue's longer than a window."""
+    from plekstender.player import queues
+
+    monkeypatch.setattr(queues, "END_STEP", 1)
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/player/queues"
+    q = await _album_queue(owner, base)
+    qid, first = q["queue_id"], q["items"][0]["item_id"]
+    await owner.post(
+        f"{base}/{qid}/items",
+        json={"rating_keys": [304, 300], "after_item_id": first},
+        headers=HEAD,
+    )
+    resp = await owner.post(f"{base}/{qid}/items", json={"rating_keys": [301]}, headers=HEAD)
+    assert resp.status_code == 200, resp.text
+    assert plex.queues.order(qid) == [302, 304, 300, 303, 301]
 
 
 async def test_songs_go_into_a_stations_queue(app: FastAPI, plex: FakePlex) -> None:
@@ -541,7 +584,10 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
             {
                 "time_ms": 1000,
                 "text": "Rain down",
-                "words": [{"time_ms": 1000, "text": "Rain"}, {"time_ms": 1500, "text": "down"}],
+                "words": [
+                    {"time_ms": 1000, "text": "Rain", "end_ms": None},
+                    {"time_ms": 1500, "text": "down", "end_ms": None},
+                ],
             },
             {"time_ms": 4000, "text": "On me", "words": []},
         ],

@@ -12,7 +12,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import ColumnElement, and_, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Album, Artist, Listen, Track, UserItemState
+from plekstender.db.models import (
+    Album,
+    Artist,
+    Listen,
+    ScrobbledArtistChoice,
+    Track,
+    UserItemState,
+)
 from plekstender.sync.parse import normalise_artist, normalise_title
 
 # Last.fm listens have no duration; listening time counts them at a typical song length.
@@ -241,8 +248,20 @@ async def link_library(
             .where(Artist.server_id == server_id)
         )
         artists = {normalise_artist(t): (k, th) for k, t, th in rows.all()}
+        # (An artist scrobbled under another name, linked to the library's one.)
+        linked = {
+            key: to
+            for key, to in await db.execute(
+                select(ScrobbledArtistChoice.artist_key, ScrobbledArtistChoice.to_key).where(
+                    ScrobbledArtistChoice.user_id == user_id,
+                    ScrobbledArtistChoice.to_key.is_not(None),
+                )
+            )
+        }
         for item in items:
-            item.rating_key, item.thumb = artists.get(item.keys[0], (None, None))
+            key = item.keys[0]
+            hit = artists.get(key) or artists.get(linked.get(key) or "")
+            item.rating_key, item.thumb = hit if hit else (None, None)
         return
     album_artist = Artist.__table__.alias("album_artist")
     if kind == "album":
@@ -576,3 +595,62 @@ async def has_sessions(db: AsyncSession, user_id: int) -> bool:
             text("SELECT EXISTS (SELECT 1 FROM play_sessions WHERE user_id = :u)"), {"u": user_id}
         )
     )
+
+
+@dataclass
+class MissingArtist:
+    key: str
+    name: str
+    listens: int
+    last_listened_at: dt.datetime
+
+
+# A credit with someone else ("Elvis Presley with Carrie Underwood", "X feat. Y", "X, Y"): the
+# first artist's. (Not "and": "Florence and the Machine" isn't Florence's.)
+_WITH = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with|vs\.?)\s+|,\s*")
+
+
+async def missing_artists(
+    db: AsyncSession, user_id: int, server_id: int, limit: int
+) -> list[MissingArtist]:
+    """The artists the user's history has most listens of (Plex plays and imported Last.fm and
+    ListenBrainz scrobbles) that aren't in the library they can see: not by name, nor as the
+    first of a credit with someone else ("X with Y")."""
+    names = await db.scalars(
+        select(Artist.title)
+        .join(
+            UserItemState,
+            and_(
+                UserItemState.user_id == user_id,
+                UserItemState.server_id == server_id,
+                UserItemState.rating_key == Artist.rating_key,
+            ),
+        )
+        .where(Artist.server_id == server_id)
+    )
+    have = {normalise_artist(n) for n in names}
+    # (Not the ones hidden from the list, nor linked to one of the library's artists.)
+    chosen = set(
+        await db.scalars(
+            select(ScrobbledArtistChoice.artist_key).where(ScrobbledArtistChoice.user_id == user_id)
+        )
+    )
+    rows = await db.execute(
+        select(
+            Listen.artist_key,
+            func.mode().within_group(Listen.artist_name),
+            func.count(),
+            func.max(Listen.listened_at),
+        )
+        .where(Listen.user_id == user_id, Listen.duplicate_of.is_(None))
+        .group_by(Listen.artist_key)
+        .order_by(func.count().desc(), Listen.artist_key)
+    )
+    out: list[MissingArtist] = []
+    for key, name, listens, last in rows.all():
+        if not key or key in have or key in chosen or _WITH.split(key, maxsplit=1)[0] in have:
+            continue
+        out.append(MissingArtist(key=key, name=name, listens=listens, last_listened_at=last))
+        if len(out) >= limit:
+            break
+    return out

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useGotTicket, useMakeGigPlaylist, useStarShow, type LiveShow } from '../api/live'
+import { useGotTicket, useHideShow, useMakeGigPlaylist, useStarShow, type LiveShow } from '../api/live'
 import { formatCount, formatRelative } from '../format'
 import { formatPrice, localDate } from '../live'
 import { countryName } from '../places'
@@ -58,6 +58,7 @@ export function GigRow({
   const [first, ...more] = show.tickets
   // Other sources' links for the same show (one each).
   const extra = more.filter((t, i) => t.source !== first?.source && more.findIndex((o) => o.source === t.source) === i)
+  const hide = useHideShow()
   const star = useStarShow()
   const starred = star.isPending ? star.variables.starred : show.starred
   const ticket = useGotTicket()
@@ -67,7 +68,7 @@ export function GigRow({
   return (
     // The buttons sit beside the name lines; the venue and the rest run on to the right edge
     // below them.
-    <li className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-start gap-x-3 p-3">
+    <li className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-start gap-x-3 p-3 transition-opacity ${hide.isPending ? 'opacity-40' : ''}`}>
       <div className="row-span-2 text-center">
         <div className="text-xs uppercase text-muted">{day.toLocaleDateString(undefined, { weekday: 'short' })}</div>
         <div className="text-xl font-bold tabular-nums leading-tight">{day.getDate()}</div>
@@ -171,7 +172,7 @@ export function GigRow({
             </a>
           </Tooltip>
         )}
-        {show.artists.length > 0 && (
+        {show.artists.length > 0 && !show.hidden && (
           <Tooltip content={show.playlist_id ? "Rebuild the playlist of what they've been playing lately" : "Make a playlist of what they've been playing lately"}>
             <button
               type="button"
@@ -196,17 +197,36 @@ export function GigRow({
             {first.is_ticket && !gotTicket ? 'Tickets' : 'Details'}
           </a>
         )}
-        <button
-          type="button"
-          aria-pressed={starred}
-          aria-label={starred ? 'Starred' : 'Star'}
-          title={starred ? 'Starred: kept and in your calendar' : 'Star: keep it and put it in your calendar'}
-          onClick={() => star.mutate({ ids: show.ids, starred: !starred })}
-          className={`rounded-lg px-2 py-1 text-lg leading-none ${starred ? 'text-accent' : 'text-muted hover:text-text'}`}
-        >
-          {starred ? '★' : '☆'}
-        </button>
+        {show.hidden ? (
+          <Tooltip content="Show this gig again">
+            <button
+              type="button"
+              onClick={() => hide.mutate({ ids: show.ids, hidden: false })}
+              disabled={hide.isPending}
+              aria-label={`Unhide ${show.artists[0]?.name ?? show.name}`}
+              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+            >
+              <EyeIcon />
+            </button>
+          </Tooltip>
+        ) : (
+          <>
+            <StarButton starred={starred} onClick={() => star.mutate({ ids: show.ids, starred: !starred })} />
+            <Tooltip content={starred ? 'Hide this gig (and unstar it)' : 'Hide this gig'}>
+              <button
+                type="button"
+                onClick={() => hide.mutate({ ids: show.ids, hidden: true })}
+                disabled={hide.isPending}
+                aria-label={`Hide ${show.artists[0]?.name ?? show.name} on ${day.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`}
+                className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+              >
+                <HideIcon />
+              </button>
+            </Tooltip>
+          </>
+        )}
       </div>
+      {hide.isError && <p className="col-span-3 mt-1 text-right text-xs text-danger">{errorMessage(hide.error)}</p>}
       {undoTicket && (
         <Dialog title="No ticket after all?" onClose={() => setUndoTicket(false)}>
           <div className="space-y-4 text-sm">
@@ -248,6 +268,39 @@ function PlaylistIcon() {
       <path d="M2.5 4h7M2.5 7.5h7M2.5 11h4.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <path d="M12 12.5V5l2 1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="10.6" cy="12.6" r="1.4" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Star: keep a gig and put it in your calendar. */
+function StarButton({ starred, onClick }: { starred: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={starred}
+      aria-label={starred ? 'Starred' : 'Star'}
+      title={starred ? 'Starred: kept and in your calendar' : 'Star: keep it and put it in your calendar'}
+      onClick={onClick}
+      className={`rounded-lg px-2 py-1 text-lg leading-none ${starred ? 'text-accent' : 'text-muted hover:text-text'}`}
+    >
+      {starred ? '★' : '☆'}
+    </button>
+  )
+}
+
+function HideIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
+      <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
+      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   )
 }

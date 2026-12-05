@@ -329,11 +329,20 @@ async def test_musicbrainz_busy_waits_and_tries_again(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     monkeypatch.setattr(musicbrainz.asyncio, "sleep", sleep)
-    musicbrainz.forget_contact()
     url = "https://musicbrainz.org/ws/2/release-group"
     page = {"release-group-count": 1, "release-groups": [rg(1, "Kid A", "Album", "2000")]}
     with respx.mock() as web:
         route = web.get(url)
+        # Without a contact, MusicBrainz is asked nothing.
+        monkeypatch.setattr(get_settings(), "musicbrainz_contact", None)
+        musicbrainz.forget_contact()
+        async with httpx.AsyncClient() as http:
+            with pytest.raises(musicbrainz.NoContact):
+                await musicbrainz.release_groups(http, RADIOHEAD)
+        assert not route.called
+
+        monkeypatch.setattr(get_settings(), "musicbrainz_contact", "me@example.org")
+        musicbrainz.forget_contact()
         route.side_effect = [
             httpx.Response(503, headers={"Retry-After": "2"}),
             httpx.Response(503),
@@ -343,14 +352,11 @@ async def test_musicbrainz_busy_waits_and_tries_again(monkeypatch: pytest.Monkey
             groups = await musicbrainz.release_groups(http, RADIOHEAD)
         assert [g["title"] for g in groups] == ["Kid A"]
         assert waits == [2.0, 10.0]  # what it said, then the second wait of our own
-        # The User-Agent names Plekstender; a contact only when the admin set one.
+        # The User-Agent names Plekstender, with the admin's contact.
         assert route.calls.last.request.headers["user-agent"].startswith("Plekstender/")
-        assert "@" not in route.calls.last.request.headers["user-agent"]
 
         waits.clear()
         route.side_effect = [httpx.Response(503)] * 4
-        monkeypatch.setattr(get_settings(), "musicbrainz_contact", "me@example.org")
-        musicbrainz.forget_contact()
         async with httpx.AsyncClient() as http:
             with pytest.raises(musicbrainz.MusicBrainzError, match="busy"):
                 await musicbrainz.release_groups(http, RADIOHEAD)

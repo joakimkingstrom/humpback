@@ -200,10 +200,14 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "achievements": True,
         "player": {
             "tap": "one",
+            "hold": "next",
+            "hold_ms": 1000,
+            "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
             "track_list": "flip",
             "sidebar": True,
+            "artist_hero": "standard",
             "fades": True,
             "fade_seconds": 15,
             "skip_fade": False,
@@ -250,6 +254,9 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
+        "play_home_boxes": {},
+        "today_charts": ["billboard", "uk", "se"],
+        "tour_offered": False,
     }
     saved = await owner.put("/api/auth/me/preferences", json={"accent": "#3e63dd"}, headers=CSRF)
     assert saved.status_code == 200
@@ -269,10 +276,14 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "achievements": True,
         "player": {
             "tap": "one",
+            "hold": "next",
+            "hold_ms": 1000,
+            "hold_swap": False,
             "mini_size": "m",
             "cover_side": "left",
             "track_list": "flip",
             "sidebar": True,
+            "artist_hero": "standard",
             "fades": True,
             "fade_seconds": 15,
             "skip_fade": False,
@@ -319,9 +330,31 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         "play_home": None,
         "tracks_view": None,
         "play_home_sizes": {},
+        "play_home_boxes": {},
+        "today_charts": ["billboard", "uk", "se"],
+        "tour_offered": None,
     }
     # Another browser: a new session for the same account sees it.
     again, _ = await sign_in(app, plex, "owner-token")
     assert (await again.get("/api/auth/me")).json()["preferences"]["accent"] == "#3e63dd"
     bad = await owner.put("/api/auth/me/preferences", json={"accent": "blue"}, headers=CSRF)
     assert bad.status_code == 422
+    # Home widgets: a third, a half, two thirds or the whole width; one to three rows.
+    boxes = {"played": {"w": 6, "h": 2}, "repeat": {"w": 2, "h": 1}, "added": {"w": 4, "h": 1}}
+    ok = await owner.put("/api/auth/me/preferences", json={"play_home_boxes": boxes}, headers=CSRF)
+    assert ok.json()["preferences"]["play_home_boxes"] == boxes
+    for box in ({"w": 5, "h": 1}, {"w": 3, "h": 4}):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"play_home_boxes": {"x": box}}, headers=CSRF
+        )
+        assert refused.status_code == 422
+    # A hold: from 0.7 to 3 seconds.
+    held = await owner.put(
+        "/api/auth/me/preferences", json={"player": {"hold_ms": 700}}, headers=CSRF
+    )
+    assert held.json()["preferences"]["player"]["hold_ms"] == 700
+    for ms in (600, 3500):
+        refused = await owner.put(
+            "/api/auth/me/preferences", json={"player": {"hold_ms": ms}}, headers=CSRF
+        )
+        assert refused.status_code == 422

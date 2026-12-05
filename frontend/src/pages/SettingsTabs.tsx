@@ -10,6 +10,7 @@ import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
+import { YourNewsFeedsCard } from '../components/News'
 import { useTheme } from '../theme'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
@@ -67,6 +68,22 @@ function usePut() {
   return [settings, (patch: Partial<PlayerSettings>) => save.mutate({ player: { ...settings, ...patch } })] as const
 }
 
+const HOLD_LENGTHS: { value: number; label: string }[] = [
+  { value: 700, label: '0.7 seconds' },
+  { value: 1000, label: '1 second' },
+  { value: 1500, label: '1.5 seconds' },
+  { value: 2000, label: '2 seconds' },
+  { value: 3000, label: '3 seconds' },
+]
+
+const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
+  { value: 'next', label: 'Play next' },
+  { value: 'queue', label: 'Add to the queue' },
+  { value: 'menu', label: 'Open the quick menu' },
+  { value: 'artist', label: 'Go to the artist' },
+  { value: 'album', label: 'Go to the album' },
+]
+
 function Playing() {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
@@ -91,6 +108,46 @@ function Playing() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">A right click opens the quick menu either way.</p>
+      </Card>
+      <Card title="Click and hold">
+        <div className="space-y-4 text-sm">
+          <div className="flex items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span id="hold-does" className="block font-medium">
+                Holding a track, an album or an artist
+              </span>
+              <span className="block text-muted">With a mouse or a finger, anywhere in Play. A ring fills while you hold, and a note says what it did.</span>
+            </span>
+            <span className="shrink-0">
+              <Select<PlayerSettings['hold']> labelledBy="hold-does" size="sm" value={settings.hold} options={HOLDS} onChange={(hold) => put({ hold })} />
+            </span>
+          </div>
+          <div className="flex items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span id="hold-ms" className="block font-medium">
+                How long
+              </span>
+              <span className="block text-muted">Until a hold does its thing (a click is anything shorter).</span>
+            </span>
+            <span className="shrink-0">
+              <Select<number> labelledBy="hold-ms" size="sm" value={settings.hold_ms} options={HOLD_LENGTHS} onChange={(hold_ms) => put({ hold_ms })} />
+            </span>
+          </div>
+          <div className={`flex items-start justify-between gap-4 ${settings.tap === 'two' ? 'pointer-events-none opacity-50' : ''}`}>
+            <span className="min-w-0">
+              <span id="hold-swap" className="block font-medium">
+                Swap them
+              </span>
+              <span className="block text-muted">
+                A click on a track does what holding does, and holding it plays it. With nothing playing yet, a click still plays.
+                {settings.tap === 'two' && ' (Not with 2-tap, where a click opens the menu.)'}
+              </span>
+            </span>
+            <span className="shrink-0">
+              <Switch on={settings.hold_swap} onChange={(hold_swap) => put({ hold_swap })} labelledBy="hold-swap" disabled={settings.tap === 'two'} />
+            </span>
+          </div>
+        </div>
       </Card>
       <Card title="Listening history">
         <label className="flex items-start gap-3 text-sm">
@@ -376,6 +433,22 @@ function Layout() {
             </span>
           </span>
         </label>
+        <div className="mt-4">
+          {row(
+            'Artist pictures',
+            'How much of the picture an artist’s page shows at first: the usual height, half as tall again, or the whole picture. The button on the picture changes it, and it’s remembered.',
+            <Segmented
+              label="Artist pictures"
+              value={settings.artist_hero}
+              options={[
+                ['standard', 'Standard'],
+                ['large', '1½ times'],
+                ['whole', 'Whole'],
+              ]}
+              onChange={(artist_hero) => put({ artist_hero })}
+            />,
+          )}
+        </div>
       </Card>
       <Card title="Now playing">
         <div className="space-y-4">
@@ -472,7 +545,7 @@ export function CommonSettingsPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Theme</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-          <ThemeOptions />
+          <ThemeOptions about />
           <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
             <input
               type="checkbox"
@@ -492,21 +565,6 @@ export function CommonSettingsPage() {
               </span>
             </span>
           </label>
-          <label className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={prefs?.cover_colours === true}
-              onChange={(e) => save.mutate({ cover_colours: e.target.checked })}
-            />
-            <span>
-              <span className="font-medium">Colours from what's playing</span>
-              <span className="block text-xs text-muted">
-                The whole app takes its colours from the cover that's playing: the accent, and a tint of the background,
-                changing slowly from track to track. Pausing keeps them; stopping goes back to your own.
-              </span>
-            </span>
-          </label>
           </Card>
         </div>
       </section>
@@ -514,6 +572,8 @@ export function CommonSettingsPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Appearance</h2>
         <AppearancePage />
       </section>
+      {/* (Only while news is on.) */}
+      <YourNewsFeedsCard />
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
         <ServersPage />

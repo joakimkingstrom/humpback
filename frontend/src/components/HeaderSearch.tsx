@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import type { Schemas } from '../api/client'
 import { useActiveServer, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
+import { menuProps, type MenuTarget } from '../player/quickMenu'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -16,6 +17,13 @@ function hrefOf(hit: Hit): string {
   if (hit.kind === 'artist') return `/library/artists/${hit.rating_key}`
   if (hit.kind === 'album') return `/library/albums/${hit.rating_key}`
   return hit.album_rating_key ? `/library/albums/${hit.album_rating_key}` : '/library'
+}
+
+/** Its quick menu (a right click, or a hold). */
+function targetOf(hit: Hit, serverId: number): MenuTarget {
+  if (hit.kind === 'artist') return { kind: 'artist', serverId, key: hit.rating_key, title: hit.title, thumb: hit.thumb }
+  if (hit.kind === 'album') return { kind: 'album', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
+  return { kind: 'song', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, albumKey: hit.album_rating_key, thumb: hit.thumb }
 }
 
 function useDebounced(value: string, ms: number): string {
@@ -115,13 +123,23 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                   <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
                   {group.map((hit) => {
                     const i = hits.indexOf(hit)
+                    const menu = active ? menuProps(targetOf(hit, active.id)) : null
                     return (
                       <div
                         key={`${kind}-${hit.rating_key}`}
                         id={`${id}-${i}`}
                         role="option"
                         aria-selected={i === at}
-                        onPointerDown={(e) => e.preventDefault()}
+                        data-click="open"
+                        {...menu}
+                        onContextMenu={(e) => {
+                          menu?.onContextMenu(e)
+                          setOpen(false)
+                        }}
+                        onPointerDown={(e) => {
+                          e.preventDefault()
+                          menu?.onPointerDown(e)
+                        }}
                         onClick={() => go(hit)}
                         onPointerEnter={() => setAt(i)}
                         className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 ${i === at ? 'bg-surface-2' : ''}`}
@@ -152,7 +170,7 @@ export function HeaderSearch() {
   const [phoneOpen, setPhoneOpen] = useState(false)
   return (
     <>
-      <SearchField className="hidden w-48 md:block lg:w-56" />
+      <SearchField className="hidden w-48 md:block lg:w-auto lg:min-w-56 lg:max-w-96 lg:flex-1" />
       <button
         type="button"
         aria-label="Search"

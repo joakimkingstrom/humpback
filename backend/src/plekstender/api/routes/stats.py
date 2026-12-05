@@ -6,8 +6,8 @@ import datetime as dt
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import and_, func, select
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.auth import load_preferences
@@ -18,6 +18,9 @@ from plekstender.api.schemas import (
     CountryListensOut,
     PlaceDetailOut,
     PlacesOut,
+    ScrobbledArtistOut,
+    ScrobbledChoiceIn,
+    ScrobbledChoiceOut,
     SkippedItemOut,
     SkipRateOut,
     SkipsOut,
@@ -27,10 +30,17 @@ from plekstender.api.schemas import (
     StatsTotals,
     TopItemOut,
 )
-from plekstender.db.models import Listen
+from plekstender.db.models import (
+    Artist,
+    Listen,
+    ScrobbledArtistChoice,
+    UserItemState,
+    UserServer,
+)
 from plekstender.history import places, stats
 from plekstender.history.geo import ATTRIBUTION
 from plekstender.history.stats import RANGE_PATTERN, Period, StatsError
+from plekstender.worker import enqueue_listen_counts
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -122,6 +132,110 @@ async def overview(
         longest_streak=longest,
         first_listen_at=first,
     )
+
+
+@router.get("/missing-artists", response_model=list[ScrobbledArtistOut])
+async def missing_artists(
+    db: DbDep,
+    user: UserDep,
+    server_id: int,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> list[ScrobbledArtistOut]:
+    """The artists you've listened to most (scrobbles included) who aren't in the library."""
+    library = await get_user_server(db, user, server_id)
+    found = await stats.missing_artists(db, user.id, library.server_id, limit)
+    return [
+        ScrobbledArtistOut(
+            key=a.key, name=a.name, listens=a.listens, last_listened_at=a.last_listened_at
+        )
+        for a in found
+    ]
+
+
+@router.get("/missing-artists/choices", response_model=list[ScrobbledChoiceOut])
+async def scrobbled_choices(db: DbDep, user: UserDep) -> list[ScrobbledChoiceOut]:
+    """The artists hidden from Scrobbled, not in your library, and the ones linked to one of
+    the library's artists."""
+    rows = await db.execute(
+        select(ScrobbledArtistChoice, Artist.title)
+        .outerjoin(
+            Artist,
+            and_(
+                Artist.server_id == ScrobbledArtistChoice.server_id,
+                Artist.rating_key == ScrobbledArtistChoice.rating_key,
+            ),
+        )
+        .where(ScrobbledArtistChoice.user_id == user.id)
+        .order_by(ScrobbledArtistChoice.chosen_at.desc())
+    )
+    # (The server as the app knows it: the user's connection to it.)
+    mine = {
+        server: own
+        for own, server in await db.execute(
+            select(UserServer.id, UserServer.server_id).where(UserServer.user_id == user.id)
+        )
+    }
+    out: list[ScrobbledChoiceOut] = []
+    for c, title in rows.all():
+        out.append(
+            ScrobbledChoiceOut(
+                key=c.artist_key,
+                name=c.name,
+                hidden=c.hidden,
+                server_id=mine.get(c.server_id) if c.server_id is not None else None,
+                rating_key=c.rating_key,
+                linked_to=title,
+            )
+        )
+    return out
+
+
+@router.put("/missing-artists/choices", status_code=status.HTTP_204_NO_CONTENT)
+async def choose_scrobbled(body: ScrobbledChoiceIn, db: DbDep, user: UserDep) -> Response:
+    """Hide an artist from the list, link them to one of the library's artists (their listens
+    count as that artist's from then on), or clear that (back on the list)."""
+    found = await db.get(ScrobbledArtistChoice, (user.id, body.key))
+    if body.choice == "clear":
+        if found is not None:
+            await db.delete(found)
+    else:
+        server_id = rating_key = to_key = None
+        if body.choice == "link":
+            if body.server_id is None or body.rating_key is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which artist?")
+            us = await get_user_server(db, user, body.server_id)
+            artist = await db.scalar(
+                select(Artist)
+                .join(
+                    UserItemState,
+                    and_(
+                        UserItemState.user_id == user.id,
+                        UserItemState.server_id == Artist.server_id,
+                        UserItemState.rating_key == Artist.rating_key,
+                    ),
+                )
+                .where(Artist.server_id == us.server_id, Artist.rating_key == body.rating_key)
+            )
+            if artist is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+            server_id, rating_key, to_key = us.server_id, artist.rating_key, artist.name_key
+        values = {
+            "name": body.name,
+            "hidden": body.choice == "hide",
+            "server_id": server_id,
+            "rating_key": rating_key,
+            "to_key": to_key,
+            "chosen_at": dt.datetime.now(dt.UTC),
+        }
+        if found is None:
+            db.add(ScrobbledArtistChoice(user_id=user.id, artist_key=body.key, **values))
+        else:
+            for k, v in values.items():
+                setattr(found, k, v)
+    await db.commit()
+    # (A link changes whose listens are whose: the counts are worked out again.)
+    await enqueue_listen_counts([user.id])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/activity", response_model=StatsActivityOut)

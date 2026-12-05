@@ -91,11 +91,13 @@ const festival = {
 let settings: typeof base = base
 let feeds: Record<string, unknown>[] = []
 let calendarMade: string | null = null
+let hidden = new Set<number>()
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
 beforeEach(() => {
   settings = base
   feeds = []
+  hidden = new Set()
   festival.got_ticket = false
   fetchMock = vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>(async (input) => {
     const request = typeof input === 'string' ? null : input
@@ -122,6 +124,14 @@ beforeEach(() => {
         return json({ playlist_id: 9, songs: 12, missing: 2 })
       case '/api/live/stars':
         return new Response(null, { status: 204 })
+      case '/api/live/hidden': {
+        const body = await request!.clone().json()
+        for (const id of body.ids) {
+          if (body.hidden) hidden.add(id)
+          else hidden.delete(id)
+        }
+        return new Response(null, { status: 204 })
+      }
       case '/api/live/calendar':
         if (request?.method === 'POST') {
           calendarMade = '2026-11-23T10:00:00Z'
@@ -140,13 +150,15 @@ beforeEach(() => {
         return json([{ name: 'Stockholm, Stockholm County, Sweden', latitude: 59.33, longitude: 18.07, country: 'SE' }])
       case '/api/live/shows': {
         const artist = url.searchParams.get('artist')
-        const shows = [concert, festival].filter((s) => !artist || s.artists.some((a) => a.name === artist))
+        const shown = (s: { ids: number[] }) => !s.ids.some((id) => hidden.has(id))
+        const shows = [concert, festival].filter((s) => shown(s) && (!artist || s.artists.some((a) => a.name === artist)))
         const venue = url.searchParams.get('venue')
         if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new))
         return json({
           shows: shows.filter((s) => !venue || s.venue === venue),
           artists: [{ name: 'Radiohead', shows: 1 }, { name: 'Portishead', shows: 1 }],
           venues: [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }],
+          hidden: [concert, festival].filter((s) => !shown(s)).map((s) => ({ ...s, hidden: true })),
         })
       }
       default:
@@ -280,6 +292,28 @@ describe('LivePage', () => {
       'href',
       'https://www.songkick.com/search?type=artists&query=Portishead',
     )
+  })
+
+  it('hides a gig, and shows it again from Hidden at the bottom', async () => {
+    settings = placed
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /^Hide Radiohead on / }))
+    await vi.waitFor(async () => {
+      const put = requestsTo('/api/live/hidden').at(-1)
+      expect(put && (await put.clone().json())).toEqual({ ids: [1, 3], hidden: true })
+    })
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: 'Radiohead' })).not.toBeInTheDocument())
+    // Folded away at the bottom, with Unhide.
+    fireEvent.click(await screen.findByRole('button', { name: 'Hidden (1)' }))
+    const list = screen.getByRole('list', { name: 'Hidden gigs' })
+    expect(within(list).queryByRole('button', { name: 'Star' })).not.toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Unhide Radiohead' }))
+    await vi.waitFor(async () => {
+      const put = requestsTo('/api/live/hidden').at(-1)
+      expect(put && (await put.clone().json())).toEqual({ ids: [1, 3], hidden: false })
+    })
+    expect(await screen.findByRole('link', { name: 'Radiohead' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Hidden/ })).not.toBeInTheDocument()
   })
 
   it('shows a new private calendar address once, to subscribe to', async () => {

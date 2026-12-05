@@ -48,7 +48,7 @@ async def heard_lately(
         )
     )
     out: dict[int, float] = {}
-    for key, at in rows.tuples():
+    for key, at in rows.all():
         if at is None:
             continue
         if at.tzinfo is None:

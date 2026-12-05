@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
@@ -6,7 +6,10 @@ import { imageUrl } from '../api/library'
 import type { QueueItem } from '../api/player'
 import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
-import { jumpTo, showError, usePlayer, type PlayerState } from '../player/engine'
+import { canEditQueue, jumpTo, moveQueueItem, removeWithUndo, setItemRating, showError, usePlayer, type PlayerState } from '../player/engine'
+import { openQuickMenu } from '../player/quickMenu'
+import { RateStars } from './RateStars'
+import { useSwipeAway, type Upright } from './swipeAway'
 import { saveThisSession } from '../player/sessions'
 import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
 import { Sizer } from './Sizer'
@@ -53,14 +56,13 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         </Tooltip>
       </div>
       {now && (
-        <ol>
+        // (A container: wide enough, each track's stars show.)
+        <ol className="@container">
           {before.map((x) => (
             <QueueRow key={x.item_id} serverId={player.serverId!} item={x} faded dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
           ))}
           <QueueRow ref={nowRow} serverId={player.serverId!} item={now} now dj={player.dj.includes(now.item_id)} moar={player.moar.includes(now.item_id)} />
-          {after.map((x) => (
-            <QueueRow key={x.item_id} serverId={player.serverId!} item={x} dj={player.dj.includes(x.item_id)} moar={player.moar.includes(x.item_id)} />
-          ))}
+          <Ahead player={player} now={now} after={after} />
         </ol>
       )}
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
@@ -124,6 +126,76 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
   )
 }
 
+/** What's next: each can be dragged by its handle to another place (or moved with the arrow
+ * keys on it), and swiped right to take it out, when the queue can be changed. */
+function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; after: QueueItem[] }) {
+  const editable = canEditQueue(player)
+  // The one being dragged, and where it would go (its place among the rest).
+  const [drag, setDrag] = useState<{ id: number; over: number } | null>(null)
+  const placeAt = (from: Element, y: number, id: number) => {
+    const others = [...(from.closest('ol')?.querySelectorAll<HTMLElement>('[data-ahead]') ?? [])].filter((r) => r.dataset.ahead !== String(id))
+    const i = others.findIndex((r) => y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)
+    return i === -1 ? others.length : i
+  }
+  /** Moves it to that place among the rest (0: straight after the one playing). */
+  const moveTo = (id: number, place: number) => {
+    const rest = after.filter((x) => x.item_id !== id)
+    const afterItem = place <= 0 ? now.item_id : rest[Math.min(place, rest.length) - 1].item_id
+    moveQueueItem(id, afterItem).catch((error) => showError(errorMessage(error)))
+  }
+  // (Where it'd go, as it's dragged: also kept here, for the drop.)
+  const over = useRef<number | null>(null)
+  const grip = (x: QueueItem, i: number): Grip | null =>
+    editable
+      ? {
+          start: () => {
+            over.current = i
+            setDrag({ id: x.item_id, over: i })
+          },
+          move: (row, y) => {
+            over.current = placeAt(row, y, x.item_id)
+            setDrag({ id: x.item_id, over: over.current })
+          },
+          drop: () => {
+            if (over.current !== null && over.current !== i) moveTo(x.item_id, over.current)
+            over.current = null
+            setDrag(null)
+          },
+          cancel: () => {
+            over.current = null
+            setDrag(null)
+          },
+          step: (by) => {
+            const to = i + by
+            if (to >= 0 && to < after.length) moveTo(x.item_id, to)
+          },
+        }
+      : null
+  return (
+    <>
+      {after.map((x, i) => (
+        <QueueRow
+          key={x.item_id}
+          serverId={player.serverId!}
+          item={x}
+          dj={player.dj.includes(x.item_id)}
+          moar={player.moar.includes(x.item_id)}
+          grip={grip(x, i)}
+          dragging={drag?.id === x.item_id}
+          // (Where the one dragged would go: a line before this row, or after the last.)
+          dropBefore={drag !== null && drag.id !== x.item_id && drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)}
+          dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
+          onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
+        />
+      ))}
+    </>
+  )
+}
+
+/** Moving it: dragged (anywhere on it with a mouse; by its handle with a finger), or a step
+ * up or down (the arrow keys on its handle). */
+type Grip = Upright & { step: (by: -1 | 1) => void }
+
 function QueueRow({
   serverId,
   item,
@@ -131,6 +203,11 @@ function QueueRow({
   faded = false,
   dj = false,
   moar = false,
+  grip = null,
+  dragging = false,
+  dropBefore = false,
+  dropAfter = false,
+  onRemove,
   ref,
 }: {
   serverId: number
@@ -139,30 +216,116 @@ function QueueRow({
   faded?: boolean
   dj?: boolean
   moar?: boolean
+  /** Its handle, to drag it elsewhere (what's ahead, when the queue can be changed). */
+  grip?: Grip | null
+  dragging?: boolean
+  dropBefore?: boolean
+  dropAfter?: boolean
+  /** Swiped right (or "Remove" in its menu): taken out. */
+  onRemove?: () => void
   ref?: Ref<HTMLLIElement>
 }) {
   const src = imageUrl(serverId, item.thumb, 80)
+  const swipe = useSwipeAway<HTMLDivElement>(() => onRemove?.(), Boolean(onRemove), grip)
+  const menu = (e: ReactMouseEvent) => {
+    e.preventDefault()
+    openQuickMenu(
+      {
+        kind: 'song',
+        serverId,
+        key: item.rating_key,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        albumKey: item.album_rating_key,
+        artistKey: item.artist_rating_key,
+        thumb: item.thumb,
+        queueItem: item.item_id,
+      },
+      { x: e.clientX, y: e.clientY },
+    )
+  }
   return (
-    <li ref={ref}>
-      <button
-        type="button"
-        onClick={() => !now && jumpTo(item.item_id)}
-        aria-current={now ? 'true' : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 ${faded ? 'opacity-55' : ''} ${now ? 'bg-surface-2' : ''}`}
-      >
-        {src ? <img src={src} alt="" className="size-8 shrink-0 rounded object-cover" /> : <span className="size-8 shrink-0 rounded bg-surface-2" />}
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
-          <span className="block truncate text-xs text-muted">{item.artist}</span>
+    <li ref={ref} data-ahead={grip ? item.item_id : undefined} className={`relative ${dragging ? 'opacity-40' : ''}`} onContextMenu={menu}>
+      {dropBefore && <span aria-hidden className="absolute inset-x-2 -top-px z-[1] h-0.5 rounded bg-accent" />}
+      {dropAfter && <span aria-hidden className="absolute inset-x-2 -bottom-px z-[1] h-0.5 rounded bg-accent" />}
+      {/* (Behind it as it's swiped away: what letting go does.) */}
+      {swipe.offset > 0 && (
+        <span aria-hidden className="absolute inset-0 flex items-center gap-1.5 rounded-lg bg-danger/85 px-3 text-xs font-semibold text-white">
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />
+          </svg>
+          Remove
         </span>
-        {dj && (
-          <Tooltip content="Put in by the DJ, to lead the way">
-            <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
+      )}
+      <div
+        ref={swipe.ref}
+        {...swipe.handlers}
+        style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
+        className={`group relative flex items-center rounded-lg ${swipe.offset ? 'bg-surface-2' : 'transition-transform duration-200'} ${now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
+      >
+        {grip && (
+          <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here">
+            <button
+              type="button"
+              aria-label={`Move ${item.title}`}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.preventDefault()
+                e.stopPropagation()
+                e.currentTarget.setPointerCapture?.(e.pointerId)
+                grip.start()
+              }}
+              onPointerMove={(e) => e.currentTarget.hasPointerCapture?.(e.pointerId) && grip.move(e.currentTarget, e.clientY)}
+              onPointerUp={(e) => {
+                e.stopPropagation()
+                grip.drop()
+              }}
+              onPointerCancel={grip.cancel}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                e.preventDefault()
+                grip.step(e.key === 'ArrowUp' ? -1 : 1)
+              }}
+              // (In the panel's margin, so the rows stay in line with the one playing.)
+              className="absolute -left-2 top-1/2 z-[1] flex h-8 w-2.5 -translate-y-1/2 cursor-grab touch-none items-center justify-center text-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing"
+            >
+              <svg viewBox="0 0 8 14" className="h-3.5 w-2" fill="currentColor" aria-hidden>
+                <circle cx="2" cy="2" r="1.2" />
+                <circle cx="6" cy="2" r="1.2" />
+                <circle cx="2" cy="7" r="1.2" />
+                <circle cx="6" cy="7" r="1.2" />
+                <circle cx="2" cy="12" r="1.2" />
+                <circle cx="6" cy="12" r="1.2" />
+              </svg>
+            </button>
           </Tooltip>
         )}
-        {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
-        <span className="text-xs text-muted tabular-nums">{formatDuration(item.duration_ms)}</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => !swipe.swiped() && !now && jumpTo(item.item_id)}
+          data-click={now ? undefined : 'play'}
+          aria-current={now ? 'true' : undefined}
+          className={`flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left ${faded ? 'opacity-55' : ''}`}
+        >
+          {src ? <img src={src} alt="" draggable={false} className="size-8 shrink-0 rounded object-cover" /> : <span className="size-8 shrink-0 rounded bg-surface-2" />}
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate text-sm ${now ? 'font-semibold text-accent' : ''}`}>{item.title}</span>
+            <span className="block truncate text-xs text-muted">{item.artist}</span>
+          </span>
+          {dj && (
+            <Tooltip content="Put in by the DJ, to lead the way">
+              <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">DJ</span>
+            </Tooltip>
+          )}
+          {moar && <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted">MOAR!</span>}
+        </button>
+        {/* (Its stars, once the queue is wide enough for them.) */}
+        <span className={`hidden shrink-0 @[22rem]:inline-flex ${faded ? 'opacity-55' : ''}`}>
+          <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3" onRated={(r) => setItemRating(item.rating_key, r)} />
+        </span>
+        <span className={`shrink-0 px-2 text-xs text-muted tabular-nums ${faded ? 'opacity-55' : ''}`}>{formatDuration(item.duration_ms)}</span>
+      </div>
     </li>
   )
 }

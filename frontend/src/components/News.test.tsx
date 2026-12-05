@@ -1,0 +1,68 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { NewsAdminCard, NewsList } from './News'
+
+const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
+let on: boolean
+let sent: unknown[]
+const story = (id: number, title: string, artists: { rating_key: number; name: string }[] = []) => ({
+  id,
+  title,
+  link: `https://news.example.com/${id}`,
+  summary: null,
+  site: 'The Guardian (Music)',
+  published_at: '2026-12-04T10:00:00Z',
+  picture: id === 1,
+  artists,
+})
+
+beforeEach(() => {
+  on = true
+  sent = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      if (url.pathname === '/api/news') return json({ enabled: on, stories: on ? [story(1, "Radiohead's new album", [{ rating_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [] })
+      if (url.pathname.startsWith('/api/news/admin')) {
+        if (input.method === 'PUT') sent.push([url.pathname, await input.json()])
+        return json({ enabled: on, feeds: [{ id: null, url: 'https://www.theguardian.com/music/rss', title: 'The Guardian (Music)', suggested: 'guardian', enabled: false, fetched_at: null, error: null, stories: 0 }] })
+      }
+      return json({})
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const show = (ui: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+it('lists the stories, the ones about your artists marked, each opening on its site', async () => {
+  show(<NewsList serverId={1} />)
+  const link = await screen.findByRole('link', { name: /Radiohead's new album/ })
+  expect(link.getAttribute('href')).toBe('https://news.example.com/1')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(screen.getByText('Radiohead')).toBeTruthy()
+  expect(link.querySelector('img')?.getAttribute('src')).toBe('/api/news/stories/1/picture')
+})
+
+it('says when news is off', async () => {
+  on = false
+  show(<NewsList serverId={1} />)
+  expect(await screen.findByText(/Music news is off on this server/)).toBeTruthy()
+})
+
+it('lets an admin switch news and a suggested feed on', async () => {
+  show(<NewsAdminCard />)
+  fireEvent.click(await screen.findByRole('switch', { name: 'The Guardian (Music): on or off' }))
+  await waitFor(() => expect(sent.at(-1)).toEqual(['/api/news/admin/suggested/guardian', { enabled: true }]))
+})

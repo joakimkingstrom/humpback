@@ -30,6 +30,7 @@ from plekstender.db.instance import (
     get_jambase_api_key,
     get_jambase_usage,
     get_lastfm_api_key,
+    get_musicbrainz_contact,
     get_setlistfm_api_key,
     get_spotify_app,
     get_ticketmaster_api_key,
@@ -166,6 +167,19 @@ async def instance_connections(
     simple(
         "AcoustID", (await get_acoustid_api_key(db, settings))[0] is not None, f"{SERVICES}/files"
     )
+    # (Nothing is sent to MusicBrainz without a contact: covers, releases and band members
+    # wait for it, so admins are told.)
+    if (await get_musicbrainz_contact(db, settings))[0]:
+        out.append(instance("MusicBrainz", "ok", None, f"{SERVICES}/musicbrainz"))
+    else:
+        out.append(
+            instance(
+                "MusicBrainz",
+                "warning",
+                "Needs a contact: nothing is asked of it until one is set",
+                f"{SERVICES}/musicbrainz",
+            )
+        )
     if tailscale.available(settings):  # only with its container (the compose profile)
         serve, funnel = tailscale.read_serve(settings)
         try:

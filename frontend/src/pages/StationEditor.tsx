@@ -15,7 +15,7 @@ import { Button, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { DIALS, NO_DIALS } from '../dials'
 import { startStation } from '../player/engine'
-import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_NAMES, sourceText } from '../player/stations'
+import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
 
 /**
  * A station of yours, made or edited (as in the Play mockup's radio station editor): its name
@@ -125,6 +125,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               label="Plays from"
               value={d.source.kind}
               options={Object.entries(SOURCE_NAMES) as [Source['kind'], string][]}
+              tips={SOURCE_ABOUT}
               onChange={(kind) => put({ source: { kind } })}
               className="flex-wrap"
             />
@@ -408,7 +409,7 @@ function SourcePick({ serverId, source, onChange }: { serverId: number; source: 
   const search = usePlaylistSearch(serverId, ['artist', 'song'].includes(source.kind) ? term : '')
   const albums = useLibraryAlbums(serverId, source.kind === 'album' ? term : '', 'artist', null, null)
   const playlists = usePlaylists(serverId)
-  if (source.kind === 'library' || source.kind === 'rediscover') return null
+  if (source.kind === 'library' || source.kind === 'rediscover' || source.kind === 'unheard') return null
   if (source.kind === 'playlist') {
     const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
     if (!options.length) return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>
