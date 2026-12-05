@@ -7,11 +7,13 @@ import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
+import { useEqualiser } from '../player/equaliser'
 import {
   browserPlays,
   current,
   cycleRepeat,
   dismissError,
+  equalised,
   levelOfTrack,
   next,
   previous,
@@ -331,13 +333,15 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
+  useEqualiser() // (drawn again when it's changed)
   if (!label) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
-  // that, levelled; yellow: lossless but resampled or converted; orange: lossy).
+  // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
   const level = levelOfTrack(item)
-  const how = summary(item, out, target, browserPlays(item), level)
+  const eq = equalised()
+  const how = summary(item, out, target, browserPlays(item), level, eq)
   return (
     <>
       <Tooltip content={`Signal path · ${how}`} className="shrink-0">
@@ -346,9 +350,9 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          data-grade={grade(item, out, target, level !== null)}
+          data-grade={grade(item, out, target, level !== null || eq)}
           className={`rounded border-[1.5px] px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[17px]' : 'text-[10px]'} ${
-            GRADE_PILL[grade(item, out, target, level !== null)]
+            GRADE_PILL[grade(item, out, target, level !== null || eq)]
           } ${open ? 'text-text' : 'text-muted hover:text-text'}`}
         >
           {label}
@@ -382,7 +386,9 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
   const level = levelOfTrack(item)
-  const steps = signalPath(item, out, target, level)
+  useEqualiser()
+  const eq = equalised()
+  const steps = signalPath(item, out, target, level, eq)
   useLayoutEffect(() => {
     const el = box.current
     const r = anchor?.getBoundingClientRect()
@@ -429,7 +435,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item), level)}</p>
+      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item), level, eq)}</p>
     </div>,
     document.body,
   )

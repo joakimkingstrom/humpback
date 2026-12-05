@@ -10,6 +10,21 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender.kept import Kept
+
+# Each count reads every track the person can see (a tenth to a third of a second for a
+# large library), and it's asked for on every load of Play's home and by every open tab's
+# achievements: under load it was over a third of all the database's work. The numbers move
+# slowly (a song heard for the first time), so each person's are kept an hour, in each
+# process.
+_kept: Kept[tuple[int, int]] = Kept(keep_for=3600.0)
+
+
+def forget() -> None:
+    """(For tests: nothing kept.)"""
+    _kept.forget()
+
+
 _HEARD = """
     SELECT count(*) AS songs, count(*) FILTER (WHERE heard) AS heard
     FROM (
@@ -27,13 +42,16 @@ async def heard_so_far(
     db: AsyncSession, user_id: int, server_id: int | None = None, sections: list[str] | None = None
 ) -> tuple[int, int]:
     """(songs heard, songs) in one server's libraries, or in everything the person can see."""
+    key = ("songs", user_id, server_id, tuple(sections or []))
+    if (known := _kept.get(key)) is not None:
+        return known
     where = "true"
     params: dict[str, Any] = {"user_id": user_id}
     if server_id is not None:
         where = "t.server_id = :server_id AND t.section_key = ANY(:sections)"
         params |= {"server_id": server_id, "sections": sections or []}
     row = (await db.execute(text(_HEARD.format(where=where)), params)).one()
-    return int(row.heard), int(row.songs)
+    return _kept.put(key, (int(row.heard), int(row.songs)))
 
 
 def share(heard: int, songs: int) -> int:
@@ -71,7 +89,10 @@ async def heard_items(
         "artist": ("artists", "artist_rating_key"),
         "album": ("albums", "album_rating_key"),
     }[kind]
+    key = (kind, user_id, server_id, tuple(sections))
+    if (known := _kept.get(key)) is not None:
+        return known
     params = {"user_id": user_id, "server_id": server_id, "sections": sections}
     query = text(_HEARD_ITEMS.format(table=table, link=link))
     row = (await db.execute(query, params)).one()
-    return int(row.heard), int(row.items)
+    return _kept.put(key, (int(row.heard), int(row.items)))

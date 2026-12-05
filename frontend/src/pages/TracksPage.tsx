@@ -89,6 +89,7 @@ const COLUMNS: Record<ColumnId, Column> = {
   year: { label: 'Year', width: 72, sort: 'year', right: true, cell: (r) => r.year ?? dash },
   length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
   plays: { label: 'Plays', width: 72, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
+  recent: { label: 'Last 30 days', width: 108, sort: 'recent', most: true, right: true, cell: (r) => (r.recent_plays ? formatCount(r.recent_plays) : dash) },
   last_played: { label: 'Last played', width: 132, sort: 'last_played', most: true, cell: (r) => (r.last_played ? formatRelative(r.last_played) : dash) },
   rating: {
     label: 'Rating',
@@ -136,6 +137,22 @@ function cleaned(view: TracksView | null | undefined): TracksView {
   if (!columns.some((c) => c.id === 'title')) columns.unshift({ id: 'title', width: COLUMNS.title.width })
   const sort = Object.values(COLUMNS).some((c) => c.sort === view.sort) ? view.sort : 'artist'
   return { columns, sort, desc: view.desc }
+}
+
+/** The column the address asks the list to be sorted by (`?sort=recent`: On repeat's title
+ * links here), if it is one. */
+function askedColumn(params: URLSearchParams): ColumnId | null {
+  const asked = params.get('sort')
+  return (asked && ALL.find((id) => COLUMNS[id].sort === asked)) || null
+}
+
+/** The view as it's shown: the person's own, or sorted as the address asks, with that column
+ * in it (after the last one). Nothing's saved by being shown. */
+function viewShown(view: TracksView, asked: ColumnId | null): TracksView {
+  if (!asked) return view
+  const col = COLUMNS[asked]
+  const columns = view.columns.some((c) => c.id === asked) ? view.columns : [...view.columns, { id: asked, width: col.width }]
+  return { columns, sort: col.sort!, desc: Boolean(col.most) }
 }
 
 export function TracksPage() {
@@ -196,18 +213,32 @@ function Tracks({ serverId }: { serverId: number }) {
   const me = useMe()
   const savePrefs = useSetPreferences()
   const [draft, setDraft] = useState<TracksView | null>(null)
-  const view = cleaned(draft ?? me.data?.preferences?.tracks_view)
+  const [params, setAddress] = useSearchParams()
+  const asked = askedColumn(params)
+  const view = viewShown(cleaned(draft ?? me.data?.preferences?.tracks_view), asked)
   const put = (next: TracksView, save = true) => {
     setDraft(next)
     if (save) savePrefs.mutate({ tracks_view: next })
+    // (Sorted another way by hand: the address no longer asks for its own.)
+    if (asked && (next.sort !== view.sort || next.desc !== view.desc))
+      setAddress(
+        (p) => {
+          const out = new URLSearchParams(p)
+          out.delete('sort')
+          return out
+        },
+        { replace: true },
+      )
   }
 
-  const [params, setAddress] = useSearchParams()
-  // (Each change kept in the browser as it's made: opened again without any, it's as it was.)
+  // (Each change kept in the browser as it's made: opened again without any, it's as it was.
+  // Not a sort the address asked for: that's for this visit.)
   const setParams: typeof setAddress = (next, options) =>
     setAddress((p) => {
       const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
-      saveFilters(out.toString())
+      const kept = new URLSearchParams(out as ConstructorParameters<typeof URLSearchParams>[0])
+      kept.delete('sort')
+      saveFilters(kept.toString())
       return out
     }, options)
   const { decade, ...filters } = filtersOf(params)

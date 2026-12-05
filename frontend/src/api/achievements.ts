@@ -13,12 +13,13 @@ export function useAchievements() {
   })
 }
 
-/** Unlocked ones not celebrated yet (checked every few minutes while the app is open). */
+/** Unlocked ones not celebrated yet (checked every quarter of an hour while the app is open:
+ * the server works the numbers out once an hour). */
 export function useNewAchievements(enabled: boolean) {
   return useQuery({
     queryKey: [...KEY, 'new'],
     enabled,
-    refetchInterval: 3 * 60_000,
+    refetchInterval: 15 * 60_000,
     queryFn: () => unwrap(api.GET('/api/achievements', { params: { query: { tz: localTimeZone(), new: true } } })),
   })
 }

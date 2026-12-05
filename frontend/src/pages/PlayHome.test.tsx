@@ -64,6 +64,12 @@ it('shows each widget in its own card, at its size', async () => {
   // (As many covers as fit: here, with nothing measured, all of them.)
   await waitFor(() => expect(within(added).getAllByRole('listitem')).toHaveLength(8))
   expect(await within(yearAgo).findByText('Nothing played this week last year.')).toBeTruthy()
+  // Two titles lead to more of the same: On repeat to the tracks by their plays these 30 days,
+  // Rediscover to Play's own page. The others are plain titles.
+  const title = (name: string) => within(screen.getByRole('region', { name })).queryByRole('link', { name })
+  if (screen.queryByRole('region', { name: 'On repeat' })) expect(title('On repeat')).toHaveAttribute('href', '/play/tracks?sort=recent')
+  if (screen.queryByRole('region', { name: 'Rediscover' })) expect(title('Rediscover')).toHaveAttribute('href', '/play/rediscover')
+  expect(title('Recently added')).toBeNull()
 })
 
 it('edits in place: add at the top, size, and reset (asked first)', async () => {

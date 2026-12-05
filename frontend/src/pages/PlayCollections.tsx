@@ -37,7 +37,7 @@ function Picture({ serverId, c, className }: { serverId: number; c: PlexCollecti
   )
 }
 
-function PlayRound({ onClick, label, big = false }: { onClick: () => void; label: string; big?: boolean }) {
+export function PlayRound({ onClick, label, big = false }: { onClick: () => void; label: string; big?: boolean }) {
   return (
     <Tooltip content={label}>
       <button

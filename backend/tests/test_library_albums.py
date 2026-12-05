@@ -142,7 +142,7 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
 def test_narrower_jumps_under_a_letter() -> None:
     """A letter with many albums: the two-letter starts that exist; one holding over half of
     them is split by three letters; at most ten, in order; few albums: none."""
-    from plekstender.api.routes.library import letter_parts
+    from plekstender.api.routes.library.albums import letter_parts
 
     few = [(i, f"Lucky {i}") for i in range(5)]
     assert letter_parts(few) == []

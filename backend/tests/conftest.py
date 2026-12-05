@@ -76,6 +76,14 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     monkeypatch.setattr(artwork, "_font", lambda _file, size: ImageFont.load_default(max(1, size)))
 
 
+@pytest.fixture(autouse=True)
+def nothing_kept() -> None:
+    """What a process keeps for a while between requests starts empty in every test."""
+    from plekstender import kept
+
+    kept.forget_all()
+
+
 @pytest.fixture(scope="session")
 def migrated_db() -> None:
     import psycopg

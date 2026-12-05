@@ -16,7 +16,6 @@ from sqlalchemy.orm import aliased
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.library import _like, visible
 from plekstender.api.routes.previews import preview_out, visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -41,6 +40,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
+from plekstender.library.queries import like_pattern, visible
 from plekstender.plex.tv import PlexError
 from plekstender.previews import PreviewError, get_clip
 from plekstender.sync.parse import fold, normalise_artist, normalise_title
@@ -225,7 +225,9 @@ async def game_search(
     q = q.strip()
     if kind != "track" and len(q) < 1:
         return []
-    like = _like(q) if len(q) >= SHORT_QUERY else _like(q)[1:]  # "u2%": names starting so
+    like = (
+        like_pattern(q) if len(q) >= SHORT_QUERY else like_pattern(q)[1:]
+    )  # "u2%": names starting so
     if kind == "artist":
         state, cond, where = visible(Artist, user.id, us)
         rows = await db.scalars(
@@ -280,7 +282,7 @@ async def game_search(
     owner = aliased(Artist)
     filters = [*where]
     if q:
-        filters.append(Track.title.ilike(_like(q), escape="\\"))
+        filters.append(Track.title.ilike(like_pattern(q), escape="\\"))
     if artist is not None:
         filters.append(Track.artist_rating_key == artist)
     track_rows = await db.execute(

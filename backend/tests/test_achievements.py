@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
+from plekstender import kept
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import GameRound
 from tests.fakes import CSRF, FakePlex, sign_in
@@ -37,6 +38,12 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
              for i in range(1, 11)]
         )  # fmt: skip
         await db.commit()
+    # The numbers are worked out once an hour for each person: asked again at once, the game
+    # isn't in them yet, though what's unlocked already is as it is.
+    early = (await owner.get("/api/achievements", params={"new": True})).json()["items"]
+    assert "one-hit-wonder" in {a["id"] for a in early}
+    assert not {"sound-check", "brown-mms"} & {a["id"] for a in early}
+    kept.forget_all()
     new = (await owner.get("/api/achievements", params={"new": True})).json()["items"]
     # Heard so far: some of the library's songs played, so Needle Drop (5 %) and Opening Act
     # (10 %) too.
@@ -48,6 +55,7 @@ async def test_achievements(app: FastAPI, plex: FakePlex) -> None:
         "needle-drop",
         "opening-act",
     }
+    # Celebrated: gone from the new ones at once (that isn't kept).
     await owner.post("/api/achievements/seen", json={"ids": [a["id"] for a in new]}, headers=CSRF)
     assert (await owner.get("/api/achievements", params={"new": True})).json()["items"] == []
 

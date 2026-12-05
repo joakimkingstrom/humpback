@@ -319,6 +319,7 @@ TrackColumnId = Literal[
     "year",
     "length",
     "plays",
+    "recent",
     "last_played",
     "rating",
     "added",
@@ -339,7 +340,7 @@ class TracksColumn(BaseModel):
 class TracksView(BaseModel):
     """Play's Tracks page, as each person has it."""
 
-    columns: list[TracksColumn] = Field(min_length=1, max_length=15)  # (each column once)
+    columns: list[TracksColumn] = Field(min_length=1, max_length=20)  # (each column once)
     sort: str = Field(default="artist", max_length=20)
     desc: bool = False
 
@@ -909,6 +910,9 @@ class TrackRow(BaseModel):
     number: int | None
     duration_ms: int | None
     plays: int
+    recent_plays: int = Field(
+        default=0, description="Listens in the last 30 days (your history, Plex plays and imports)."
+    )
     last_played: dt.datetime | None = Field(description="In Plex, or in your listens.")
     user_rating: float | None = Field(description="0-10, as Plex has it.")
     added_at: dt.datetime | None

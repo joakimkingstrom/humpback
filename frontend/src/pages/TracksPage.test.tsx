@@ -7,7 +7,7 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const track = (i: number, title: string) => ({
   rating_key: 300 + i, title, artist: 'Massive Attack', artist_rating_key: 100, album_title: 'Mezzanine', album_rating_key: 200, album_thumb: null,
   year: 1998, disc: 1, number: i + 1, duration_ms: 379_000, plays: i, last_played: null, user_rating: null, added_at: null, popularity: 1200,
-  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null, versions: 1,
+  genres: ['Trip Hop'], format: 'flac', size: 40_000_000, lyrics: null, versions: 1, recent_plays: i * 4,
 })
 const rows = [track(0, 'Angel'), { ...track(1, 'Risingson'), versions: 3 }, track(2, 'Teardrop')]
 const versionsOf = [
@@ -219,4 +219,25 @@ it('opens with the filters last used (kept in the browser)', async () => {
   await show()
   await waitFor(() => expect(last().get('played')).toBe('no'))
   expect(last().get('format')).toBe('flac')
+})
+
+it('sorts as the address asks (On repeat: plays in the last 30 days), for this visit only', async () => {
+  localStorage.setItem('plekstender-tracks-filters', 'played=yes')
+  const table = await show('/play/tracks?sort=recent')
+  await within(table).findByText('Teardrop')
+  // Sorted by it, most first, with its column there (it isn't one of the standard ones), and
+  // without the filters last used.
+  expect(last().get('sort')).toBe('recent')
+  expect(last().get('desc')).toBe('true')
+  expect(last().get('played')).toBeNull()
+  const head = within(table).getByRole('columnheader', { name: /Last 30 days/ })
+  expect(head).toHaveAttribute('aria-sort', 'descending')
+  expect(within(table).getByText('8')).toBeTruthy() // (Teardrop's)
+  // Nothing was saved by looking, and the filters kept for next time are as they were.
+  expect(saved).toEqual([])
+  expect(localStorage.getItem('plekstender-tracks-filters')).toBe('played=yes')
+  // Sorted another way by hand: that's kept, as always.
+  fireEvent.click(within(table).getByRole('button', { name: 'Plays' }))
+  await waitFor(() => expect(last().get('sort')).toBe('plays'))
+  await waitFor(() => expect(saved.at(-1)?.tracks_view).toMatchObject({ sort: 'plays', desc: true }))
 })

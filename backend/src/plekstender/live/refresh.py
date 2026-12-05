@@ -25,7 +25,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from plekstender.api.routes.library import plays_of, visible
 from plekstender.config import Settings
 from plekstender.db.instance import (
     DataThistleTokens,
@@ -52,6 +51,7 @@ from plekstender.db.models import (
     LiveShow,
     UserServer,
 )
+from plekstender.library.queries import plays_of, visible
 from plekstender.live import datathistle, feeds, jambase, ticketmaster
 from plekstender.live.events import Event, Performer
 from plekstender.live.geocode import distance_km

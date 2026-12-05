@@ -98,8 +98,8 @@ def embedded(path: Path) -> tuple[bytes, str] | None:
             for block in blocks:
                 try:
                     pics.append(Picture(base64.b64decode(block)))
-                except ValueError, TypeError:
-                    continue
+                except ValueError, TypeError, mutagen.MutagenError:
+                    continue  # (not a picture block: the others are still read)
             pic = _front(pics)
             return (pic.data, pic.mime) if pic else None
     except Exception as exc:  # mutagen raises many kinds for broken files
@@ -201,8 +201,8 @@ def embed(path: Path, data: bytes | None, mime: str = "image/jpeg") -> None:
                 try:
                     if Picture(base64.b64decode(block)).type != FRONT:
                         blocks.append(block)
-                except ValueError, TypeError:
-                    continue
+                except ValueError, TypeError, mutagen.MutagenError:
+                    continue  # (not a picture block: it goes)
             if data is not None:
                 pic = Picture()
                 pic.type, pic.mime, pic.desc, pic.data = FRONT, mime, "", data
@@ -255,15 +255,25 @@ def needs_shrinking(
 # --- the store --------------------------------------------------------------------------------
 
 
+def write_whole(path: Path, data: bytes, temporary: Path | None = None) -> None:
+    """Write a file so it's there whole or not at all: beside it under another name first,
+    then moved over. If either step fails (a full disk), nothing half-written is left."""
+    temporary = temporary or path.with_suffix(".part")
+    try:
+        temporary.write_bytes(data)
+        temporary.replace(path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def keep(data_dir: Path, data: bytes) -> str:
     """Keep a picture (for undo); its SHA-1."""
     digest = sha1(data)
     path = data_dir / "pictures" / digest[:2] / digest
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".part")
-        temporary.write_bytes(data)
-        temporary.replace(path)
+        write_whole(path, data)
     return digest
 
 
@@ -288,9 +298,7 @@ def thumbnail(data_dir: Path, data: bytes, digest: str | None = None) -> str:
         except PictureError:
             return digest
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".part")
-        temporary.write_bytes(small)
-        temporary.replace(path)
+        write_whole(path, small)
     return digest
 
 

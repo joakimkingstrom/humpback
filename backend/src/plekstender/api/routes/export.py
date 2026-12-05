@@ -27,7 +27,6 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import aliased
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import visible
 from plekstender.api.routes.servers import get_user_server
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import (
@@ -41,6 +40,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
+from plekstender.library.queries import visible
 
 router = APIRouter(prefix="/api/servers/{server_id}/export", tags=["export"])
 

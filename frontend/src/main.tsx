@@ -45,6 +45,7 @@ const { PlaylistImagesPage } = pages(() => import('./pages/PlaylistImagesPage'),
 const { ProfilePage } = pages(() => import('./pages/ProfilePage'), 'ProfilePage')
 const { RatingsPage } = pages(() => import('./pages/RatingsPage'), 'RatingsPage')
 const { RediscoverPage } = pages(() => import('./pages/RediscoverPage'), 'RediscoverPage')
+const { PlayRediscoverPage } = pages(() => import('./pages/PlayRediscover'), 'PlayRediscoverPage')
 const { ReleasesPage } = pages(() => import('./pages/ReleasesPage'), 'ReleasesPage')
 const { RewindPage } = pages(() => import('./pages/RewindPage'), 'RewindPage')
 const { ScoresPage } = pages(() => import('./pages/ScoresPage'), 'ScoresPage')
@@ -123,6 +124,7 @@ const router = createBrowserRouter([
       { path: 'play/collections', element: <PlayCollectionsPage /> },
       { path: 'play/collections/:key', element: <PlayCollectionPage /> },
       { path: 'play/radios', element: <PlayRadiosPage /> },
+      { path: 'play/rediscover', element: <PlayRediscoverPage /> },
       { path: 'play/radios/:id', element: <StationEditorPage /> },
       { path: 'play/mixtape/:id', element: <MixTapeMakerPage /> },
       { path: 'play/mixtape/saved/:mix', element: <MixTapeMakerPage /> },

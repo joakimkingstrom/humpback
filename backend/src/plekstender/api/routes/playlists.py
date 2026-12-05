@@ -15,7 +15,6 @@ from sqlalchemy import func, select
 from plekstender import tidal
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.library import visible
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     PlaylistAddIn,
@@ -39,6 +38,7 @@ from plekstender.api.schemas import (
 )
 from plekstender.db.instance import get_spotify_app, get_tidal_client
 from plekstender.db.models import Album, Artist, Playlist, Track, UserServer
+from plekstender.library.queries import visible
 from plekstender.playlists import builder, images, imports, spotify
 from plekstender.playlists.definition import Definition
 from plekstender.playlists.service import (

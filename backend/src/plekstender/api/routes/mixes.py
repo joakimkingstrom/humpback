@@ -12,11 +12,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import visible
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.routes.sharing import mix_picture, mix_songs
 from plekstender.api.schemas import MixDetail, MixIn, MixLook, MixOut, MixSongOut, SeedTrack
 from plekstender.db.models import Album, Artist, Mix, Playlist, Track, UserServer
+from plekstender.library.queries import visible
 from plekstender.playlists import builder
 
 router = APIRouter(prefix="/api/servers/{server_id}/mixes", tags=["mixes"])
