@@ -18,7 +18,7 @@ function plays(n: number) {
 }
 
 /** 9 → "4½ stars" (ratings are 0-10, half stars). */
-function stars(rating: number) {
+export function stars(rating: number) {
   const whole = Math.floor(rating / 2)
   return `${whole || ''}${rating % 2 ? '½' : ''} ${rating === 2 ? 'star' : 'stars'}`
 }

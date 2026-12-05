@@ -16457,6 +16457,12 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Recent Plays
+             * @description Listens in the last 30 days (your history, Plex plays and imports).
+             * @default 0
+             */
+            recent_plays: number;
+            /**
              * Last Played
              * @description In Plex, or in your listens.
              */
@@ -16529,7 +16535,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
             /**
              * Width
              * @description In pixels.
@@ -18542,7 +18548,7 @@ export interface operations {
                 versions?: "one" | "all";
                 /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
                 versions_of?: number | null;
-                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size";
+                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent";
                 desc?: boolean;
                 offset?: number;
                 limit?: number;
