@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from plekstender import __version__, origins, tailscale
 from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
@@ -150,6 +151,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.add_middleware(CSRFMiddleware, settings=settings)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
+    # Text answers (JSON above all) go compressed: a proxy such as Cloudflare does that at
+    # its edge, but over Tailscale or the LAN nothing else does, and the big lists are
+    # hundreds of kilobytes. Not audio, video, pictures or a part of a file (its defaults),
+    # nor a file of unknown type.
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=1000,
+        compresslevel=5,
+        exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream"),
+    )
 
     for module in (
         health,

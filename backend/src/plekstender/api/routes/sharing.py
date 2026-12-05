@@ -62,7 +62,7 @@ from plekstender.db.models import (
 )
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
-from plekstender.security.crypto import TokenCipher
+from plekstender.security.crypto import DecryptionError, TokenCipher
 
 router = APIRouter(prefix="/api", tags=["sharing"])
 public_router = APIRouter(
@@ -113,6 +113,10 @@ def _share_out(
     link: ShareLink, by: str, cipher: TokenCipher, countries: list[ShareCountry] | None = None
 ) -> ShareLinkOut:
     countries = countries or []
+    try:
+        token = sharing.open_token(cipher, link.token_enc)
+    except DecryptionError:  # (sealed with another APP_SECRET_KEY: listed without its address)
+        token = ""
     return ShareLinkOut(
         opens=link.opens,
         last_opened_at=link.last_opened_at,
@@ -121,7 +125,7 @@ def _share_out(
         visitors=sum(c.visitors for c in countries),
         countries=countries,
         id=link.id,
-        token=sharing.open_token(cipher, link.token_enc),
+        token=token,
         kind=link.kind,
         title=link.title,
         subtitle=link.subtitle,
