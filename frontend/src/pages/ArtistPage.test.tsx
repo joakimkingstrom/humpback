@@ -220,7 +220,7 @@ describe('Artist page', () => {
     const songs = await screen.findByRole('list', { name: 'Tracks with this title' })
     expect(songs).toHaveTextContent('The Unknowns · Lucky Day')
     fireEvent.click(within(songs).getByRole('button', { name: 'This is the original' }))
-    await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200 }]))
+    await vi.waitFor(() => expect(chose).toEqual([{ rating_key: 3200, cover: true }]))
     expect(await within(songs).findByText('The original')).toBeInTheDocument()
   })
 

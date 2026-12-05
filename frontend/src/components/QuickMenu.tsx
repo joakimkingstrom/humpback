@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { usePlayerSettings } from '../api/hooks'
+import { useMe, usePlayerSettings } from '../api/hooks'
 import { imageUrl, useSongVersions } from '../api/library'
 import { stationPicture } from '../api/radio'
 import { playTrack, stopAudio, unlockAudio, useAudio } from '../audio'
@@ -11,6 +11,7 @@ import { closeNowPlaying } from '../player/nowPlaying'
 import { pinFor, usePins } from '../player/pins'
 import { albumSongs, closeQuickMenu, menuItems, menuProps, openQuickMenu, useOpenMenu, type MenuTarget, type Open } from '../player/quickMenu'
 import { SongVersions } from './SongVersions'
+import { CoverDialog } from './Covers'
 import { LidarrArtistDialog } from './LidarrArtist'
 import { useLidarrAvailable } from '../api/lidarr'
 import { useMyRequests } from '../api/requests'
@@ -64,9 +65,13 @@ export function QuickMenu() {
   const [versionsOf, setVersionsOf] = useState<{ serverId: number; key: number; title: string } | null>(null)
   const [shareOf, setShareOf] = useState<Shared | null>(null)
   const [lidarrOf, setLidarrOf] = useState<string | null>(null)
+  const [coverOf, setCoverOf] = useState<{ serverId: number; key: number } | null>(null)
   return (
     <>
-      {current && <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} onLidarr={setLidarrOf} />}
+      {current && (
+        <Menu key={`${current.x},${current.y},${current.target.title}`} at={current} onVersions={setVersionsOf} onShare={setShareOf} onLidarr={setLidarrOf} onCover={setCoverOf} />
+      )}
+      {coverOf && <CoverDialog serverId={coverOf.serverId} trackKey={coverOf.key} onClose={() => setCoverOf(null)} />}
       {lidarrOf && <LidarrArtistDialog name={lidarrOf} onClose={() => setLidarrOf(null)} />}
       {versionsOf && <SongVersions serverId={versionsOf.serverId} ratingKey={versionsOf.key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />}
       {shareOf && <ShareDialog {...shareOf} onClose={() => setShareOf(null)} />}
@@ -81,11 +86,13 @@ function Menu({
   onVersions,
   onShare,
   onLidarr,
+  onCover,
 }: {
   at: Open
   onVersions: (v: { serverId: number; key: number; title: string }) => void
   onShare: (s: Shared) => void
   onLidarr: (name: string) => void
+  onCover: (c: { serverId: number; key: number }) => void
 }) {
   const t = at.target
   const box = useRef<HTMLDivElement>(null)
@@ -99,6 +106,7 @@ function Menu({
   const pins = usePins()
   const pin = pinFor(t)
   const sharing = useSharing()
+  const me = useMe()
   const audio = useAudio()
   const previewing = t.kind === 'song' && audio.key === `track:${t.serverId}:${t.key}` && audio.status !== 'idle'
   // Its pages: the actions, or the playlists to add it to.
@@ -126,6 +134,7 @@ function Menu({
       navigate(to)
     },
     showVersions: () => t.kind === 'song' && onVersions({ serverId: t.serverId, key: t.key, title: t.title }),
+    cover: t.kind === 'song' && me.data?.is_admin ? () => onCover({ serverId: t.serverId, key: t.key }) : undefined,
   })
 
   // On screen, near where it was opened; the first item focused (arrow keys move).

@@ -307,6 +307,8 @@ export function menuItems(
     versions: boolean
     go: (to: string) => void
     showVersions: () => void
+    /** Admins: mark a track as a cover (or not one), for everyone. */
+    cover?: () => void
     /** Pinned to Play's sidebar (when there is one): the item to pin or unpin it. */
     pinned?: boolean
     togglePin?: () => void
@@ -416,6 +418,7 @@ export function menuItems(
   add('radio', 'Track radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
   if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
+  if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
   addTo()
   if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
   if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
@@ -434,6 +437,7 @@ const ICONS = {
   queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',
   radio: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
   versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
+  cover: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',

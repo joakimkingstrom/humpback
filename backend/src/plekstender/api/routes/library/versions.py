@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from typing import Annotated
 
@@ -23,6 +24,7 @@ from plekstender.api.schemas import (
     TracklistsOut,
     TracklistTrack,
 )
+from plekstender.cover_songs import MANUAL
 from plekstender.db.models import Album, Artist, SongCover, Track, User, UserServer
 from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 from plekstender.sync.parse import core_title, normalise_artist, without_suffixes
@@ -187,10 +189,11 @@ async def tracklists(
 
 
 async def _cover_and_originals(
-    db: DbDep, user: User, us: UserServer, rating_key: int
-) -> tuple[Track, SongCover, str, list[tuple[Track, Album | None, str | None]]]:
-    """A cover in the library, its song's title, and the library's songs of that title by
-    other artists (each artist's oldest release), oldest first."""
+    db: DbDep, user: User, us: UserServer, rating_key: int, *, any_track: bool = False
+) -> tuple[Track, SongCover | None, str, list[tuple[Track, Album | None, str | None]]]:
+    """A cover in the library (`any_track`: or any track, for an admin to mark as one), what
+    Cover songs have on it, its song's title, and the library's songs of that title by other
+    artists (each artist's oldest release), oldest first."""
     state, cond, where = visible(Track, user.id, us)
     track = await db.scalar(
         select(Track).join(state, cond).where(*where, Track.rating_key == rating_key)
@@ -201,12 +204,11 @@ async def _cover_and_originals(
         select(SongCover).where(
             SongCover.artist_key == track.artist_key,
             SongCover.title_norm == track.title_norm,
-            SongCover.status == "cover",
         )
     )
-    if cover is None:
+    if not any_track and (cover is None or cover.status != "cover"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a cover")
-    title = cover.original_title or without_suffixes(track.title)
+    title = (cover.original_title if cover else None) or without_suffixes(track.title)
     core = core_title(title)
     words = sorted(re.findall(r"\w+", core), key=len, reverse=True)
     rows = (
@@ -243,9 +245,17 @@ async def _cover_and_originals(
 
 
 def _originals_out(
-    title: str, cover: SongCover, songs: list[tuple[Track, Album | None, str | None]], user: User
+    title: str,
+    cover: SongCover | None,
+    songs: list[tuple[Track, Album | None, str | None]],
+    user: User,
 ) -> CoverOriginalsOut:
-    chosen = normalise_artist(cover.original_artist) if cover.original_artist else None
+    is_cover = cover is not None and cover.status == "cover"
+    chosen = (
+        normalise_artist(cover.original_artist)
+        if cover is not None and is_cover and cover.original_artist
+        else None
+    )
     return CoverOriginalsOut(
         title=title,
         songs=[
@@ -263,6 +273,14 @@ def _originals_out(
             for t, album, artist in songs
         ],
         can_choose=user.is_admin,
+        status=(
+            "unknown"
+            if cover is None or cover.status not in ("cover", "original")
+            else "cover"
+            if is_cover
+            else "original"
+        ),
+        by_hand=cover is not None and cover.source == MANUAL,
     )
 
 
@@ -271,9 +289,12 @@ async def cover_originals(
     server_id: int, rating_key: int, db: DbDep, user: UserDep
 ) -> CoverOriginalsOut:
     """For a cover: the library's songs with its song's title by other artists, any of which
-    an admin can choose as its original (MusicBrainz covers don't name one)."""
+    an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
+    for any track, to mark it as a cover."""
     us = await get_user_server(db, user, server_id)
-    _track, cover, title, songs = await _cover_and_originals(db, user, us, rating_key)
+    _track, cover, title, songs = await _cover_and_originals(
+        db, user, us, rating_key, any_track=user.is_admin
+    )
     return _originals_out(title, cover, songs, user)
 
 
@@ -282,13 +303,29 @@ async def choose_cover_original(
     server_id: int, rating_key: int, body: CoverOriginalIn, db: DbDep, user: AdminDep
 ) -> CoverOriginalsOut:
     """Choose a cover's original among the library's songs of its title (admins), or none:
-    for everyone, as Cover songs' answers are."""
+    for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
+    or as not one (`cover`: false); Cover songs leave what's marked by hand."""
     us = await get_user_server(db, user, server_id)
-    _track, cover, title, songs = await _cover_and_originals(db, user, us, rating_key)
-    if body.rating_key is None:
+    track, cover, title, songs = await _cover_and_originals(
+        db, user, us, rating_key, any_track=True
+    )
+    if not track.artist_key or not track.title_norm:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This track has no artist")
+    if cover is None:
+        cover = SongCover(artist_key=track.artist_key, title_norm=track.title_norm, requests=0)
+        db.add(cover)
+    if cover.status != "cover" or not body.cover:
+        # (Marked by hand: what the sources found goes.)
+        cover.status = "cover" if body.cover else "original"
+        cover.source = cover.tried = MANUAL
+        cover.performance_url = cover.original_url = cover.error = None
+        cover.original_title = without_suffixes(track.title) if body.cover else None
+        cover.original_artist = cover.original_artist_key = cover.original_title_norm = None
+        cover.checked_at = dt.datetime.now(dt.UTC)
+    if body.cover and body.rating_key is None:
         cover.original_artist = None
         cover.original_artist_key = cover.original_title_norm = None
-    else:
+    elif body.cover:
         picked = next((s for s in songs if s[0].rating_key == body.rating_key), None)
         if picked is None or not picked[2]:
             raise HTTPException(
@@ -300,6 +337,22 @@ async def choose_cover_original(
         cover.original_artist_key = picked[0].artist_key
         cover.original_title_norm = picked[0].title_norm
     await db.commit()
+    return _originals_out(title, cover, songs, user)
+
+
+@router.delete("/library/tracks/{rating_key}/original", response_model=CoverOriginalsOut)
+async def forget_cover_mark(
+    server_id: int, rating_key: int, db: DbDep, user: AdminDep
+) -> CoverOriginalsOut:
+    """Forget a track's cover marked by hand (admins): Cover songs look it up again."""
+    us = await get_user_server(db, user, server_id)
+    _track, cover, title, songs = await _cover_and_originals(
+        db, user, us, rating_key, any_track=True
+    )
+    if cover is not None and cover.source == MANUAL:
+        await db.delete(cover)
+        await db.commit()
+        cover = None
     return _originals_out(title, cover, songs, user)
 
 

@@ -316,14 +316,24 @@ class SameTitleSong(BaseModel):
 
 
 class CoverOriginalsOut(BaseModel):
-    title: str = Field(description="The song the cover is of.")
+    title: str = Field(description="The song the cover is of (or, not one yet, the track's).")
     songs: list[SameTitleSong] = Field(description="Oldest first.")
     can_choose: bool = Field(description="The user may choose the original (admins).")
+    status: Literal["cover", "original", "unknown"] = Field(
+        default="cover",
+        description="A cover, not one (the artist's own song), or not known (not looked up, or "
+        "the sources don't know it).",
+    )
+    by_hand: bool = Field(default=False, description="An admin said so (Cover songs leave it).")
 
 
 class CoverOriginalIn(BaseModel):
     rating_key: int | None = Field(
         description="The library song that's the original; None: none of them (no artist)."
+    )
+    cover: bool = Field(
+        default=True,
+        description="False: it isn't a cover (the artist's own song), whatever the sources say.",
     )
 
 

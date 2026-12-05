@@ -610,7 +610,8 @@ export interface paths {
         /**
          * Cover Originals
          * @description For a cover: the library's songs with its song's title by other artists, any of which
-         *     an admin can choose as its original (MusicBrainz covers don't name one).
+         *     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
+         *     for any track, to mark it as a cover.
          */
         get: operations["cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get"];
         put?: never;
@@ -632,11 +633,16 @@ export interface paths {
         /**
          * Choose Cover Original
          * @description Choose a cover's original among the library's songs of its title (admins), or none:
-         *     for everyone, as Cover songs' answers are.
+         *     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
+         *     or as not one (`cover`: false); Cover songs leave what's marked by hand.
          */
         put: operations["choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put"];
         post?: never;
-        delete?: never;
+        /**
+         * Forget Cover Mark
+         * @description Forget a track's cover marked by hand (admins): Cover songs look it up again.
+         */
+        delete: operations["forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8782,12 +8788,18 @@ export interface components {
              * @description The library song that's the original; None: none of them (no artist).
              */
             rating_key: number | null;
+            /**
+             * Cover
+             * @description False: it isn't a cover (the artist's own song), whatever the sources say.
+             * @default true
+             */
+            cover: boolean;
         };
         /** CoverOriginalsOut */
         CoverOriginalsOut: {
             /**
              * Title
-             * @description The song the cover is of.
+             * @description The song the cover is of (or, not one yet, the track's).
              */
             title: string;
             /**
@@ -8800,6 +8812,19 @@ export interface components {
              * @description The user may choose the original (admins).
              */
             can_choose: boolean;
+            /**
+             * Status
+             * @description A cover, not one (the artist's own song), or not known (not looked up, or the sources don't know it).
+             * @default cover
+             * @enum {string}
+             */
+            status: "cover" | "original" | "unknown";
+            /**
+             * By Hand
+             * @description An admin said so (Cover songs leave it).
+             * @default false
+             */
+            by_hand: boolean;
         };
         /** CoverRenderIn */
         CoverRenderIn: {
@@ -17805,6 +17830,38 @@ export interface operations {
                 "application/json": components["schemas"]["CoverOriginalIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOriginalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

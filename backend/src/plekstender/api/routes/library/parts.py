@@ -22,6 +22,7 @@ from plekstender.api.schemas import (
     TrackOut,
     YearListens,
 )
+from plekstender.cover_songs import settled
 from plekstender.db.models import (
     Album,
     Artist,
@@ -402,7 +403,7 @@ async def _with_covers(db: DbDep, user_id: int, us: UserServer, tracks: list[Tra
             Track.server_id == us.server_id,
             Track.rating_key.in_([t.rating_key for t in tracks]),
             SongCover.status == "cover",
-            SongCover.original_url.is_not(None),  # not still waiting to hear whose song
+            settled(),  # not still waiting to hear whose song
         )
     )
     covers = {key: cover for key, cover in rows.all()}

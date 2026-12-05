@@ -58,6 +58,7 @@ from plekstender.api.schemas import (
     TimelineIn,
 )
 from plekstender.config import Settings
+from plekstender.cover_songs import settled
 from plekstender.db import release
 from plekstender.db.models import (
     Album,
@@ -158,7 +159,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                 Track.server_id == us.server_id,
                 Track.rating_key.in_({i.rating_key for i in queue.items}),
                 SongCover.status == "cover",
-                SongCover.original_url.is_not(None),  # (whose song isn't known yet)
+                settled(),  # (not those whose song isn't known yet)
             )
         )
         covers = {
