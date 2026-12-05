@@ -617,8 +617,8 @@ function maybeFade(el: HTMLAudioElement) {
   void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in } })
 }
 
-/** A skip's fade, when something's playing. */
-const skipping = (press: Press = 'click') => (state.status === 'playing' ? (skipFade(fades, press) ?? undefined) : undefined)
+/** A skip's fade into the song at `to` (in the queue's window), when something's playing. */
+const skipping = (to: number, press: Press = 'click') => (state.status === 'playing' ? (skipFade(fades, press, state.items[to]) ?? undefined) : undefined)
 
 // Formats no browser plays (converted for it).
 const NEVER_PLAYED = ['dsd', 'ape', 'wavpack', 'wma', 'tta', 'mpc', 'dca', 'dts', 'mp2']
@@ -1237,14 +1237,14 @@ export function canGoBack(): boolean {
 /** The next song: a click skips or fades into it, and so does a long press, as the settings say. */
 export function next(press: Press = 'click') {
   if (!canSkip()) return
-  void advance(1, skipping(press))
+  void advance(1, skipping(state.index + 1, press))
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */
 export function previous() {
   if (!canGoBack()) return
   if (state.position > 3 || state.index <= 0) return seek(0)
-  void playIndex(state.index - 1, { fade: skipping() })
+  void playIndex(state.index - 1, { fade: skipping(state.index - 1) })
 }
 
 /** Whether what's ahead in the queue can be changed (moved, taken out): not on a station that
@@ -1329,7 +1329,7 @@ export async function moveQueueItem(itemId: number, after: number | null): Promi
 export function jumpTo(itemId: number) {
   const i = state.items.findIndex((x) => x.item_id === itemId)
   if ((i > state.index && !canSkip()) || (i < state.index && !canGoBack())) return
-  if (i >= 0) void playIndex(i, { fade: skipping() })
+  if (i >= 0) void playIndex(i, { fade: skipping(i) })
 }
 
 /** Whether the song can be moved to there: a station that can't be skipped can't be jumped

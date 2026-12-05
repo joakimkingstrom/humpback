@@ -363,6 +363,7 @@ function Fades() {
               disabled={!settings.skip_fade && !settings.hold_fade}
               onSave={(skip_fade_seconds) => put({ skip_fade_seconds })}
             />
+            <span className="basis-full text-muted">The track playing fades out over this long, and the next one comes in as a sweet fade brings it in.</span>
           </div>
         </div>
       </Card>
