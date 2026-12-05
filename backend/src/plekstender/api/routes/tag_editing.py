@@ -35,6 +35,7 @@ router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
 Issue = Literal["any", "differs", "no_mbid", "missing", "errors", "all"]
 # Tags every song should have; one missing is worth a look.
 NEEDED = ("title", "artist", "album", "tracknumber")
+ROWS_AT_A_TIME = 2000
 
 
 @dataclass
@@ -107,7 +108,9 @@ async def album_issues(
 
     counts: dict[int, _Counts] = defaultdict(_Counts)
     track_artist = aliased(Artist)
-    rows = await db.execute(
+    # Every file's tags are compared with Plex's: read a few thousand at a time, so the web
+    # app answers other requests in between (it took a second in one go for 100,000 files).
+    rows = await db.stream(
         select(
             Track.album_rating_key,
             Track.title,
@@ -128,37 +131,39 @@ async def album_issues(
             & (track_artist.rating_key == Track.artist_rating_key),
         )
         .where(Track.server_id == us.server_id, Track.section_key.in_(sections))
+        .execution_options(yield_per=ROWS_AT_A_TIME)
     )
-    for album_key, title, number, disc, original, artist_name, tags, error in rows:
-        album = albums.get(album_key) if album_key is not None else None
-        if album is None:
-            continue
-        c = counts[album.rating_key]
-        c.files += 1
-        if error:
-            c.errors += 1
-            continue
-        tags = tags or {}
-        plex = {
-            "title": title,
-            "artist": original or artist_name,
-            "album": album.title,
-            "albumartist": artists.get(album.artist_rating_key)
-            if album.artist_rating_key
-            else None,
-            "track": number,
-            "disc": disc,
-            "year": album.year,
-            "genre": genres.get(album.rating_key, []),
-        }
-        diff = differences(plex, tags)
-        if diff:
-            c.differs += 1
-            c.fields.update(diff)
-        if not tags.get("musicbrainz_albumid"):
-            c.no_mbid += 1
-        if any(not tags.get(f) for f in NEEDED):
-            c.missing += 1
+    async for some in rows.partitions():
+        for album_key, title, number, disc, original, artist_name, tags, error in some:
+            album = albums.get(album_key) if album_key is not None else None
+            if album is None:
+                continue
+            c = counts[album.rating_key]
+            c.files += 1
+            if error:
+                c.errors += 1
+                continue
+            tags = tags or {}
+            plex = {
+                "title": title,
+                "artist": original or artist_name,
+                "album": album.title,
+                "albumartist": artists.get(album.artist_rating_key)
+                if album.artist_rating_key
+                else None,
+                "track": number,
+                "disc": disc,
+                "year": album.year,
+                "genre": genres.get(album.rating_key, []),
+            }
+            diff = differences(plex, tags)
+            if diff:
+                c.differs += 1
+                c.fields.update(diff)
+            if not tags.get("musicbrainz_albumid"):
+                c.no_mbid += 1
+            if any(not tags.get(f) for f in NEEDED):
+                c.missing += 1
 
     skipped = dict(
         (
