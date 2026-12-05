@@ -16,7 +16,11 @@ from plekstender.plex.tv import PlexTvClient
 from plekstender.security.crypto import Signer, TokenCipher, token_cipher
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
-DbDep = Annotated[AsyncSession, Depends(get_db)]
+# The session closes when the handler returns, before the response is sent: a track being
+# streamed (minutes) or a slow download doesn't keep a database connection. So nothing that
+# runs while the response is sent (a streamed body, a background task) may use it: those
+# open their own (`get_sessionmaker`).
+DbDep = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
 def get_http(request: Request) -> httpx.AsyncClient:
@@ -24,19 +28,19 @@ def get_http(request: Request) -> httpx.AsyncClient:
     return client
 
 
-HttpDep = Annotated[httpx.AsyncClient, Depends(get_http)]
-
-
-def get_cipher(settings: SettingsDep) -> TokenCipher:
 def get_stream_http(request: Request) -> httpx.AsyncClient:
     client: httpx.AsyncClient = request.app.state.stream_http
     return client
 
 
-    return token_cipher(settings)
+HttpDep = Annotated[httpx.AsyncClient, Depends(get_http)]
 # For files fetched from Plex for as long as they play: connections of their own, so that
 # many people listening can't use up the ones every other call to Plex needs.
 StreamHttpDep = Annotated[httpx.AsyncClient, Depends(get_stream_http)]
+
+
+def get_cipher(settings: SettingsDep) -> TokenCipher:
+    return token_cipher(settings)
 
 
 def get_signer(settings: SettingsDep) -> Signer:

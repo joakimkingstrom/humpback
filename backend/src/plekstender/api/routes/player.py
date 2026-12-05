@@ -58,6 +58,7 @@ from plekstender.api.schemas import (
     TimelineIn,
 )
 from plekstender.config import Settings
+from plekstender.db import release
 from plekstender.db.models import (
     Album,
     AlbumColour,
@@ -215,6 +216,7 @@ async def stream(
     """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     track = await visible_track(db, user, us, rating_key)
+    await release(db)  # (converting, and Plex answering, can take a while)
     if t is not None:
         return await stream_converted(settings, client, track, t, request.headers.get("range"))
     return await stream_file(client, track, request.headers.get("range"), player)

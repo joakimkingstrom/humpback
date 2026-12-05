@@ -1,0 +1,91 @@
+"""A request gives its database connection back when its handler returns, so tracks being
+played (a response open for minutes) can't use up the pool and stop the app for everyone."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from plekstender import db, origins
+from tests.fakes import CSRF, FakePlex, client_for
+from tests.test_sync import owner_with_library
+
+pytestmark = pytest.mark.db
+
+PLAYER = "test-player-0001"
+
+
+@pytest.fixture
+async def two_connections(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
+    """The app's pool is two connections, and a request that can't have one fails soon."""
+    real = db.create_async_engine
+    await db.get_engine().dispose()
+    monkeypatch.setattr(
+        db,
+        "create_async_engine",
+        lambda url, **kw: real(url, **kw, pool_size=2, max_overflow=0, pool_timeout=2),
+    )
+    db.get_engine.cache_clear()
+    db.get_sessionmaker.cache_clear()
+    yield
+    await db.get_engine().dispose()
+    db.get_engine.cache_clear()
+    db.get_sessionmaker.cache_clear()
+
+
+async def test_open_streams_hold_no_connection(
+    two_connections: None, app: FastAPI, plex: FakePlex
+) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
+    assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
+    made = await owner.post(
+        f"/api/servers/{sid}/shares",
+        json={"kind": "album", "rating_key": 200, "expiry": "never"},
+        headers=CSRF,
+    )
+    assert made.status_code == 201, made.text
+
+    # Plex sends the start of a file, then nothing more until it's told to.
+    playing, finish = 0, asyncio.Event()
+
+    async def file() -> AsyncIterator[bytes]:
+        nonlocal playing
+        yield b"start"
+        playing += 1
+        await finish.wait()
+        yield b"end"
+
+    for route in plex.router.routes:
+        if route.pattern and "library/parts" in str(route.pattern):
+            route.side_effect = lambda _request: httpx.Response(200, content=file())
+
+    stranger = client_for(app)
+    mine = f"/api/servers/{sid}/player/tracks/300/stream"
+    shared = f"/api/s/{made.json()['token']}/tracks/0/stream"
+    streams = [
+        *(asyncio.create_task(owner.get(mine, params={"player": PLAYER})) for _ in range(3)),
+        # (Further into the track: not a new play, so nothing is written first.)
+        *(
+            asyncio.create_task(stranger.get(shared, headers={"Range": "bytes=5-"}))
+            for _ in range(3)
+        ),
+    ]
+    try:
+        async with asyncio.timeout(15):
+            while playing < len(streams):
+                await asyncio.sleep(0.01)
+                assert not any(s.done() for s in streams), "a stream ended before its time"
+        # Six tracks playing, two connections: the rest of the app answers all the same.
+        assert (await owner.get("/api/auth/me")).status_code == 200
+        assert (await owner.get(f"/api/servers/{sid}/library/tracks")).status_code == 200
+    finally:
+        finish.set()
+    for resp in await asyncio.gather(*streams):
+        assert resp.status_code == 200 and resp.content == b"startend"
+    assert (await owner.get("/api/shares")).json()[0]["bytes_sent"] == 3 * len(b"startend")

@@ -48,7 +48,7 @@ from plekstender.api.schemas import (
 from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.artwork.text import FontError, font_path
 from plekstender.config import Settings
-from plekstender.db import get_sessionmaker
+from plekstender.db import get_sessionmaker, release
 from plekstender.db.instance import get_fonts
 from plekstender.db.models import (
     Album,
@@ -512,7 +512,7 @@ async def public_stream(
     if sharing.is_new_play(link.id, n, listener, byte_range):
         link.plays += 1
         await sharing.seen(db, settings, link.id, listener)
-        await db.commit()
+    await release(db)  # (converting, and Plex answering, can take a while)
 
     # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
     # the admin's cap, converted.
