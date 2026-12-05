@@ -19,11 +19,5 @@ from plekstender.api.routes.library import (  # noqa: F401  (for their routes)
     versions,
 )
 from plekstender.api.routes.library.base import photos_router, router
-from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 
-# (The names these had when this was one module, for the Tracks listing, which another
-# change is being made to: it'll take them from `library.queries` once that's in.)
-_VARIOUS = VARIOUS
-_like = like_pattern
-
-__all__ = ["photos_router", "plays_of", "router", "visible"]
+__all__ = ["photos_router", "router"]

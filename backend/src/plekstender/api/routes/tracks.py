@@ -27,7 +27,6 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import _VARIOUS, _like, plays_of, visible
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import TrackCover, TrackListPage, TrackRow
 from plekstender.db.models import (
@@ -41,6 +40,7 @@ from plekstender.db.models import (
     Tag,
     Track,
 )
+from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 from plekstender.tags.lyrics_kinds import Kind, best
 from plekstender.tags.read import LYRICS_READER
 
@@ -231,7 +231,7 @@ async def list_tracks(
             Artist.rating_key,
             Artist.title,
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
-            func.lower(func.btrim(Artist.title)).in_(sorted(_VARIOUS)).label("various"),
+            func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.server_id == us.server_id)
         .cte("ar")
@@ -260,7 +260,7 @@ async def list_tracks(
 
     filters: list[Any] = list(where)
     if q:
-        like = _like(q)
+        like = like_pattern(q)
         filters.append(
             or_(
                 Track.title.ilike(like, escape="\\"),
