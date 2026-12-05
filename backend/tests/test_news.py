@@ -101,6 +101,19 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
     assert len(got["stories"]) == 3
     only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
     assert [s["title"] for s in only["stories"]] == ["Radiohead's new album is out"]
+    # A source left out (a news widget's cog): none of its stories, until it's back.
+    got_sources = (await owner.get("/api/news/sources")).json()
+    assert [(f["name"], f["yours"], f["left_out"]) for f in got_sources] == [
+        ("The Guardian (Music)", False, False)
+    ]
+    guardian_id = got_sources[0]["id"]
+    put = await owner.put(
+        "/api/auth/me/preferences", json={"news_left_out": [guardian_id]}, headers=CSRF
+    )
+    assert put.status_code == 200, put.text
+    assert (await owner.get("/api/news", params={"server_id": sid})).json()["stories"] == []
+    assert (await owner.get("/api/news/sources")).json()[0]["left_out"] is True
+    await owner.put("/api/auth/me/preferences", json={"news_left_out": []}, headers=CSRF)
     pic = await owner.get(f"/api/news/stories/{first['id']}/picture")
     assert pic.status_code == 200 and pic.headers["content-type"] == "image/jpeg"
 

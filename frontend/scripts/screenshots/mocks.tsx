@@ -140,6 +140,13 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     const shown = all.filter((s) => !mine || s.artists.length).sort((a, b) => Number(!a.artists.length) - Number(!b.artists.length))
     return { enabled: true, stories: shown.map((s) => ({ id: s.id, title: s.title, link: 'https://example.com', summary: null, site: s.site, published_at: new Date(Date.now() - s.hours * 3600_000).toISOString(), picture: false, artists: s.artists })) }
   }],
+  [/^\/api\/news\/sources$/, 'GET', () => [
+    { id: 1, name: 'The Guardian (Music)', yours: false, left_out: false },
+    { id: 2, name: 'NME', yours: false, left_out: false },
+    { id: 3, name: 'Stereogum', yours: false, left_out: true },
+    { id: 4, name: 'Pitchfork', yours: false, left_out: false },
+    { id: 5, name: 'Consequence', yours: false, left_out: false },
+  ]],
   // Heard so far.
   [/^\/api\/servers\/1\/library\/heard$/, 'GET', () => ({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 })],
   // Plex's collections.

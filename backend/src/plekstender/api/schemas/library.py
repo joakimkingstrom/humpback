@@ -457,6 +457,16 @@ class NewsOut(BaseModel):
     stories: list[NewsStoryOut]
 
 
+class NewsSourceOut(BaseModel):
+    """A feed your news comes from (the server's and your own, those switched on), and whether
+    you've left it out."""
+
+    id: int
+    name: str = Field(description="Its title, else its site.")
+    yours: bool = Field(description="One of your own feeds.")
+    left_out: bool = Field(description="Left out of your news (Preferences.news_left_out).")
+
+
 class NewsFeedOut(BaseModel):
     id: int | None = Field(description="None: a suggested feed never switched on.")
     url: str

@@ -5374,6 +5374,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sources
+         * @description The feeds your news comes from (the server's, then your own), each with whether you've
+         *     left it out (a news widget's cog; kept in `Preferences.news_left_out`).
+         */
+        get: operations["sources_api_news_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news/mine": {
         parameters: {
             query?: never;
@@ -12422,6 +12443,30 @@ export interface components {
             stories: components["schemas"]["NewsStoryOut"][];
         };
         /**
+         * NewsSourceOut
+         * @description A feed your news comes from (the server's and your own, those switched on), and whether
+         *     you've left it out.
+         */
+        NewsSourceOut: {
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @description Its title, else its site.
+             */
+            name: string;
+            /**
+             * Yours
+             * @description One of your own feeds.
+             */
+            yours: boolean;
+            /**
+             * Left Out
+             * @description Left out of your news (Preferences.news_left_out).
+             */
+            left_out: boolean;
+        };
+        /**
          * NewsStoryOut
          * @description A news story: its headline, where it's from and when, and the library's artists it's
          *     about (by their names in the headline).
@@ -13469,6 +13514,11 @@ export interface components {
             play_home_boxes?: {
                 [key: string]: components["schemas"]["HomeBox"];
             };
+            /**
+             * News Left Out
+             * @description Play's news widgets: the feeds (by id) whose stories you've left out.
+             */
+            news_left_out?: number[];
             /**
              * Today Charts
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
@@ -26345,6 +26395,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_news_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSourceOut"][];
                 };
             };
         };

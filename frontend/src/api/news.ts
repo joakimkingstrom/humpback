@@ -6,6 +6,7 @@ const keys = {
   stories: (serverId: number, about: 'all' | 'artists') => ['news', 'stories', serverId, about] as const,
   admin: ['news', 'admin'] as const,
   mine: ['news', 'mine'] as const,
+  sources: ['news', 'sources'] as const,
 }
 
 /** The latest stories (yours first and marked; `artists`: only those). */
@@ -15,6 +16,11 @@ export function useNews(serverId: number, about: 'all' | 'artists' = 'all') {
     queryFn: () => unwrap(api.GET('/api/news', { params: { query: { server_id: serverId, about } } })),
     staleTime: 10 * 60_000,
   })
+}
+
+/** The feeds your news comes from, and which you've left out. */
+export function useNewsSources() {
+  return useQuery({ queryKey: keys.sources, queryFn: () => unwrap(api.GET('/api/news/sources')) })
 }
 
 /** News on or off, and everyone's feeds (admins). */
