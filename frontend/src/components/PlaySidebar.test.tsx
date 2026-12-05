@@ -81,7 +81,7 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   const aside = document.querySelector<HTMLElement>('aside[aria-label="Sidebar"]')!
   expect(aside.style.width).toBe('240px')
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
-  expect(aside.style.width).toBe('66px')
+  expect(aside.style.width).toBe('78px')
   // (Still as it is wide while it narrows: only less of it shows.)
   expect(within(radios).getByText('Library Radio')).toBeTruthy()
   expect(screen.queryByRole('separator', { name: "The sidebar's width" })).toBeNull()
@@ -216,12 +216,30 @@ it('lists your other playlists in Plex too (made in Plex or Plexamp, or imported
   expect(await within(section).findByText('Road trip')).toBeTruthy()
 })
 
-it('has small, medium and large rows (kept in the browser)', async () => {
+it('has small, medium and large rows while editing (kept in the browser), narrow too', async () => {
   await show()
-  const bar = await screen.findByRole('group', { name: "The sidebar's size" })
+  await screen.findByRole('region', { name: 'Pinned' })
+  // Only once the pencil's clicked.
+  expect(screen.queryByRole('group', { name: "The sidebar's size" })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit the sidebar' }))
+  const bar = screen.getByRole('group', { name: "The sidebar's size" })
   expect(within(bar).getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
+  const aside = screen.getByRole('complementary', { name: 'Sidebar' })
+  expect(aside.style.getPropertyValue('--sb-pic')).toBe('46px')
   fireEvent.click(within(bar).getByRole('button', { name: 'Large' }))
   expect(within(bar).getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('complementary', { name: 'Sidebar' }).style.getPropertyValue('--sb-pic')).toBe('46px')
-  expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar') ?? '{}')).toMatchObject({ size: 'l' })
+  expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
+  expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar') ?? '{}')).toMatchObject({ rows: 'l' })
+  // Narrowed, the pictures stay as big, and the rail's as wide as they need.
+  fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
+  expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
+  expect(aside.style.width).toBe('92px')
+})
+
+it('takes the sizes from before as the ones that look the same', async () => {
+  localStorage.setItem('plekstender-play-sidebar', JSON.stringify({ rail: true, shut: {}, size: 'l' }))
+  await show()
+  const aside = await screen.findByRole('complementary', { name: 'Sidebar' })
+  expect(aside.style.getPropertyValue('--sb-pic')).toBe('46px')
+  expect(aside.style.width).toBe('78px')
 })

@@ -28,18 +28,33 @@ import { Tooltip } from './Tooltip'
 
 const UI_KEY = 'plekstender-play-sidebar'
 type RowSize = 's' | 'm' | 'l'
-type Ui = { rail: boolean; shut: Record<string, boolean>; size?: RowSize }
+/** `rows`: how big its rows are. (`size` was the sizes before 5 Dec, a step smaller each.) */
+type Ui = { rail: boolean; shut: Record<string, boolean>; rows?: RowSize }
 
-/** How big its rows are (wide; the rail's are as they are): the picture, the row, the words. */
-const ROW_SIZES: Record<RowSize, { name: string; vars: Record<string, string> }> = {
-  s: { name: 'Small', vars: { '--sb-pic': '26px', '--sb-row': '36px', '--sb-title': '12.5px', '--sb-sub': '11px' } },
-  m: { name: 'Medium', vars: { '--sb-pic': '34px', '--sb-row': '44px', '--sb-title': '13px', '--sb-sub': '11.5px' } },
-  l: { name: 'Large', vars: { '--sb-pic': '46px', '--sb-row': '56px', '--sb-title': '14px', '--sb-sub': '12.5px' } },
+/** How big its rows are, wide and narrow: the picture, the row, the words; and narrow, the
+ * rail's width (the picture and 16px either side). */
+const ROW_SIZES: Record<RowSize, { name: string; pic: number; vars: Record<string, string> }> = {
+  s: { name: 'Small', pic: 34, vars: { '--sb-pic': '34px', '--sb-row': '44px', '--sb-title': '13px', '--sb-sub': '11.5px' } },
+  m: { name: 'Medium', pic: 46, vars: { '--sb-pic': '46px', '--sb-row': '56px', '--sb-title': '14px', '--sb-sub': '12.5px' } },
+  l: { name: 'Large', pic: 60, vars: { '--sb-pic': '60px', '--sb-row': '70px', '--sb-title': '15px', '--sb-sub': '13px' } },
+}
+const DEFAULT_ROWS: RowSize = 'm'
+
+/** The narrowed sidebar's width for rows of a size, and the room either side of its header's
+ * arrow and its widen button (to centre them, px). */
+const railOf = (rows: RowSize) => {
+  const rail = ROW_SIZES[rows].pic + 32
+  const inside = rail - 2 * PAD
+  return { rail, vars: { '--sb-rail-arrow': `${(inside - 14) / 2 - 0.5}px`, '--sb-rail-button': `${(inside - 32) / 2 - 0.5}px` } }
 }
 
 function loadUi(): Ui {
   try {
-    return { rail: false, shut: {}, ...(JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') as Partial<Ui>) }
+    const { size, ...kept } = JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') as Partial<Ui> & { size?: RowSize }
+    // (The old sizes, as the new ones that look the same: medium is the new small, large the
+    // new medium; small is gone.)
+    const rows = kept.rows ?? (size ? (size === 'l' ? 'm' : 's') : undefined)
+    return { rail: false, shut: {}, ...kept, ...(rows ? { rows } : {}) }
   } catch {
     return { rail: false, shut: {} }
   }
@@ -90,12 +105,14 @@ export function PlaySidebar() {
     }, MOVE_MS)
   }
   if (!active || !active.music_section_keys.length) return null
+  const rows = ui.rows ?? DEFAULT_ROWS
+  const rail = railOf(rows)
   return (
     <aside
       aria-label="Sidebar"
       data-narrow={ui.rail || undefined}
       className="group/sb side-panel isolate sticky top-[calc(3.5rem+1px)] hidden h-[calc(100dvh-3.5rem-1px-var(--np-bottom,0px))] shrink-0 self-start border-r border-border transition-[width] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block"
-      style={{ width: ui.rail ? RAIL : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[ui.size ?? 'm'].vars } as CSSProperties}
+      style={{ width: ui.rail ? rail.rail : width, transitionDuration: `${MOVE_MS}ms`, ...ROW_SIZES[rows].vars, ...rail.vars } as CSSProperties}
     >
       <div aria-hidden className="side-blur to-right" />
       {!ui.rail && <Sizer which="sidebar" edge="right" label="The sidebar's width" />}
@@ -114,17 +131,17 @@ export function PlaySidebar() {
               </button>
             </Tooltip>
           )}
-          {!ui.rail && (
-            // How big its rows are (kept in this browser, as its width is).
+          {!ui.rail && editing && (
+            // How big its rows are (kept in this browser, as its width is), while editing.
             <div className="flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
               {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
                 <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
                   <button
                     type="button"
                     aria-label={ROW_SIZES[k].name}
-                    aria-pressed={(ui.size ?? 'm') === k}
-                    onClick={() => setUi({ ...ui, size: k })}
-                    className={`h-6 w-7 rounded-md text-xs font-semibold ${(ui.size ?? 'm') === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                    aria-pressed={rows === k}
+                    onClick={() => setUi({ ...ui, rows: k })}
+                    className={`h-6 w-7 rounded-md text-xs font-semibold ${rows === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
                   >
                     {k.toUpperCase()}
                   </button>
@@ -132,8 +149,8 @@ export function PlaySidebar() {
               ))}
             </div>
           )}
-          {/* (Narrowing, it glides to the middle: the narrow sidebar's is 22.5px in.) */}
-          <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'} className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[6.5px]`}>
+          {/* (Narrowing, it glides to the middle of the narrow sidebar.) */}
+          <Tooltip content={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'} className={`${GLIDE} transition-[margin] group-data-[narrow]/sb:mr-[var(--sb-rail-button)]`}>
             <button
               type="button"
               aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
@@ -160,8 +177,7 @@ export function PlaySidebar() {
 const FADE = 'transition-opacity duration-200 starting:opacity-0 group-data-[narrow]/sb:opacity-0'
 const GLIDE = 'duration-[400ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
-/** The narrowed sidebar's width, and its padding (px). */
-const RAIL = 66
+/** The sidebar's padding (px). */
 const PAD = 10
 
 function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: number; ui: Ui; setUi: (ui: Ui) => void; editing: boolean; onDoneEditing: () => void }) {
@@ -312,9 +328,9 @@ function Sidebar({ serverId, ui, setUi, editing, onDoneEditing }: { serverId: nu
               aria-expanded={!shut}
               aria-label={ui.rail ? title : undefined}
               onClick={() => setUi({ ...ui, shut: { ...ui.shut, [s.id]: !shut } })}
-              className={`flex h-7 w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${add ? 'pr-7' : ''} ${GLIDE} transition-[padding] group-data-[narrow]/sb:pl-[15.5px]`}
+              className={`flex h-7 w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted hover:text-text ${add && !ui.rail ? 'pr-7' : ''} ${GLIDE} transition-[padding] group-data-[narrow]/sb:pl-[var(--sb-rail-arrow)]`}
             >
-              <Icon d="m6 9 6 6 6-6" className={`size-3.5 transition-transform ${shut ? '-rotate-90' : ''}`} />
+              <Icon d="m6 9 6 6 6-6" className={`size-3.5 shrink-0 transition-transform ${shut ? '-rotate-90' : ''}`} />
               {!ui.rail && <span className={`truncate ${FADE}`}>{title}</span>}
             </button>
           </Tooltip>
@@ -532,7 +548,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   const playing = player.status !== 'idle' && player.label === e.title
   const shape = e.round ? 'rounded-full' : 'rounded-[5px]'
   const pic = (
-    <span className={`relative block shrink-0 ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'} ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}>
+    <span className={`relative block shrink-0 size-[var(--sb-pic,46px)] ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}>
       {e.pic ? (
         <img src={e.pic} alt="" loading="lazy" draggable={false} className={`size-full object-cover ${shape}`} />
       ) : (
@@ -544,7 +560,7 @@ function Item({ entry: e, rail, onRemove, removes = 'Take it off', onPin }: { en
   )
   if (rail)
     return (
-      <Tooltip content={e.title} className="h-11 items-center justify-center">
+      <Tooltip content={e.title} className="h-[var(--sb-row,56px)] items-center justify-center">
         <button type="button" aria-label={e.title} {...menu.props} onClick={(ev) => menu.tapped(ev) || e.open()} data-click={clicks} className="rounded-md">
           {pic}
         </button>
@@ -682,7 +698,7 @@ function SessionRow({ serverId, saved, rail }: { serverId: number; saved: SavedS
           data-click="play"
           className={`flex w-full min-w-0 items-center gap-2.5 px-1.5 py-1.5 text-left disabled:opacity-60 ${rail ? 'justify-center' : ''}`}
         >
-          <span className={`flex shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted ${rail ? 'size-[34px]' : 'size-[var(--sb-pic,34px)]'}`}>
+          <span className={`flex shrink-0 items-center justify-center rounded-[5px] bg-surface-2 text-muted size-[var(--sb-pic,46px)]`}>
             <Icon d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" className="size-4" />
           </span>
           {!rail && <span className={`truncate text-[length:var(--sb-title,13px)] font-medium tabular-nums ${FADE}`}>{stamp}</span>}
