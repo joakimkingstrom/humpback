@@ -21,6 +21,7 @@ import logging
 from pathlib import Path
 from typing import Literal, get_args
 
+from plekstender import disk_cache
 from plekstender.config import Settings
 from plekstender.db.models import Track
 from plekstender.plex.server import PlexServerClient
@@ -143,19 +144,4 @@ def capped(track: Track, cap: Quality) -> Target | None:
 
 def trim_cache(settings: Settings, max_bytes: int = MAX_CACHE_BYTES) -> int:
     """Remove the least recently used conversions beyond `max_bytes`. Returns files removed."""
-    root = transcodes_dir(settings)
-    if not root.exists():
-        return 0
-    files = sorted(
-        (p for p in root.rglob("*") if p.is_file() and not p.name.endswith(".part")),
-        key=lambda p: p.stat().st_mtime,
-    )
-    total = sum(p.stat().st_size for p in files)
-    removed = 0
-    for path in files:
-        if total <= max_bytes:
-            break
-        total -= path.stat().st_size
-        path.unlink(missing_ok=True)
-        removed += 1
-    return removed
+    return disk_cache.trim(transcodes_dir(settings), max_bytes)

@@ -22,7 +22,7 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tr
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
-from plekstender import band_members, musicbrainz
+from plekstender import band_members, musicbrainz, plex_images
 from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server, server_client
@@ -2476,8 +2476,24 @@ async def image(
     us = await get_user_server(db, user, server_id)
     snapped = next((s for s in IMAGE_SIZES if s >= size), IMAGE_SIZES[-1])
     client = server_client(us, cipher, settings, http)
+    # A copy kept on disk is served without asking Plex, so only for an item their own
+    # account can see (as the mirror has it); anything else is Plex's to decide, as before.
+    key = plex_images.rating_key(path)
+    theirs = key is not None and await db.scalar(
+        select(literal(True)).where(
+            UserItemState.user_id == user.id,
+            UserItemState.server_id == us.server_id,
+            UserItemState.rating_key == key,
+        )
+    )
+    await db.commit()  # (the connection goes back before any wait on Plex)
     try:
-        content, content_type = await client.photo(path, snapped)
+        if theirs:
+            content, content_type = await plex_images.photo(
+                settings, client, us.server_id, path, snapped
+            )
+        else:
+            content, content_type = await client.photo(path, snapped)
     except PlexError as exc:
         code = status.HTTP_404_NOT_FOUND if exc.status == 404 else status.HTTP_502_BAD_GATEWAY
         raise HTTPException(code, "Image unavailable") from exc

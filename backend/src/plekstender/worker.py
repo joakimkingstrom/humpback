@@ -51,6 +51,7 @@ from plekstender.history.sessions import POLLS_PER_RUN, attach_sessions, watch
 from plekstender.job_list import close_abandoned
 from plekstender.player.transcode import trim_cache as trim_transcodes
 from plekstender.playlists.service import build as build_playlist_in_plex
+from plekstender.plex_images import trim_cache as trim_images
 from plekstender.previews import trim_cache as trim_preview_cache
 from plekstender.releases import look_up as look_up_releases
 from plekstender.sync.popularity import recompute_popularity
@@ -1227,6 +1228,7 @@ async def cleanup_sessions(timestamp: int) -> None:
     remove_old_uploads(get_settings(), dt.timedelta(days=1))
     trim_preview_cache(get_settings())
     trim_transcodes(get_settings())
+    trim_images(get_settings())
     remove_old_files(get_settings(), dt.timedelta(days=7))  # artwork exports and imports
     if removed:
         log.info("removed %d expired sessions", removed)

@@ -876,3 +876,11 @@ Plekstender keeps every user's plays in its own `listens` table. Stats, the rati
 - Later: year in review.
 
 **Privacy.** Listens are only visible to the user who made them, not to other users or admins. Each user can export their history (ListenBrainz JSONL) and delete all of it.
+
+## Covers kept on the server (5 Dec)
+
+- A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.
+- Plex's artwork paths end in a version (`/library/metadata/200/thumb/1700000000`), so a kept copy never goes out of date: a new cover has a new path. Only those are kept: an item's cover or background, as a JPEG, in one of the six sizes the route serves. A playlist's or a mix's picture (one person's) and a path without a version always come from Plex.
+- A kept copy is served without asking Plex, so only to someone whose own account can see the item (they have its row in `user_item_state`); for anything else the request goes to Plex with their token, as before, and Plex decides.
+- The folder is kept under 1 GB: the hourly cleanup job removes the least recently used (`disk_cache.trim`, which the preview clips and the conversions use too). It can be deleted at any time; covers come back as they're asked for.
+- The route gives its database connection back before any wait on Plex.
