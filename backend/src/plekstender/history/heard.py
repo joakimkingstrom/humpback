@@ -5,10 +5,38 @@ when any of them was."""
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+# Each count reads every track the person can see (a tenth to a third of a second for a
+# large library), and it's asked for on every load of Play's home and by every open tab's
+# achievements: under load it was over a third of all the database's work. The numbers move
+# slowly (a song heard for the first time), so each person's are kept an hour, in each
+# process.
+KEEP_FOR = 3600.0
+KEPT = 1024
+_kept: dict[tuple[Any, ...], tuple[float, tuple[int, int]]] = {}
+
+
+def _known(key: tuple[Any, ...]) -> tuple[int, int] | None:
+    hit = _kept.get(key)
+    return hit[1] if hit is not None and time.monotonic() - hit[0] < KEEP_FOR else None
+
+
+def _keep(key: tuple[Any, ...], value: tuple[int, int]) -> tuple[int, int]:
+    _kept[key] = (time.monotonic(), value)
+    while len(_kept) > KEPT:  # (the oldest goes)
+        _kept.pop(next(iter(_kept)))
+    return value
+
+
+def forget() -> None:
+    """(For tests: nothing kept.)"""
+    _kept.clear()
+
 
 _HEARD = """
     SELECT count(*) AS songs, count(*) FILTER (WHERE heard) AS heard
@@ -27,13 +55,16 @@ async def heard_so_far(
     db: AsyncSession, user_id: int, server_id: int | None = None, sections: list[str] | None = None
 ) -> tuple[int, int]:
     """(songs heard, songs) in one server's libraries, or in everything the person can see."""
+    key = ("songs", user_id, server_id, tuple(sections or []))
+    if (known := _known(key)) is not None:
+        return known
     where = "true"
     params: dict[str, Any] = {"user_id": user_id}
     if server_id is not None:
         where = "t.server_id = :server_id AND t.section_key = ANY(:sections)"
         params |= {"server_id": server_id, "sections": sections or []}
     row = (await db.execute(text(_HEARD.format(where=where)), params)).one()
-    return int(row.heard), int(row.songs)
+    return _keep(key, (int(row.heard), int(row.songs)))
 
 
 def share(heard: int, songs: int) -> int:
@@ -71,7 +102,10 @@ async def heard_items(
         "artist": ("artists", "artist_rating_key"),
         "album": ("albums", "album_rating_key"),
     }[kind]
+    key = (kind, user_id, server_id, tuple(sections))
+    if (known := _known(key)) is not None:
+        return known
     params = {"user_id": user_id, "server_id": server_id, "sections": sections}
     query = text(_HEARD_ITEMS.format(table=table, link=link))
     row = (await db.execute(query, params)).one()
-    return int(row.heard), int(row.items)
+    return _keep(key, (int(row.heard), int(row.items)))
