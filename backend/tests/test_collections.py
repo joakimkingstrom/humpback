@@ -14,6 +14,10 @@ async def test_collections(app: FastAPI, plex: FakePlex) -> None:
     listed = (await owner.get(f"/api/servers/{sid}/library/collections")).json()
     assert [(c["title"], c["kind"], c["count"]) for c in listed] == [("Summer", "album", 2)]
     key = listed[0]["rating_key"]
+    # Its picture (Plex's covers together) comes through the image proxy.
+    assert listed[0]["thumb"] == f"/library/collections/{key}/composite/1"
+    image = await owner.get(f"/api/servers/{sid}/image", params={"path": listed[0]["thumb"]})
+    assert image.status_code != 400
 
     found = (await owner.get(f"/api/servers/{sid}/library/collections/{key}")).json()
     assert found["collection"]["title"] == "Summer"
