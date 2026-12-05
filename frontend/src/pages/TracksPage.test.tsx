@@ -273,3 +273,17 @@ it('sorts further by a shift-clicked column, each its own way', async () => {
   expect(within(table).queryByRole('button', { name: /sorted second/ })).toBeNull()
 })
 
+it('says why the count isn’t the library’s, and widens the numbers for a long list', async () => {
+  total = 12_345
+  every = 15_000
+  const table = await show()
+  await within(table).findByText('Angel')
+  const count = screen.getByText(/12,345 tracks/)
+  fireEvent.focus(count)
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Each song is listed once')
+  expect(screen.getByRole('tooltip')).toHaveTextContent('15,000 tracks')
+  // Five digits: the play column a digit wider.
+  const header = within(table).getAllByRole('row')[0]
+  expect(header.style.gridTemplateColumns.startsWith('60px ')).toBe(true)
+})
+

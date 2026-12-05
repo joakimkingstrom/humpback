@@ -25,7 +25,8 @@ import { menuProps, type MenuTarget } from '../player/quickMenu'
  * remastered…) opens to show them under it.
  */
 
-/** A row's height, the header's, and the play / … columns' widths (px). */
+/** A row's height, the header's, and the play / … columns' widths (px; the play column's
+ * for up to 9,999 rows: wider by a digit's width for each digit more). */
 const ROW = 44
 const HEAD = 36
 const LEAD = 52
@@ -335,6 +336,7 @@ function Tracks({ serverId }: { serverId: number }) {
 
   const total = first?.total ?? 0
   const drawn = total + extra
+  const lead = LEAD + Math.max(0, String(total).length - 4) * 8
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
   // The tracks loaded around one (it plays from there; Previous goes back through them).
   const around = (i: number) => {
@@ -354,14 +356,14 @@ function Tracks({ serverId }: { serverId: number }) {
   }
 
   const template = [
-    `${LEAD}px`,
+    `${lead}px`,
     // (Each column at its own width, the room left over after the last: dragging a column's
     // right edge moves that edge, and the columns after it, whether they fit or not.)
     ...view.columns.map((c) => `${c.width}px`),
     'minmax(0, 1fr)',
     `${TAIL}px`,
   ].join(' ')
-  const least = LEAD + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
+  const least = lead + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
   const shown: number[] = []
   for (let v = range.start; v < Math.min(drawn, range.end); v++) shown.push(v)
   const filtered = Object.values(filters).some((v) => (Array.isArray(v) ? v.length : v !== undefined))
@@ -372,9 +374,7 @@ function Tracks({ serverId }: { serverId: number }) {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
           <div className="flex items-center gap-2">
-            <p className="text-sm text-muted tabular-nums" aria-live="polite">
-              {first ? `${formatCount(total)} ${total === 1 ? 'track' : 'tracks'}` : ''}
-            </p>
+            {first && <TrackCount total={total} every={first.every ?? total} filtered={filtered} />}
             <ColumnMenu view={view} put={put} />
           </div>
         </div>
@@ -1052,3 +1052,32 @@ function ordinal(n: number): string {
   return n === 2 ? 'second' : n === 3 ? 'third' : `${n}th`
 }
 
+/** The number of tracks listed; over it (and its (i)), why it isn't the library's number. */
+function TrackCount({ total, every, filtered }: { total: number; every: number; filtered: boolean }) {
+  const folded = every > total
+  return (
+    <Tooltip
+      content={
+        <span className="block max-w-72 space-y-1">
+          {folded && (
+            <span className="block">
+              Each song is listed once; its other versions (live, remastered, on compilations…) open under it, from the arrow by its title. With every version,
+              there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
+            </span>
+          )}
+          <span className="block">
+            {filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the music libraries you chose, that your Plex account can see.
+          </span>
+        </span>
+      }
+    >
+      <span tabIndex={0} className="inline-flex cursor-default items-center gap-1 rounded text-sm text-muted tabular-nums" aria-live="polite">
+        {formatCount(total)} {total === 1 ? 'track' : 'tracks'}
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Why this number">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5.5M12 7.8v.1" />
+        </svg>
+      </span>
+    </Tooltip>
+  )
+}
