@@ -269,60 +269,59 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
 
 // --- the song -----------------------------------------------------------------------------
 
-/** The track's title, its format and stars (beside it where there's room, under it where
- * there isn't), and its artist and album (links to them). */
+/** The track's title over its artist and album (links to them); to their right its stars (as
+ * tall as MOAR!), and its format after them. */
 function SongText({ item, serverId }: { item: QueueItem; serverId: number | null }) {
   const stars = serverId !== null && (
-    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3.5" onRated={(r) => setItemRating(item.rating_key, r)} />
+    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-5 xl:size-6" onRated={(r) => setItemRating(item.rating_key, r)} />
   )
   const link = 'hover:text-text hover:underline'
   return (
-    <div className="min-w-0 flex-1">
-      <div className="flex items-center gap-2">
-        <span
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div
           className="truncate text-sm font-semibold"
           {...(serverId !== null
             ? menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })
             : {})}
         >
           {item.title}
-        </span>
-        <FormatBadge item={item} />
-        {stars && <span className="hidden shrink-0 xl:inline-flex">{stars}</span>}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {item.artist_rating_key ? (
+            <Link
+              to={`/library/artists/${item.artist_rating_key}`}
+              className={link}
+              {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
+            >
+              {item.artist}
+            </Link>
+          ) : (
+            item.artist
+          )}
+          {item.album && (
+            <>
+              {' · '}
+              {item.album_rating_key ? (
+                <Link
+                  to={`/library/albums/${item.album_rating_key}`}
+                  className={link}
+                  {...(serverId !== null
+                    ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
+                    : {})}
+                >
+                  {item.album}
+                </Link>
+              ) : (
+                item.album
+              )}
+              {item.year != null && ` (${item.year})`}
+            </>
+          )}
+        </div>
       </div>
-      <div className="truncate text-xs text-muted">
-        {item.artist_rating_key ? (
-          <Link
-            to={`/library/artists/${item.artist_rating_key}`}
-            className={link}
-            {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
-          >
-            {item.artist}
-          </Link>
-        ) : (
-          item.artist
-        )}
-        {item.album && (
-          <>
-            {' · '}
-            {item.album_rating_key ? (
-              <Link
-                to={`/library/albums/${item.album_rating_key}`}
-                className={link}
-                {...(serverId !== null
-                  ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
-                  : {})}
-              >
-                {item.album}
-              </Link>
-            ) : (
-              item.album
-            )}
-            {item.year != null && ` (${item.year})`}
-          </>
-        )}
-      </div>
-      {stars && <div className="mt-0.5 xl:hidden">{stars}</div>}
+      {stars && <span className="inline-flex shrink-0">{stars}</span>}
+      <FormatBadge item={item} />
     </div>
   )
 }
