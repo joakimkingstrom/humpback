@@ -151,10 +151,14 @@ worker job (`prune-history`, `maintenance.py`) removes what nothing reads once i
 - finished jobs in the queue (procrastinate's `procrastinate_jobs`, with their events):
   successful ones after 7 days, failed, cancelled or aborted ones after 30;
 - records of finished background tasks (`file_scans`, `sync_runs`, `artwork_jobs`) after 90
-  days, always keeping the latest 5 of each kind.
+  days, always keeping the latest 5 of each kind;
+- edits to music files (`tag_change_sets`, with their `tag_changes`) 90 days after they were
+  written. That's the undo history: what every changed tag and lyrics file was and became, in
+  full. An edit can be undone from Tag history for 90 days; after that its record goes (the
+  files aren't touched) and it can't be undone from the app. Without this the history was
+  two thirds of a database's size.
 
-Everything else is kept: listens, play sessions, edits with their undo history, lyrics found,
-release groups.
+Everything else is kept: listens, play sessions, lyrics found, release groups.
 
 ## Versions and releases
 

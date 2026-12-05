@@ -1,4 +1,5 @@
-"""The daily clean-up: the job queue's history, and old records of finished tasks."""
+"""The daily clean-up: the job queue's history, old records of finished tasks, and edits
+to music files once they're too old to undo."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from sqlalchemy import select
 
 from plekstender import maintenance
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileScan, PlexServer, SyncRun
+from plekstender.db.models import FileScan, PlexServer, SyncRun, TagChange, TagChangeSet
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 
@@ -66,3 +67,54 @@ async def test_old_task_records_go_but_the_latest_stay(app: FastAPI, plex: FakeP
         + [("scan", "failed"), ("scan", "running"), ("lyrics", "succeeded")]
     )
     assert runs is not None
+
+
+@pytest.mark.db
+async def test_edits_leave_tag_history_after_90_days(app: FastAPI, plex: FakePlex) -> None:
+    await owner_with_library(app, plex)
+    now = dt.datetime.now(dt.UTC)
+
+    def days_ago(n: int) -> dt.datetime:
+        return now - dt.timedelta(days=n)
+
+    async with get_sessionmaker()() as db:
+        server = await db.scalar(select(PlexServer))
+        assert server is not None
+        edits = {
+            "old": ("applied", days_ago(91)),
+            "old, some of it failed": ("partial", days_ago(200)),
+            "old, failed": ("failed", days_ago(120)),
+            "recent": ("applied", days_ago(89)),
+            "old, never written": ("queued", days_ago(300)),  # (still waiting: left alone)
+        }
+        for description, (status, at) in edits.items():
+            done = status in ("applied", "partial")
+            change_set = TagChangeSet(
+                server_id=server.id,
+                description=description,
+                status=status,
+                applied_at=at if done else None,
+                updated_at=at,
+            )
+            db.add(change_set)
+            await db.flush()
+            db.add(
+                TagChange(
+                    change_set_id=change_set.id,
+                    path="a/b.flac",
+                    field="lyrics",
+                    old_value=None,
+                    new_value="la la la",
+                    status="applied",
+                )
+            )
+        await db.commit()
+
+        assert await maintenance.prune_undo_history(db) == 3
+        await db.commit()
+        left = set(await db.scalars(select(TagChangeSet.description)))
+        assert left == {"recent", "old, never written"}
+        # What each file held went with its edit.
+        changes = list(await db.scalars(select(TagChange.change_set_id)))
+        assert len(changes) == 2
+        assert await maintenance.prune_undo_history(db) == 0
