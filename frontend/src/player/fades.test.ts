@@ -39,13 +39,21 @@ it('crossfades plainly without ramps, and not at all when off or on an album', (
   expect(fadePlan(a, song({ album_rating_key: 1 }), on)).toBeNull()
 })
 
-it('fades a skip briefly, and the curves are even', () => {
-  expect(skipFade(on)).toEqual({ out: 3, in: 0.3 })
+it('fades a skip: the next song comes in as a sweet fade brings it in; the curves are even', () => {
+  // Its ramp unknown: a plain crossfade, as long as the fade out.
+  expect(skipFade(on)).toEqual({ out: 3, in: 3 })
+  expect(skipFade(on, 'click', song({ start_ramp: [] }))).toEqual({ out: 3, in: 3 })
+  // A quiet intro (2 s): it's quiet already, so it comes in over the rest of the fade; never
+  // quicker than half a second.
+  expect(skipFade({ ...on, skipSeconds: 5 }, 'click', song({ start_ramp: [[-40, 0], [-9, 2], [0, 3]] }))).toEqual({ out: 5, in: 3 })
+  expect(skipFade(on, 'click', song({ start_ramp: [[-40, 0], [-9, 8]] }))).toEqual({ out: 3, in: 0.5 })
+  // Loud from its start: in over the whole fade.
+  expect(skipFade(on, 'click', song({ start_ramp: [[0, 0]] }))).toEqual({ out: 3, in: 3 })
   expect(skipFade({ ...on, onSkip: false })).toBeNull()
   // A long press: as its own setting says (fading, unless said), for the skip fade's length.
-  expect(skipFade({ ...on, onSkip: false }, 'hold')).toEqual({ out: 3, in: 0.3 })
+  expect(skipFade({ ...on, onSkip: false }, 'hold')).toEqual({ out: 3, in: 3 })
   expect(skipFade({ ...on, onSkip: false, onHold: false }, 'hold')).toBeNull()
-  expect(skipFade({ ...on, skipSeconds: 7 })).toEqual({ out: 7, in: 0.3 })
+  expect(skipFade({ ...on, skipSeconds: 7 })).toEqual({ out: 7, in: 7 })
   expect(fadeOut(0)).toBe(1)
   expect(fadeIn(1)).toBe(1)
   expect(fadeOut(0.5) ** 2 + fadeIn(0.5) ** 2).toBeCloseTo(1)

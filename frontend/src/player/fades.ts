@@ -7,7 +7,8 @@ import type { QueueItem } from '../api/player'
  * outgoing song's quiet ending with the incoming song's quiet intro, so the music hardly dips
  * and nothing loud is cut off; at most the length set. Without ramps it's a plain crossfade of
  * that length. Songs that follow each other on an album are left gapless (no fade).
- * Skipping crossfades too, briefly, so the change isn't abrupt.
+ * Skipping fades too: the old song out over the skip fade's length, and the next one in as a
+ * sweet fade brings it in.
  */
 
 /** `onSkip`: a click on Next (Previous, a song in the queue) fades; `onHold`: a long press on
@@ -21,9 +22,8 @@ type Ramp = number[][]
 
 /** Quieter than this against the song's loudness counts as its quiet intro or ending. */
 const QUIET_DB = -9
-/** A skip's fade: the old song out over this long (at most the length set), the new one in. */
+/** A skip's fade: the old song out over this long, unless set. */
 const SKIP_OUT_S = 3
-const SKIP_IN_S = 0.3
 
 /** How long (seconds, from its edge) a ramp stays quiet: the intro before it rises past
  * QUIET_DB, or the ending after it last falls below it (counted back from the end). Points are
@@ -61,10 +61,15 @@ export function fadePlan(from: QueueItem, to: QueueItem, opts: FadeOptions): Fad
   return { start: overlap, out: overlap, in: Math.min(overlap, Math.max(0.5, overlap - intro)) }
 }
 
-/** A skip's fade (out, and in), by how Next was pressed. None: it skips at once. */
-export function skipFade(opts: FadeOptions, press: Press = 'click'): { out: number; in: number } | null {
+/** A skip's fade (out, and in), by how Next was pressed, into `to` (when it's known). The next
+ * song comes in as a sweet fade brings it in: over the fade, less its own quiet intro (it's
+ * quiet already); without its ramp, a plain crossfade. None: it skips at once. */
+export function skipFade(opts: FadeOptions, press: Press = 'click', to?: QueueItem | null): { out: number; in: number } | null {
   const fades = press === 'hold' ? (opts.onHold ?? true) : opts.onSkip
-  return fades ? { out: Math.max(1, Math.min(10, opts.skipSeconds ?? SKIP_OUT_S)), in: SKIP_IN_S } : null
+  if (!fades) return null
+  const out = Math.max(1, Math.min(10, opts.skipSeconds ?? SKIP_OUT_S))
+  const intro = quietSpan(to?.start_ramp) ?? 0
+  return { out, in: Math.min(out, Math.max(0.5, out - intro)) }
 }
 
 /** Equal-power curves (the sum sounds even): a fade's level at progress p (0 to 1). */
