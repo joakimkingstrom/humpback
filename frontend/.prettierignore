@@ -1,0 +1,13 @@
+# Written by `npm run gen:api` (CI checks it's what that writes)
+src/api/schema.d.ts
+# Built, installed or downloaded, and data
+src/assets
+dist
+dist-demo
+screenshots-out
+public
+package-lock.json
+# Laid out by hand: one rule a line reads better in the mix tape's and karaoke's styles
+*.css
+*.html
+*.md

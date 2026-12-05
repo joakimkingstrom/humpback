@@ -76,6 +76,7 @@ jobs:
           version: "0.13.9"
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
