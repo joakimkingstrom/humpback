@@ -4,8 +4,11 @@ name: Release
 # image", then this), and can be run by hand (Actions -> Release -> Run workflow), with notes,
 # for the newest image built from main. It doesn't build anything: it names a build that's
 # already published.
-# - A GitHub release v<version> at that commit, its notes listing the commits since the last
-#   release (dependency updates separately), after anything written in "notes".
+# - A GitHub release v<version> at that commit. Its notes are the description of the pull
+#   request that was merged into main (staging's: what the release brings, written for people
+#   who run Plekstender), then, folded, the commits since the last release (dependency
+#   updates separately); anything written in "notes" comes first. See
+#   .github/scripts/release-notes.sh.
 # - The image tag `stable`, moved to that build, for setups that follow releases only.
 # To go to 0.2 or 1.0, change the version in backend/pyproject.toml first.
 on:
@@ -23,6 +26,7 @@ on:
 permissions:
   contents: write # the release and its tag
   packages: write # the `stable` image tag
+  pull-requests: read # the description of the pull request the release came in with
 
 concurrency:
   group: release
@@ -83,6 +87,7 @@ jobs:
           NOTES: ${{ inputs.notes }}
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           # A draft left by a run that stopped before publishing it: made again from the start.
           if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
@@ -100,25 +105,9 @@ jobs:
           fi
           # The last release before this one (tagged v0.1.214, or 0.1.244 when made by hand).
           previous=$(git tag --list 'v[0-9]*' '[0-9]*' --merged "$SHA" --sort=-creatordate | head -1)
-          range=${previous:+$previous..}$SHA
-          {
-            if [ -n "$NOTES" ]; then printf '%s\n\n' "$NOTES"; fi
-            echo "## Changes"
-            echo
-            # Author, a tab, the line: split into ours and Dependabot's.
-            log=$(git log --no-merges --format='%an%x09- %s (%h)' "$range")
-            grep -v '^dependabot' <<< "$log" | cut -f2- || true
-            deps=$(grep '^dependabot' <<< "$log" | cut -f2- || true)
-            if [ -n "$deps" ]; then
-              printf '\n## Dependency updates\n\n%s\n' "$deps"
-            fi
-            echo
-            echo "Image: \`ghcr.io/${{ github.repository_owner }}/plekstender:$VERSION\` (also \`stable\`)."
-            if [ -n "$previous" ]; then
-              echo
-              echo "All changes: https://github.com/${{ github.repository }}/compare/$previous...v$VERSION"
-            fi
-          } > notes.md
+          # (main's script, not the released commit's: a build from before the script has none.)
+          git show main:.github/scripts/release-notes.sh > "$RUNNER_TEMP/release-notes.sh"
+          bash "$RUNNER_TEMP/release-notes.sh" "$previous" "$SHA" "$VERSION" > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tag the image `stable`
