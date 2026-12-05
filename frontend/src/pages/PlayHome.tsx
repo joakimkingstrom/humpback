@@ -24,6 +24,7 @@ import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
 import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
+import { RoomOf, useRoom, useSideways, useWide, type Room } from '../components/widgetRoom'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -50,9 +51,6 @@ const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two
 /** `to`: where its title goes (a page with more of the same). */
 type Widget = { name: string; about: string; size: Size; fills?: boolean; to?: string; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
-/** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
-const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
-const useRoom = () => useContext(RoomOf)
 /** A widget's rows (its height). */
 const RowsOf = createContext<Box['h']>(1)
 const useRows = () => useContext(RowsOf)
@@ -72,6 +70,9 @@ const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
+/** A cover's least width where tiles scroll down (a third of the page): two to a row, three on a
+ * very wide screen. */
+const TILE_DOWN = 180
 /** A gig's row in a list (about, px). */
 const GIG_H = 100
 /** Under a tile's picture: its title and subtitle (px). */
@@ -673,11 +674,18 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
  * beside it is taller (it doesn't hold the card open: a short card shows fewer). */
 function Measured({ className, fills, children }: { className: string; fills: number | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const [room, setRoom] = useState<Room>({ width: 0, height: 0, share: 0 })
   useLayoutEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () => setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight ? r : { width: el.clientWidth, height: el.clientHeight }))
+    const measure = () => {
+      // (Its card's share of the page's width, as it's shown: a third may be the whole width on
+      // a narrow window.)
+      const card = el.closest<HTMLElement>('[data-widget]')
+      const page = card?.parentElement?.clientWidth
+      const share = card && page ? Math.round((card.offsetWidth / page) * 100) / 100 : 0
+      setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight && r.share === share ? r : { width: el.clientWidth, height: el.clientHeight, share }))
+    }
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(el)
@@ -690,77 +698,18 @@ function Measured({ className, fills, children }: { className: string; fills: nu
   )
 }
 
-/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
- * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
- * wider gap between the rows. Without `scroll`, only those that fit. */
-/** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
- * each a page on (`top`: how far down they sit, px). */
-function useSideways(gap: number, top: number) {
-  const list = useRef<HTMLOListElement & HTMLUListElement>(null)
-  const [ends, setEnds] = useState({ left: false, right: false })
-  const look = () => {
-    const el = list.current
-    if (!el) return
-    const left = el.scrollLeft > 2
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
-    setEnds((e) => (e.left === left && e.right === right ? e : { left, right }))
-  }
-  // At its start until it's scrolled: a browser re-snapping it as it's laid out (Safari, as
-  // the widgets are measured and their pictures come in) left it at its far end.
-  const moved = useRef(false)
-  const toStart = () => {
-    const el = list.current
-    if (el && !moved.current && el.scrollLeft !== 0) el.scrollLeft = 0
-  }
-  useLayoutEffect(() => {
-    toStart()
-    look()
-  })
-  useEffect(() => {
-    const el = list.current
-    if (!el) return
-    const mine = () => (moved.current = true)
-    const kept = () => toStart()
-    el.addEventListener('wheel', mine, { passive: true })
-    el.addEventListener('pointerdown', mine)
-    el.addEventListener('touchstart', mine, { passive: true })
-    el.addEventListener('keydown', mine)
-    el.addEventListener('load', kept, true) // (a picture in it)
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(kept)
-    watch?.observe(el)
-    return () => {
-      el.removeEventListener('wheel', mine)
-      el.removeEventListener('pointerdown', mine)
-      el.removeEventListener('touchstart', mine)
-      el.removeEventListener('keydown', mine)
-      el.removeEventListener('load', kept, true)
-      watch?.disconnect()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const go = (by: -1 | 1) => {
-    moved.current = true
-    const el = list.current
-    el?.scrollBy({ left: by * (el.clientWidth + gap), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }
-  const arrow = (side: 'left' | 'right') => (
-    <button
-      type="button"
-      aria-label={side === 'left' ? 'Back' : 'More'}
-      onClick={() => go(side === 'left' ? -1 : 1)}
-      className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? '-left-3' : '-right-3'}`}
-      style={{ top }}
-    >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 6 6 6-6 6'} />
-      </svg>
-    </button>
-  )
-  return { list, ends, look, arrow }
-}
+/** A track's line in a list (px): its picture and padding. */
+const LINE_H = 52
+/** The narrowest a column of lines is (px), and the gap between columns. */
+const LINE_COLUMN = 260
+const COLUMN_GAP = 24
 
-/** A list that scrolls up and down in its card (its lines in columns where the card's wide). */
+/** A list that scrolls up and down in its card; with `columns`, where the card's wider than a
+ * third of the page, its lines go down a column as tall as the card and on into the next, as
+ * many columns as fit side by side, and sideways to the rest (as Today in music's years do). */
 function Scrolling({ children, label, columns = true }: { children: ReactNode; label?: string; columns?: boolean }) {
+  const wide = useWide() && columns
+  if (wide) return <Sideways label={label}>{children}</Sideways>
   return (
     <div className="h-full overflow-y-auto overscroll-y-contain">
       <ol aria-label={label} className={columns ? 'grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3' : '-mx-3 divide-y divide-border'}>
@@ -770,14 +719,43 @@ function Scrolling({ children, label, columns = true }: { children: ReactNode; l
   )
 }
 
+function Sideways({ children, label }: { children: ReactNode; label?: string }) {
+  const { width, height } = useRoom()
+  const rows = Math.max(1, Math.floor(height / LINE_H))
+  const cols = Math.max(1, Math.floor((width + COLUMN_GAP) / (LINE_COLUMN + COLUMN_GAP)))
+  const column = (width - COLUMN_GAP * (cols - 1)) / cols
+  const { list, ends, look, arrow } = useSideways(COLUMN_GAP, (rows * LINE_H) / 2)
+  return (
+    <div className="group/strip relative h-full">
+      <ol
+        ref={list}
+        onScroll={look}
+        aria-label={label}
+        className="no-scrollbar grid snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start"
+        style={{ gridAutoFlow: 'column', gridTemplateRows: `repeat(${rows}, ${LINE_H}px)`, gridAutoColumns: `${column}px`, columnGap: COLUMN_GAP }}
+      >
+        {children}
+      </ol>
+      {ends.left && arrow('left')}
+      {ends.right && arrow('right')}
+    </div>
+  )
+}
+
+/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
+ * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). At a
+ * third of the page they scroll down instead (`Down`). Without `text` (radios: their names are on them), where the lines would be is a
+ * wider gap between the rows. Without `scroll`, only those that fit. */
 function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
   const { width } = useRoom()
   const rows = useRows()
+  const wide = useWide()
   const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
   const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
   const items = Children.toArray(children)
   const shown = scroll || !cols ? items : items.slice(0, cols * rows)
   const { list, ends, look, arrow } = useSideways(TILE_GAP, tile / 2)
+  if (scroll && width && !wide) return <Down text={text}>{children}</Down>
   return (
     <div className="group/strip relative">
       <ul
@@ -795,6 +773,29 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       </ul>
       {scroll && ends.left && arrow('left')}
       {scroll && ends.right && arrow('right')}
+    </div>
+  )
+}
+/** Tiles at a third of the page: a grid two (or more) across that scrolls down, as tall as the
+ * widget's rows of them, or its card where a card beside it makes that taller. */
+/** The tiles scrolled past fade out at the edges, rather than stopping at a line. */
+const FADE_EDGES = 'linear-gradient(to bottom, transparent, black 10px, black calc(100% - 12px), transparent)'
+function Down({ children, text }: { children: ReactNode; text: boolean }) {
+  const { width } = useRoom()
+  const rows = useRows()
+  const cols = Math.max(2, Math.floor((width + TILE_GAP) / (TILE_DOWN + TILE_GAP)))
+  const tile = (width - TILE_GAP * (cols - 1)) / cols
+  const rowGap = text ? TILE_GAP : TILE_GAP + TEXT_H
+  const tall = rows * (tile + (text ? TEXT_H : 0)) + (rows - 1) * rowGap
+  return (
+    <div className="relative h-full" style={{ minHeight: tall }}>
+      <ul
+        // (Room around for a tile's lift and shadow, which the scrolling would cut off.)
+        className="tile-lift absolute -inset-3 grid content-start overflow-y-auto overscroll-y-contain p-3"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: TILE_GAP, rowGap, maskImage: FADE_EDGES }}
+      >
+        {children}
+      </ul>
     </div>
   )
 }
@@ -917,7 +918,7 @@ type Song = { key: number; title: string; artist: string | null; album: string |
  * click (or …) for the menu. */
 function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
-  // All of them, scrolling up and down in the card (in columns where it's wide).
+  // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (

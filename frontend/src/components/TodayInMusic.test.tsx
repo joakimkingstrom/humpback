@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { localDay } from '../api/today'
 import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from './TodayInMusic'
+import { RoomOf } from './widgetRoom'
 
 const TODAY = {
   day: '05-21',
@@ -96,4 +97,54 @@ it("saves the person's charts", async () => {
   fireEvent.click(uk)
   await waitFor(() => expect(sent.length).toBe(1))
   expect((sent[0] as { today_charts: string[] }).today_charts).toEqual(['billboard', 'se'])
+})
+
+it('goes sideways where the widget is wider than a third: a column for each year', async () => {
+  const day = {
+    ...TODAY,
+    number_ones: [
+      { kind: 'number_one', year: 2016, text: 'Black Beatles', artist: 'Rae Sremmurd', chart: 'billboard', link: null, album_key: null, artist_key: null },
+      { kind: 'number_one', year: 2016, text: 'Call on Me', artist: 'Starley', chart: 'se', link: null, album_key: null, artist_key: null },
+      { kind: 'number_one', year: 2006, text: 'I Wanna Love You', artist: 'Akon', chart: 'billboard', link: null, album_key: null, artist_key: null },
+    ],
+    films: [{ kind: 'film', year: 1991, text: 'A Film About a Band', link: null }],
+  }
+  vi.stubGlobal('fetch', vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(day) : json({ id: 1, preferences: {} }))))
+  // Two thirds of the page.
+  shown(
+    <RoomOf.Provider value={{ width: 900, height: 400, share: 0.66 }}>
+      <TodayNumberOnes serverId={1} />
+      <TodayMore serverId={1} />
+      <TodayReleases serverId={1} />
+    </RoomOf.Provider>,
+  )
+  const years = await screen.findByRole('list', { name: 'Number ones' })
+  const columns = within(years).getAllByRole('listitem', { name: /^\d{4}$/ })
+  expect(columns.map((c) => c.getAttribute('aria-label'))).toEqual(['2016', '2006'])
+  // The year heads its column (with how long ago); the lines under it don't say it again.
+  expect(within(columns[0]).getByRole('heading').textContent).toMatch(/^2016\d+ years ago$/)
+  expect(within(columns[0]).getByText('Black Beatles')).toBeTruthy()
+  expect(within(columns[0]).getByText('Call on Me')).toBeTruthy()
+  expect(within(columns[1]).getByText('I Wanna Love You')).toBeTruthy()
+  // On this day in music: a year's film under its events, marked as one.
+  const more = screen.getByRole('list', { name: 'On this day in music' })
+  const y1991 = within(more).getByRole('listitem', { name: '1991' })
+  expect(within(y1991).getByText('A band plays a famous concert.')).toBeTruthy()
+  expect(within(y1991).getByText('Film')).toBeTruthy()
+  // Your library's: the column says the year, so the line just says what (and no pill).
+  const released = screen.getByRole('list', { name: 'Released on this day' })
+  expect(within(released).getByText('Radiohead')).toBeTruthy()
+  expect(within(released).queryByText('30 years')).toBeNull()
+})
+
+it('stays a list at a third of the page', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(TODAY) : json({ id: 1, preferences: {} }))))
+  shown(
+    <RoomOf.Provider value={{ width: 480, height: 400, share: 0.32 }}>
+      <TodayNumberOnes serverId={1} />
+    </RoomOf.Provider>,
+  )
+  const list = await screen.findByRole('list', { name: 'Number ones' })
+  expect(within(list).queryByRole('heading')).toBeNull()
+  expect(within(list).getByText('2017')).toBeTruthy()
 })
