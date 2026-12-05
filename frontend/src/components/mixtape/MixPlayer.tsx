@@ -45,7 +45,11 @@ export function MixPlayer({
   const flip = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
   const [out, setOut] = useState(false)
-  const [slide] = useState(() => ({ x: 440 + Math.random() * 40, y: -40 + Math.random() * 80, r: -90 + (4 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1) }))
+  const [slide] = useState(() => ({
+    x: 440 + Math.random() * 40,
+    y: -40 + Math.random() * 80,
+    r: -90 + (4 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1),
+  }))
   // A phone: the note, the case and the tape one under another, to scroll down through.
   const narrow = useNarrow()
   const stage = useRef<HTMLDivElement>(null)
@@ -67,10 +71,13 @@ export function MixPlayer({
   // (A phone: the view follows the tape as it comes out onto the table, or the CD as it opens.)
   useEffect(() => {
     if (!narrow || !open || (tape && !out)) return
-    const t = window.setTimeout(() => {
-      const target = stage.current?.querySelector(tape ? '.mt-c3' : '.mt-case') ?? stage.current
-      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-    }, tape ? 1200 : 600)
+    const t = window.setTimeout(
+      () => {
+        const target = stage.current?.querySelector(tape ? '.mt-c3' : '.mt-case') ?? stage.current
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      },
+      tape ? 1200 : 600,
+    )
     return () => window.clearTimeout(t)
   }, [narrow, open, out, tape])
   useEffect(() => {
@@ -248,7 +255,12 @@ export function MixPlayer({
   const now = songAt >= 0 ? songs[songAt] : null
   useEffect(() => {
     if (!('mediaSession' in navigator) || !now) return
-    navigator.mediaSession.metadata = new MediaMetadata({ title: now.title, artist: now.artist ?? '', album: look.title, ...(picture ? { artwork: [{ src: picture }] } : {}) })
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: now.title,
+      artist: now.artist ?? '',
+      album: look.title,
+      ...(picture ? { artwork: [{ src: picture }] } : {}),
+    })
   }, [now, look.title, picture])
 
   const onTime = (el: HTMLAudioElement) => {
@@ -313,7 +325,12 @@ export function MixPlayer({
     <div
       className={`mt-page fixed inset-0 z-50 text-[#f1efe9] ${narrow ? 'is-column flex flex-col overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} ${tape ? `is-${mode}` : playing ? 'is-spinning' : ''}`}
       // (--reach: how far right of the middle what's on the table goes, for the note beside it.)
-      style={{ background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)', '--reach': `${tape ? (open ? 440 : 170) : open ? 330 : 250}px` } as CSSProperties}
+      style={
+        {
+          background: 'radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214)',
+          '--reach': `${tape ? (open ? 440 : 170) : open ? 330 : 250}px`,
+        } as CSSProperties
+      }
       onContextMenu={(e) => e.preventDefault()}
     >
       <audio
@@ -333,7 +350,9 @@ export function MixPlayer({
           setProblem('It can’t be played right now: the link may have played enough for now. Try again later.')
         }}
       />
-      <header className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute inset-x-6 top-4'}`}>
+      <header
+        className={`z-10 flex items-center justify-between gap-3 text-[13px] text-[#f1efe9]/75 ${narrow ? 'relative shrink-0 px-5 pt-4' : 'absolute inset-x-6 top-4'}`}
+      >
         {top ?? (
           <>
             <Wordmark />
@@ -367,7 +386,10 @@ export function MixPlayer({
         }
         style={narrow ? { height: stageHeight(tape, open, fitFor(tape, open)) } : undefined}
       >
-        <div className={narrow ? 'origin-top transition-[scale] duration-1000' : undefined} style={narrow ? { scale: String(fitFor(tape, open)) } : noteThere ? { scale: '.84' } : undefined}>
+        <div
+          className={narrow ? 'origin-top transition-[scale] duration-1000' : undefined}
+          style={narrow ? { scale: String(fitFor(tape, open)) } : noteThere ? { scale: '.84' } : undefined}
+        >
           <MixCase
             kind={kind}
             look={look}
@@ -406,8 +428,21 @@ export function MixPlayer({
               <DeckKey label="Stop" down={mode === 'stop'} onClick={() => setDeck('stop')} d="M5 5h14v14H5z" />
               <DeckKey label="Fast forward" down={mode === 'ff'} onClick={() => setDeck('ff')} d="M2 6l9.5 6L2 18zM12 6l9.5 6L12 18z" />
               <Tooltip content="Turn the tape over">
-                <button type="button" className="mt-key" onClick={turn} aria-label={`Turn the tape over: side ${tapeSide === 'A' ? 'B' : 'A'}`}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <button
+                  type="button"
+                  className="mt-key"
+                  onClick={turn}
+                  aria-label={`Turn the tape over: side ${tapeSide === 'A' ? 'B' : 'A'}`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
                     <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" />
                   </svg>
                   <span>Side {tapeSide === 'A' ? 'B' : 'A'}</span>
@@ -419,7 +454,12 @@ export function MixPlayer({
           <div className="flex items-center gap-2.5">
             <Round label="Previous" onClick={() => playAt(Math.max(0, at - 1))} d="M19 20 9 12l10-8v16ZM5 19V5" />
             <Tooltip content={playing ? 'Pause' : 'Play'}>
-              <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} className="flex size-[54px] items-center justify-center rounded-full bg-[#f1efe9] text-[#111]">
+              <button
+                type="button"
+                aria-label={playing ? 'Pause' : 'Play'}
+                onClick={toggle}
+                className="flex size-[54px] items-center justify-center rounded-full bg-[#f1efe9] text-[#111]"
+              >
                 <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden>
                   {playing ? <path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z" /> : <path d="M7 4.5v15l13-7.5z" />}
                 </svg>
@@ -437,7 +477,13 @@ export function MixPlayer({
               {nowLine}
             </div>
             {tape && (
-              <Tooltip content={soundOn ? `Sounding like a tape (${TAPE_SOUNDS[look.sound][0].toLowerCase()}): click for the clean file` : 'The clean file: click to hear it as a tape'}>
+              <Tooltip
+                content={
+                  soundOn
+                    ? `Sounding like a tape (${TAPE_SOUNDS[look.sound][0].toLowerCase()}): click for the clean file`
+                    : 'The clean file: click to hear it as a tape'
+                }
+              >
                 <button
                   type="button"
                   className="mt-snd"
@@ -459,11 +505,16 @@ export function MixPlayer({
         {problem && <p className="text-sm text-warn">{problem}</p>}
       </div>
       {toast && (
-        <div role="status" className="absolute bottom-28 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-sm text-white shadow-lg">
+        <div
+          role="status"
+          className="absolute bottom-28 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/80 px-4 py-2 text-sm text-white shadow-lg"
+        >
           {toast}
         </div>
       )}
-      <footer className={`text-center text-xs text-[#f1efe9]/50 ${narrow ? 'shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'absolute inset-x-0 bottom-4'}`}>
+      <footer
+        className={`text-center text-xs text-[#f1efe9]/50 ${narrow ? 'shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'absolute inset-x-0 bottom-4'}`}
+      >
         Listen only: there's nothing to download · the link works {lasts} · made with Plekstender
       </footer>
     </div>
@@ -513,8 +564,22 @@ function DeckKey({ label, down, onClick, d }: { label: string; down: boolean; on
 function Round({ label, onClick, d }: { label: string; onClick: () => void; d: string }) {
   return (
     <Tooltip content={label}>
-      <button type="button" aria-label={label} onClick={onClick} className="flex size-[42px] items-center justify-center rounded-full text-[#f1efe9]/80 hover:bg-white/10 hover:text-white">
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className="flex size-[42px] items-center justify-center rounded-full text-[#f1efe9]/80 hover:bg-white/10 hover:text-white"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={d} />
         </svg>
       </button>

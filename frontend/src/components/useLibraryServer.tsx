@@ -20,7 +20,11 @@ export function useLibraryServer() {
           {active
             ? `Pick a music library on ${active.name}: everything here works from it.`
             : 'Connect your Plex server and pick its music library: everything here works from it.'}{' '}
-          (Or in <Link to="/settings" className="underline">Settings</Link>.)
+          (Or in{' '}
+          <Link to="/settings" className="underline">
+            Settings
+          </Link>
+          .)
         </p>
         <Button variant="primary" onClick={openGetStarted}>
           {active ? 'Pick a library' : 'Get started'}
@@ -35,4 +39,3 @@ export function useLibraryServer() {
     )
   return { servers: servers.data ?? [], active, choose, blocker }
 }
-

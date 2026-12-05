@@ -15,7 +15,10 @@ export const TOUCH_EVENTS = typeof window !== 'undefined' && 'ontouchstart' in w
  * coming. `move` gets how far it's gone (px, left is negative) once it's sideways, `end` where
  * it was let go; a finger going up or down is left to scroll.
  */
-export function onTouchSwipe(el: HTMLElement, to: { move: (dx: number) => void; end: (dx: number) => void; cancel: () => void }): () => void {
+export function onTouchSwipe(
+  el: HTMLElement,
+  to: { move: (dx: number) => void; end: (dx: number) => void; cancel: () => void },
+): () => void {
   let at: { id: number; x: number; y: number; on: boolean } | null = null
   const mine = (e: TouchEvent) => (at ? [...e.changedTouches].find((t) => t.identifier === at!.id) : undefined)
   const cancel = () => {

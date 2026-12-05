@@ -59,7 +59,14 @@ export function SpotifyAppCard() {
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Client secret</span>
-              <input type="password" value={secret} autoComplete="off" spellCheck={false} onChange={(e) => setSecret(e.target.value)} className={field} />
+              <input
+                type="password"
+                value={secret}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setSecret(e.target.value)}
+                className={field}
+              />
             </label>
           </div>
           <div className="flex gap-2">

@@ -13,8 +13,7 @@ export function SetlistFmKeyCard() {
       query={useSetlistFmKey(true)}
       save={useSetSetlistFmKey()}
     >
-      Lets people import the concerts they marked as attended on setlist.fm (History → Gigs). Apply for a free,
-      non-commercial key at{' '}
+      Lets people import the concerts they marked as attended on setlist.fm (History → Gigs). Apply for a free, non-commercial key at{' '}
       <a href="https://www.setlist.fm/settings/api" target="_blank" rel="noreferrer" className="text-accent underline">
         setlist.fm/settings/api
       </a>

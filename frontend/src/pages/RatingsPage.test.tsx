@@ -26,9 +26,26 @@ beforeEach(() => {
     const url = new URL(input.url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     if (url.pathname === '/api/servers')
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     if (url.pathname === '/api/servers/1/sync')
-      return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 1, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      return json({
+        active: null,
+        last: null,
+        last_sync_at: null,
+        counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 1, plays: 0 },
+        incremental_minutes: 30,
+        full_days: 7,
+      })
     if (url.pathname === '/api/servers/1/ratings' && input.method === 'GET') {
       const all = [
         item(303, 'track', 'Lucky', 'Radiohead · OK Computer', 6, now),
@@ -65,7 +82,11 @@ describe('RatingsPage', () => {
       </QueryClientProvider>,
     )
     const today = await screen.findByRole('region', { name: 'Today' })
-    expect(within(today).getAllByRole('link').map((a) => a.textContent)).toEqual(['Lucky', 'Dummy'])
+    expect(
+      within(today)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Lucky', 'Dummy'])
     expect(within(screen.getByRole('region', { name: 'Yesterday' })).getByText('Radiohead')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Earlier (no date)' })).getByText('Paranoid Android')).toBeInTheDocument()
     expect(screen.getByText('4 rated items, most recent first')).toBeInTheDocument()

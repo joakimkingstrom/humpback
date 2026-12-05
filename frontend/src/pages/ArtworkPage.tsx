@@ -100,7 +100,9 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ArtworkStatus | null>(null)
   const [selected, setSelected] = useState<Artist | null>(null)
-  const [sort, setSortState] = useState<ArtistSort>(() => ((['added', 'changed'] as const).find((s) => s === localStorage.getItem('artwork-sort')) ?? 'name'))
+  const [sort, setSortState] = useState<ArtistSort>(
+    () => (['added', 'changed'] as const).find((s) => s === localStorage.getItem('artwork-sort')) ?? 'name',
+  )
   const setSort = (v: ArtistSort) => {
     localStorage.setItem('artwork-sort', v)
     setSortState(v)
@@ -249,17 +251,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
   )
 }
 
-function ArtistEditor({
-  serverId,
-  artist,
-  isAdmin,
-  onBack,
-}: {
-  serverId: number
-  artist: Artist
-  isAdmin: boolean
-  onBack: () => void
-}) {
+function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number; artist: Artist; isAdmin: boolean; onBack: () => void }) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
   const [source, setSource] = useState<SourceSpec | null>(null)
@@ -359,7 +351,11 @@ function ArtistEditor({
                 </div>
               </Figure>
             </div>
-            {preview.error && <div className="mt-3"><Notice tone="error">{preview.error}</Notice></div>}
+            {preview.error && (
+              <div className="mt-3">
+                <Notice tone="error">{preview.error}</Notice>
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 variant="primary"
@@ -384,10 +380,10 @@ function ArtistEditor({
                           result.folder_queued
                             ? 'Saved to Plex. artist.jpg is being written to the artist folder.'
                             : result.folder
-                            ? `Saved to Plex and to ${result.folder}.`
-                            : result.folder_error
-                              ? `Saved to Plex, but not to the artist folder: ${result.folder_error}`
-                              : 'Saved to Plex.',
+                              ? `Saved to Plex and to ${result.folder}.`
+                              : result.folder_error
+                                ? `Saved to Plex, but not to the artist folder: ${result.folder_error}`
+                                : 'Saved to Plex.',
                         )
                       },
                     },
@@ -402,7 +398,11 @@ function ArtistEditor({
                 </Button>
               </Tooltip>
             </div>
-            {apply.isError && <div className="mt-3"><Notice tone="error">{errorMessage(apply.error)}</Notice></div>}
+            {apply.isError && (
+              <div className="mt-3">
+                <Notice tone="error">{errorMessage(apply.error)}</Notice>
+              </div>
+            )}
             {notice && <p className="mt-3 text-sm text-ok">{notice}</p>}
             {artist.applied_at && (
               <p className="mt-2 text-xs text-muted">
@@ -579,7 +579,9 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
         <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
       </label>
       <div>
-        <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">Font</span>
+        <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
+          Font
+        </span>
         <Select
           labelledBy={`${ids}-font`}
           className="w-full"
@@ -589,7 +591,9 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
         />
       </div>
       <div>
-        <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">Lines</span>
+        <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">
+          Lines
+        </span>
         <Select
           labelledBy={`${ids}-rows`}
           className="w-full"
@@ -599,7 +603,9 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
         />
       </div>
       <div>
-        <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">Case</span>
+        <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">
+          Case
+        </span>
         <Select
           labelledBy={`${ids}-case`}
           className="w-full"
@@ -654,8 +660,23 @@ function Adjustments({
       </div>
       <div className="space-y-3">
         <Toggle label="Fit with a margin (looks right on phones)" checked={transform.fit ?? true} onChange={(fit) => onChange({ fit })} />
-        <Slider label="Zoom" value={transform.zoom ?? 1} min={0.25} max={4} step={0.05} disabled={transform.fit ?? true} onChange={(zoom) => onChange({ zoom })} />
-        <Slider label="Contrast" value={transform.contrast ?? 1} min={0} max={3} step={0.1} onChange={(contrast) => onChange({ contrast })} />
+        <Slider
+          label="Zoom"
+          value={transform.zoom ?? 1}
+          min={0.25}
+          max={4}
+          step={0.05}
+          disabled={transform.fit ?? true}
+          onChange={(zoom) => onChange({ zoom })}
+        />
+        <Slider
+          label="Contrast"
+          value={transform.contrast ?? 1}
+          min={0}
+          max={3}
+          step={0.1}
+          onChange={(contrast) => onChange({ contrast })}
+        />
         <div className="grid grid-cols-2 gap-2">
           <Toggle label="Invert" checked={transform.invert ?? false} onChange={(invert) => onChange({ invert })} />
           <Toggle label="Greyscale" checked={transform.greyscale ?? false} onChange={(greyscale) => onChange({ greyscale })} />
@@ -671,7 +692,11 @@ function Adjustments({
           )}
           <span className="flex items-center gap-2">
             Background
-            <ColorPicker label="Background colour" value={transform.background ?? '#000000'} onChange={(background) => onChange({ background })} />
+            <ColorPicker
+              label="Background colour"
+              value={transform.background ?? '#000000'}
+              onChange={(background) => onChange({ background })}
+            />
           </span>
         </div>
       </div>
@@ -733,7 +758,9 @@ function BulkLogos({
       <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
         <p>
           {latest.kind === 'text' ? 'Making text logos…' : 'Applying fanart.tv logos…'}{' '}
-          <span className="text-muted tabular-nums">{done} / {total || '?'}</span>
+          <span className="text-muted tabular-nums">
+            {done} / {total || '?'}
+          </span>
         </p>
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
           <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
@@ -856,7 +883,9 @@ function BulkLogos({
               Cancel
             </Button>
           </div>
-          <p className="text-xs text-muted">Saved to Plex as the artists’ pictures; the whole run can be cancelled to put the old ones back.</p>
+          <p className="text-xs text-muted">
+            Saved to Plex as the artists’ pictures; the whole run can be cancelled to put the old ones back.
+          </p>
         </div>
       )}
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}

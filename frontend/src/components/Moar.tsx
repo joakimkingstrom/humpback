@@ -44,7 +44,16 @@ export function MoarButton({ big = false }: { big?: boolean }) {
           onClick={() => setOpen((o) => !o)}
           className={`flex items-center rounded-r-full border-l border-on-accent/20 hover:bg-white/15 ${big ? 'pl-1.5 pr-2.5' : 'pl-1 pr-2'}`}
         >
-          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
@@ -54,7 +63,15 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   )
 }
 
-function MoarSettings({ serverId, anchor, onClose }: { serverId: number; anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+function MoarSettings({
+  serverId,
+  anchor,
+  onClose,
+}: {
+  serverId: number
+  anchor: React.RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
   const settings = usePlayerSettings()
   const save = useSetPreferences()
   const qc = useQueryClient()
@@ -96,7 +113,13 @@ function MoarSettings({ serverId, anchor, onClose }: { serverId: number; anchor:
     <label
       className={`mb-2 flex cursor-pointer gap-2.5 rounded-xl border p-2.5 text-sm ${settings.moar_mode === mode ? 'border-accent bg-accent/10' : 'border-border hover:border-muted'}`}
     >
-      <input type="radio" name="moar-mode" checked={settings.moar_mode === mode} onChange={() => put({ moar_mode: mode })} className="mt-0.5" />
+      <input
+        type="radio"
+        name="moar-mode"
+        checked={settings.moar_mode === mode}
+        onChange={() => put({ moar_mode: mode })}
+        className="mt-0.5"
+      />
       <span className="min-w-0 flex-1">
         <b className="mb-1 block font-semibold">{name}</b>
         {children}
@@ -139,8 +162,8 @@ function MoarSettings({ serverId, anchor, onClose }: { serverId: number; anchor:
         'alike',
         'Something that sounds like this',
         <span className="block text-xs text-muted">
-          From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the same few). It can be by
-          the same artist.
+          From the sonic analysis: one of the closest tracks, picked at random (not always the very closest, so it doesn't keep adding the
+          same few). It can be by the same artist.
         </span>,
       )}
       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted">

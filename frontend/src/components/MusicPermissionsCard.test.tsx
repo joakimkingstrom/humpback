@@ -3,7 +3,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest'
 import { MusicPermissionsCard } from './MusicPermissionsCard'
 
-const limits = { period: 'month', albums: null, tracks: null, gigabytes: null, kinds: ['album', 'ep', 'single', 'live', 'compilation', 'soundtrack', 'other'] }
+const limits = {
+  period: 'month',
+  albums: null,
+  tracks: null,
+  gigabytes: null,
+  kinds: ['album', 'ep', 'single', 'live', 'compilation', 'soundtrack', 'other'],
+}
 const fetchMock = vi.fn()
 
 afterEach(() => {
@@ -38,7 +44,12 @@ function renderCard() {
 }
 
 const puts = async () =>
-  Promise.all(fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.method === 'PUT').map(async (r) => [new URL(r.url).pathname, await r.clone().json()]))
+  Promise.all(
+    fetchMock.mock.calls
+      .map(([r]) => r as Request)
+      .filter((r) => r.method === 'PUT')
+      .map(async (r) => [new URL(r.url).pathname, await r.clone().json()]),
+  )
 
 it('lets one person add, within limits: two albums a week, no compilations', async () => {
   renderCard()

@@ -68,7 +68,9 @@ export function GigRow({
   return (
     // The buttons sit beside the name lines; the venue and the rest run on to the right edge
     // below them.
-    <li className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-start gap-x-3 p-3 transition-opacity ${hide.isPending ? 'opacity-40' : ''}`}>
+    <li
+      className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-start gap-x-3 p-3 transition-opacity ${hide.isPending ? 'opacity-40' : ''}`}
+    >
       <div className="row-span-2 text-center">
         <div className="text-xs uppercase text-muted">{day.toLocaleDateString(undefined, { weekday: 'short' })}</div>
         <div className="text-xl font-bold tabular-nums leading-tight">{day.getDate()}</div>
@@ -81,7 +83,10 @@ export function GigRow({
             <span key={a.name}>
               {i > 0 && ', '}
               {a.server_id === serverId && a.rating_key != null ? (
-                <Link to={`/library/artists/${a.rating_key}`} className={a.headliner ? 'font-semibold hover:underline' : 'font-normal hover:underline'}>
+                <Link
+                  to={`/library/artists/${a.rating_key}`}
+                  className={a.headliner ? 'font-semibold hover:underline' : 'font-normal hover:underline'}
+                >
                   {a.name}
                 </Link>
               ) : (
@@ -173,7 +178,13 @@ export function GigRow({
           </Tooltip>
         )}
         {show.artists.length > 0 && !show.hidden && (
-          <Tooltip content={show.playlist_id ? "Rebuild the playlist of what they've been playing lately" : "Make a playlist of what they've been playing lately"}>
+          <Tooltip
+            content={
+              show.playlist_id
+                ? "Rebuild the playlist of what they've been playing lately"
+                : "Make a playlist of what they've been playing lately"
+            }
+          >
             <button
               type="button"
               onClick={() => playlist.mutate(show.id)}
@@ -231,8 +242,8 @@ export function GigRow({
         <Dialog title="No ticket after all?" onClose={() => setUndoTicket(false)}>
           <div className="space-y-4 text-sm">
             <p>
-              Change {show.artists[0]?.name ?? show.name} on {day.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} to not having a
-              ticket?
+              Change {show.artists[0]?.name ?? show.name} on {day.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} to not
+              having a ticket?
             </p>
             <div className="flex gap-2">
               <Button
@@ -299,7 +310,13 @@ function HideIcon() {
 function EyeIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-[18px]" aria-hidden>
-      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path
+        d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
       <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
     </svg>
   )

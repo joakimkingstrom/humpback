@@ -18,7 +18,13 @@ beforeEach(() => {
   wide = true
   localStorage.clear()
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('reduced-motion') ? reducedMotion : query.includes('min-width') ? wide : query.includes('light') ? systemLight : false,
+    matches: query.includes('reduced-motion')
+      ? reducedMotion
+      : query.includes('min-width')
+        ? wide
+        : query.includes('light')
+          ? systemLight
+          : false,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }))
@@ -34,7 +40,17 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/auth/me') return json(me())
       if (url.pathname === '/api/servers')
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       if (url.pathname === '/api/servers/1/library/stats/backgrounds')
         return json([
           { rating_key: 200, thumb: '/library/metadata/200/thumb/1', title: 'Riot!', artist: 'Paramore', artist_rating_key: 100 },

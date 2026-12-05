@@ -56,7 +56,10 @@ export function Select<T extends string | number>({
   const list = useRef<HTMLUListElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const typed = useRef({ text: '', at: 0 })
-  const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value))
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  )
   const selected = options[selectedIndex]
 
   // Close when clicking anywhere else.
@@ -194,7 +197,11 @@ export function Select<T extends string | number>({
                   }`}
                 >
                   {option.label}
-                  {option.value === value && <span className="text-accent" aria-hidden>✓</span>}
+                  {option.value === value && (
+                    <span className="text-accent" aria-hidden>
+                      ✓
+                    </span>
+                  )}
                 </div>
               </li>
             )

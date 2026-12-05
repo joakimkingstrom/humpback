@@ -64,7 +64,13 @@ function ActiveJob({ job }: { job: Job }) {
       )}
       <div className="flex flex-wrap items-center gap-3 text-xs">
         {job.stoppable && job.kind !== 'sync' && (
-          <JobStop kind={job.kind as 'artwork' | 'files' | 'edits' | 'imports'} jobId={job.id} requested={job.stop_requested as 'stop' | 'cancel' | null} what={job.what.toLowerCase()} compact />
+          <JobStop
+            kind={job.kind as 'artwork' | 'files' | 'edits' | 'imports'}
+            jobId={job.id}
+            requested={job.stop_requested as 'stop' | 'cancel' | null}
+            what={job.what.toLowerCase()}
+            compact
+          />
         )}
         {link && (
           <Link to={link.to} className="text-muted hover:text-text">
@@ -78,7 +84,9 @@ function ActiveJob({ job }: { job: Job }) {
 
 function FinishedJob({ job }: { job: Job }) {
   const stopped = job.stop_requested && job.status === 'failed'
-  const [label, tone] = stopped ? [job.stop_requested === 'cancel' ? 'Cancelled' : 'Stopped', 'warn' as const] : (ENDED[job.status] ?? [job.status, 'warn' as const])
+  const [label, tone] = stopped
+    ? [job.stop_requested === 'cancel' ? 'Cancelled' : 'Stopped', 'warn' as const]
+    : (ENDED[job.status] ?? [job.status, 'warn' as const])
   const took = duration(job.started_at, job.finished_at)
   return (
     <li className="flex items-start gap-3 py-2.5 text-sm">
@@ -120,8 +128,8 @@ export function JobsPage() {
           </ul>
         )}
         <p className="mt-3 text-xs text-muted">
-          Jobs on the same music folder take turns (a scan, writing tags, renaming, finding duplicates), so one can wait for
-          another; a waiting job says what for.
+          Jobs on the same music folder take turns (a scan, writing tags, renaming, finding duplicates), so one can wait for another; a
+          waiting job says what for.
         </p>
       </Card>
       <Card title="Finished">

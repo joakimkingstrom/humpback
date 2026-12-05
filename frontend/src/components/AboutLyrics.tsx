@@ -12,12 +12,15 @@ import { closeNowPlaying } from '../player/nowPlaying'
 import { menuProps } from '../player/quickMenu'
 import { OutsideArtist } from './QuickMenu'
 
-
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
 
 export function useLyrics(serverId: number, ratingKey: number) {
-  return useQuery<Lyrics>({ queryKey: ['player', serverId, 'lyrics', ratingKey], queryFn: () => fetchLyrics(serverId, ratingKey), staleTime: 60 * 60_000 })
+  return useQuery<Lyrics>({
+    queryKey: ['player', serverId, 'lyrics', ratingKey],
+    queryFn: () => fetchLyrics(serverId, ratingKey),
+    staleTime: 60 * 60_000,
+  })
 }
 
 /** The first name in a credit ("Chet Baker & Strings", "A feat. B": the first). */
@@ -53,8 +56,14 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
   const al = item.album_rating_key ? album.data : undefined
   const band = members.data?.status === 'done' ? members.data.members : []
   // Formed: when the first of them joined (MusicBrainz).
-  const formed = band.map((m) => Number(m.begin?.slice(0, 4))).filter((y) => y > 0).sort((x, y) => x - y)[0]
-  const genres = (a?.tags ?? []).filter((t) => t.kind === 'genre').slice(0, 2).map((t) => t.name)
+  const formed = band
+    .map((m) => Number(m.begin?.slice(0, 4)))
+    .filter((y) => y > 0)
+    .sort((x, y) => x - y)[0]
+  const genres = (a?.tags ?? [])
+    .filter((t) => t.kind === 'genre')
+    .slice(0, 2)
+    .map((t) => t.name)
   const facts: [string, string][] = [
     ...(formed ? [['Formed', String(formed)] as [string, string]] : []),
     ...(a?.country ? [['From', countryName(a.country)] as [string, string]] : []),
@@ -68,11 +77,21 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           <ArtistPicture key={a.rating_key} serverId={serverId} artistKey={a.rating_key} plex={picture} />
           <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">About the artist</p>
           <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-bold">
-            <button type="button" data-click="open" onClick={() => go(`/library/artists/${a.rating_key}`)} className="text-left hover:underline" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
+            <button
+              type="button"
+              data-click="open"
+              onClick={() => go(`/library/artists/${a.rating_key}`)}
+              className="text-left hover:underline"
+              {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+            >
               {a.title}
             </button>
           </h3>
-          {a.summary ? <p className="whitespace-pre-line text-muted">{a.summary}</p> : <p className="text-muted">Nothing written about this artist yet.</p>}
+          {a.summary ? (
+            <p className="whitespace-pre-line text-muted">{a.summary}</p>
+          ) : (
+            <p className="text-muted">Nothing written about this artist yet.</p>
+          )}
           {facts.length > 0 && (
             <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
               {facts.map(([k, v]) => (
@@ -94,7 +113,9 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                 <Initials name={m.name} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{m.name}</span>
-                  {m.instruments.length > 0 && <span className="block truncate text-xs text-muted">{m.instruments.slice(0, 3).join(', ')}</span>}
+                  {m.instruments.length > 0 && (
+                    <span className="block truncate text-xs text-muted">{m.instruments.slice(0, 3).join(', ')}</span>
+                  )}
                 </span>
                 <span className="shrink-0 text-xs text-muted tabular-nums">
                   {m.begin?.slice(0, 4) ?? ''}–{m.end?.slice(0, 4) ?? ''}
@@ -110,9 +131,18 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           <p className="mb-1.5 flex flex-wrap items-center gap-x-1.5">
             <button
               type="button"
-              data-click="open" onClick={() => go(`/library/albums/${al.rating_key}`)}
+              data-click="open"
+              onClick={() => go(`/library/albums/${al.rating_key}`)}
               className="font-semibold hover:underline"
-              {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+              {...menuProps({
+                kind: 'album',
+                serverId,
+                key: al.rating_key,
+                title: al.title,
+                artist: al.artist_title,
+                artistKey: al.artist_rating_key,
+                thumb: al.thumb,
+              })}
             >
               {al.title}
             </button>
@@ -124,9 +154,17 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
               </>
             )}
           </p>
-          {al.summary ? <p className="whitespace-pre-line text-muted">{al.summary}</p> : <p className="text-muted">No review of this album.</p>}
+          {al.summary ? (
+            <p className="whitespace-pre-line text-muted">{al.summary}</p>
+          ) : (
+            <p className="text-muted">No review of this album.</p>
+          )}
           <p className="mt-2 text-xs text-muted">
-            {[al.summary ? "The review from the album's Plex metadata" : null, `played ${formatCount(al.plays)} ${al.plays === 1 ? 'time' : 'times'} here`, al.user_rating ? 'your rating' : null]
+            {[
+              al.summary ? "The review from the album's Plex metadata" : null,
+              `played ${formatCount(al.plays)} ${al.plays === 1 ? 'time' : 'times'} here`,
+              al.user_rating ? 'your rating' : null,
+            ]
               .filter(Boolean)
               .join(' · ')}
             {al.user_rating ? (
@@ -147,14 +185,20 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                 <button
                   key={x.name}
                   type="button"
-                  data-click="open" onClick={() => go(`/library/artists/${x.rating_key}`)}
+                  data-click="open"
+                  onClick={() => go(`/library/artists/${x.rating_key}`)}
                   className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
                   {...menuProps({ kind: 'artist', serverId, key: x.rating_key, title: x.name })}
                 >
                   {x.name}
                 </button>
               ) : (
-                <OutsideArtist key={x.name} serverId={serverId} name={x.name} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:text-text" />
+                <OutsideArtist
+                  key={x.name}
+                  serverId={serverId}
+                  name={x.name}
+                  className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:text-text"
+                />
               ),
             )}
           </div>
@@ -197,7 +241,11 @@ function Initials({ name }: { name: string }) {
     .toUpperCase()
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
   return (
-    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: `hsl(${hue} 35% 38%)` }}>
+    <span
+      aria-hidden
+      className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+      style={{ background: `hsl(${hue} 35% 38%)` }}
+    >
       {letters}
     </span>
   )

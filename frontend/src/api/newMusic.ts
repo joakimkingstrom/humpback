@@ -17,7 +17,8 @@ export function useNewMusic(serverId: number) {
 export function useSetNewMusic(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: NewMusicChoice) => unwrap(api.PUT('/api/servers/{server_id}/new-music', { params: { path: { server_id: serverId } }, body })),
+    mutationFn: (body: NewMusicChoice) =>
+      unwrap(api.PUT('/api/servers/{server_id}/new-music', { params: { path: { server_id: serverId } }, body })),
     onSuccess: (data) => qc.setQueryData(key(serverId), data),
   })
 }

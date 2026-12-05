@@ -64,7 +64,13 @@ const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`
 
 /** `level`: the gain loudness levelling plays the track at (dB), when it's on for it.
  * `equalised`: the equaliser is on. */
-export function signalPath(item: QueueItem, out: Output, target: Target | null = null, level: number | null = null, equalised = false): Step[] {
+export function signalPath(
+  item: QueueItem,
+  out: Output,
+  target: Target | null = null,
+  level: number | null = null,
+  equalised = false,
+): Step[] {
   const lossless = isLossless(item)
   const sent = rateSent(item, target)
   const source = [
@@ -78,14 +84,20 @@ export function signalPath(item: QueueItem, out: Output, target: Target | null =
   const resampled = Boolean(out.sampleRate && sent && out.sampleRate !== sent)
   const quieter = out.muted || out.volume < 1
   const browser = [
-    resampled ? `Decoded and resampled to ${khz(out.sampleRate!)} (the output's rate)` : `Decoded${sent ? ` at ${khz(sent)}` : ''}, as it is`,
+    resampled
+      ? `Decoded and resampled to ${khz(out.sampleRate!)} (the output's rate)`
+      : `Decoded${sent ? ` at ${khz(sent)}` : ''}, as it is`,
     level !== null ? `levelled to the same loudness as the rest (${db(level)})` : null,
     equalised ? 'equalised' : null,
     out.muted ? 'muted' : quieter ? `the volume at ${Math.round(out.volume * 100)} % (lowered digitally)` : null,
   ]
     .filter(Boolean)
     .join('; ')
-  const output = ['The system’s output', out.channels === 2 ? 'stereo' : out.channels ? `${out.channels} channels` : null, out.sampleRate ? khz(out.sampleRate) : null]
+  const output = [
+    'The system’s output',
+    out.channels === 2 ? 'stereo' : out.channels ? `${out.channels} channels` : null,
+    out.sampleRate ? khz(out.sampleRate) : null,
+  ]
     .filter(Boolean)
     .join(' · ')
   return [
@@ -99,8 +111,16 @@ export function signalPath(item: QueueItem, out: Output, target: Target | null =
 }
 
 /** One line on the whole path. */
-export function summary(item: QueueItem, out: Output, target: Target | null = null, plays = true, level: number | null = null, equalised = false): string {
-  if (target) return `Converted to ${describeTarget(target)}${plays ? ', for your quality' : `: this browser can’t play ${(item.codec ?? 'the file').toUpperCase()}`}`
+export function summary(
+  item: QueueItem,
+  out: Output,
+  target: Target | null = null,
+  plays = true,
+  level: number | null = null,
+  equalised = false,
+): string {
+  if (target)
+    return `Converted to ${describeTarget(target)}${plays ? ', for your quality' : `: this browser can’t play ${(item.codec ?? 'the file').toUpperCase()}`}`
   const steps = signalPath(item, out)
   const changed = steps.some((s) => s.changed)
   if (!isLossless(item)) return changed ? 'A lossy file, changed a little on the way' : 'A lossy file, played as it is'

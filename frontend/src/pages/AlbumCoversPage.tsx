@@ -81,7 +81,11 @@ function CoverBadge({ cover }: { cover: AlbumCover }) {
         : cover.state === 'unchecked'
           ? ['Measuring…', 'text-muted']
           : [size(cover.width, cover.height) ?? 'OK', great(cover.width, cover.height) ? 'bg-ok/15 text-ok' : 'text-muted']
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${tone}`}>{cover.kept ? `Kept · ${text}` : text}</span>
+  return (
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${tone}`}>
+      {cover.kept ? `Kept · ${text}` : text}
+    </span>
+  )
 }
 
 const LOW_LIMITS: LowPx[] = [600, 1000, 1500]
@@ -135,7 +139,11 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
   const order = items.map((a) => a.rating_key)
 
   return (
-    <div ref={fillRef} style={fillStyle} className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div
+      ref={fillRef}
+      style={fillStyle}
+      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]"
+    >
       <section
         aria-label="Albums"
         className={`min-h-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
@@ -177,7 +185,9 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
             />
           </div>
           <div className="space-y-1">
-            <span id="covers-sort" className="block">Sort</span>
+            <span id="covers-sort" className="block">
+              Sort
+            </span>
             <Select<CoverSort>
               labelledBy="covers-sort"
               size="sm"
@@ -210,9 +220,15 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
         ) : albums.isError ? (
           <Notice tone="error">{errorMessage(albums.error)}</Notice>
         ) : (
-          <ul className="max-h-[70vh] min-h-0 flex-1 divide-y divide-border overflow-y-auto border-t border-border lg:max-h-none" aria-label="Albums">
+          <ul
+            className="max-h-[70vh] min-h-0 flex-1 divide-y divide-border overflow-y-auto border-t border-border lg:max-h-none"
+            aria-label="Albums"
+          >
             {items.map((a) => (
-              <li key={a.rating_key} className={`flex items-center rounded-lg ${current?.rating_key === a.rating_key ? 'bg-surface-2' : 'hover:bg-surface-2'}`}>
+              <li
+                key={a.rating_key}
+                className={`flex items-center rounded-lg ${current?.rating_key === a.rating_key ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+              >
                 <input
                   type="checkbox"
                   aria-label={`Select ${a.title}`}
@@ -222,7 +238,11 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
                   onClick={(e) => ticked.toggle(a.rating_key, order, e.shiftKey)}
                   className="ml-2 shrink-0"
                 />
-                <button type="button" onClick={() => setSelected(a)} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left text-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelected(a)}
+                  className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left text-sm"
+                >
                   <Artwork serverId={serverId} path={a.thumb} title={a.title} size={96} className="size-10 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{a.title}</span>
@@ -247,7 +267,11 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
             )}
             {items.length === 0 && (
               <li className="p-3 text-sm text-muted">
-                {show === 'all' || q ? 'No albums match.' : n('unchecked') ? 'None so far: covers are still being measured.' : 'None: every cover looks good.'}
+                {show === 'all' || q
+                  ? 'No albums match.'
+                  : n('unchecked')
+                    ? 'None so far: covers are still being measured.'
+                    : 'None: every cover looks good.'}
               </li>
             )}
           </ul>
@@ -372,7 +396,9 @@ export function CoverEditor({
             <Button
               variant="ghost"
               busy={keep.isPending}
-              onClick={() => keep.mutate({ key: album.rating_key, kept: !album.kept }, { onSuccess: () => onSaved({ ...album, kept: !album.kept }) })}
+              onClick={() =>
+                keep.mutate({ key: album.rating_key, kept: !album.kept }, { onSuccess: () => onSaved({ ...album, kept: !album.kept }) })
+              }
             >
               {album.kept ? 'Show it in the list again' : 'It’s fine as it is'}
             </Button>
@@ -415,7 +441,9 @@ export function CoverEditor({
                 </Zoomable>
               )}
               {!source && (
-                <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-sm text-muted">Choose a cover below</span>
+                <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-sm text-muted">
+                  Choose a cover below
+                </span>
               )}
               {preview.loading && (
                 <span className="absolute inset-0 flex items-center justify-center bg-bg/40">
@@ -425,7 +453,11 @@ export function CoverEditor({
             </div>
             <figcaption className="text-center text-sm text-muted">
               New
-              {preview.width ? <span className={sizeTone(preview.width, preview.height)}> · {size(preview.width, preview.height)}</span> : ''}
+              {preview.width ? (
+                <span className={sizeTone(preview.width, preview.height)}> · {size(preview.width, preview.height)}</span>
+              ) : (
+                ''
+              )}
             </figcaption>
           </figure>
         </div>
@@ -459,7 +491,12 @@ export function CoverEditor({
           {(wide || square) && (
             <>
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={square} onChange={(e) => setSquare(e.target.checked)} className="accent-[var(--color-accent)]" />
+                <input
+                  type="checkbox"
+                  checked={square}
+                  onChange={(e) => setSquare(e.target.checked)}
+                  className="accent-[var(--color-accent)]"
+                />
                 Crop to a square
               </label>
               <label className="flex items-center gap-2 text-xs text-muted">
@@ -494,7 +531,10 @@ export function CoverEditor({
       </section>
 
       {/* The covers found: one row, glued to the bottom of the window, scrolling sideways. */}
-      <section aria-label="Where from" className="flex h-[19rem] shrink-0 flex-col rounded-2xl border border-border bg-surface px-3 pt-2 pb-3">
+      <section
+        aria-label="Where from"
+        className="flex h-[19rem] shrink-0 flex-col rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
+      >
         <ScrollTabs
           label="Where from"
           className="mb-3 border-b border-border"
@@ -502,7 +542,10 @@ export function CoverEditor({
           onReorder={(order) => savePreferences.mutate({ cover_tabs: order })}
           renderTab={(key) => (
             // The star: the default source (filled), or make this one the default.
-            <span role="presentation" className={`group flex items-center border-b-2 pb-2 ${tab === key ? 'border-accent' : 'border-transparent'}`}>
+            <span
+              role="presentation"
+              className={`group flex items-center border-b-2 pb-2 ${tab === key ? 'border-accent' : 'border-transparent'}`}
+            >
               <button
                 type="button"
                 role="tab"
@@ -604,7 +647,10 @@ function BestMatches({
       {running ? (
         <div className="space-y-2" aria-live="polite">
           <p>
-            Applying best matches… <span className="tabular-nums text-muted">{done} / {total || '?'}</span>
+            Applying best matches…{' '}
+            <span className="tabular-nums text-muted">
+              {done} / {total || '?'}
+            </span>
           </p>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
@@ -614,8 +660,8 @@ function BestMatches({
       ) : confirming ? (
         <div className="space-y-2">
           <p>
-            Look for a cover for {count === 1 ? 'the album' : `all ${formatCount(count)} albums`} {ticked.length ? 'ticked' : 'listed'} that is{' '}
-            {BEST_RULE}, and save the biggest to Plex{upgrade ? ' where it’s bigger than the one there' : ''}? Albums without one
+            Look for a cover for {count === 1 ? 'the album' : `all ${formatCount(count)} albums`} {ticked.length ? 'ticked' : 'listed'} that
+            is {BEST_RULE}, and save the biggest to Plex{upgrade ? ' where it’s bigger than the one there' : ''}? Albums without one
             {upgrade ? ' (or with a cover as big already)' : ''} are left alone. It takes a few seconds an album.
           </p>
           <fieldset className="space-y-1">
@@ -626,7 +672,11 @@ function BestMatches({
                   type="checkbox"
                   checked={sources.includes(key)}
                   onChange={(e) =>
-                    setChosen(e.target.checked ? offered.map(([k]) => k).filter((k) => k === key || sources.includes(k)) : sources.filter((k) => k !== key))
+                    setChosen(
+                      e.target.checked
+                        ? offered.map(([k]) => k).filter((k) => k === key || sources.includes(k))
+                        : sources.filter((k) => k !== key),
+                    )
                   }
                   className="accent-[var(--color-accent)]"
                 />
@@ -712,7 +762,11 @@ function CoverGrid({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted">
         <Spinner large />
-        <p>{source === 'search' ? 'Searching the web…' : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : SOURCE_NAME[source]}…`}</p>
+        <p>
+          {source === 'search'
+            ? 'Searching the web…'
+            : `Looking on ${source === 'coverartarchive' ? 'the Cover Art Archive' : SOURCE_NAME[source]}…`}
+        </p>
       </div>
     )
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>

@@ -25,7 +25,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/news') return json({ enabled: on, stories: on ? [story(1, "Radiohead's new album", [{ rating_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [] })
+      if (url.pathname === '/api/news')
+        return json({
+          enabled: on,
+          stories: on ? [story(1, "Radiohead's new album", [{ rating_key: 100, name: 'Radiohead' }]), story(2, 'A festival')] : [],
+        })
       if (url.pathname === '/api/news/sources')
         return json([
           { id: 1, name: 'The Guardian (Music)', yours: false, left_out: false },
@@ -37,7 +41,21 @@ beforeEach(() => {
       }
       if (url.pathname.startsWith('/api/news/admin')) {
         if (input.method === 'PUT') sent.push([url.pathname, await input.json()])
-        return json({ enabled: on, feeds: [{ id: null, url: 'https://www.theguardian.com/music/rss', title: 'The Guardian (Music)', suggested: 'guardian', enabled: false, fetched_at: null, error: null, stories: 0 }] })
+        return json({
+          enabled: on,
+          feeds: [
+            {
+              id: null,
+              url: 'https://www.theguardian.com/music/rss',
+              title: 'The Guardian (Music)',
+              suggested: 'guardian',
+              enabled: false,
+              fetched_at: null,
+              error: null,
+              stories: 0,
+            },
+          ],
+        })
       }
       return json({})
     }),

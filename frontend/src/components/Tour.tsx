@@ -148,7 +148,12 @@ function lit(el: Element): Box {
   return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
 }
 
-const same = (a: Box | null, b: Box) => a !== null && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.left - b.left) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5
+const same = (a: Box | null, b: Box) =>
+  a !== null &&
+  Math.abs(a.top - b.top) < 0.5 &&
+  Math.abs(a.left - b.left) < 0.5 &&
+  Math.abs(a.width - b.width) < 0.5 &&
+  Math.abs(a.height - b.height) < 0.5
 
 /** The tour running, if one is (in the layout). */
 export function TourHost() {
@@ -289,7 +294,11 @@ function TourRun({ id }: { id: TourId }) {
           <span className="text-xs tabular-nums text-muted">
             {at + 1} of {steps.length}
           </span>
-          <button type="button" onClick={endTour} className="ml-auto rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-text">
+          <button
+            type="button"
+            onClick={endTour}
+            className="ml-auto rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-text"
+          >
             Skip
           </button>
           <Button variant="ghost" size="sm" disabled={at === 0} onClick={() => setAt(at - 1)}>
@@ -323,7 +332,9 @@ export function TourOffer() {
       <p id="tour-offer" className="font-display text-lg font-bold tracking-tight">
         New here?
       </p>
-      <p className="mt-1 text-sm text-muted">{play ? "A quick look around Play: what's where, in a minute." : "A quick look around Plekstender: what's where, in a minute."}</p>
+      <p className="mt-1 text-sm text-muted">
+        {play ? "A quick look around Play: what's where, in a minute." : "A quick look around Plekstender: what's where, in a minute."}
+      </p>
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={answered}>
           No thanks

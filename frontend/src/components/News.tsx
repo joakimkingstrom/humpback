@@ -3,7 +3,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
-import { useAddNewsFeed, useMyNews, useNews, useNewsAdmin, useNewsSources, useRemoveNewsFeed, useSwitchNews, useSwitchSuggested } from '../api/news'
+import {
+  useAddNewsFeed,
+  useMyNews,
+  useNews,
+  useNewsAdmin,
+  useNewsSources,
+  useRemoveNewsFeed,
+  useSwitchNews,
+  useSwitchSuggested,
+} from '../api/news'
 import { formatRelative } from '../format'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
@@ -26,7 +35,9 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
   if (!stories.length)
     return (
       <p className="text-sm text-muted">
-        {artists ? 'Nothing about your artists in the news lately.' : 'No stories yet: they come in within the hour of news being switched on.'}
+        {artists
+          ? 'Nothing about your artists in the news lately.'
+          : 'No stories yet: they come in within the hour of news being switched on.'}
       </p>
     )
   return (
@@ -36,10 +47,23 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
           <li key={s.id}>
             <a href={s.link} target="_blank" rel="noopener noreferrer" className="group flex gap-3 rounded-lg p-1.5 hover:bg-surface-2">
               {s.picture ? (
-                <img src={`/api/news/stories/${s.id}/picture`} alt="" loading="lazy" className="size-14 shrink-0 rounded-md bg-surface-2 object-cover" />
+                <img
+                  src={`/api/news/stories/${s.id}/picture`}
+                  alt=""
+                  loading="lazy"
+                  className="size-14 shrink-0 rounded-md bg-surface-2 object-cover"
+                />
               ) : (
                 <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted">
-                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5" />
                   </svg>
                 </span>
@@ -79,7 +103,10 @@ export function NewsSources() {
   // (from the account, which changes as soon as a switch is turned)
   const out = (me.data?.preferences?.news_left_out ?? sources.filter((f) => f.left_out).map((f) => f.id)).filter((id) => known.has(id))
   const turn = (id: number, on: boolean) =>
-    save.mutate({ news_left_out: on ? out.filter((x) => x !== id) : [...out, id] }, { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) })
+    save.mutate(
+      { news_left_out: on ? out.filter((x) => x !== id) : [...out, id] },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+    )
   return (
     <div>
       <p className="mb-2 text-sm font-semibold">News from</p>
@@ -160,8 +187,18 @@ export function NewsAdminCard() {
   const turn = useSwitchNews()
   const suggest = useSwitchSuggested()
   const remove = useRemoveNewsFeed()
-  if (found.isPending) return <Card title="Music news"><Spinner small /></Card>
-  if (found.isError) return <Card title="Music news"><Notice tone="error">{errorMessage(found.error)}</Notice></Card>
+  if (found.isPending)
+    return (
+      <Card title="Music news">
+        <Spinner small />
+      </Card>
+    )
+  if (found.isError)
+    return (
+      <Card title="Music news">
+        <Notice tone="error">{errorMessage(found.error)}</Notice>
+      </Card>
+    )
   const { enabled, feeds } = found.data
   return (
     <Card title="Music news">
@@ -172,8 +209,9 @@ export function NewsAdminCard() {
               Music news
             </span>
             <span className="block text-muted">
-              The server reads the feeds below every hour (only what&rsquo;s changed) and keeps their stories two weeks, for Play&rsquo;s news widgets.
-              Their pictures come through Plekstender, so readers&rsquo; addresses stay private. People can add feeds of their own too.
+              The server reads the feeds below every hour (only what&rsquo;s changed) and keeps their stories two weeks, for Play&rsquo;s
+              news widgets. Their pictures come through Plekstender, so readers&rsquo; addresses stay private. People can add feeds of their
+              own too.
             </span>
           </span>
           <Switch on={enabled} onChange={(on) => turn.mutate(on)} labelledBy="news-on" disabled={turn.isPending} />
@@ -184,11 +222,28 @@ export function NewsAdminCard() {
             {feeds.map((f) => (
               <FeedLine key={f.suggested ?? f.id} feed={f}>
                 {f.suggested ? (
-                  <Switch on={f.enabled} onChange={(on) => suggest.mutate({ key: f.suggested!, enabled: on })} label={`${f.title}: on or off`} />
+                  <Switch
+                    on={f.enabled}
+                    onChange={(on) => suggest.mutate({ key: f.suggested!, enabled: on })}
+                    label={`${f.title}: on or off`}
+                  />
                 ) : (
                   <Tooltip content="Remove this feed">
-                    <button type="button" aria-label={`Remove ${f.title ?? f.url}`} onClick={() => remove.mutate(f.id!)} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger">
-                      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${f.title ?? f.url}`}
+                      onClick={() => remove.mutate(f.id!)}
+                      className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="size-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        aria-hidden
+                      >
                         <path d="M6 6l12 12M18 6 6 18" />
                       </svg>
                     </button>
@@ -226,8 +281,21 @@ export function YourNewsFeedsCard() {
             {feeds.map((f) => (
               <FeedLine key={f.id} feed={f}>
                 <Tooltip content="Remove this feed">
-                  <button type="button" aria-label={`Remove ${f.title ?? f.url}`} onClick={() => remove.mutate(f.id!)} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger">
-                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${f.title ?? f.url}`}
+                    onClick={() => remove.mutate(f.id!)}
+                    className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-danger"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
                       <path d="M6 6l12 12M18 6 6 18" />
                     </svg>
                   </button>

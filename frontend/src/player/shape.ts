@@ -14,7 +14,18 @@ export const BAR_HEIGHT = 76
 
 /** The shape: the frame (left, bottom, width, height, corner), the cover in it, and how far
  * it is from the bar (0) to the mini player (1). */
-export type Geometry = { x: number; b: number; w: number; h: number; r: number; cx: number; cy: number; cs: number; cr: number; mini: number }
+export type Geometry = {
+  x: number
+  b: number
+  w: number
+  h: number
+  r: number
+  cx: number
+  cy: number
+  cs: number
+  cr: number
+  mini: number
+}
 
 export function geometry(mini: MiniSize | null, width: number): Geometry {
   if (mini) {
@@ -38,10 +49,11 @@ export function curve(t = TUNE): number[] {
   const out: number[] = []
   const rate = 1 / t.pace
   const tA = Math.max(1, Math.round(t.wallAt * t.pace * 1.5))
-  if (t.wallAt > 0) for (let k = 0; k < tA; k++) {
-    const u = k / tA
-    out.push(t.wallAt * (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2))
-  }
+  if (t.wallAt > 0)
+    for (let k = 0; k < tA; k++) {
+      const u = k / tA
+      out.push(t.wallAt * (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2))
+    }
   for (let k = 0; k < t.held; k++) out.push(t.wallAt + t.give * (k / t.held) ** 2)
   let pos = t.wallAt + (t.held ? t.give : 0)
   for (let k = 0; pos < 1 - 1e-4 && k < 6000; k++) {

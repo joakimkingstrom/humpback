@@ -14,7 +14,13 @@ export function RememberPlays({ serverId }: { serverId: number }) {
   const item = current()
   const pin =
     player.status === 'playing' && player.serverId === serverId && (!player.autoplayed || keepAutoplayed)
-      ? playedPin(playingSource(), player.station, item ? { album: item.album, artist: item.artist, thumb: item.thumb } : null, player.label, playlists.data ?? [])
+      ? playedPin(
+          playingSource(),
+          player.station,
+          item ? { album: item.album, artist: item.artist, thumb: item.thumb } : null,
+          player.label,
+          playlists.data ?? [],
+        )
       : null
   const id = pin ? itemId(pin) : null
   useEffect(() => {

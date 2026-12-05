@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LatestRatings, UpcomingGigs } from './HomeSections'
 
-const gig = (id: number, artist: string, extra: { starred?: boolean; got_ticket?: boolean; start_date?: string; end_date?: string } = {}) => ({
+const gig = (
+  id: number,
+  artist: string,
+  extra: { starred?: boolean; got_ticket?: boolean; start_date?: string; end_date?: string } = {},
+) => ({
   id,
   ids: [id],
   source: 'jambase',
@@ -104,11 +108,22 @@ describe('UpcomingGigs', () => {
 
 describe('LatestRatings', () => {
   const ratings = Array.from({ length: 20 }, (_, i) => ({
-    rating_key: 300 + i, kind: 'track', title: `Song ${i}`, subtitle: 'Radiohead · OK Computer', thumb: null,
-    user_rating: 8, rated_at: null, link_key: 200, undo_to: null, undoable: false,
+    rating_key: 300 + i,
+    kind: 'track',
+    title: `Song ${i}`,
+    subtitle: 'Radiohead · OK Computer',
+    thumb: null,
+    user_rating: 8,
+    rated_at: null,
+    link_key: 200,
+    undo_to: null,
+    undoable: false,
   }))
   const show = () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: ratings, total: 20 }), { headers: { 'content-type': 'application/json' } })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: ratings, total: 20 }), { headers: { 'content-type': 'application/json' } })),
+    )
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -133,4 +148,3 @@ describe('LatestRatings', () => {
     expect(screen.queryByText('Song 9')).not.toBeInTheDocument()
   })
 })
-

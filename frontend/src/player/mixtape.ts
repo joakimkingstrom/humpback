@@ -22,7 +22,11 @@ export const SHELLS: Record<MixLook['shell'], [string, string, string]> = {
   red: ['#b83a32', '#7e221d', 'Red'],
   blue: ['#2f5f9e', '#1d3f6c', 'Blue'],
 }
-export const DISCS: Record<MixLook['disc'], [string, string]> = { silver: ['#d4d8dd', 'Silver'], gold: ['#d9bf74', 'Gold'], white: ['#eeede8', 'White'] }
+export const DISCS: Record<MixLook['disc'], [string, string]> = {
+  silver: ['#d4d8dd', 'Silver'],
+  gold: ['#d9bf74', 'Gold'],
+  white: ['#eeede8', 'White'],
+}
 /** The papers and pens to pick from (a colour of one's own is kept as #rrggbb). */
 export const PAPERS: Record<string, [string, string]> = {
   white: ['#f6f4ee', 'White'],
@@ -81,7 +85,18 @@ export const TAPE_SOUNDS: Record<MixLook['sound'], [string, string]> = {
   loved: ['A well-loved one', 'Fuzzy, wobbly, hissy; the odd dropout'],
 }
 
-export const DEFAULT_LOOK: MixLook = { title: '', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', cover: 'half', sound: 'played' }
+export const DEFAULT_LOOK: MixLook = {
+  title: '',
+  note: '',
+  message: '',
+  hand: 'caveat',
+  shell: 'cream',
+  disc: 'silver',
+  paper: 'cream',
+  ink: 'blue',
+  cover: 'half',
+  sound: 'played',
+}
 
 /** How many songs go on side A: as many as the maker put there (`sideA`), or (a mix made
  * before the sides were chosen) as many as fit in its 45 minutes. */

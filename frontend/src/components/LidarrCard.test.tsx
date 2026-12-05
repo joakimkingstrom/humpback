@@ -22,11 +22,21 @@ beforeEach(() => {
       const path = new URL(input.url).pathname
       const body = input.method === 'GET' ? null : await input.clone().json()
       sent.push({ method: input.method, path, body })
-      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } })
+      const json = (b: unknown, status = 200) =>
+        new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } })
       if (path === '/api/admin/lidarr/check')
-        return (body as { api_key: string | null }).api_key === 'right-key' ? json(OPTIONS) : json({ detail: "Lidarr didn't accept the API key." }, 502)
+        return (body as { api_key: string | null }).api_key === 'right-key'
+          ? json(OPTIONS)
+          : json({ detail: "Lidarr didn't accept the API key." }, 502)
       if (path === '/api/admin/lidarr' && input.method === 'PUT') return json({ configured: true, ...(body as object), api_key: undefined })
-      return json({ configured: false, url: null, root_folder: null, quality_profile_id: null, metadata_profile_id: null, access: 'admins' })
+      return json({
+        configured: false,
+        url: null,
+        root_folder: null,
+        quality_profile_id: null,
+        metadata_profile_id: null,
+        access: 'admins',
+      })
     }),
   )
 })

@@ -11,13 +11,30 @@ afterEach(() => {
 
 describe('GameSettingsPage', () => {
   it('saves the game settings to the account', async () => {
-    const me = { id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: false, preferences: { accent: null, skip_threshold: 80, phone_start: 'rate' } }
+    const me = {
+      id: 1,
+      username: 'joakim',
+      email: null,
+      thumb_url: null,
+      is_admin: false,
+      preferences: { accent: null, skip_threshold: 80, phone_start: 'rate' },
+    }
     const fetch = vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       if (path === '/api/auth/me') return json(me)
       if (path === '/api/servers')
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       if (path === '/api/servers/1/game/playlists') return json(['Road trip'])
       if (path === '/api/auth/me/preferences') return json({ ...me, preferences: await input.clone().json() })
       return json({})

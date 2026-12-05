@@ -108,7 +108,7 @@ it('shows nothing until something plays, then the track, its controls and the qu
   // What's fixed at the foot of the page moves up above the bar.
   expect(document.documentElement.style.getPropertyValue('--np-bottom')).toBe('76px')
 
-    // The queue: what's playing, and what's next (a click plays it).
+  // The queue: what's playing, and what's next (a click plays it).
   fireEvent.click(screen.getByLabelText('Queue'))
   expect(screen.getByText('Karma Police')).toBeInTheDocument()
   await act(async () => fireEvent.click(screen.getByText('Karma Police')))
@@ -131,7 +131,10 @@ it('says on the bar when what plays isn’t recorded, and turns recording back o
     'fetch',
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
-      if (path === '/api/auth/me') return new Response(JSON.stringify({ id: 1, username: 'me', preferences: { player: { history: false } } }), { headers: { 'content-type': 'application/json' } })
+      if (path === '/api/auth/me')
+        return new Response(JSON.stringify({ id: 1, username: 'me', preferences: { player: { history: false } } }), {
+          headers: { 'content-type': 'application/json' },
+        })
       if (path === '/api/auth/me/preferences') {
         saved.push(await input.clone().json())
         return new Response(JSON.stringify({ id: 1, username: 'me', preferences: {} }), { headers: { 'content-type': 'application/json' } })

@@ -66,8 +66,7 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
         ) : running ? (
           <div>
             <p className="mb-1.5">
-              Comparing files by sound…{' '}
-              {progress?.total ? `${formatCount(progress.done ?? 0)} of ${formatCount(progress.total)}` : ''}
+              Comparing files by sound… {progress?.total ? `${formatCount(progress.done ?? 0)} of ${formatCount(progress.total)}` : ''}
             </p>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
               <div
@@ -87,7 +86,9 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
           </div>
         ) : !d || stale || d.applied_set_id ? (
           <div className="space-y-2">
-            {d && <p className="text-muted">{d.applied_set_id ? 'Those duplicates were moved.' : 'The last check is more than a day old.'}</p>}
+            {d && (
+              <p className="text-muted">{d.applied_set_id ? 'Those duplicates were moved.' : 'The last check is more than a day old.'}</p>
+            )}
             <Button variant="primary" busy={starting} onClick={() => void start()}>
               {d ? 'Check again' : 'Look for duplicates'}
             </Button>
@@ -124,7 +125,9 @@ function Results({
   const [moving, setMoving] = useState(false)
   const [moved, setMoved] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const remove = found.groups.flatMap((g, i) => (keep[i] === null ? [] : g.files.filter((f) => f.file_id !== keep[i]).map((f) => f.file_id)))
+  const remove = found.groups.flatMap((g, i) =>
+    keep[i] === null ? [] : g.files.filter((f) => f.file_id !== keep[i]).map((f) => f.file_id),
+  )
   const saved = found.groups.reduce(
     (n, g, i) => n + (keep[i] === null ? 0 : g.files.filter((f) => f.file_id !== keep[i]).reduce((m, f) => m + f.size, 0)),
     0,
@@ -146,8 +149,8 @@ function Results({
   if (moved !== null) {
     return (
       <Notice>
-        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .plekstender-duplicates. Delete that folder when
-        you're sure, or undo from the edit history on{' '}
+        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .plekstender-duplicates. Delete that folder when you're sure, or
+        undo from the edit history on{' '}
         <Link to="/settings/files/history" className="underline">
           Settings → Music files → Tag history
         </Link>
@@ -159,8 +162,7 @@ function Results({
     <>
       {found.fingerprint_error && (
         <Notice tone="warn">
-          Files couldn't be compared by sound ({found.fingerprint_error}), so these only share a name and length: check
-          before moving any.
+          Files couldn't be compared by sound ({found.fingerprint_error}), so these only share a name and length: check before moving any.
         </Notice>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">

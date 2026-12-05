@@ -11,7 +11,9 @@ export function YourStations({ serverId, large = false }: { serverId: number; la
   if (stations.isPending) return <Spinner />
   const list = stations.data ?? []
   return (
-    <ul className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}>
+    <ul
+      className={`grid gap-4 ${large ? 'grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'}`}
+    >
       {list.map((st) => (
         <li key={st.id}>
           <StationTile serverId={serverId} station={st} />
@@ -51,7 +53,16 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
           onClick={() => navigate(`/play/radios/${st.id}`)}
           className="flex size-8 items-center justify-center rounded-full bg-black/40 text-white/90 opacity-0 backdrop-blur transition-opacity hover:bg-black/60 group-hover:opacity-100 focus-visible:opacity-100"
         >
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
           </svg>
         </button>

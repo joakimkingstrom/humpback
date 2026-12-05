@@ -11,7 +11,17 @@ beforeEach(() => {
       const url = new URL(input.url)
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/servers')
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       if (url.pathname === '/api/servers/1/library/search')
         return json({
           artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, subtitle: null, album_rating_key: null }],

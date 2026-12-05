@@ -3,9 +3,39 @@ import { cleanup, createEvent, fireEvent, render, screen, within } from '@testin
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AchievementCelebration, AchievementList } from './Achievements'
 
-const roadie = { id: 'roadie', name: 'Roadie', group: 'library', message: 'You carry the gear now. Lift with your knees.', hint: '100 artists in your library', goal: 100, progress: 120, unlocked_at: '2026-11-20T20:00:00Z', seen: false }
-const frontRow = { id: 'front-row', name: 'Front Row', group: 'gigs', message: 'Your ears are still ringing. Good.', hint: 'Your first gig', goal: 1, progress: 3, unlocked_at: '2026-11-19T20:00:00Z', seen: true }
-const groupie = { id: 'groupie', name: 'Groupie', group: 'gigs', message: 'Security knows you by name.', hint: '25 gigs', goal: 25, progress: 3, unlocked_at: null, seen: false }
+const roadie = {
+  id: 'roadie',
+  name: 'Roadie',
+  group: 'library',
+  message: 'You carry the gear now. Lift with your knees.',
+  hint: '100 artists in your library',
+  goal: 100,
+  progress: 120,
+  unlocked_at: '2026-11-20T20:00:00Z',
+  seen: false,
+}
+const frontRow = {
+  id: 'front-row',
+  name: 'Front Row',
+  group: 'gigs',
+  message: 'Your ears are still ringing. Good.',
+  hint: 'Your first gig',
+  goal: 1,
+  progress: 3,
+  unlocked_at: '2026-11-19T20:00:00Z',
+  seen: true,
+}
+const groupie = {
+  id: 'groupie',
+  name: 'Groupie',
+  group: 'gigs',
+  message: 'Security knows you by name.',
+  hint: '25 gigs',
+  goal: 25,
+  progress: 3,
+  unlocked_at: null,
+  seen: false,
+}
 let seen: unknown = null
 
 beforeEach(() => {

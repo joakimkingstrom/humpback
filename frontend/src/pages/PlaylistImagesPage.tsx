@@ -6,7 +6,11 @@ import { ArtStyleEditor } from '../components/ArtStyleEditor'
 import { Button, Card, Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
 
-const OTHER_NAMES = ['Chill', 'What 1000mods has been playing lately', 'Tracks about the sea, the sky, and everything in between that we ever loved']
+const OTHER_NAMES = [
+  'Chill',
+  'What 1000mods has been playing lately',
+  'Tracks about the sea, the sky, and everything in between that we ever loved',
+]
 
 /** A preview drawn by the server, `size` px, with what it says about the name under it. */
 function Preview({
@@ -69,7 +73,10 @@ function Presets({ serverId }: { serverId: number }) {
   const list = presets.data
   const chosen = list.find((p) => p.id === chosenId) ?? list[0]
   const current = draft && draft.id === chosen.id ? draft : { id: chosen.id, name: chosen.name, style: chosen.style }
-  const changed = draft !== null && draft.id === chosen.id && JSON.stringify(draft) !== JSON.stringify({ id: chosen.id, name: chosen.name, style: chosen.style })
+  const changed =
+    draft !== null &&
+    draft.id === chosen.id &&
+    JSON.stringify(draft) !== JSON.stringify({ id: chosen.id, name: chosen.name, style: chosen.style })
   const pick = (p: ArtPreset) => {
     setChosenId(p.id)
     setDraft(null)
@@ -79,8 +86,8 @@ function Presets({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        The looks people choose from for their playlists’ images in Plex. The default is used for playlists made in one
-        click (the word cloud, covers), and one is used for pre- and post-gig playlists.
+        The looks people choose from for their playlists’ images in Plex. The default is used for playlists made in one click (the word
+        cloud, covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
       {/* The presets across the top (a new one first); the chosen one's settings and its preview below. */}
@@ -195,7 +202,15 @@ function Presets({ serverId }: { serverId: number }) {
                 className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
               />
             </label>
-            <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="aspect-square w-full" note />
+            <Preview
+              serverId={serverId}
+              style={current.style}
+              title={sample}
+              seed={seed}
+              size={600}
+              className="aspect-square w-full"
+              note
+            />
             <Button size="sm" onClick={() => setSeed((s) => s + 1)}>
               ↻ New background
             </Button>
@@ -209,7 +224,16 @@ function Presets({ serverId }: { serverId: number }) {
               <p className="text-sm font-medium">Other names</p>
               <div className="grid grid-cols-3 gap-2">
                 {OTHER_NAMES.map((name) => (
-                  <Preview key={name} serverId={serverId} style={current.style} title={name} seed={seed} size={240} className="aspect-square w-full" note />
+                  <Preview
+                    key={name}
+                    serverId={serverId}
+                    style={current.style}
+                    title={name}
+                    seed={seed}
+                    size={240}
+                    className="aspect-square w-full"
+                    note
+                  />
                 ))}
               </div>
             </div>

@@ -18,7 +18,7 @@ describe('format', () => {
   it('formats shares without rounding to 0% or 100%', () => {
     expect([formatShare(0, 10), formatShare(1, 5000), formatShare(9, 1234), formatShare(1, 3), formatShare(999, 1000), formatShare(5, 5)]).toEqual([
       '0%', '<0.1%', '0.7%', '33%', '99%', '100%',
-    ])  // prettier-ignore
+    ]) // prettier-ignore
   })
 })
 

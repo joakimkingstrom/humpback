@@ -10,10 +10,7 @@ const GIVE_UP_MS = 10 * 60_000
 type CheckResult = Schemas['PinCheckOut']
 
 export type SignInState =
-  | { phase: 'idle' }
-  | { phase: 'waiting' }
-  | { phase: 'denied'; message: string }
-  | { phase: 'error'; message: string }
+  { phase: 'idle' } | { phase: 'waiting' } | { phase: 'denied'; message: string } | { phase: 'error'; message: string }
 
 export function checkPin(): Promise<CheckResult> {
   return unwrap(api.POST('/api/auth/plex/check'))
@@ -112,26 +109,27 @@ export function usePlexSignIn(onSignedIn: () => void) {
   }, [finish, stop])
 
   /** `setupCode`: while nobody has signed in, the code from the web app's log. */
-  const start = useCallback(async (setupCode?: string) => {
-    stop()
-    setState({ phase: 'waiting' })
-    // Open the popup synchronously in the click handler so it isn't blocked.
-    const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
-    try {
-      const { auth_url } = await unwrap(
-        api.POST('/api/auth/plex/pin', { body: setupCode ? { setup_code: setupCode } : {} }),
-      )
-      if (popup && !popup.closed) {
-        popup.location.href = auth_url
-        startPolling()
-      } else {
-        window.location.assign(auth_url)
+  const start = useCallback(
+    async (setupCode?: string) => {
+      stop()
+      setState({ phase: 'waiting' })
+      // Open the popup synchronously in the click handler so it isn't blocked.
+      const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
+      try {
+        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: setupCode ? { setup_code: setupCode } : {} }))
+        if (popup && !popup.closed) {
+          popup.location.href = auth_url
+          startPolling()
+        } else {
+          window.location.assign(auth_url)
+        }
+      } catch (e) {
+        popup?.close()
+        setState({ phase: 'error', message: errorMessage(e) })
       }
-    } catch (e) {
-      popup?.close()
-      setState({ phase: 'error', message: errorMessage(e) })
-    }
-  }, [startPolling, stop])
+    },
+    [startPolling, stop],
+  )
 
   const cancel = useCallback(() => {
     stop()

@@ -15,7 +15,10 @@ const NAME = 'plekstender-tv'
 const EVERY = 250 // ms between updates
 const GONE = 5000 // ms without a word from the TV window: it's closed
 
-export type TvItem = Pick<QueueItem, 'item_id' | 'rating_key' | 'title' | 'artist' | 'album' | 'thumb' | 'artist_rating_key' | 'album_rating_key'>
+export type TvItem = Pick<
+  QueueItem,
+  'item_id' | 'rating_key' | 'title' | 'artist' | 'album' | 'thumb' | 'artist_rating_key' | 'album_rating_key'
+>
 export type TvKaraoke = { mode: KaraokeMode; lines: Line[]; byWord: boolean; nudge: number; size: number }
 export type TvState = {
   serverId: number | null
@@ -90,7 +93,18 @@ function send() {
   const item = current()
   const state: TvState = {
     serverId: s.serverId,
-    item: item ? { item_id: item.item_id, rating_key: item.rating_key, title: item.title, artist: item.artist, album: item.album, thumb: item.thumb, artist_rating_key: item.artist_rating_key, album_rating_key: item.album_rating_key } : null,
+    item: item
+      ? {
+          item_id: item.item_id,
+          rating_key: item.rating_key,
+          title: item.title,
+          artist: item.artist,
+          album: item.album,
+          thumb: item.thumb,
+          artist_rating_key: item.artist_rating_key,
+          album_rating_key: item.album_rating_key,
+        }
+      : null,
     position: playingTime(),
     duration: s.duration,
     playing: s.status === 'playing',

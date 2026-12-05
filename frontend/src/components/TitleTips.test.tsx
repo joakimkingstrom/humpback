@@ -15,7 +15,9 @@ it("shows a plain title in the app's tooltip, never leaving it for the browser",
           </tr>
         </tbody>
       </table>
-      <button title="Refresh"><svg aria-hidden="true" /></button>
+      <button title="Refresh">
+        <svg aria-hidden="true" />
+      </button>
       <TitleTips />
     </>,
   )

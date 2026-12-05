@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { backLine, backRows, GLARES, glarePosition, glareStyle, plasticKind, SLEEVE_TYPES, SLEEVES, WEAR, wearLevel, wearName, wearRank } from './albumArt'
+import {
+  backLine,
+  backRows,
+  GLARES,
+  glarePosition,
+  glareStyle,
+  plasticKind,
+  SLEEVE_TYPES,
+  SLEEVES,
+  WEAR,
+  wearLevel,
+  wearName,
+  wearRank,
+} from './albumArt'
 
 it('wears none of the lower half of the albums played, and builds from the middle', () => {
   expect(wearLevel(1, 0)).toBe(0) // played once: the least

@@ -15,9 +15,7 @@ export function useFilesSummary(serverId: number) {
   return useQuery({
     queryKey: filesKeys.summary(serverId),
     queryFn: async () => {
-      const data = await unwrap(
-        api.GET('/api/servers/{server_id}/files/summary', { params: { path: { server_id: serverId } } }),
-      )
+      const data = await unwrap(api.GET('/api/servers/{server_id}/files/summary', { params: { path: { server_id: serverId } } }))
       // A scan just finished: albums' file views may have changed.
       const previous = qc.getQueryData<FilesSummary>(filesKeys.summary(serverId))
       if (previous?.active && !data.active) void qc.invalidateQueries({ queryKey: filesKeys.all(serverId) })
@@ -30,8 +28,7 @@ export function useFilesSummary(serverId: number) {
 export function useStartScan(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      unwrap(api.POST('/api/servers/{server_id}/files/scans', { params: { path: { server_id: serverId } } })),
+    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/files/scans', { params: { path: { server_id: serverId } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: filesKeys.summary(serverId) }),
   })
 }
@@ -220,9 +217,7 @@ export function useIdentifyStatus(serverId: number) {
     queryKey: identifyKeys.status(serverId),
     queryFn: async () => {
       const before = qc.getQueryData<IdentifyStatus>(identifyKeys.status(serverId))
-      const data = await unwrap(
-        api.GET('/api/servers/{server_id}/files/identify', { params: { path: { server_id: serverId } } }),
-      )
+      const data = await unwrap(api.GET('/api/servers/{server_id}/files/identify', { params: { path: { server_id: serverId } } }))
       if (before?.active && !data.active) {
         qc.invalidateQueries({ queryKey: [...filesKeys.all(serverId), 'unknown'] })
         qc.invalidateQueries({ queryKey: [...filesKeys.all(serverId), 'suggested'] })
@@ -432,8 +427,7 @@ export function useSaveFolderCover(serverId: number, albumKey: number) {
 export function useArtworkSummary(serverId: number) {
   return useQuery({
     queryKey: [...filesKeys.all(serverId), 'artwork-summary'],
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/files/artwork/summary', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/files/artwork/summary', { params: { path: { server_id: serverId } } })),
   })
 }
 
@@ -483,7 +477,12 @@ export const bulk = {
     ),
   /** Remember that these albums were looked up and skipped (now). */
   skipAlbums: (serverId: number, albumKeys: number[]) =>
-    unwrap(api.POST('/api/servers/{server_id}/files/albums/skipped', { params: { path: { server_id: serverId } }, body: { album_keys: albumKeys } })),
+    unwrap(
+      api.POST('/api/servers/{server_id}/files/albums/skipped', {
+        params: { path: { server_id: serverId } },
+        body: { album_keys: albumKeys },
+      }),
+    ),
   unskipAlbum: (serverId: number, albumKey: number) =>
     unwrap(
       api.DELETE('/api/servers/{server_id}/files/albums/skipped/{album_key}', {
@@ -611,8 +610,7 @@ export type Duplicates = Schemas['DuplicatesOut']
 export function useDuplicates(serverId: number) {
   return useQuery({
     queryKey: [...filesKeys.all(serverId), 'duplicates'],
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/files/duplicates/latest', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/files/duplicates/latest', { params: { path: { server_id: serverId } } })),
     refetchInterval: (query) => {
       const status = query.state.data?.job.status
       return status === 'queued' || status === 'running' ? 1500 : false
@@ -624,8 +622,7 @@ export function useDuplicates(serverId: number) {
 export function useLyricsCoverage(serverId: number) {
   return useQuery({
     queryKey: [...filesKeys.all(serverId), 'lyrics', 'coverage'],
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/files/lyrics/coverage', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/files/lyrics/coverage', { params: { path: { server_id: serverId } } })),
   })
 }
 

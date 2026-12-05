@@ -14,7 +14,7 @@ const preview = {
       match: { rating_key: 304, title: 'Glory Box', artist: 'Portishead', album: 'Dummy', duration_ms: 301000, how: 'title' } },
     { index: 2, title: 'Elsewhere', artist: 'Nobody', album: 'X', duration_ms: null, match: null },
   ],
-}  // prettier-ignore
+} // prettier-ignore
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string, init?: RequestInit) => Promise<Response>>>
 
@@ -68,7 +68,9 @@ describe('Importing a playlist', () => {
         <PlaylistImport serverId={1} />
       </QueryClientProvider>,
     )
-    fireEvent.change(screen.getByLabelText('Spotify or Tidal playlist link'), { target: { value: ' https://open.spotify.com/playlist/abc ' } })
+    fireEvent.change(screen.getByLabelText('Spotify or Tidal playlist link'), {
+      target: { value: ' https://open.spotify.com/playlist/abc ' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Read it' }))
     expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Sunday')
     const sent = fetchMock.mock.calls.map(([r]) => r).find((r): r is Request => typeof r !== 'string')!

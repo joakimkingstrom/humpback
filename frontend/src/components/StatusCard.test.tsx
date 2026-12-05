@@ -4,7 +4,15 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { StatusCard } from './StatusCard'
 
-const service = (name: string, state: string) => ({ name, group: 'instance', state, subtitle: null, detail: state === 'off' ? 'Not set up' : null, usage: null, link: null })
+const service = (name: string, state: string) => ({
+  name,
+  group: 'instance',
+  state,
+  subtitle: null,
+  detail: state === 'off' ? 'Not set up' : null,
+  usage: null,
+  link: null,
+})
 
 function renderCard({ admin, connections }: { admin: boolean; connections: unknown[] }) {
   vi.stubGlobal(

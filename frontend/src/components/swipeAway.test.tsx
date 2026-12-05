@@ -7,7 +7,12 @@ afterEach(cleanup)
 function Row({ onAway, upright, onClick }: { onAway: () => void; upright: Upright; onClick: () => void }) {
   const swipe = useSwipeAway<HTMLDivElement>(onAway, true, upright)
   return (
-    <div ref={swipe.ref} {...swipe.handlers} data-testid="row" style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}>
+    <div
+      ref={swipe.ref}
+      {...swipe.handlers}
+      data-testid="row"
+      style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
+    >
       <button type="button" onClick={() => !swipe.swiped() && onClick()}>
         Airbag
       </button>

@@ -48,16 +48,73 @@ beforeEach(() => {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
         case '/api/servers':
-          return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: false,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
         case '/api/servers/1/sync':
-          return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+          return json({
+            active: null,
+            last: null,
+            last_sync_at: null,
+            counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
+            incremental_minutes: 30,
+            full_days: 7,
+          })
         case '/api/servers/1/library/artists/100':
           return json({
-            rating_key: 100, title: 'Radiohead', thumb: null, popularity: null, user_rating: null, plays: 5,
-            album_count: 0, summary: null, art: null, tags: [], similar: [], albums: [],
+            rating_key: 100,
+            title: 'Radiohead',
+            thumb: null,
+            popularity: null,
+            user_rating: null,
+            plays: 5,
+            album_count: 0,
+            summary: null,
+            art: null,
+            tags: [],
+            similar: [],
+            albums: [],
             top_tracks: [
-              { rating_key: 300, title: 'Paranoid Android', original_title: null, disc: 1, number: 2, duration_ms: 1000, popularity: null, user_rating: null, plays: 0, album_rating_key: 200, album_title: 'OK Computer', album_thumb: null, listens: 0, seen_live: 2 },
-              { rating_key: 301, title: 'Airbag', original_title: null, disc: 1, number: 1, duration_ms: 1000, popularity: null, user_rating: null, plays: 0, album_rating_key: 200, album_title: 'OK Computer', album_thumb: null, listens: 0, seen_live: 0 },
+              {
+                rating_key: 300,
+                title: 'Paranoid Android',
+                original_title: null,
+                disc: 1,
+                number: 2,
+                duration_ms: 1000,
+                popularity: null,
+                user_rating: null,
+                plays: 0,
+                album_rating_key: 200,
+                album_title: 'OK Computer',
+                album_thumb: null,
+                listens: 0,
+                seen_live: 2,
+              },
+              {
+                rating_key: 301,
+                title: 'Airbag',
+                original_title: null,
+                disc: 1,
+                number: 1,
+                duration_ms: 1000,
+                popularity: null,
+                user_rating: null,
+                plays: 0,
+                album_rating_key: 200,
+                album_title: 'OK Computer',
+                album_thumb: null,
+                listens: 0,
+                seen_live: 0,
+              },
             ],
             your_listens: { listens: 0, first_at: null, last_at: null, years: [], songs: [], artist_keys: [], album_key: null },
           })
@@ -66,13 +123,32 @@ beforeEach(() => {
         case '/api/gigs/artist/1/100':
           return json([
             {
-              id: 3, date: '2017-06-24', name: 'Glastonbury 2017', venue: 'Pyramid Stage', city: 'Pilton', country: 'GB',
-              latitude: null, longitude: null, place_precision: null, notes: null, source: 'setlistfm', url: null,
-              artists: [{ name: 'Radiohead', server_id: 1, rating_key: 100 }, { name: 'Young Fathers', server_id: null, rating_key: null }],
-              setlists: [{ artist: 'Radiohead', url: 'https://www.setlist.fm/setlist/x-63de4613.html', songs: [
-                { name: 'Paranoid Android', cover: null, tape: false },
-                { name: 'Intro', cover: null, tape: true },
-              ] }],
+              id: 3,
+              date: '2017-06-24',
+              name: 'Glastonbury 2017',
+              venue: 'Pyramid Stage',
+              city: 'Pilton',
+              country: 'GB',
+              latitude: null,
+              longitude: null,
+              place_precision: null,
+              notes: null,
+              source: 'setlistfm',
+              url: null,
+              artists: [
+                { name: 'Radiohead', server_id: 1, rating_key: 100 },
+                { name: 'Young Fathers', server_id: null, rating_key: null },
+              ],
+              setlists: [
+                {
+                  artist: 'Radiohead',
+                  url: 'https://www.setlist.fm/setlist/x-63de4613.html',
+                  songs: [
+                    { name: 'Paranoid Android', cover: null, tape: false },
+                    { name: 'Intro', cover: null, tape: true },
+                  ],
+                },
+              ],
             },
           ])
         default:

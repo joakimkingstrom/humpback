@@ -59,9 +59,25 @@ function Stats({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-3 gap-3">
-        <CountTile label="Artists" count={s.artists} heard={heard.data ? [heard.data.artists_heard, heard.data.artists] : null} what={['artist', 'artists']} />
-        <CountTile label="Albums" count={s.albums} heard={heard.data ? [heard.data.albums_heard, heard.data.albums] : null} what={['album', 'albums']} />
-        <CountTile label="Tracks" count={s.tracks} heard={heard.data ? [heard.data.heard, heard.data.songs] : null} what={['track', 'tracks']} to="/play/tracks?played=no" />
+        <CountTile
+          label="Artists"
+          count={s.artists}
+          heard={heard.data ? [heard.data.artists_heard, heard.data.artists] : null}
+          what={['artist', 'artists']}
+        />
+        <CountTile
+          label="Albums"
+          count={s.albums}
+          heard={heard.data ? [heard.data.albums_heard, heard.data.albums] : null}
+          what={['album', 'albums']}
+        />
+        <CountTile
+          label="Tracks"
+          count={s.tracks}
+          heard={heard.data ? [heard.data.heard, heard.data.songs] : null}
+          what={['track', 'tracks']}
+          to="/play/tracks?played=no"
+        />
       </div>
       <Growth growth={s.growth} className="min-w-0" />
       <Countries serverId={serverId} />
@@ -84,13 +100,29 @@ function Stats({ serverId }: { serverId: number }) {
  * any of its tracks was, a track once whatever its versions. Hovered (or focused), the share
  * instead, and how many; the tracks one opens Tracks showing those never played.
  */
-function CountTile({ label, count, heard, what, to }: { label: string; count: number; heard: [number, number] | null; what: [string, string]; to?: string }) {
+function CountTile({
+  label,
+  count,
+  heard,
+  what,
+  to,
+}: {
+  label: string
+  count: number
+  heard: [number, number] | null
+  what: [string, string]
+  to?: string
+}) {
   const [done, all] = heard ?? [0, 0]
   const share = all ? (done >= all ? 100 : Math.floor((100 * done) / all)) : 0
   const body = (
     <>
       {heard && (
-        <span aria-hidden className="absolute inset-y-0 left-0 border-r-2 border-accent bg-accent/18 transition-[width] duration-700" style={{ width: `${all ? (done / all) * 100 : 0}%` }} />
+        <span
+          aria-hidden
+          className="absolute inset-y-0 left-0 border-r-2 border-accent bg-accent/18 transition-[width] duration-700"
+          style={{ width: `${all ? (done / all) * 100 : 0}%` }}
+        />
       )}
       <span className="relative block">
         <span className="block text-xs font-semibold uppercase tracking-wider text-muted">{label}</span>
@@ -115,7 +147,11 @@ function CountTile({ label, count, heard, what, to }: { label: string; count: nu
   const box = 'group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
   const tip = heard ? `${share}% heard: ${formatCount(done)} of ${formatCount(all)} ${what[1]}` : undefined
   return to && heard ? (
-    <Link to={to} className={`${box} hover:border-accent/60`} aria-label={`${label}: ${formatCount(count)}. ${tip}. Show the ones never played`}>
+    <Link
+      to={to}
+      className={`${box} hover:border-accent/60`}
+      aria-label={`${label}: ${formatCount(count)}. ${tip}. Show the ones never played`}
+    >
       {body}
     </Link>
   ) : (
@@ -211,7 +247,8 @@ function CoverStats({ serverId }: { serverId: number }) {
   return (
     <Card title="Covers">
       <p className="mb-4 text-sm text-muted">
-        {plural(c.covers, 'cover', 'covers')} found among {formatCount(c.checked)} of {formatCount(c.songs)} different tracks looked up so far.
+        {plural(c.covers, 'cover', 'covers')} found among {formatCount(c.checked)} of {formatCount(c.songs)} different tracks looked up so
+        far.
       </p>
       <div className="grid gap-6 md:grid-cols-3">
         <div>
@@ -256,8 +293,18 @@ function CoverStats({ serverId }: { serverId: number }) {
  * not a chart), and the artists with the highest share of their songs seen live. */
 function SeenLive({ serverId }: { serverId: number }) {
   const seen = useSeenLive(serverId)
-  if (seen.isPending) return <Card title="Seen live"><Spinner /></Card>
-  if (seen.isError) return <Card title="Seen live"><Notice tone="error">{errorMessage(seen.error)}</Notice></Card>
+  if (seen.isPending)
+    return (
+      <Card title="Seen live">
+        <Spinner />
+      </Card>
+    )
+  if (seen.isError)
+    return (
+      <Card title="Seen live">
+        <Notice tone="error">{errorMessage(seen.error)}</Notice>
+      </Card>
+    )
   const s = seen.data
   if (s.gigs === 0)
     return (
@@ -287,8 +334,7 @@ function SeenLive({ serverId }: { serverId: number }) {
               <>
                 <p className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{formatShare(s.seen, s.tracks)}</p>
                 <p className="mt-1 text-sm text-muted">
-                  of the songs: {formatCount(s.seen)} of {formatCount(s.tracks)}, from the setlists of{' '}
-                  {plural(s.setlists, 'gig', 'gigs')}.
+                  of the songs: {formatCount(s.seen)} of {formatCount(s.tracks)}, from the setlists of {plural(s.setlists, 'gig', 'gigs')}.
                 </p>
               </>
             ) : (
@@ -348,7 +394,12 @@ function Countries({ serverId }: { serverId: number }) {
   const [area, setArea] = useState<MapArea>({ level: 'world' })
   const code = area.level === 'country' ? area.country : null
   const artists = useCountryArtists(serverId, code)
-  if (countries.isPending) return <Card title="Where artists are from"><Spinner /></Card>
+  if (countries.isPending)
+    return (
+      <Card title="Where artists are from">
+        <Spinner />
+      </Card>
+    )
   if (countries.isError) return <Notice tone="error">{errorMessage(countries.error)}</Notice>
   const c = countries.data
   const data = c.countries.map((x) => ({ country_code: x.country_code, continent_code: null, listens: x.artists }))
@@ -364,7 +415,11 @@ function Countries({ serverId }: { serverId: number }) {
             <>
               <span className="text-muted">›</span>
               {area.level === 'country' ? (
-                <button type="button" onClick={() => setArea({ level: 'continent', continent: area.continent! })} className="text-accent hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setArea({ level: 'continent', continent: area.continent! })}
+                  className="text-accent hover:underline"
+                >
                   {CONTINENTS[area.continent] ?? area.continent}
                 </button>
               ) : (
@@ -430,7 +485,11 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
     return { label: `${monthName(month, 'long')} ${year}`, axis: String(year), value: g[measure] }
   })
   return (
-    <Card title="The library over time" className={className} action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}>
+    <Card
+      title="The library over time"
+      className={className}
+      action={<Segmented label="Count" value={measure} options={MEASURES} onChange={setMeasure} />}
+    >
       {points.length < 2 ? (
         <p className="text-sm text-muted">Everything was added to Plex in the same month.</p>
       ) : (
@@ -441,7 +500,17 @@ function Growth({ growth, className }: { growth: Schemas['GrowthPoint'][]; class
   )
 }
 
-function Decades({ serverId, decades, undated, className }: { serverId: number; decades: Schemas['DecadeCount'][]; undated: number; className?: string }) {
+function Decades({
+  serverId,
+  decades,
+  undated,
+  className,
+}: {
+  serverId: number
+  decades: Schemas['DecadeCount'][]
+  undated: number
+  className?: string
+}) {
   const [decade, setDecade] = useState<number | null>(null)
   const [year, setYear] = useState<number | null>(null)
   const released = useReleased(serverId, year !== null ? { year } : decade !== null ? { decade } : null)
@@ -503,7 +572,11 @@ function Decades({ serverId, decades, undated, className }: { serverId: number; 
   return (
     <Card title="Music by decade" className={className}>
       <nav aria-label="Decade, year" className="mb-3 flex flex-wrap items-center gap-1 text-sm">
-        <button type="button" onClick={() => (setDecade(null), setYear(null))} className={decade === null ? 'font-semibold' : 'text-accent hover:underline'}>
+        <button
+          type="button"
+          onClick={() => (setDecade(null), setYear(null))}
+          className={decade === null ? 'font-semibold' : 'text-accent hover:underline'}
+        >
           Every decade
         </button>
         {decade !== null && (
@@ -537,7 +610,12 @@ function Colours({ serverId }: { serverId: number }) {
   const colours = useColours(serverId)
   const [chosen, setChosen] = useState<ColourName | null>(null)
   const covers = useColourFamily(serverId, chosen)
-  if (colours.isPending) return <Card title="Cover colours"><Spinner /></Card>
+  if (colours.isPending)
+    return (
+      <Card title="Cover colours">
+        <Spinner />
+      </Card>
+    )
   if (colours.isError) return <Notice tone="error">{errorMessage(colours.error)}</Notice>
   const c = colours.data
   const name = (n: string) => n[0].toUpperCase() + n.slice(1)
@@ -588,7 +666,11 @@ function Colours({ serverId }: { serverId: number }) {
               <ul className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
                 {covers.data.map((a) => (
                   <li key={a.rating_key}>
-                    <Link to={`/library/albums/${a.rating_key}`} className="group block" title={`${a.title}${a.artist_title ? ` · ${a.artist_title}` : ''}`}>
+                    <Link
+                      to={`/library/albums/${a.rating_key}`}
+                      className="group block"
+                      title={`${a.title}${a.artist_title ? ` · ${a.artist_title}` : ''}`}
+                    >
                       <Artwork serverId={serverId} path={a.thumb} title={a.title} size={128} className="w-full group-hover:opacity-85" />
                       <div className="mt-1 h-1.5 rounded-full" style={{ background: a.hex }} aria-hidden />
                     </Link>
@@ -630,8 +712,8 @@ function Words({ serverId }: { serverId: number }) {
         <WordCloud words={shown} label={`The most common words in ${what}' names`} onPick={kind === 'track' ? setPicked : undefined} />
       )}
       <p className="mt-2 text-xs text-muted">
-        The 100 most common words in {what}' names, sized by how many names they're in. Words like "the", "and" or
-        "remastered" are left out (in several languages).{kind === 'track' && ' Click a word for a playlist of its tracks.'}
+        The 100 most common words in {what}' names, sized by how many names they're in. Words like "the", "and" or "remastered" are left out
+        (in several languages).{kind === 'track' && ' Click a word for a playlist of its tracks.'}
       </p>
       {picked && <SongsAbout serverId={serverId} word={picked.word} count={picked.count} onClose={() => setPicked(null)} />}
     </Card>
@@ -648,8 +730,8 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
     <Dialog title={name} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>
-          Make a playlist of the {plural(count, 'track', 'tracks')} with “{word}” in the title? It’s refreshed weekly, so
-          new tracks with it come in.
+          Make a playlist of the {plural(count, 'track', 'tracks')} with “{word}” in the title? It’s refreshed weekly, so new tracks with it
+          come in.
         </p>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         <div className="flex flex-wrap gap-2">
@@ -662,7 +744,15 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
                   name,
                   description: `Every track with “${word}” in the title. Made by Plekstender.`,
                   schedule: 'weekly',
-                  definition: { title_words: [word], forgotten: false, long_unheard: false, all_covers: false, whole_library: false, order: 'random', limit: null },
+                  definition: {
+                    title_words: [word],
+                    forgotten: false,
+                    long_unheard: false,
+                    all_covers: false,
+                    whole_library: false,
+                    order: 'random',
+                    limit: null,
+                  },
                   display: {},
                 },
                 { onSuccess: () => navigate('/library/playlists') },

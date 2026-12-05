@@ -8,18 +8,37 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const RELEASE = {
-  id: '0b6b4ba0-d36f-47bd-b4ea-6a5b91842d29', score: 100, title: 'OK Computer', artist: 'Radiohead', date: '1997-05-21',
-  country: 'GB', formats: 'CD', track_count: 2, label: 'Parlophone', catalog_number: 'NODATA 02', type: 'Album',
-  status: 'Official', disambiguation: null, barcode: null,
+  id: '0b6b4ba0-d36f-47bd-b4ea-6a5b91842d29',
+  score: 100,
+  title: 'OK Computer',
+  artist: 'Radiohead',
+  date: '1997-05-21',
+  country: 'GB',
+  formats: 'CD',
+  track_count: 2,
+  label: 'Parlophone',
+  catalog_number: 'NODATA 02',
+  type: 'Album',
+  status: 'Official',
+  disambiguation: null,
+  barcode: null,
 }
 const tracks = [
   { id: 't1', disc: 1, position: 1, title: 'Airbag', artist: 'Radiohead', length_ms: 284_000 },
   { id: 't2', disc: 1, position: 2, title: 'Paranoid Android', artist: 'Radiohead', length_ms: 383_000 },
 ]
 const file = (id: number, title: string, track: number, trackId: string | null, changes: unknown[]) => ({
-  file_id: id, path: `OK Computer/${track}.flac`, disc: 1, track, title, duration_ms: 383_000, track_id: trackId, changes,
+  file_id: id,
+  path: `OK Computer/${track}.flac`,
+  disc: 1,
+  track,
+  title,
+  duration_ms: 383_000,
+  track_id: trackId,
+  changes,
 })
 
 describe('MusicBrainz lookup', () => {

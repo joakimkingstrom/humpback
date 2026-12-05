@@ -6,8 +6,17 @@ import type { PlaylistArt } from '../api/playlistArt'
 import { PlaylistImagePicker } from './PlaylistImagePicker'
 
 const style = {
-  background: 'gradient', pattern: 'stripes', colors: ['#f2ad45', '#d95926', '#3a1c4a'], font: 'Anton', text_color: '#ffffff',
-  text_size: 'normal', text_case: 'upper', position: 'bottomleft', shadow: true, panel: false, tag: '',
+  background: 'gradient',
+  pattern: 'stripes',
+  colors: ['#f2ad45', '#d95926', '#3a1c4a'],
+  font: 'Anton',
+  text_color: '#ffffff',
+  text_size: 'normal',
+  text_case: 'upper',
+  position: 'bottomleft',
+  shadow: true,
+  panel: false,
+  tag: '',
 }
 const fetchMock = vi.fn()
 let changes: PlaylistArt[] = []
@@ -27,7 +36,14 @@ beforeEach(() => {
     if (url.pathname === '/api/servers/1/playlist-art/preview') {
       const body = await input.clone().json()
       const long = body.title.length > 40
-      return json({ image: 'data:image/jpeg;base64,AAAA', fits: !long, shown: long ? 'A VERY LONG…' : body.title, rows: 1, font_px: 200, photos: 1 })
+      return json({
+        image: 'data:image/jpeg;base64,AAAA',
+        fits: !long,
+        shown: long ? 'A VERY LONG…' : body.title,
+        rows: 1,
+        font_px: 200,
+        photos: 1,
+      })
     }
     return json([])
   })
@@ -96,16 +112,22 @@ it('finds photos on Unsplash, credits them, and tells Unsplash which is chosen',
   fetchMock.mockImplementation(async (input: Request) => {
     const url = new URL(input.url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-    if (url.pathname === '/api/servers/1/playlist-art/presets') return json([{ id: 1, name: 'Amber night', style, is_default: true, for_gigs: false }])
+    if (url.pathname === '/api/servers/1/playlist-art/presets')
+      return json([{ id: 1, name: 'Amber night', style, is_default: true, for_gigs: false }])
     if (url.pathname === '/api/servers/1/playlist-art/unsplash')
       return json({
         configured: true,
         pages: 1,
         results: [
           {
-            id: 'abc', thumb: 'https://images.unsplash.com/photo-1?w=400', url: 'https://images.unsplash.com/photo-1?w=1080',
-            description: 'a night road', photographer: 'A Photographer', photographer_url: 'https://unsplash.com/@someone?utm_source=plekstender',
-            page_url: 'https://unsplash.com/photos/abc?utm_source=plekstender', download_location: 'https://api.unsplash.com/photos/abc/download',
+            id: 'abc',
+            thumb: 'https://images.unsplash.com/photo-1?w=400',
+            url: 'https://images.unsplash.com/photo-1?w=1080',
+            description: 'a night road',
+            photographer: 'A Photographer',
+            photographer_url: 'https://unsplash.com/@someone?utm_source=plekstender',
+            page_url: 'https://unsplash.com/photos/abc?utm_source=plekstender',
+            download_location: 'https://api.unsplash.com/photos/abc/download',
           },
         ],
       })

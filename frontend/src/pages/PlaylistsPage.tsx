@@ -84,9 +84,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 function scheduleText(schedule: Schedule) {
-  return { manual: 'Rebuilt by hand', daily: 'Refreshed daily', weekly: 'Refreshed weekly', monthly: 'Refreshed monthly' }[
-    schedule
-  ]
+  return { manual: 'Rebuilt by hand', daily: 'Refreshed daily', weekly: 'Refreshed weekly', monthly: 'Refreshed monthly' }[schedule]
 }
 
 // --- list ------------------------------------------------------------------------------------
@@ -95,9 +93,7 @@ export function PlaylistsPage() {
   const { active, blocker } = useLibraryServer()
   return (
     <>
-      <p className="mb-4 text-sm text-muted">
-        Playlists built from artists, tracks, and genres, saved to Plex under your own account.
-      </p>
+      <p className="mb-4 text-sm text-muted">Playlists built from artists, tracks, and genres, saved to Plex under your own account.</p>
       {blocker ?? <Playlists serverId={active!.id} />}
     </>
   )
@@ -134,8 +130,23 @@ function SetlistLinks({ playlist }: { playlist: Playlist }) {
         return (
           <li key={l.url}>
             <Tooltip content={label}>
-              <a href={l.url} target="_blank" rel="noreferrer" aria-label={label} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs text-muted hover:text-text">
-                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={label}
+                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs text-muted hover:text-text"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
                   <path d="M9 18V6l10-2v12" />
                   <circle cx="6.5" cy="18" r="2.5" />
                   <circle cx="16.5" cy="16" r="2.5" />
@@ -226,7 +237,14 @@ function PlaylistPicture({ serverId, playlist, className = '' }: { serverId: num
       </span>
     )
   if (covers.length > 0)
-    return <img src={imageUrl(serverId, covers[0], 400) ?? undefined} alt="" loading="lazy" className={`aspect-square object-cover ${className}`} />
+    return (
+      <img
+        src={imageUrl(serverId, covers[0], 400) ?? undefined}
+        alt=""
+        loading="lazy"
+        className={`aspect-square object-cover ${className}`}
+      />
+    )
   return (
     <span className={`flex aspect-square items-center justify-center bg-surface-2 text-muted ${className}`} aria-hidden>
       <NoteIcon className="size-1/4" />
@@ -236,7 +254,16 @@ function PlaylistPicture({ serverId, playlist, className = '' }: { serverId: num
 
 function NoteIcon({ className = 'size-4' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d="M9 18V5l11-2v13" />
       <circle cx="6" cy="18" r="3" />
       <circle cx="17" cy="16" r="3" />
@@ -282,7 +309,16 @@ const ICONS = {
 
 function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       {ICONS[name]}
     </svg>
   )
@@ -314,7 +350,12 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
             <li key={p.key} className="group relative overflow-hidden rounded-2xl bg-surface-2">
               <button type="button" onClick={go} aria-label={`Play ${p.title}`} className="block w-full">
                 {pic ? (
-                  <img src={pic} alt="" loading="lazy" className="aspect-square w-full object-cover transition-opacity group-hover:opacity-90" />
+                  <img
+                    src={pic}
+                    alt=""
+                    loading="lazy"
+                    className="aspect-square w-full object-cover transition-opacity group-hover:opacity-90"
+                  />
                 ) : (
                   <span className="flex aspect-square items-center justify-center text-muted" aria-hidden>
                     <NoteIcon className="size-1/4" />
@@ -422,7 +463,12 @@ function songsAndLength(result: Result) {
 function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playlist: Playlist; onClose: () => void }) {
   const result = playlist.last_result as Result
   return (
-    <Dialog title={playlist.name} subtitle={result.count !== undefined ? songsAndLength(result) : undefined} onClose={onClose} panelClassName="max-h-[90dvh] w-full max-w-lg">
+    <Dialog
+      title={playlist.name}
+      subtitle={result.count !== undefined ? songsAndLength(result) : undefined}
+      onClose={onClose}
+      panelClassName="max-h-[90dvh] w-full max-w-lg"
+    >
       <div className="space-y-4 text-sm">
         <div className="flex items-start gap-4">
           <PlaylistPicture serverId={serverId} playlist={playlist} className="w-24 shrink-0 rounded-lg" />
@@ -450,7 +496,8 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
               <dt className="text-muted">Artists</dt>
               <dd>
                 {result.top_artists.join(', ')}
-                {(result.artists ?? 0) > result.top_artists.length && ` and ${formatCount((result.artists ?? 0) - result.top_artists.length)} more`}
+                {(result.artists ?? 0) > result.top_artists.length &&
+                  ` and ${formatCount((result.artists ?? 0) - result.top_artists.length)} more`}
               </dd>
             </>
           ) : null}
@@ -463,7 +510,11 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
                 </a>
                 {' · '}
                 <Tooltip content="Paths relative to your music folder: save the file in that folder.">
-                  <a href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8?paths=relative`} download className="text-accent underline">
+                  <a
+                    href={`/api/servers/${serverId}/playlists/${playlist.id}/export.m3u8?paths=relative`}
+                    download
+                    className="text-accent underline"
+                  >
                     relative paths
                   </a>
                 </Tooltip>
@@ -490,9 +541,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {playlists.data.length === 0 ? '' : `${formatCount(playlists.data.length)} playlists`}
-        </p>
+        <p className="text-sm text-muted">{playlists.data.length === 0 ? '' : `${formatCount(playlists.data.length)} playlists`}</p>
         {/* (Play: at the top right, by the page's name, as Radios' New station is.) */}
         {!play && <NewButton to="/library/playlists/new" label="New playlist" />}
       </div>
@@ -502,9 +551,9 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
           <div className="space-y-2 text-sm">
             <p className="font-semibold">No playlists yet</p>
             <p className="text-muted">
-              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each
-              artist's best-known tracks. Playlists are saved to Plex, so they show up in Plexamp, and can refresh
-              themselves daily, weekly, or monthly.
+              Start from a few artists, tracks, or a genre, add similar artists, then keep only what you rate highly or each artist's
+              best-known tracks. Playlists are saved to Plex, so they show up in Plexamp, and can refresh themselves daily, weekly, or
+              monthly.
             </p>
           </div>
         </Card>
@@ -710,7 +759,9 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
           <Notice tone="error">{errorMessage(songs.error)}</Notice>
         ) : songs.data.songs.length === 0 ? (
           <p className="text-sm text-muted">
-            {songs.data.built ? 'No tracks in it: its rules match none right now.' : 'Not built yet: its tracks show here once it’s in Plex.'}
+            {songs.data.built
+              ? 'No tracks in it: its rules match none right now.'
+              : 'Not built yet: its tracks show here once it’s in Plex.'}
           </p>
         ) : (
           <ol className="-my-2 divide-y divide-border" aria-label="Tracks">
@@ -718,7 +769,18 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
               <li
                 key={s.rating_key}
                 className="flex items-center gap-3 py-2 text-sm"
-                {...menuProps(() => ({ kind: 'song', serverId, key: s.rating_key, title: s.title, artist: s.artist, album: s.album, albumKey: s.album_key, artistKey: s.artist_key, thumb: s.thumb, songs: songs.data.songs.map((x) => x.rating_key) }))}
+                {...menuProps(() => ({
+                  kind: 'song',
+                  serverId,
+                  key: s.rating_key,
+                  title: s.title,
+                  artist: s.artist,
+                  album: s.album,
+                  albumKey: s.album_key,
+                  artistKey: s.artist_key,
+                  thumb: s.thumb,
+                  songs: songs.data.songs.map((x) => x.rating_key),
+                }))}
               >
                 <span className="w-7 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                 <Artwork serverId={serverId} path={s.thumb} title={s.album ?? s.title} size={96} className="size-10 shrink-0 rounded-md!" />
@@ -726,7 +788,11 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                   <p className="truncate font-medium">{s.title}</p>
                   <p className="truncate text-xs text-muted">
                     {s.artist_key ? (
-                      <Link to={`/library/artists/${s.artist_key}`} className="hover:text-text hover:underline" {...menuProps({ kind: 'artist', serverId, key: s.artist_key, title: s.artist ?? 'Artist' })}>
+                      <Link
+                        to={`/library/artists/${s.artist_key}`}
+                        className="hover:text-text hover:underline"
+                        {...menuProps({ kind: 'artist', serverId, key: s.artist_key, title: s.artist ?? 'Artist' })}
+                      >
                         {s.artist}
                       </Link>
                     ) : (
@@ -739,7 +805,15 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
                           <Link
                             to={`/library/albums/${s.album_key}`}
                             className="hover:text-text hover:underline"
-                            {...menuProps({ kind: 'album', serverId, key: s.album_key, title: s.album, artist: s.artist, artistKey: s.artist_key, thumb: s.thumb })}
+                            {...menuProps({
+                              kind: 'album',
+                              serverId,
+                              key: s.album_key,
+                              title: s.album,
+                              artist: s.artist,
+                              artistKey: s.artist_key,
+                              thumb: s.thumb,
+                            })}
                           >
                             {s.album}
                           </Link>
@@ -778,11 +852,7 @@ export function PlaylistEditorPage() {
         <h2 className="mt-1 text-xl font-bold tracking-tight">{playlistId === null ? 'New playlist' : 'Edit playlist'}</h2>
       </div>
       {blocker ??
-        (playlistId === null ? (
-          <Builder serverId={active!.id} initial={null} />
-        ) : (
-          <LoadPlaylist serverId={active!.id} id={playlistId} />
-        ))}
+        (playlistId === null ? <Builder serverId={active!.id} initial={null} /> : <LoadPlaylist serverId={active!.id} id={playlistId} />)}
     </>
   )
 }
@@ -871,7 +941,9 @@ function hasSource(draft: Draft) {
 
 /** A rule that finds songs by itself (forgotten favourites, new albums, title words, covers). */
 function hasFinder(draft: Draft) {
-  return draft.forgotten || draft.longUnheard || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers || draft.wholeLibrary
+  return (
+    draft.forgotten || draft.longUnheard || draft.newAlbums !== null || draft.titleWords.length > 0 || draft.allCovers || draft.wholeLibrary
+  )
 }
 
 function definitionOf(draft: Draft): Definition | null {
@@ -969,10 +1041,15 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <div className="space-y-4">
         <Card title="1. Start from">
-          <StartFrom serverId={serverId} onArtist={(a) => addArtists([a])} onTrack={addTrack} onGenre={(name, artists) => {
-            addArtists(artists)
-            setDraft((d) => (d.genres.includes(name) ? d : { ...d, genres: [...d.genres, name] }))
-          }} />
+          <StartFrom
+            serverId={serverId}
+            onArtist={(a) => addArtists([a])}
+            onTrack={addTrack}
+            onGenre={(name, artists) => {
+              addArtists(artists)
+              setDraft((d) => (d.genres.includes(name) ? d : { ...d, genres: [...d.genres, name] }))
+            }}
+          />
           {startError && <Notice tone="error">{startError}</Notice>}
           {/* Rules that find tracks by themselves (found again at each refresh): any of them. */}
           <div className="mt-4 space-y-2">
@@ -1036,7 +1113,9 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">Description <span className="font-normal text-muted">(optional)</span></span>
+              <span className="mb-1 block font-medium">
+                Description <span className="font-normal text-muted">(optional)</span>
+              </span>
               <textarea
                 value={draft.description}
                 maxLength={2000}
@@ -1057,16 +1136,17 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Select label="Refresh" value={draft.schedule} options={SCHEDULES} onChange={(schedule) => set({ schedule })} />
-              <p className="text-xs text-muted">
-                A refresh picks the tracks again and replaces them in the same Plex playlist.
-              </p>
+              <p className="text-xs text-muted">A refresh picks the tracks again and replaces them in the same Plex playlist.</p>
             </div>
             {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
             <div className="flex gap-2">
               <Button variant="primary" onClick={submit} disabled={!canSave} busy={save.isPending}>
                 {initial ? 'Save and update in Plex' : 'Create in Plex'}
               </Button>
-              <Link to="/library/playlists" className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-text">
+              <Link
+                to="/library/playlists"
+                className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-text"
+              >
                 Cancel
               </Link>
             </div>
@@ -1085,22 +1165,33 @@ type Found = 'forgotten' | 'unheard' | 'fresh' | 'covers' | 'library'
 const FOUND: Record<Found, { name: string; about: string }> = {
   forgotten: {
     name: 'Your forgotten favourites',
-    about: "Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks you play drop out and new ones come in.",
+    about:
+      "Tracks you rated 4½ stars or more but haven't played for a year. Found again at each refresh, so tracks you play drop out and new ones come in.",
   },
   unheard: { name: 'Not heard in 10 years', about: 'Tracks you last played ten years ago or more (your history, scrobbles included).' },
   fresh: { name: 'The best of new albums', about: "Each recently added album's most popular tracks, so you hear what's new." },
   covers: {
     name: 'Every cover',
-    about: "Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them), newly found covers coming in.",
+    about:
+      "Every track in the library that's a cover of someone else's (Settings → Services → Covers finds them), newly found covers coming in.",
   },
   library: {
     name: 'Your whole library',
-    about: 'Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the hits or the deep cuts, and towards your favourites.',
+    about:
+      'Every track, like Plex’s Library Radio. Turn the DJ dials (under Keep) to lean it calmer or louder, towards the hits or the deep cuts, and towards your favourites.',
   },
 }
 
 function foundOn(d: Draft, k: Found): boolean {
-  return k === 'forgotten' ? d.forgotten : k === 'unheard' ? d.longUnheard : k === 'fresh' ? d.newAlbums !== null : k === 'covers' ? d.allCovers : d.wholeLibrary
+  return k === 'forgotten'
+    ? d.forgotten
+    : k === 'unheard'
+      ? d.longUnheard
+      : k === 'fresh'
+        ? d.newAlbums !== null
+        : k === 'covers'
+          ? d.allCovers
+          : d.wholeLibrary
 }
 
 /** A rule turned on or off (some name the playlist, and set how it's built, when they come on). */
@@ -1110,10 +1201,19 @@ function foundSet(d: Draft, k: Found, on: boolean): Draft {
   if (k === 'unheard') return { ...d, longUnheard: on }
   if (k === 'fresh')
     // Fresh picks: named and refreshed weekly unless already chosen otherwise.
-    return on ? { ...d, newAlbums: { days: 30, per_album: 3 }, name: named('Fresh picks'), schedule: d.schedule === 'manual' ? 'weekly' : d.schedule } : { ...d, newAlbums: null }
+    return on
+      ? {
+          ...d,
+          newAlbums: { days: 30, per_album: 3 },
+          name: named('Fresh picks'),
+          schedule: d.schedule === 'manual' ? 'weekly' : d.schedule,
+        }
+      : { ...d, newAlbums: null }
   if (k === 'covers') return on ? { ...d, allCovers: true, name: named('Covers') } : { ...d, allCovers: false }
   // Like Library Radio: named, shuffled, and with a size for the dials to pick.
-  return on ? { ...d, wholeLibrary: true, name: named('Library mix'), order: 'random', limit: d.limit || 100 } : { ...d, wholeLibrary: false }
+  return on
+    ? { ...d, wholeLibrary: true, name: named('Library mix'), order: 'random', limit: d.limit || 100 }
+    : { ...d, wholeLibrary: false }
 }
 
 function StartFrom({
@@ -1187,7 +1287,15 @@ function StartFrom({
             <div className="grid gap-2 sm:grid-cols-2">
               <ResultGroup title="Artists">
                 {results.data.artists.map((a) => (
-                  <ResultRow key={a.rating_key} serverId={serverId} thumb={a.thumb} title={a.title} round onAdd={() => onArtist(a)} label={`Add ${a.title}`} />
+                  <ResultRow
+                    key={a.rating_key}
+                    serverId={serverId}
+                    thumb={a.thumb}
+                    title={a.title}
+                    round
+                    onAdd={() => onArtist(a)}
+                    label={`Add ${a.title}`}
+                  />
                 ))}
               </ResultGroup>
               <ResultGroup title="Tracks">
@@ -1277,7 +1385,9 @@ function Chip({ children, onRemove, label }: { children: ReactNode; onRemove: ()
 
 function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set: (patch: Partial<Draft>) => void }) {
   if (draft.artists.length === 0 && draft.tracks.length === 0)
-    return hasFinder(draft) ? null : <p className="mt-3 text-sm text-muted">Nothing chosen yet. Artists bring all their tracks; tracks are always included.</p>
+    return hasFinder(draft) ? null : (
+      <p className="mt-3 text-sm text-muted">Nothing chosen yet. Artists bring all their tracks; tracks are always included.</p>
+    )
   return (
     <div className="mt-4 space-y-3">
       {draft.artists.length > 0 && (
@@ -1302,9 +1412,7 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
               </Chip>
             ))}
           </ul>
-          {draft.genres.length > 0 && (
-            <p className="mt-1.5 text-xs text-muted">Started from {draft.genres.join(', ')}.</p>
-          )}
+          {draft.genres.length > 0 && <p className="mt-1.5 text-xs text-muted">Started from {draft.genres.join(', ')}.</p>}
         </div>
       )}
       {draft.tracks.length > 0 && (
@@ -1454,11 +1562,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           <span className="text-xs text-muted">Any (click a star to set)</span>
         ) : (
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.includeUnrated}
-              onChange={(e) => set({ includeUnrated: e.target.checked })}
-            />
+            <input type="checkbox" checked={draft.includeUnrated} onChange={(e) => set({ includeUnrated: e.target.checked })} />
             Include unrated tracks
           </label>
         )}
@@ -1519,12 +1623,7 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           ]}
         />
       </RuleRow>
-      <DjDials
-        value={draft.dials}
-        onChange={(dials) => set({ dials })}
-        shuffled={draft.order === 'random'}
-        limited={draft.limit > 0}
-      />
+      <DjDials value={draft.dials} onChange={(dials) => set({ dials })} shuffled={draft.order === 'random'} limited={draft.limit > 0} />
       <p className="text-xs text-muted">
         Tracks released more than once (remasters, compilations) count once. Chosen tracks are always kept.
       </p>
@@ -1547,7 +1646,10 @@ function TagRule({ serverId, tags, onChange }: { serverId: number; tags: RuleTag
   return (
     <RuleRow label="Only with">
       {tags.map((t) => (
-        <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-2.5 pr-1 text-xs font-medium text-accent">
+        <span
+          key={t.id}
+          className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-2.5 pr-1 text-xs font-medium text-accent"
+        >
           {t.name}
           <button
             type="button"
@@ -1593,9 +1695,7 @@ function Preview({ serverId, definition }: { serverId: number; definition: Defin
       ) : (
         <div className="space-y-3">
           <div>
-            <p className="font-display text-2xl font-bold">
-              {formatCount(preview.data.count)} tracks
-            </p>
+            <p className="font-display text-2xl font-bold">{formatCount(preview.data.count)} tracks</p>
             <p className="text-sm text-muted">
               {formatListeningTime(preview.data.duration_ms)} · {formatCount(preview.data.artists)}{' '}
               {preview.data.artists === 1 ? 'artist' : 'artists'}

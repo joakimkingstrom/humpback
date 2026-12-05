@@ -12,13 +12,33 @@ afterEach(() => {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 
 it('turns on what happens to new music, and says what it needs', async () => {
-  let state = { logos: false, covers: false, lyrics: false, lyrics_write: null as unknown, since: null as string | null, fanart_ready: false, folder_ready: true, tag_editing: false }
+  let state = {
+    logos: false,
+    covers: false,
+    lyrics: false,
+    lyrics_write: null as unknown,
+    since: null as string | null,
+    fanart_ready: false,
+    folder_ready: true,
+    tag_editing: false,
+  }
   const puts: unknown[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
-      if (path === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      if (path === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       if (path === '/api/servers/1/new-music' && input.method === 'PUT') {
         const body = await input.clone().json()
         puts.push(body)

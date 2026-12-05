@@ -24,7 +24,15 @@ beforeEach(() => {
       return json({
         setlistfm: true,
         items: [
-          { kind: 'before', gig_date: '2026-12-05', songs: 14, playlist_id: 7, name: 'Radiohead pre-gig playlist', server_id: 1, status: 'ok' },
+          {
+            kind: 'before',
+            gig_date: '2026-12-05',
+            songs: 14,
+            playlist_id: 7,
+            name: 'Radiohead pre-gig playlist',
+            server_id: 1,
+            status: 'ok',
+          },
           { kind: 'after', gig_date: '2026-11-20', songs: 0, playlist_id: null, name: null, server_id: null, status: null },
         ],
       })
@@ -57,9 +65,7 @@ it('turns gig playlists on and off, and lists the ones made', async () => {
   // Turning one on saves it, and asks for the playlists now rather than within the hour.
   fireEvent.click(before)
   await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { before: true, after: true } }))
-  await vi.waitFor(() =>
-    expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).pathname === '/api/gigs/playlists/check')).toBe(true),
-  )
+  await vi.waitFor(() => expect(fetchMock.mock.calls.some(([r]) => new URL(r.url).pathname === '/api/gigs/playlists/check')).toBe(true))
   expect(await screen.findByText(/playlists show up in a minute or two/)).toBeInTheDocument()
 })
 
@@ -78,9 +84,7 @@ it('deletes them some time after the gig, if asked', async () => {
 
   // On: two weeks after the gig, to start with; the other choices are kept.
   fireEvent.click(remove)
-  await vi.waitFor(() =>
-    expect(preferences).toMatchObject({ gig_playlists: { after: true, delete_after: 2, delete_unit: 'weeks' } }),
-  )
+  await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { after: true, delete_after: 2, delete_unit: 'weeks' } }))
   fireEvent.click(await screen.findByRole('button', { name: /Days, weeks, or months/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'months' }))
   await vi.waitFor(() => expect(preferences).toMatchObject({ gig_playlists: { delete_after: 2, delete_unit: 'months' } }))

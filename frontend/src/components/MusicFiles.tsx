@@ -27,9 +27,9 @@ export function ScanCard({ serverId }: { serverId: number }) {
     <Card title="Folder scan">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          The worker reads the music folder: every music file's tags (so album pages can show them next to
-          Plex's), and the lyrics, .nfo files, cover and artist images, and video covers beside them. Nothing is
-          changed in the files. Later scans only read new and changed files.
+          The worker reads the music folder: every music file's tags (so album pages can show them next to Plex's), and the lyrics, .nfo
+          files, cover and artist images, and video covers beside them. Nothing is changed in the files. Later scans only read new and
+          changed files.
         </p>
         {!s.mapped ? (
           <Notice>Set up the music folder first.</Notice>
@@ -96,9 +96,9 @@ export function ScanCard({ serverId }: { serverId: number }) {
               Allow changing files (tags, names, and folders)
             </label>
             <p className="text-xs text-muted">
-              Lets Plekstender change your music files: edit tags, write Plex's metadata or a MusicBrainz release into
-              them, and rename or move them. Changes are made by the worker after you've reviewed them; every change is
-              recorded and can be undone, and nothing changed elsewhere is overwritten.
+              Lets Plekstender change your music files: edit tags, write Plex's metadata or a MusicBrainz release into them, and rename or
+              move them. Changes are made by the worker after you've reviewed them; every change is recorded and can be undone, and nothing
+              changed elsewhere is overwritten.
             </p>
             {setEditing.isError && <Notice tone="error">{errorMessage(setEditing.error)}</Notice>}
           </div>
@@ -151,140 +151,136 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
   const differ = different ? `${different} of ${tracks.length} tracks differ from Plex` : 'Same as Plex'
   return (
     <div className="space-y-4">
-    {renaming && (
-      <RenameFiles
-        serverId={serverId}
-        scope="album"
-        scopeKey={albumKey}
-        canWrite={Boolean(summary.data?.tag_editing)}
-        onClose={() => setRenaming(false)}
-      />
-    )}
-    {lookup && (
-      <MusicBrainzLookup
-        serverId={serverId}
-        albumKey={albumKey}
-        album={String(tracks[0]?.plex.album ?? '')}
-        artist={String(tracks[0]?.plex.albumartist ?? '')}
-        fileCount={withFiles.length}
-        canWrite={Boolean(summary.data?.tag_editing)}
-        onClose={() => setLookup(false)}
-        releaseId={lookup.releaseId}
-      />
-    )}
-    <Card
-      title="Tags in the files"
-      collapsible="album-tags"
-      summary={
-        scanned ? (
-          <span className={`text-xs ${different ? 'text-warn' : 'text-muted'}`}>{differ}</span>
-        ) : undefined
-      }
-      action={
-        scanned ? (
-          <span className="flex items-center gap-3">
-            <span className="text-xs text-muted">{differ}</span>
-            {withFiles.length > 0 && !editing && (
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setLookup({})}>
-                  MusicBrainz…
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setRenaming(true)}>
-                  Rename…
-                </Button>
-              </>
-            )}
-            {canEdit && !editing && (
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-                Edit tags
-              </Button>
-            )}
-          </span>
-        ) : undefined
-      }
-    >
-      {editing ? (
-        <TagEditor serverId={serverId} tracks={tracks} onClose={() => setEditing(false)} />
-      ) : !scanned ? (
-        <p className="text-sm text-muted">
-          Scan your music folder (
-          <Link to="/settings/files/scan" className="text-accent underline">
-            Settings → Music files → Folder scan
-          </Link>
-          ) to see the tags in these tracks' files.
-        </p>
-      ) : (
-        <div className="-mx-5 overflow-x-auto px-5">
-          <table className="w-full min-w-[40rem] text-sm">
-            <thead className="text-left text-xs uppercase tracking-wider text-muted">
-              <tr>
-                {COLUMNS.map(([key, label]) => (
-                  <th key={key} className="px-2 pb-2 font-semibold">
-                    {label}
-                  </th>
-                ))}
-                <th className="px-2 pb-2 font-semibold">File</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {tracks.map((t) => (
-                <tr key={t.rating_key} className="align-top">
-                  {t.file === null || t.error ? (
-                    <td colSpan={COLUMNS.length + 1} className="px-2 py-2 text-muted">
-                      {show(t.plex.title)}: {t.error ?? 'no file found for this track (is it in the music folder?)'}
-                    </td>
-                  ) : (
-                    <>
-                      {COLUMNS.map(([key]) => {
-                        const differs = t.differences.includes(key)
-                        const value = show(fileValue(t, key))
-                        return (
-                          <td key={key} className="max-w-48 px-2 py-2">
-                            {differs ? (
-                              <Tooltip content={`Plex: ${show(t.plex[key])}`}>
-                                <span className="rounded bg-warn/15 px-1 text-warn" aria-label={`${value} (Plex: ${show(t.plex[key])})`}>
-                                  {value}
-                                </span>
-                              </Tooltip>
-                            ) : (
-                              <span className="break-words">{value}</span>
-                            )}
-                          </td>
-                        )
-                      })}
-                      <td className="px-2 py-2 text-xs text-muted">
-                        <span className="block max-w-56 truncate font-mono" title={t.file}>
-                          {t.file}
-                        </span>
-                        {t.format?.toUpperCase()}
-                        {t.duration_ms ? ` · ${formatDuration(t.duration_ms)}` : ''}
-                        {t.has_cover ? ' · cover' : ''}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-muted">
-            Highlighted: different from Plex (hover for Plex's value).
-            {!summary.data?.tag_editing && (
-              <>
-                {' '}
-                To edit tags, allow it in{' '}
-                <Link to="/settings/files/scan" className="underline">
-                  Settings → Music files → Folder scan
-                </Link>
-                .
-              </>
-            )}
-          </p>
-        </div>
+      {renaming && (
+        <RenameFiles
+          serverId={serverId}
+          scope="album"
+          scopeKey={albumKey}
+          canWrite={Boolean(summary.data?.tag_editing)}
+          onClose={() => setRenaming(false)}
+        />
       )}
-    </Card>
-    <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={Boolean(summary.data?.tag_editing)} />
-    <AlbumNfo serverId={serverId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
-    <TagHistory serverId={serverId} album={albumKey} collapsible="album-tag-history" />
+      {lookup && (
+        <MusicBrainzLookup
+          serverId={serverId}
+          albumKey={albumKey}
+          album={String(tracks[0]?.plex.album ?? '')}
+          artist={String(tracks[0]?.plex.albumartist ?? '')}
+          fileCount={withFiles.length}
+          canWrite={Boolean(summary.data?.tag_editing)}
+          onClose={() => setLookup(false)}
+          releaseId={lookup.releaseId}
+        />
+      )}
+      <Card
+        title="Tags in the files"
+        collapsible="album-tags"
+        summary={scanned ? <span className={`text-xs ${different ? 'text-warn' : 'text-muted'}`}>{differ}</span> : undefined}
+        action={
+          scanned ? (
+            <span className="flex items-center gap-3">
+              <span className="text-xs text-muted">{differ}</span>
+              {withFiles.length > 0 && !editing && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setLookup({})}>
+                    MusicBrainz…
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setRenaming(true)}>
+                    Rename…
+                  </Button>
+                </>
+              )}
+              {canEdit && !editing && (
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                  Edit tags
+                </Button>
+              )}
+            </span>
+          ) : undefined
+        }
+      >
+        {editing ? (
+          <TagEditor serverId={serverId} tracks={tracks} onClose={() => setEditing(false)} />
+        ) : !scanned ? (
+          <p className="text-sm text-muted">
+            Scan your music folder (
+            <Link to="/settings/files/scan" className="text-accent underline">
+              Settings → Music files → Folder scan
+            </Link>
+            ) to see the tags in these tracks' files.
+          </p>
+        ) : (
+          <div className="-mx-5 overflow-x-auto px-5">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-muted">
+                <tr>
+                  {COLUMNS.map(([key, label]) => (
+                    <th key={key} className="px-2 pb-2 font-semibold">
+                      {label}
+                    </th>
+                  ))}
+                  <th className="px-2 pb-2 font-semibold">File</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {tracks.map((t) => (
+                  <tr key={t.rating_key} className="align-top">
+                    {t.file === null || t.error ? (
+                      <td colSpan={COLUMNS.length + 1} className="px-2 py-2 text-muted">
+                        {show(t.plex.title)}: {t.error ?? 'no file found for this track (is it in the music folder?)'}
+                      </td>
+                    ) : (
+                      <>
+                        {COLUMNS.map(([key]) => {
+                          const differs = t.differences.includes(key)
+                          const value = show(fileValue(t, key))
+                          return (
+                            <td key={key} className="max-w-48 px-2 py-2">
+                              {differs ? (
+                                <Tooltip content={`Plex: ${show(t.plex[key])}`}>
+                                  <span className="rounded bg-warn/15 px-1 text-warn" aria-label={`${value} (Plex: ${show(t.plex[key])})`}>
+                                    {value}
+                                  </span>
+                                </Tooltip>
+                              ) : (
+                                <span className="break-words">{value}</span>
+                              )}
+                            </td>
+                          )
+                        })}
+                        <td className="px-2 py-2 text-xs text-muted">
+                          <span className="block max-w-56 truncate font-mono" title={t.file}>
+                            {t.file}
+                          </span>
+                          {t.format?.toUpperCase()}
+                          {t.duration_ms ? ` · ${formatDuration(t.duration_ms)}` : ''}
+                          {t.has_cover ? ' · cover' : ''}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-muted">
+              Highlighted: different from Plex (hover for Plex's value).
+              {!summary.data?.tag_editing && (
+                <>
+                  {' '}
+                  To edit tags, allow it in{' '}
+                  <Link to="/settings/files/scan" className="underline">
+                    Settings → Music files → Folder scan
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+        )}
+      </Card>
+      <AlbumArtworkCard serverId={serverId} albumKey={albumKey} canWrite={Boolean(summary.data?.tag_editing)} />
+      <AlbumNfo serverId={serverId} albumKey={albumKey} onApplyRelease={(releaseId) => setLookup({ releaseId })} />
+      <TagHistory serverId={serverId} album={albumKey} collapsible="album-tag-history" />
     </div>
   )
 }

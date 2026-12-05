@@ -182,8 +182,7 @@ export function useIntroRound({
     const timer = window.setInterval(() => {
       const t = performance.now()
       setNow(t)
-      if ((t - current.startedAt) / 1000 + current.penalty >= length)
-        finishRef.current(false, bonus(artistFoundRef.current))
+      if ((t - current.startedAt) / 1000 + current.penalty >= length) finishRef.current(false, bonus(artistFoundRef.current))
     }, 100)
     return () => window.clearInterval(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bonus only depends on mode
@@ -223,7 +222,10 @@ export function useIntroRound({
           ? `Right artist${current.artistFound ? '' : ` (+${ARTIST_BONUS})`}, but not “${item.title}”`
           : `Not “${item.title}”, and not the artist either`
     const out = settings.max_guesses > 0 && guesses >= settings.max_guesses
-    const feedback: Feedback = { tone: mode !== 'artist' && feedbackOn && artistCorrect ? 'good' : 'bad', text: out ? `${wrong}. No guesses left.` : `${wrong}: −${PENALTY} s` }
+    const feedback: Feedback = {
+      tone: mode !== 'artist' && feedbackOn && artistCorrect ? 'good' : 'bad',
+      text: out ? `${wrong}. No guesses left.` : `${wrong}: −${PENALTY} s`,
+    }
     if (out) {
       update({ guesses, artistFound: found })
       finish(false, bonus(found), feedback)

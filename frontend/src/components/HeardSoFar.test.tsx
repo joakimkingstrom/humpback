@@ -5,7 +5,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HeardSoFar } from './HeardSoFar'
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 }), { headers: { 'content-type': 'application/json' } })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+    ),
+  )
 })
 afterEach(() => {
   cleanup()

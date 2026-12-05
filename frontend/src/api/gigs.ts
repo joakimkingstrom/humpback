@@ -126,7 +126,14 @@ export function useSameVenue(venue: string, city: string, country: string, but: 
     queryFn: () =>
       unwrap(
         api.GET('/api/gigs/same-venue', {
-          params: { query: { venue: venue.trim(), city: city.trim() || undefined, country: /^[A-Za-z]{2}$/.test(country) ? country : undefined, but } },
+          params: {
+            query: {
+              venue: venue.trim(),
+              city: city.trim() || undefined,
+              country: /^[A-Za-z]{2}$/.test(country) ? country : undefined,
+              but,
+            },
+          },
         }),
       ),
   })
@@ -143,8 +150,7 @@ export function useDeleteGig() {
 export function useRecordLiveGig() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ids: number[]) =>
-      unwrap(api.POST('/api/gigs/from-live', { params: { query: { tz: localTimeZone() } }, body: { ids } })),
+    mutationFn: (ids: number[]) => unwrap(api.POST('/api/gigs/from-live', { params: { query: { tz: localTimeZone() } }, body: { ids } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: gigKeys.all })
       qc.invalidateQueries({ queryKey: liveKeys.all })
@@ -162,11 +168,7 @@ export function useImportGigs() {
     mutationFn: (what: { setlistfm: string } | { file: File; kind: 'csv' | 'ical' }) =>
       'setlistfm' in what
         ? unwrap(api.POST('/api/gigs/import/setlistfm', { body: { username: what.setlistfm } }))
-        : postRaw<GigImport>(
-            `/api/gigs/import/${what.kind}`,
-            what.file,
-            what.kind === 'csv' ? 'text/csv' : 'text/calendar',
-          ),
+        : postRaw<GigImport>(`/api/gigs/import/${what.kind}`, what.file, what.kind === 'csv' ? 'text/csv' : 'text/calendar'),
     onSuccess: () => qc.invalidateQueries({ queryKey: gigKeys.all }),
   })
 }
@@ -197,7 +199,6 @@ export function useGigPlaceSearch(search: PlaceSearch | null) {
     queryKey: [...gigKeys.all, 'places', search],
     enabled: search !== null,
     staleTime: Infinity,
-    queryFn: () =>
-      unwrap(api.GET('/api/gigs/places', { params: { query: { q: search!.q, country: search!.country || undefined } } })),
+    queryFn: () => unwrap(api.GET('/api/gigs/places', { params: { query: { q: search!.q, country: search!.country || undefined } } })),
   })
 }

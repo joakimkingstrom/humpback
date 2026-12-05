@@ -3,7 +3,27 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const item = { item_id: 500, rating_key: 300, title: 'Paranoid Android', artist: 'Radiohead', album: 'OK Computer', album_rating_key: 200, artist_rating_key: 100, duration_ms: 383_000, thumb: null, codec: 'flac', container: 'flac', bitrate: 900, sampling_rate: 44100, bit_depth: 16, loudness: -9, gain: -3, peak: 1, start_ramp: [], end_ramp: [] }
+const item = {
+  item_id: 500,
+  rating_key: 300,
+  title: 'Paranoid Android',
+  artist: 'Radiohead',
+  album: 'OK Computer',
+  album_rating_key: 200,
+  artist_rating_key: 100,
+  duration_ms: 383_000,
+  thumb: null,
+  codec: 'flac',
+  container: 'flac',
+  bitrate: 900,
+  sampling_rate: 44100,
+  bit_depth: 16,
+  loudness: -9,
+  gain: -3,
+  peak: 1,
+  start_ramp: [],
+  end_ramp: [],
+}
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 
 beforeEach(() => {
@@ -14,7 +34,15 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       if (path.endsWith('/timeline')) return new Response(null, { status: 204 })
-      if (path.includes('/queues')) return json({ queue_id: 77, version: 1, selected_item_id: 500, total: 2, shuffled: false, items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Karma Police' }] })
+      if (path.includes('/queues'))
+        return json({
+          queue_id: 77,
+          version: 1,
+          selected_item_id: 500,
+          total: 2,
+          shuffled: false,
+          items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Karma Police' }],
+        })
       return new Response('{}', { status: 404 })
     }),
   )

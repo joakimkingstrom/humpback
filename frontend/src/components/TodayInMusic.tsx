@@ -34,7 +34,10 @@ function Heading({ children }: { children: ReactNode }) {
 /** The year, at the left (`again`: the same as the line above's, so left blank). */
 function Year({ year, again = false }: { year: number; again?: boolean }) {
   return (
-    <span className={`w-10 shrink-0 pt-px text-sm font-semibold tabular-nums text-muted ${again ? 'invisible' : ''}`} aria-hidden={again || undefined}>
+    <span
+      className={`w-10 shrink-0 pt-px text-sm font-semibold tabular-nums text-muted ${again ? 'invisible' : ''}`}
+      aria-hidden={again || undefined}
+    >
       {year}
     </span>
   )
@@ -48,7 +51,10 @@ function Mine({ serverId, item, column = false }: { serverId: number; item: Libr
   const round = item.years % 10 === 0
   return (
     <li>
-      <Link to={album ? `/library/albums/${item.rating_key}` : `/library/artists/${item.rating_key}`} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2">
+      <Link
+        to={album ? `/library/albums/${item.rating_key}` : `/library/artists/${item.rating_key}`}
+        className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2"
+      >
         <img
           src={imageUrl(serverId, item.thumb, 96) ?? undefined}
           alt=""
@@ -58,11 +64,17 @@ function Mine({ serverId, item, column = false }: { serverId: number; item: Libr
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{item.title}</span>
           <span className="block truncate text-xs text-muted">
-            {column ? (album ? item.artist : SAID[item.kind]) : [album ? item.artist : null, `${SAID[item.kind]} ${item.year}`].filter(Boolean).join(' · ')}
+            {column
+              ? album
+                ? item.artist
+                : SAID[item.kind]
+              : [album ? item.artist : null, `${SAID[item.kind]} ${item.year}`].filter(Boolean).join(' · ')}
           </span>
         </span>
         {!column && (
-          <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${round ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted'}`}>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${round ? 'bg-accent/15 text-accent' : 'bg-surface-2 text-muted'}`}
+          >
             {item.years} {item.years === 1 ? 'year' : 'years'}
           </span>
         )}
@@ -135,7 +147,12 @@ const SOURCES = {
         Wikipedia
       </a>{' '}
       (
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+      <a
+        href="https://creativecommons.org/licenses/by-sa/4.0/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline hover:text-text"
+      >
         CC BY-SA
       </a>
       )
@@ -225,13 +242,29 @@ const YEAR_GAP = 24
  * under the year and how long ago (`round`: round anniversaries in the accent, as your library's
  * are). The columns share the widget's width, each at least 240px; more than fit scroll sideways
  * (the arrows at the ends, a trackpad or a swipe). */
-function Years<T extends { year: number }>({ items, label, round = false, item }: { items: T[]; label: string; round?: boolean; item: (x: T) => ReactNode }) {
+function Years<T extends { year: number }>({
+  items,
+  label,
+  round = false,
+  item,
+}: {
+  items: T[]
+  label: string
+  round?: boolean
+  item: (x: T) => ReactNode
+}) {
   const { list, ends, look, arrow } = useSideways(YEAR_GAP, 14)
   // (This year, read once: for how long ago each year was.)
   const [now] = useState(() => new Date().getFullYear())
   return (
     <div className="group/strip relative h-full">
-      <ol ref={list} onScroll={look} aria-label={label} className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain" style={{ gap: YEAR_GAP }}>
+      <ol
+        ref={list}
+        onScroll={look}
+        aria-label={label}
+        className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+        style={{ gap: YEAR_GAP }}
+      >
         {byYear(items).map(({ year, items: those }) => {
           const ago = now - year
           return (
@@ -263,7 +296,12 @@ export function TodayReleases({ serverId }: { serverId: number }) {
     <Today serverId={serverId} has={(t) => released(t).length > 0} nothing="None of your albums came out on this day.">
       {(t) =>
         wide ? (
-          <Years items={released(t)} label="Released on this day" round item={(x) => <Mine key={x.rating_key} serverId={serverId} item={x} column />} />
+          <Years
+            items={released(t)}
+            label="Released on this day"
+            round
+            item={(x) => <Mine key={x.rating_key} serverId={serverId} item={x} column />}
+          />
         ) : (
           <ul aria-label="Released on this day">
             {released(t).map((x) => (
@@ -280,10 +318,20 @@ export function TodayReleases({ serverId }: { serverId: number }) {
 export function TodayPeople({ serverId }: { serverId: number }) {
   const wide = useWide()
   return (
-    <Today serverId={serverId} has={(t) => people(t).length > 0} nothing="None of your artists were born, formed, split up or died on this day." from={['wikidata', 'musicbrainz']}>
+    <Today
+      serverId={serverId}
+      has={(t) => people(t).length > 0}
+      nothing="None of your artists were born, formed, split up or died on this day."
+      from={['wikidata', 'musicbrainz']}
+    >
       {(t) =>
         wide ? (
-          <Years items={people(t)} label="Births and deaths" round item={(x) => <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} column />} />
+          <Years
+            items={people(t)}
+            label="Births and deaths"
+            round
+            item={(x) => <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} column />}
+          />
         ) : (
           <ul aria-label="Births and deaths">
             {people(t).map((x) => (
@@ -326,7 +374,12 @@ export function TodayNumberOnes({ serverId }: { serverId: number }) {
 export function TodayMore({ serverId }: { serverId: number }) {
   const wide = useWide()
   return (
-    <Today serverId={serverId} has={(t) => t.events.length + t.films.length > 0} nothing="Nothing found for this day." from={['wikipedia', 'wikidata']}>
+    <Today
+      serverId={serverId}
+      has={(t) => t.events.length + t.films.length > 0}
+      nothing="Nothing found for this day."
+      from={['wikipedia', 'wikidata']}
+    >
       {(t) =>
         wide ? (
           // (A year's films under its events, each marked: a stable sort keeps the events first.)

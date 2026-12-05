@@ -27,7 +27,11 @@ export function CoverTags({ serverId, canWrite }: { serverId: number; canWrite: 
           <div className="space-y-3">
             <PlannedChanges data={data} />
             {canWrite ? (
-              <Button variant="primary" busy={write.isPending} onClick={() => write.mutate(undefined, { onSuccess: () => preview.reset() })}>
+              <Button
+                variant="primary"
+                busy={write.isPending}
+                onClick={() => write.mutate(undefined, { onSuccess: () => preview.reset() })}
+              >
                 Write {formatCount(data.changes)} {data.changes === 1 ? 'change' : 'changes'}
               </Button>
             ) : (

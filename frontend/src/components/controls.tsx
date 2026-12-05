@@ -63,7 +63,9 @@ export function Stepper({
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, (valid ? value : min) + delta)))
   const button = 'flex w-8 items-center justify-center text-muted hover:text-text disabled:opacity-30'
   return (
-    <span className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border focus-within:border-accent'}`}>
+    <span
+      className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border focus-within:border-accent'}`}
+    >
       <button type="button" className={button} onClick={() => step(-1)} disabled={valid && value <= min} aria-label={`Decrease ${label}`}>
         −
       </button>
@@ -144,18 +146,10 @@ const SWATCHES = [
   '#ffffff', '#d4d4d4', '#8a8a8a', '#3a3a3a', '#000000',
   '#f2ad45', '#d9821a', '#e5484d', '#e93d82', '#8e4ec6',
   '#3e63dd', '#0090ff', '#12a594', '#30a46c', '#ffc53d',
-]  // prettier-ignore
+] // prettier-ignore
 
 /** A colour button that opens preset swatches and a hex field (no browser colour dialog). */
-export function ColorPicker({
-  value,
-  onChange,
-  label,
-}: {
-  value: string
-  onChange: (hex: string) => void
-  label: string
-}) {
+export function ColorPicker({ value, onChange, label }: { value: string; onChange: (hex: string) => void; label: string }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState(value)

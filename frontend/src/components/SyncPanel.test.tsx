@@ -19,7 +19,10 @@ const status = () => ({
 })
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => json(status())))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json(status())),
+  )
 })
 afterEach(() => {
   cleanup()

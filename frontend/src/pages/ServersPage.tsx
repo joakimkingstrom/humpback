@@ -2,14 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
-import {
-  useAvailableServers,
-  useConnectServer,
-  useDisconnectServer,
-  useSections,
-  useSelectSections,
-  useServers,
-} from '../api/hooks'
+import { useAvailableServers, useConnectServer, useDisconnectServer, useSections, useSelectSections, useServers } from '../api/hooks'
 import { SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
@@ -84,7 +77,13 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
               variant="danger"
               busy={disconnect.isPending}
               onClick={() =>
-                ask({ title: `Disconnect ${server.name}?`, body: 'Plekstender stops using this server.', yes: 'Disconnect', danger: true, then: () => disconnect.mutate(server.id) })
+                ask({
+                  title: `Disconnect ${server.name}?`,
+                  body: 'Plekstender stops using this server.',
+                  yes: 'Disconnect',
+                  danger: true,
+                  then: () => disconnect.mutate(server.id),
+                })
               }
             >
               Disconnect
@@ -129,9 +128,7 @@ function AvailableServers() {
   if (unconnected.length === 0) {
     return (
       <p className="text-sm text-muted">
-        {available.data.length === 0
-          ? 'No Plex servers were found on your account.'
-          : 'All your servers are connected.'}
+        {available.data.length === 0 ? 'No Plex servers were found on your account.' : 'All your servers are connected.'}
       </p>
     )
   }
@@ -146,9 +143,7 @@ function AvailableServers() {
               {server.owned && <Badge tone="accent">Owner</Badge>}
               {!server.online && <Badge>Offline</Badge>}
             </div>
-            {!server.allowed && (
-              <p className="text-xs text-muted">Not approved by this instance&apos;s admin.</p>
-            )}
+            {!server.allowed && <p className="text-xs text-muted">Not approved by this instance&apos;s admin.</p>}
           </div>
           <Button
             variant="primary"
@@ -180,9 +175,7 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle subtitle="Connect a Plex server and pick the music library Plekstender should work with.">
-          Get started
-        </PageTitle>
+        <PageTitle subtitle="Connect a Plex server and pick the music library Plekstender should work with.">Get started</PageTitle>
       ) : (
         <p className="mb-4 text-sm text-muted">Plex servers connected to Plekstender.</p>
       )}

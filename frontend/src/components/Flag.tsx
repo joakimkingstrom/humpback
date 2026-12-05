@@ -6,7 +6,10 @@ import { countryName } from '../places'
  * Countries' flags, drawn (flag-icons' SVGs), not emoji: each is its own small file, loaded
  * when it's first shown.
  */
-const FILES = import.meta.glob('../../node_modules/flag-icons/flags/4x3/*.svg', { query: '?url', import: 'default' }) as Record<string, () => Promise<string>>
+const FILES = import.meta.glob('../../node_modules/flag-icons/flags/4x3/*.svg', { query: '?url', import: 'default' }) as Record<
+  string,
+  () => Promise<string>
+>
 const loaded = new Map<string, string>()
 
 /** A country's flag picture (its ISO code: "SE"), once it's loaded; null when there's none. */
@@ -34,7 +37,13 @@ function useFlag(code: string | null | undefined): string | null {
 export function FlagIcon({ code, className = 'h-4' }: { code: string; className?: string }) {
   const url = useFlag(code)
   if (!url) return null
-  return <img src={url} alt={`From ${countryName(code.toUpperCase())}`} className={`inline-block aspect-[4/3] rounded-[3px] object-cover shadow-sm ${className}`} />
+  return (
+    <img
+      src={url}
+      alt={`From ${countryName(code.toUpperCase())}`}
+      className={`inline-block aspect-[4/3] rounded-[3px] object-cover shadow-sm ${className}`}
+    />
+  )
 }
 
 const FlagSlot = createContext<HTMLElement | null>(null)
@@ -48,7 +57,12 @@ export function FlagArea({ foot = '0px', children }: { foot?: string; children: 
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
     <FlagSlot.Provider value={slot}>
-      <div ref={setSlot} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden" style={{ bottom: foot }} />
+      <div
+        ref={setSlot}
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden"
+        style={{ bottom: foot }}
+      />
       {children}
     </FlagSlot.Provider>
   )

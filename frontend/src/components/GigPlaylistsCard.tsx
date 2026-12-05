@@ -48,16 +48,14 @@ export function GigPlaylistsCard() {
   })
   const chosen: Choice = { ...DEFAULT, ...me.data?.preferences?.gig_playlists }
   const items = made.data?.items ?? []
-  const set = (patch: Partial<Choice>, then?: () => void) =>
-    save.mutate({ gig_playlists: { ...chosen, ...patch } }, { onSuccess: then })
+  const set = (patch: Partial<Choice>, then?: () => void) => save.mutate({ gig_playlists: { ...chosen, ...patch } }, { onSuccess: then })
   const deleting = chosen.delete_after > 0
 
   return (
     <Card title="Gig playlists">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Playlists in Plex made from setlists on setlist.fm, with the tracks your library has, in the order they're
-          played.
+          Playlists in Plex made from setlists on setlist.fm, with the tracks your library has, in the order they're played.
         </p>
         {made.data && !made.data.setlistfm && (
           <Notice tone="warn">These need setlist.fm: an admin can add its key on Settings → Services → Gigs.</Notice>
@@ -119,11 +117,7 @@ export function GigPlaylistsCard() {
         </fieldset>
         {save.isError && <Notice tone="error">{errorMessage(save.error)}</Notice>}
         {check.isSuccess && <p className="text-xs text-muted">Looking for gigs now: playlists show up in a minute or two.</p>}
-        {made.isPending ? (
-          <Spinner small />
-        ) : items.length > 0 ? (
-          <GigPlaylistList items={items} />
-        ) : null}
+        {made.isPending ? <Spinner small /> : items.length > 0 ? <GigPlaylistList items={items} /> : null}
       </div>
     </Card>
   )
@@ -154,8 +148,22 @@ function GigPlaylistList({ items }: { items: GigPlaylistItem[] }) {
       )}
       {gone.length > 0 && (
         <>
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 text-xs text-muted hover:text-text">
-            <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex items-center gap-1 text-xs text-muted hover:text-text"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="m9 6 6 6-6 6" />
             </svg>
             Deleted or not made ({gone.length})
@@ -164,7 +172,8 @@ function GigPlaylistList({ items }: { items: GigPlaylistItem[] }) {
             <ul className="space-y-1.5">
               {gone.map((p) => (
                 <li key={key(p)} className="min-w-0 truncate text-muted">
-                  {p.kind === 'before' ? 'Before' : 'After'} the gig on {formatDate(p.gig_date)}: {p.songs === 0 ? 'none of its tracks are in your library' : 'deleted'}
+                  {p.kind === 'before' ? 'Before' : 'After'} the gig on {formatDate(p.gig_date)}:{' '}
+                  {p.songs === 0 ? 'none of its tracks are in your library' : 'deleted'}
                 </li>
               ))}
             </ul>

@@ -39,8 +39,8 @@ function Lyrics({ serverId }: { serverId: number }) {
       <Coverage serverId={serverId} />
       <Card title="Get lyrics">
         <p className="mb-4 text-sm text-muted">
-          From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you
-          say so, and the edit can be undone. For a few albums, pick them on{' '}
+          From LRCLIB, a free and open collection of lyrics, for every track in the library. Nothing is written until you say so, and the
+          edit can be undone. For a few albums, pick them on{' '}
           <Link to="/library/edit/tags" className="text-accent hover:underline">
             Tag editing
           </Link>
@@ -66,7 +66,13 @@ function Coverage({ serverId }: { serverId: number }) {
   const checked = c.files - c.unchecked
   const withLyrics = c.word + c.synced + c.plain
   const slices: DonutSlice[] = [
-    { key: 'word', label: 'Word-synced', value: c.word, color: 'var(--color-lyrics-word)', note: 'Each word timed (enhanced LRC or a Lyricsfile)' },
+    {
+      key: 'word',
+      label: 'Word-synced',
+      value: c.word,
+      color: 'var(--color-lyrics-word)',
+      note: 'Each word timed (enhanced LRC or a Lyricsfile)',
+    },
     { key: 'synced', label: 'Synced', value: c.synced, color: 'var(--color-lyrics-synced)', note: 'Each line timed' },
     { key: 'plain', label: 'Plain', value: c.plain, color: 'var(--color-lyrics-plain)', note: 'No times' },
     ...(c.instrumental > 0
@@ -83,10 +89,9 @@ function Coverage({ serverId }: { serverId: number }) {
         center={{ value: formatShare(withLyrics, checked), label: 'have lyrics' }}
       />
       <p className="mt-4 text-xs text-muted">
-        Lyrics next to each track (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan of the music folder;
-        a track counts by the best it has.
-        {c.unchecked > 0 &&
-          ` ${songs(c.unchecked)} haven't been looked at since lyrics were counted: they're read at the next scan.`}
+        Lyrics next to each track (.lrc, .txt, or .lyricsfile.yaml) or in its tags, as of the last scan of the music folder; a track counts
+        by the best it has.
+        {c.unchecked > 0 && ` ${songs(c.unchecked)} haven't been looked at since lyrics were counted: they're read at the next scan.`}
       </p>
     </Card>
   )

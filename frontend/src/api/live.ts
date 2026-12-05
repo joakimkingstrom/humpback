@@ -5,7 +5,15 @@ export type LiveSettings = Schemas['LiveSettingsOut']
 export type LiveSettingsIn = Schemas['LiveSettingsIn']
 export type LiveShow = Schemas['LiveShowOut']
 export type Place = Schemas['PlaceOut']
-export type ShowFilters = { artist?: string; venue?: string; from?: string; to?: string; starred?: boolean; tickets?: boolean; new?: boolean }
+export type ShowFilters = {
+  artist?: string
+  venue?: string
+  from?: string
+  to?: string
+  starred?: boolean
+  tickets?: boolean
+  new?: boolean
+}
 
 export const liveKeys = {
   all: ['live'] as const,
@@ -106,8 +114,7 @@ export function useSetJamBaseKey() {
 export function useStarShow() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ ids, starred }: { ids: number[]; starred: boolean }) =>
-      unwrap(api.PUT('/api/live/stars', { body: { ids, starred } })),
+    mutationFn: ({ ids, starred }: { ids: number[]; starred: boolean }) => unwrap(api.PUT('/api/live/stars', { body: { ids, starred } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] })
       qc.invalidateQueries({ queryKey: ['notifications'] }) // unstarred: no "Did you go?"
@@ -119,8 +126,7 @@ export function useStarShow() {
 export function useHideShow() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) =>
-      unwrap(api.PUT('/api/live/hidden', { body: { ids, hidden } })),
+    mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) => unwrap(api.PUT('/api/live/hidden', { body: { ids, hidden } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...liveKeys.all, 'shows'] })
       qc.invalidateQueries({ queryKey: ['notifications'] }) // no longer among the new gigs
@@ -156,8 +162,7 @@ export function useTicketmasterKey(enabled: boolean) {
 export function useSetTicketmasterKey() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (apiKey: string | null) =>
-      unwrap(api.PUT('/api/admin/ticketmaster', { body: { api_key: apiKey } })),
+    mutationFn: (apiKey: string | null) => unwrap(api.PUT('/api/admin/ticketmaster', { body: { api_key: apiKey } })),
     onSuccess: (data) => {
       qc.setQueryData(['admin', 'ticketmaster'], data)
       qc.invalidateQueries({ queryKey: liveKeys.settings() })
@@ -169,8 +174,7 @@ export function useSetTicketmasterKey() {
 export function useListenedCount(periodMonths: number | null) {
   return useQuery({
     queryKey: [...liveKeys.all, 'listened', periodMonths],
-    queryFn: () =>
-      unwrap(api.GET('/api/live/listened', { params: { query: { period_months: periodMonths ?? undefined } } })),
+    queryFn: () => unwrap(api.GET('/api/live/listened', { params: { query: { period_months: periodMonths ?? undefined } } })),
     placeholderData: keepPreviousData,
   })
 }
@@ -196,7 +200,6 @@ export function useMakeGigPlaylist() {
   })
 }
 
-
 export function useLiveFeeds() {
   return useQuery({
     queryKey: [...liveKeys.all, 'feeds'],
@@ -218,8 +221,7 @@ export function useAddLiveFeed() {
 export function useRemoveLiveFeed() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) =>
-      unwrap(api.DELETE('/api/live/feeds/{feed_id}', { params: { path: { feed_id: id } } })),
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/live/feeds/{feed_id}', { params: { path: { feed_id: id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: liveKeys.all }),
   })
 }
@@ -236,9 +238,7 @@ export function useSetDataThistle() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (tokens: { access_token: string; refresh_token: string } | null) =>
-      tokens
-        ? unwrap(api.PUT('/api/admin/datathistle', { body: tokens }))
-        : unwrap(api.DELETE('/api/admin/datathistle')),
+      tokens ? unwrap(api.PUT('/api/admin/datathistle', { body: tokens })) : unwrap(api.DELETE('/api/admin/datathistle')),
     onSuccess: (data) => {
       qc.setQueryData(['admin', 'datathistle'], data)
       qc.invalidateQueries({ queryKey: liveKeys.settings() })
@@ -264,8 +264,7 @@ export function useArtistsWithGigs(serverId: number | null) {
   return useQuery({
     queryKey: [...liveKeys.all, 'shows', 'artists', serverId],
     enabled: serverId != null,
-    queryFn: () =>
-      unwrap(api.GET('/api/live/artists/{server_id}', { params: { path: { server_id: serverId! } } })),
+    queryFn: () => unwrap(api.GET('/api/live/artists/{server_id}', { params: { path: { server_id: serverId! } } })),
     select: (keys) => new Set(keys),
     staleTime: 5 * 60_000,
   })

@@ -70,7 +70,15 @@ export function addToQueue(serverId: number, queueId: number, ratingKeys: number
 
 export function sendTimeline(
   serverId: number,
-  body: { queue_id: number; item_id: number; rating_key: number; queue_version: number; state: TimelineState; time_ms: number; duration_ms: number },
+  body: {
+    queue_id: number
+    item_id: number
+    rating_key: number
+    queue_version: number
+    state: TimelineState
+    time_ms: number
+    duration_ms: number
+  },
 ): Promise<void> {
   return unwrap(
     api.POST('/api/servers/{server_id}/player/timeline', {
@@ -89,7 +97,12 @@ export function fetchStations(serverId: number): Promise<Station[]> {
 
 /** An artist's, an album's or a song's radio: the station Plex keeps for it. */
 /** The artist's album after (or before) this one, by release date (null: none). */
-export async function fetchAlbumNeighbour(serverId: number, ratingKey: number, direction: 'next' | 'previous', wrap = false): Promise<Schemas['AlbumNeighbourOut'] | null> {
+export async function fetchAlbumNeighbour(
+  serverId: number,
+  ratingKey: number,
+  direction: 'next' | 'previous',
+  wrap = false,
+): Promise<Schemas['AlbumNeighbourOut'] | null> {
   const { data } = await api.GET('/api/servers/{server_id}/player/albums/{rating_key}/neighbour', {
     params: { path: { server_id: serverId, rating_key: ratingKey }, query: { direction, wrap } },
   })
@@ -107,7 +120,9 @@ export type Lyrics = Schemas['LyricsOut']
 /** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
 function fetchLevels(serverId: number, ratingKey: number): Promise<number[]> {
   return unwrap(
-    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', {
+      params: { path: { server_id: serverId, rating_key: ratingKey } },
+    }),
   ).then((r) => r.levels)
 }
 
@@ -126,7 +141,9 @@ export function useLevels(serverId: number | null, ratingKey: number | undefined
 /** A song's lyrics (timed by the word or the line, plain, or none). */
 export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
   return unwrap(
-    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', { params: { path: { server_id: serverId, rating_key: ratingKey } } }),
+    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', {
+      params: { path: { server_id: serverId, rating_key: ratingKey } },
+    }),
   )
 }
 
@@ -153,7 +170,12 @@ export type MoarPick = Schemas['MoarOut']
 
 /** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */
 export function fetchMoar(serverId: number, ratingKey: number, exclude: number[]): Promise<MoarPick> {
-  return unwrap(api.POST('/api/servers/{server_id}/player/moar', { params: { path: { server_id: serverId } }, body: { rating_key: ratingKey, exclude: exclude.slice(0, 500) } }))
+  return unwrap(
+    api.POST('/api/servers/{server_id}/player/moar', {
+      params: { path: { server_id: serverId } },
+      body: { rating_key: ratingKey, exclude: exclude.slice(0, 500) },
+    }),
+  )
 }
 
 export function fetchMoarSeen(serverId: number): Promise<number> {
@@ -161,7 +183,9 @@ export function fetchMoarSeen(serverId: number): Promise<number> {
 }
 
 export function forgetMoar(serverId: number): Promise<void> {
-  return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(() => undefined)
+  return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(
+    () => undefined,
+  )
 }
 
 export type PlexMix = Schemas['PlexMixOut']
@@ -179,4 +203,3 @@ export function usePlexMixes(serverId: number) {
 export function fetchMixTracks(serverId: number, key: string): Promise<number[]> {
   return unwrap(api.GET('/api/servers/{server_id}/player/mixes/tracks', { params: { path: { server_id: serverId }, query: { key } } }))
 }
-

@@ -73,5 +73,8 @@ export function formatReleaseDate(value: string | null | undefined): string {
   const [y, m, d] = value.split('-').map(Number)
   if (!m) return String(y)
   const date = new Date(y, m - 1, d || 1)
-  return new Intl.DateTimeFormat(undefined, d ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'long', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(
+    undefined,
+    d ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'long', year: 'numeric' },
+  ).format(date)
 }

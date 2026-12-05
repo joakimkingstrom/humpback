@@ -9,7 +9,7 @@ for how it's put together, [architecture.md](architecture.md); for what might co
 - Alembic setup, `db-init` flow (also installs/upgrades procrastinate's schema), Procrastinate worker with heartbeat + expired-session cleanup tasks
 - Plex PIN sign-in (popup, with full-page redirect fallback for mobile), server picker, connection picker, encrypted token storage, sessions
 - Instance access modes + first-user admin (optionally pinned with `INITIAL_ADMIN`), admin page
-- CI: lint (ruff, oxlint), type check (mypy strict, tsc), tests (pytest against Postgres, vitest), API-types drift check, image build
+- CI: lint (ruff, oxlint), formatting (ruff format, Prettier), type check (mypy strict, tsc), tests (pytest against Postgres, vitest), API-types drift check, image build
 - Verify the Docker image and compose stack on a Docker host (image builds, db-init migrates, web app and worker healthy)
 - Spikes against a real server (scripts in `backend/scripts/spikes/`):
   - What popularity fields Plex exposes on tracks / albums / artists (`plex_probe.py`)

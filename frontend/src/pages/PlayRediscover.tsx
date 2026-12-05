@@ -60,7 +60,8 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
   const player = usePlayer()
   const keys = list.items.map((s) => s.rating_key)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
-  const play = (from?: number, shuffle = false) => void start(serverId, { kind: 'songs', rating_keys: keys, start_rating_key: from, shuffle }, title)
+  const play = (from?: number, shuffle = false) =>
+    void start(serverId, { kind: 'songs', rating_keys: keys, start_rating_key: from, shuffle }, title)
   return (
     <section className="space-y-3" aria-label={title}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -80,7 +81,16 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
                 onClick={() => play(undefined, true)}
                 className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-text transition-transform hover:scale-105"
               >
-                <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-[18px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
                   <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
                 </svg>
               </button>
@@ -94,7 +104,15 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
       ) : (
         <ol className="divide-y divide-border">
           {list.items.map((s, i) => (
-            <Row key={s.rating_key} serverId={serverId} song={s} index={i} now={nowKey === s.rating_key} songs={keys} onPlay={() => play(s.rating_key)} />
+            <Row
+              key={s.rating_key}
+              serverId={serverId}
+              song={s}
+              index={i}
+              now={nowKey === s.rating_key}
+              songs={keys}
+              onPlay={() => play(s.rating_key)}
+            />
           ))}
         </ol>
       )}
@@ -102,14 +120,50 @@ function Tracks({ serverId, title, intro, list, empty }: { serverId: number; tit
   )
 }
 
-function Row({ serverId, song: s, index, now, songs, onPlay }: { serverId: number; song: Song; index: number; now: boolean; songs: number[]; onPlay: () => void }) {
-  const target: MenuTarget = { kind: 'song', serverId, key: s.rating_key, title: s.title, artist: s.artist, album: s.album, albumKey: s.album_rating_key, artistKey: s.artist_rating_key, thumb: s.thumb, songs }
+function Row({
+  serverId,
+  song: s,
+  index,
+  now,
+  songs,
+  onPlay,
+}: {
+  serverId: number
+  song: Song
+  index: number
+  now: boolean
+  songs: number[]
+  onPlay: () => void
+}) {
+  const target: MenuTarget = {
+    kind: 'song',
+    serverId,
+    key: s.rating_key,
+    title: s.title,
+    artist: s.artist,
+    album: s.album,
+    albumKey: s.album_rating_key,
+    artistKey: s.artist_rating_key,
+    thumb: s.thumb,
+    songs,
+  }
   const plays = `${formatCount(s.plays)} ${s.plays === 1 ? 'play' : 'plays'}`
   return (
     <li className="group flex items-center gap-3 py-2" {...menuProps(target)}>
-      <button type="button" data-click="play" onClick={onPlay} aria-label={`Play ${s.title}`} className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm">
+      <button
+        type="button"
+        data-click="play"
+        onClick={onPlay}
+        aria-label={`Play ${s.title}`}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm"
+      >
         <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">{index + 1}</span>
-        <img src={imageUrl(serverId, s.thumb, 96) ?? undefined} alt="" className="size-10 shrink-0 rounded bg-surface-2 object-cover" loading="lazy" />
+        <img
+          src={imageUrl(serverId, s.thumb, 96) ?? undefined}
+          alt=""
+          className="size-10 shrink-0 rounded bg-surface-2 object-cover"
+          loading="lazy"
+        />
         <span className="min-w-0">
           <span className={`block truncate font-medium ${now ? 'text-accent' : ''}`}>{s.title}</span>
           <span className="block truncate text-xs text-muted">{[s.artist, s.album].filter(Boolean).join(' · ')}</span>
@@ -119,7 +173,14 @@ function Row({ serverId, song: s, index, now, songs, onPlay }: { serverId: numbe
         {plays}
         <span className="block">{s.last_played_at ? `last ${formatDate(s.last_played_at)}` : 'never played'}</span>
       </span>
-      <RateStars serverId={serverId} ratingKey={s.rating_key} value={s.rating} label={`Rate ${s.title}`} size="size-3.5" onRated={(r) => setItemRating(s.rating_key, r)} />
+      <RateStars
+        serverId={serverId}
+        ratingKey={s.rating_key}
+        value={s.rating}
+        label={`Rate ${s.title}`}
+        size="size-3.5"
+        onRated={(r) => setItemRating(s.rating_key, r)}
+      />
       <MoreButton target={target} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
     </li>
   )

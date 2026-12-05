@@ -9,20 +9,81 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const plex = (title: string, track: number) => ({ title, artist: 'Radiohead', album: 'OK Computer', albumartist: 'Radiohead', track, disc: 1, year: 1997, genre: ['Rock'] })
-const tags = (title: string, track: number, extra = {}) => ({ title, artist: 'Radiohead', album: 'OK Computer', albumartist: 'Radiohead', tracknumber: String(track), track, date: '1997', genre: ['Rock'], ...extra })
+const plex = (title: string, track: number) => ({
+  title,
+  artist: 'Radiohead',
+  album: 'OK Computer',
+  albumartist: 'Radiohead',
+  track,
+  disc: 1,
+  year: 1997,
+  genre: ['Rock'],
+})
+const tags = (title: string, track: number, extra = {}) => ({
+  title,
+  artist: 'Radiohead',
+  album: 'OK Computer',
+  albumartist: 'Radiohead',
+  tracknumber: String(track),
+  track,
+  date: '1997',
+  genre: ['Rock'],
+  ...extra,
+})
 const row = (key: number, fileId: number, title: string, track: number, extra = {}) => ({
-  rating_key: key, file_id: fileId, disc: 1, number: track, plex: plex(title, track), file: `Radiohead/OK Computer/${track}.flac`,
-  format: 'flac', duration_ms: 200_000, has_cover: true, tags: tags(title, track, extra), error: null, differences: [],
+  rating_key: key,
+  file_id: fileId,
+  disc: 1,
+  number: track,
+  plex: plex(title, track),
+  file: `Radiohead/OK Computer/${track}.flac`,
+  format: 'flac',
+  duration_ms: 200_000,
+  has_cover: true,
+  tags: tags(title, track, extra),
+  error: null,
+  differences: [],
 })
 const history = [
   {
-    id: 7, kind: 'edit', description: 'Fixed the album artist', status: 'applied', error: null, user: 'joakim',
-    created_at: new Date().toISOString(), applied_at: new Date().toISOString(),
-    total: 2, counts: { applied: 1, conflict: 1 }, undoable: 1,
+    id: 7,
+    kind: 'edit',
+    description: 'Fixed the album artist',
+    status: 'applied',
+    error: null,
+    user: 'joakim',
+    created_at: new Date().toISOString(),
+    applied_at: new Date().toISOString(),
+    total: 2,
+    counts: { applied: 1, conflict: 1 },
+    undoable: 1,
     changes: [
-      { id: 70, file_id: 11, path: 'Radiohead/OK Computer/1.flac', rating_key: 300, field: 'albumartist', old_value: 'radiohead', new_value: 'Radiohead', status: 'applied', error: null, undoes_id: null, undone: false },
-      { id: 71, file_id: 12, path: 'Radiohead/OK Computer/2.flac', rating_key: 301, field: 'albumartist', old_value: 'radiohead', new_value: 'Radiohead', status: 'conflict', error: 'changed elsewhere', undoes_id: null, undone: false },
+      {
+        id: 70,
+        file_id: 11,
+        path: 'Radiohead/OK Computer/1.flac',
+        rating_key: 300,
+        field: 'albumartist',
+        old_value: 'radiohead',
+        new_value: 'Radiohead',
+        status: 'applied',
+        error: null,
+        undoes_id: null,
+        undone: false,
+      },
+      {
+        id: 71,
+        file_id: 12,
+        path: 'Radiohead/OK Computer/2.flac',
+        rating_key: 301,
+        field: 'albumartist',
+        old_value: 'radiohead',
+        new_value: 'Radiohead',
+        status: 'conflict',
+        error: 'changed elsewhere',
+        undoes_id: null,
+        undone: false,
+      },
     ],
   },
 ]
@@ -37,7 +98,8 @@ describe('Editing tags', () => {
   it('edits, reviews and writes; then undoes from the history', async () => {
     const fetch = vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/servers/1/files/albums/200')
         return json({ scanned: true, tracks: [row(300, 11, 'Airbag', 1), row(301, 12, 'Paranoid Android', 2, { artist: 'radiohead' })] })
       if (url.pathname === '/api/servers/1/files/summary')
@@ -98,9 +160,13 @@ describe('Editing tags', () => {
   it('edits the release details and per-song composer under More fields', async () => {
     const fetch = vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/servers/1/files/albums/200')
-        return json({ scanned: true, tracks: [row(300, 11, 'Airbag', 1, { label: 'Parlophone' }), row(301, 12, 'Paranoid Android', 2, { label: 'Parlophone' })] })
+        return json({
+          scanned: true,
+          tracks: [row(300, 11, 'Airbag', 1, { label: 'Parlophone' }), row(301, 12, 'Paranoid Android', 2, { label: 'Parlophone' })],
+        })
       if (url.pathname === '/api/servers/1/files/summary')
         return json({ mapped: true, tag_editing: true, files: 2, matched: 2, errors: 0, active: null, last: null })
       if (url.pathname === '/api/servers/1/files/changes') return json([])

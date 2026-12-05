@@ -1,7 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
-import { EXPIRIES, makeShareLink, revokeShareLink, shareUrl, SHARE_KINDS, sharingKeys, useSharing, type Expiry, type MixParts, type ShareKind, type ShareLink } from '../api/sharing'
+import {
+  EXPIRIES,
+  makeShareLink,
+  revokeShareLink,
+  shareUrl,
+  SHARE_KINDS,
+  sharingKeys,
+  useSharing,
+  type Expiry,
+  type MixParts,
+  type ShareKind,
+  type ShareLink,
+} from '../api/sharing'
 import { Dialog } from './Dialog'
 import { Select } from './Select'
 import { Tooltip } from './Tooltip'
@@ -45,12 +57,19 @@ export function ShareDialog({
     <Dialog title={`Share ${title}`} subtitle={what} onClose={onClose} panelClassName="w-full max-w-lg">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          {mix ? 'Anyone with the link can open it and listen, without logging in, but not download it.' : 'Anyone with the link can listen to it, without logging in, but not download it.'} You can revoke it whenever you
-          like.
+          {mix
+            ? 'Anyone with the link can open it and listen, without logging in, but not download it.'
+            : 'Anyone with the link can listen to it, without logging in, but not download it.'}{' '}
+          You can revoke it whenever you like.
         </p>
         <div className="grid grid-cols-[8rem_1fr] items-center gap-3">
           <span className="font-medium">At</span>
-          <Select label="The address" value={at} options={links.map((a) => ({ value: a.url, label: `${a.url.replace(/^https:\/\//, '')} · ${a.source}` }))} onChange={setAddress} />
+          <Select
+            label="The address"
+            value={at}
+            options={links.map((a) => ({ value: a.url, label: `${a.url.replace(/^https:\/\//, '')} · ${a.source}` }))}
+            onChange={setAddress}
+          />
           <span className="font-medium">The link lasts</span>
           {made ? (
             <span className="text-muted">{EXPIRIES.find((e) => e.value === lasts)?.label}</span>
@@ -61,7 +80,13 @@ export function ShareDialog({
         {url && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-1 pl-3">
-              <input readOnly value={url} aria-label="The link" className="min-w-0 flex-1 bg-transparent text-sm outline-none" onFocus={(e) => e.currentTarget.select()} />
+              <input
+                readOnly
+                value={url}
+                aria-label="The link"
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                onFocus={(e) => e.currentTarget.select()}
+              />
               <Tooltip content={copied ? 'Copied' : 'Copy the link'}>
                 <Button
                   size="sm"

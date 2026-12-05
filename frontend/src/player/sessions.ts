@@ -23,7 +23,9 @@ export async function saveThisSession(): Promise<SavedSession> {
     queue_id: s.queueId,
     item_id: item.item_id,
     position: Math.floor(s.position),
-    songs: s.items.slice(s.index, s.index + KEEP_SONGS).map((x) => ({ rating_key: x.rating_key, title: x.title, artist: x.artist, thumb: x.thumb })),
+    songs: s.items
+      .slice(s.index, s.index + KEEP_SONGS)
+      .map((x) => ({ rating_key: x.rating_key, title: x.title, artist: x.artist, thumb: x.thumb })),
     station: playingStation(),
   })
   stop()
@@ -50,7 +52,12 @@ function stationOf(st: SavedSession['station']): StationSnapshot | null {
   return {
     id: st.id ?? null,
     name: st.name,
-    spec: { source: { kind: 'library', ...st.spec.source }, dj: st.spec.dj ?? 'bridge', left_out: st.spec.left_out ?? [], dials: { ...NO_DIALS, ...st.spec.dials } },
+    spec: {
+      source: { kind: 'library', ...st.spec.source },
+      dj: st.spec.dj ?? 'bridge',
+      left_out: st.spec.left_out ?? [],
+      dials: { ...NO_DIALS, ...st.spec.dials },
+    },
     rules: { queue: st.rules.queue ?? 'shown', skip: st.rules.skip ?? true, back: st.rules.back ?? true },
     played: st.played ?? [],
     elapsed_s: st.elapsed_s ?? 0,

@@ -140,8 +140,7 @@ export function plannedChanges(files: EditableFile[], draft: Draft): PlannedChan
       if (typed === undefined) continue
       const old = parseValue(field, asText(file.tags[field]))
       const value = parseValue(field, typed)
-      if (!sameValue(old, value))
-        out.push({ file_id: file.file_id, field, value, old, path: file.path, songTitle: file.title })
+      if (!sameValue(old, value)) out.push({ file_id: file.file_id, field, value, old, path: file.path, songTitle: file.title })
     }
   }
   return out

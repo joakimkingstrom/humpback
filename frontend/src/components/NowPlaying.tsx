@@ -64,7 +64,17 @@ export function NowPlaying() {
     if (!item && view.open) closeNowPlaying()
   }, [item, view.open])
   if (!shown || !item || player.serverId === null) return null
-  return <View player={player} item={item} serverId={player.serverId} open={view.open} from={view.from} panel={view.panel} onGone={() => setShown(false)} />
+  return (
+    <View
+      player={player}
+      item={item}
+      serverId={player.serverId}
+      open={view.open}
+      from={view.from}
+      panel={view.panel}
+      onGone={() => setShown(false)}
+    />
+  )
 }
 
 function View({
@@ -132,7 +142,8 @@ function View({
   const infoBox = useRef<HTMLDivElement>(null)
   const swapFrom = useRef<DOMRect[] | null>(null)
   const swapSides = () => {
-    if (!still && coverBox.current && infoBox.current) swapFrom.current = [coverBox.current.getBoundingClientRect(), infoBox.current.getBoundingClientRect()]
+    if (!still && coverBox.current && infoBox.current)
+      swapFrom.current = [coverBox.current.getBoundingClientRect(), infoBox.current.getBoundingClientRect()]
     save.mutate({ player: { ...settings, cover_side: right ? 'left' : 'right' } })
   }
   useLayoutEffect(() => {
@@ -239,7 +250,14 @@ function View({
             style={{ width: sizes.cover }}
           >
             {/* (Another album: the cover's the right way up again.) */}
-            <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
+            <Cover
+              key={item.album_rating_key ?? item.rating_key}
+              serverId={serverId}
+              item={item}
+              art={art}
+              player={player}
+              mode={settings.track_list}
+            />
           </div>
           <InfoScaled scale={sizes.info} box={infoBox}>
             <Info serverId={serverId} item={item} player={player} panel={panel} />
@@ -258,7 +276,15 @@ function View({
             onClick={() => setPanel(panel ? null : 'about')}
             className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
           >
-            <svg viewBox="0 0 24 24" className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className={`size-4 transition-transform ${panel ? 'rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              aria-hidden
+            >
               <path d="m15 6-6 6 6 6" />
             </svg>
           </button>
@@ -329,7 +355,16 @@ function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }
       className={`grid w-full grid-cols-[34px_1fr] gap-x-2.5 gap-y-0.5 rounded-[10px] p-2.5 text-left ${can ? 'hover:bg-surface-2' : 'cursor-default opacity-45'}`}
     >
       <span className="row-span-2 grid size-[34px] place-items-center rounded-[9px] bg-surface-2 text-accent">
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={d} />
         </svg>
       </span>
@@ -343,12 +378,28 @@ function KaraokeButton({ serverId, item }: { serverId: number; item: QueueItem }
         <path d="M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7" />
       </RoundButton>
       {open && (
-        <div role="menu" aria-label="Karaoke and sing-along" className="absolute right-0 top-12 w-80 rounded-[14px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.5)] backdrop-blur-md">
-          {choice('karaoke', 'Karaoke', `Full screen, two lines at a time; ${kind === 'synced' ? 'each line fills as it’s sung (this track is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.`, 'M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7')}
-          {choice('sing', 'Sing along', 'Full screen, the lyrics scrolling, the line being sung lighting up.', 'M4 6h10M4 11h14M4 16h8M18 14v6M18 20a2 2 0 1 1-2-2')}
+        <div
+          role="menu"
+          aria-label="Karaoke and sing-along"
+          className="absolute right-0 top-12 w-80 rounded-[14px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.5)] backdrop-blur-md"
+        >
+          {choice(
+            'karaoke',
+            'Karaoke',
+            `Full screen, two lines at a time; ${kind === 'synced' ? 'each line fills as it’s sung (this track is timed by the line)' : 'each word fills as it’s sung'}. The covers pan behind.`,
+            'M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7',
+          )}
+          {choice(
+            'sing',
+            'Sing along',
+            'Full screen, the lyrics scrolling, the line being sung lighting up.',
+            'M4 6h10M4 11h14M4 16h8M18 14v6M18 20a2 2 0 1 1-2-2',
+          )}
           {!can && (
             <p className="mx-2.5 mb-1.5 mt-1 rounded-lg bg-white/5 px-2.5 py-2 text-xs text-muted">
-              {kind === undefined ? 'Looking for its lyrics…' : `${item.title} has no timed lyrics (Plex has none, or only plain ones), so there’s nothing to sing along to.`}
+              {kind === undefined
+                ? 'Looking for its lyrics…'
+                : `${item.title} has no timed lyrics (Plex has none, or only plain ones), so there’s nothing to sing along to.`}
             </p>
           )}
         </div>
@@ -388,13 +439,24 @@ function VolumeButton({ player }: { player: PlayerState }) {
         }}
         className={`flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
       >
-        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={icon} />
         </svg>
       </button>
       {/* Straight under it, upright. (Its top padding bridges the gap, so the pointer can move
           down onto it.) The slider is a level one turned upright: up is louder. */}
-      <div className={`absolute left-1/2 top-full -translate-x-1/2 pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+      <div
+        className={`absolute left-1/2 top-full -translate-x-1/2 pt-2 transition-opacity duration-150 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      >
         <div className="flex w-10 flex-col items-center gap-2 rounded-full bg-surface/80 pb-3 pt-4 shadow-lg backdrop-blur">
           <div className="relative h-32 w-5">
             <input
@@ -461,7 +523,16 @@ function Tucked({ children }: { children: ReactNode }) {
           className={`relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
         >
           {/* (An arrow the way they'll go: left, out of it; right, back into it.) */}
-          <svg viewBox="0 0 24 24" className={`size-[18px] transition-transform duration-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className={`size-[18px] transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="m15 6-6 6 6 6" />
           </svg>
         </button>
@@ -479,7 +550,16 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
         onClick={onClick}
         className="flex size-10 items-center justify-center rounded-full bg-surface/50 text-muted backdrop-blur hover:bg-surface/80 hover:text-text"
       >
-        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           {children}
         </svg>
       </button>
@@ -551,7 +631,17 @@ const ALBUM_BACK_TOLD = 'plekstender-album-back-told'
 
 /** The album's songs (when an album plays), or what the queue has; on a station that keeps
  * what's next to itself (its rules), the back of the album the track is from, saying so. */
-function TrackList({ serverId, item, player, sleeve = false }: { serverId: number; item: QueueItem; player: PlayerState; sleeve?: boolean }) {
+function TrackList({
+  serverId,
+  item,
+  player,
+  sleeve = false,
+}: {
+  serverId: number
+  item: QueueItem
+  player: PlayerState
+  sleeve?: boolean
+}) {
   const muted = sleeve ? 'text-white/60' : 'text-muted'
   // (As the queue does: a station that hides what's next hides it here too.)
   const secret = (player.station?.rules.queue ?? 'shown') !== 'shown'
@@ -572,7 +662,10 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
   // The one playing: by its place in the queue (a track can be in it twice), else (the album's
   // list) by the track. The ones before it are dimmed, as in the queue (not on a real radio's
   // album back: the album isn't played through, so nothing on it is "played").
-  const nowAt = Math.max(0, fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id))
+  const nowAt = Math.max(
+    0,
+    fromAlbum && album.data ? rows.findIndex((r) => r.key === item.rating_key) : rows.findIndex((r) => r.itemId === item.item_id),
+  )
   const dimmed = !(fromAlbum && (secret || radioLike(player)))
   const list = useRef<HTMLOListElement>(null)
   // It opens (and stays, as the tracks go by) with the one playing at the top.
@@ -621,7 +714,11 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
             >
               Don&rsquo;t show this again
             </button>
-            <button type="button" onClick={() => setTold(false)} className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111] hover:bg-white">
+            <button
+              type="button"
+              onClick={() => setTold(false)}
+              className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111] hover:bg-white"
+            >
               OK
             </button>
           </div>
@@ -629,7 +726,9 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
       )}
       <div className={`mb-3 min-w-0 pb-3 ${sleeve ? '' : 'border-b border-border'}`}>
         {/* (Big to small: the artist, then the album.) */}
-        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>{fromAlbum ? item.artist : `${player.total} tracks`}</span>
+        <span className={`block truncate text-xs font-semibold uppercase tracking-wider ${muted}`}>
+          {fromAlbum ? item.artist : `${player.total} tracks`}
+        </span>
         <b className="block truncate font-display text-lg">{fromAlbum ? item.album : (player.label ?? 'The queue')}</b>
       </div>
       <ol ref={list} className={`min-h-0 flex-1 overflow-y-auto ${sleeve ? '-mx-1 rounded-md bg-black/25 p-1' : ''}`}>
@@ -639,7 +738,12 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
           const moar = row.itemId !== null && player.moar.includes(row.itemId)
           const pill = `shrink-0 self-center rounded border px-1 text-[10px] ${sleeve ? 'border-white/30 text-white/70' : 'border-border text-muted'}`
           return (
-            <li key={`${row.key}-${i}`} data-now={now ? '' : undefined} className={dimmed && i < nowAt ? 'opacity-55' : undefined} {...menuProps(menuOf(row))}>
+            <li
+              key={`${row.key}-${i}`}
+              data-now={now ? '' : undefined}
+              className={dimmed && i < nowAt ? 'opacity-55' : undefined}
+              {...menuProps(menuOf(row))}
+            >
               <button
                 type="button"
                 data-song
@@ -672,7 +776,9 @@ function TrackList({ serverId, item, player, sleeve = false }: { serverId: numbe
       {fromAlbum && album.data && (
         // As on a sleeve's back (Stage and crate): the record label and the year, and a barcode.
         <div className={`mt-3 flex items-end justify-between gap-4 pt-3 ${sleeve ? '' : 'border-t border-border'}`}>
-          <span className={`min-w-0 truncate text-[11px] tracking-wide ${muted}`}>{backLine(album.data.rating_key, album.data.studio, album.data.year)}</span>
+          <span className={`min-w-0 truncate text-[11px] tracking-wide ${muted}`}>
+            {backLine(album.data.rating_key, album.data.studio, album.data.year)}
+          </span>
           <Barcode seed={album.data.rating_key} />
         </div>
       )}
@@ -700,7 +806,17 @@ function Barcode({ seed }: { seed: number }) {
 
 // --- the song, and the controls -------------------------------------------------------------
 
-function Info({ serverId, item, player, panel }: { serverId: number; item: QueueItem; player: PlayerState; panel: 'about' | 'lyrics' | null }) {
+function Info({
+  serverId,
+  item,
+  player,
+  panel,
+}: {
+  serverId: number
+  item: QueueItem
+  player: PlayerState
+  panel: 'about' | 'lyrics' | null
+}) {
   const navigate = useNavigate()
   const settings = usePlayerSettings()
   const lyrics = useLyrics(serverId, item.rating_key)
@@ -717,7 +833,18 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
         {player.label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Playing from {player.label}</p>}
         <h2
           className="font-display text-4xl font-bold leading-tight tracking-tight lg:text-5xl"
-          {...menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })}
+          {...menuProps({
+            kind: 'song',
+            serverId,
+            key: item.rating_key,
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            albumKey: item.album_rating_key,
+            artistKey: item.artist_rating_key,
+            thumb: item.thumb,
+            queueItem: item.item_id,
+          })}
         >
           {item.title}
         </h2>
@@ -744,7 +871,15 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
                   onClick={() => go(`/library/albums/${item.album_rating_key}`)}
                   data-click="open"
                   className="hover:text-text hover:underline"
-                  {...menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })}
+                  {...menuProps({
+                    kind: 'album',
+                    serverId,
+                    key: item.album_rating_key,
+                    title: item.album,
+                    artist: item.artist,
+                    artistKey: item.artist_rating_key,
+                    thumb: item.thumb,
+                  })}
                 >
                   {item.album}
                 </button>
@@ -756,7 +891,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           )}
         </p>
         <div className="mt-3 flex min-w-0 items-center gap-2">
-          <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} onRated={(r) => setItemRating(item.rating_key, r)} />
+          <RateStars
+            serverId={serverId}
+            ratingKey={item.rating_key}
+            value={item.user_rating}
+            label={`Rate ${item.title}`}
+            onRated={(r) => setItemRating(item.rating_key, r)}
+          />
           <span className="flex-1" />
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
@@ -883,7 +1024,16 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
-      <svg viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className="size-3 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
       </svg>
       <span className="truncate">
@@ -902,7 +1052,8 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
     </>
   )
   // (As the format's pill beside it: no louder.)
-  const pill = 'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
+  const pill =
+    'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
   const mine = cover.original_album_rating_key
     ? { to: `/library/albums/${cover.original_album_rating_key}`, tip: 'The original, in your library' }
     : cover.artist_rating_key
@@ -918,8 +1069,24 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
         </Tooltip>
         {cover.url && (
           <Tooltip content={`The original on ${source}`}>
-            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} data-no-out className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
-              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <a
+              href={cover.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`The original on ${source}`}
+              data-no-out
+              className="flex shrink-0 rounded p-0.5 text-muted hover:text-text"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 11v5M12 8h.01" />
               </svg>
@@ -938,7 +1105,25 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
   )
 }
 
-function Control({ label, tip, onClick, onHold, d, on, badge, off }: { label: string; tip?: string; onClick: () => void; onHold?: () => void; d: string; on?: boolean; badge?: string; off?: string }) {
+function Control({
+  label,
+  tip,
+  onClick,
+  onHold,
+  d,
+  on,
+  badge,
+  off,
+}: {
+  label: string
+  tip?: string
+  onClick: () => void
+  onHold?: () => void
+  d: string
+  on?: boolean
+  badge?: string
+  off?: string
+}) {
   const press = useLongPress(() => !off && onClick(), onHold && (() => !off && onHold()))
   return (
     <Tooltip content={off ?? tip ?? label}>
@@ -950,7 +1135,16 @@ function Control({ label, tip, onClick, onHold, d, on, badge, off }: { label: st
         {...press}
         className={`relative flex size-11 items-center justify-center rounded-full ${off ? 'cursor-not-allowed text-muted opacity-40' : `hover:bg-surface/60 ${on ? 'text-accent' : 'text-muted hover:text-text'}`}`}
       >
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d={d} />
         </svg>
         {badge && <span className="absolute text-[9px] font-bold">{badge}</span>}
@@ -1031,7 +1225,13 @@ function Progress({ player }: { player: PlayerState }) {
           </span>
         )}
         {curve ? (
-          <svg key={item?.item_id} viewBox="0 0 1000 2" preserveAspectRatio="none" className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]" aria-hidden>
+          <svg
+            key={item?.item_id}
+            viewBox="0 0 1000 2"
+            preserveAspectRatio="none"
+            className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]"
+            aria-hidden
+          >
             <defs>
               <clipPath id={clip}>
                 <rect width={done * 1000} height={2} />
@@ -1043,7 +1243,10 @@ function Progress({ player }: { player: PlayerState }) {
         ) : (
           <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
             <div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} />
-            <div className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100" style={{ left: `${done * 100}%` }} />
+            <div
+              className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"
+              style={{ left: `${done * 100}%` }}
+            />
           </div>
         )}
       </div>
@@ -1057,7 +1260,19 @@ function Progress({ player }: { player: PlayerState }) {
 
 // --- About and Lyrics ------------------------------------------------------------------------
 
-function Panel({ serverId, item, player, tab, open }: { serverId: number; item: QueueItem; player: PlayerState; tab: 'about' | 'lyrics'; open: boolean }) {
+function Panel({
+  serverId,
+  item,
+  player,
+  tab,
+  open,
+}: {
+  serverId: number
+  item: QueueItem
+  player: PlayerState
+  tab: 'about' | 'lyrics'
+  open: boolean
+}) {
   const pw = useWidth('np')
   return (
     <aside

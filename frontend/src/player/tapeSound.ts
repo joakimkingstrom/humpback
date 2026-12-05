@@ -9,7 +9,18 @@ import type { MixLook } from './mixtape'
  * can switch it off: then it's the clean file.
  */
 
-type Preset = { drive: number; lopside: number; bump: number; top: number; wow: number; flutter: number; hiss: number; width: number; bleed: number; drops: number }
+type Preset = {
+  drive: number
+  lopside: number
+  bump: number
+  top: number
+  wow: number
+  flutter: number
+  hiss: number
+  width: number
+  bleed: number
+  drops: number
+}
 
 export const TAPE_PRESETS: Record<MixLook['sound'], Preset> = {
   chrome: { drive: 1.6, lopside: 0.04, bump: 1, top: 15500, wow: 0.05, flutter: 0.03, hiss: -68, width: 92, bleed: 3, drops: 0 },
@@ -121,7 +132,11 @@ export function tapeSound(el: HTMLMediaElement, sound: MixLook['sound'], on: boo
   shape.gain.value = 4
   const hissLevel = P.hiss <= -90 ? 0 : 10 ** (P.hiss / 20)
   const hiss = g(0)
-  noise.connect(filter('highpass', 900, 0.7)).connect(shape).connect(hiss).connect(top2)
+  noise
+    .connect(filter('highpass', 900, 0.7))
+    .connect(shape)
+    .connect(hiss)
+    .connect(top2)
   noise.start()
 
   input.connect(dry).connect(out)

@@ -1,11 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
-import {
-  useCreatePlaylistImport,
-  usePreviewPlaylistImport,
-  usePreviewLinkImport,
-  type PlaylistImportPreview,
-} from '../api/playlists'
+import { useCreatePlaylistImport, usePreviewPlaylistImport, usePreviewLinkImport, type PlaylistImportPreview } from '../api/playlists'
 import { formatDuration } from '../format'
 import { FilePicker } from './controls'
 import { Button, Card, Notice } from './ui'
@@ -22,9 +17,9 @@ export function PlaylistImport({ serverId, extra }: { serverId: number; extra?: 
     <Card title="Import a playlist" collapsible="playlist-import" action={extra} summary={extra}>
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its
-          tracks are matched to your library; you choose which go in, and it’s made in Plex under your account. Or paste a
-          public Spotify or Tidal playlist’s link.
+          From a CSV (e.g. Exportify or TuneMyMusic, for Spotify, Apple Music, Tidal, and more), an M3U or a JSPF file. Its tracks are
+          matched to your library; you choose which go in, and it’s made in Plex under your account. Or paste a public Spotify or Tidal
+          playlist’s link.
         </p>
         <FilePicker
           accept=".csv,.m3u,.m3u8,.jspf,.json,text/csv,audio/x-mpegurl,application/json"
@@ -134,7 +129,11 @@ function Review({ serverId, data }: { serverId: number; data: PlaylistImportPrev
       >
         <label className="min-w-0 flex-1 space-y-1">
           <span className="block font-medium">Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2" />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+          />
         </label>
         <Button type="submit" variant="primary" disabled={!keys.length || !name.trim()} busy={create.isPending}>
           Make it in Plex ({keys.length} {keys.length === 1 ? 'track' : 'tracks'})

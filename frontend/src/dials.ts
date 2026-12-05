@@ -13,4 +13,3 @@ export const DIALS: { name: DialName; label: string; positions: [string, string,
   { name: 'popularity', label: 'Popularity', positions: ['Deep cuts', 'More deep cuts', 'Even', 'More hits', 'The hits'] },
   { name: 'rating', label: 'Your rating', positions: ['Lower rated', 'Lean lower', 'Even', 'Lean higher', 'Your favourites'] },
 ]
-

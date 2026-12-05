@@ -14,12 +14,27 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       if (path === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: true, preferences: {} })
-      if (path === '/api/cast') return json({ app_id: 'ABCDEF01', receiver: 'plekstender', own_app_id: null, hosted: HOSTED, hosted_ready: true, receivers: RECEIVERS })
+      if (path === '/api/cast')
+        return json({
+          app_id: 'ABCDEF01',
+          receiver: 'plekstender',
+          own_app_id: null,
+          hosted: HOSTED,
+          hosted_ready: true,
+          receivers: RECEIVERS,
+        })
       if (path === '/api/admin/cast') {
         const body = (await input.clone().json()) as { receiver: string; app_id: string | null }
         saved.push(body)
         const app = body.receiver === 'own' ? body.app_id : body.receiver === 'plekstender' ? 'ABCDEF01' : null
-        return json({ app_id: app, receiver: body.receiver, own_app_id: body.app_id, hosted: HOSTED, hosted_ready: true, receivers: RECEIVERS })
+        return json({
+          app_id: app,
+          receiver: body.receiver,
+          own_app_id: body.app_id,
+          hosted: HOSTED,
+          hosted_ready: true,
+          receivers: RECEIVERS,
+        })
       }
       return new Response(null, { status: 404 })
     }),

@@ -12,7 +12,11 @@ export function describePeriod(months: number | null | undefined): string {
 }
 
 /** A ticket price or range: "Free", "£12", "£35–£75" (in the viewer's number format). */
-export function formatPrice(min: number | null | undefined, max: number | null | undefined, currency: string | null | undefined): string | null {
+export function formatPrice(
+  min: number | null | undefined,
+  max: number | null | undefined,
+  currency: string | null | undefined,
+): string | null {
   if (min == null) return null
   const high = max ?? min
   if (min === 0 && high === 0) return 'Free'
@@ -20,7 +24,12 @@ export function formatPrice(min: number | null | undefined, max: number | null |
   const format = (value: number) => {
     try {
       return currency
-        ? new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 2 }).format(value)
+        ? new Intl.NumberFormat(undefined, {
+            style: 'currency',
+            currency,
+            maximumFractionDigits: whole ? 0 : 2,
+            minimumFractionDigits: whole ? 0 : 2,
+          }).format(value)
         : new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
     } catch {
       return String(value)
@@ -41,4 +50,3 @@ export function isOver(show: { start_date: string; end_date?: string | null }, n
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   return localDate(show.end_date ?? show.start_date) < today
 }
-

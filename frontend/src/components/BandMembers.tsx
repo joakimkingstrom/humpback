@@ -7,7 +7,6 @@ import { Tooltip } from './Tooltip'
 import { Card, Spinner } from './ui'
 import { menuProps } from '../player/quickMenu'
 
-
 type Member = Schemas['BandMemberOut']
 
 const year = (date: string | null) => date?.slice(0, 4) ?? ''
@@ -27,7 +26,10 @@ function Photo({ member, className }: { member: Member; className: string }) {
     .slice(0, 2)
     .join('')
   return (
-    <span aria-hidden className={`${className} flex items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted`}>
+    <span
+      aria-hidden
+      className={`${className} flex items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted`}
+    >
       {initials}
     </span>
   )
@@ -37,7 +39,12 @@ function MemberRow({ serverId, member, onOpen }: { serverId: number; member: Mem
   const about = [member.instruments.join(', '), years(member)].filter(Boolean).join(' · ')
   return (
     <li className="flex items-center gap-3 py-1.5">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`About ${member.name}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        aria-label={`About ${member.name}`}
+      >
         <Photo member={member} className="size-10 shrink-0" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium hover:underline">{member.name}</span>
@@ -52,7 +59,16 @@ function MemberRow({ serverId, member, onOpen }: { serverId: number; member: Mem
             {...menuProps({ kind: 'artist', serverId, key: member.rating_key, title: member.name })}
             className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </Link>
@@ -82,7 +98,12 @@ function MemberDialog({ member, onClose }: { member: Member; onClose: () => void
               Photo: Wikimedia Commons
             </a>
           )}
-          <a href={`https://musicbrainz.org/artist/${member.mbid}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+          <a
+            href={`https://musicbrainz.org/artist/${member.mbid}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-text"
+          >
             MusicBrainz
           </a>
         </p>
@@ -130,7 +151,16 @@ export function BandMembers({ serverId, artistKey }: { serverId: number; artistK
             onClick={() => setPast((p) => !p)}
             className="flex items-center gap-1.5 text-sm text-muted hover:text-text"
           >
-            <svg viewBox="0 0 16 16" className={`size-3 transition-transform ${past ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 16 16"
+              className={`size-3 transition-transform ${past ? 'rotate-90' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="M6 4l4 4-4 4" />
             </svg>
             Past members ({former.length})

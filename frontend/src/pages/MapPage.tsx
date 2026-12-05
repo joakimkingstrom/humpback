@@ -63,18 +63,19 @@ export function MapPage() {
               </AreaLink>
               {area.level !== 'world' && area.continent && (
                 <>
-                  <span className="text-muted" aria-hidden>›</span>
-                  <AreaLink
-                    current={area.level === 'continent'}
-                    onClick={() => go({ level: 'continent', continent: area.continent! })}
-                  >
+                  <span className="text-muted" aria-hidden>
+                    ›
+                  </span>
+                  <AreaLink current={area.level === 'continent'} onClick={() => go({ level: 'continent', continent: area.continent! })}>
                     {CONTINENTS[area.continent!] ?? area.continent}
                   </AreaLink>
                 </>
               )}
               {area.level === 'country' && (
                 <>
-                  <span className="text-muted" aria-hidden>›</span>
+                  <span className="text-muted" aria-hidden>
+                    ›
+                  </span>
                   <AreaLink current onClick={() => undefined}>
                     {countryName(area.country)}
                   </AreaLink>
@@ -86,8 +87,8 @@ export function MapPage() {
               {data.total === 0
                 ? 'No listens in this period.'
                 : `${formatCount(data.located)} of ${formatCount(data.total)} listens in this period have a place. `}
-              Only plays seen live while they played have one (imported scrobbles don't); plays at home count where
-              your server is. Click a country to zoom in.{' '}
+              Only plays seen live while they played have one (imported scrobbles don't); plays at home count where your server is. Click a
+              country to zoom in.{' '}
               <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline hover:text-text">
                 {data.attribution}
               </a>

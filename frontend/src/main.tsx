@@ -28,9 +28,20 @@ const { ExportPage } = pages(() => import('./pages/ExportPage'), 'ExportPage')
 const { HistoryLayout, ListensPage } = pages(() => import('./pages/HistoryPage'), 'HistoryLayout', 'ListensPage')
 const { TracksPage } = pages(() => import('./pages/TracksPage'), 'TracksPage')
 const { ShareMixesPage } = pages(() => import('./pages/ShareMixesPage'), 'ShareMixesPage')
-const { PlayCollectionPage, PlayCollectionsPage } = pages(() => import('./pages/PlayCollections'), 'PlayCollectionPage', 'PlayCollectionsPage')
+const { PlayCollectionPage, PlayCollectionsPage } = pages(
+  () => import('./pages/PlayCollections'),
+  'PlayCollectionPage',
+  'PlayCollectionsPage',
+)
 const { PlayRadiosPage } = pages(() => import('./pages/PlayPages'), 'PlayRadiosPage')
-const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } = pages(() => import('./pages/LibraryPage'), 'AlbumPage', 'ArtistPage', 'LibraryAlbumsPage', 'LibraryArtistsPage', 'LibraryPage')
+const { AlbumPage, ArtistPage, LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } = pages(
+  () => import('./pages/LibraryPage'),
+  'AlbumPage',
+  'ArtistPage',
+  'LibraryAlbumsPage',
+  'LibraryArtistsPage',
+  'LibraryPage',
+)
 const { LibraryStatsPage } = pages(() => import('./pages/LibraryStatsPage'), 'LibraryStatsPage')
 const { RequestsPage } = pages(() => import('./pages/RequestsPage'), 'RequestsPage')
 const { TailscalePage } = pages(() => import('./pages/TailscalePage'), 'TailscalePage')
@@ -40,7 +51,12 @@ const { LivePage } = pages(() => import('./pages/LivePage'), 'LivePage')
 const { GameSettingsPage } = pages(() => import('./pages/GameSettingsPage'), 'GameSettingsPage')
 const { GigsPage } = pages(() => import('./pages/GigsPage'), 'GigsPage')
 const { MapPage } = pages(() => import('./pages/MapPage'), 'MapPage')
-const { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } = pages(() => import('./pages/PlaylistsPage'), 'PlaylistEditorPage', 'PlaylistSongsPage', 'PlaylistsPage')
+const { PlaylistEditorPage, PlaylistSongsPage, PlaylistsPage } = pages(
+  () => import('./pages/PlaylistsPage'),
+  'PlaylistEditorPage',
+  'PlaylistSongsPage',
+  'PlaylistsPage',
+)
 const { PlaylistImagesPage } = pages(() => import('./pages/PlaylistImagesPage'), 'PlaylistImagesPage')
 const { ProfilePage } = pages(() => import('./pages/ProfilePage'), 'ProfilePage')
 const { RatingsPage } = pages(() => import('./pages/RatingsPage'), 'RatingsPage')
@@ -57,7 +73,13 @@ const { MixTapeMakerPage } = pages(() => import('./pages/MixTapeMaker'), 'MixTap
 const { StationEditorPage } = pages(() => import('./pages/StationEditor'), 'StationEditorPage')
 const { JobsPage } = pages(() => import('./pages/JobsPage'), 'JobsPage')
 const { NewMusicSettingsPage } = pages(() => import('./pages/NewMusicSettingsPage'), 'NewMusicSettingsPage')
-const { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } = pages(() => import('./pages/SettingsPage'), 'FilesSettingsPage', 'FontsSettingsPage', 'LibrarySettingsPage', 'SettingsLayout')
+const { FilesSettingsPage, FontsSettingsPage, LibrarySettingsPage, SettingsLayout } = pages(
+  () => import('./pages/SettingsPage'),
+  'FilesSettingsPage',
+  'FontsSettingsPage',
+  'LibrarySettingsPage',
+  'SettingsLayout',
+)
 const { StatsPage } = pages(() => import('./pages/StatsPage'), 'StatsPage')
 const { DiscoverPage } = pages(() => import('./pages/DiscoverPage'), 'DiscoverPage')
 const { TagEditingPage } = pages(() => import('./pages/TagEditingPage'), 'TagEditingPage')
@@ -68,8 +90,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Don't retry client errors (401/403/404...), only network/server hiccups.
-      retry: (count, error) =>
-        !(error instanceof ApiError && error.status < 500) && count < 2,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
       refetchOnWindowFocus: false,
     },
   },

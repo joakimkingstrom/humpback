@@ -74,9 +74,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
   return (
     <Card title="Unknown files">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Find out what tracks are by how they sound (AcoustID and MusicBrainz), then write their tags.
-        </p>
+        <p className="text-muted">Find out what tracks are by how they sound (AcoustID and MusicBrainz), then write their tags.</p>
         <Segmented
           value={kind}
           options={KINDS}
@@ -134,8 +132,8 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                     keeps="Stop keeps the matches found so far."
                     cancel={
                       <p>
-                        The matches it has found so far are forgotten, and those files are listed as not identified again.
-                        Nothing has been written to the files yet.
+                        The matches it has found so far are forgotten, and those files are listed as not identified again. Nothing has been
+                        written to the files yet.
                       </p>
                     }
                   />
@@ -147,12 +145,7 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                   {formatCount(files.data.total)} {files.data.total === 1 ? 'file' : 'files'}
                 </span>
                 {files.data.total > 0 ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    busy={start.isPending}
-                    onClick={() => start.mutate({ kind, again: false })}
-                  >
+                  <Button variant="secondary" size="sm" busy={start.isPending} onClick={() => start.mutate({ kind, again: false })}>
                     Identify {files.data.total > MAX_FILES ? `the first ${formatCount(MAX_FILES)}` : 'them'} by sound
                   </Button>
                 ) : null}
@@ -175,7 +168,16 @@ export function UnknownFiles({ serverId, canWrite, isAdmin }: { serverId: number
                       onClick={() => setOpen(shown ? null : folder)}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-2/60"
                     >
-                      <svg viewBox="0 0 24 24" className={`size-4 shrink-0 text-muted transition-transform ${shown ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <svg
+                        viewBox="0 0 24 24"
+                        className={`size-4 shrink-0 text-muted transition-transform ${shown ? 'rotate-90' : ''}`}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
                         <path d="M9 6l6 6-6 6" />
                       </svg>
                       <span className="min-w-0 flex-1 truncate">{folder || 'The music folder itself'}</span>
@@ -202,8 +204,18 @@ function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; k
   // Picked matches per file (file id -> "recording|track"); "" leaves the file alone.
   const [picked, setPicked] = useState<Record<number, string>>({})
   const [reviewing, setReviewing] = useState<IdentityChoice[] | null>(null)
-  if (files.isPending) return <div className="px-3 pb-3"><Spinner small /></div>
-  if (files.isError) return <div className="px-3 pb-3"><Notice tone="error">{errorMessage(files.error)}</Notice></div>
+  if (files.isPending)
+    return (
+      <div className="px-3 pb-3">
+        <Spinner small />
+      </div>
+    )
+  if (files.isError)
+    return (
+      <div className="px-3 pb-3">
+        <Notice tone="error">{errorMessage(files.error)}</Notice>
+      </div>
+    )
   const list = files.data.files
   const choice = (f: UnknownFile) => picked[f.file_id] ?? (f.suggestion ? choiceValue(f.suggestion) : '')
   const choices: IdentityChoice[] = list.flatMap((f) => {
@@ -232,14 +244,12 @@ function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; k
             ) to write the matches into the files.
           </Notice>
         ))}
-      <ul className="divide-y divide-border rounded-lg border border-border bg-surface" aria-label={`Files in ${folder || 'the music folder'}`}>
+      <ul
+        className="divide-y divide-border rounded-lg border border-border bg-surface"
+        aria-label={`Files in ${folder || 'the music folder'}`}
+      >
         {list.map((f) => (
-          <FileRow
-            key={f.file_id}
-            file={f}
-            value={choice(f)}
-            onChange={(value) => setPicked((p) => ({ ...p, [f.file_id]: value }))}
-          />
+          <FileRow key={f.file_id} file={f} value={choice(f)} onChange={(value) => setPicked((p) => ({ ...p, [f.file_id]: value }))} />
         ))}
       </ul>
       {inFolder > list.length && (
@@ -285,11 +295,7 @@ function FileRow({ file, value, onChange }: { file: UnknownFile; value: string; 
         />
       ) : (
         <p className={`text-xs ${file.status === 'error' ? 'text-danger' : 'text-muted'}`}>
-          {file.status === 'new'
-            ? 'Not identified yet.'
-            : file.status === 'no_match'
-              ? "AcoustID doesn't recognise it."
-              : file.error}
+          {file.status === 'new' ? 'Not identified yet.' : file.status === 'no_match' ? "AcoustID doesn't recognise it." : file.error}
         </p>
       )}
     </li>
@@ -339,7 +345,11 @@ function Review({ serverId, choices, onClose }: { serverId: number; choices: Ide
                             <span className="font-medium text-ok">{showFieldValue(c.field, c.new_value)}</span>
                           </li>
                         ))}
-                      {ids > 0 && <li className="text-muted">+ {ids} MusicBrainz {ids === 1 ? 'ID' : 'IDs'}</li>}
+                      {ids > 0 && (
+                        <li className="text-muted">
+                          + {ids} MusicBrainz {ids === 1 ? 'ID' : 'IDs'}
+                        </li>
+                      )}
                     </ul>
                   </li>
                 )

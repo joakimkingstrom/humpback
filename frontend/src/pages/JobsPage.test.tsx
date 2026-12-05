@@ -6,29 +6,71 @@ import { JobsPage } from './JobsPage'
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const job = (extra: object) => ({
-  kind: 'files', id: 1, what: 'Finding duplicate files', subkind: 'dupes', status: 'running', server_id: 1,
-  created_at: ago(130), started_at: ago(125), finished_at: null, progress: {}, error: null,
-  stop_requested: null, stoppable: true, waiting_for: null, ...extra,
+  kind: 'files',
+  id: 1,
+  what: 'Finding duplicate files',
+  subkind: 'dupes',
+  status: 'running',
+  server_id: 1,
+  created_at: ago(130),
+  started_at: ago(125),
+  finished_at: null,
+  progress: {},
+  error: null,
+  stop_requested: null,
+  stoppable: true,
+  waiting_for: null,
+  ...extra,
 })
 
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          active: [
-            job({ progress: { done: 1200, total: 99000 } }),
-            job({ id: 3, what: "Reading the music files' tags", subkind: 'scan', progress: { step: 'Folder pictures', done: 200, total: 15000 } }),
-            job({ id: 2, what: "Reading the music files' tags", subkind: 'scan', status: 'queued', started_at: null, created_at: ago(20), waiting_for: { what: 'Finding duplicate files', since: ago(125) } }),
-          ],
-          finished: [
-            job({ kind: 'edits', id: 9, what: 'Identified by sound: 119 files', subkind: 'edit', status: 'applied', finished_at: ago(5), started_at: ago(6) }),
-            job({ kind: 'edits', id: 8, what: 'Identified by sound: 2 files', subkind: 'edit', status: 'failed', finished_at: ago(7), error: "'UFID' object is not iterable" }),
-          ],
-        }),
-        { headers: { 'content-type': 'application/json' } },
-      ),
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            active: [
+              job({ progress: { done: 1200, total: 99000 } }),
+              job({
+                id: 3,
+                what: "Reading the music files' tags",
+                subkind: 'scan',
+                progress: { step: 'Folder pictures', done: 200, total: 15000 },
+              }),
+              job({
+                id: 2,
+                what: "Reading the music files' tags",
+                subkind: 'scan',
+                status: 'queued',
+                started_at: null,
+                created_at: ago(20),
+                waiting_for: { what: 'Finding duplicate files', since: ago(125) },
+              }),
+            ],
+            finished: [
+              job({
+                kind: 'edits',
+                id: 9,
+                what: 'Identified by sound: 119 files',
+                subkind: 'edit',
+                status: 'applied',
+                finished_at: ago(5),
+                started_at: ago(6),
+              }),
+              job({
+                kind: 'edits',
+                id: 8,
+                what: 'Identified by sound: 2 files',
+                subkind: 'edit',
+                status: 'failed',
+                finished_at: ago(7),
+                error: "'UFID' object is not iterable",
+              }),
+            ],
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
     ),
   )
 })

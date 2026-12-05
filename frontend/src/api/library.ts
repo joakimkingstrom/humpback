@@ -1,11 +1,4 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import { useServers } from './hooks'
@@ -60,11 +53,7 @@ export function useActiveServer() {
   const servers = useServers()
   const stored = useSyncExternalStore(subscribeServer, () => storedServer)
   const list = servers.data ?? []
-  const active =
-    list.find((s) => s.id === stored) ??
-    list.find((s) => s.music_section_keys.length > 0) ??
-    list[0] ??
-    null
+  const active = list.find((s) => s.id === stored) ?? list.find((s) => s.music_section_keys.length > 0) ?? list[0] ?? null
 
   const choose = (id: number) => {
     setStored(id)
@@ -90,9 +79,7 @@ export function useSyncStatus(serverId: number | null) {
     queryKey: libraryKeys.sync(serverId ?? 0),
     enabled: serverId !== null,
     queryFn: async () => {
-      const data = await unwrap(
-        api.GET('/api/servers/{server_id}/sync', { params: { path: { server_id: serverId! } } }),
-      )
+      const data = await unwrap(api.GET('/api/servers/{server_id}/sync', { params: { path: { server_id: serverId! } } }))
       // A sync just finished: library data may have changed.
       const previous = qc.getQueryData<Schemas['SyncStatusOut']>(libraryKeys.sync(serverId!))
       if (previous?.active && !data.active) {
@@ -134,8 +121,7 @@ export function useArtists(serverId: number, q: string, sort: ArtistSort, tag: n
           },
         }),
       ),
-    getNextPageParam: (last) =>
-      last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
+    getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
     placeholderData: keepPreviousData,
   })
 }
@@ -156,8 +142,7 @@ export function useLibraryAlbums(serverId: number, q: string, sort: AlbumSort, t
           },
         }),
       ),
-    getNextPageParam: (last) =>
-      last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
+    getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
     placeholderData: keepPreviousData,
   })
 }
@@ -171,7 +156,10 @@ export function useAlbumIndex(serverId: number, q: string, sort: AlbumSort, tag:
     queryFn: () =>
       unwrap(
         api.GET('/api/servers/{server_id}/library/albums/index', {
-          params: { path: { server_id: serverId }, query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined } },
+          params: {
+            path: { server_id: serverId },
+            query: { q: q || undefined, sort, tag: tag ?? undefined, release_type: type ?? undefined },
+          },
         }),
       ),
   })
@@ -209,7 +197,10 @@ export function useAlbumWindow(
     for (let p = Math.floor(Math.max(0, from) / PAGE); p <= Math.floor(Math.max(0, to) / PAGE); p++) if (p > 0) needed.push(p)
     wanted.current = needed
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setPages((have) => (needed.every((p) => have.includes(p)) ? have : [...new Set([...have, ...needed])])), WINDOW_SETTLE)
+    timer.current = window.setTimeout(
+      () => setPages((have) => (needed.every((p) => have.includes(p)) ? have : [...new Set([...have, ...needed])])),
+      WINDOW_SETTLE,
+    )
   }, [])
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const results = useQueries({
@@ -361,7 +352,10 @@ export function useMarkCover(serverId: number, key: number) {
       return unwrap(
         mark === 'forget'
           ? api.DELETE('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params })
-          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params, body: { rating_key: null, cover: mark === 'cover' } }),
+          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', {
+              params,
+              body: { rating_key: null, cover: mark === 'cover' },
+            }),
       )
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
@@ -389,8 +383,7 @@ export function useLibrarySearch(serverId: number | null, q: string) {
     queryKey: ['servers', serverId, 'library', 'search', q],
     enabled: serverId !== null && q.length > 0,
     placeholderData: (previous) => previous,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/search', { params: { path: { server_id: serverId! }, query: { q } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/search', { params: { path: { server_id: serverId! }, query: { q } } })),
   })
 }
 

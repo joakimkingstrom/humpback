@@ -17,11 +17,21 @@ const overview = {
   previous: { ...totals, listens: 1000 },
   new_artists: 14,
   top_artists: [
-    { name: 'Radiohead', artist: null, listens: 120, listening_ms: 7_200_000, previous_rank: 3, rating_key: 100, thumb: '/library/metadata/100/thumb/1' },
+    {
+      name: 'Radiohead',
+      artist: null,
+      listens: 120,
+      listening_ms: 7_200_000,
+      previous_rank: 3,
+      rating_key: 100,
+      thumb: '/library/metadata/100/thumb/1',
+    },
     { name: 'Unknown Band', artist: null, listens: 40, listening_ms: 9_000_000, previous_rank: null, rating_key: null, thumb: null },
   ],
   top_albums: [],
-  top_tracks: [{ name: 'Airbag', artist: 'Radiohead', listens: 12, listening_ms: 3_000_000, previous_rank: 1, rating_key: 200, thumb: null }],
+  top_tracks: [
+    { name: 'Airbag', artist: 'Radiohead', listens: 12, listening_ms: 3_000_000, previous_rank: 1, rating_key: 200, thumb: null },
+  ],
   current_streak: 9,
   longest_streak: 41,
   first_listen_at: '2019-03-01T10:00:00Z',
@@ -44,7 +54,17 @@ function renderPage(extra: Record<string, unknown> = {}) {
       '/api/servers': [],
       '/api/listens': {
         total: 1,
-        items: [{ id: 1, listened_at: '2026-11-17T21:10:00Z', source: 'plex', artist_name: 'Radiohead', album_name: 'OK Computer', track_name: 'Airbag', duplicate: false }],
+        items: [
+          {
+            id: 1,
+            listened_at: '2026-11-17T21:10:00Z',
+            source: 'plex',
+            artist_name: 'Radiohead',
+            album_name: 'OK Computer',
+            track_name: 'Airbag',
+            duplicate: false,
+          },
+        ],
       },
       ...extra,
     }
@@ -82,14 +102,10 @@ describe('StatsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'By time' }))
     expect(await screen.findByText('2 h')).toBeInTheDocument() // Radiohead's listening time
-    await vi.waitFor(() =>
-      expect(fetch.mock.calls.some(([r]) => new URL(r.url).searchParams.get('by') === 'time')).toBe(true),
-    )
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([r]) => new URL(r.url).searchParams.get('by') === 'time')).toBe(true))
 
     fireEvent.click(screen.getByRole('button', { name: 'All time' }))
-    await vi.waitFor(() =>
-      expect(fetch.mock.calls.some(([r]) => new URL(r.url).searchParams.get('range') === 'all')).toBe(true),
-    )
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([r]) => new URL(r.url).searchParams.get('range') === 'all')).toBe(true))
     const stats = fetch.mock.calls.find(([r]) => new URL(r.url).pathname === '/api/stats/overview')
     expect(new URL(stats![0].url).searchParams.get('tz')).toBeTruthy() // the viewer's time zone
   })
@@ -105,7 +121,17 @@ describe('StatsPage', () => {
 describe('Most skipped', () => {
   it('lists tracks and artists (not albums) with how many times each was skipped', async () => {
     renderPage({
-      '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
+      '/api/servers': [
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ],
       '/api/stats/skips': {
         threshold: 50,
         watching: true,
@@ -116,7 +142,11 @@ describe('Most skipped', () => {
       },
     })
     const group = await screen.findByRole('group', { name: 'Skipped' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tracks', 'Artists'])
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Tracks', 'Artists'])
     expect(await screen.findByText('3 skips')).toHaveAttribute('title', '3 of 10 plays skipped')
     expect(screen.getByText('1 skip')).toHaveAttribute('title', '1 of 1 play skipped')
   })
@@ -125,7 +155,17 @@ describe('Most skipped', () => {
 describe('Skip rate', () => {
   it('shows the share of Plex plays skipped, and the artists skipped most often', async () => {
     renderPage({
-      '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
+      '/api/servers': [
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ],
       '/api/stats/skips': { threshold: 80, watching: true, items: [] },
       '/api/stats/skip-rate': {
         threshold: 80,
@@ -152,7 +192,17 @@ describe('Skip rate', () => {
 
   it('says when there were no Plex plays', async () => {
     renderPage({
-      '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
+      '/api/servers': [
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ],
       '/api/stats/skips': { threshold: 80, watching: true, items: [] },
       '/api/stats/skip-rate': { threshold: 80, watching: true, skips: 0, plays: 0, min_plays: 5, artists: [] },
     })

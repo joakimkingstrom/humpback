@@ -18,7 +18,16 @@ const lines: Line[] = timeline(
   {
     kind: 'word',
     lines: [
-      { time_ms: 9_000, text: 'Rain down on me', words: [{ time_ms: 9_000, text: 'Rain ' }, { time_ms: 9_500, text: 'down ' }, { time_ms: 10_000, text: 'on ' }, { time_ms: 10_400, text: 'me' }] },
+      {
+        time_ms: 9_000,
+        text: 'Rain down on me',
+        words: [
+          { time_ms: 9_000, text: 'Rain ' },
+          { time_ms: 9_500, text: 'down ' },
+          { time_ms: 10_000, text: 'on ' },
+          { time_ms: 10_400, text: 'me' },
+        ],
+      },
       { time_ms: 12_000, text: 'and the harbour holds its breath', words: [] },
       { time_ms: 15_000, text: '', words: [] },
       { time_ms: 40_000, text: 'The gulls have learned your whistle', words: [] },

@@ -7,14 +7,32 @@ import { api, unwrap, type Schemas } from './client'
 type Source = Required<Pick<Schemas['StationSource'], 'kind'>> & Schemas['StationSource']
 export type StationRules = Required<Schemas['StationRules']>
 export type StationSpec = Required<Omit<Schemas['StationSpec'], 'source' | 'dials'>> & { source: Source; dials: Required<Schemas['Dials']> }
-export type RadioStation = StationSpec & { id: number; name: string; picture: number; picture_preset: number | null; picture_colours?: string[] | null; rules: StationRules; ready_made: string | null }
-export type RadioStationIn = StationSpec & { name: string; picture: number; picture_preset: number | null; picture_colours?: string[] | null; rules: StationRules }
+export type RadioStation = StationSpec & {
+  id: number
+  name: string
+  picture: number
+  picture_preset: number | null
+  picture_colours?: string[] | null
+  rules: StationRules
+  ready_made: string | null
+}
+export type RadioStationIn = StationSpec & {
+  name: string
+  picture: number
+  picture_preset: number | null
+  picture_colours?: string[] | null
+  rules: StationRules
+}
 
 /** A station's picture: its name in its playlist image look, drawn by the server (the address
  * changes with what it shows, so a browser keeps it until then). */
 // The server draws station pictures 120 to 1000 pixels wide (and refuses anything smaller).
 const SMALLEST = 120
-export function stationPicture(serverId: number, st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset' | 'picture_colours'>, size = 300): string {
+export function stationPicture(
+  serverId: number,
+  st: Pick<RadioStation, 'id' | 'name' | 'picture' | 'picture_preset' | 'picture_colours'>,
+  size = 300,
+): string {
   size = Math.max(size, SMALLEST)
   const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
   return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
@@ -26,25 +44,38 @@ export const radioKeys = { stations: (serverId: number) => ['servers', serverId,
 export function useRadioStations(serverId: number | null) {
   return useQuery({
     queryKey: radioKeys.stations(serverId ?? 0),
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId! } } })) as Promise<RadioStation[]>,
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId! } } })) as Promise<RadioStation[]>,
     enabled: serverId !== null && serverId > 0,
     staleTime: 5 * 60_000,
   })
 }
 
 export function createStation(serverId: number, body: RadioStationIn): Promise<RadioStation> {
-  return unwrap(api.POST('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId } }, body })) as Promise<RadioStation>
+  return unwrap(
+    api.POST('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId } }, body }),
+  ) as Promise<RadioStation>
 }
 
 export function updateStation(serverId: number, id: number, body: RadioStationIn): Promise<RadioStation> {
-  return unwrap(api.PUT('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } }, body })) as Promise<RadioStation>
+  return unwrap(
+    api.PUT('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } }, body }),
+  ) as Promise<RadioStation>
 }
 
 export function deleteStation(serverId: number, id: number): Promise<void> {
-  return unwrap(api.DELETE('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } } })).then(() => undefined)
+  return unwrap(
+    api.DELETE('/api/servers/{server_id}/radio/stations/{station_id}', { params: { path: { server_id: serverId, station_id: id } } }),
+  ).then(() => undefined)
 }
 
-export function fetchRadioNext(serverId: number, station: StationSpec, history: number[], count: number, elapsedS: number): Promise<RadioSong[]> {
+export function fetchRadioNext(
+  serverId: number,
+  station: StationSpec,
+  history: number[],
+  count: number,
+  elapsedS: number,
+): Promise<RadioSong[]> {
   return unwrap(
     api.POST('/api/servers/{server_id}/radio/next', {
       params: { path: { server_id: serverId } },
@@ -58,7 +89,12 @@ export type GuestDj = Schemas['GuestDjIn']['dj']
 /** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
  * that just started), on the way to `next` (the next of yours). */
 export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<RadioSong[]> {
-  return unwrap(api.POST('/api/servers/{server_id}/radio/dj', { params: { path: { server_id: serverId } }, body: { ...body, avoid: body.avoid?.slice(-2000) } })).then((r) => r.songs)
+  return unwrap(
+    api.POST('/api/servers/{server_id}/radio/dj', {
+      params: { path: { server_id: serverId } },
+      body: { ...body, avoid: body.avoid?.slice(-2000) },
+    }),
+  ).then((r) => r.songs)
 }
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */

@@ -81,7 +81,18 @@ export function endClunk() {
   burst(a, t0 + 0.05, 900, 3, 0.12, 0.05)
 }
 
-type Wind = { a: AudioContext; out: GainNode; motor: OscillatorNode; body: BiquadFilterNode; chatter: GainNode; hiss: GainNode; r1: GainNode; r2: GainNode; nodes: AudioScheduledSourceNode[]; dir: 'ff' | 'rew' }
+type Wind = {
+  a: AudioContext
+  out: GainNode
+  motor: OscillatorNode
+  body: BiquadFilterNode
+  chatter: GainNode
+  hiss: GainNode
+  r1: GainNode
+  r2: GainNode
+  nodes: AudioScheduledSourceNode[]
+  dir: 'ff' | 'rew'
+}
 let wind: Wind | null = null
 
 /**
@@ -120,14 +131,22 @@ export function windStart(dir: 'ff' | 'rew') {
   const body = f('bandpass', 520, 0.8)
   motor.connect(body).connect(g(0.55)).connect(am)
   const r1 = g(0.5)
-  motor.connect(f('bandpass', 990, 4)).connect(r1).connect(am)
+  motor
+    .connect(f('bandpass', 990, 4))
+    .connect(r1)
+    .connect(am)
   const r2 = g(0.45)
-  motor.connect(f('bandpass', 1750, 8)).connect(r2).connect(am)
+  motor
+    .connect(f('bandpass', 1750, 8))
+    .connect(r2)
+    .connect(am)
   const n = a.createBufferSource()
   n.buffer = noise
   n.loop = true
   const hiss = g(0.05)
-  n.connect(f('bandpass', 2300, 0.9)).connect(hiss).connect(am)
+  n.connect(f('bandpass', 2300, 0.9))
+    .connect(hiss)
+    .connect(am)
   n.connect(f('lowpass', 110)).connect(g(0.35)).connect(am)
   const ch = a.createOscillator()
   ch.frequency.value = 34

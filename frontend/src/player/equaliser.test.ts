@@ -32,7 +32,11 @@ it('is kept in this browser, and tells whoever watches of a change', async () =>
 
 it('keeps to its range, in half decibels, whatever it is handed', async () => {
   const eq = await load()
-  expect(eq.cleaned({ on: 'yes', preamp: 40, gains: [-99, 1.26, 'loud', null] })).toEqual({ on: false, preamp: 12, gains: [-12, 1.5, 0, 0, 0, 0, 0, 0, 0, 0] })
+  expect(eq.cleaned({ on: 'yes', preamp: 40, gains: [-99, 1.26, 'loud', null] })).toEqual({
+    on: false,
+    preamp: 12,
+    gains: [-12, 1.5, 0, 0, 0, 0, 0, 0, 0, 0],
+  })
   expect(eq.cleaned(null)).toEqual(eq.FLAT)
   localStorage.setItem('plekstender-equaliser', '{not json')
   vi.resetModules()

@@ -4,8 +4,15 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TailscalePage } from './TailscalePage'
 
 const base = {
-  available: true, state: 'Running', url: 'https://plekstender.example.ts.net', login_url: null, https: true,
-  funnel_allowed: false, serve: true, funnel: false, error: null,
+  available: true,
+  state: 'Running',
+  url: 'https://plekstender.example.ts.net',
+  login_url: null,
+  https: true,
+  funnel_allowed: false,
+  serve: true,
+  funnel: false,
+  error: null,
 }
 const fetchMock = vi.fn()
 
@@ -16,7 +23,8 @@ function renderWith(status: Record<string, unknown>) {
     const action = new URL(input.url).pathname.match(/\/tailscale\/(.+)$/)?.[1]
     if (action === 'disconnect') current = { ...current, state: 'Stopped', disconnected: true }
     if (action === 'connect') current = { ...current, state: 'Running', disconnected: false }
-    if (action === 'sign-out') current = { ...current, state: 'NeedsLogin', url: null, login_url: 'https://login.tailscale.com/a/y', disconnected: false }
+    if (action === 'sign-out')
+      current = { ...current, state: 'NeedsLogin', url: null, login_url: 'https://login.tailscale.com/a/y', disconnected: false }
     return new Response(JSON.stringify(current), { headers: { 'content-type': 'application/json' } })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -65,7 +73,10 @@ it('says why Serve can’t work without an HTTPS certificate', async () => {
 })
 
 const posted = () =>
-  fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.method === 'POST').map((r) => new URL(r.url).pathname)
+  fetchMock.mock.calls
+    .map(([r]) => r as Request)
+    .filter((r) => r.method === 'POST')
+    .map((r) => new URL(r.url).pathname)
 
 it('disconnects and connects again, still signed in', async () => {
   renderWith({ disconnected: false })

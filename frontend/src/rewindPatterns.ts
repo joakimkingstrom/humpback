@@ -57,7 +57,10 @@ export function patternSvg(kind: PatternKind, base: string, a: string, b: string
         const rad = (28 - i) * step
         return `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${[base, a, b][i % 3]}"/>`
       }).join('')
-      return { tile: false, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${rings}</svg>` }
+      return {
+        tile: false,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${rings}</svg>`,
+      }
     }
     case 'waves': {
       const amp = 30 + r() * 40
@@ -65,11 +68,19 @@ export function patternSvg(kind: PatternKind, base: string, a: string, b: string
       const gap = 70 + Math.floor(r() * 40)
       const wave = (y: number) => {
         let d = `M-50 ${round(y)}`
-        for (let x = -50; x < 1100; x += len / 2) d += ` q${round(len / 4)} ${round(((x / (len / 2)) % 2 ? 1 : -1) * amp)} ${round(len / 2)} 0`
+        for (let x = -50; x < 1100; x += len / 2)
+          d += ` q${round(len / 4)} ${round(((x / (len / 2)) % 2 ? 1 : -1) * amp)} ${round(len / 2)} 0`
         return d
       }
-      const paths = Array.from({ length: Math.ceil(1100 / gap) }, (_, i) => `<path d="${wave(i * gap)}" fill="none" stroke="${i % 2 ? a : b}" stroke-width="${round(gap * (i % 2 ? 0.45 : 0.18))}" stroke-linecap="round"/>`).join('')
-      return { tile: false, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${paths}</svg>` }
+      const paths = Array.from(
+        { length: Math.ceil(1100 / gap) },
+        (_, i) =>
+          `<path d="${wave(i * gap)}" fill="none" stroke="${i % 2 ? a : b}" stroke-width="${round(gap * (i % 2 ? 0.45 : 0.18))}" stroke-linecap="round"/>`,
+      ).join('')
+      return {
+        tile: false,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${paths}</svg>`,
+      }
     }
     case 'chevrons': {
       const w = 60 + Math.floor(r() * 30)
@@ -93,7 +104,10 @@ export function patternSvg(kind: PatternKind, base: string, a: string, b: string
           return `<rect x="${x}" y="${y}" width="${size}" height="${round(size * 0.45)}" rx="${round(size * 0.22)}" fill="${fill}" transform="rotate(${turn} ${x} ${y})"/>`
         return `<path d="M${x} ${y} l${size} 0 l${round(-size / 2)} ${round(size * 0.87)} Z" fill="${fill}" transform="rotate(${turn} ${x} ${y})"/>`
       }).join('')
-      return { tile: false, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${shapes}</svg>` }
+      return {
+        tile: false,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"><rect width="1000" height="1000" fill="${base}"/>${shapes}</svg>`,
+      }
     }
   }
 }

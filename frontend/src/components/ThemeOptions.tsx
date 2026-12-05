@@ -65,8 +65,8 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
           {/* (Said in Settings; the header's menu keeps it short.) */}
           {about && (
             <span className="block text-xs text-muted">
-              The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing
-              slowly from track to track. Pausing keeps them; stopping goes back to your own.
+              The whole app takes its colours from the cover that's playing: the accent, and a tint of the background, changing slowly from
+              track to track. Pausing keeps them; stopping goes back to your own.
             </span>
           )}
         </span>
@@ -86,9 +86,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             ]}
             className="w-full"
           />
-          {background.mode === 'covers' && (
-            <p className="text-xs text-muted">Light covers in light mode, dark ones in dark mode.</p>
-          )}
+          {background.mode === 'covers' && <p className="text-xs text-muted">Light covers in light mode, dark ones in dark mode.</p>}
           {background.mode === 'colour' && (
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
               {FAMILIES.map(([key, label, swatch]) => (

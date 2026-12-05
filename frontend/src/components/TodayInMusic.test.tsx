@@ -15,8 +15,26 @@ const TODAY = {
     { kind: 'formed', year: 1985, years: 42, title: 'Radiohead', rating_key: 100, artist_key: 100, thumb: null },
   ],
   number_ones: [
-    { kind: 'number_one', year: 2017, text: 'Shape of You', artist: 'Ed Sheeran', chart: 'se', link: 'https://en.wikipedia.org/wiki/Shape_of_You', album_key: null, artist_key: null },
-    { kind: 'number_one', year: 1997, text: 'Paranoid Android', artist: 'Radiohead', chart: 'billboard', link: null, album_key: 200, artist_key: 100 },
+    {
+      kind: 'number_one',
+      year: 2017,
+      text: 'Shape of You',
+      artist: 'Ed Sheeran',
+      chart: 'se',
+      link: 'https://en.wikipedia.org/wiki/Shape_of_You',
+      album_key: null,
+      artist_key: null,
+    },
+    {
+      kind: 'number_one',
+      year: 1997,
+      text: 'Paranoid Android',
+      artist: 'Radiohead',
+      chart: 'billboard',
+      link: null,
+      album_key: 200,
+      artist_key: 100,
+    },
   ],
   events: [{ kind: 'event', year: 1991, text: 'A band plays a famous concert.', link: null }],
   films: [],
@@ -74,7 +92,10 @@ it("asks for the browser's day; each widget shows its own", async () => {
 })
 
 it('says when it is still looking', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ ...TODAY, library: [], number_ones: [], events: [], pending: true })),
+  )
   shown(<TodayMore serverId={1} />)
   expect(await screen.findByText(/Looking up today in music history/)).toBeTruthy()
 })
@@ -103,13 +124,34 @@ it('goes sideways where the widget is wider than a third: a column for each year
   const day = {
     ...TODAY,
     number_ones: [
-      { kind: 'number_one', year: 2016, text: 'Black Beatles', artist: 'Rae Sremmurd', chart: 'billboard', link: null, album_key: null, artist_key: null },
+      {
+        kind: 'number_one',
+        year: 2016,
+        text: 'Black Beatles',
+        artist: 'Rae Sremmurd',
+        chart: 'billboard',
+        link: null,
+        album_key: null,
+        artist_key: null,
+      },
       { kind: 'number_one', year: 2016, text: 'Call on Me', artist: 'Starley', chart: 'se', link: null, album_key: null, artist_key: null },
-      { kind: 'number_one', year: 2006, text: 'I Wanna Love You', artist: 'Akon', chart: 'billboard', link: null, album_key: null, artist_key: null },
+      {
+        kind: 'number_one',
+        year: 2006,
+        text: 'I Wanna Love You',
+        artist: 'Akon',
+        chart: 'billboard',
+        link: null,
+        album_key: null,
+        artist_key: null,
+      },
     ],
     films: [{ kind: 'film', year: 1991, text: 'A Film About a Band', link: null }],
   }
-  vi.stubGlobal('fetch', vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(day) : json({ id: 1, preferences: {} }))))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(day) : json({ id: 1, preferences: {} }))),
+  )
   // Two thirds of the page.
   shown(
     <RoomOf.Provider value={{ width: 900, height: 400, share: 0.66 }}>
@@ -138,7 +180,10 @@ it('goes sideways where the widget is wider than a third: a column for each year
 })
 
 it('stays a list at a third of the page', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(TODAY) : json({ id: 1, preferences: {} }))))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (req: Request) => (new URL(req.url).pathname === '/api/today' ? json(TODAY) : json({ id: 1, preferences: {} }))),
+  )
   shown(
     <RoomOf.Provider value={{ width: 480, height: 400, share: 0.32 }}>
       <TodayNumberOnes serverId={1} />

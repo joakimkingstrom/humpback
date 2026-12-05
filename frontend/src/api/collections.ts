@@ -19,7 +19,11 @@ export function usePlexCollection(serverId: number, key: number) {
     queryKey: ['servers', serverId, 'library', 'collections', key],
     enabled: serverId > 0 && key > 0,
     queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/library/collections/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } })),
+      unwrap(
+        api.GET('/api/servers/{server_id}/library/collections/{rating_key}', {
+          params: { path: { server_id: serverId, rating_key: key } },
+        }),
+      ),
     staleTime: 5 * 60_000,
   })
 }

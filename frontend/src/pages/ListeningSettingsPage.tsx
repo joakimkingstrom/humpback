@@ -43,8 +43,8 @@ function PlexPlaysCard() {
   return (
     <Card title="Plays from Plex">
       <p className="mb-4 text-sm text-muted">
-        Plekstender reads your servers' play history every 5 minutes, including plays from before
-        you connected. A Last.fm scrobble of the same play counts only once.
+        Plekstender reads your servers' play history every 5 minutes, including plays from before you connected. A Last.fm scrobble of the
+        same play counts only once.
       </p>
       {capture.isPending ? (
         <Spinner small />
@@ -90,9 +90,7 @@ function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
   return (
     <div className="space-y-2" aria-live="polite">
       <div className="flex justify-between gap-3 text-sm">
-        <span>
-          {job.status === 'queued' ? 'Waiting for the background worker…' : `Importing ${job.username}'s ${noun}…`}
-        </span>
+        <span>{job.status === 'queued' ? 'Waiting for the background worker…' : `Importing ${job.username}'s ${noun}…`}</span>
         {total > 0 && (
           <span className="text-muted tabular-nums">
             {formatCount(done)} / {formatCount(total)}
@@ -113,8 +111,8 @@ function ImportProgress({ job }: { job: Schemas['ListenImportOut'] }) {
         keeps={`Stop keeps the ${noun} imported so far; resuming carries on.`}
         cancel={
           <p>
-            The {noun} this import has added so far are removed from your history again (ones that were here
-            already stay). Importing again starts from the beginning.
+            The {noun} this import has added so far are removed from your history again (ones that were here already stay). Importing again
+            starts from the beginning.
           </p>
         }
       />
@@ -149,8 +147,7 @@ function LastImport({ job }: { job: Schemas['ListenImportOut'] }) {
   }
   return (
     <p className="text-sm text-muted">
-      Imported {when} from {job.username}: {formatCount(added)} new{' '}
-      {added === 1 ? 'listen' : 'listens'}
+      Imported {when} from {job.username}: {formatCount(added)} new {added === 1 ? 'listen' : 'listens'}
       {read > added && ` (${formatCount(read - added)} were already here)`}.{' '}
       <Link to="/history" className="text-accent underline">
         View history
@@ -164,8 +161,18 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
   const start = useStartLastFmImport()
   const [username, setUsername] = useState<string | null>(null)
 
-  if (status.isPending) return <Card title="Import from Last.fm"><Spinner small /></Card>
-  if (status.isError) return <Card title="Import from Last.fm"><Notice tone="error">{errorMessage(status.error)}</Notice></Card>
+  if (status.isPending)
+    return (
+      <Card title="Import from Last.fm">
+        <Spinner small />
+      </Card>
+    )
+  if (status.isError)
+    return (
+      <Card title="Import from Last.fm">
+        <Notice tone="error">{errorMessage(status.error)}</Notice>
+      </Card>
+    )
   const { available, active, last } = status.data
   const name = username ?? status.data.username ?? ''
   const valid = /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(name.trim())
@@ -180,13 +187,13 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
     <Card title="Import from Last.fm">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Copies your scrobbles into your listening history here. Nothing is changed on Last.fm or in
-          Plex. Running it again only fetches scrobbles added since the last import.
+          Copies your scrobbles into your listening history here. Nothing is changed on Last.fm or in Plex. Running it again only fetches
+          scrobbles added since the last import.
         </p>
         {BEFORE_LASTFM_PRO && (
           <Notice tone="warn">
-            From 1 December 2026, Last.fm only lets apps read scrobbles if the app's API key belongs to
-            a Last.fm Pro subscriber. Import before then to be safe.
+            From 1 December 2026, Last.fm only lets apps read scrobbles if the app's API key belongs to a Last.fm Pro subscriber. Import
+            before then to be safe.
           </Notice>
         )}
         {!available ? (
@@ -226,9 +233,7 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
                 {repeat ? 'Import new scrobbles' : 'Import'}
               </Button>
             </form>
-            <p className="text-xs text-muted">
-              Your profile's recent listening must be public (Last.fm → Settings → Privacy).
-            </p>
+            <p className="text-xs text-muted">Your profile's recent listening must be public (Last.fm → Settings → Privacy).</p>
           </>
         )}
         {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
@@ -242,8 +247,18 @@ export function ListenBrainzImportCard() {
   const start = useStartListenBrainzImport()
   const [username, setUsername] = useState<string | null>(null)
 
-  if (status.isPending) return <Card title="Import from ListenBrainz"><Spinner small /></Card>
-  if (status.isError) return <Card title="Import from ListenBrainz"><Notice tone="error">{errorMessage(status.error)}</Notice></Card>
+  if (status.isPending)
+    return (
+      <Card title="Import from ListenBrainz">
+        <Spinner small />
+      </Card>
+    )
+  if (status.isError)
+    return (
+      <Card title="Import from ListenBrainz">
+        <Notice tone="error">{errorMessage(status.error)}</Notice>
+      </Card>
+    )
   const { active, last } = status.data
   const name = username ?? status.data.username ?? ''
   const valid = /^[^/?#\s][^/?#]{0,63}$/.test(name.trim())
@@ -258,9 +273,8 @@ export function ListenBrainzImportCard() {
     <Card title="Import from ListenBrainz">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Copies a ListenBrainz user's public listens into your history. Useful after 1 December if
-          you've moved your Last.fm history to ListenBrainz with its own importer. Listens you also
-          have from Last.fm or Plex count once.
+          Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to
+          ListenBrainz with its own importer. Listens you also have from Last.fm or Plex count once.
         </p>
         {active ? (
           <ImportProgress job={active} />
@@ -332,9 +346,8 @@ export function ListenBrainzCard() {
           <a href="https://listenbrainz.org" target="_blank" rel="noreferrer" className="text-accent underline">
             ListenBrainz
           </a>{' '}
-          a few minutes after they finish. If another app already scrobbles your Plex plays to
-          ListenBrainz, leave this off to avoid doubles. Older plays and imported Last.fm scrobbles
-          can be sent once connected.
+          a few minutes after they finish. If another app already scrobbles your Plex plays to ListenBrainz, leave this off to avoid
+          doubles. Older plays and imported Last.fm scrobbles can be sent once connected.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -354,8 +367,7 @@ export function ListenBrainzCard() {
         ) : (
           <>
             <p className="text-sm">
-              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)}{' '}
-              {s.sent === 1 ? 'play' : 'plays'} sent
+              Connected as <span className="font-medium">{s.username}</span>. {formatCount(s.sent)} {s.sent === 1 ? 'play' : 'plays'} sent
               {s.last_submitted_at && `, the last ${formatRelative(s.last_submitted_at)}`}
               {s.pending > 0 && `; ${formatCount(s.pending)} waiting`}.
             </p>
@@ -390,9 +402,8 @@ function SendHistory() {
       ) : (
         <>
           <p className="text-sm text-muted">
-            Sends every listen in Plekstender (Plex plays and imported Last.fm scrobbles, each play once). Listens
-            already on ListenBrainz, including ones from its own Last.fm import, are left out, so it's safe to run
-            again later.
+            Sends every listen in Plekstender (Plex plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
+            including ones from its own Last.fm import, are left out, so it's safe to run again later.
           </p>
           {last?.status === 'succeeded' && (
             <p className="text-sm">
@@ -482,7 +493,13 @@ function ConfirmDelete({ label, source }: { label: string; source: ListenSource 
           </Button>
         </div>
       ) : (
-        <Button variant="danger" onClick={() => { setResult(null); setConfirming(true) }}>
+        <Button
+          variant="danger"
+          onClick={() => {
+            setResult(null)
+            setConfirming(true)
+          }}
+        >
           {label}
         </Button>
       )}
@@ -497,8 +514,7 @@ function DeleteHistoryCard() {
     <Card title="Your history">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Deleting removes listens from Plekstender only. Last.fm, ListenBrainz, and Plex keep their own
-          copies.
+          Deleting removes listens from Plekstender only. Last.fm, ListenBrainz, and Plex keep their own copies.
         </p>
         <div className="flex flex-wrap gap-4">
           <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
@@ -522,9 +538,9 @@ function SkipsCard() {
     <Card title="Skips">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          While something plays in Plex, Plekstender notes how far each track gets. A play counts as skipped when less
-          than this much of the track was heard and another track started straight after on the same player. Pausing, or
-          stopping with nothing after, isn’t a skip. Used for "Most skipped" on History.
+          While something plays in Plex, Plekstender notes how far each track gets. A play counts as skipped when less than this much of the
+          track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a
+          skip. Used for "Most skipped" on History.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Stepper label="Skip threshold" value={current} min={10} max={95} onChange={setValue} invalid={!valid} />
@@ -533,9 +549,7 @@ function SkipsCard() {
             variant="primary"
             disabled={!valid || current === saved}
             busy={save.isPending}
-            onClick={() =>
-              save.mutate({ skip_threshold: current }, { onSuccess: () => setValue(null) })
-            }
+            onClick={() => save.mutate({ skip_threshold: current }, { onSuccess: () => setValue(null) })}
           >
             Save
           </Button>

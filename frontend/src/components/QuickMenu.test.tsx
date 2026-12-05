@@ -21,7 +21,8 @@ beforeEach(() => {
       }
       if (url === '/api/servers/5/ratings/300') return json({ rating_key: 300, item_type: 'track', user_rating: 6 })
       if (url === '/api/servers/5/playlists') return json([{ id: 4, name: 'Rainy Sunday' }])
-      if (url === '/api/servers/5/library/albums/200') return json({ rating_key: 200, title: 'OK Computer', tracks: [{ rating_key: 300 }, { rating_key: 301 }] })
+      if (url === '/api/servers/5/library/albums/200')
+        return json({ rating_key: 200, title: 'OK Computer', tracks: [{ rating_key: 300 }, { rating_key: 301 }] })
       return json({ detail: 'no' }, 404)
     }),
   )
@@ -59,7 +60,10 @@ it("makes a new playlist of an album's songs", async () => {
   fireEvent.change(screen.getByRole('textbox', { name: "The new playlist's name" }), { target: { value: 'Mine' } })
   fireEvent.click(screen.getByRole('button', { name: 'Make it' }))
   await waitFor(() => expect(posted).toHaveLength(1))
-  expect(posted[0]).toMatchObject({ url: '/api/servers/5/playlists', body: { name: 'Mine', definition: { tracks: [300, 301], order: 'listed' } } })
+  expect(posted[0]).toMatchObject({
+    url: '/api/servers/5/playlists',
+    body: { name: 'Mine', definition: { tracks: [300, 301], order: 'listed' } },
+  })
   expect(await screen.findByText('Added to Mine')).toBeTruthy()
 })
 
@@ -78,5 +82,6 @@ it('says which of its choices open another site', () => {
   show()
   act(() => openQuickMenu({ kind: 'outside', serverId: 5, title: 'Paramore' }, { x: 10, y: 10 }))
   // (An icon at the row's end: the choice's own, and the one that says it leaves the app.)
-  for (const name of ['Open on Last.fm', 'Find gigs on Songkick']) expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
+  for (const name of ['Open on Last.fm', 'Find gigs on Songkick'])
+    expect(screen.getByRole('menuitem', { name }).querySelectorAll('svg')).toHaveLength(2)
 })
