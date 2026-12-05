@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import unicodedata
+from functools import lru_cache
 from typing import Any
 
 Item = dict[str, Any]
@@ -77,8 +78,10 @@ def core_title(title: str) -> str:
     return fold(text) or normalise_title(title)
 
 
+@lru_cache(maxsize=65536)
 def normalise_artist(name: str) -> str:
-    """Key for matching artist names across sources: "The Beatles" == "beatles"."""
+    """Key for matching artist names across sources: "The Beatles" == "beatles". (Asked for
+    the same names over and over, tens of thousands a request in places, so remembered.)"""
     text = fold(name)
     return text.removeprefix("the ") or text or name.strip().lower()
 
