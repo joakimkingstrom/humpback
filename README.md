@@ -140,8 +140,10 @@ Checks:
 cd backend && uv run ruff check . && uv run mypy && \
   TEST_DATABASE_URL=postgresql://…/plekstender_test uv run pytest   # wipes that database
   # (quicker: add -n auto; each worker then makes and wipes a database of its own, …_test_gw0 and so on)
-cd frontend && npm run lint && npm run typecheck && npm test
+cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test
 ```
+
+Formatting: `uv run ruff format` in `backend`, `npm run format` (Prettier) in `frontend`.
 
 After changing API routes or schemas, regenerate the frontend types with `npm run gen:api`.
 New database migrations: `cd backend && uv run alembic revision --autogenerate -m "…"`.
