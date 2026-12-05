@@ -15097,7 +15097,10 @@ export interface components {
         ShareLinkOut: {
             /** Id */
             id: number;
-            /** Token */
+            /**
+             * Token
+             * @description What its address ends in. Empty when it can't be read any more (the app's secret key has changed since it was made); the link can still be revoked.
+             */
             token: string;
             /** Kind */
             kind: string;
