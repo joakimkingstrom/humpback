@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # The web app stops a query that has run for this many seconds (0: never), so one that
     # runs away doesn't keep a connection and a processor busy. Background jobs aren't limited.
     db_statement_timeout: int = Field(default=60, ge=0)
+    # How many processes the web app runs as (WEB_WORKERS): each uses one processor core at
+    # most, so more of them serve more people at once (about 25 a process, clicking at the
+    # same moment). They share DB_POOL_SIZE and DB_POOL_OVERFLOW between them.
+    web_workers: int = Field(default=1, ge=1, le=32)
     postgres_user: str = "plekstender"
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "plekstender"

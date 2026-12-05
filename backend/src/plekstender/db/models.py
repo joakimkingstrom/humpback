@@ -1620,6 +1620,35 @@ class ShareLink(Base):
     last_opened_at: Mapped[dt.datetime | None]
     listened_s: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     bytes_sent: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # What it has sent on `bytes_day` (UTC), for its allowance a day: kept here, not in the
+    # web process's memory, so several web processes count together.
+    bytes_day: Mapped[dt.date | None] = mapped_column(Date)
+    bytes_today: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class SharePlayStart(Base):
+    """When someone last started a track on a link (a keyed hash of their address, as
+    ShareVisitor's): the same track started again within a minute isn't another play. Old
+    rows are cleared away by the hourly clean-up; gone with the link."""
+
+    __tablename__ = "share_play_starts"
+    __table_args__ = (PrimaryKeyConstraint("link_id", "track", "visitor"),)
+
+    link_id: Mapped[int] = mapped_column(ForeignKey("share_links.id", ondelete="CASCADE"))
+    track: Mapped[int]
+    visitor: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[dt.datetime]
+
+
+class RateGate(Base):
+    """An outside service that allows a request every so often (MusicBrainz: one a second):
+    the next moment one may be made, taken by whichever process asks (`shared.gate`), so the
+    web app's processes and the worker keep to the limit together."""
+
+    __tablename__ = "rate_gates"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    next_at: Mapped[dt.datetime]
 
 
 class ShareVisitor(Base):
@@ -1635,6 +1664,8 @@ class ShareVisitor(Base):
     country_code: Mapped[str | None] = mapped_column(String(2))
     first_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
     last_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    # When an opening of theirs last counted (again within half an hour doesn't).
+    opened_at: Mapped[dt.datetime | None]
 
 
 class Mix(Base):

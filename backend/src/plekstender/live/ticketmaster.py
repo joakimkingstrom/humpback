@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import time
 from typing import Any
 
 import httpx
 
+from plekstender import shared
 from plekstender.live.events import Event, Performer, prices
 from plekstender.live.jambase import USER_AGENT
 
@@ -26,7 +26,6 @@ STATUS = {"cancelled": "cancelled", "canceled": "cancelled", "postponed": "postp
           "rescheduled": "rescheduled"}  # fmt: skip
 
 _lock = asyncio.Lock()
-_last = 0.0
 
 
 class TicketmasterError(Exception):
@@ -78,12 +77,8 @@ def _fault(resp: httpx.Response) -> str:
 async def _get(
     http: httpx.AsyncClient, url: str, api_key: str, params: dict[str, Any]
 ) -> dict[str, Any]:
-    global _last
     async with _lock:
-        wait = _last + INTERVAL - time.monotonic()
-        if wait > 0:
-            await asyncio.sleep(wait)
-        _last = time.monotonic()
+        await shared.gate("ticketmaster", INTERVAL)
     try:
         resp = await http.get(
             url,

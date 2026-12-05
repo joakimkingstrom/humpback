@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import re
-import time
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 
-from plekstender import musicbrainz
+from plekstender import musicbrainz, shared
 from plekstender.artwork.fetch import USER_AGENT
 from plekstender.sync.parse import normalise_artist
 
@@ -84,7 +83,6 @@ async def fanart_logos(
 # --- MusicBrainz ----------------------------------------------------------------------------
 
 _mb_lock = asyncio.Lock()
-_mb_last = 0.0
 MB_INTERVAL = 1.1  # MusicBrainz allows one request per second
 
 
@@ -92,12 +90,10 @@ async def musicbrainz_search(
     http: httpx.AsyncClient, base_url: str, entity: str, query: str, limit: int = 5
 ) -> dict[str, Any]:
     """A MusicBrainz search, at most one request a second (as it asks)."""
-    global _mb_last
     agent = musicbrainz.user_agent(await musicbrainz.contact())
     async with _mb_lock:
-        wait = MB_INTERVAL - (time.monotonic() - _mb_last)
-        if wait > 0:
-            await asyncio.sleep(wait)
+        # (The same turns as plekstender.musicbrainz takes: it's one service.)
+        await shared.gate("musicbrainz", MB_INTERVAL)
         try:
             resp = await http.get(
                 f"{base_url.rstrip('/')}/{entity}",
@@ -107,8 +103,6 @@ async def musicbrainz_search(
             )
         except httpx.HTTPError as exc:
             raise SourceError("Could not reach MusicBrainz.") from exc
-        finally:
-            _mb_last = time.monotonic()
     if resp.status_code != 200:
         raise SourceError(f"MusicBrainz is unavailable (HTTP {resp.status_code}).")
     data = resp.json()

@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from plekstender import shared
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 
@@ -159,13 +162,18 @@ def queue_of(container: dict[str, Any]) -> Queue:
 _locks: dict[tuple[str, int], asyncio.Lock] = {}
 
 
-def queue_lock(server: str, queue_id: int) -> asyncio.Lock:
-    """The lock for one queue on one server (the ones nobody holds are let go of now and
-    then, so this doesn't grow)."""
+@asynccontextmanager
+async def queue_lock(server: str, queue_id: int) -> AsyncIterator[None]:
+    """One writer at a time for one queue on one server: within this process (a lock of its
+    own: the ones nobody holds are let go of now and then, so this doesn't grow), and across
+    the web app's processes (`shared.lock`), since two requests from one player can land in
+    two of them."""
     if len(_locks) > 512:
-        for k in [k for k, lock in _locks.items() if not lock.locked()]:
+        for k in [k for k, held in _locks.items() if not held.locked()]:
             del _locks[k]
-    return _locks.setdefault((server, queue_id), asyncio.Lock())
+    async with _locks.setdefault((server, queue_id), asyncio.Lock()):
+        async with shared.lock(f"queue:{server}:{queue_id}"):
+            yield
 
 
 def _in_order(ids: list[int], wanted: list[int]) -> bool:

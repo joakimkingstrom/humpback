@@ -18,11 +18,9 @@ gig, by a daily job; they aren't made again either.
 
 from __future__ import annotations
 
-import asyncio
 import calendar
 import datetime as dt
 import logging
-import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -32,6 +30,7 @@ import httpx
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import shared
 from plekstender.config import Settings
 from plekstender.db.instance import get_setlistfm_api_key
 from plekstender.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
@@ -64,8 +63,6 @@ def bill_names(names: list[str]) -> str:
 
 MAX_MISSING = 50  # setlist songs not in the library, listed on the playlist's card
 SETLISTFM_INTERVAL = 0.6  # its limit is about two requests a second
-
-_last_request = 0.0
 
 
 def setlist_links(setlists: list[dict[str, Any]] | None) -> list[dict[str, str]]:
@@ -150,14 +147,8 @@ def nice_date(day: dt.date) -> str:
 
 async def _search(http: httpx.AsyncClient, settings: Settings, key: str, **query: Any) -> list[Any]:
     """setlist.fm's setlist search, a request at a time at its pace."""
-    global _last_request
-    wait = _last_request + SETLISTFM_INTERVAL - time.monotonic()
-    if wait > 0:
-        await asyncio.sleep(wait)
-    try:
-        found, _ = await setlistfm_search(http, settings.setlistfm_api_url, key, **query)
-    finally:
-        _last_request = time.monotonic()
+    await shared.gate("setlistfm", SETLISTFM_INTERVAL)
+    found, _ = await setlistfm_search(http, settings.setlistfm_api_url, key, **query)
     return found
 
 

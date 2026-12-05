@@ -9,7 +9,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi import FastAPI
 
-from plekstender import origins, sharing
+from plekstender import origins
 from tests.fakes import CSRF, FakePlex, sample_image, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -20,7 +20,6 @@ pytestmark = pytest.mark.db
 def _fresh() -> Iterator[None]:
     yield
     origins.forget()
-    sharing.forget_counts()
 
 
 async def test_mixes_kept_and_found(app: FastAPI, plex: FakePlex) -> None:

@@ -76,7 +76,11 @@ class CSRFMiddleware:
                 return
             origin = headers.get("origin")
             # APP_URL's address, EXTRA_ORIGINS, or the Tailscale one (plekstender.origins).
-            if origin is not None and origin.lower() not in origins.allowed(self.settings):
+            if (
+                origin is not None
+                and origin.lower() not in origins.allowed(self.settings)
+                and not await origins.learnt(origin)
+            ):
                 if self._wrong_scheme(origin):
                     await _reject(
                         send,
