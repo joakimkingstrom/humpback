@@ -25,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.library import _like, visible
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     ArtworkArtistOut,
@@ -67,6 +66,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
+from plekstender.library.queries import like_pattern, visible
 from plekstender.plex.tv import PlexError
 from plekstender.sync.parse import epoch
 from plekstender.worker import (
@@ -232,7 +232,7 @@ async def list_artists(
         ).all()
     )
     if q:
-        joined = joined.where(Artist.title.ilike(_like(q), escape="\\"))
+        joined = joined.where(Artist.title.ilike(like_pattern(q), escape="\\"))
     if status_filter:
         joined = joined.where(current == status_filter)
     total = await db.scalar(select(func.count()).select_from(joined.subquery())) or 0

@@ -31,7 +31,7 @@ from plekstender.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from plekstender.api.routes.library import IMAGE_PATH, visible
+from plekstender.api.routes.library.base import IMAGE_PATH
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -70,6 +70,7 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
+from plekstender.library.queries import visible
 from plekstender.player import transcode
 from plekstender.player.lyrics import RANK
 from plekstender.player.lyrics import Kind as LyricsKind

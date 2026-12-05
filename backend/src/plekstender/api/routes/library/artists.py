@@ -1,0 +1,760 @@
+"""Artists: the list, and an artist's page and its parts (neighbours, appears on, covers,
+members, links, sounds like)."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import re
+from typing import Annotated, Any, Literal
+
+import httpx
+from fastapi import HTTPException, Query, Response, status
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tuple_
+
+from plekstender import band_members, musicbrainz
+from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.ratelimit import rate_limit
+from plekstender.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
+from plekstender.api.routes.library.parts import (
+    TzQuery,
+    _albums,
+    _albums_with_lyrics,
+    _cover_of,
+    _listens_out,
+    _originals,
+    _tags_for,
+    _title_norms,
+    _top_tracks,
+    _with_covers,
+    _with_listens,
+    _with_lyrics,
+    _with_seen_live,
+    _zone,
+)
+from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.schemas import (
+    AppearsOnAlbum,
+    AppearsOnOut,
+    AppearsOnSong,
+    ArtistCover,
+    ArtistCoversOut,
+    ArtistDetail,
+    ArtistFanartOut,
+    ArtistLinksOut,
+    ArtistNeighbourOut,
+    ArtistNeighboursOut,
+    ArtistPage,
+    BandMemberOut,
+    BandMembersOut,
+    CoveredSong,
+    SimilarArtistOut,
+)
+from plekstender.appears_on import credits
+from plekstender.artist_countries import ArtistKey, artist_country, countries_for
+from plekstender.countries import NAMES as COUNTRY_NAMES
+from plekstender.db.instance import get_fanart_api_key
+from plekstender.db.models import (
+    Album,
+    Artist,
+    ArtistArtwork,
+    BandMembers,
+    SimilarArtist,
+    SongCover,
+    Track,
+    UserServer,
+)
+from plekstender.history import stats
+from plekstender.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
+from plekstender.plex.tv import PlexError
+from plekstender.sync.parse import normalise_artist
+from plekstender.worker import enqueue_band_members
+
+
+@router.get("/library/artists", response_model=ArtistPage)
+async def list_artists(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    q: str | None = Query(default=None, max_length=200),
+    tag: int | None = None,
+    sort: ArtistSort = "title",
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=60, ge=1, le=200),
+) -> ArtistPage:
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Artist, user.id, us)
+    filters: list[ColumnElement[bool]] = list(where)
+    if q:
+        filters.append(Artist.title.ilike(like_pattern(q), escape="\\"))
+    if tag is not None:
+        filters.append(artist_has_tag(us.server_id, tag))
+
+    if sort == "country":
+        return await _artists_by_country(db, user.id, us, filters, offset, limit)
+
+    orders: dict[str, list[Any]] = {
+        "title": [func.lower(func.coalesce(Artist.title_sort, Artist.title))],
+        "popularity": [Artist.popularity.desc().nulls_last()],
+        "plays": [plays_of(state).desc()],
+        "rating": [state.user_rating.desc().nulls_last()],
+        "added": [Artist.added_at.desc().nulls_last()],
+    }
+    order = orders[sort]
+
+    total = await db.scalar(
+        select(func.count()).select_from(Artist).join(state, cond).where(*filters)
+    )
+    rows = await db.execute(
+        select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+        .join(state, cond)
+        .where(*filters)
+        .order_by(*order, Artist.rating_key)
+        .offset(offset)
+        .limit(limit)
+    )
+    return ArtistPage(
+        items=[artist_summary(r) for r in rows.all()],
+        total=total or 0,
+        offset=offset,
+        limit=limit,
+    )
+
+
+async def _artists_by_country(
+    db: DbDep,
+    user_id: int,
+    us: UserServer,
+    filters: list[ColumnElement[bool]],
+    offset: int,
+    limit: int,
+) -> ArtistPage:
+    """The artists by country, A to Z by its name (those with no country, not known yet, last),
+    then by name. A country is Plex's, else MusicBrainz's, which isn't a column, so the order is
+    worked out for the whole list (names only) and the page cut from it."""
+    state, cond, _ = visible(Artist, user_id, us)
+    name_order = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    everyone = (
+        await db.execute(
+            select(Artist.rating_key, Artist.title, Artist.mbid, Artist.name_key)
+            .join(state, cond)
+            .where(*filters)
+            .order_by(name_order, Artist.rating_key)
+        )
+    ).all()
+    found, _pending = await countries_for(db, us.server_id, [ArtistKey(*r) for r in everyone])
+    # The name order above is kept within a country (the sort is stable).
+    ordered = sorted(
+        (r[0] for r in everyone),
+        key=lambda k: (
+            k not in found,
+            COUNTRY_NAMES.get(found.get(k, ""), found.get(k, "")).lower(),
+        ),
+    )
+    page = ordered[offset : offset + limit]
+    rows = await db.execute(
+        select(Artist, state.user_rating, plays_of(state), album_count(user_id, us))
+        .join(state, cond)
+        .where(*filters, Artist.rating_key.in_(page))
+    )
+    by_key = {r[0].rating_key: r for r in rows.all()}
+    items = []
+    for key in page:
+        if key in by_key:
+            item = artist_summary(by_key[key])
+            item.country_code = found.get(key)
+            items.append(item)
+    return ArtistPage(items=items, total=len(ordered), offset=offset, limit=limit)
+
+
+@router.get("/library/artists/{rating_key}/neighbours", response_model=ArtistNeighboursOut)
+async def artist_neighbours(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> ArtistNeighboursOut:
+    """The artists just before and after this one, by name as the library lists them (to
+    step through artist pages)."""
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Artist, user.id, us)
+    name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    here = (
+        await db.execute(
+            select(name, Artist.rating_key)
+            .join(state, cond)
+            .where(*where, Artist.rating_key == rating_key)
+        )
+    ).first()
+    if here is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    key = tuple_(name, Artist.rating_key)
+    at = tuple_(literal(here[0]), literal(here[1]))
+
+    async def one(before: bool) -> ArtistNeighbourOut | None:
+        order = (name.desc(), Artist.rating_key.desc()) if before else (name, Artist.rating_key)
+        row = (
+            await db.execute(
+                select(Artist.rating_key, Artist.title)
+                .join(state, cond)
+                .where(*where, key < at if before else key > at)
+                .order_by(*order)
+                .limit(1)
+            )
+        ).first()
+        return ArtistNeighbourOut(rating_key=row[0], title=row[1]) if row else None
+
+    return ArtistNeighboursOut(previous=await one(True), next=await one(False))
+
+
+@router.get("/library/artists/{rating_key}/appears-on", response_model=AppearsOnOut)
+async def get_artist_appears_on(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> AppearsOnOut:
+    """Others' albums the artist is on: compilations of several artists, and songs that credit
+    them as a guest (in the track artist, or in the title: "Song (feat. Them)")."""
+    us = await get_user_server(db, user, server_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    artist = await db.scalar(
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+    )
+    if artist is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    key = normalise_artist(artist.title)
+    # A rough match in SQL (the name's longest word), then the exact one.
+    words = sorted(re.findall(r"\w+", artist.title.lower()), key=len, reverse=True)
+    rough: list[ColumnElement[bool]] = [Track.artist_key == key]
+    if words:
+        like = like_pattern(words[0])
+        rough += [
+            Track.original_title.ilike(like, escape="\\"),
+            Track.title.ilike(like, escape="\\"),
+        ]
+    t_state, t_cond, t_where = visible(Track, user.id, us)
+    rows = (
+        await db.execute(
+            select(
+                Track.rating_key,
+                Track.title,
+                Track.artist_key,
+                Track.original_title,
+                Track.album_rating_key,
+                Track.disc,
+                Track.number,
+            )
+            .join(t_state, t_cond)
+            .where(
+                *t_where,
+                Track.album_rating_key.is_not(None),
+                # Not on their own albums.
+                or_(Track.artist_rating_key.is_(None), Track.artist_rating_key != rating_key),
+                or_(*rough),
+            )
+        )
+    ).all()
+    # The library's artists, whose names aren't split: "Simon & Garfunkel" isn't "Simon".
+    known = frozenset(
+        k
+        for k in await db.scalars(
+            select(Artist.name_key).where(Artist.server_id == us.server_id).distinct()
+        )
+        if k
+    )
+    songs: dict[int, list[Any]] = {}
+    for row in rows:
+        if credits(key, row.artist_key, row.original_title, row.title, known):
+            songs.setdefault(row.album_rating_key, []).append(row)
+    if not songs:
+        return AppearsOnOut(albums=[])
+    summaries = {
+        a.rating_key: a for a in await _albums(db, user.id, us, Album.rating_key.in_(list(songs)))
+    }
+    album_artists = (
+        await db.execute(
+            select(Album.rating_key, Album.artist_rating_key, Artist.title)
+            .outerjoin(
+                Artist,
+                and_(
+                    Artist.server_id == Album.server_id,
+                    Artist.rating_key == Album.artist_rating_key,
+                ),
+            )
+            .where(Album.server_id == us.server_id, Album.rating_key.in_(list(songs)))
+        )
+    ).all()
+    albums = [
+        AppearsOnAlbum(
+            **summaries[album_key].model_dump(),
+            artist_rating_key=artist_key,
+            artist_title=artist_title,
+            songs=[
+                AppearsOnSong(rating_key=r.rating_key, title=r.title)
+                for r in sorted(songs[album_key], key=lambda r: (r.disc or 1, r.number or 0))
+            ],
+        )
+        for album_key, artist_key, artist_title in album_artists
+        if album_key in summaries
+    ]
+    albums.sort(key=lambda a: (-(a.year or 0), a.title.lower()))
+    return AppearsOnOut(albums=albums)
+
+
+@router.get("/library/artists/{rating_key}/covers", response_model=ArtistCoversOut)
+async def get_artist_covers(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> ArtistCoversOut:
+    """The artist's covers of other people's songs, and their songs others covered, as Cover
+    songs found them in the library."""
+    us = await get_user_server(db, user, server_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    artist = await db.scalar(
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+    )
+    if artist is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    key = normalise_artist(artist.title)
+    t_state, t_cond, t_where = visible(Track, user.id, us)
+    with_album = and_(
+        Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
+    )
+    decided = (SongCover.status == "cover", SongCover.original_url.is_not(None))
+
+    def oldest(rows: Any, song: Any) -> list[Any]:
+        """One row per song: its oldest release."""
+        firsts: dict[Any, Any] = {}
+        for row in sorted(rows, key=lambda r: (r.year if r.year is not None else 9999, r.rk)):
+            firsts.setdefault(song(row), row)
+        return list(firsts.values())
+
+    # Their covers.
+    mine = oldest(
+        (
+            await db.execute(
+                select(
+                    Track.rating_key.label("rk"),
+                    Track.title,
+                    Track.title_norm,
+                    Track.artist_key,
+                    Track.original_title.label("track_artist"),
+                    Track.album_rating_key,
+                    Album.title.label("album_title"),
+                    Album.year,
+                    SongCover,
+                )
+                .join(t_state, t_cond)
+                .join(
+                    SongCover,
+                    and_(
+                        SongCover.artist_key == Track.artist_key,
+                        SongCover.title_norm == Track.title_norm,
+                    ),
+                )
+                .outerjoin(Album, with_album)
+                # Their songs: on their albums, whoever the track credits ("Elvis Presley & the
+                # Jordanaires"), or credited to them on others' (a compilation).
+                .where(
+                    *t_where,
+                    or_(Track.artist_rating_key == rating_key, Track.artist_key == key),
+                    *decided,
+                )
+            )
+        ).all(),
+        lambda r: r.title_norm,
+    )
+    # Their songs, covered: covers whose original artist is them (a rough match in SQL, then
+    # the exact one), and those covers' recordings in the library.
+    words = sorted(re.findall(r"\w+", artist.title.lower()), key=len, reverse=True)
+    theirs = []
+    if words:
+        theirs = [
+            c
+            for c in await db.scalars(
+                select(SongCover).where(
+                    *decided, SongCover.original_artist.ilike(like_pattern(words[0]), escape="\\")
+                )
+            )
+            if c.original_artist and normalise_artist(c.original_artist) == key
+        ]
+    by_song = {(c.artist_key, c.title_norm): c for c in theirs if c.artist_key != key}
+    covered = []
+    if by_song:
+        covered = (
+            oldest(
+                (
+                    await db.execute(
+                        select(
+                            Track.rating_key.label("rk"),
+                            Track.title,
+                            Track.title_norm,
+                            Track.artist_key,
+                            Track.original_title.label("track_artist"),
+                            Track.artist_rating_key,
+                            Track.album_rating_key,
+                            Album.title.label("album_title"),
+                            Album.year,
+                        )
+                        .join(t_state, t_cond)
+                        .outerjoin(Album, with_album)
+                        .where(
+                            *t_where, tuple_(Track.artist_key, Track.title_norm).in_(list(by_song))
+                        )
+                    )
+                ).all(),
+                lambda r: (r.artist_key, r.title_norm),
+            )
+            if by_song
+            else []
+        )
+    # Who covered them, and who the covers credit when it isn't the page's artist (Various
+    # Artists, "Radiohead & Friends"): the artists in the library, by name.
+    names: dict[str, tuple[int, str]] = {}
+    credited = {r.artist_key for r in covered} | {r.artist_key for r in mine if r.artist_key != key}
+    if credited:
+        names = {
+            k: (rk, title)
+            for k, rk, title in (
+                await db.execute(
+                    select(Artist.name_key, Artist.rating_key, Artist.title)
+                    .join(a_state, a_cond)
+                    .where(*a_where, Artist.name_key.in_(credited))
+                )
+            ).all()
+            if k is not None
+        }
+    originals = await _originals(
+        db,
+        user.id,
+        us,
+        {
+            (r.SongCover.original_artist, r.SongCover.original_title)
+            for r in mine
+            if r.SongCover.original_artist
+        }
+        | {(artist.title, by_song[(r.artist_key, r.title_norm)].original_title) for r in covered},
+    )
+    out_mine = [
+        ArtistCover(
+            rating_key=r.rk,
+            title=r.title,
+            artist=(r.track_artist or (names[r.artist_key][1] if r.artist_key in names else None))
+            if r.artist_key != key
+            else None,
+            artist_rating_key=names[r.artist_key][0]
+            if r.artist_key != key and r.artist_key in names
+            else None,
+            album_rating_key=r.album_rating_key,
+            album_title=r.album_title,
+            year=r.year,
+            cover_of=_cover_of(
+                r.SongCover,
+                originals.get((r.SongCover.original_artist, r.SongCover.original_title))
+                if r.SongCover.original_artist
+                else None,
+            ),
+        )
+        for r in mine
+    ]
+    out_covered = []
+    for r in covered:
+        cover = by_song[(r.artist_key, r.title_norm)]
+        own = originals.get((artist.title, cover.original_title))
+        who = names.get(r.artist_key)
+        out_covered.append(
+            CoveredSong(
+                rating_key=r.rk,
+                title=r.title,
+                artist=r.track_artist or (who[1] if who else None),
+                artist_rating_key=who[0] if who else None,
+                album_rating_key=r.album_rating_key,
+                album_title=r.album_title,
+                year=r.year,
+                original_title=cover.original_title,
+                original_rating_key=own.rating_key if own else None,
+                original_album_rating_key=own.album_rating_key if own else None,
+                original_versions=own.versions if own else 0,
+                cover_url=cover.performance_url,
+                source=cover.source,
+            )
+        )
+    return ArtistCoversOut(covers=out_mine, covered=out_covered)
+
+
+@router.get("/library/artists/{rating_key}/members", response_model=BandMembersOut)
+async def get_artist_members(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> BandMembersOut:
+    """A band's members, current ones first, with a short Wikipedia summary and photo each.
+    Looked up by the worker the first time (and once a month): "looking" until then."""
+    us = await get_user_server(db, user, server_id)
+    a_state, a_cond, a_where = visible(Artist, user.id, us)
+    artist = await db.scalar(
+        select(Artist).join(a_state, a_cond).where(*a_where, Artist.rating_key == rating_key)
+    )
+    if artist is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    if not artist.mbid or not musicbrainz.MBID.fullmatch(artist.mbid):
+        return BandMembersOut(status="none", members=[])
+    row = await db.get(BandMembers, artist.mbid)
+    if band_members.due(row, dt.datetime.now(dt.UTC)):
+        await enqueue_band_members(artist.mbid)
+    if row is None:
+        return BandMembersOut(status="looking", members=[])
+    if not row.is_group:
+        return BandMembersOut(status="none", members=[])
+    # Members who are artists in the library too (by MusicBrainz ID, else by name).
+    mbids = [m["mbid"] for m in row.members]
+    names = [normalise_artist(m["name"]) for m in row.members]
+    in_library: dict[str, int] = {}
+    for key, mbid, name_key in await db.execute(
+        select(Artist.rating_key, Artist.mbid, Artist.name_key)
+        .join(a_state, a_cond)
+        .where(*a_where, or_(Artist.mbid.in_(mbids), Artist.name_key.in_(names)))
+    ):
+        if mbid:
+            in_library.setdefault(mbid, key)
+        if name_key:
+            in_library.setdefault(f"name:{name_key}", key)
+    return BandMembersOut(
+        status="done",
+        members=[
+            BandMemberOut(
+                mbid=m["mbid"],
+                name=m["name"],
+                instruments=m.get("instruments") or [],
+                begin=m.get("begin"),
+                end=m.get("end"),
+                current=bool(m.get("current")),
+                founder=bool(m.get("founder")),
+                rating_key=in_library.get(m["mbid"])
+                or in_library.get(f"name:{normalise_artist(m['name'])}"),
+                bio=m.get("bio"),
+                page_url=m.get("page_url"),
+                photo=f"/api/band-member-photos/{m['mbid']}" if m.get("photo") else None,
+                photo_page=m.get("photo_page"),
+            )
+            for m in row.members
+        ],
+    )
+
+
+@photos_router.get(
+    "/{mbid}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}, 404: {}},
+    dependencies=[rate_limit("band-member-photos", limit=600, window=60)],
+)
+async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> Response:
+    """A band member's photo, as Plekstender keeps it (from Wikimedia Commons)."""
+    if not musicbrainz.MBID.fullmatch(mbid):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    try:
+        body = await asyncio.to_thread(band_members.photo_path(settings, mbid).read_bytes)
+    except OSError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    kind = "image/png" if body.startswith(b"\x89PNG") else "image/jpeg"
+    return Response(body, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/library/artists/{rating_key}", response_model=ArtistDetail)
+async def get_artist(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    tz: TzQuery = "UTC",
+) -> ArtistDetail:
+    us = await get_user_server(db, user, server_id)
+    state, cond, where = visible(Artist, user.id, us)
+    row = (
+        await db.execute(
+            select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
+            .join(state, cond)
+            .where(*where, Artist.rating_key == rating_key)
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artist not found")
+    artist = row[0]
+
+    names = list(
+        await db.scalars(
+            select(SimilarArtist.name)
+            .where(
+                SimilarArtist.server_id == us.server_id,
+                SimilarArtist.artist_rating_key == rating_key,
+            )
+            .order_by(SimilarArtist.position)
+        )
+    )
+    in_library: dict[str, int] = {}
+    if names:
+        s2, c2, w2 = visible(Artist, user.id, us)
+        matches = await db.execute(
+            select(func.lower(Artist.title), Artist.rating_key)
+            .join(s2, c2)
+            .where(*w2, func.lower(Artist.title).in_([n.lower() for n in names]))
+        )
+        in_library = {name: key for name, key in matches.all()}
+
+    listens = await stats.item_listens(db, user.id, _zone(tz), {normalise_artist(artist.title)})
+    top_tracks = await _top_tracks(db, user.id, us, rating_key)
+    titles = await _title_norms(db, us.server_id, [t.rating_key for t in top_tracks])
+    await _with_covers(db, user.id, us, top_tracks)
+    summary = artist_summary(row)
+    summary.plays = max(summary.plays, listens.listens)
+    # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
+    from plekstender import artist_art  # (here: it imports the artwork code, which imports this)
+
+    fanart: ArtistFanartOut | None
+    if not (await get_fanart_api_key(db, settings))[0]:
+        fanart = ArtistFanartOut(background=False, logo=False)
+    else:
+        mbid = artist.mbid
+        if not mbid:
+            found = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+            mbid = found.mbid if found else None
+        seen = artist_art.known(settings, mbid)
+        fanart = ArtistFanartOut(**seen) if seen is not None else None
+    return ArtistDetail(
+        **summary.model_dump(),
+        summary=artist.summary,
+        art=artist.art,
+        fanart=fanart,
+        country=await artist_country(
+            db,
+            us.server_id,
+            ArtistKey(artist.rating_key, artist.title, artist.mbid, artist.name_key),
+        ),
+        tags=await _tags_for(db, us.server_id, rating_key),
+        similar=[SimilarArtistOut(name=n, rating_key=in_library.get(n.lower())) for n in names],
+        albums=await _albums_with_lyrics(
+            db,
+            user,
+            us.server_id,
+            await _albums(db, user.id, us, Album.artist_rating_key == rating_key),
+        ),
+        top_tracks=await _with_lyrics(
+            db,
+            user,
+            us.server_id,
+            await _with_seen_live(
+                db, user.id, _with_listens(top_tracks, titles, listens), artist.title
+            ),
+        ),
+        your_listens=_listens_out(listens),
+    )
+
+
+# Each of the user's artists, and the distinct other artists of theirs it's linked to by
+# Plex's similar lists (it lists them, or they list it) or its sonic analysis (sounds like:
+# either way). Only artists Plex has either for (an artist it knows nothing about isn't an
+# island).
+_ARTIST_LINKS = text(
+    """
+    WITH mine AS (
+        SELECT a.rating_key, a.title, lower(a.title) AS name, a.thumb,
+               greatest(s.view_count, s.listens) AS plays
+        FROM artists a
+        JOIN user_item_state s
+          ON s.user_id = :user_id AND s.server_id = a.server_id AND s.rating_key = a.rating_key
+        WHERE a.server_id = :server_id AND a.section_key = ANY(:sections)
+    ),
+    edges AS (
+        SELECT sa.artist_rating_key AS a, m.rating_key AS b
+        FROM similar_artists sa
+        JOIN mine m ON m.name = lower(sa.name)
+        WHERE sa.server_id = :server_id
+          AND sa.artist_rating_key IN (SELECT rating_key FROM mine)
+          AND m.rating_key <> sa.artist_rating_key
+    ),
+    sonic AS (
+        SELECT n.artist_rating_key AS a, n.neighbour_rating_key AS b
+        FROM sonic_neighbours n
+        WHERE n.server_id = :server_id
+          AND n.artist_rating_key IN (SELECT rating_key FROM mine)
+          AND n.neighbour_rating_key IN (SELECT rating_key FROM mine)
+    ),
+    links AS (
+        SELECT a AS k, b AS other FROM edges UNION SELECT b, a FROM edges
+        UNION SELECT a, b FROM sonic UNION SELECT b, a FROM sonic
+    )
+    SELECT m.rating_key, m.title, m.thumb, coalesce(m.plays, 0) AS plays,
+           count(DISTINCT l.other) AS links
+    FROM mine m
+    LEFT JOIN links l ON l.k = m.rating_key
+    WHERE EXISTS (
+        SELECT 1 FROM similar_artists x
+        WHERE x.server_id = :server_id AND x.artist_rating_key = m.rating_key
+    ) OR EXISTS (
+        -- (A server with sonic analysis knows every artist: one with no links is an island.)
+        SELECT 1 FROM sonic_scans x WHERE x.server_id = :server_id AND x.links > 0
+    )
+    GROUP BY m.rating_key, m.title, m.thumb, m.plays
+    """
+)
+
+
+@router.get("/library/artist-links", response_model=list[ArtistLinksOut])
+async def artist_links(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    order: Literal["islands", "hubs"] = "hubs",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[ArtistLinksOut]:
+    """Islands: the artists with the fewest similar artists in the library (the ones played
+    most first); hubs: the most. For Play's home."""
+    us = await get_user_server(db, user, server_id)
+    rows = list(
+        (
+            await db.execute(
+                _ARTIST_LINKS,
+                {"user_id": user.id, "server_id": us.server_id, "sections": us.music_section_keys},
+            )
+        ).all()
+    )
+    if order == "islands":
+        rows.sort(key=lambda r: (r.links, -r.plays, r.title.lower()))
+    else:
+        rows.sort(key=lambda r: (-r.links, -r.plays, r.title.lower()))
+    return [
+        ArtistLinksOut(
+            rating_key=r.rating_key, title=r.title, thumb=r.thumb, links=r.links, plays=r.plays
+        )
+        for r in rows[:limit]
+    ]
+
+
+@router.get("/library/artists/{rating_key}/sounds-like", response_model=list[SimilarArtistOut])
+async def sounds_like(
+    server_id: int,
+    rating_key: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+) -> list[SimilarArtistOut]:
+    """Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+    closest first; none without it. (Similar artists, by listeners, are the artist's own.)"""
+    us = await get_user_server(db, user, server_id)
+    try:
+        found = await server_client(us, cipher, settings, http).nearest(rating_key, limit=40)
+    except PlexError, httpx.HTTPError:
+        return []
+    keys: list[int] = []
+    for item in found:
+        try:
+            key = int(item["ratingKey"])
+        except KeyError, TypeError, ValueError:
+            continue
+        if item.get("type") == "artist" and key != rating_key and key not in keys:
+            keys.append(key)
+    if not keys:
+        return []
+    state, cond, where = visible(Artist, user.id, us)
+    rows = await db.execute(
+        select(Artist.rating_key, Artist.title)
+        .join(state, cond)
+        .where(*where, Artist.rating_key.in_(keys))
+    )
+    names: dict[int, str] = {key: title for key, title in rows}
+    return [SimilarArtistOut(name=names[k], rating_key=k) for k in keys if k in names][:20]
