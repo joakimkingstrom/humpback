@@ -233,6 +233,7 @@ function Menu({
             key={item.id}
             icon={item.icon}
             more={item.more}
+            out={item.out}
             onClick={() => {
               if (!item.more) closeQuickMenu()
               void item.action()
@@ -373,7 +374,7 @@ function AddTo({ target: t, onBack }: { target: Extract<MenuTarget, { kind: 'son
   )
 }
 
-function Item({ icon, onClick, more = false, disabled = false, children }: { icon: string; onClick: () => void; more?: boolean; disabled?: boolean; children: ReactNode }) {
+function Item({ icon, onClick, more = false, out = false, disabled = false, children }: { icon: string; onClick: () => void; more?: boolean; out?: boolean; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -390,6 +391,12 @@ function Item({ icon, onClick, more = false, disabled = false, children }: { ico
       {more && (
         <svg viewBox="0 0 24 24" className="ml-auto size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
           <path d="m9 6 6 6-6 6" />
+        </svg>
+      )}
+      {out && (
+        // (It opens another site.)
+        <svg viewBox="0 0 24 24" className="ml-auto size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
         </svg>
       )}
     </button>

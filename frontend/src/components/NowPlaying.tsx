@@ -914,7 +914,7 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
         </Tooltip>
         {cover.url && (
           <Tooltip content={`The original on ${source}`}>
-            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
+            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} data-no-out className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
               <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 11v5M12 8h.01" />

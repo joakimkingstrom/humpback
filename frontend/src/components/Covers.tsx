@@ -69,7 +69,7 @@ function SourceLink({ url, source }: { url: string | null | undefined; source: s
   const label = `This cover on ${SITES[source] ?? source}`
   return (
     <Tooltip content={label} className="shrink-0">
-      <a href={url} target="_blank" rel="noreferrer" aria-label={label} className="block rounded p-0.5 text-muted hover:text-text">
+      <a href={url} target="_blank" rel="noreferrer" aria-label={label} data-no-out className="block rounded p-0.5 text-muted hover:text-text">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M14 4h6v6" />
           <path d="M20 4l-9 9" />
