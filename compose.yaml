@@ -31,6 +31,19 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-plekstender}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-plekstender}
+    # Postgres's own defaults are for a very small machine with spinning disks. These suit
+    # one with 2 GB of memory or more and an SSD; each can be changed in .env (see
+    # .env.example), for example more memory for a large library.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-1GB}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM:-16MB}
+      - -c
+      - random_page_cost=${POSTGRES_RANDOM_PAGE_COST:-1.1}
     volumes:
       - db:/var/lib/postgresql
     networks:
