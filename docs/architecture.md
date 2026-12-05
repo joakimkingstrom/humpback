@@ -54,7 +54,7 @@ plekstender/                         # repo
 │       ├── worker.py                # procrastinate app + periodic tasks
 │       ├── api/                     # FastAPI app, middleware, routes and schemas (packages by area where they grew)
 │       ├── auth/                    # access policy, sessions, the setup code
-│       ├── db/                      # SQLAlchemy 2.0 models, instance settings
+│       ├── db/                      # SQLAlchemy 2.0 models (a package by area), instance settings
 │       ├── plex/                    # plex.tv + Plex server clients, connection picker
 │       ├── security/                # token encryption, signing
 │       ├── sync/                    # library mirror

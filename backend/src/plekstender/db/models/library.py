@@ -1,0 +1,365 @@
+"""The library mirror: sections, artists, albums, tracks, tags, and what's known about them
+(areas, members, colours, covers, similar and sonically close artists, covers of songs).
+
+Metadata (artists, albums, tracks, tags) is stored once per Plex server and keyed by
+(server_id, rating_key). Everything personal lives in `user_item_state`, which also
+records *which* items each user's own token can see: library queries always go through
+it, so a shared user never sees items their Plex account has no access to."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Computed,
+    Date,
+    Float,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from plekstender.db.models.base import Base
+
+
+class LibrarySection(Base):
+    """Server-level sync state for one music library."""
+
+    __tablename__ = "library_sections"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "section_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    section_key: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str | None] = mapped_column(String(255))
+    # Last full sync run by the server owner (the only kind that may delete metadata).
+    last_owner_full_sync_at: Mapped[dt.datetime | None]
+
+
+class UserSectionSync(Base):
+    """Per-user sync state for one music library (watermark for incremental syncs)."""
+
+    __tablename__ = "user_section_syncs"
+    __table_args__ = (PrimaryKeyConstraint("user_server_id", "section_key"),)
+
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    section_key: Mapped[str] = mapped_column(String(16))
+    last_full_sync_at: Mapped[dt.datetime | None]
+    # Start time of the last successful sync of any kind; incremental syncs fetch what
+    # changed since then.
+    last_sync_started_at: Mapped[dt.datetime | None]
+
+
+class _LibraryItem:
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    section_key: Mapped[str] = mapped_column(String(16))
+    guid: Mapped[str | None] = mapped_column(Text)
+    mbid: Mapped[str | None] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(Text)
+    title_sort: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    thumb: Mapped[str | None] = mapped_column(Text)
+    art: Mapped[str | None] = mapped_column(Text)
+    added_at: Mapped[dt.datetime | None]
+    plex_updated_at: Mapped[dt.datetime | None]
+    # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from
+    # their tracks, see plekstender.sync.popularity.
+    popularity: Mapped[int | None] = mapped_column(BigInteger)
+    last_seen_at: Mapped[dt.datetime]
+
+
+class Artist(_LibraryItem, Base):
+    __tablename__ = "artists"
+    __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
+
+    country: Mapped[str | None] = mapped_column(String(128))
+    # Normalised name, to match listens (see plekstender.sync.parse.normalise_artist).
+    name_key: Mapped[str | None] = mapped_column(Text)
+
+
+class Album(_LibraryItem, Base):
+    __tablename__ = "albums"
+    __table_args__ = (
+        Index("ix_albums_server_section", "server_id", "section_key"),
+        Index("ix_albums_server_artist", "server_id", "artist_rating_key"),
+    )
+
+    artist_rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    year: Mapped[int | None]
+    released: Mapped[dt.date | None] = mapped_column(Date)
+    studio: Mapped[str | None] = mapped_column(Text)
+    critic_rating: Mapped[float | None] = mapped_column(Float)
+    track_count: Mapped[int | None]
+    # Normalised title, to match listens' album names.
+    title_norm: Mapped[str | None] = mapped_column(Text)
+    # What kind of release it is: its Subformat (Compilation, Live…) if Plex set one, else its
+    # Format (Album, EP, Single), else Album. Kept by the sync, from the album's tags, each
+    # time it stores them (`sync.runner`), so nothing has to look the tags up to list albums
+    # or tracks.
+    release_type: Mapped[str] = mapped_column(Text, server_default="Album")
+
+
+class Track(_LibraryItem, Base):
+    __tablename__ = "tracks"
+    __table_args__ = (
+        Index("ix_tracks_server_section", "server_id", "section_key"),
+        Index("ix_tracks_server_album", "server_id", "album_rating_key"),
+        Index("ix_tracks_server_artist", "server_id", "artist_rating_key"),
+        Index("ix_tracks_versions", "server_id", "artist_key", "title_core"),
+        Index("ix_tracks_server_format", "server_id", "file_format"),
+    )
+
+    album_rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    artist_rating_key: Mapped[int | None] = mapped_column(BigInteger)
+    disc: Mapped[int | None]
+    number: Mapped[int | None]
+    duration_ms: Mapped[int | None]
+    # Track artist when it differs from the album artist (e.g. features, compilations).
+    original_title: Mapped[str | None] = mapped_column(Text)
+    # Lower-cased title without "(2011 Remaster)"-style suffixes; groups duplicates.
+    title_norm: Mapped[str] = mapped_column(Text)
+    # The title without any bracketed or dashed suffix (live, demo, acoustic...): with the
+    # artist, every version of a song (`sync.parse.core_title`; the Tracks page lists each once).
+    title_core: Mapped[str | None] = mapped_column(Text)
+    # Normalised track artist (original title, else album artist), to match listens.
+    artist_key: Mapped[str | None] = mapped_column(Text)
+    part_key: Mapped[str | None] = mapped_column(Text)
+    file_path: Mapped[str | None] = mapped_column(Text)
+    file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes, as Plex has the file
+    # Worked out by Postgres whenever the row is written, so they're never out of date and
+    # the Tracks page doesn't run a regular expression over every track for each request.
+    # The file's type, from its name ("…/01 Angel.flac": "flac").
+    file_format: Mapped[str | None] = mapped_column(
+        Text, Computed(r"lower(substring(file_path from '\.([A-Za-z0-9]+)$'))", persisted=True)
+    )
+    # Its title says it's live ("Angel (Live)", "Angel - live at…").
+    live_title: Mapped[bool | None] = mapped_column(
+        Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
+    )
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("server_id", "kind", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))  # genre | mood | style | country
+    name: Mapped[str] = mapped_column(String(255))
+
+
+class ItemTag(Base):
+    __tablename__ = "item_tags"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "rating_key", "tag_id"),
+        Index("ix_item_tags_tag", "tag_id"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"))
+
+
+class ArtistArea(Base):
+    """Where an artist is from, as MusicBrainz says (for artists Plex has no country for).
+    Shared by every server: keyed by MusicBrainz ID ("mbid:…") or normalised name
+    ("name:…"). A None country was looked up and not found (tried again after a while)."""
+
+    __tablename__ = "artist_areas"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    checked_at: Mapped[dt.datetime]
+
+
+class BandMembers(Base):
+    """A band's members, as MusicBrainz lists them (its "member of band" relations), with a
+    short Wikipedia summary and photo of each where Wikidata links one (artist pages). Shared by
+    every server, by the band's MusicBrainz ID. A solo artist is kept as `is_group` False, so
+    it isn't looked up again soon (see plekstender.band_members)."""
+
+    __tablename__ = "band_members"
+
+    mbid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    is_group: Mapped[bool] = mapped_column(default=False)
+    # [{mbid, name, instruments, begin, end, current, founder, bio, page_url, photo,
+    #   photo_page}], current members first.
+    members: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    checked_at: Mapped[dt.datetime]
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class AlbumColour(Base):
+    """An album cover's main colour (worker, from a small thumbnail). `thumb` is the cover it
+    was taken from: a new cover is looked at again. No colour: the cover couldn't be read."""
+
+    __tablename__ = "album_colours"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    thumb: Mapped[str] = mapped_column(Text)
+    hex: Mapped[str | None] = mapped_column(String(7))
+    hue: Mapped[float | None] = mapped_column(Float)  # 0-360
+    saturation: Mapped[float | None] = mapped_column(Float)  # 0-1
+    lightness: Mapped[float | None] = mapped_column(Float)  # 0-1
+    # How light the whole cover is, 0-1 (relative luminance): light or dark backgrounds.
+    brightness: Mapped[float | None] = mapped_column(Float)
+    # cover_colours.METHOD it was worked out with (older: worked out again).
+    method: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    checked_at: Mapped[dt.datetime]
+
+
+class AlbumCover(Base):
+    """An album cover's size in Plex (measured by the worker, for Library → Edit →
+    Album covers), and what's been done about it."""
+
+    __tablename__ = "album_covers"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # The Plex image measured (a new one is measured again); null size: unreadable.
+    thumb: Mapped[str | None] = mapped_column(Text)
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    checked_at: Mapped[dt.datetime | None]
+    # MusicBrainz release group found by name (when Plex has no MBID for the album).
+    mbid: Mapped[str | None] = mapped_column(String(64))
+    # "This one's fine": left out of the lists of covers to improve.
+    kept: Mapped[bool] = mapped_column(default=False)
+    source: Mapped[str | None] = mapped_column(String(32))
+    source_url: Mapped[str | None] = mapped_column(Text)
+    applied_at: Mapped[dt.datetime | None]
+    applied_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class SimilarArtist(Base):
+    __tablename__ = "similar_artists"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "artist_rating_key", "position"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    artist_rating_key: Mapped[int] = mapped_column(BigInteger)
+    position: Mapped[int]
+    name: Mapped[str] = mapped_column(String(255))
+
+
+class UserItemState(Base):
+    """A user's own view of an item: rating, plays, and that their token can see it."""
+
+    __tablename__ = "user_item_state"
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "server_id", "rating_key"),
+        Index("ix_user_item_state_type", "user_id", "server_id", "item_type"),
+    )
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    item_type: Mapped[str] = mapped_column(String(8))  # artist | album | track
+    section_key: Mapped[str] = mapped_column(String(16))
+    user_rating: Mapped[float | None] = mapped_column(Float)  # 0-10, like Plex
+    view_count: Mapped[int] = mapped_column(default=0)
+    skip_count: Mapped[int] = mapped_column(default=0)
+    last_viewed_at: Mapped[dt.datetime | None]
+    last_rated_at: Mapped[dt.datetime | None]
+    seen_at: Mapped[dt.datetime]
+    # The user's listens from Plekstender's history (Plex plays + imports), matched by name.
+    listens: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Tracks: the user's latest listen in that history, matched the same way.
+    last_listened_at: Mapped[dt.datetime | None]
+
+
+class SyncRun(Base):
+    __tablename__ = "sync_runs"
+    __table_args__ = (Index("ix_sync_runs_user_server", "user_server_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))  # full | incremental
+    trigger: Mapped[str] = mapped_column(String(16))  # manual | schedule | setup
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    # queued | running | succeeded | failed
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    started_at: Mapped[dt.datetime | None]
+    finished_at: Mapped[dt.datetime | None]
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    progress: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    stats: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class SongCover(Base):
+    """Whether a song is a cover, and of whose song (SecondHandSongs, then MusicBrainz): looked
+    up once per song, by its normalised artist and title, whichever releases and servers have
+    it."""
+
+    __tablename__ = "song_covers"
+    __table_args__ = (
+        PrimaryKeyConstraint("artist_key", "title_norm"),
+        Index("ix_song_covers_checked", "checked_at"),
+        Index("ix_song_covers_original", "original_artist_key", "original_title_norm"),
+    )
+
+    artist_key: Mapped[str] = mapped_column(Text)
+    title_norm: Mapped[str] = mapped_column(Text)
+    # cover | original (the artist's own song, or a re-recording of it) | unknown (not on
+    # SecondHandSongs) | error (tried again the next day)
+    status: Mapped[str] = mapped_column(String(12))
+    original_artist: Mapped[str | None] = mapped_column(Text)
+    original_title: Mapped[str | None] = mapped_column(Text)
+    # The original as tracks are keyed (normalise_artist, normalise_title): the library's tracks
+    # that are the original of a cover (Tracks → Covers → Only originals).
+    original_artist_key: Mapped[str | None] = mapped_column(Text)
+    original_title_norm: Mapped[str | None] = mapped_column(Text)
+    # Pages on the source: this recording, and the original's.
+    performance_url: Mapped[str | None] = mapped_column(Text)
+    original_url: Mapped[str | None] = mapped_column(Text)
+    # Where the answer came from: secondhandsongs | musicbrainz (for unknown, the last tried).
+    source: Mapped[str] = mapped_column(String(24), default="secondhandsongs")
+    # The sources asked, comma-separated ("secondhandsongs,musicbrainz").
+    tried: Mapped[str] = mapped_column(String(64), default="")
+    # Requests made to SecondHandSongs for it, counted against its limits.
+    requests: Mapped[int] = mapped_column(SmallInteger, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[dt.datetime]
+
+
+class SonicNeighbour(Base):
+    """An artist Plex's sonic analysis says sounds like another, on a server (scanned weekly by
+    plekstender.sonic, for Play's Islands and Hubs)."""
+
+    __tablename__ = "sonic_neighbours"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "artist_rating_key", "neighbour_rating_key"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    artist_rating_key: Mapped[int] = mapped_column(BigInteger)
+    neighbour_rating_key: Mapped[int] = mapped_column(BigInteger)
+
+
+class SonicScan(Base):
+    """When a server's artists were last asked for their sonic neighbours (and what came of it:
+    none at all when the server has no sonic analysis)."""
+
+    __tablename__ = "sonic_scans"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    scanned_at: Mapped[dt.datetime]
+    artists: Mapped[int] = mapped_column(default=0)
+    links: Mapped[int] = mapped_column(default=0)
