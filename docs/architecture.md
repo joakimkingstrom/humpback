@@ -52,7 +52,7 @@ plekstender/                         # repo
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions
 │       ├── worker.py                # procrastinate app + periodic tasks
-│       ├── api/                     # FastAPI app, middleware, routes (the library's a package by area), schemas
+│       ├── api/                     # FastAPI app, middleware, routes and schemas (packages by area where they grew)
 │       ├── auth/                    # access policy, sessions, the setup code
 │       ├── db/                      # SQLAlchemy 2.0 models, instance settings
 │       ├── plex/                    # plex.tv + Plex server clients, connection picker
