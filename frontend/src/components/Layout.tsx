@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
@@ -17,7 +17,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { HeaderSearch } from './HeaderSearch'
 import { SPIN_MS, SPIN_SCALE } from '../brand'
 import { Mark } from './Mark'
-import { Avatar, Button } from './ui'
+import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
 import { AchievementCelebration } from './Achievements'
@@ -371,7 +371,16 @@ export function Layout() {
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >
-              <Outlet />
+              {/* (A page that's still being fetched: see lazyPages.) */}
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-24">
+                    <Spinner large />
+                  </div>
+                }
+              >
+                <Outlet />
+              </Suspense>
             </main>
           </div>
           <QueueSide />

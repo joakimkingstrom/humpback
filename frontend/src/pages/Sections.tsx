@@ -4,7 +4,8 @@ import { useActiveServer } from '../api/library'
 import { TabNav } from '../components/TabNav'
 import { NewButton } from '../components/NewButton'
 import { PageTitle } from '../components/ui'
-import { ServerPicker } from './LibraryPage'
+import { Select } from '../components/Select'
+import type { Schemas } from '../api/client'
 
 /** A page under Library, Edit or Explore. */
 type LibraryPageLink = { to: string; label: string; end?: boolean; owners?: boolean }
@@ -43,6 +44,22 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     ],
   },
 ]
+
+/** Which server's library (when there's more than one). */
+function ServerPicker({
+  servers,
+  active,
+  choose,
+}: {
+  servers: Schemas['ServerOut'][]
+  active: Schemas['ServerOut']
+  choose: (id: number) => void
+}) {
+  if (servers.length < 2) return null
+  return (
+    <Select label="Server" value={active.id} onChange={choose} options={servers.map((s) => ({ value: s.id, label: s.name }))} />
+  )
+}
 
 /** Library: three main tabs (Library, Edit, Explore) with the server picker at the end of their
  * row, and the chosen one's pages on a row of their own below. No page title: the header's
