@@ -13474,6 +13474,11 @@ export interface components {
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
              */
             today_charts?: ("billboard" | "uk" | "se")[];
+            /**
+             * Tour Offered
+             * @description The tour (Show me around): False until it's been offered, once, to a new account; None for accounts from before it (never offered).
+             */
+            tour_offered?: boolean | null;
         };
         /** PresetRoleIn */
         PresetRoleIn: {

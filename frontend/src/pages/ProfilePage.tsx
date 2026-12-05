@@ -6,6 +6,7 @@ import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
+import { TourButtons } from '../components/Tour'
 
 function useProfile() {
   return useQuery({ queryKey: ['me', 'profile'], queryFn: () => unwrap(api.GET('/api/auth/me/profile')) })
@@ -129,6 +130,7 @@ export function ProfilePage() {
             (right click, or its …).
           </Toggle>
         </Card>
+        <TourButtons />
         <Card title="Achievements">
           <Toggle label="Achievements" checked={prefs?.achievements ?? true} onChange={(achievements) => save.mutate({ achievements })}>
             Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one

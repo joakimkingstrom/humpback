@@ -463,6 +463,11 @@ class Preferences(BaseModel):
         description="Play's Today in music: the charts whose number ones it shows (Billboard "
         "Hot 100, the UK singles chart, Sverigetopplistan).",
     )
+    tour_offered: bool | None = Field(
+        default=None,
+        description="The tour (Show me around): False until it's been offered, once, to a new "
+        "account; None for accounts from before it (never offered).",
+    )
 
 
 class UserOut(BaseModel):
