@@ -731,7 +731,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
 
 ## Now playing: the corner's controls in one button (5 Dec)
 
-- The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
+- The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
 
 ## Covers kept on the server (5 Dec)
 

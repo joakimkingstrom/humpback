@@ -449,8 +449,9 @@ function Tucked({ children }: { children: ReactNode }) {
           onClick={() => setOpen(!open)}
           className={`relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
         >
-          <svg viewBox="0 0 24 24" className={`size-[18px] transition-transform duration-300 ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden>
-            <path d="M5 12h.01M12 12h.01M19 12h.01" />
+          {/* (An arrow the way they'll go: left, out of it; right, back into it.) */}
+          <svg viewBox="0 0 24 24" className={`size-[18px] transition-transform duration-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
           </svg>
         </button>
       </Tooltip>
