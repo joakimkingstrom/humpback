@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
@@ -413,23 +413,62 @@ export function Layout() {
 }
 
 /** One of Play's nav menus: its name (a click: its first page; lit when one of its pages is
- * open), its pages right under it while the pointer's on it (or a key's moved into it). */
+ * open), its pages right under it while the pointer's on it (or a key's moved into it). A
+ * finger has nothing to hover with: its first tap on the name opens the menu (a second goes
+ * to the first page), a tap elsewhere closes it. */
 function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActive: boolean }) => string }) {
   const { pathname } = useLocation()
   // (An album's or an artist's own page counts too: it's in the library.)
   const here = group.items.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`))
+  const [open, setOpen] = useState(false)
+  const byFinger = useRef(false)
+  const box = useRef<HTMLDivElement>(null)
+  const [shownAt, setShownAt] = useState(pathname)
+  if (shownAt !== pathname) {
+    // (Another page: the menu has done its work.)
+    setShownAt(pathname)
+    setOpen(false)
+  }
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
   return (
-    <div className="group/menu relative">
-      <NavLink to={group.items[0].to} aria-haspopup="true" className={`block ${navClass({ isActive: here })}`}>
+    <div ref={box} className="group/menu relative">
+      <NavLink
+        to={group.items[0].to}
+        aria-haspopup="true"
+        aria-expanded={open || undefined}
+        className={`block ${navClass({ isActive: here })}`}
+        onPointerDown={(e) => (byFinger.current = e.pointerType === 'touch')}
+        onClick={(e) => {
+          if (byFinger.current && !open) {
+            e.preventDefault()
+            setOpen(true)
+          } else setOpen(false)
+          byFinger.current = false
+        }}
+      >
         <span className="inline-flex items-center gap-1">
           {group.label}
-          <svg viewBox="0 0 12 12" className="size-3 opacity-60 transition-transform group-hover/menu:rotate-180" aria-hidden>
+          <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`} aria-hidden>
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
           </svg>
         </span>
       </NavLink>
       {/* (pt-1.5: no gap to cross between the name and the menu) */}
-      <div className="invisible absolute left-0 top-full z-40 pt-1.5 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100">
+      <div
+        className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
+      >
         <div role="menu" aria-label={group.label} className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl">
           {group.items.map((x) => (
             <NavLink
@@ -437,6 +476,7 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
               to={x.to}
               end={x.end}
               role="menuitem"
+              onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
               }

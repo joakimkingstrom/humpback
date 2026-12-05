@@ -10,7 +10,8 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select
+from sqlalchemy import Text, any_, bindparam, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.routes.library import plays_of, visible
@@ -21,14 +22,14 @@ from plekstender.sync.parse import normalise_artist
 SOURCES_SHOWN = 8
 
 
-@dataclass
+@dataclass(slots=True)
 class Source:
     name: str
     rating_key: int
     plays: int
 
 
-@dataclass
+@dataclass(slots=True)
 class Suggestion:
     key: str  # normalise_artist(name)
     name: str
@@ -61,20 +62,27 @@ async def suggestions(
 
     found: dict[str, Suggestion] = {}
     spellings: dict[str, defaultdict[str, int]] = defaultdict(lambda: defaultdict(int))
+    # Each name once, with the artists it's given as similar to (the same names come back
+    # for many artists: a third as many rows to read and to go through).
     rows = await db.execute(
-        select(SimilarArtist.artist_rating_key, SimilarArtist.name).where(
-            SimilarArtist.server_id == us.server_id
-        )
+        select(SimilarArtist.name, func.array_agg(SimilarArtist.artist_rating_key))
+        .where(SimilarArtist.server_id == us.server_id)
+        .group_by(SimilarArtist.name)
     )
-    for artist_key, name in rows.all():
-        source = library.get(artist_key)
+    for name, similar_to in rows.all():
         key = normalise_artist(name or "")
-        if source is None or not key or key in in_library or (key in hidden_keys) != hidden:
+        if not key or key in in_library or (key in hidden_keys) != hidden:
+            continue
+        theirs = [artist_key for artist_key in similar_to if artist_key in library]
+        if not theirs:
             continue
         suggestion = found.setdefault(key, Suggestion(key, name))
-        if all(s.rating_key != artist_key for s in suggestion.sources):
-            suggestion.sources.append(Source(source[0], artist_key, source[1]))
-        spellings[key][name] += 1
+        known = {s.rating_key for s in suggestion.sources}
+        for artist_key in dict.fromkeys(theirs):
+            if artist_key not in known:
+                title, plays = library[artist_key]
+                suggestion.sources.append(Source(title, artist_key, plays))
+        spellings[key][name] += len(theirs)
     if not found:
         return []
 
@@ -83,7 +91,8 @@ async def suggestions(
         .where(
             Listen.user_id == user_id,
             Listen.duplicate_of.is_(None),
-            Listen.artist_key.in_(list(found)),
+            # (One list, not a parameter for each of some thousands of names.)
+            Listen.artist_key == any_(bindparam("keys", list(found), type_=ARRAY(Text))),
         )
         .group_by(Listen.artist_key)
     )

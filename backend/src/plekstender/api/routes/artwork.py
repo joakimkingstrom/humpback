@@ -395,7 +395,7 @@ async def candidate_image(
         try:
             ref = art.unsign_ref(settings, token)
             data = await art.ref_bytes(http, client, ref, snapped)
-            body, content_type = images.thumbnail(data, snapped)
+            body, content_type = await asyncio.to_thread(images.thumbnail, data, snapped)
             break
         except (art.ArtworkError, ImageError) as exc:
             log.info("candidate image failed: %s", exc)
@@ -798,7 +798,8 @@ async def pack_image(
         path = packs.pack_path(settings, import_id)
         entries = {e.index: e for e in await asyncio.to_thread(packs.read_manifest, path)}
         data = await asyncio.to_thread(packs.read_image, path, entries[index].file)
-        body, content_type = images.thumbnail(data, min(THUMB_SIZES, key=lambda s: abs(s - size)))
+        snapped = min(THUMB_SIZES, key=lambda s: abs(s - size))
+        body, content_type = await asyncio.to_thread(images.thumbnail, data, snapped)
     except (packs.PackError, KeyError, ImageError) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found") from exc
     return RawResponse(

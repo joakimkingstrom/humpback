@@ -57,6 +57,12 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   expect(within(dialog).getByRole('heading', { name: 'Airbag' })).toBeInTheDocument()
   expect(within(dialog).getByText('Playing from OK Computer')).toBeInTheDocument()
   expect(await within(dialog).findByText('LYRICS')).toBeInTheDocument() // (line-synced)
+  // The pills' borders say how good: line-synced lyrics are good (word by word is the best);
+  // a FLAC played as it is is the best there is.
+  expect(within(dialog).getByText('LYRICS')).toHaveAttribute('data-grade', 'good')
+  expect(within(dialog).getByText('LYRICS')).toHaveClass('border-grade-good/50', 'bg-grade-good/15')
+  expect(within(dialog).getByText('FLAC 16/44.1')).toHaveAttribute('data-grade', 'best')
+  expect(within(dialog).getByText('FLAC 16/44.1')).toHaveClass('border-grade-best/50', 'bg-grade-best/15')
 
   // The cover turns over to the album's songs; one plays at a click.
   fireEvent.click(within(dialog).getByRole('button', { name: 'Show the track list' }))
@@ -77,6 +83,36 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   expect(screen.queryByRole('tab', { name: 'Lyrics' })).not.toBeInTheDocument()
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
+})
+
+it('keeps the corner\'s controls in one button until it\'s clicked', async () => {
+  const { NowPlaying } = await import('./NowPlaying')
+  const engine = await import('../player/engine')
+  const view = await import('../player/nowPlaying')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlaying />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  act(() => view.openNowPlaying())
+  const dialog = screen.getByRole('dialog', { name: 'Now playing' })
+  // Tucked away: only the button they come out of, and the way out of the screen.
+  expect(within(dialog).queryByRole('button', { name: 'Full screen' })).toBeNull()
+  expect(within(dialog).queryByRole('button', { name: 'Mute' })).toBeNull()
+  expect(within(dialog).getByRole('button', { name: 'Close now playing' })).toBeInTheDocument()
+  const show = within(dialog).getByRole('button', { name: 'Show the controls' })
+  expect(show).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(show)
+  expect(within(dialog).getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Mute' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'The cover on the right' })).toBeInTheDocument()
+  const hide = within(dialog).getByRole('button', { name: 'Hide the controls' })
+  expect(hide).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(hide)
+  expect(within(dialog).queryByRole('button', { name: 'Full screen' })).toBeNull()
 })
 
 it('About, as in the mockup: facts, members, the album with its stars, your plays and rating; and a swipe opens it', async () => {

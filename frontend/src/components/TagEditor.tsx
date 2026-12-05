@@ -405,7 +405,8 @@ export function TagHistory({
       <div className="space-y-2 text-sm">
         {undo.isError && <Notice tone="error">{errorMessage(undo.error)}</Notice>}
         <p className="text-xs text-muted">
-          Edits that wrote something. Ones still waiting or being written, and ones that wrote nothing, are on{' '}
+          Edits that wrote something, kept for 90 days: until then they can be undone. Ones still waiting or being written,
+          and ones that wrote nothing, are on{' '}
           <Link to="/settings/jobs" className="underline hover:text-text">
             Settings → Jobs
           </Link>

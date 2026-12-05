@@ -51,6 +51,7 @@ from plekstender.history.sessions import POLLS_PER_RUN, attach_sessions, watch
 from plekstender.job_list import close_abandoned
 from plekstender.player.transcode import trim_cache as trim_transcodes
 from plekstender.playlists.service import build as build_playlist_in_plex
+from plekstender.plex_images import trim_cache as trim_images
 from plekstender.previews import trim_cache as trim_preview_cache
 from plekstender.releases import look_up as look_up_releases
 from plekstender.sync.popularity import recompute_popularity
@@ -1195,9 +1196,10 @@ async def delete_old_gig_playlists_periodically(timestamp: int) -> None:
 @app.periodic(cron="40 3 * * *", periodic_id="prune-history")
 @app.task(queue="maintenance", queueing_lock="prune-history")
 async def prune_history(timestamp: int) -> None:
-    """Daily: finished jobs out of the queue (a week; failed ones a month), and finished
-    task records older than 90 days (keeping the latest few of each kind)."""
-    from plekstender.maintenance import prune_jobs, prune_records
+    """Daily: finished jobs out of the queue (a week; failed ones a month), finished task
+    records older than 90 days (keeping the latest few of each kind), and edits to music
+    files older than 90 days out of Tag history."""
+    from plekstender.maintenance import prune_jobs, prune_records, prune_undo_history
 
     await prune_jobs(app)
     async with get_sessionmaker()() as db:
@@ -1205,7 +1207,10 @@ async def prune_history(timestamp: int) -> None:
         if covers_gone:
             log.info("deleted %d covers of releases out over 90 days ago", covers_gone)
         removed = await prune_records(db)
+        edits_gone = await prune_undo_history(db)
         await db.commit()
+    if edits_gone:
+        log.info("removed %d edits older than 90 days from Tag history", edits_gone)
     if any(removed.values()):
         log.info("pruned old task records: %s", removed)
 
@@ -1227,6 +1232,7 @@ async def cleanup_sessions(timestamp: int) -> None:
     remove_old_uploads(get_settings(), dt.timedelta(days=1))
     trim_preview_cache(get_settings())
     trim_transcodes(get_settings())
+    trim_images(get_settings())
     remove_old_files(get_settings(), dt.timedelta(days=7))  # artwork exports and imports
     if removed:
         log.info("removed %d expired sessions", removed)

@@ -7,13 +7,14 @@ see in the libraries they picked.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import random
 from collections import Counter
 from typing import Any, Literal
 
 from fastapi import APIRouter, Path, Query
-from sqlalchemy import and_, extract, func, select, text
+from sqlalchemy import and_, case, extract, func, literal, select, text
 
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.library import _album_count, _artist_summary, plays_of, visible
@@ -220,7 +221,9 @@ async def name_words(
             .group_by(Track.artist_rating_key, Track.title_norm)
         )
     titles = list(await db.scalars(query))
-    return [WordCount(word=w, count=n) for w, n in words(titles, limit)]
+    # (Counted in a thread: half a second for 100,000 titles, and others shouldn't wait.)
+    counted = await asyncio.to_thread(words, titles, limit)
+    return [WordCount(word=w, count=n) for w, n in counted]
 
 
 async def _artist_countries(
@@ -458,8 +461,9 @@ async def file_types(server_id: int, db: DbDep, user: UserDep) -> list[FileTypeC
     first, with their size: Plex's (filled in by a full sync), else the scan's."""
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
+    # (The stored type; one longer than eight characters isn't taken for a file type.)
     extension = func.coalesce(
-        func.lower(func.substring(Track.file_path, r"\.([A-Za-z0-9]{1,8})$")), ""
+        case((func.length(Track.file_format) <= 8, Track.file_format)), literal("")
     )
     scanned = (  # one size a song (a song can have more than one file scanned)
         select(MediaFile.rating_key, func.max(MediaFile.size).label("size"))

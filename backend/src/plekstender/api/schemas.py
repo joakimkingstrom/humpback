@@ -4258,7 +4258,10 @@ class ListenedIn(BaseModel):
 
 class ShareLinkOut(BaseModel):
     id: int
-    token: str
+    token: str = Field(
+        description="What its address ends in. Empty when it can't be read any more (the "
+        "app's secret key has changed since it was made); the link can still be revoked."
+    )
     kind: str
     title: str
     subtitle: str | None

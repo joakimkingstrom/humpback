@@ -37,6 +37,7 @@ import { TvWindowButton } from './TvWindowButton'
 import { DjButton } from './StationTuner'
 import { MoarButton } from './Moar'
 import { FormatBadge } from './NowPlayingBar'
+import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
 
@@ -202,16 +203,18 @@ function View({
         className="side-panel absolute top-4 z-20 flex gap-1 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
         style={{ right: panel ? pw + 16 : 16 }}
       >
-        <KaraokeButton serverId={serverId} item={item} />
-        <VolumeButton player={player} />
-        <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
-          <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
-        </RoundButton>
-        <CastButton round />
-        <RoundButton label="Full screen" onClick={fullscreen}>
-          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-        </RoundButton>
-        <TvWindowButton />
+        <Tucked>
+          <KaraokeButton serverId={serverId} item={item} />
+          <VolumeButton player={player} />
+          <RoundButton label={right ? 'The cover on the left' : 'The cover on the right'} onClick={swapSides}>
+            <path d="M7 7h10M7 7l3-3M7 7l3 3M17 17H7M17 17l-3-3M17 17l-3 3" />
+          </RoundButton>
+          <CastButton round />
+          <RoundButton label="Full screen" onClick={fullscreen}>
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </RoundButton>
+          <TvWindowButton />
+        </Tucked>
         <RoundButton label="Close now playing" onClick={closeNowPlaying}>
           <path d="m6 9 6 6 6-6" />
         </RoundButton>
@@ -402,6 +405,58 @@ function VolumeButton({ player }: { player: PlayerState }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * The corner's controls, tucked into one button until it's clicked: then they move out of it,
+ * to its left, one after the other (and back into it on the next click), as the play bar grows
+ * out of the mini player. The screen is the cover and the track until they're wanted.
+ */
+function Tucked({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const row = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // Each is laid out where it ends up; how far that is from the button it comes out of, and
+  // its turn (the nearest first), are worked out from where they are.
+  useLayoutEffect(() => {
+    const from = button.current?.offsetLeft
+    if (from === undefined || !row.current) return
+    const all = [...row.current.children] as HTMLElement[]
+    all.forEach((el, i) => {
+      el.style.setProperty('--tuck', `${from - el.offsetLeft}px`)
+      el.style.transitionDelay = `${(all.length - 1 - i) * 35}ms`
+    })
+  })
+  const label = open ? 'Hide the controls' : 'Show the controls'
+  return (
+    <>
+      <div
+        ref={row}
+        inert={!open}
+        aria-hidden={!open}
+        className={`flex gap-1 [&>*]:transition-[transform,opacity] [&>*]:duration-300 [&>*]:ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:[&>*]:transition-none ${
+          open ? '' : '[&>*]:translate-x-[var(--tuck,0px)] [&>*]:scale-50 [&>*]:opacity-0'
+        }`}
+      >
+        {children}
+      </div>
+      <Tooltip content={label}>
+        <button
+          ref={button}
+          type="button"
+          aria-label={label}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className={`relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
+        >
+          {/* (An arrow the way they'll go: left, out of it; right, back into it.) */}
+          <svg viewBox="0 0 24 24" className={`size-[18px] transition-transform duration-300 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </button>
+      </Tooltip>
+    </>
   )
 }
 
@@ -698,7 +753,8 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
               <button
                 type="button"
                 onClick={() => setPanel(panel === 'lyrics' ? null : 'lyrics')}
-                className="rounded border border-border px-1.5 py-px text-[11px] font-semibold leading-[18px] tracking-wide text-muted hover:text-text"
+                data-grade={lyricKind === 'word' ? 'best' : 'good'}
+                className={`rounded border-[1.5px] px-1.5 py-px text-[11px] font-semibold leading-[17px] tracking-wide text-muted hover:text-text ${GRADE_PILL[lyricKind === 'word' ? 'best' : 'good']}`}
               >
                 {lyricKind === 'word' ? 'WORD LYRICS' : 'LYRICS'}
               </button>

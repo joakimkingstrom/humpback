@@ -139,6 +139,7 @@ Checks:
 ```bash
 cd backend && uv run ruff check . && uv run mypy && \
   TEST_DATABASE_URL=postgresql://…/plekstender_test uv run pytest   # wipes that database
+  # (quicker: add -n auto; each worker then makes and wipes a database of its own, …_test_gw0 and so on)
 cd frontend && npm run lint && npm run typecheck && npm test
 ```
 

@@ -101,6 +101,36 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.get("/api/shares")).json() == []
 
 
+async def test_links_made_under_another_key_are_still_listed(app: FastAPI, plex: FakePlex) -> None:
+    """After APP_SECRET_KEY has changed a link's address can't be read any more: the list
+    shows it all the same (it was an error for the whole list), and it can be revoked."""
+    from sqlalchemy import update
+
+    from plekstender.security.crypto import TokenCipher
+
+    owner, sid = await owner_with_library(app, plex)
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000}
+    assert (await owner.put("/api/admin/sharing", json=on, headers=CSRF)).status_code == 200
+    made = await owner.post(
+        f"/api/servers/{sid}/shares",
+        json={"kind": "album", "rating_key": 200, "expiry": "never"},
+        headers=CSRF,
+    )
+    assert made.status_code == 201, made.text
+    other = TokenCipher(b"k" * 32)
+    async with get_sessionmaker()() as db:
+        sealed = sharing.seal_token(other, made.json()["token"])
+        await db.execute(update(ShareLink).values(token_enc=sealed))
+        await db.commit()
+
+    listed = await owner.get("/api/shares")
+    assert listed.status_code == 200, listed.text
+    assert [(x["title"], x["token"]) for x in listed.json()] == [("OK Computer", "")]
+    gone = await owner.delete(f"/api/shares/{made.json()['id']}", headers=CSRF)
+    assert gone.status_code == 204
+
+
 async def test_a_link_ends(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     origins.add("https://music.example.org")

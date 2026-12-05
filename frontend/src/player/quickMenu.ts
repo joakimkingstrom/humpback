@@ -62,7 +62,7 @@ export function closeQuickMenu() {
 
 /** How long a press is held, unless Settings → Player says otherwise (as long presses
  * elsewhere). */
-export const HOLD_MS = 450
+const HOLD_MS = 450
 
 /** What holding something in Play does (Settings → Player). */
 export type HoldAction = 'next' | 'queue' | 'menu' | 'artist' | 'album'

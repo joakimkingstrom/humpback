@@ -13,7 +13,9 @@
     "gen:api": "cd ../backend && uv run plekstender openapi > openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 ../backend/openapi.json -o src/api/schema.d.ts",
     "brand:sync": "cp ../branding/favicon.svg ../branding/favicon.ico ../branding/plekstender-loader.svg ../branding/icons/apple-touch-icon.png ../branding/icons/icon-192.png ../branding/icons/icon-512.png ../branding/icons/icon-maskable-512.png public/brand/",
     "screenshots": "node scripts/screenshots/shoot.mjs",
-    "build:demo": "vite build --config vite.demo.config.ts --mode demo"
+    "build:demo": "vite build --config vite.demo.config.ts --mode demo",
+    "unused": "knip",
+    "duplicates": "jscpd src --min-lines 12 --min-tokens 90 --ignore '**/schema.d.ts,**/*.test.ts,**/*.test.tsx'"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",
@@ -46,7 +48,9 @@
     "@types/topojson-client": "3.1.5",
     "@types/topojson-specification": "1.0.5",
     "@vitejs/plugin-react": "^6.1.2",
+    "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
+    "knip": "^6.52.0",
     "oxlint": "^1.95.0",
     "swagger-ui-dist": "^5.36.0",
     "tailwindcss": "^4.3.5",

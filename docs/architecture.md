@@ -19,7 +19,7 @@ browser ──► frontend  (FastAPI: /api + built React SPA)            │
 
 | Service | Image | Role |
 |---|---|---|
-| `db` | `postgres:18` | Primary store. Healthcheck with `pg_isready`. |
+| `db` | `postgres:18` | Primary store. Healthcheck with `pg_isready`. Started with memory and disk settings for 2 GB or more and an SSD (`POSTGRES_SHARED_BUFFERS` and three more in `.env`). |
 | `db-init` | app image | Runs `alembic upgrade head`, then exits. Others depend on `service_completed_successfully`. |
 | `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`PLEKSTENDER_LISTEN`). |
 | `worker` | app image | Procrastinate worker (Postgres-backed queue, supports periodic tasks; no Redis needed). |
@@ -136,6 +136,14 @@ Some features only work when the app runs next to the Plex server:
 
 The UI hides or disables features based on these flags rather than failing.
 
+## Database connections
+
+The web app and the worker each keep a pool of connections (`DB_POOL_SIZE`, 10, and up to
+`DB_POOL_OVERFLOW`, 20, more when busy). Both turn JIT off on their own connections
+(compiling a query costs more than it saves at these sizes), whatever Postgres is used. The
+web app also stops a statement that has run for `DB_STATEMENT_TIMEOUT` seconds (60; 0 for
+never); the worker's jobs aren't limited.
+
 ## Keeping the database in check
 
 Postgres's own autovacuum cleans up dead rows and reuses their space. On top of that, a daily
@@ -143,10 +151,14 @@ worker job (`prune-history`, `maintenance.py`) removes what nothing reads once i
 - finished jobs in the queue (procrastinate's `procrastinate_jobs`, with their events):
   successful ones after 7 days, failed, cancelled or aborted ones after 30;
 - records of finished background tasks (`file_scans`, `sync_runs`, `artwork_jobs`) after 90
-  days, always keeping the latest 5 of each kind.
+  days, always keeping the latest 5 of each kind;
+- edits to music files (`tag_change_sets`, with their `tag_changes`) 90 days after they were
+  written. That's the undo history: what every changed tag and lyrics file was and became, in
+  full. An edit can be undone from Tag history for 90 days; after that its record goes (the
+  files aren't touched) and it can't be undone from the app. Without this the history was
+  a third of a database's size.
 
-Everything else is kept: listens, play sessions, edits with their undo history, lyrics found,
-release groups.
+Everything else is kept: listens, play sessions, lyrics found, release groups.
 
 ## Versions and releases
 

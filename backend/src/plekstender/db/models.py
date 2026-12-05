@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from sqlalchemy import (
     ARRAY,
     BigInteger,
+    Computed,
     Date,
     DateTime,
     Float,
@@ -237,6 +238,11 @@ class Album(_LibraryItem, Base):
     track_count: Mapped[int | None]
     # Normalised title, to match listens' album names.
     title_norm: Mapped[str | None] = mapped_column(Text)
+    # What kind of release it is: its Subformat (Compilation, Live…) if Plex set one, else its
+    # Format (Album, EP, Single), else Album. Kept by the sync, from the album's tags, each
+    # time it stores them (`sync.runner`), so nothing has to look the tags up to list albums
+    # or tracks.
+    release_type: Mapped[str] = mapped_column(Text, server_default="Album")
 
 
 class Track(_LibraryItem, Base):
@@ -246,6 +252,7 @@ class Track(_LibraryItem, Base):
         Index("ix_tracks_server_album", "server_id", "album_rating_key"),
         Index("ix_tracks_server_artist", "server_id", "artist_rating_key"),
         Index("ix_tracks_versions", "server_id", "artist_key", "title_core"),
+        Index("ix_tracks_server_format", "server_id", "file_format"),
     )
 
     album_rating_key: Mapped[int | None] = mapped_column(BigInteger)
@@ -265,6 +272,16 @@ class Track(_LibraryItem, Base):
     part_key: Mapped[str | None] = mapped_column(Text)
     file_path: Mapped[str | None] = mapped_column(Text)
     file_size: Mapped[int | None] = mapped_column(BigInteger)  # bytes, as Plex has the file
+    # Worked out by Postgres whenever the row is written, so they're never out of date and
+    # the Tracks page doesn't run a regular expression over every track for each request.
+    # The file's type, from its name ("…/01 Angel.flac": "flac").
+    file_format: Mapped[str | None] = mapped_column(
+        Text, Computed(r"lower(substring(file_path from '\.([A-Za-z0-9]+)$'))", persisted=True)
+    )
+    # Its title says it's live ("Angel (Live)", "Angel - live at…").
+    live_title: Mapped[bool | None] = mapped_column(
+        Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
+    )
 
 
 class Tag(Base):

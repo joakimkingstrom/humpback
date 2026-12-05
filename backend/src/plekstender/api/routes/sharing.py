@@ -8,7 +8,9 @@ import asyncio
 import base64
 import binascii
 import datetime as dt
-from typing import Annotated
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -18,7 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from plekstender import sharing
-from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.deps import (
+    AdminDep,
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    StreamHttpDep,
+    UserDep,
+)
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.library import visible
 from plekstender.api.routes.player import stream_converted, stream_file
@@ -38,7 +48,7 @@ from plekstender.api.schemas import (
 from plekstender.artwork.images import ImageError, open_image, to_jpeg
 from plekstender.artwork.text import FontError, font_path
 from plekstender.config import Settings
-from plekstender.db import get_sessionmaker
+from plekstender.db import get_sessionmaker, release
 from plekstender.db.instance import get_fonts
 from plekstender.db.models import (
     Album,
@@ -52,7 +62,7 @@ from plekstender.db.models import (
 )
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
-from plekstender.security.crypto import TokenCipher
+from plekstender.security.crypto import DecryptionError, TokenCipher
 
 router = APIRouter(prefix="/api", tags=["sharing"])
 public_router = APIRouter(
@@ -103,6 +113,10 @@ def _share_out(
     link: ShareLink, by: str, cipher: TokenCipher, countries: list[ShareCountry] | None = None
 ) -> ShareLinkOut:
     countries = countries or []
+    try:
+        token = sharing.open_token(cipher, link.token_enc)
+    except DecryptionError:  # (sealed with another APP_SECRET_KEY: listed without its address)
+        token = ""
     return ShareLinkOut(
         opens=link.opens,
         last_opened_at=link.last_opened_at,
@@ -111,7 +125,7 @@ def _share_out(
         visitors=sum(c.visitors for c in countries),
         countries=countries,
         id=link.id,
-        token=sharing.open_token(cipher, link.token_enc),
+        token=token,
         kind=link.kind,
         title=link.title,
         subtitle=link.subtitle,
@@ -485,7 +499,7 @@ async def public_stream(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
 ) -> StreamingResponse:
     """A song on the link, in ranges (listening, not a file to save): within the link's
@@ -502,29 +516,52 @@ async def public_stream(
     if sharing.is_new_play(link.id, n, listener, byte_range):
         link.plays += 1
         await sharing.seen(db, settings, link.id, listener)
-        await db.commit()
-    link_id = link.id
-
-    async def counted(size: int) -> None:
-        sharing.count_bytes(link_id, size)
-        async with get_sessionmaker()() as s:  # (kept: what the link has sent in all)
-            await s.execute(
-                update(ShareLink)
-                .where(ShareLink.id == link_id)
-                .values(bytes_sent=ShareLink.bytes_sent + size)
-            )
-            await s.commit()
+    await release(db)  # (converting, and Plex answering, can take a while)
 
     # No Plex player: a stranger's listening isn't the maker's (no session, no play). Above
     # the admin's cap, converted.
     client = server_client(us, cipher, settings, http)
     target = transcode.capped(tracks[n], limits.quality)
     if target is not None:
-        resp = await stream_converted(settings, client, tracks[n], target, byte_range, counted)
+        resp = await stream_converted(settings, client, tracks[n], target, byte_range)
     else:
-        resp = await stream_file(client, tracks[n], byte_range, None, counted)
+        resp = await stream_file(client, tracks[n], byte_range, None)
+    resp.body_iterator = _counted(link.id, resp.body_iterator)
     resp.headers.update({"X-Robots-Tag": "noindex, nofollow", "Content-Disposition": "inline"})
     return resp
+
+
+SAVE_EVERY = 1_000_000  # bytes sent between two writes of a link's total
+
+
+async def _counted(link_id: int, body: Any) -> AsyncIterator[bytes]:
+    """`body`, with what it sends counted: towards the link's allowance for the day as it
+    goes, and into the link's total a megabyte at a time and when the stream ends (not a
+    write to the database for every 64 kB)."""
+    unsaved = 0
+
+    async def save() -> None:
+        nonlocal unsaved
+        size, unsaved = unsaved, 0
+        if size:
+            async with get_sessionmaker()() as db:
+                await db.execute(
+                    update(ShareLink)
+                    .where(ShareLink.id == link_id)
+                    .values(bytes_sent=ShareLink.bytes_sent + size)
+                )
+                await db.commit()
+
+    try:
+        async with aclosing(body):  # (the response's own generator: its clean-up runs)
+            async for chunk in body:
+                sharing.count_bytes(link_id, len(chunk))
+                unsaved += len(chunk)
+                if unsaved >= SAVE_EVERY:
+                    await save()
+                yield chunk
+    finally:
+        await asyncio.shield(save())  # (also when the listener has gone)
 
 
 @public_router.post(
