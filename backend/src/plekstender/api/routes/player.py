@@ -130,19 +130,29 @@ def _plex_failed(exc: PlexError) -> HTTPException:
 
 
 async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut:
-    """The queue, each song with its album cover's main colour where it's been worked out (for
-    the app's colours from what's playing), and whose song it is when it's a cover."""
+    """The queue, each song with its album's year, its album cover's main colour where it's been
+    worked out (for the app's colours from what's playing), and whose song it is when it's a
+    cover."""
     albums = {i.album_rating_key for i in queue.items if i.album_rating_key is not None}
     colours: dict[int, str] = {}
+    years: dict[int, int] = {}
     if albums:
         rows = await db.execute(
-            select(AlbumColour.rating_key, AlbumColour.hex).where(
-                AlbumColour.server_id == us.server_id,
-                AlbumColour.rating_key.in_(albums),
-                AlbumColour.hex.is_not(None),
+            select(Album.rating_key, Album.year, AlbumColour.hex)
+            .outerjoin(
+                AlbumColour,
+                and_(
+                    AlbumColour.server_id == Album.server_id,
+                    AlbumColour.rating_key == Album.rating_key,
+                ),
             )
+            .where(Album.server_id == us.server_id, Album.rating_key.in_(albums))
         )
-        colours = {key: hex_ for key, hex_ in rows.all() if hex_}
+        for key, year, hex_ in rows.all():
+            if hex_:
+                colours[key] = hex_
+            if year:
+                years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
         found = await db.execute(
@@ -184,6 +194,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                     "start_ramp": [list(p) for p in i.start_ramp],
                     "end_ramp": [list(p) for p in i.end_ramp],
                     "colour": colours.get(i.album_rating_key or 0),
+                    "year": years.get(i.album_rating_key or 0),
                     "cover_of": covers.get(i.rating_key),
                 }
             )

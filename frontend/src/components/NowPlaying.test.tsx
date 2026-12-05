@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
-  item_id: 500 + i, rating_key: 300 + i, title: titles[i], artist: 'Radiohead', album: 'OK Computer', album_rating_key: 200,
+  item_id: 500 + i, rating_key: 300 + i, title: titles[i], artist: 'Radiohead', album: 'OK Computer', year: 1997, album_rating_key: 200,
   artist_rating_key: 100, duration_ms: 200_000, thumb: null, codec: 'flac', container: 'flac', bitrate: 900, sampling_rate: 44100,
   bit_depth: 16, loudness: -9, gain: -3, peak: 1, start_ramp: [], end_ramp: [],
 })
@@ -55,6 +55,7 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   act(() => view.openNowPlaying())
   const dialog = screen.getByRole('dialog', { name: 'Now playing' })
   expect(within(dialog).getByRole('heading', { name: 'Airbag' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'OK Computer' }).parentElement).toHaveTextContent('Radiohead · OK Computer (1997)')
   expect(within(dialog).getByText('Playing from OK Computer')).toBeInTheDocument()
   expect(await within(dialog).findByText('LYRICS')).toBeInTheDocument() // (line-synced)
   // The pills' borders say how good: line-synced lyrics are good (word by word is the best);

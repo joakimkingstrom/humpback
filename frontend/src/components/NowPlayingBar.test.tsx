@@ -10,6 +10,7 @@ const item = {
   title: 'Paranoid Android',
   artist: 'Radiohead',
   album: 'OK Computer',
+  year: 1997,
   album_rating_key: 200,
   artist_rating_key: 100,
   duration_ms: 383_000,
@@ -85,6 +86,8 @@ it('shows nothing until something plays, then the track, its controls and the qu
   // The artist and the album, each a link to its page; the track's stars.
   expect(screen.getByRole('link', { name: 'Radiohead' })).toHaveAttribute('href', expect.stringMatching(/^\/library\/artists\//))
   expect(screen.getByRole('link', { name: 'OK Computer' })).toHaveAttribute('href', expect.stringMatching(/^\/library\/albums\//))
+  // The album's year after it (not a part of the link).
+  expect(screen.getByRole('link', { name: 'OK Computer' }).parentElement).toHaveTextContent('Radiohead · OK Computer (1997)')
   expect(screen.getAllByRole('slider', { name: /^Rate / }).length).toBeGreaterThan(0)
   expect(screen.getByText('FLAC 16/44.1')).toBeInTheDocument()
   for (const name of ['Shuffle', 'Previous', 'Pause', 'Next', 'Repeat', 'Stop and close the player', 'Queue', 'Mute', 'Volume']) {

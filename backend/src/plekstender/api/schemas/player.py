@@ -32,6 +32,7 @@ class QueueItemOut(BaseModel):
     title: str
     artist: str | None
     album: str | None
+    year: int | None = Field(default=None, description="Its album's year.")
     album_rating_key: int | None
     artist_rating_key: int | None
     duration_ms: int | None

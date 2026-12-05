@@ -746,6 +746,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
               ) : (
                 item.album
               )}
+              {item.year != null && ` (${item.year})`}
             </>
           )}
         </p>
