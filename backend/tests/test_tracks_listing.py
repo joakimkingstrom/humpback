@@ -170,19 +170,17 @@ async def reference(
         sort, desc, versions = "year", False, "all"
         then = ()
 
-    # By the artist without who's featured; the album artist's sort name when it's them.
-    sort_name = func.lower(func.coalesce(Artist.title_sort, Artist.title))
-    alone = func.lower(
-        func.trim(
-            func.regexp_replace(
-                Track.original_title, r"\s*[(\[]?\s*(feat\.?|ft\.?|featuring)\s.*$", "", "i"
-            )
-        )
-    )
+    # By the album's artist; on a compilation of various artists, by the track's own.
+    album_artist = func.lower(func.coalesce(Artist.title_sort, Artist.title))
     by_artist = case(
-        (Track.original_title.is_(None), sort_name),
-        (alone == func.lower(func.trim(Artist.title)), sort_name),
-        else_=alone,
+        (
+            and_(
+                func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)),
+                Track.original_title.is_not(None),
+            ),
+            func.lower(Track.original_title),
+        ),
+        else_=func.coalesce(album_artist, func.lower(Track.original_title)),
     )
     by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
     primary: dict[str, Any] = {

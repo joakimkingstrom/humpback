@@ -3,6 +3,7 @@ what its columns show; only what each person's own Plex account can see."""
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 import pytest
@@ -354,13 +355,14 @@ async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex)
     assert next(t for t in every if t["title"] == "Lucky")["recent_plays"] == 0
 
 
-async def test_sorted_by_the_artist_without_who_is_featured(app: FastAPI, plex: FakePlex) -> None:
-    """By artist: a featured artist doesn't take a track away from the rest of its album (the
-    albums by year, each in its own order); further sorts break ties in turn; the count of
+async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None:
+    """By artist: by the album's artist, so a featured artist doesn't take a track away from
+    the rest of its album (the albums by year, each in its own order); on a compilation of
+    various artists, by the track's own artist. Further sorts break ties in turn; the count of
     every version is there for the page's note."""
     from sqlalchemy import update
 
-    from plekstender.db.models import Track
+    from plekstender.db.models import Album, Artist, PlexServer, Track
 
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/library/tracks"
@@ -394,6 +396,39 @@ async def test_sorted_by_the_artist_without_who_is_featured(app: FastAPI, plex: 
         await owner.get(url, params={"versions": "all", "sort": "year", "then": ["title"]})
     ).json()
     assert radiohead(by_year) == [301, 300, 302]
+
+    # OKNOTOK as a compilation of various artists: Karma Police by its own artist, Radiohead,
+    # with Radiohead's (after OK Computer, which is older); by its own artist as written, so
+    # "Zed feat. Radiohead" goes under Z.
+    async with get_sessionmaker()() as db:
+        server_id = await db.scalar(select(PlexServer.id))
+        db.add(
+            Artist(
+                server_id=server_id,
+                rating_key=199,
+                section_key="3",
+                title="Various Artists",
+                last_seen_at=dt.datetime.now(dt.UTC),
+            )
+        )
+        await db.execute(update(Album).where(Album.rating_key == 201).values(artist_rating_key=199))
+        await db.execute(
+            update(Track)
+            .where(Track.rating_key == 302)
+            .values(artist_rating_key=199, original_title="Radiohead")
+        )
+        await db.commit()
+    every = (await owner.get(url, params={"versions": "all"})).json()
+    assert radiohead(every) == [300, 301, 302]
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(Track)
+            .where(Track.rating_key == 302)
+            .values(original_title="Zed feat. Radiohead")
+        )
+        await db.commit()
+    every = (await owner.get(url, params={"versions": "all"})).json()
+    assert every["items"][-1]["rating_key"] == 302  # (no artist here comes after Z)
 
     for wrong in (["nothing"], ["year:up"], ["year", "plays", "title"]):
         assert (await owner.get(url, params={"then": wrong})).status_code == 422

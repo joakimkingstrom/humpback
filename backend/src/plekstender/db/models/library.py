@@ -147,16 +147,6 @@ class Track(_LibraryItem, Base):
     live_title: Mapped[bool | None] = mapped_column(
         Computed(r"title ~* '[(\[-]\s*live\M'", persisted=True)
     )
-    # Its own artist without who's featured ("Wyclef Jean feat. Avicii": "wyclef jean"), to
-    # sort by: a featured artist doesn't take a track away from the rest of its album.
-    artist_alone: Mapped[str | None] = mapped_column(
-        Text,
-        Computed(
-            r"lower(btrim(regexp_replace(original_title, "
-            r"'\s*[(\[]?\s*(feat\.?|ft\.?|featuring)\s.*$', '', 'i')))",
-            persisted=True,
-        ),
-    )
 
 
 class Tag(Base):

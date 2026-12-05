@@ -378,13 +378,8 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
                 "title = 'Karma Police - 2008 Remaster', original_title = 'Radiohead'"
             )
         )
-        # (Postgres works these out itself: they can't be given.)
-        await db.execute(
-            text(
-                "ALTER TABLE t DROP COLUMN file_format, DROP COLUMN live_title, "
-                "DROP COLUMN artist_alone"
-            )
-        )
+        # (Postgres works these two out itself: they can't be given.)
+        await db.execute(text("ALTER TABLE t DROP COLUMN file_format, DROP COLUMN live_title"))
         await db.execute(text("INSERT INTO tracks SELECT * FROM t"))
         await db.commit()
 

@@ -249,7 +249,6 @@ async def list_tracks(
             Artist.rating_key,
             Artist.title,
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
-            func.lower(func.btrim(Artist.title)).label("name"),
             func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.server_id == us.server_id)
@@ -343,14 +342,12 @@ async def list_tracks(
         sort, desc, versions = "year", False, "all"
         further = []
 
-    # The artist sorted by: the track's own artist without who's featured (worked out when
-    # it's stored), so a featured artist doesn't take a track away from the rest of its
-    # album; the album artist's sort name ("Beatles, The") when it's the album's own artist,
-    # or there's no other.
+    # The artist sorted by: the album's artist (its sort name, "Beatles, The"), so an album's
+    # tracks stay together whoever is featured on them; on a compilation of various artists,
+    # each track's own artist (as it's written).
     by_artist = case(
-        (Track.artist_alone.is_(None), ar.c.sort_name),
-        (Track.artist_alone == ar.c.name, ar.c.sort_name),
-        else_=Track.artist_alone,
+        (and_(ar.c.various, Track.original_title.is_not(None)), func.lower(Track.original_title)),
+        else_=func.coalesce(ar.c.sort_name, func.lower(Track.original_title)),
     )
     primary: dict[str, Any] = {
         "title": func.lower(func.coalesce(Track.title_sort, Track.title)),
