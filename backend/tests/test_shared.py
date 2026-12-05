@@ -216,6 +216,7 @@ async def test_the_tailscale_address_is_learnt_from_the_database(
         assert not await origins.learnt("https://box.tailnet.ts.net")
         monkeypatch.setattr(origins, "_asked", 0.0)
         assert not await origins.learnt("https://elsewhere.example")
-        assert "https://box.tailnet.ts.net" in origins.allowed(get_settings())
+        # (One of the set, exactly: not a part of some longer address.)
+        assert {"https://box.tailnet.ts.net"} <= origins.allowed(get_settings())
     finally:
         origins.forget()
