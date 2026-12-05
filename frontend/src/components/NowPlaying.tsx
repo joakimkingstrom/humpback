@@ -838,25 +838,27 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
 /** The track info at a scale (it grows and shrinks with the cover): drawn at its own size and
  * scaled, in a box as big as it looks, so the row lays out around what's seen. (A transform,
  * not zoom: its menus and the progress line measure where things are on screen.) */
-function InfoScaled({ scale, box, children }: { scale: number; box: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+export function InfoScaled({ scale, box, children }: { scale: number; box: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const inner = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<[number, number] | null>(null)
+  // The box's size is set here and not through state: as the view opens, the cover's flight in
+  // measures where the cover will be in this same moment, and the row must be laid out by then
+  // (through state, the box was a render late and the cover landed beside the track, then moved).
   useLayoutEffect(() => {
     const el = inner.current
-    if (!el) return
-    const measure = () => setSize((was) => (was && was[0] === el.offsetWidth && was[1] === el.offsetHeight ? was : [el.offsetWidth, el.offsetHeight]))
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(measure)
+    const outer = box.current
+    if (!el || !outer) return
+    const fit = () => {
+      outer.style.width = `${el.offsetWidth * scale}px`
+      outer.style.height = `${el.offsetHeight * scale}px`
+    }
+    fit()
+    if (typeof ResizeObserver !== 'function') return
+    const watch = new ResizeObserver(fit)
     watch.observe(el)
     return () => watch.disconnect()
-  }, [])
+  }, [scale, box])
   return (
-    <div
-      ref={box}
-      className="relative flex-none transition-[width,height] duration-500 motion-reduce:transition-none"
-      style={size ? { width: size[0] * scale, height: size[1] * scale } : undefined}
-    >
+    <div ref={box} className="relative flex-none transition-[width,height] duration-500 motion-reduce:transition-none">
       {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
       <div
         ref={inner}
@@ -912,7 +914,7 @@ function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; g
         </Tooltip>
         {cover.url && (
           <Tooltip content={`The original on ${source}`}>
-            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
+            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} data-no-out className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
               <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <circle cx="12" cy="12" r="9" />
                 <path d="M12 11v5M12 8h.01" />

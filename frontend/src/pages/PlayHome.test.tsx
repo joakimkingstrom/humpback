@@ -194,3 +194,13 @@ it('lets a tall widget have two beside it, one above the other', async () => {
   expect((await screen.findByRole('region', { name: 'A year ago' })).style.gridRow).toBe('span 2')
   expect(screen.getByRole('region', { name: 'Recently added' }).style.gridRow).toBe('span 1')
 })
+
+it("shows a widget's cog only while the page is being edited", async () => {
+  prefs = { play_home: ['todaynumberones'] }
+  show()
+  await screen.findByRole('region', { name: 'Number ones on this day' })
+  expect(screen.queryByRole('button', { name: 'Number ones on this day: settings' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Number ones on this day: settings' }))
+  expect(screen.getByRole('dialog', { name: 'Number ones on this day: settings' })).toBeTruthy()
+})
