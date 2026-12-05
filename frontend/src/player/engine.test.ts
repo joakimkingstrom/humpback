@@ -504,6 +504,34 @@ it('plays a station, keeps a few songs ahead, and keeps to its rules', async () 
   expect(added.at(-1)).toEqual({ rating_keys: [304], after_item_id: null })
 })
 
+it("on a radio, shuffle's off and repeat is just off or this track; elsewhere it goes round all three", async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  e.cycleRepeat()
+  expect(e.getPlayerState()).toMatchObject({ radio: false, repeat: 'all' })
+  // One of Plex's radios: repeating all means nothing on it, so that's off.
+  await e.start(5, { kind: 'station', station: '/library/sections/3/stations/3/301/abc' }, 'Song 301 radio')
+  expect(e.getPlayerState()).toMatchObject({ radio: true, repeat: 'off' })
+  const repeats = () => [1, 2, 3].map(() => (e.cycleRepeat(), e.getPlayerState().repeat))
+  expect(repeats()).toEqual(['one', 'off', 'one'])
+  e.cycleRepeat()
+  await e.toggleShuffle()
+  expect(e.getPlayerState().shuffled).toBe(false)
+  expect(requests.some((r) => r.path.endsWith('/shuffle'))).toBe(false)
+  // A station of Plekstender's you can skip on: the same.
+  answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
+  await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
+  expect(repeats()).toEqual(['one', 'off', 'one'])
+  await e.toggleShuffle()
+  expect(requests.some((r) => r.path.endsWith('/shuffle'))).toBe(false)
+  // And off the radio again, all three.
+  e.cycleRepeat()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  expect(e.getPlayerState().radio).toBe(false)
+  expect(repeats()).toEqual(['all', 'one', 'off'])
+})
+
 it("turns a station's dials: the songs it picked further ahead are replaced", async () => {
   answers.set('/radio/next', { songs: [300, 301, 302, 303].map((k) => radioSong(k)) })
   served = queue(songs([300, 301, 302, 303]))
