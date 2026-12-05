@@ -318,6 +318,7 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
             ) : (
               item.album
             )}
+            {item.year != null && ` (${item.year})`}
           </>
         )}
       </div>

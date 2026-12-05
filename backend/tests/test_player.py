@@ -434,7 +434,8 @@ async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
-    """For the app's colours from what's playing: each song's album colour, when worked out."""
+    """For the app's colours from what's playing: each song's album colour, when worked out;
+    and its album's year, shown after the album's title."""
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
         server_id = (await db.scalars(select(PlexServer.id))).one()
@@ -453,9 +454,9 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
         json={"kind": "songs", "rating_keys": [300, 302]},
         headers=HEAD,
     )
-    assert [(i["rating_key"], i["colour"]) for i in q.json()["items"]] == [
-        (300, "#3e63dd"),
-        (302, None),
+    assert [(i["rating_key"], i["colour"], i["year"]) for i in q.json()["items"]] == [
+        (300, "#3e63dd", 1997),
+        (302, None, 2017),
     ]
 
 

@@ -13676,6 +13676,11 @@ export interface components {
             artist: string | null;
             /** Album */
             album: string | null;
+            /**
+             * Year
+             * @description Its album's year.
+             */
+            year?: number | null;
             /** Album Rating Key */
             album_rating_key: number | null;
             /** Artist Rating Key */
