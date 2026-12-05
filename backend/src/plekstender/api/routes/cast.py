@@ -11,7 +11,15 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from plekstender import casting, sharing
-from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.deps import (
+    AdminDep,
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    StreamHttpDep,
+    UserDep,
+)
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.player import AUDIO_TYPES, serve_file, stream_file
 from plekstender.api.routes.previews import visible_track
@@ -126,7 +134,7 @@ async def cast_stream(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
 ) -> StreamingResponse:
     """The song, for a Chromecast, in ranges."""
@@ -199,7 +207,7 @@ async def airplay_screen(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
     lossless: Annotated[bool, Query(alias="l")] = False,
 ) -> StreamingResponse:

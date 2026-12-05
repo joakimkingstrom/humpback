@@ -24,7 +24,14 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.deps import (
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    StreamHttpDep,
+    UserDep,
+)
 from plekstender.api.routes.library import IMAGE_PATH, visible
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
@@ -195,7 +202,7 @@ async def stream(
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
     player: Annotated[str, Query(pattern=PLAYER_ID)],
     t: Annotated[

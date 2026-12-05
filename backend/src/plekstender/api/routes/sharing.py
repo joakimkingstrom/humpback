@@ -18,7 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from plekstender import sharing
-from plekstender.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from plekstender.api.deps import (
+    AdminDep,
+    CipherDep,
+    DbDep,
+    HttpDep,
+    SettingsDep,
+    StreamHttpDep,
+    UserDep,
+)
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.library import visible
 from plekstender.api.routes.player import stream_converted, stream_file
@@ -485,7 +493,7 @@ async def public_stream(
     request: Request,
     db: DbDep,
     settings: SettingsDep,
-    http: HttpDep,
+    http: StreamHttpDep,
     cipher: CipherDep,
 ) -> StreamingResponse:
     """A song on the link, in ranges (listening, not a file to save): within the link's

@@ -28,7 +28,15 @@ HttpDep = Annotated[httpx.AsyncClient, Depends(get_http)]
 
 
 def get_cipher(settings: SettingsDep) -> TokenCipher:
+def get_stream_http(request: Request) -> httpx.AsyncClient:
+    client: httpx.AsyncClient = request.app.state.stream_http
+    return client
+
+
     return token_cipher(settings)
+# For files fetched from Plex for as long as they play: connections of their own, so that
+# many people listening can't use up the ones every other call to Plex needs.
+StreamHttpDep = Annotated[httpx.AsyncClient, Depends(get_stream_http)]
 
 
 def get_signer(settings: SettingsDep) -> Signer:
