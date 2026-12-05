@@ -36,6 +36,13 @@ it('has a song’s, with its versions only when there are some', () => {
   ])
 })
 
+it('lets an admin mark a song as a cover', () => {
+  const cover = vi.fn()
+  expect(ids(song, ctx({ cover }))).toEqual(['play', 'radio', 'cover', 'album', 'artist'])
+  menuItems(song, ctx({ cover })).find((i) => i.id === 'cover')!.action()
+  expect(cover).toHaveBeenCalled()
+})
+
 it('has an artist’s and a radio’s', () => {
   expect(ids({ kind: 'artist', serverId: 5, key: 100, title: 'Radiohead' })).toEqual(['play', 'shuffle', 'radio', 'artist'])
   expect(ids({ kind: 'station', serverId: 5, station: '/library/sections/3/stations/1', title: 'Library Radio' })).toEqual(['play'])

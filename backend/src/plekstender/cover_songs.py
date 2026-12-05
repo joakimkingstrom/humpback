@@ -35,7 +35,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select, text, update
+from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,6 +55,8 @@ ARTIST_PAGE = 10  # artist search results looked at: exact names come first
 NAMESAKES = 3  # artists of the same name whose lists are compared
 MB_SITE = "https://musicbrainz.org"
 MB_PER_RUN = 40  # songs asked about on MusicBrainz in one run (up to three requests each)
+# The source of an answer an admin gave by hand (Cover songs never go over it).
+MANUAL = "manual"
 _MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -410,6 +412,12 @@ _WAITING = text(
 )
 
 
+def settled() -> ColumnElement[bool]:
+    """A cover whose song is known: one the sources have a page for (a MusicBrainz cover has
+    none until it names one), or one marked by hand."""
+    return or_(SongCover.original_url.is_not(None), SongCover.source == MANUAL)
+
+
 async def requests_since(db: AsyncSession, since: dt.datetime) -> int:
     used = await db.scalar(
         select(func.coalesce(func.sum(SongCover.requests), 0)).where(SongCover.checked_at >= since)
@@ -467,8 +475,13 @@ async def _save(
     stmt = insert(SongCover).values(artist_key=artist_key, title_norm=title_norm, **values)
     if more_requests:
         values["requests"] = SongCover.requests + found.requests
+    # (Never over an answer an admin gave by hand.)
     await db.execute(
-        stmt.on_conflict_do_update(index_elements=["artist_key", "title_norm"], set_=values)
+        stmt.on_conflict_do_update(
+            index_elements=["artist_key", "title_norm"],
+            set_=values,
+            where=SongCover.source != MANUAL,
+        )
     )
     await db.commit()
 

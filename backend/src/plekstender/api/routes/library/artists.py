@@ -53,6 +53,7 @@ from plekstender.api.schemas import (
 from plekstender.appears_on import credits
 from plekstender.artist_countries import ArtistKey, artist_country, countries_for
 from plekstender.countries import NAMES as COUNTRY_NAMES
+from plekstender.cover_songs import settled
 from plekstender.db.instance import get_fanart_api_key
 from plekstender.db.models import (
     Album,
@@ -314,7 +315,7 @@ async def get_artist_covers(
     with_album = and_(
         Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key
     )
-    decided = (SongCover.status == "cover", SongCover.original_url.is_not(None))
+    decided = (SongCover.status == "cover", settled())
 
     def oldest(rows: Any, song: Any) -> list[Any]:
         """One row per song: its oldest release."""

@@ -1,0 +1,124 @@
+"""Play: track intros, the intro game, saved sessions, radio stations, MOAR!"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Float,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from plekstender.db.models.base import Base, utcnow
+
+
+class TrackIntro(Base):
+    """How a track starts, measured when its preview clip is first made."""
+
+    __tablename__ = "track_intros"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    # Silence before the music starts (ms, below -40 dB).
+    leading_silence_ms: Mapped[int]
+    analysed_at: Mapped[dt.datetime]
+
+
+class GameStats(Base):
+    """A user's "Guess the intro" record per mode (track | album | artist)."""
+
+    __tablename__ = "game_stats"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "mode"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(String(8))
+    rounds: Mapped[int] = mapped_column(default=0)
+    correct: Mapped[int] = mapped_column(default=0)
+    points: Mapped[int] = mapped_column(default=0)
+    best_streak: Mapped[int] = mapped_column(default=0)
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class GameRound(Base):
+    """One finished round of Guess the intro (for the scores page: latest games)."""
+
+    __tablename__ = "game_rounds"
+    __table_args__ = (Index("ix_game_rounds_user_time", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(String(8))
+    correct: Mapped[bool]
+    points: Mapped[int]
+    streak: Mapped[int]
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class SavedSession(Base):
+    """A session saved for later (Play: "Save this session"): what was playing, where in it,
+    and the songs after it. Kept a week. Plex's queue id carries a radio on if Plex still has
+    the queue; the songs are what plays if it doesn't. A station of Plekstender's is kept as
+    it was (what it plays, what it has played, how long it had been on)."""
+
+    __tablename__ = "saved_sessions"
+    __table_args__ = (Index("ix_saved_sessions_user", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    label: Mapped[str | None] = mapped_column(String(500))
+    # What was started (QueueCreate), to say what it was ("Library radio").
+    source: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    queue_id: Mapped[int] = mapped_column(BigInteger)
+    item_id: Mapped[int] = mapped_column(BigInteger)
+    position: Mapped[float] = mapped_column(Float)
+    # The playing song, then the ones after it: rating_key, title, artist, thumb.
+    songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # One of Plekstender's stations playing (a SavedStation): it goes on from where it was.
+    station: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class RadioStation(Base):
+    """A radio station of someone's (Play → Radios): what it plays (a StationSpec: source,
+    DJ, what it leaves out, dials), its name and picture, and its "real radio" rules. A few
+    come ready-made (ready_made says which); plekstender.player.radio plays them."""
+
+    __tablename__ = "radio_stations"
+    __table_args__ = (Index("ix_radio_stations_user_server", "user_server_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    # Its picture: a playlist image look (a preset; None: the server's default), and a seed;
+    # in colours of its own (the look's three, changed), or None: the look's.
+    picture: Mapped[int] = mapped_column(default=0)
+    picture_preset: Mapped[int | None]
+    picture_colours: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    rules: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    ready_made: Mapped[str | None] = mapped_column(String(16))
+    position: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class MoarAdded(Base):
+    """A song MOAR! added for someone: left out of its picks for 30 days
+    (plekstender.player.moar)."""
+
+    __tablename__ = "moar_added"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)

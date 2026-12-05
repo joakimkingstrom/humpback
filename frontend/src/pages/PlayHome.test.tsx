@@ -208,3 +208,21 @@ it('keeps a sideways list at its start until it is scrolled', async () => {
   list.dispatchEvent(new Event('load'))
   expect(list.scrollLeft).toBe(300)
 })
+
+it('lets a tall widget have two beside it, one above the other', async () => {
+  prefs = { play_home: ['added', 'yearago', 'hubs'], play_home_boxes: { added: { w: 4, h: 1 }, yearago: { w: 2, h: 2 }, hubs: { w: 4, h: 1 } } }
+  show()
+  // (As many of the grid's rows as it's tall: the others take one each.)
+  expect((await screen.findByRole('region', { name: 'A year ago' })).style.gridRow).toBe('span 2')
+  expect(screen.getByRole('region', { name: 'Recently added' }).style.gridRow).toBe('span 1')
+})
+
+it("shows a widget's cog only while the page is being edited", async () => {
+  prefs = { play_home: ['todaynumberones'] }
+  show()
+  await screen.findByRole('region', { name: 'Number ones on this day' })
+  expect(screen.queryByRole('button', { name: 'Number ones on this day: settings' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Number ones on this day: settings' }))
+  expect(screen.getByRole('dialog', { name: 'Number ones on this day: settings' })).toBeTruthy()
+})

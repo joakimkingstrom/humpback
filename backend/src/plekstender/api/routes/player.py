@@ -32,6 +32,7 @@ from plekstender.api.deps import (
     UserDep,
 )
 from plekstender.api.routes.library.base import IMAGE_PATH
+from plekstender.api.routes.library.parts import _cover_of, _originals
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -58,6 +59,7 @@ from plekstender.api.schemas import (
     TimelineIn,
 )
 from plekstender.config import Settings
+from plekstender.cover_songs import settled
 from plekstender.db import release
 from plekstender.db.models import (
     Album,
@@ -130,19 +132,29 @@ def _plex_failed(exc: PlexError) -> HTTPException:
 
 
 async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut:
-    """The queue, each song with its album cover's main colour where it's been worked out (for
-    the app's colours from what's playing), and whose song it is when it's a cover."""
+    """The queue, each song with its album's year, its album cover's main colour where it's been
+    worked out (for the app's colours from what's playing), and whose song it is when it's a
+    cover."""
     albums = {i.album_rating_key for i in queue.items if i.album_rating_key is not None}
     colours: dict[int, str] = {}
+    years: dict[int, int] = {}
     if albums:
         rows = await db.execute(
-            select(AlbumColour.rating_key, AlbumColour.hex).where(
-                AlbumColour.server_id == us.server_id,
-                AlbumColour.rating_key.in_(albums),
-                AlbumColour.hex.is_not(None),
+            select(Album.rating_key, Album.year, AlbumColour.hex)
+            .outerjoin(
+                AlbumColour,
+                and_(
+                    AlbumColour.server_id == Album.server_id,
+                    AlbumColour.rating_key == Album.rating_key,
+                ),
             )
+            .where(Album.server_id == us.server_id, Album.rating_key.in_(albums))
         )
-        colours = {key: hex_ for key, hex_ in rows.all() if hex_}
+        for key, year, hex_ in rows.all():
+            if hex_:
+                colours[key] = hex_
+            if year:
+                years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
         found = await db.execute(
@@ -158,18 +170,23 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                 Track.server_id == us.server_id,
                 Track.rating_key.in_({i.rating_key for i in queue.items}),
                 SongCover.status == "cover",
-                SongCover.original_url.is_not(None),  # (whose song isn't known yet)
+                settled(),  # (not those whose song isn't known yet)
             )
         )
+        cover_rows = found.all()
+        # (Where the original is in the library, as album pages have it: Now playing links there.)
+        originals = await _originals(
+            db,
+            us.user_id,
+            us,
+            {(c.original_artist, c.original_title) for _, c in cover_rows if c.original_artist},
+        )
         covers = {
-            key: CoverOf(
-                artist=c.original_artist,
-                title=c.original_title,
-                url=c.original_url,
-                cover_url=c.performance_url,
-                source=c.source,
+            key: _cover_of(
+                c,
+                originals.get((c.original_artist, c.original_title)) if c.original_artist else None,
             )
-            for key, c in found.all()
+            for key, c in cover_rows
         }
     return QueueOut(
         queue_id=queue.queue_id,
@@ -184,6 +201,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                     "start_ramp": [list(p) for p in i.start_ramp],
                     "end_ramp": [list(p) for p in i.end_ramp],
                     "colour": colours.get(i.album_rating_key or 0),
+                    "year": years.get(i.album_rating_key or 0),
                     "cover_of": covers.get(i.rating_key),
                 }
             )

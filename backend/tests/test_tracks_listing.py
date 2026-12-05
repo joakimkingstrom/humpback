@@ -17,7 +17,6 @@ from sqlalchemy import Text, and_, case, func, literal, or_, select, update
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.routes.library import _VARIOUS, _like, plays_of, visible
 from plekstender.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import (
@@ -32,6 +31,7 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
+from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 from plekstender.sync.parse import core_title, normalise_artist
 from plekstender.sync.runner import RELEASE_TYPE
 from plekstender.tags.read import LYRICS_READER
@@ -85,6 +85,7 @@ async def reference(
     versions_of: int | None = None,
     sort: str = "artist",
     desc: bool = False,
+    then: tuple[str, ...] = (),
     offset: int = 0,
     limit: int = 100,
 ) -> tuple[list[tuple[int, int]], int]:
@@ -116,7 +117,7 @@ async def reference(
 
     filters: list[Any] = list(where)
     if q:
-        like = _like(q)
+        like = like_pattern(q)
         filters.append(
             or_(
                 Track.title.ilike(like, escape="\\"),
@@ -167,8 +168,20 @@ async def reference(
             return [], 0
         filters = [*filters, song_artist == its[0], song_title == its[1]]
         sort, desc, versions = "year", False, "all"
+        then = ()
 
-    by_artist = func.lower(func.coalesce(Track.original_title, Artist.title_sort, Artist.title))
+    # By the album's artist; on a compilation of various artists, by the track's own.
+    album_artist = func.lower(func.coalesce(Artist.title_sort, Artist.title))
+    by_artist = case(
+        (
+            and_(
+                func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)),
+                Track.original_title.is_not(None),
+            ),
+            func.lower(Track.original_title),
+        ),
+        else_=func.coalesce(album_artist, func.lower(Track.original_title)),
+    )
     by_title = func.lower(func.coalesce(Track.title_sort, Track.title))
     primary: dict[str, Any] = {
         "title": by_title,
@@ -185,8 +198,13 @@ async def reference(
         "size": Track.file_size,
     }
     first = primary[sort]
+    further = []
+    for key in then:
+        column, _, how = key.partition(":")
+        further.append((primary[column].desc() if how else primary[column].asc()).nulls_last())
     order = [
         (first.desc() if desc else first.asc()).nulls_last(),
+        *further,
         by_artist,
         Album.year.nulls_last(),
         func.lower(Album.title),
@@ -195,7 +213,7 @@ async def reference(
         Track.rating_key,
     ]
     album_kind = func.lower(_old_release_type())
-    various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(_VARIOUS))
+    various = func.lower(func.btrim(func.coalesce(Artist.title, ""))).in_(sorted(VARIOUS))
     live = or_(
         album_kind == "live",
         Album.title.op("~*")(r"(\mlive\M|^\d{4}-\d{2}-\d{2})"),
@@ -386,6 +404,11 @@ async def build_library(db: AsyncSession, user_id: int, us: UserServer) -> dict[
         if n % 37 == 0:  # no album; or one that isn't there
             album = dice.pick([None, 6999])
         other = dice.pick([None, None, None, "The Echoes", "Guest Star", "beta band"])
+        # (Featured artists, as the files name them; with the dice as they were.)
+        if other is None and n % 7 == 3:
+            other = f"{names[artist]} feat. Guest Star"
+        elif other == "The Echoes" and n % 11 == 5:
+            other = "The Echoes (featuring Beta Band)"
         title = dice.pick(SONGS) + dice.pick(SUFFIXES)
         file = dice.pick(FILES)
         by = other or names[artist]
@@ -546,6 +569,12 @@ def cases(made: dict[str, Any]) -> list[dict[str, Any]]:
             {"covers": "originals"},
             {"q": "a", "played": "yes", "format": "flac", "year_to": 2005, "sort": "title"},
             {"tag": [folk], "rating": 0, "lyrics": "no", "sort": "album", "desc": True},
+            # Sorted further: shift-clicked columns, each its own way.
+            {"sort": "year", "then": ["artist"]},
+            {"sort": "year", "desc": True, "then": ["plays:desc", "title"]},
+            {"sort": "rating", "desc": True, "then": ["added:desc"]},
+            {"sort": "format", "then": ["size:desc", "length"]},
+            {"sort": "artist", "then": ["year:desc"]},
         ):
             out.append({"versions": versions, "limit": 200, **only})
     # A song's versions: one with many, a hidden one's, one in another library, none.
@@ -578,7 +607,14 @@ async def test_the_page_lists_what_the_earlier_query_did(app: FastAPI, plex: Fak
             assert resp.status_code == 200, (params, resp.text)
             page = resp.json()
             expected, total = await reference(
-                db, user.id, us, **{**params, "tag": tuple(params.get("tag", ()))}
+                db,
+                user.id,
+                us,
+                **{
+                    **params,
+                    "tag": tuple(params.get("tag", ())),
+                    "then": tuple(params.get("then", ())),
+                },
             )
             got = [(row["rating_key"], row["versions"]) for row in page["items"]]
             assert (got, page["total"]) == (expected, total), params

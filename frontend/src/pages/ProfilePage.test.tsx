@@ -22,19 +22,8 @@ beforeEach(() => {
       const url = new URL(input.url)
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
       const me = {
-        id: 1,
-        username: 'joakim',
-        email: null,
-        thumb_url: null,
-        is_admin: true,
-        preferences: {
-          accent: null,
-          skip_threshold: 80,
-          phone_start: 'rate',
-          theme: null,
-          achievements: true,
-          instance_notifications: true,
-        },
+        id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: true,
+        preferences: { accent: null, skip_threshold: 80, phone_start: 'rate', theme: null, achievements: true, instance_notifications: true },
       }
       if (url.pathname === '/api/auth/me/preferences') {
         saved = await input.json()
@@ -45,16 +34,8 @@ beforeEach(() => {
       if (url.pathname === '/api/sharing' || url.pathname === '/api/cast') return new Response(null, { status: 404 })
       if (url.pathname === '/api/auth/me/profile')
         return json({
-          username: 'joakim',
-          email: null,
-          thumb_url: null,
-          is_admin: true,
-          joined_at: '2026-10-01T10:00:00Z',
-          servers: [{ name: 'Home', is_owner: true }],
-          scrobbles: 123456,
-          first_listen_at: '2008-03-01T10:00:00Z',
-          ratings: 5000,
-          gigs: 42,
+          username: 'joakim', email: null, thumb_url: null, is_admin: true, joined_at: '2026-10-01T10:00:00Z',
+          servers: [{ name: 'Home', is_owner: true }], scrobbles: 123456, first_listen_at: '2008-03-01T10:00:00Z', ratings: 5000, gigs: 42,
         })
       return json({})
     }),
@@ -115,10 +96,13 @@ describe('Profile', () => {
     expect(await screen.findByRole('radio', { name: /^1-tap/ })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
-    // Its pages, in a sidebar: the mini player's size is under Layout.
+    // Its pages, in a sidebar (Playing's parts under it): the mini player's size is under Layout.
     const nav = screen.getByRole('navigation', { name: 'Player settings' })
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
       'Playing',
+      'Tapping and holding',
+      'Autoplay and history',
+      'Sound',
       'Fades and skipping',
       'Radios and MOAR!',
       'Layout',
@@ -155,10 +139,7 @@ describe('Profile', () => {
     )
     const click = await screen.findByRole('group', { name: 'A click on Next' })
     expect(within(click).getByRole('button', { name: 'Skips at once' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(screen.getByRole('group', { name: 'Holding Next down' })).getByRole('button', { name: 'Fades' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(within(screen.getByRole('group', { name: 'Holding Next down' })).getByRole('button', { name: 'Fades' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(within(click).getByRole('button', { name: 'Fades' }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { skip_fade: true, hold_fade: true } }))
   })

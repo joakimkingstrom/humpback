@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useAddNewsFeed, useMyNews, useNews, useNewsAdmin, useRemoveNewsFeed, useSwitchNews, useSwitchSuggested } from '../api/news'
+import { useMe, useSetPreferences } from '../api/hooks'
+import { useAddNewsFeed, useMyNews, useNews, useNewsAdmin, useNewsSources, useRemoveNewsFeed, useSwitchNews, useSwitchSuggested } from '../api/news'
 import { formatRelative } from '../format'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
@@ -31,7 +33,7 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
     )
   return (
     <div className="h-full overflow-y-auto overscroll-y-contain">
-      <ul className="space-y-1" aria-label={artists ? 'News about your artists' : 'Music news'}>
+      <ul className="space-y-1" aria-label={artists ? 'News feed' : 'Music news'}>
         {stories.map((s) => (
           <li key={s.id}>
             <a href={s.link} target="_blank" rel="noopener noreferrer" className="group flex gap-3 rounded-lg p-1.5 hover:bg-surface-2">
@@ -74,6 +76,50 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** A news widget's cog: the sources your news comes from, each on or off (for both news
+ * widgets; kept on your account). */
+export function NewsSources() {
+  const found = useNewsSources()
+  const me = useMe()
+  const save = useSetPreferences()
+  const qc = useQueryClient()
+  if (found.isPending) return <Spinner small />
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const sources = found.data
+  const known = new Set(sources.map((f) => f.id))
+  // (from the account, which changes as soon as a switch is turned)
+  const out = (me.data?.preferences?.news_left_out ?? sources.filter((f) => f.left_out).map((f) => f.id)).filter((id) => known.has(id))
+  const turn = (id: number, on: boolean) =>
+    save.mutate({ news_left_out: on ? out.filter((x) => x !== id) : [...out, id] }, { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) })
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold">News from</p>
+      {sources.length === 0 ? (
+        <p className="text-sm text-muted">No sources yet: an admin picks them in Settings → Services → News.</p>
+      ) : (
+        <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="News sources">
+          {sources.map((f) => (
+            <li key={f.id} className="flex items-center justify-between gap-3 text-sm">
+              <span id={`news-source-${f.id}`} className="min-w-0 truncate">
+                {f.name}
+                {f.yours && <span className="text-muted"> · yours</span>}
+              </span>
+              <Switch labelledBy={`news-source-${f.id}`} on={!out.includes(f.id)} onChange={(on) => turn(f.id, on)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        For both news widgets. Feeds of your own:{' '}
+        <Link to="/settings" className="underline">
+          Settings
+        </Link>
+        .
+      </p>
     </div>
   )
 }

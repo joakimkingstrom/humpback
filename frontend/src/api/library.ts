@@ -342,6 +342,23 @@ export function useCoverOriginals(serverId: number, key: number, enabled = true)
   })
 }
 
+/** Admins: what a track is, by hand, for everyone: a cover after all (its original not in the
+ * library), not a cover, or forgotten (Cover songs look it up again). */
+export function useMarkCover(serverId: number, key: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (mark: 'cover' | 'not' | 'forget') => {
+      const params = { path: { server_id: serverId, rating_key: key } }
+      return unwrap(
+        mark === 'forget'
+          ? api.DELETE('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params })
+          : api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', { params, body: { rating_key: null, cover: mark === 'cover' } }),
+      )
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
+  })
+}
+
 /** Choose a cover's original among them (admins), or none. */
 export function useChooseOriginal(serverId: number, key: number) {
   const qc = useQueryClient()
@@ -350,7 +367,7 @@ export function useChooseOriginal(serverId: number, key: number) {
       unwrap(
         api.PUT('/api/servers/{server_id}/library/tracks/{rating_key}/original', {
           params: { path: { server_id: serverId, rating_key: key } },
-          body: { rating_key: ratingKey },
+          body: { rating_key: ratingKey, cover: true },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),

@@ -610,7 +610,8 @@ export interface paths {
         /**
          * Cover Originals
          * @description For a cover: the library's songs with its song's title by other artists, any of which
-         *     an admin can choose as its original (MusicBrainz covers don't name one).
+         *     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
+         *     for any track, to mark it as a cover.
          */
         get: operations["cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get"];
         put?: never;
@@ -632,11 +633,16 @@ export interface paths {
         /**
          * Choose Cover Original
          * @description Choose a cover's original among the library's songs of its title (admins), or none:
-         *     for everyone, as Cover songs' answers are.
+         *     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
+         *     or as not one (`cover`: false); Cover songs leave what's marked by hand.
          */
         put: operations["choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put"];
         post?: never;
-        delete?: never;
+        /**
+         * Forget Cover Mark
+         * @description Forget a track's cover marked by hand (admins): Cover songs look it up again.
+         */
+        delete: operations["forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5374,6 +5380,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sources
+         * @description The feeds your news comes from (the server's, then your own), each with whether you've
+         *     left it out (a news widget's cog; kept in `Preferences.news_left_out`).
+         */
+        get: operations["sources_api_news_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news/mine": {
         parameters: {
             query?: never;
@@ -8782,12 +8809,18 @@ export interface components {
              * @description The library song that's the original; None: none of them (no artist).
              */
             rating_key: number | null;
+            /**
+             * Cover
+             * @description False: it isn't a cover (the artist's own song), whatever the sources say.
+             * @default true
+             */
+            cover: boolean;
         };
         /** CoverOriginalsOut */
         CoverOriginalsOut: {
             /**
              * Title
-             * @description The song the cover is of.
+             * @description The song the cover is of (or, not one yet, the track's).
              */
             title: string;
             /**
@@ -8800,6 +8833,19 @@ export interface components {
              * @description The user may choose the original (admins).
              */
             can_choose: boolean;
+            /**
+             * Status
+             * @description A cover, not one (the artist's own song), or not known (not looked up, or the sources don't know it).
+             * @default cover
+             * @enum {string}
+             */
+            status: "cover" | "original" | "unknown";
+            /**
+             * By Hand
+             * @description An admin said so (Cover songs leave it).
+             * @default false
+             */
+            by_hand: boolean;
         };
         /** CoverRenderIn */
         CoverRenderIn: {
@@ -12422,6 +12468,30 @@ export interface components {
             stories: components["schemas"]["NewsStoryOut"][];
         };
         /**
+         * NewsSourceOut
+         * @description A feed your news comes from (the server's and your own, those switched on), and whether
+         *     you've left it out.
+         */
+        NewsSourceOut: {
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @description Its title, else its site.
+             */
+            name: string;
+            /**
+             * Yours
+             * @description One of your own feeds.
+             */
+            yours: boolean;
+            /**
+             * Left Out
+             * @description Left out of your news (Preferences.news_left_out).
+             */
+            left_out: boolean;
+        };
+        /**
          * NewsStoryOut
          * @description A news story: its headline, where it's from and when, and the library's artists it's
          *     about (by their names in the headline).
@@ -13470,6 +13540,11 @@ export interface components {
                 [key: string]: components["schemas"]["HomeBox"];
             };
             /**
+             * News Left Out
+             * @description Play's news widgets: the feeds (by id) whose stories you've left out.
+             */
+            news_left_out?: number[];
+            /**
              * Today Charts
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
              */
@@ -13676,6 +13751,11 @@ export interface components {
             artist: string | null;
             /** Album */
             album: string | null;
+            /**
+             * Year
+             * @description Its album's year.
+             */
+            year?: number | null;
             /** Album Rating Key */
             album_rating_key: number | null;
             /** Artist Rating Key */
@@ -16261,6 +16341,16 @@ export interface components {
              * @description Its Wikipedia page.
              */
             link?: string | null;
+            /**
+             * Album Key
+             * @description A number one in your library: the album it's on.
+             */
+            album_key?: number | null;
+            /**
+             * Artist Key
+             * @description A number one's artist, when they're in your library.
+             */
+            artist_key?: number | null;
         };
         /** TopItemOut */
         TopItemOut: {
@@ -16357,6 +16447,12 @@ export interface components {
             items: components["schemas"]["TrackRow"][];
             /** Total */
             total: number;
+            /**
+             * Every
+             * @description How many tracks those listed are, every version of each song counted (the same as `total` when each version is listed).
+             * @default 0
+             */
+            every: number;
             /** Offset */
             offset: number;
             /** Limit */
@@ -16543,6 +16639,19 @@ export interface components {
             width: number;
         };
         /**
+         * TracksSortKey
+         * @description A further sort on the Tracks page (shift-click a column's header).
+         */
+        TracksSortKey: {
+            /** Sort */
+            sort: string;
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
+        };
+        /**
          * TracksView
          * @description Play's Tracks page, as each person has it.
          */
@@ -16559,6 +16668,11 @@ export interface components {
              * @default false
              */
             desc: boolean;
+            /**
+             * Then
+             * @description Sorted further by these, in turn.
+             */
+            then?: components["schemas"]["TracksSortKey"][];
         };
         /**
          * Transform
@@ -17826,6 +17940,38 @@ export interface operations {
             };
         };
     };
+    forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOriginalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     song_versions_api_servers__server_id__library_tracks__rating_key__versions_get: {
         parameters: {
             query?: never;
@@ -18550,6 +18696,8 @@ export interface operations {
                 versions_of?: number | null;
                 sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent";
                 desc?: boolean;
+                /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
+                then?: string[];
                 offset?: number;
                 limit?: number;
             };
@@ -26345,6 +26493,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_news_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSourceOut"][];
                 };
             };
         };

@@ -1,15 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  Children,
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from 'react'
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { StationTile } from '../components/RadioStations'
 import { useRadioStations } from '../api/radio'
@@ -24,7 +14,7 @@ import { GigRow } from '../components/GigRow'
 import { Button, Notice, Spinner } from '../components/ui'
 import { useLiveSettings, useLiveShows } from '../api/live'
 import { HeardSoFar } from '../components/HeardSoFar'
-import { NewsList } from '../components/News'
+import { NewsList, NewsSources } from '../components/News'
 import { ScrobbledMissing } from '../components/ScrobbledMissing'
 import { isOver } from '../live'
 import { useLibraryServer } from '../components/useLibraryServer'
@@ -33,7 +23,8 @@ import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
-import { TodayCharts, TodayInMusic } from '../components/TodayInMusic'
+import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
+import { RoomOf, useRoom, useSideways, useWide, type Room } from '../components/widgetRoom'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -55,21 +46,11 @@ const SIZE_OF: Record<Box['w'], Size> = { 2: 's', 3: 'm', 4: 'm', 6: 'l' }
 const WIDTHS: Box['w'][] = [2, 3, 4, 6]
 const WIDTH_NAMES: Record<Box['w'], string> = { 2: 'a third', 3: 'half', 4: 'two thirds', 6: 'the whole width' }
 /** `fills`: a list, as many lines as fit its card (the rows give its height); else tiles, the
- * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card. */
+ * rows giving how many rows of them. `settings`: its own settings, behind a cog on its card
+ * (shown while editing the page). */
 /** `to`: where its title goes (a page with more of the same). */
-type Widget = {
-  name: string
-  about: string
-  size: Size
-  fills?: boolean
-  to?: string
-  body: (serverId: number) => ReactNode
-  settings?: () => ReactNode
-}
+type Widget = { name: string; about: string; size: Size; fills?: boolean; to?: string; body: (serverId: number) => ReactNode; settings?: () => ReactNode }
 const SizeOf = createContext<Size>('m')
-/** The room a widget has in its card (px; 0 before it's measured): it shows as much as fits. */
-const RoomOf = createContext<{ width: number; height: number }>({ width: 0, height: 0 })
-const useRoom = () => useContext(RoomOf)
 /** A widget's rows (its height). */
 const RowsOf = createContext<Box['h']>(1)
 const useRows = () => useContext(RowsOf)
@@ -89,6 +70,9 @@ const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
+/** A cover's least width where tiles scroll down (a third of the page): two to a row, three on a
+ * very wide screen. */
+const TILE_DOWN = 180
 /** A gig's row in a list (about, px). */
 const GIG_H = 100
 /** Under a tile's picture: its title and subtitle (px). */
@@ -103,40 +87,11 @@ const WIDGETS: Record<string, Widget> = {
     body: (id) => <Radios serverId={id} />,
   },
   // (Its title: every track by how often it was played these 30 days.)
-  repeat: {
-    name: 'On repeat',
-    size: 'm',
-    fills: true,
-    to: '/play/tracks?sort=recent',
-    about: 'The tracks you keep coming back to (30 days)',
-    body: (id) => <OnRepeat serverId={id} />,
-  },
-  artists: {
-    name: "Artists you're into",
-    size: 'l',
-    about: "Who you've played most this month",
-    body: (id) => <TopArtists serverId={id} />,
-  },
-  albums: {
-    name: 'Albums in rotation',
-    size: 'l',
-    about: 'The albums you played most this month',
-    body: (id) => <TopAlbums serverId={id} />,
-  },
-  rediscover: {
-    name: 'Rediscover',
-    size: 'm',
-    fills: true,
-    to: '/play/rediscover',
-    about: "Tracks you loved and haven't played for a while",
-    body: (id) => <Rediscover serverId={id} />,
-  },
-  mixes: {
-    name: 'Mixes for you',
-    size: 'l',
-    about: "Plex's own mixes for your library, as in Plexamp",
-    body: (id) => <PlexMixes serverId={id} />,
-  },
+  repeat: { name: 'On repeat', size: 'm', fills: true, to: '/play/tracks?sort=recent', about: 'The tracks you keep coming back to (30 days)', body: (id) => <OnRepeat serverId={id} /> },
+  artists: { name: "Artists you're into", size: 'l', about: "Who you've played most this month", body: (id) => <TopArtists serverId={id} /> },
+  albums: { name: 'Albums in rotation', size: 'l', about: 'The albums you played most this month', body: (id) => <TopAlbums serverId={id} /> },
+  rediscover: { name: 'Rediscover', size: 'm', fills: true, to: '/play/rediscover', about: "Tracks you loved and haven't played for a while", body: (id) => <Rediscover serverId={id} /> },
+  mixes: { name: 'Mixes for you', size: 'l', about: "Plex's own mixes for your library, as in Plexamp", body: (id) => <PlexMixes serverId={id} /> },
   added: { name: 'Recently added', size: 'l', about: 'New in your library', body: (id) => <RecentlyAdded serverId={id} /> },
   yearago: { name: 'A year ago', size: 'm', about: 'What you played this week last year', body: (id) => <YearAgo serverId={id} /> },
   heard: { name: 'Heard so far', size: 's', about: "How much of your library you've played", body: (id) => <HeardSoFar serverId={id} /> },
@@ -146,12 +101,7 @@ const WIDGETS: Record<string, Widget> = {
     about: 'Your artists with the fewest similar artists in your library',
     body: (id) => <ArtistLinks serverId={id} order="islands" />,
   },
-  hubs: {
-    name: 'Hubs',
-    size: 'l',
-    about: 'Your artists with the most similar artists in your library',
-    body: (id) => <ArtistLinks serverId={id} order="hubs" />,
-  },
+  hubs: { name: 'Hubs', size: 'l', about: 'Your artists with the most similar artists in your library', body: (id) => <ArtistLinks serverId={id} order="hubs" /> },
   missing: {
     name: 'Not in your library',
     size: 'm',
@@ -165,28 +115,45 @@ const WIDGETS: Record<string, Widget> = {
     fills: true,
     about: 'The latest music news, stories about your artists first',
     body: (id) => <NewsList serverId={id} />,
+    settings: () => <NewsSources />,
   },
   artistnews: {
-    name: 'News about your artists',
+    name: 'News feed',
     size: 'm',
     fills: true,
     about: 'Music news about artists in your library',
     body: (id) => <NewsList serverId={id} artists />,
+    settings: () => <NewsSources />,
   },
-  gigs: {
-    name: 'Gigs coming up',
+  gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
+  todayreleases: {
+    name: 'Released on this day',
     size: 'm',
     fills: true,
-    about: 'Gigs near you by the artists you listen to (from Explore)',
-    body: (id) => <Gigs serverId={id} />,
+    about: 'Albums in your library that came out on this day, newest first',
+    body: (id) => <TodayReleases serverId={id} />,
   },
-  today: {
-    name: 'Today in music',
+  todaypeople: {
+    name: 'Births and deaths',
     size: 'm',
     fills: true,
-    about: 'Anniversaries in your library, and number ones, events and films from this day',
-    body: (id) => <TodayInMusic serverId={id} />,
+    about: 'Your artists born, formed, split up or died on this day, newest first',
+    body: (id) => <TodayPeople serverId={id} />,
+  },
+  todaynumberones: {
+    name: 'Number ones on this day',
+    size: 'm',
+    fills: true,
+    about: "The charts' number ones 10, 20, 30… years ago, linked to your library where they're in it",
+    body: (id) => <TodayNumberOnes serverId={id} />,
     settings: () => <TodayCharts />,
+  },
+  todaymore: {
+    name: 'On this day in music',
+    size: 'm',
+    fills: true,
+    about: 'What happened in music on this day, and films about music out on it, newest first',
+    body: (id) => <TodayMore serverId={id} />,
   },
 }
 
@@ -199,9 +166,7 @@ export function PlayHomePage() {
   const [sized, setSized] = useState<Record<string, Box> | null>(null) // (while editing)
   const [resetting, setResetting] = useState(false)
   // What the page was when editing began (as saved), for Cancel; and whether it's changed.
-  const before = useRef<{ play_home: string[] | null; play_home_sizes: Record<string, Size>; play_home_boxes: Record<string, Box> } | null>(
-    null,
-  )
+  const before = useRef<{ play_home: string[] | null; play_home_sizes: Record<string, Size>; play_home_boxes: Record<string, Box> } | null>(null)
   const [changed, setChanged] = useState(false)
   if (blocker) return blocker
   const serverId = active!.id
@@ -212,10 +177,7 @@ export function PlayHomePage() {
     ...Object.fromEntries(Object.entries(me.data?.preferences?.play_home_sizes ?? {}).map(([id, s]) => [id, OF_SIZE[s]])),
     ...me.data?.preferences?.play_home_boxes,
   })
-  const boxes: Record<string, Box> = {
-    ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, OF_SIZE[w.size]])),
-    ...(sized ?? savedBoxes()),
-  }
+  const boxes: Record<string, Box> = { ...Object.fromEntries(Object.entries(WIDGETS).map(([id, w]) => [id, OF_SIZE[w.size]])), ...(sized ?? savedBoxes()) }
   const put = (next: string[]) => {
     setOrder(next)
     setChanged(true)
@@ -245,11 +207,7 @@ export function PlayHomePage() {
         {editing ? (
           <div className="flex items-center gap-2">
             <Tooltip content="Back to the standard widgets, at their standard sizes">
-              <button
-                type="button"
-                onClick={() => setResetting(true)}
-                className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text"
-              >
+              <button type="button" onClick={() => setResetting(true)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-text">
                 Reset
               </button>
             </Tooltip>
@@ -273,27 +231,14 @@ export function PlayHomePage() {
               aria-label="Change what's here"
               onClick={() => {
                 const p = me.data?.preferences
-                before.current = {
-                  play_home: p?.play_home ?? null,
-                  play_home_sizes: p?.play_home_sizes ?? {},
-                  play_home_boxes: p?.play_home_boxes ?? {},
-                }
+                before.current = { play_home: p?.play_home ?? null, play_home_sizes: p?.play_home_sizes ?? {}, play_home_boxes: p?.play_home_boxes ?? {} }
                 setOrder(saved)
                 setSized(savedBoxes())
                 setEditing(true)
               }}
               className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-[18px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
+              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
               </svg>
             </button>
@@ -326,7 +271,9 @@ export function PlayHomePage() {
           </div>
         </Dialog>
       )}
-      {!editing && shown.length === 0 && <p className="text-sm text-muted">Nothing here: the pencil adds widgets.</p>}
+      {!editing && shown.length === 0 && (
+        <p className="text-sm text-muted">Nothing here: the pencil adds widgets.</p>
+      )}
     </div>
   )
 }
@@ -373,10 +320,7 @@ function WidgetList({
       const was = before.current.get(id)
       const now = child.getBoundingClientRect()
       if (was && (Math.abs(was.x - now.left) > 1 || Math.abs(was.y - now.top) > 1) && id !== drag?.id) {
-        child.animate?.([{ transform: `translate(${was.x - now.left}px, ${was.y - now.top}px)` }, { transform: 'none' }], {
-          duration: 240,
-          easing: 'cubic-bezier(.2,.8,.2,1)',
-        })
+        child.animate?.([{ transform: `translate(${was.x - now.left}px, ${was.y - now.top}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' })
       }
     }
     before.current = new Map()
@@ -527,7 +471,9 @@ function WidgetList({
             data-size={size}
             data-rows={box.h}
             className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
-            style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+            // As many of the grid's rows as it's tall, so a tall one can have two (or three) beside
+            // it, one above the other; the rows are as tall as what's in them.
+            style={{ gridRow: `span ${box.h}`, ...(lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : {}) }}
           >
             <div className="relative mb-3 flex items-center gap-2">
               {editing && (
@@ -557,12 +503,10 @@ function WidgetList({
                   w.name
                 )}
               </h2>
-              {w.settings && !editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
+              {/* (Its settings are part of arranging the page: the cog shows while editing.) */}
+              {w.settings && editing && <WidgetSettings name={w.name}>{w.settings()}</WidgetSettings>}
             </div>
-            <Measured
-              className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`}
-              fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}
-            >
+            <Measured className={`@container flex-1 ${editing ? 'pointer-events-none opacity-80' : ''}`} fills={w.fills ? box.h * ROW_H + (box.h - 1) * TILE_GAP : null}>
               <SizeOf.Provider value={size}>
                 <RowsOf.Provider value={box.h}>{w.body(serverId)}</RowsOf.Provider>
               </SizeOf.Provider>
@@ -577,15 +521,7 @@ function WidgetList({
                     onClick={() => onChange(shown.filter((x) => x !== id))}
                     className="flex size-6 items-center justify-center rounded-full bg-danger text-white shadow-md transition-transform hover:scale-110"
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="size-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={3}
-                      strokeLinecap="round"
-                      aria-hidden
-                    >
+                    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
                       <path d="M6 6l12 12M18 6 6 18" />
                     </svg>
                   </button>
@@ -599,15 +535,7 @@ function WidgetList({
                     onKeyDown={(e) => sizeBy(id, e.key) && e.preventDefault()}
                     className="flex size-7 cursor-nwse-resize touch-none items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="size-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      aria-hidden
-                    >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
                       <path d="M20 10 10 20M20 15l-5 5M20 4 4 20" />
                     </svg>
                   </button>
@@ -656,27 +584,14 @@ function WidgetSettings({ name, children }: { name: string; children: ReactNode 
           onClick={() => setOpen((o) => !o)}
           className={`flex size-8 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : 'text-muted'}`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-[18px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
           </svg>
         </button>
       </Tooltip>
       {open && (
-        <div
-          role="dialog"
-          aria-label={`${name}: settings`}
-          className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl"
-        >
+        <div role="dialog" aria-label={`${name}: settings`} className="absolute right-0 top-full z-30 mt-1 w-72 rounded-xl border border-border bg-surface p-4 shadow-xl">
           {children}
         </div>
       )}
@@ -759,12 +674,18 @@ function AddWidget({ hidden, onAdd }: { hidden: string[]; onAdd: (id: string) =>
  * beside it is taller (it doesn't hold the card open: a short card shows fewer). */
 function Measured({ className, fills, children }: { className: string; fills: number | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const [room, setRoom] = useState<Room>({ width: 0, height: 0, share: 0 })
   useLayoutEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () =>
-      setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight ? r : { width: el.clientWidth, height: el.clientHeight }))
+    const measure = () => {
+      // (Its card's share of the page's width, as it's shown: a third may be the whole width on
+      // a narrow window.)
+      const card = el.closest<HTMLElement>('[data-widget]')
+      const page = card?.parentElement?.clientWidth
+      const share = card && page ? Math.round((card.offsetWidth / page) * 100) / 100 : 0
+      setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight && r.share === share ? r : { width: el.clientWidth, height: el.clientHeight, share }))
+    }
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(el)
@@ -772,96 +693,23 @@ function Measured({ className, fills, children }: { className: string; fills: nu
   }, [])
   return (
     <div ref={box} data-body className={`${className} ${fills ? 'relative' : ''}`} style={fills ? { minHeight: fills } : undefined}>
-      <RoomOf.Provider value={room}>
-        {fills ? <div className="absolute inset-0 overflow-hidden">{children}</div> : children}
-      </RoomOf.Provider>
+      <RoomOf.Provider value={room}>{fills ? <div className="absolute inset-0 overflow-hidden">{children}</div> : children}</RoomOf.Provider>
     </div>
   )
 }
 
-/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
- * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
- * wider gap between the rows. Without `scroll`, only those that fit. */
-/** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
- * each a page on (`top`: how far down they sit, px). */
-function useSideways(gap: number, top: number) {
-  const list = useRef<HTMLOListElement & HTMLUListElement>(null)
-  const [ends, setEnds] = useState({ left: false, right: false })
-  const look = () => {
-    const el = list.current
-    if (!el) return
-    const left = el.scrollLeft > 2
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
-    setEnds((e) => (e.left === left && e.right === right ? e : { left, right }))
-  }
-  // At its start until it's scrolled: a browser re-snapping it as it's laid out (Safari, as
-  // the widgets are measured and their pictures come in) left it at its far end.
-  const moved = useRef(false)
-  const toStart = () => {
-    const el = list.current
-    if (el && !moved.current && el.scrollLeft !== 0) el.scrollLeft = 0
-  }
-  useLayoutEffect(() => {
-    toStart()
-    look()
-  })
-  useEffect(() => {
-    const el = list.current
-    if (!el) return
-    const mine = () => (moved.current = true)
-    const kept = () => toStart()
-    el.addEventListener('wheel', mine, { passive: true })
-    el.addEventListener('pointerdown', mine)
-    el.addEventListener('touchstart', mine, { passive: true })
-    el.addEventListener('keydown', mine)
-    el.addEventListener('load', kept, true) // (a picture in it)
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(kept)
-    watch?.observe(el)
-    return () => {
-      el.removeEventListener('wheel', mine)
-      el.removeEventListener('pointerdown', mine)
-      el.removeEventListener('touchstart', mine)
-      el.removeEventListener('keydown', mine)
-      el.removeEventListener('load', kept, true)
-      watch?.disconnect()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const go = (by: -1 | 1) => {
-    moved.current = true
-    const el = list.current
-    el?.scrollBy({
-      left: by * (el.clientWidth + gap),
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
-  }
-  const arrow = (side: 'left' | 'right') => (
-    <button
-      type="button"
-      aria-label={side === 'left' ? 'Back' : 'More'}
-      onClick={() => go(side === 'left' ? -1 : 1)}
-      className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? '-left-3' : '-right-3'}`}
-      style={{ top }}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2.4}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 6 6 6-6 6'} />
-      </svg>
-    </button>
-  )
-  return { list, ends, look, arrow }
-}
+/** A track's line in a list (px): its picture and padding. */
+const LINE_H = 52
+/** The narrowest a column of lines is (px), and the gap between columns. */
+const LINE_COLUMN = 260
+const COLUMN_GAP = 24
 
-/** A list that scrolls up and down in its card (its lines in columns where the card's wide). */
+/** A list that scrolls up and down in its card; with `columns`, where the card's wider than a
+ * third of the page, its lines go down a column as tall as the card and on into the next, as
+ * many columns as fit side by side, and sideways to the rest (as Today in music's years do). */
 function Scrolling({ children, label, columns = true }: { children: ReactNode; label?: string; columns?: boolean }) {
+  const wide = useWide() && columns
+  if (wide) return <Sideways label={label}>{children}</Sideways>
   return (
     <div className="h-full overflow-y-auto overscroll-y-contain">
       <ol aria-label={label} className={columns ? 'grid gap-x-6 @lg:grid-cols-2 @5xl:grid-cols-3' : '-mx-3 divide-y divide-border'}>
@@ -871,14 +719,43 @@ function Scrolling({ children, label, columns = true }: { children: ReactNode; l
   )
 }
 
+function Sideways({ children, label }: { children: ReactNode; label?: string }) {
+  const { width, height } = useRoom()
+  const rows = Math.max(1, Math.floor(height / LINE_H))
+  const cols = Math.max(1, Math.floor((width + COLUMN_GAP) / (LINE_COLUMN + COLUMN_GAP)))
+  const column = (width - COLUMN_GAP * (cols - 1)) / cols
+  const { list, ends, look, arrow } = useSideways(COLUMN_GAP, (rows * LINE_H) / 2)
+  return (
+    <div className="group/strip relative h-full">
+      <ol
+        ref={list}
+        onScroll={look}
+        aria-label={label}
+        className="no-scrollbar grid snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start"
+        style={{ gridAutoFlow: 'column', gridTemplateRows: `repeat(${rows}, ${LINE_H}px)`, gridAutoColumns: `${column}px`, columnGap: COLUMN_GAP }}
+      >
+        {children}
+      </ol>
+      {ends.left && arrow('left')}
+      {ends.right && arrow('right')}
+    </div>
+  )
+}
+
+/** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
+ * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). At a
+ * third of the page they scroll down instead (`Down`). Without `text` (radios: their names are on them), where the lines would be is a
+ * wider gap between the rows. Without `scroll`, only those that fit. */
 function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
   const { width } = useRoom()
   const rows = useRows()
+  const wide = useWide()
   const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
   const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
   const items = Children.toArray(children)
   const shown = scroll || !cols ? items : items.slice(0, cols * rows)
   const { list, ends, look, arrow } = useSideways(TILE_GAP, tile / 2)
+  if (scroll && width && !wide) return <Down text={text}>{children}</Down>
   return (
     <div className="group/strip relative">
       <ul
@@ -888,14 +765,7 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
         className={`tile-lift -my-3 grid py-3 ${scroll ? 'no-scrollbar snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
         style={
           cols
-            ? {
-                gap: TILE_GAP,
-                gridAutoFlow: scroll ? 'column' : 'row',
-                gridTemplateRows: scroll ? `repeat(${rows}, auto)` : undefined,
-                rowGap: text ? TILE_GAP : TILE_GAP + TEXT_H,
-                gridAutoColumns: scroll ? `${tile}px` : undefined,
-                gridTemplateColumns: scroll ? undefined : `repeat(${cols}, minmax(0, 1fr))`,
-              }
+            ? { gap: TILE_GAP, gridAutoFlow: scroll ? 'column' : 'row', gridTemplateRows: scroll ? `repeat(${rows}, auto)` : undefined, rowGap: text ? TILE_GAP : TILE_GAP + TEXT_H, gridAutoColumns: scroll ? `${tile}px` : undefined, gridTemplateColumns: scroll ? undefined : `repeat(${cols}, minmax(0, 1fr))` }
             : { gap: TILE_GAP, gridTemplateColumns: `repeat(auto-fill, minmax(${TILE_MIN}px, 1fr))` }
         }
       >
@@ -903,6 +773,29 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       </ul>
       {scroll && ends.left && arrow('left')}
       {scroll && ends.right && arrow('right')}
+    </div>
+  )
+}
+/** Tiles at a third of the page: a grid two (or more) across that scrolls down, as tall as the
+ * widget's rows of them, or its card where a card beside it makes that taller. */
+/** The tiles scrolled past fade out at the edges, rather than stopping at a line. */
+const FADE_EDGES = 'linear-gradient(to bottom, transparent, black 10px, black calc(100% - 12px), transparent)'
+function Down({ children, text }: { children: ReactNode; text: boolean }) {
+  const { width } = useRoom()
+  const rows = useRows()
+  const cols = Math.max(2, Math.floor((width + TILE_GAP) / (TILE_DOWN + TILE_GAP)))
+  const tile = (width - TILE_GAP * (cols - 1)) / cols
+  const rowGap = text ? TILE_GAP : TILE_GAP + TEXT_H
+  const tall = rows * (tile + (text ? TEXT_H : 0)) + (rows - 1) * rowGap
+  return (
+    <div className="relative h-full" style={{ minHeight: tall }}>
+      <ul
+        // (Room around for a tile's lift and shadow, which the scrolling would cut off.)
+        className="tile-lift absolute -inset-3 grid content-start overflow-y-auto overscroll-y-contain p-3"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: TILE_GAP, rowGap, maskImage: FADE_EDGES }}
+      >
+        {children}
+      </ul>
     </div>
   )
 }
@@ -914,8 +807,7 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
   const n = MOST_TILES
   const recent = useQuery({
     queryKey: ['player', serverId, 'recent'],
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/player/recent', { params: { path: { server_id: serverId }, query: { limit: n } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/player/recent', { params: { path: { server_id: serverId }, query: { limit: n } } })),
     staleTime: 60_000,
   })
   const hubs = useQuery({
@@ -934,11 +826,7 @@ function RecentlyPlayed({ serverId }: { serverId: number }) {
   return (
     <Strip>
       {albums.map((a) => (
-        <AlbumTile
-          key={a.rating_key}
-          serverId={serverId}
-          album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
-        />
+        <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }} />
       ))}
     </Strip>
   )
@@ -953,11 +841,7 @@ function TopAlbums({ serverId }: { serverId: number }) {
   return (
     <Strip>
       {albums.map((a) => (
-        <AlbumTile
-          key={a.rating_key}
-          serverId={serverId}
-          album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
-        />
+        <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }} />
       ))}
     </Strip>
   )
@@ -983,12 +867,7 @@ function TopArtists({ serverId }: { serverId: number }) {
 function ArtistLinks({ serverId, order }: { serverId: number; order: 'islands' | 'hubs' }) {
   const found = useQuery({
     queryKey: ['servers', serverId, 'library', 'artist-links', order],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/servers/{server_id}/library/artist-links', {
-          params: { path: { server_id: serverId }, query: { order, limit: MOST_TILES } },
-        }),
-      ),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/artist-links', { params: { path: { server_id: serverId }, query: { order, limit: MOST_TILES } } })),
     staleTime: 10 * 60_000,
   })
   if (found.isPending) return <Spinner />
@@ -1014,26 +893,13 @@ function MissingArtists({ serverId }: { serverId: number }) {
   return <ScrobbledMissing serverId={serverId} rows={height ? Math.max(1, Math.floor(height / 32)) : 6} />
 }
 
-function ArtistTile({
-  serverId,
-  artist,
-  note,
-}: {
-  serverId: number
-  artist: { key: number; name: string; thumb: string | null }
-  note?: string
-}) {
+function ArtistTile({ serverId, artist, note }: { serverId: number; artist: { key: number; name: string; thumb: string | null }; note?: string }) {
   const target: MenuTarget = { kind: 'artist', serverId, key: artist.key, title: artist.name, thumb: artist.thumb }
   const menu = useMenuOpeners(target)
   return (
     <li className="group relative min-w-0 text-center" {...menu.props}>
       <Link to={`/library/artists/${artist.key}`} className="block" onClick={(e) => menu.tapped(e)}>
-        <img
-          src={imageUrl(serverId, artist.thumb, 300) ?? undefined}
-          alt=""
-          className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow"
-          loading="lazy"
-        />
+        <img src={imageUrl(serverId, artist.thumb, 300) ?? undefined} alt="" className="aspect-square w-full rounded-full bg-surface-2 object-cover shadow" loading="lazy" />
         <span className="mt-2 block truncate text-sm font-medium">{artist.name}</span>
         {note && <span className="block truncate text-xs text-muted">{note}</span>}
       </Link>
@@ -1046,39 +912,19 @@ function ArtistTile({
   )
 }
 
-type Song = {
-  key: number
-  title: string
-  artist: string | null
-  album: string | null
-  albumKey: number | null
-  artistKey?: number | null
-  thumb: string | null
-  note?: string
-}
+type Song = { key: number; title: string; artist: string | null; album: string | null; albumKey: number | null; artistKey?: number | null; thumb: string | null; note?: string }
 
 /** Tracks in columns (as many as the card has room for): a click plays them from there; right
  * click (or …) for the menu. */
 function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[]; label: string }) {
   const player = usePlayer()
-  // All of them, scrolling up and down in the card (in columns where it's wide).
+  // All of them, scrolling up and down in the card (sideways, in columns, where it's wide).
   const songs = all.slice(0, MOST_TILES)
   const nowKey = player.serverId === serverId ? player.items[player.index]?.rating_key : null
   return (
     <Scrolling label={label}>
       {songs.map((s, i) => {
-        const target: MenuTarget = {
-          kind: 'song',
-          serverId,
-          key: s.key,
-          title: s.title,
-          artist: s.artist,
-          album: s.album,
-          albumKey: s.albumKey,
-          artistKey: s.artistKey,
-          thumb: s.thumb,
-          songs: songs.map((x) => x.key),
-        }
+        const target: MenuTarget = { kind: 'song', serverId, key: s.key, title: s.title, artist: s.artist, album: s.album, albumKey: s.albumKey, artistKey: s.artistKey, thumb: s.thumb, songs: songs.map((x) => x.key) }
         return (
           <li key={s.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" {...menuProps(target)}>
             <button
@@ -1089,16 +935,8 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
               data-click="play"
             >
               <span className="relative size-10 shrink-0">
-                <img
-                  src={imageUrl(serverId, s.thumb, 96) ?? undefined}
-                  alt=""
-                  className="size-10 rounded bg-surface-2 object-cover"
-                  loading="lazy"
-                />
-                <span
-                  className="absolute inset-0 hidden items-center justify-center rounded bg-black/45 text-white group-hover:flex"
-                  aria-hidden
-                >
+                <img src={imageUrl(serverId, s.thumb, 96) ?? undefined} alt="" className="size-10 rounded bg-surface-2 object-cover" loading="lazy" />
+                <span className="absolute inset-0 hidden items-center justify-center rounded bg-black/45 text-white group-hover:flex" aria-hidden>
                   ▶
                 </span>
               </span>
@@ -1126,16 +964,7 @@ function OnRepeat({ serverId }: { serverId: number }) {
     <Songs
       serverId={serverId}
       label="On repeat"
-      songs={songs.map((t) => ({
-        key: t.track_rating_key!,
-        title: t.name,
-        artist: t.artist,
-        album: null,
-        albumKey: t.rating_key,
-        artistKey: t.artist_rating_key,
-        thumb: t.thumb,
-        note: `${t.listens}×`,
-      }))}
+      songs={songs.map((t) => ({ key: t.track_rating_key!, title: t.name, artist: t.artist, album: null, albumKey: t.rating_key, artistKey: t.artist_rating_key, thumb: t.thumb, note: `${t.listens}×` }))}
     />
   )
 }
@@ -1149,15 +978,7 @@ function Rediscover({ serverId }: { serverId: number }) {
     <Songs
       serverId={serverId}
       label="Rediscover"
-      songs={songs.map((t) => ({
-        key: t.rating_key,
-        title: t.title,
-        artist: t.artist,
-        album: t.album,
-        albumKey: t.album_rating_key,
-        artistKey: t.artist_rating_key,
-        thumb: t.thumb,
-      }))}
+      songs={songs.map((t) => ({ key: t.rating_key, title: t.title, artist: t.artist, album: t.album, albumKey: t.album_rating_key, artistKey: t.artist_rating_key, thumb: t.thumb }))}
     />
   )
 }
@@ -1166,23 +987,14 @@ function RecentlyAdded({ serverId }: { serverId: number }) {
   const n = MOST_TILES
   const recent = useQuery({
     queryKey: ['servers', serverId, 'library', 'recent', 'album', n],
-    queryFn: () =>
-      unwrap(
-        api.GET('/api/servers/{server_id}/library/recent', {
-          params: { path: { server_id: serverId }, query: { kind: 'album', limit: n } },
-        }),
-      ),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/library/recent', { params: { path: { server_id: serverId }, query: { kind: 'album', limit: n } } })),
   })
   if (recent.isPending) return <Spinner />
   if (!Array.isArray(recent.data) || !recent.data.length) return <Empty text="Nothing new yet." />
   return (
     <Strip>
       {recent.data.map((a) => (
-        <AlbumTile
-          key={a.rating_key}
-          serverId={serverId}
-          album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }}
-        />
+        <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key, title: a.title, thumb: a.thumb, artist_title: a.subtitle, artist_rating_key: null }} />
       ))}
     </Strip>
   )
@@ -1206,12 +1018,7 @@ function Radios({ serverId }: { serverId: number }) {
       ))}
       {theirs.map((s, i) => (
         <li key={s.station}>
-          <RadioTile
-            serverId={serverId}
-            station={s}
-            colour={RADIO_COLOURS[i % RADIO_COLOURS.length]}
-            playing={player.label === s.title && player.status !== 'idle'}
-          />
+          <RadioTile serverId={serverId} station={s} colour={RADIO_COLOURS[i % RADIO_COLOURS.length]} playing={player.label === s.title && player.status !== 'idle'} />
         </li>
       ))}
     </Strip>
@@ -1228,11 +1035,7 @@ function YearAgo({ serverId }: { serverId: number }) {
   return (
     <Strip scroll={false}>
       {albums.map((a) => (
-        <AlbumTile
-          key={a.rating_key}
-          serverId={serverId}
-          album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }}
-        />
+        <AlbumTile key={a.rating_key} serverId={serverId} album={{ rating_key: a.rating_key!, title: a.name, thumb: a.thumb, artist_title: a.artist, artist_rating_key: null }} />
       ))}
     </Strip>
   )
@@ -1299,11 +1102,7 @@ function MixPicture({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
       </span>
     )
   const src = m.thumb ?? covers[0]
-  return src ? (
-    <img src={imageUrl(serverId, src, 300) ?? undefined} alt="" className={`${box} object-cover`} loading="lazy" />
-  ) : (
-    <span className={`block ${box}`} aria-hidden />
-  )
+  return src ? <img src={imageUrl(serverId, src, 300) ?? undefined} alt="" className={`${box} object-cover`} loading="lazy" /> : <span className={`block ${box}`} aria-hidden />
 }
 
 function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
@@ -1314,12 +1113,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
     try {
       const keys = await fetchMixTracks(serverId, m.key)
       if (!keys.length) throw new Error(`${m.title} has no tracks to keep.`)
-      await unwrap(
-        api.POST('/api/servers/{server_id}/playlists/import', {
-          params: { path: { server_id: serverId } },
-          body: { name: m.title, rating_keys: keys },
-        }),
-      )
+      await unwrap(api.POST('/api/servers/{server_id}/playlists/import', { params: { path: { server_id: serverId } }, body: { name: m.title, rating_keys: keys } }))
       showNote(`Kept: “${m.title}” is a playlist in Plex now`)
     } catch (error) {
       showError(errorMessage(error))
@@ -1343,16 +1137,7 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
             onClick={() => void keep()}
             className="flex size-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/70 disabled:opacity-60"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M6 3h12v18l-6-4-6 4z" />
             </svg>
           </button>
@@ -1361,3 +1146,4 @@ function MixTile({ serverId, mix: m }: { serverId: number; mix: PlexMix }) {
     </li>
   )
 }
+

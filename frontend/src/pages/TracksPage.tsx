@@ -2,16 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
-import {
-  PAGE,
-  useTrackPages,
-  useTrackVersions,
-  type ColumnId,
-  type TrackFilters,
-  type TrackRow,
-  type TrackSort,
-  type TracksView,
-} from '../api/tracks'
+import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type SortKey, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
 import { errorMessage } from '../api/client'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
@@ -27,20 +18,23 @@ import { menuProps, type MenuTarget } from '../player/quickMenu'
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
  * (which, in what order, how wide: dragged at a header's right edge), and so is the sort (a
- * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
+ * header's click; a shift-click sorts further by it, up to three deep). Searched and filtered (genre, style or mood, decade, rating, played or not,
  * added lately, file type, lyrics, covers); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
  * Each song is listed once (its oldest release); one with more versions (live, demo,
  * remastered…) opens to show them under it.
  */
 
-/** A row's height, the header's, and the play / … columns' widths (px). */
+/** A row's height, the header's, and the play / … columns' widths (px; the play column's
+ * for up to 9,999 rows: wider by a digit's width for each digit more). */
 const ROW = 44
 const HEAD = 36
 const LEAD = 52
 const TAIL = 44
 /** Rows drawn beyond those in view, above and below. */
 const OVERSCAN = 12
+/** How far down the list was, for the same sort and filters: back there on coming back. */
+const PLACE_KEY = 'plekstender-tracks-place'
 const MIN_WIDTH = 48
 const MAX_WIDTH = 800
 
@@ -57,7 +51,7 @@ type Column = {
 
 const dash = <span className="text-muted/60">–</span>
 const COLUMNS: Record<ColumnId, Column> = {
-  number: { label: 'No.', width: 56, right: true, cell: (r) => r.number ?? dash },
+  number: { label: 'No.', width: 56, right: true, cell: (r) => (r.number ?? dash) },
   title: { label: 'Title', width: 300, sort: 'title', cell: () => null }, // (drawn by the row: it's the one with the cover)
   artist: {
     label: 'Artist',
@@ -87,15 +81,7 @@ const COLUMNS: Record<ColumnId, Column> = {
           to={`/library/albums/${r.album_rating_key}`}
           className="truncate hover:underline"
           onClick={(e) => e.stopPropagation()}
-          {...menuProps({
-            kind: 'album',
-            serverId,
-            key: r.album_rating_key,
-            title: r.album_title ?? 'Album',
-            artist: r.artist,
-            artistKey: r.artist_rating_key,
-            thumb: r.album_thumb,
-          })}
+          {...menuProps({ kind: 'album', serverId, key: r.album_rating_key, title: r.album_title ?? 'Album', artist: r.artist, artistKey: r.artist_rating_key, thumb: r.album_thumb })}
         >
           {r.album_title}
         </Link>
@@ -106,39 +92,17 @@ const COLUMNS: Record<ColumnId, Column> = {
   year: { label: 'Year', width: 72, sort: 'year', right: true, cell: (r) => r.year ?? dash },
   length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
   plays: { label: 'Plays', width: 72, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
-  recent: {
-    label: 'Last 30 days',
-    width: 108,
-    sort: 'recent',
-    most: true,
-    right: true,
-    cell: (r) => (r.recent_plays ? formatCount(r.recent_plays) : dash),
-  },
-  last_played: {
-    label: 'Last played',
-    width: 132,
-    sort: 'last_played',
-    most: true,
-    cell: (r) => (r.last_played ? formatRelative(r.last_played) : dash),
-  },
+  recent: { label: 'Last 30 days', width: 108, sort: 'recent', most: true, right: true, cell: (r) => (r.recent_plays ? formatCount(r.recent_plays) : dash) },
+  last_played: { label: 'Last played', width: 132, sort: 'last_played', most: true, cell: (r) => (r.last_played ? formatRelative(r.last_played) : dash) },
   rating: {
     label: 'Rating',
     width: 112,
     sort: 'rating',
     most: true,
-    cell: (r, serverId) => (
-      <RateStars serverId={serverId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />
-    ),
+    cell: (r, serverId) => <RateStars serverId={serverId} ratingKey={r.rating_key} value={r.user_rating} label={`Rate ${r.title}`} size="size-3.5" />,
   },
   added: { label: 'Added', width: 124, sort: 'added', most: true, cell: (r) => (r.added_at ? formatRelative(r.added_at) : dash) },
-  popularity: {
-    label: 'Popularity',
-    width: 104,
-    sort: 'popularity',
-    most: true,
-    right: true,
-    cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash),
-  },
+  popularity: { label: 'Popularity', width: 104, sort: 'popularity', most: true, right: true, cell: (r) => (r.popularity ? formatCompact(r.popularity) : dash) },
   genre: { label: 'Genre', width: 160, cell: (r) => (r.genres.length ? <span className="truncate">{r.genres.join(', ')}</span> : dash) },
   format: { label: 'Format', width: 80, sort: 'format', cell: (r) => (r.format ? r.format.toUpperCase() : dash) },
   size: { label: 'Size', width: 88, sort: 'size', most: true, right: true, cell: (r) => (r.size ? formatBytes(r.size) : dash) },
@@ -151,16 +115,7 @@ const COLUMNS: Record<ColumnId, Column> = {
         // (Whose song it is, as the cover note on now playing says it.)
         <Tooltip content={describeCover(r.cover_of)}>
           <span className="inline-flex text-muted" aria-label="A cover">
-            <svg
-              viewBox="0 0 24 24"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
             </svg>
           </span>
@@ -173,12 +128,10 @@ const COLUMNS: Record<ColumnId, Column> = {
 /** Every column, in the order the column menu lists the hidden ones. */
 const ALL = Object.keys(COLUMNS) as ColumnId[]
 const DEFAULT_VIEW: TracksView = {
-  columns: (['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'] as ColumnId[]).map((id) => ({
-    id,
-    width: COLUMNS[id].width,
-  })),
+  columns: (['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'] as ColumnId[]).map((id) => ({ id, width: COLUMNS[id].width })),
   sort: 'artist',
   desc: false,
+  then: [],
 }
 
 /** A saved view, without what's no longer a column (and the title always there). */
@@ -186,8 +139,11 @@ function cleaned(view: TracksView | null | undefined): TracksView {
   if (!view) return DEFAULT_VIEW
   const columns = view.columns.filter((c, i, all) => c.id in COLUMNS && all.findIndex((x) => x.id === c.id) === i)
   if (!columns.some((c) => c.id === 'title')) columns.unshift({ id: 'title', width: COLUMNS.title.width })
-  const sort = Object.values(COLUMNS).some((c) => c.sort === view.sort) ? view.sort : 'artist'
-  return { columns, sort, desc: view.desc }
+  const sortable = (key: string) => Object.values(COLUMNS).some((c) => c.sort === key)
+  const sort = sortable(view.sort) ? view.sort : 'artist'
+  // (Each further sort a column's, once, not the first's.)
+  const then = (view.then ?? []).filter((k, i, all) => sortable(k.sort) && k.sort !== sort && all.findIndex((x) => x.sort === k.sort) === i).slice(0, 2)
+  return { columns, sort, desc: view.desc, then }
 }
 
 /** The column the address asks the list to be sorted by (`?sort=recent`: On repeat's title
@@ -203,7 +159,25 @@ function viewShown(view: TracksView, asked: ColumnId | null): TracksView {
   if (!asked) return view
   const col = COLUMNS[asked]
   const columns = view.columns.some((c) => c.id === asked) ? view.columns : [...view.columns, { id: asked, width: col.width }]
-  return { columns, sort: col.sort!, desc: Boolean(col.most) }
+  return { columns, sort: col.sort!, desc: Boolean(col.most), then: [] }
+}
+
+/** Where the list was last scrolled to, if it was with these sort and filters. */
+function readPlace(key: string): number | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as { key: string; top: number } | null
+    return kept?.key === key ? kept.top : null
+  } catch {
+    return null
+  }
+}
+
+function savePlace(key: string, top: number) {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ key, top }))
+  } catch {
+    // (not kept)
+  }
 }
 
 export function TracksPage() {
@@ -246,10 +220,7 @@ function filtersOf(params: URLSearchParams): TrackFilters & { decade?: number } 
   const yes = (v: string | null) => (v === 'yes' || v === 'no' ? v : undefined)
   return {
     q: params.get('q') || undefined,
-    tag: params
-      .getAll('tag')
-      .map(Number)
-      .filter((n) => n > 0),
+    tag: params.getAll('tag').map(Number).filter((n) => n > 0),
     decade,
     // ("Older": 1949 and before.)
     year_from: decade === undefined ? undefined : decade === 1940 ? 0 : decade,
@@ -274,7 +245,7 @@ function Tracks({ serverId }: { serverId: number }) {
     setDraft(next)
     if (save) savePrefs.mutate({ tracks_view: next })
     // (Sorted another way by hand: the address no longer asks for its own.)
-    if (asked && (next.sort !== view.sort || next.desc !== view.desc))
+    if (asked && (next.sort !== view.sort || next.desc !== view.desc || next.then?.length))
       setAddress(
         (p) => {
           const out = new URLSearchParams(p)
@@ -330,9 +301,14 @@ function Tracks({ serverId }: { serverId: number }) {
       watch?.disconnect()
     }
   }, [])
-  // The rows in view (and a few more); back at the top for another sort or filter.
-  const filterKey = JSON.stringify([filters, view.sort, view.desc])
-  const [scrolled, setScrolled] = useState({ key: filterKey, start: 0, end: 40 })
+  // The rows in view (and a few more); back at the top for another sort or filter, and where
+  // it was on coming back to the page (from a track's album, say) with the same ones.
+  const filterKey = JSON.stringify([filters, view.sort, view.desc, view.then])
+  const [scrolled, setScrolled] = useState(() => {
+    const top = readPlace(filterKey)
+    const at = top === null ? 0 : Math.floor(Math.max(0, top - HEAD) / ROW)
+    return { key: filterKey, start: Math.max(0, at - OVERSCAN), end: at + 40 }
+  })
   const range = scrolled.key === filterKey ? scrolled : { start: 0, end: 40 }
   const onScroll = () => {
     const el = scroller.current
@@ -340,9 +316,14 @@ function Tracks({ serverId }: { serverId: number }) {
     const first = Math.floor(Math.max(0, el.scrollTop - HEAD) / ROW)
     const shown = Math.ceil(el.clientHeight / ROW)
     setScrolled({ key: filterKey, start: Math.max(0, first - OVERSCAN), end: first + shown + OVERSCAN })
+    savePlace(filterKey, el.scrollTop)
   }
+  const placed = useRef<string | null>(null)
   useEffect(() => {
-    scroller.current?.scrollTo?.({ top: 0 })
+    // (Not before it's been put where it was, below; nor for the sort and filters it was put there for.)
+    if (placed.current === null || placed.current === filterKey) return
+    placed.current = filterKey
+    if (scroller.current) scroller.current.scrollTop = 0
   }, [filterKey])
 
   // The songs opened to show their versions (by the listed track's key, with where it is in the
@@ -361,7 +342,7 @@ function Tracks({ serverId }: { serverId: number }) {
   // what's drawn down by at most that many) to the last.
   const wantedPages: number[] = []
   for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
-  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
+  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, view.then ?? [], wantedPages)
   // Where the opened songs' versions go: under each where it is in the list now (it can move
   // as the list reloads: plays and ratings change), else where it was opened.
   const placeOf = (key: number, was: number): number => {
@@ -385,6 +366,14 @@ function Tracks({ serverId }: { serverId: number }) {
 
   const total = first?.total ?? 0
   const drawn = total + extra
+  // Back where it was, once the list is there to scroll (the first time it's drawn).
+  useLayoutEffect(() => {
+    if (placed.current !== null || !first) return
+    placed.current = filterKey
+    const top = readPlace(filterKey)
+    if (top && scroller.current) scroller.current.scrollTop = top
+  }, [first, filterKey])
+  const lead = LEAD + Math.max(0, String(total).length - 4) * 8
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
   // The tracks loaded around one (it plays from there; Previous goes back through them).
   const around = (i: number) => {
@@ -404,14 +393,14 @@ function Tracks({ serverId }: { serverId: number }) {
   }
 
   const template = [
-    `${LEAD}px`,
+    `${lead}px`,
     // (Each column at its own width, the room left over after the last: dragging a column's
     // right edge moves that edge, and the columns after it, whether they fit or not.)
     ...view.columns.map((c) => `${c.width}px`),
     'minmax(0, 1fr)',
     `${TAIL}px`,
   ].join(' ')
-  const least = LEAD + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
+  const least = lead + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
   const shown: number[] = []
   for (let v = range.start; v < Math.min(drawn, range.end); v++) shown.push(v)
   const filtered = Object.values(filters).some((v) => (Array.isArray(v) ? v.length : v !== undefined))
@@ -422,9 +411,7 @@ function Tracks({ serverId }: { serverId: number }) {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
           <div className="flex items-center gap-2">
-            <p className="text-sm text-muted tabular-nums" aria-live="polite">
-              {first ? `${formatCount(total)} ${total === 1 ? 'track' : 'tracks'}` : ''}
-            </p>
+            {first && <TrackCount total={total} every={first.every ?? total} filtered={filtered} />}
             <ColumnMenu view={view} put={put} />
           </div>
         </div>
@@ -494,13 +481,7 @@ function Tracks({ serverId }: { serverId: number }) {
                       view={view}
                       template={template}
                       version
-                      onPlay={() =>
-                        void start(
-                          serverId,
-                          { kind: 'songs', rating_keys: [version.rating_key], start_rating_key: version.rating_key },
-                          'Tracks',
-                        )
-                      }
+                      onPlay={() => void start(serverId, { kind: 'songs', rating_keys: [version.rating_key], start_rating_key: version.rating_key }, 'Tracks')}
                       songs={() => [version.rating_key]}
                     />
                   )
@@ -521,21 +502,14 @@ function Tracks({ serverId }: { serverId: number }) {
                     songs={() => around(i)}
                   />
                 ) : (
-                  <div
-                    key={`empty-${v}`}
-                    aria-hidden
-                    className="absolute inset-x-0 flex items-center gap-3 px-4"
-                    style={{ top: v * ROW, height: ROW }}
-                  >
+                  <div key={`empty-${v}`} aria-hidden className="absolute inset-x-0 flex items-center gap-3 px-4" style={{ top: v * ROW, height: ROW }}>
                     <span className="h-3 w-1/3 rounded bg-surface-2" />
                     <span className="h-3 w-1/5 rounded bg-surface-2" />
                   </div>
                 )
               })}
             </div>
-            {!isPending && total === 0 && (
-              <p className="px-4 py-6 text-sm text-muted">{filtered ? 'No tracks like that.' : 'No tracks yet.'}</p>
-            )}
+            {!isPending && total === 0 && <p className="px-4 py-6 text-sm text-muted">{filtered ? 'No tracks like that.' : 'No tracks yet.'}</p>}
           </div>
         </div>
       )}
@@ -577,14 +551,7 @@ function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => voi
       to = where(ev)
       const boxes = items().map((el) => el.getBoundingClientRect())
       const from = box?.()?.getBoundingClientRect()
-      const edge =
-        to < boxes.length
-          ? axis === 'x'
-            ? boxes[to].left
-            : boxes[to].top
-          : axis === 'x'
-            ? boxes[boxes.length - 1].right
-            : boxes[boxes.length - 1].bottom
+      const edge = to < boxes.length ? (axis === 'x' ? boxes[to].left : boxes[to].top) : axis === 'x' ? boxes[boxes.length - 1].right : boxes[boxes.length - 1].bottom
       setDrag({ id, to, line: edge - (from ? (axis === 'x' ? from.left : from.top) : 0) })
     }
     const up = () => {
@@ -606,21 +573,36 @@ function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => voi
 
 function Header({ view, template, put }: { view: TracksView; template: string; put: (next: TracksView, save?: boolean) => void }) {
   const row = useRef<HTMLDivElement>(null)
-  // A header dragged sideways moves its column (dropped between two others); a click sorts.
+  // A header dragged sideways moves its column (dropped between two others); a click sorts by
+  // it (alone: the other way round if it already was); a shift-click sorts further by it,
+  // after those there are (up to three in all; the last one makes way), or turns it round.
   const order = useDragOrder('x', (id, to) => put(moved(view, id, to)))
   const cells = () => [...(row.current?.querySelectorAll<HTMLElement>('[data-col]') ?? [])]
-  const sortBy = (c: Column) => {
+  const then = view.then ?? []
+  const sortBy = (c: Column, further: boolean) => {
     if (!c.sort || order.wasDragged()) return
-    put({ ...view, sort: c.sort, desc: view.sort === c.sort ? !view.desc : Boolean(c.most) })
+    if (!further || c.sort === view.sort) {
+      const desc = view.sort === c.sort ? !view.desc : Boolean(c.most)
+      put({ ...view, sort: c.sort, desc, then: further ? then : [] })
+      return
+    }
+    const next: SortKey[] = then.some((k) => k.sort === c.sort)
+      ? then.map((k) => (k.sort === c.sort ? { ...k, desc: !k.desc } : k))
+      : [...then.slice(0, 1), { sort: c.sort, desc: Boolean(c.most) }]
+    put({ ...view, then: next })
   }
+  /** Where a column is among the sorts (0: the first; -1: not), and which way. */
+  const sortOf = (key: string | undefined): { at: number; desc: boolean } =>
+    key === view.sort ? { at: 0, desc: view.desc } : (() => {
+      const at = then.findIndex((k) => k.sort === key)
+      return { at: at < 0 ? -1 : at + 1, desc: at < 0 ? false : then[at].desc }
+    })()
   const dropAt = order.drag?.line ?? null
   const widen = (id: ColumnId, width: number | null, save: boolean) =>
     put(
       {
         ...view,
-        columns: view.columns.map((c) =>
-          c.id === id ? { ...c, width: Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width ?? COLUMNS[id].width))) } : c,
-        ),
+        columns: view.columns.map((c) => (c.id === id ? { ...c, width: Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width ?? COLUMNS[id].width))) } : c)),
       },
       save,
     )
@@ -638,37 +620,34 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
       </span>
       {view.columns.map((c) => {
         const col = COLUMNS[c.id]
-        const sorted = col.sort && view.sort === col.sort
+        const { at, desc } = sortOf(col.sort)
+        const sorted = at === 0
         return (
           <div
             key={c.id}
             data-col={c.id}
             role="columnheader"
             aria-sort={sorted ? (view.desc ? 'descending' : 'ascending') : undefined}
-            title={`${col.label}: drag to move`}
+            title={`${col.label}: ${col.sort ? 'click to sort, shift-click to sort further by it, ' : ''}drag to move`}
             onPointerDown={(e) => order.start(e, c.id, cells, () => row.current)}
             className={`group/h relative flex min-w-0 cursor-grab items-center touch-none ${order.drag?.id === c.id ? 'opacity-40' : ''}`}
           >
             {col.sort ? (
               <button
                 type="button"
-                onClick={() => sortBy(col)}
-                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${sorted ? 'text-text' : ''}`}
+                onClick={(e) => sortBy(col, e.shiftKey)}
+                aria-label={at > 0 ? `${col.label}, sorted ${ordinal(at + 1)}, ${desc ? 'descending' : 'ascending'}` : undefined}
+                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${at >= 0 ? 'text-text' : ''}`}
               >
                 <span className="truncate">{col.label}</span>
-                {sorted && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    className={`size-3 shrink-0 ${view.desc ? '' : 'rotate-180'}`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                {at >= 0 && (
+                  <span className="relative inline-flex shrink-0">
+                    <svg viewBox="0 0 24 24" className={`size-3 ${desc ? '' : 'rotate-180'} ${at > 0 ? 'opacity-70' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                    {/* (Sorted further too: which sort each is, at the arrow's corner.) */}
+                    {then.length > 0 && <span className="absolute -right-1.5 -top-1.5 text-[9px] leading-none tabular-nums text-muted">{at + 1}</span>}
+                  </span>
                 )}
               </button>
             ) : (
@@ -680,13 +659,7 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
       })}
       <span aria-hidden />
       <span role="columnheader" aria-label="More" />
-      {dropAt !== null && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-1 w-0.5 -translate-x-1/2 rounded bg-accent"
-          style={{ left: dropAt }}
-        />
-      )}
+      {dropAt !== null && <span aria-hidden className="pointer-events-none absolute inset-y-1 w-0.5 -translate-x-1/2 rounded bg-accent" style={{ left: dropAt }} />}
     </div>
   )
 }
@@ -742,9 +715,7 @@ function Edge({ label, width, onWidth }: { label: string; width: number; onWidth
       }}
       className="absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none focus-visible:outline-none"
     >
-      <span
-        className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${dragging ? 'bg-accent' : 'bg-border group-hover/h:bg-muted/50 hover:!bg-accent'}`}
-      />
+      <span className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${dragging ? 'bg-accent' : 'bg-border group-hover/h:bg-muted/50 hover:!bg-accent'}`} />
     </div>
   )
 }
@@ -767,10 +738,7 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
   const ids = view.columns.map((c) => c.id)
   const listed = [...ids, ...ALL.filter((id) => !ids.includes(id))]
   const toggle = (id: ColumnId) =>
-    put({
-      ...view,
-      columns: ids.includes(id) ? view.columns.filter((c) => c.id !== id) : [...view.columns, { id, width: COLUMNS[id].width }],
-    })
+    put({ ...view, columns: ids.includes(id) ? view.columns.filter((c) => c.id !== id) : [...view.columns, { id, width: COLUMNS[id].width }] })
   const move = (id: ColumnId, by: -1 | 1) => {
     const at = ids.indexOf(id)
     if (at + by < 0 || at + by >= ids.length) return
@@ -789,26 +757,13 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
           onClick={() => setOpen(!open)}
           className={`flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text ${open ? 'bg-surface-2 text-text' : ''}`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-[18px]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 5h16v14H4zM9.5 5v14M14.5 5v14" />
           </svg>
         </button>
       </Tooltip>
       {open && (
-        <div
-          role="group"
-          aria-label="Columns"
-          className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-2 text-sm font-normal text-text shadow-2xl"
-        >
+        <div role="group" aria-label="Columns" className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-2 text-sm font-normal text-text shadow-2xl">
           <ul ref={list} className="relative max-h-[60vh] overflow-y-auto">
             {listed.map((id, i) => {
               const on = ids.includes(id)
@@ -819,12 +774,8 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
                   data-shown={on ? id : undefined}
                   className={`relative flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-surface-2 ${order.drag?.id === id ? 'opacity-40' : ''}`}
                 >
-                  {order.drag && on && order.drag.to === i && (
-                    <span aria-hidden className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-accent" />
-                  )}
-                  {order.drag && on && order.drag.to === ids.length && i === ids.length - 1 && (
-                    <span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-px h-0.5 rounded bg-accent" />
-                  )}
+                  {order.drag && on && order.drag.to === i && <span aria-hidden className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-accent" />}
+                  {order.drag && on && order.drag.to === ids.length && i === ids.length - 1 && <span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-px h-0.5 rounded bg-accent" />}
                   <button
                     type="button"
                     role="checkbox"
@@ -833,20 +784,9 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
                     onClick={() => toggle(id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                   >
-                    <span
-                      aria-hidden
-                      className={`flex size-4 shrink-0 items-center justify-center rounded border ${on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2'} ${id === 'title' ? 'opacity-50' : ''}`}
-                    >
+                    <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded border ${on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2'} ${id === 'title' ? 'opacity-50' : ''}`}>
                       {on && (
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="size-3"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth={3.5}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
+                        <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
                           <path d="m5 12 5 5 9-10" />
                         </svg>
                       )}
@@ -867,12 +807,7 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
                       className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-text"
                     >
                       <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
-                        <circle cx="9" cy="6" r="1.6" />
-                        <circle cx="15" cy="6" r="1.6" />
-                        <circle cx="9" cy="12" r="1.6" />
-                        <circle cx="15" cy="12" r="1.6" />
-                        <circle cx="9" cy="18" r="1.6" />
-                        <circle cx="15" cy="18" r="1.6" />
+                        <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
                       </svg>
                     </button>
                   )}
@@ -881,12 +816,7 @@ function ColumnMenu({ view, put }: { view: TracksView; put: (next: TracksView) =
             })}
           </ul>
           <div className="mt-1 border-t border-border px-1.5 pt-2">
-            <button
-              type="button"
-              onClick={() => put(DEFAULT_VIEW)}
-              aria-label="Back to the standard columns"
-              className="text-xs text-accent hover:underline"
-            >
+            <button type="button" onClick={() => put(DEFAULT_VIEW)} aria-label="Back to the standard columns" className="text-xs text-accent hover:underline">
               Reset
             </button>
           </div>
@@ -973,12 +903,7 @@ function Row({
         if (c.id === 'title')
           return (
             <span key={c.id} role="cell" className={`flex min-w-0 items-center gap-2.5 px-3 ${version ? 'pl-9' : ''}`}>
-              <img
-                src={imageUrl(serverId, r.album_thumb, 64) ?? undefined}
-                alt=""
-                loading="lazy"
-                className={`shrink-0 rounded bg-surface-2 object-cover ${version ? 'size-7' : 'size-8'}`}
-              />
+              <img src={imageUrl(serverId, r.album_thumb, 64) ?? undefined} alt="" loading="lazy" className={`shrink-0 rounded bg-surface-2 object-cover ${version ? 'size-7' : 'size-8'}`} />
               <span className={`truncate ${version ? '' : 'font-medium'} ${playing ? 'text-accent' : ''}`}>{r.title}</span>
               {onToggle && (
                 <Tooltip content={open ? 'Hide its versions' : `Show its ${r.versions} versions (live, demo, remastered…)`}>
@@ -997,18 +922,9 @@ function Row({
                     {loading ? (
                       <Spinner small />
                     ) : (
-                      <svg
-                        viewBox="0 0 24 24"
-                        className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
+                    <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                     )}
                   </button>
                 </Tooltip>
@@ -1016,11 +932,7 @@ function Row({
             </span>
           )
         return (
-          <span
-            key={c.id}
-            role="cell"
-            className={`flex min-w-0 items-center px-3 ${col.right ? 'justify-end tabular-nums' : ''} ${c.id === 'artist' || c.id === 'album' ? '' : 'text-muted'}`}
-          >
+          <span key={c.id} role="cell" className={`flex min-w-0 items-center px-3 ${col.right ? 'justify-end tabular-nums' : ''} ${c.id === 'artist' || c.id === 'album' ? '' : 'text-muted'}`}>
             {col.cell(r, serverId)}
           </span>
         )
@@ -1083,10 +995,7 @@ function Filters({
           size="sm"
           label="Genre, style or mood"
           value={0}
-          options={[
-            { value: 0, label: 'Genre, style or mood' },
-            ...known.filter((t) => !tags.includes(t.id)).map((t) => ({ value: t.id, label: t.name, group: t.group })),
-          ]}
+          options={[{ value: 0, label: 'Genre, style or mood' }, ...known.filter((t) => !tags.includes(t.id)).map((t) => ({ value: t.id, label: t.name, group: t.group }))]}
           onChange={(id) => id && setTags([...tags, id])}
         />
         <Select
@@ -1100,11 +1009,7 @@ function Filters({
           size="sm"
           label="Rating"
           value={filters.rating === undefined ? '' : String(filters.rating)}
-          options={[
-            any('Any rating'),
-            ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` })),
-            { value: '0', label: 'Not rated' },
-          ]}
+          options={[any('Any rating'), ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} or more` })), { value: '0', label: 'Not rated' }]}
           onChange={(v) => setParam('rating', v || undefined)}
         />
         <Select
@@ -1118,13 +1023,7 @@ function Filters({
           size="sm"
           label="Added"
           value={filters.added_days === undefined ? '' : String(filters.added_days)}
-          options={[
-            any('Added any time'),
-            { value: '7', label: 'Added this week' },
-            { value: '30', label: 'Added this month' },
-            { value: '90', label: 'Added in 3 months' },
-            { value: '365', label: 'Added this year' },
-          ]}
+          options={[any('Added any time'), { value: '7', label: 'Added this week' }, { value: '30', label: 'Added this month' }, { value: '90', label: 'Added in 3 months' }, { value: '365', label: 'Added this year' }]}
           onChange={(v) => setParam('added', v || undefined)}
         />
         {formats.length > 1 || filters.format ? (
@@ -1170,26 +1069,10 @@ function Filters({
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((id) => (
-            <span
-              key={id}
-              className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-3 pr-1 text-xs font-medium text-accent"
-            >
+            <span key={id} className="inline-flex items-center gap-1 rounded-full bg-accent/15 py-0.5 pl-3 pr-1 text-xs font-medium text-accent">
               {name(id)}
-              <button
-                type="button"
-                aria-label={`Not ${name(id)}`}
-                onClick={() => setTags(tags.filter((t) => t !== id))}
-                className="flex size-5 items-center justify-center rounded-full hover:bg-accent/20"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-3"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  aria-hidden
-                >
+              <button type="button" aria-label={`Not ${name(id)}`} onClick={() => setTags(tags.filter((t) => t !== id))} className="flex size-5 items-center justify-center rounded-full hover:bg-accent/20">
+                <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden>
                   <path d="M6 6l12 12M18 6 6 18" />
                 </svg>
               </button>
@@ -1198,5 +1081,40 @@ function Filters({
         </div>
       )}
     </div>
+  )
+}
+
+/** "second", "third". */
+function ordinal(n: number): string {
+  return n === 2 ? 'second' : n === 3 ? 'third' : `${n}th`
+}
+
+/** The number of tracks listed; over it (and its (i)), why it isn't the library's number. */
+function TrackCount({ total, every, filtered }: { total: number; every: number; filtered: boolean }) {
+  const folded = every > total
+  return (
+    <Tooltip
+      content={
+        <span className="block max-w-72 space-y-1">
+          {folded && (
+            <span className="block">
+              Each song is listed once; its other versions (live, remastered, on compilations…) open under it, from the arrow by its title. With every version,
+              there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
+            </span>
+          )}
+          <span className="block">
+            {filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the music libraries you chose, that your Plex account can see.
+          </span>
+        </span>
+      }
+    >
+      <span tabIndex={0} className="inline-flex cursor-default items-center gap-1 rounded text-sm text-muted tabular-nums" aria-live="polite">
+        {formatCount(total)} {total === 1 ? 'track' : 'tracks'}
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Why this number">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5.5M12 7.8v.1" />
+        </svg>
+      </span>
+    </Tooltip>
   )
 }

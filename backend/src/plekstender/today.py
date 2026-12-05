@@ -26,7 +26,7 @@ from html.parser import HTMLParser
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -338,10 +338,16 @@ def on_day(month_day_: str, year: int) -> dt.date:
     return dt.date(year, month, day)
 
 
+# Play's home widgets that show it ("today": the one widget before it was split, 5 Dec).
+WIDGETS = ("today", "todayreleases", "todaypeople", "todaynumberones", "todaymore")
+
+
 async def wanted(db: AsyncSession) -> bool:
-    """Whether anyone has the widget (nothing is fetched until someone adds it)."""
+    """Whether anyone has one of its widgets (nothing is fetched until someone adds one)."""
     found = await db.scalar(
-        select(User.id).where(User.preferences["play_home"].contains(["today"])).limit(1)
+        select(User.id)
+        .where(or_(*(User.preferences["play_home"].contains([w]) for w in WIDGETS)))
+        .limit(1)
     )
     return found is not None
 

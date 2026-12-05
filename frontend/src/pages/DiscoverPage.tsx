@@ -189,6 +189,7 @@ function Actions({
           rel="noreferrer"
           className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           aria-label={`${artist.name} on Last.fm`}
+          data-no-out
         >
           <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
             <path

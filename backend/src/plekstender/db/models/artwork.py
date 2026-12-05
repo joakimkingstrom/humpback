@@ -1,0 +1,84 @@
+"""Artwork work: per-artist status, image searches, background jobs."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from plekstender.db.models.base import Base
+
+
+class ArtistArtwork(Base):
+    """Artwork work-in-progress per artist: a to-do status and what was applied."""
+
+    __tablename__ = "artist_artwork"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    # none: not looked at | custom: needs a custom image | done: happy with it
+    status: Mapped[str] = mapped_column(String(8), default="none")
+    # What was applied last: fanart | plex | search | upload | text
+    source: Mapped[str | None] = mapped_column(String(16))
+    source_url: Mapped[str | None] = mapped_column(Text)
+    settings: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # MusicBrainz ID found by name when Plex has none.
+    mbid: Mapped[str | None] = mapped_column(String(36))
+    image_sha256: Mapped[str | None] = mapped_column(String(64))
+    applied_at: Mapped[dt.datetime | None]
+    # artist.jpg in the artist's folder (written by the worker): where, or why not.
+    folder_path: Mapped[str | None] = mapped_column(Text)
+    folder_error: Mapped[str | None] = mapped_column(Text)
+    folder_saved_at: Mapped[dt.datetime | None]
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class ImageSearchCache(Base):
+    """Image search results, cached so repeated lookups don't hit search engines."""
+
+    __tablename__ = "image_search_cache"
+
+    query: Mapped[str] = mapped_column(Text, primary_key=True)
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class ArtworkJob(Base):
+    """A background artwork job on one server: bulk fanart.tv logos, export or import."""
+
+    __tablename__ = "artwork_jobs"
+    __table_args__ = (Index("ix_artwork_jobs_server", "server_id", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # The owner's connection the job uses (and who started it).
+    user_server_id: Mapped[int] = mapped_column(ForeignKey("user_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))  # fanart | export | import
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    params: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    progress: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"done": n, "total": n}
+    stats: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    result_path: Mapped[str | None] = mapped_column(Text)  # export: the zip under DATA_DIR
+    # What it replaced, to put back when it's cancelled (see artwork/undo.py); not shown.
+    undo: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    started_at: Mapped[dt.datetime | None]
+    finished_at: Mapped[dt.datetime | None]
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # Asked to stop from the app: "stop" (keep what's done) or "cancel" (also take it back,
+    # where that's possible). The job checks between items.
+    stop_requested: Mapped[str | None] = mapped_column(String(8))

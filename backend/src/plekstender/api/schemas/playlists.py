@@ -1,0 +1,172 @@
+"""Smart playlists, and importing playlists (Plex, Spotify)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from plekstender.playlists.definition import Definition
+from plekstender.playlists.images import PlaylistArt
+
+Schedule = Literal["manual", "daily", "weekly", "monthly"]
+
+
+class SeedArtist(BaseModel):
+    rating_key: int
+    title: str
+    thumb: str | None
+
+
+class SeedTrack(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    thumb: str | None
+    duration_ms: int | None = None
+
+
+class PlaylistSearchOut(BaseModel):
+    artists: list[SeedArtist]
+    tracks: list[SeedTrack]
+
+
+class PlaylistSuggestionsOut(BaseModel):
+    similar: list[SeedArtist] = Field(description="Plex's similar artists, in your library.")
+    sonic_artists: list[SeedArtist] = Field(description="Sonically similar (Plex Pass analysis).")
+    sonic_tracks: list[SeedTrack]
+
+
+class PlaylistSong(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    artist_key: int | None
+    album: str | None
+    thumb: str | None
+    duration_ms: int | None
+    rating: float | None
+    album_key: int | None = None
+
+
+class PlaylistSongsOut(BaseModel):
+    """A saved playlist's songs, as last built into Plex, in its order."""
+
+    songs: list[PlaylistSong]
+    built: bool = Field(description="False until it's been built once.")
+
+
+class PlaylistPreviewOut(BaseModel):
+    matched: int = Field(description="Songs matching, before the limit.")
+    count: int
+    duration_ms: int
+    artists: int
+    top_artists: list[str]
+    songs: list[PlaylistSong] = Field(description="Up to 100 of the songs, in playlist order.")
+
+
+class PlaylistIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    definition: Definition
+    display: dict[str, Any] = Field(default_factory=dict)
+    schedule: Schedule = "manual"
+    art: PlaylistArt = Field(
+        default_factory=lambda: PlaylistArt(kind="preset"),
+        description="Its image in Plex: the server's default preset unless said otherwise.",
+    )
+
+
+class PlaylistAddIn(BaseModel):
+    rating_keys: list[int] = Field(min_length=1, max_length=500, description="Songs, in order.")
+
+
+class PlaylistOut(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    definition: dict[str, Any]
+    display: dict[str, Any]
+    schedule: Schedule
+    plex_playlist_key: int | None
+    status: Literal["new", "queued", "running", "ok", "error"]
+    error: str | None
+    last_result: dict[str, Any]
+    last_built_at: dt.datetime | None
+    next_run_at: dt.datetime | None
+    created_at: dt.datetime
+    exportable: bool = Field(description="Built at least once, so it can be exported as M3U.")
+    art: PlaylistArt = Field(default_factory=PlaylistArt)
+
+
+class PlaylistDetail(PlaylistOut):
+    seed_artists: list[SeedArtist]
+    seed_tracks: list[SeedTrack]
+
+
+class PlaylistImportMatch(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    duration_ms: int | None
+    how: Literal["exact", "title"] = Field(
+        description="exact: title and artist; title: only a lone same-title song of that length."
+    )
+
+
+class PlaylistImportSong(BaseModel):
+    index: int
+    title: str
+    artist: str
+    album: str | None
+    duration_ms: int | None
+    match: PlaylistImportMatch | None
+
+
+class PlaylistImportPreviewOut(BaseModel):
+    name: str | None
+    total: int
+    matched: int
+    songs: list[PlaylistImportSong]
+
+
+class PlaylistImportIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    rating_keys: list[int] = Field(min_length=1, max_length=5000)
+
+
+class PlexPlaylistOut(BaseModel):
+    """One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+    imported from a file or a link)."""
+
+    key: int
+    title: str
+    summary: str | None = None
+    smart: bool = Field(description="A smart playlist: Plex keeps it up to date.")
+    tracks: int
+    duration_ms: int | None = None
+    picture: str | None = Field(default=None, description="Its image's path in Plex.")
+
+
+class PlaylistImportOut(BaseModel):
+    plex_playlist_key: int
+    songs: int
+
+
+class SpotifyAppIn(BaseModel):
+    client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{20,64}$")
+    client_secret: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{20,64}$")
+
+
+class SpotifyAppOut(BaseModel):
+    configured: bool
+    source: Literal["settings", "environment"] | None
+    client_id: str | None = Field(description="Not secret: shown so the app can be recognised.")
+
+
+class SpotifyImportIn(BaseModel):
+    """A playlist's link (Spotify or Tidal)."""
+
+    url: str = Field(min_length=10, max_length=500)

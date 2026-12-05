@@ -112,9 +112,13 @@ function ReleaseCard({ release, serverId, artist }: { release: Release; serverId
         rel="noreferrer"
         className="group block"
         title="Open on MusicBrainz"
+        data-no-out
       >
         <Cover release={release} />
-        <p className="mt-1.5 truncate text-sm font-medium group-hover:underline">{release.title}</p>
+        <p className="mt-1.5 flex min-w-0 items-baseline text-sm font-medium">
+          <span className="truncate group-hover:underline">{release.title}</span>
+          <span className="out-icon flex" aria-hidden />
+        </p>
       </a>
       {artist && (
         <Link to={`/library/artists/${artist.rating_key}`} className="block truncate text-xs hover:underline">

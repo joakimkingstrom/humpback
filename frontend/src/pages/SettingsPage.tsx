@@ -28,12 +28,7 @@ type Section = { to: string; label: string; end?: boolean; keywords?: string; ch
 
 /** Settings → Music files, a page each ('' is the main one). */
 const FILES_PARTS = [
-  {
-    slug: '',
-    title: 'Folder and tools',
-    keywords:
-      "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink",
-  },
+  { slug: '', title: 'Folder and tools', keywords: "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink" },
   { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
   { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
   { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
@@ -65,16 +60,8 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     {
       name: 'You',
       sections: [
-        {
-          to: '/settings/scrobbling',
-          label: 'Scrobbling',
-          keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays',
-        },
-        {
-          to: '/settings/listening',
-          label: 'Listening history',
-          keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete',
-        },
+        { to: '/settings/scrobbling', label: 'Scrobbling', keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays' },
+        { to: '/settings/listening', label: 'Listening history', keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete' },
         { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
         {
           to: '/settings/export',
@@ -116,16 +103,8 @@ function settingsGroups(owner: boolean, admin: boolean): Group[] {
     groups.push({
       name: 'Admin',
       sections: [
-        {
-          to: '/settings/users',
-          label: 'Users & access',
-          keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr',
-        },
-        {
-          to: '/settings/library',
-          label: 'Library tuning',
-          keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule',
-        },
+        { to: '/settings/users', label: 'Users & access', keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr' },
+        { to: '/settings/library', label: 'Library tuning', keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule' },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
         {
           to: '/settings/fonts',
@@ -159,25 +138,14 @@ const ELSEWHERE: Group = {
       to: '/settings',
       label: 'Common: theme, appearance, Plex server',
       end: true,
-      keywords:
-        'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
+      keywords: 'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
     },
-    {
-      to: '/settings/player/playing',
-      label: 'Player: playing',
-      keywords: 'play 1-tap 2-tap tap quick menu autoplay next album recently played quality history scrobble private record staging',
-    },
-    {
-      to: '/settings/player/fades',
-      label: 'Player: fades and skipping',
-      keywords: 'sweet fades crossfade fade length skip next long press hold',
-    },
+    { to: '/settings/player/playing/taps', label: 'Player: tapping and holding', keywords: 'play 1-tap 2-tap tap quick menu click hold long press swap' },
+    { to: '/settings/player/playing/autoplay', label: 'Player: autoplay and history', keywords: 'autoplay next album recently played history scrobble private record staging' },
+    { to: '/settings/player/playing/sound', label: 'Player: sound', keywords: 'quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ' },
+    { to: '/settings/player/fades', label: 'Player: fades and skipping', keywords: 'sweet fades crossfade fade length skip next long press hold' },
     { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'radio degrees roam moar deep cuts favourites' },
-    {
-      to: '/settings/player/layout',
-      label: 'Player: layout',
-      keywords: 'song songs track tracks sidebar mini player size cover side track list flip',
-    },
+    { to: '/settings/player/layout', label: 'Player: layout', keywords: 'song songs track tracks sidebar mini player size cover side track list flip' },
     { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
     { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
     { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
@@ -192,10 +160,7 @@ const ELSEWHERE: Group = {
 
 /** Lower case, without accents ("Sigur Rós" finds "ros"). */
 function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 }
 
 /** The groups narrowed to what matches every word of `query`, like the macOS settings: a page
@@ -250,7 +215,9 @@ export function SettingsLayout() {
         : pathname.startsWith('/settings/about')
           ? 'about'
           : 'app'
-  const tabs = <SettingsTabsNav tab={tab} />
+  const tabs = (
+    <SettingsTabsNav tab={tab} />
+  )
   if (tab !== 'app') {
     return (
       <>
@@ -266,7 +233,12 @@ export function SettingsLayout() {
       {tabs}
       <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <nav aria-label="Settings" className="hidden lg:block">
-          <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className="mb-4" />
+          <SettingsSearch
+            query={query}
+            onChange={setQuery}
+            onOpen={() => foundPages[0] && navigate(foundPages[0].to)}
+            className="mb-4"
+          />
           {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
           {found.map((g) => (
             <div key={g.name} className="mb-5">
@@ -358,18 +330,8 @@ function SettingsSearch({
   className?: string
 }) {
   return (
-    <label
-      className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-4 shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        aria-hidden
-      >
+    <label className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}>
+      <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
         <circle cx="11" cy="11" r="6.5" />
         <path d="M16 16l4.5 4.5" />
       </svg>
@@ -499,21 +461,16 @@ export function OfferedFonts() {
       title={`Offered (${total})`}
       action={
         <>
-          {asking}
-          <Button
-            variant="ghost"
-            busy={reset.isPending}
-            onClick={() =>
-              ask({
-                title: 'Restore the default fonts?',
-                body: 'The list goes back to the standard 44 fonts.',
-                yes: 'Restore defaults',
-                then: () => reset.mutate(),
-              })
-            }
-          >
-            Restore defaults
-          </Button>
+        {asking}
+        <Button
+          variant="ghost"
+          busy={reset.isPending}
+          onClick={() =>
+            ask({ title: 'Restore the default fonts?', body: 'The list goes back to the standard 44 fonts.', yes: 'Restore defaults', then: () => reset.mutate() })
+          }
+        >
+          Restore defaults
+        </Button>
         </>
       }
     >
@@ -685,8 +642,7 @@ function FontBrowser({
                 ) : (
                   <Button
                     variant="secondary"
-                    size="sm"
-                    className="shrink-0"
+                    size="sm" className="shrink-0"
                     busy={adding === f.name}
                     disabled={Boolean(adding)}
                     onClick={() => onAdd(f.name)}
@@ -800,7 +756,8 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
     return Number.isInteger(v) && v >= LIMITS[key].min && v <= LIMITS[key].max
   })
   const dirty = (Object.keys(form) as (keyof Settings)[]).some((key) => form[key] !== saved[key])
-  const popularityChanged = form.album_top_n !== saved.album_top_n || form.artist_top_n !== saved.artist_top_n
+  const popularityChanged =
+    form.album_top_n !== saved.album_top_n || form.artist_top_n !== saved.artist_top_n
 
   const save = () => {
     const rescoring = popularityChanged
@@ -808,7 +765,11 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       onSuccess: (data) => {
         setSaved(data)
         setForm(data)
-        setNotice(rescoring ? 'Saved. Popularity is being recalculated in the background; rankings update within a minute.' : 'Saved.')
+        setNotice(
+          rescoring
+            ? 'Saved. Popularity is being recalculated in the background; rankings update within a minute.'
+            : 'Saved.',
+        )
       },
     })
   }
@@ -818,9 +779,10 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       <div className="space-y-4">
         <Card title="Popularity">
           <p className="mb-4 text-sm text-muted">
-            Plex only knows how popular <em>tracks</em> are (their Last.fm listener counts). Albums and artists are scored by adding up
-            their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from
-            outranking artists with a handful of big hits.
+            Plex only knows how popular <em>tracks</em> are (their Last.fm listener counts). Albums
+            and artists are scored by adding up their most popular tracks. Counting only the top
+            few stops artists with huge discographies or lots of compilations from outranking
+            artists with a handful of big hits.
           </p>
           <div className="space-y-5">
             <NumberField
@@ -870,14 +832,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
           <Button variant="primary" disabled={!valid || !dirty} busy={update.isPending} onClick={save}>
             Save
           </Button>
-          <Button
-            variant="ghost"
-            disabled={!dirty}
-            onClick={() => {
-              setNotice(null)
-              setForm(saved)
-            }}
-          >
+          <Button variant="ghost" disabled={!dirty} onClick={() => { setNotice(null); setForm(saved) }}>
             Reset
           </Button>
         </div>
@@ -914,10 +869,12 @@ function RankingPreview({ artistTopN, changed }: { artistTopN: number; changed: 
                 <span className="w-6 text-right text-xs text-muted tabular-nums">{rank}</span>
                 <span className="min-w-0 flex-1 truncate">{row.title}</span>
                 {changed && delta !== 0 && (
-                  <Tooltip content={`Currently #${row.current_rank}`}>
-                    <span className={`text-xs tabular-nums ${delta > 0 ? 'text-ok' : 'text-danger'}`}>
-                      {delta > 0 ? '▲' : '▼'} {Math.abs(delta)}
-                    </span>
+<Tooltip content={`Currently #${row.current_rank}`}>
+                  <span
+                    className={`text-xs tabular-nums ${delta > 0 ? 'text-ok' : 'text-danger'}`}
+                  >
+                    {delta > 0 ? '▲' : '▼'} {Math.abs(delta)}
+                  </span>
                   </Tooltip>
                 )}
                 <span className="w-14 text-right text-xs text-muted tabular-nums">{formatCompact(row.popularity)}</span>
@@ -935,14 +892,15 @@ export function AppearancePage() {
   const save = useSetPreferences()
   if (me.isPending) return <Spinner />
   const current = me.data?.preferences?.accent ?? BRAND
-  const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex })
+  const set = (hex: string) =>
+    save.mutate({ accent: hex === BRAND ? null : hex })
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title="Accent colour">
         <p className="mb-4 text-sm text-muted">
-          Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark
-          colours are adjusted a little so they stay readable in both themes.
+          Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices.
+          Very light or dark colours are adjusted a little so they stay readable in both themes.
         </p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
           {PRESETS.map(([name, hex]) => (
@@ -967,23 +925,19 @@ export function AppearancePage() {
           <span>{isPreset ? 'Or pick your own' : 'Your colour'}</span>
           <ColorPicker label="Custom accent colour" value={current} onChange={set} />
         </div>
-        {save.isError && (
-          <div className="mt-3">
-            <Notice tone="error">{errorMessage(save.error)}</Notice>
-          </div>
-        )}
+        {save.isError && <div className="mt-3"><Notice tone="error">{errorMessage(save.error)}</Notice></div>}
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <Button variant="primary">Example button</Button>
           <span className="text-sm text-accent underline">A link</span>
-          <span className="text-accent" aria-hidden>
-            ★★★★☆
-          </span>
+          <span className="text-accent" aria-hidden>★★★★☆</span>
         </div>
       </Card>
       <Card title="On your phone">
         <div className="space-y-3 text-sm">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-medium">Open on</span>
+            <span className="font-medium">
+              Open on
+            </span>
             <Segmented
               label="Open on"
               value={me.data?.preferences?.phone_start ?? 'rate'}
@@ -995,8 +949,8 @@ export function AppearancePage() {
             />
           </div>
           <p className="text-muted">
-            For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Plekstender from
-            its icon.
+            For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then
+            open Plekstender from its icon.
           </p>
         </div>
       </Card>
@@ -1022,8 +976,9 @@ function CoverTagsCard({ serverId }: { serverId: number }) {
   return (
     <Card title="Covers into the files">
       <p className="mb-3 text-sm text-muted">
-        For songs found to be covers (Settings → Services → Cover songs), write whose song it is into the files: the “Original artist” tag,
-        which Picard and many players show. Only files that say something else are changed, and the whole run can be undone.
+        For songs found to be covers (Settings → Services → Cover songs), write whose song it is into the files: the
+        “Original artist” tag, which Picard and many players show. Only files that say something else are changed,
+        and the whole run can be undone.
       </p>
       <CoverTags serverId={serverId} canWrite={summary.data.tag_editing} />
     </Card>
@@ -1036,8 +991,8 @@ function PlexSyncCard({ serverId }: { serverId: number }) {
   return (
     <Card title="Plex's metadata into the files">
       <p className="mb-3 text-sm text-muted">
-        Make your files' tags match Plex across the whole library (for one artist: on their page). Only tags that differ are changed, and
-        the whole run can be undone.
+        Make your files' tags match Plex across the whole library (for one artist: on their page). Only tags that
+        differ are changed, and the whole run can be undone.
       </p>
       <PlexSync serverId={serverId} scope="library" canWrite={summary.data.tag_editing} />
     </Card>
@@ -1065,18 +1020,8 @@ export function FilesSettingsPage() {
   if (servers.isPending) return <Spinner />
   if (!active?.is_owner) return <Navigate to="/settings" replace />
   if (part !== undefined && !FILES_PARTS.some((p) => p.slug === part)) return <Navigate to="/settings/files" replace />
-  if (part === 'scan')
-    return (
-      <div className="max-w-2xl">
-        <ScanCard serverId={active.id} />
-      </div>
-    )
-  if (part === 'unknown')
-    return (
-      <div className="max-w-3xl">
-        <UnknownFilesCard serverId={active.id} />
-      </div>
-    )
+  if (part === 'scan') return <div className="max-w-2xl"><ScanCard serverId={active.id} /></div>
+  if (part === 'unknown') return <div className="max-w-3xl"><UnknownFilesCard serverId={active.id} /></div>
   if (part === 'history') return <TagHistory serverId={active.id} />
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
