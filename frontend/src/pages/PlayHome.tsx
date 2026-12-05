@@ -470,7 +470,9 @@ function WidgetList({
             data-size={size}
             data-rows={box.h}
             className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
-            style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+            // As many of the grid's rows as it's tall, so a tall one can have two (or three) beside
+            // it, one above the other; the rows are as tall as what's in them.
+            style={{ gridRow: `span ${box.h}`, ...(lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : {}) }}
           >
             <div className="relative mb-3 flex items-center gap-2">
               {editing && (
