@@ -169,6 +169,7 @@ const router = createBrowserRouter([
           { index: true, element: <CommonSettingsPage /> },
           { path: 'player', element: <PlayerSettingsPage /> },
           { path: 'player/:part', element: <PlayerSettingsPage /> },
+          { path: 'player/:part/:sub', element: <PlayerSettingsPage /> },
           { path: 'about', element: <AboutPage /> },
           { path: 'listening', element: <ListeningSettingsPage /> },
           { path: 'scrobbling', element: <ScrobblingPage /> },

@@ -16,9 +16,17 @@ import { useTheme } from '../theme'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
 
+/** Settings → Player → Playing's parts, each its own page (as Services' kinds are). */
+const PLAYING_PARTS = [
+  { slug: 'taps', label: 'Tapping and holding', about: 'What a click, a tap or a hold on a cover or a track does in Play.' },
+  { slug: 'autoplay', label: 'Autoplay and history', about: 'What carries on when your music ends, and whether what plays is recorded.' },
+  { slug: 'sound', label: 'Sound', about: 'How tracks reach you and how they sound: the quality, the loudness and the equaliser.' },
+] as const
+type PlayingPart = (typeof PLAYING_PARTS)[number]['slug']
+
 /** Settings → Player's pages (a sidebar, as App's has): what the player does, each its own page. */
 const PLAYER_PAGES = [
-  { slug: 'playing', label: 'Playing' },
+  { slug: 'playing', label: 'Playing', parts: PLAYING_PARTS },
   { slug: 'fades', label: 'Fades and skipping' },
   { slug: 'radios', label: 'Radios and MOAR!' },
   { slug: 'layout', label: 'Layout' },
@@ -31,27 +39,54 @@ type PlayerPage = (typeof PLAYER_PAGES)[number]['slug']
 /** Settings → Player: how the player behaves (as in the Play mockup's Player tab), a page for
  * each part, chosen in the sidebar. */
 export function PlayerSettingsPage() {
-  const { part } = useParams()
+  const { part, sub } = useParams()
   const navigate = useNavigate()
   const page: PlayerPage = PLAYER_PAGES.find((p) => p.slug === part)?.slug ?? 'playing'
-  const title = PLAYER_PAGES.find((p) => p.slug === page)!.label
+  // (Playing's first part, for /settings/player/playing as it was before it had parts.)
+  const playing: PlayingPart = PLAYING_PARTS.find((p) => p.slug === sub)?.slug ?? PLAYING_PARTS[0].slug
+  const shown = page === 'playing' ? PLAYING_PARTS.find((p) => p.slug === playing)! : null
+  const title = shown?.label ?? PLAYER_PAGES.find((p) => p.slug === page)!.label
+  const to = (p: (typeof PLAYER_PAGES)[number]) => `/settings/player/${p.slug}${'parts' in p ? `/${p.parts[0].slug}` : ''}`
   const link = ({ isActive }: { isActive: boolean }) =>
     `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
+  const subLink = ({ isActive }: { isActive: boolean }) =>
+    `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
+  // On a phone, one list: Playing's parts in place of Playing.
+  const choices = PLAYER_PAGES.flatMap((p) =>
+    'parts' in p ? p.parts.map((c) => ({ value: `${p.slug}/${c.slug}`, label: `${p.label}: ${c.label}` })) : [{ value: p.slug, label: p.label }],
+  )
   return (
     <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
       <nav aria-label="Player settings" className="hidden lg:block">
         {PLAYER_PAGES.map((p) => (
-          <NavLink key={p.slug} to={`/settings/player/${p.slug}`} className={() => link({ isActive: p.slug === page })}>
-            {p.label}
-          </NavLink>
+          <div key={p.slug}>
+            <NavLink to={to(p)} className={() => link({ isActive: p.slug === page })}>
+              {p.label}
+            </NavLink>
+            {'parts' in p && p.slug === page && (
+              <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
+                {p.parts.map((c) => (
+                  <NavLink key={c.slug} to={`/settings/player/${p.slug}/${c.slug}`} className={() => subLink({ isActive: c.slug === playing })}>
+                    {c.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
         ))}
       </nav>
       <div className="min-w-0">
         <div className="mb-4 lg:hidden">
-          <Select label="Player settings" value={page} options={PLAYER_PAGES.map((p) => ({ value: p.slug, label: p.label }))} onChange={(slug) => navigate(`/settings/player/${slug}`)} />
+          <Select
+            label="Player settings"
+            value={page === 'playing' ? `playing/${playing}` : page}
+            options={choices}
+            onChange={(slug) => navigate(`/settings/player/${slug}`)}
+          />
         </div>
         <h2 className="mb-4 hidden text-lg font-semibold lg:block">{title}</h2>
-        {page === 'playing' && <Playing />}
+        {shown && <p className="-mt-2 mb-4 text-sm text-muted">{shown.about}</p>}
+        {page === 'playing' && <Playing part={playing} />}
         {page === 'fades' && <Fades />}
         {page === 'radios' && <Radios />}
         {page === 'layout' && <Layout />}
@@ -85,12 +120,27 @@ const HOLDS: { value: PlayerSettings['hold']; label: string }[] = [
   { value: 'album', label: 'Go to the album' },
 ]
 
-function Playing() {
+function Playing({ part }: { part: PlayingPart }) {
   const [settings, put] = usePut()
   const taps: [PlayerSettings['tap'], string, string][] = [
     ['one', '1-tap', "A cover's play button plays it, and its … opens the quick menu (play next, radio, go to the artist…)."],
     ['two', '2-tap', 'A click on a cover or a track opens the quick menu, and the choice is the second tap. No play or … buttons.'],
   ]
+  if (part === 'sound')
+    return (
+      <div className="space-y-6">
+        <Quality settings={settings} put={put} />
+        <Levelling settings={settings} put={put} />
+        <EqualiserCard />
+      </div>
+    )
+  if (part === 'autoplay')
+    return (
+      <div className="space-y-6">
+        <Autoplay settings={settings} put={put} />
+        <History settings={settings} put={put} />
+      </div>
+    )
   return (
     <div className="space-y-6">
       <Card title="Tapping a cover">
@@ -150,95 +200,111 @@ function Playing() {
           </div>
         </div>
       </Card>
-      <Card title="Listening history">
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
+    </div>
+  )
+}
+
+/** Whether what plays goes into the listening history (and on to scrobbling). */
+function History({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  return (
+    <Card title="Listening history">
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" checked={settings.history} onChange={(e) => put({ history: e.target.checked })} className="mt-0.5" />
+        <span>
+          <span className="font-medium">Record what plays</span>
+          <span className="block text-muted">
+            What you play goes into Plex&rsquo;s history, and from there into Plekstender&rsquo;s and any scrobbling (ListenBrainz, Last.fm). Off:
+            nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar
+            says so.
+          </span>
+        </span>
+      </label>
+    </Card>
+  )
+}
+
+/** What carries on when what you started ends. */
+function Autoplay({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  return (
+    <Card title="Autoplay">
+      <div className="space-y-4 text-sm">
+        <label className="flex items-start gap-3">
+          <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
           <span>
-            <span className="font-medium">Record what plays</span>
+            <span className="font-medium">On</span>
             <span className="block text-muted">
-              What you play goes into Plex&rsquo;s history, and from there into Plekstender&rsquo;s and any scrobbling (ListenBrainz, Last.fm). Off:
-              nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play bar
-              says so.
+              When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by one, nor a radio
+              (it goes on by itself).
             </span>
           </span>
         </label>
-      </Card>
-      <Card title="Autoplay">
-        <div className="space-y-4 text-sm">
-          <label className="flex items-start gap-3">
-            <input type="checkbox" checked={settings.autoplay} onChange={(e) => put({ autoplay: e.target.checked })} className="mt-0.5" />
-            <span>
-              <span className="font-medium">On</span>
-              <span className="block text-muted">
-                When what you started ends (an album, a playlist, an artist, a mix), something carries on. Not after tracks you picked one by one, nor a radio
-                (it goes on by itself).
-              </span>
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
+          <span>
+            <span id="autoplay-albums" className="block font-medium">
+              After an album
             </span>
-          </label>
-          <div className={`flex flex-wrap items-center justify-between gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
-            <span>
-              <span id="autoplay-albums" className="block font-medium">
-                After an album
-              </span>
-              <span className="block text-muted">Anything else (and an album with none after it): a radio of its last track.</span>
+            <span className="block text-muted">Anything else (and an album with none after it): a radio of its last track.</span>
+          </span>
+          <Segmented
+            label="After an album"
+            value={settings.autoplay_albums}
+            options={[
+              ['next', 'Their next album'],
+              ['previous', 'The one before'],
+              ['radio', 'A radio'],
+            ]}
+            onChange={(autoplay_albums) => put({ autoplay_albums })}
+            size="sm"
+          />
+        </div>
+        <label className={`flex items-start gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
+          <input
+            type="checkbox"
+            checked={settings.autoplay_recent}
+            disabled={!settings.autoplay}
+            onChange={(e) => put({ autoplay_recent: e.target.checked })}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="font-medium">Add to Recently played</span>
+            <span className="block text-muted">What autoplay starts goes into Play&rsquo;s Recently played, as what you start does.</span>
+          </span>
+        </label>
+        <p className="text-xs text-muted">The artist&rsquo;s next album is the one released after it (1970&rsquo;s, then 1971&rsquo;s).</p>
+      </div>
+    </Card>
+  )
+}
+
+/** How tracks are sent: at home and on mobile data. */
+function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Partial<PlayerSettings>) => void }) {
+  return (
+    <Card title="Quality">
+      <div className="space-y-4 text-sm">
+        <p className="text-muted">
+          How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD quality),
+          and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track once, a second or
+          two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+        </p>
+        {(
+          [
+            ['quality', 'quality-home', 'On Wi-Fi and wired'],
+            ['quality_mobile', 'quality-mobile', 'On mobile data'],
+          ] as const
+        ).map(([key, id, name]) => (
+          <div key={key} className="flex flex-wrap items-center justify-between gap-3">
+            <span id={id} className="font-medium">
+              {name}
             </span>
-            <Segmented
-              label="After an album"
-              value={settings.autoplay_albums}
-              options={[
-                ['next', 'Their next album'],
-                ['previous', 'The one before'],
-                ['radio', 'A radio'],
-              ]}
-              onChange={(autoplay_albums) => put({ autoplay_albums })}
-              size="sm"
-            />
+            <Select<Quality> labelledBy={id} size="sm" value={settings[key]} options={QUALITIES} onChange={(value) => put({ [key]: value })} />
           </div>
-          <label className={`flex items-start gap-3 ${settings.autoplay ? '' : 'pointer-events-none opacity-50'}`}>
-            <input
-              type="checkbox"
-              checked={settings.autoplay_recent}
-              disabled={!settings.autoplay}
-              onChange={(e) => put({ autoplay_recent: e.target.checked })}
-              className="mt-0.5"
-            />
-            <span>
-              <span className="font-medium">Add to Recently played</span>
-              <span className="block text-muted">What autoplay starts goes into Play&rsquo;s Recently played, as what you start does.</span>
-            </span>
-          </label>
-          <p className="text-xs text-muted">The artist&rsquo;s next album is the one released after it (1970&rsquo;s, then 1971&rsquo;s).</p>
-        </div>
-      </Card>
-      <Card title="Quality">
-        <div className="space-y-4 text-sm">
-          <p className="text-muted">
-            How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD quality),
-            and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track once, a second or
-            two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
-          </p>
-          {(
-            [
-              ['quality', 'quality-home', 'On Wi-Fi and wired'],
-              ['quality_mobile', 'quality-mobile', 'On mobile data'],
-            ] as const
-          ).map(([key, id, name]) => (
-            <div key={key} className="flex flex-wrap items-center justify-between gap-3">
-              <span id={id} className="font-medium">
-                {name}
-              </span>
-              <Select<Quality> labelledBy={id} size="sm" value={settings[key]} options={QUALITIES} onChange={(value) => put({ [key]: value })} />
-            </div>
-          ))}
-          <p className="text-xs text-muted">
-            Only some browsers say when they&rsquo;re on mobile data (Chrome on Android does; Safari doesn&rsquo;t). Where one can&rsquo;t tell, the
-            first is used.
-          </p>
-        </div>
-      </Card>
-      <Levelling settings={settings} put={put} />
-      <EqualiserCard />
-    </div>
+        ))}
+        <p className="text-xs text-muted">
+          Only some browsers say when they&rsquo;re on mobile data (Chrome on Android does; Safari doesn&rsquo;t). Where one can&rsquo;t tell, the
+          first is used.
+        </p>
+      </div>
+    </Card>
   )
 }
 

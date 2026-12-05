@@ -96,9 +96,20 @@ describe('Profile', () => {
     expect(await screen.findByRole('radio', { name: /^1-tap/ })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /^2-tap/ }))
     await vi.waitFor(() => expect(saved).toMatchObject({ player: { tap: 'two', mini_size: 'm' } }))
-    // Its pages, in a sidebar: the mini player's size is under Layout.
+    // Its pages, in a sidebar (Playing's parts under it): the mini player's size is under Layout.
     const nav = screen.getByRole('navigation', { name: 'Player settings' })
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Playing', 'Fades and skipping', 'Radios and MOAR!', 'Layout', 'Casting', 'Public links', 'Keyboard shortcuts'])
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Playing',
+      'Tapping and holding',
+      'Autoplay and history',
+      'Sound',
+      'Fades and skipping',
+      'Radios and MOAR!',
+      'Layout',
+      'Casting',
+      'Public links',
+      'Keyboard shortcuts',
+    ])
     cleanup()
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
