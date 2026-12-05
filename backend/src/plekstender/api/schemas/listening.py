@@ -442,6 +442,12 @@ class TodayWorldOut(BaseModel):
     artist: str | None = Field(default=None, description="A number one's artist.")
     chart: str | None = Field(default=None, description="A number one's chart.")
     link: str | None = Field(default=None, description="Its Wikipedia page.")
+    album_key: int | None = Field(
+        default=None, description="A number one in your library: the album it's on."
+    )
+    artist_key: int | None = Field(
+        default=None, description="A number one's artist, when they're in your library."
+    )
 
 
 class TodayOut(BaseModel):

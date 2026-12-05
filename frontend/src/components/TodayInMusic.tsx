@@ -88,96 +88,194 @@ function World({ item, again, children }: { item: WorldItem; again?: boolean; ch
   )
 }
 
-/**
- * Today in music: your library's first (albums that came out on this day, your artists'
- * birthdays and the like), then music's (the charts' number ones 10, 20, 30... years ago,
- * what happened, films), with where it's from at the bottom. Scrolls in its card.
- */
-export function TodayInMusic({ serverId }: { serverId: number }) {
+/** A number one: its year, the track (its album in your library when it's there, else its
+ * Wikipedia page), its artist (theirs in your library when they're there) and the chart. */
+function NumberOne({ item, again }: { item: WorldItem; again: boolean }) {
+  const link = 'rounded hover:underline'
+  const title = item.album_key ? (
+    <Link to={`/library/albums/${item.album_key}`} className={`${link} text-accent`}>
+      {item.text}
+    </Link>
+  ) : item.link ? (
+    <a href={item.link} target="_blank" rel="noopener noreferrer" className={link}>
+      {item.text}
+    </a>
+  ) : (
+    item.text
+  )
+  return (
+    <li className="flex gap-2 rounded-lg p-1.5">
+      <Year year={item.year} again={again} />
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="block truncate font-medium">{title}</span>
+        <span className="block truncate text-xs text-muted">
+          {item.artist_key ? (
+            <Link to={`/library/artists/${item.artist_key}`} className="rounded text-text hover:underline">
+              {item.artist}
+            </Link>
+          ) : (
+            item.artist
+          )}{' '}
+          · {SHORT[item.chart ?? ''] ?? item.chart}
+        </span>
+      </span>
+    </li>
+  )
+}
+
+const SOURCES = {
+  wikipedia: (
+    <>
+      <a href="https://en.wikipedia.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+        Wikipedia
+      </a>{' '}
+      (
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+        CC BY-SA
+      </a>
+      )
+    </>
+  ),
+  wikidata: (
+    <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+      Wikidata
+    </a>
+  ),
+  musicbrainz: (
+    <a href="https://musicbrainz.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
+      MusicBrainz
+    </a>
+  ),
+}
+
+/** Where it's from, at the bottom. */
+function From({ sources }: { sources: (keyof typeof SOURCES)[] }) {
+  return (
+    <p className="mt-3 px-1.5 text-xs text-muted">
+      From{' '}
+      {sources.map((s, i) => (
+        <span key={s}>
+          {i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+          {SOURCES[s]}
+        </span>
+      ))}
+      .
+    </p>
+  )
+}
+
+/** A Today in music widget: today's, once it's in (`nothing`: what it says when there's
+ * none); its list scrolls in its card. */
+function Today({ serverId, has, nothing, children }: { serverId: number; has: (t: Schemas['TodayOut']) => boolean; nothing: string; children: (t: Schemas['TodayOut']) => ReactNode }) {
   const found = useToday(serverId)
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
-  const { library, number_ones, events, films, pending } = found.data
-  const nothing = !library.length && !number_ones.length && !events.length && !films.length
-  if (nothing && pending)
-    return (
+  const today = found.data
+  if (!has(today))
+    return today.pending ? (
       <p className="flex items-center gap-2 text-sm text-muted">
         <Spinner small /> Looking up today in music history…
       </p>
+    ) : (
+      <p className="text-sm text-muted">{nothing}</p>
     )
-  if (nothing) return <p className="text-sm text-muted">Nothing found for today.</p>
   return (
     <div className="h-full overflow-y-auto overscroll-y-contain">
-      {library.length > 0 && (
-        <section aria-label="In your library">
-          <Heading>In your library</Heading>
-          <ul>
-            {library.map((x) => (
+      {children(today)}
+      {today.pending && <p className="mt-2 px-1.5 text-xs text-muted">More on its way…</p>}
+    </div>
+  )
+}
+
+const released = (t: Schemas['TodayOut']) => t.library.filter((x) => x.kind === 'album')
+const people = (t: Schemas['TodayOut']) => t.library.filter((x) => x.kind !== 'album')
+
+/** Released on this day: your library's albums that came out on this day, newest first. */
+export function TodayReleases({ serverId }: { serverId: number }) {
+  return (
+    <Today serverId={serverId} has={(t) => released(t).length > 0} nothing="None of your albums came out on this day.">
+      {(t) => (
+        <ul aria-label="Released on this day">
+          {released(t).map((x) => (
+            <Mine key={x.rating_key} serverId={serverId} item={x} />
+          ))}
+        </ul>
+      )}
+    </Today>
+  )
+}
+
+/** Births and deaths: your artists born, formed, split up or died on this day, newest first. */
+export function TodayPeople({ serverId }: { serverId: number }) {
+  return (
+    <Today serverId={serverId} has={(t) => people(t).length > 0} nothing="None of your artists were born, formed, split up or died on this day.">
+      {(t) => (
+        <>
+          <ul aria-label="Births and deaths">
+            {people(t).map((x) => (
               <Mine key={`${x.kind}-${x.rating_key}`} serverId={serverId} item={x} />
             ))}
           </ul>
-        </section>
+          <From sources={['wikidata', 'musicbrainz']} />
+        </>
       )}
-      {number_ones.length > 0 && (
-        <section aria-label="Number ones">
-          <Heading>Number ones</Heading>
-          <ul>
-            {number_ones.map((x, i) => (
-              <World key={`${x.chart}-${x.year}`} item={x} again={number_ones[i - 1]?.year === x.year}>
-                <span className="block truncate font-medium">{x.text}</span>
-                <span className="block truncate text-xs text-muted">
-                  {x.artist} · {SHORT[x.chart ?? ''] ?? x.chart}
-                </span>
-              </World>
+    </Today>
+  )
+}
+
+/** Number ones: the charts' number ones 10, 20, 30... years ago, newest first, linked to your
+ * library where they're in it. */
+export function TodayNumberOnes({ serverId }: { serverId: number }) {
+  return (
+    <Today serverId={serverId} has={(t) => t.number_ones.length > 0} nothing="No number ones found for this day (the cog chooses the charts).">
+      {(t) => (
+        <>
+          <ul aria-label="Number ones">
+            {t.number_ones.map((x, i) => (
+              <NumberOne key={`${x.chart}-${x.year}`} item={x} again={t.number_ones[i - 1]?.year === x.year} />
             ))}
           </ul>
-        </section>
+          <From sources={['wikipedia']} />
+        </>
       )}
-      {events.length > 0 && (
-        <section aria-label="On this day">
-          <Heading>On this day</Heading>
-          <ul>
-            {events.map((x) => (
-              <World key={`${x.year}-${x.text}`} item={x}>
-                <span className="line-clamp-3">{x.text}</span>
-              </World>
-            ))}
-          </ul>
-        </section>
+    </Today>
+  )
+}
+
+/** On this day in music: what happened, and films about music out on this day, newest first. */
+export function TodayMore({ serverId }: { serverId: number }) {
+  return (
+    <Today serverId={serverId} has={(t) => t.events.length + t.films.length > 0} nothing="Nothing found for this day.">
+      {(t) => (
+        <>
+          {t.events.length > 0 && (
+            <section aria-label="What happened">
+              <Heading>What happened</Heading>
+              <ul>
+                {t.events.map((x, i) => (
+                  <World key={`${x.year}-${x.text}`} item={x} again={t.events[i - 1]?.year === x.year}>
+                    <span className="line-clamp-3">{x.text}</span>
+                  </World>
+                ))}
+              </ul>
+            </section>
+          )}
+          {t.films.length > 0 && (
+            <section aria-label="Films about music">
+              <Heading>Films about music</Heading>
+              <ul>
+                {t.films.map((x) => (
+                  <World key={`${x.year}-${x.text}`} item={x}>
+                    <span className="block truncate font-medium">{x.text}</span>
+                  </World>
+                ))}
+              </ul>
+            </section>
+          )}
+          <From sources={['wikipedia', 'wikidata']} />
+        </>
       )}
-      {films.length > 0 && (
-        <section aria-label="Films">
-          <Heading>Films out on this day</Heading>
-          <ul>
-            {films.map((x) => (
-              <World key={`${x.year}-${x.text}`} item={x}>
-                <span className="block truncate font-medium">{x.text}</span>
-              </World>
-            ))}
-          </ul>
-        </section>
-      )}
-      {pending && <p className="mt-2 px-1.5 text-xs text-muted">More on its way…</p>}
-      <p className="mt-3 px-1.5 text-xs text-muted">
-        From{' '}
-        <a href="https://en.wikipedia.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
-          Wikipedia
-        </a>{' '}
-        (
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
-          CC BY-SA
-        </a>
-        ),{' '}
-        <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
-          Wikidata
-        </a>{' '}
-        and{' '}
-        <a href="https://musicbrainz.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-text">
-          MusicBrainz
-        </a>
-        .
-      </p>
-    </div>
+    </Today>
   )
 }
 

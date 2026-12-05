@@ -23,7 +23,7 @@ import { fetchMixTracks, usePlexMixes, type PlexMix } from '../api/player'
 import { menuProps, useMenuOpeners, type MenuTarget } from '../player/quickMenu'
 import { AlbumTile, RADIO_COLOURS, RadioTile, usePlexStations } from './PlayPages'
 import { shownWidgets, STANDARD } from '../player/home'
-import { TodayCharts, TodayInMusic } from '../components/TodayInMusic'
+import { TodayCharts, TodayMore, TodayNumberOnes, TodayPeople, TodayReleases } from '../components/TodayInMusic'
 
 /**
  * Play mode's home: widgets, as in Plexamp (and the Play mockup). Each person has their own,
@@ -124,13 +124,34 @@ const WIDGETS: Record<string, Widget> = {
     settings: () => <NewsSources />,
   },
   gigs: { name: 'Gigs coming up', size: 'm', fills: true, about: 'Gigs near you by the artists you listen to (from Explore)', body: (id) => <Gigs serverId={id} /> },
-  today: {
-    name: 'Today in music',
+  todayreleases: {
+    name: 'Released on this day',
     size: 'm',
     fills: true,
-    about: 'Anniversaries in your library, and number ones, events and films from this day',
-    body: (id) => <TodayInMusic serverId={id} />,
+    about: 'Albums in your library that came out on this day, newest first',
+    body: (id) => <TodayReleases serverId={id} />,
+  },
+  todaypeople: {
+    name: 'Births and deaths',
+    size: 'm',
+    fills: true,
+    about: 'Your artists born, formed, split up or died on this day, newest first',
+    body: (id) => <TodayPeople serverId={id} />,
+  },
+  todaynumberones: {
+    name: 'Number ones on this day',
+    size: 'm',
+    fills: true,
+    about: "The charts' number ones 10, 20, 30… years ago, linked to your library where they're in it",
+    body: (id) => <TodayNumberOnes serverId={id} />,
     settings: () => <TodayCharts />,
+  },
+  todaymore: {
+    name: 'On this day in music',
+    size: 'm',
+    fills: true,
+    about: 'What happened in music on this day, and films about music out on it, newest first',
+    body: (id) => <TodayMore serverId={id} />,
   },
 }
 
