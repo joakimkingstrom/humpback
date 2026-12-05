@@ -61,6 +61,9 @@ export type PlayerState = {
   error: string | null
   /** A station of Plekstender's playing (its dials can be turned while it plays). */
   station: PlayingStation | null
+  /** A radio playing, Plekstender's station or one of Plex's: no shuffling it, and repeating
+   * is just this track (there's no "all" to go round). */
+  radio: boolean
   /** Queue items a DJ put in (a station's, or the one on what's playing; marked in the queue). */
   dj: number[]
   /** The DJ on what's playing (not a station: it has its own), kept in this browser; null:
@@ -134,6 +137,7 @@ let state: PlayerState = {
   label: null,
   error: null,
   station: null,
+  radio: false,
   dj: [],
   guestDj: loadGuestDj(),
   note: null,
@@ -911,7 +915,8 @@ export async function start(serverId: number, what: QueueSource, label: string |
   if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
   djDone.clear()
-  set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [], autoplayed: autoStarting })
+  const radio = what.kind === 'station'
+  set({ serverId, status: 'loading', label, error: null, station: null, radio, repeat: radioRepeat(radio), dj: [], moar: [], autoplayed: autoStarting })
   autoStarting = false
   try {
     const q = await createQueue(serverId, what)
@@ -949,12 +954,15 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   const st = s.station
   radioPlayed = st ? [...st.played] : []
   radioIds = []
+  const radio = Boolean(st) || s.source?.kind === 'station'
   set({
     serverId,
     status: 'loading',
     label: s.label,
     error: null,
     station: st ? { id: st.id, name: st.name, spec: specOf(st.spec), rules: st.rules, startedAt: Date.now() - st.elapsed_s * 1000 } : null,
+    radio,
+    repeat: radioRepeat(radio),
     dj: [],
     moar: [],
     autoplayed: false,
@@ -966,10 +974,13 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   } catch {
     try {
       const songs: QueueSource = { kind: 'songs', rating_keys: s.songs }
-      if (!st) source = songs
+      if (!st) {
+        source = songs
+        set({ radio: false })
+      }
       take(await createQueue(serverId, songs), null)
     } catch (error) {
-      set({ status: state.items.length ? 'paused' : 'idle', station: null, error: errorMessage(error) })
+      set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
       return
     }
   }
@@ -988,7 +999,7 @@ export async function startStation(serverId: number, station: { id: number | nul
   radioPlayed = []
   radioIds = []
   const playing: PlayingStation = { ...station, spec: specOf(station.spec), startedAt: Date.now() }
-  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, dj: [], autoplayed: false })
+  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, radio: true, repeat: radioRepeat(true), dj: [], autoplayed: false })
   try {
     const songs = await fetchRadioNext(serverId, playing.spec, [], AHEAD, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
@@ -1001,7 +1012,7 @@ export async function startStation(serverId: number, station: { id: number | nul
     set({ dj: q.items.filter((x) => bridges.has(x.rating_key)).map((x) => x.item_id) })
     await playIndex(state.index)
   } catch (error) {
-    set({ status: state.items.length ? 'paused' : 'idle', station: null, error: error instanceof ApiError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error) })
+    set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: error instanceof ApiError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error) })
   }
 }
 
@@ -1358,14 +1369,21 @@ export function radioLike(player: { station: PlayingStation | null } = state): b
   return Boolean(player.station && !player.station.rules.skip)
 }
 
+/** Repeat: off, all, this track, and round again. On a radio, just off and this track. */
 export function cycleRepeat() {
   if (radioLike()) return
-  set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
+  if (state.radio) set({ repeat: state.repeat === 'off' ? 'one' : 'off' })
+  else set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
   remember()
 }
 
+/** A radio starting: repeating all would mean nothing on it, so that's off. */
+function radioRepeat(radio: boolean): Repeat {
+  return radio && state.repeat === 'all' ? 'off' : state.repeat
+}
+
 export async function toggleShuffle() {
-  if (state.serverId === null || state.queueId === null || radioLike()) return
+  if (state.serverId === null || state.queueId === null || state.radio) return
   const item = current()
   try {
     const q = await shuffleQueue(state.serverId, state.queueId, !state.shuffled)
@@ -1383,7 +1401,7 @@ export function stop() {
   source = null
   radioPlayed = []
   radioIds = []
-  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [], moar: [], autoplayed: false })
+  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, radio: false, dj: [], moar: [], autoplayed: false })
   localStorage.setItem(STORE_KEY, JSON.stringify({ volume: state.volume, muted: state.muted, repeat: state.repeat }))
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }
@@ -1401,7 +1419,7 @@ export function dismissError() {
 export async function restore(): Promise<void> {
   const s = loadSaved()
   if (state.queueId !== null || !s.serverId || !s.queueId || !s.itemId) return
-  set({ serverId: s.serverId, label: s.label ?? null, station: s.station ?? null })
+  set({ serverId: s.serverId, label: s.label ?? null, station: s.station ?? null, radio: Boolean(s.station) || s.source?.kind === 'station' })
   try {
     const q = await fetchQueue(s.serverId, s.queueId, s.itemId, WINDOW)
     take(q, s.itemId)

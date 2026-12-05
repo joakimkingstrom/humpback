@@ -513,14 +513,20 @@ function Controls({ player }: { player: PlayerState }) {
   const settings = usePlayerSettings()
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
-    player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this track)' : 'Repeating this track (click: stop)'
+    player.repeat === 'off'
+      ? player.radio
+        ? 'Repeat this track'
+        : 'Repeat'
+      : player.repeat === 'all'
+        ? 'Repeating all (click: just this track)'
+        : 'Repeating this track (click: stop)'
   return (
     <div className="flex shrink-0 items-center gap-1">
       <IconButton
         label="Shuffle"
-        tip={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
+        tip={player.radio ? 'No shuffling on a radio: it picks as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
         pressed={player.shuffled}
-        disabled={radioLike(player)}
+        disabled={player.radio}
         onClick={() => void toggleShuffle()}
       >
         <Icon d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
