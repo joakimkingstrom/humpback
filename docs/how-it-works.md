@@ -685,6 +685,15 @@ People who aren't admins can ask for music to be added; admins approve or declin
   - The DJ on what plays makes artists already in the queue window (and the track's own) less likely (×0.3); a station keeps an artist away for 5 tracks (was 3).
   - Popularity leans by its square root (groupie, contempo's fallback): a hit isn't picked a hundred times as often as an album track.
 
+## The format and lyrics pills say how good (5 Dec)
+
+- The format pill (the play bar, now playing) and the lyrics pill (now playing) have a border in a colour, a little thicker than before (1.5 px), from one scale (`--color-grade-*`, `grade()` and `GRADE_BORDER` in `player/signalPath.ts`):
+  - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
+  - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
+  - **orange**, fair: a lossy file, or one converted to lossy;
+  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it.
+- The signal path says when a track is levelled, and by how much ("levelled to the same loudness as the rest (−7.6 dB)", from `engine.levelOfTrack`); its dots use the same colours. The format pill's tooltip is the path's one-line summary.
+
 ## Polish (27 Nov)
 - **Listening time** reads in its two biggest units: `1 h 30 m`, then `3 d 4 h`, `2 w 3 d`, `4 mo 1 w`, `1 y 2 mo` (top lists by time, totals, playlists, Rewind, the map).
 - **File types** (Library → Stats) shows how much room each takes and the total: Plex's file sizes (`tracks.file_size`, from each track's part; filled in by the next full sync), else the scan's. "So far" while some aren't known.
@@ -728,15 +737,6 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Settings → Music files** has a page each: *Folder and tools* (the folder, Plex's metadata into the files, artwork in the files), *Folder scan* (the scan, and allowing changes), *Unknown files* and *Tag history*. Links elsewhere go to the page they mean.
 - **Home → Latest ratings** shows as many as fit whole in the card (at least six): it's as tall as the card beside it, and the list is laid over its area so it can't make the row taller itself.
 - Page layouts with columns (artist and album pages, Artwork, Album covers, Gigs, Settings) let their columns shrink below their content (`minmax(0, …)`), so a long title is cut short instead of making the page wider than the header.
-
-## The format and lyrics pills say how good (5 Dec)
-
-- The format pill (the play bar, now playing) and the lyrics pill (now playing) have a border in a colour, a little thicker than before (1.5 px), from one scale (`--color-grade-*`, `grade()` and `GRADE_BORDER` in `player/signalPath.ts`):
-  - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
-  - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
-  - **orange**, fair: a lossy file, or one converted to lossy;
-  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it.
-- The signal path says when a track is levelled, and by how much ("levelled to the same loudness as the rest (−7.6 dB)", from `engine.levelOfTrack`); its dots use the same colours. The format pill's tooltip is the path's one-line summary.
 
 ## Covers kept on the server (5 Dec)
 
