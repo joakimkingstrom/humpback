@@ -27,7 +27,8 @@ async def two_connections(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None
     monkeypatch.setattr(
         db,
         "create_async_engine",
-        lambda url, **kw: real(url, **kw, pool_size=2, max_overflow=0, pool_timeout=2),
+        # (Over whatever size the settings give it.)
+        lambda url, **kw: real(url, **{**kw, "pool_size": 2, "max_overflow": 0, "pool_timeout": 2}),
     )
     db.get_engine.cache_clear()
     db.get_sessionmaker.cache_clear()
