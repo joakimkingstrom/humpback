@@ -1,0 +1,196 @@
+"""People and the instance: users, their sessions, Plex servers and each user's connection to
+one, instance settings, the shared rate gates, notifications, achievements, time in the app."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from plekstender.db.models.base import Base, TimestampMixin, utcnow
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plex_account_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    plex_uuid: Mapped[str] = mapped_column(String(64))
+    username: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(320))
+    thumb_url: Mapped[str | None] = mapped_column(Text)
+    # plex.tv account token, encrypted (purpose "user.plex_token").
+    plex_token_enc: Mapped[str] = mapped_column(Text)
+    is_admin: Mapped[bool] = mapped_column(default=False)
+    last_login_at: Mapped[dt.datetime | None]
+    # Per-user settings (see api.schemas.Preferences), e.g. the accent colour.
+    preferences: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # What they may do with music requests, where it differs from the default (see
+    # plekstender.music_requests); None: the default.
+    music_permission: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+    sessions: Mapped[list[Session]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    servers: Mapped[list[UserServer]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+
+    # SHA-256 of the session token; the token itself only lives in the user's cookie.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[dt.datetime] = mapped_column(index=True)
+    user_agent: Mapped[str | None] = mapped_column(String(512))
+
+    user: Mapped[User] = relationship(back_populates="sessions")
+
+
+class PlexServer(TimestampMixin, Base):
+    __tablename__ = "plex_servers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    machine_identifier: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(255))
+    # Approved servers: in "servers" access mode, users need access to one of these.
+    approved: Mapped[bool] = mapped_column(default=False)
+    # Saving artist images as artist.jpg in the artist folders (owner setting): Plex's
+    # path prefix maps to where the music is mounted in Plekstender's containers.
+    folder_save: Mapped[bool] = mapped_column(default=False, server_default="false")
+    plex_path_prefix: Mapped[str | None] = mapped_column(Text)
+    local_path_prefix: Mapped[str | None] = mapped_column(Text)
+    # The worker's last check of the folder mapping (only the worker sees music files):
+    # {"requested_at", "checked_at", "root_ok", "problem", "example": {...}}.
+    folder_check: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # Tag editing writes to music files: off until the owner turns it on.
+    tag_editing: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The server's public IP (from plex.tv), and where that is: home-network plays are
+    # placed here on the listens map.
+    public_address: Mapped[str | None] = mapped_column(String(64))
+
+    users: Mapped[list[UserServer]] = relationship(back_populates="server")
+
+
+class UserServer(TimestampMixin, Base):
+    """A user's connection to a Plex server, using that user's own server access token."""
+
+    __tablename__ = "user_servers"
+    __table_args__ = (UniqueConstraint("user_id", "server_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), index=True
+    )
+    # Server access token, encrypted (purpose "user_server.access_token").
+    access_token_enc: Mapped[str] = mapped_column(Text)
+    is_owner: Mapped[bool] = mapped_column(default=False)
+    connection_uri: Mapped[str] = mapped_column(Text)
+    connection_kind: Mapped[str] = mapped_column(String(16))  # local | remote | relay
+    music_section_keys: Mapped[list[str]] = mapped_column(default=list)
+    last_connected_at: Mapped[dt.datetime | None]
+    # When the ready-made radio stations were given out (once: deleting one keeps it gone).
+    stations_seeded_at: Mapped[dt.datetime | None]
+    # The ready-made stations given out (their kinds; None with stations_seeded_at: the first
+    # three), so one added later is given out once too, and a deleted one isn't again.
+    ready_made_given: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
+
+    user: Mapped[User] = relationship(back_populates="servers")
+    server: Mapped[PlexServer] = relationship(back_populates="users", lazy="joined")
+
+
+class InstanceSetting(Base):
+    """Key/value store for instance-wide settings and state (access mode, heartbeats...)."""
+
+    __tablename__ = "instance_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict[str, Any]]
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now(), onupdate=utcnow)
+
+
+class Notification(Base):
+    """Something in the bell (Phase 17): a problem (something someone relies on stopped
+    working or nears a limit; resolved when it goes away) or news (level "info": new gigs,
+    top-10 changes). One row per `key`: repeats update it. `user_id` None: about the
+    instance, for admins."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user", "user_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, unique=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    level: Mapped[str] = mapped_column(String(8))  # warning | error | info
+    title: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    first_at: Mapped[dt.datetime]
+    updated_at: Mapped[dt.datetime]
+    resolved_at: Mapped[dt.datetime | None]
+    hidden_at: Mapped[dt.datetime | None]  # an admin dismissed it for everyone
+
+
+class NotificationState(Base):
+    """A person's read / dismissed state of a notification."""
+
+    __tablename__ = "notification_states"
+    __table_args__ = (PrimaryKeyConstraint("notification_id", "user_id"),)
+
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    read_at: Mapped[dt.datetime | None]
+    dismissed_at: Mapped[dt.datetime | None]
+
+
+class UserAchievement(Base):
+    """An achievement a person unlocked (see plekstender.achievements), and when they saw
+    its celebration."""
+
+    __tablename__ = "user_achievements"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "achievement"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    achievement: Mapped[str] = mapped_column(String(64))
+    unlocked_at: Mapped[dt.datetime]
+    seen_at: Mapped[dt.datetime | None]
+
+
+class AppTime(Base):
+    """Time spent with Plekstender open and in use, per person and day (for Rewind)."""
+
+    __tablename__ = "app_time"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "day"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    day: Mapped[dt.date] = mapped_column(Date)
+    seconds: Mapped[int] = mapped_column(default=0)
+
+
+class RateGate(Base):
+    """An outside service that allows a request every so often (MusicBrainz: one a second):
+    the next moment one may be made, taken by whichever process asks (`shared.gate`), so the
+    web app's processes and the worker keep to the limit together."""
+
+    __tablename__ = "rate_gates"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    next_at: Mapped[dt.datetime]
