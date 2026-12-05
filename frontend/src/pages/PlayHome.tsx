@@ -70,6 +70,9 @@ const MOST_TILES = 50
 /** A cover's least width in a row (px), and the gap between them. */
 const TILE_MIN = 132
 const TILE_GAP = 16
+/** A cover's least width where tiles scroll down (a third of the page): two to a row, three on a
+ * very wide screen. */
+const TILE_DOWN = 180
 /** A gig's row in a list (about, px). */
 const GIG_H = 100
 /** Under a tile's picture: its title and subtitle (px). */
@@ -738,16 +741,19 @@ function Sideways({ children, label }: { children: ReactNode; label?: string }) 
 }
 
 /** Tiles, in the widget's rows (all the same height: a picture and its two lines), the columns
- * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). Without `text` (radios: their names are on them), where the lines would be is a
+ * filling its width; sideways to the rest (arrows at the ends, or a trackpad, or a swipe). At a
+ * third of the page they scroll down instead (`Down`). Without `text` (radios: their names are on them), where the lines would be is a
  * wider gap between the rows. Without `scroll`, only those that fit. */
 function Strip({ children, text = true, scroll = true }: { children: ReactNode; text?: boolean; scroll?: boolean }) {
   const { width } = useRoom()
   const rows = useRows()
+  const wide = useWide()
   const cols = width ? Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))) : 0
   const tile = cols ? (width - TILE_GAP * (cols - 1)) / cols : TILE_MIN
   const items = Children.toArray(children)
   const shown = scroll || !cols ? items : items.slice(0, cols * rows)
   const { list, ends, look, arrow } = useSideways(TILE_GAP, tile / 2)
+  if (scroll && width && !wide) return <Down text={text}>{children}</Down>
   return (
     <div className="group/strip relative">
       <ul
@@ -765,6 +771,29 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       </ul>
       {scroll && ends.left && arrow('left')}
       {scroll && ends.right && arrow('right')}
+    </div>
+  )
+}
+/** Tiles at a third of the page: a grid two (or more) across that scrolls down, as tall as the
+ * widget's rows of them, or its card where a card beside it makes that taller. */
+/** The tiles scrolled past fade out at the edges, rather than stopping at a line. */
+const FADE_EDGES = 'linear-gradient(to bottom, transparent, black 10px, black calc(100% - 12px), transparent)'
+function Down({ children, text }: { children: ReactNode; text: boolean }) {
+  const { width } = useRoom()
+  const rows = useRows()
+  const cols = Math.max(2, Math.floor((width + TILE_GAP) / (TILE_DOWN + TILE_GAP)))
+  const tile = (width - TILE_GAP * (cols - 1)) / cols
+  const rowGap = text ? TILE_GAP : TILE_GAP + TEXT_H
+  const tall = rows * (tile + (text ? TEXT_H : 0)) + (rows - 1) * rowGap
+  return (
+    <div className="relative h-full" style={{ minHeight: tall }}>
+      <ul
+        // (Room around for a tile's lift and shadow, which the scrolling would cut off.)
+        className="tile-lift absolute -inset-3 grid content-start overflow-y-auto overscroll-y-contain p-3"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: TILE_GAP, rowGap, maskImage: FADE_EDGES }}
+      >
+        {children}
+      </ul>
     </div>
   )
 }
