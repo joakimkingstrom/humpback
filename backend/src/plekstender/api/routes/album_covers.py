@@ -16,7 +16,6 @@ from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.artwork import candidates_out, job_out, owner_server, start_job
 from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.library import _like, visible
 from plekstender.api.routes.servers import server_client
 from plekstender.api.routes.statuses import searxng_healthy
 from plekstender.api.schemas import (
@@ -42,6 +41,7 @@ from plekstender.db.instance import (
     get_tidal_client,
 )
 from plekstender.db.models import Album, AlbumCover, Artist, User, UserServer
+from plekstender.library.queries import like_pattern, visible
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 from plekstender.worker import enqueue_cover_sizes
@@ -92,7 +92,7 @@ def _shown(show: str, q: str | None, state: Any, kept: Any) -> list[Any]:
     elif show == "ok":
         where.append(state == "ok")
     if q:
-        like = _like(q)
+        like = like_pattern(q)
         where.append(
             or_(Album.title.ilike(like, escape="\\"), Artist.title.ilike(like, escape="\\"))
         )

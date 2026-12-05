@@ -52,12 +52,13 @@ plekstender/                         # repo
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions
 │       ├── worker.py                # procrastinate app + periodic tasks
-│       ├── api/                     # FastAPI app, middleware, routes, schemas
+│       ├── api/                     # FastAPI app, middleware, routes (the library's a package by area), schemas
 │       ├── auth/                    # access policy, sessions, the setup code
 │       ├── db/                      # SQLAlchemy 2.0 models, instance settings
 │       ├── plex/                    # plex.tv + Plex server clients, connection picker
 │       ├── security/                # token encryption, signing
 │       ├── sync/                    # library mirror
+│       ├── library/                 # what queries on the mirror share: who sees what, how plays count
 │       ├── ratings/                 # rating queues, rating writes
 │       ├── history/                 # listening history: Plex play capture, imports, scrobbling, stats
 │       ├── artwork/                 # artist images and album covers; the safe outbound fetcher

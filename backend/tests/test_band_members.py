@@ -70,7 +70,7 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
     async def enqueue(mbid: str) -> None:
         queued.append(mbid)
 
-    monkeypatch.setattr("plekstender.api.routes.library.enqueue_band_members", enqueue)
+    monkeypatch.setattr("plekstender.api.routes.library.artists.enqueue_band_members", enqueue)
 
     def mb(request: httpx.Request) -> httpx.Response:
         mbid = request.url.path.rsplit("/", 1)[-1]

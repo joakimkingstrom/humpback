@@ -17,7 +17,7 @@ from fastapi import APIRouter, Path, Query
 from sqlalchemy import and_, case, extract, func, literal, select, text
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import _album_count, _artist_summary, plays_of, visible
+from plekstender.api.routes.library.base import artist_summary
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
     AlbumColourOut,
@@ -54,6 +54,7 @@ from plekstender.db.models import (
     UserServer,
 )
 from plekstender.gigs.seen_live import seen_live
+from plekstender.library.queries import album_count, plays_of, visible
 from plekstender.library_stats import words
 from plekstender.sync.parse import normalise_artist, normalise_title
 
@@ -276,13 +277,13 @@ async def country_artists(
         return []
     state, cond, where = visible(Artist, user.id, us)
     rows = await db.execute(
-        select(Artist, state.user_rating, plays_of(state), _album_count(user.id, us))
+        select(Artist, state.user_rating, plays_of(state), album_count(user.id, us))
         .join(state, cond)
         .where(*where, Artist.rating_key.in_(keys))
         .order_by(plays_of(state).desc(), func.lower(Artist.title))
         .limit(500)
     )
-    return [_artist_summary(r) for r in rows.all()]
+    return [artist_summary(r) for r in rows.all()]
 
 
 ColourName = CoverFamily
