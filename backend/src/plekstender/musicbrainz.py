@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from plekstender import __version__
+from plekstender import __version__, shared
 
 URL = "https://musicbrainz.org/ws/2"
 COVER_URL = "https://coverartarchive.org/release/{id}/front-250"
@@ -37,7 +37,6 @@ CACHE_SIZE = 500
 TIMES = "\u00d7"  # the multiplication sign, as in 2xCD
 
 _lock = asyncio.Lock()
-_last = 0.0
 _cache: OrderedDict[str, tuple[float, Any]] = OrderedDict()
 
 
@@ -66,7 +65,6 @@ def clear_cache() -> None:
 async def _get(
     http: httpx.AsyncClient, path: str, params: dict[str, str], *, cache: bool = True
 ) -> Any:
-    global _last
     key = f"{path}?{urlencode(sorted(params.items()))}"
     hit = _cache.get(key) if cache else None
     if hit is not None and time.monotonic() - hit[0] < CACHE_FOR:
@@ -79,9 +77,7 @@ async def _get(
     # Waits hold the lock: while MusicBrainz says it's busy, nothing else here asks it.
     async with _lock:
         for attempt in range(len(BUSY_WAITS) + 1):
-            wait = _last + INTERVAL - time.monotonic()
-            if wait > 0:
-                await asyncio.sleep(wait)
+            await shared.gate("musicbrainz", INTERVAL)
             try:
                 resp = await http.get(
                     f"{URL}{path}",
@@ -91,8 +87,6 @@ async def _get(
                 )
             except httpx.HTTPError as exc:
                 raise MusicBrainzError(f"MusicBrainz can't be reached: {exc}") from exc
-            finally:
-                _last = time.monotonic()
             if resp.status_code != 503 or attempt == len(BUSY_WAITS):
                 break
             await asyncio.sleep(busy_wait(resp, attempt))

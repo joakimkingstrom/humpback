@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender import casting, origins, sharing
+from plekstender import casting, origins
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import Track
@@ -77,10 +77,8 @@ def files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
 
 @pytest.fixture(autouse=True)
 def _fresh() -> Iterator[None]:
-    sharing.forget_counts()
     yield
     origins.forget()
-    sharing.forget_counts()
 
 
 def test_targets_and_caps() -> None:

@@ -1,5 +1,6 @@
 """Play's "Today in music" (plekstender.today): what happened on a day, in your library and in
-music. The day is the browser's own (its time zone); what isn't fetched yet is asked of the
+music, for its widgets (released, births and deaths, number ones, and the rest), each newest
+first. The day is the browser's own (its time zone); what isn't fetched yet is asked of the
 worker, and the answer says so (`pending`)."""
 
 from __future__ import annotations
@@ -14,21 +15,29 @@ from sqlalchemy import and_, func, select
 from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import Preferences, TodayLibraryOut, TodayOut, TodayWorldOut
-from plekstender.db.models import Album, Artist, ArtistDay, NumberOne, TodayCheck, TodayPage
+from plekstender.db.models import (
+    Album,
+    Artist,
+    ArtistDay,
+    NumberOne,
+    TodayCheck,
+    TodayPage,
+    Track,
+    UserServer,
+)
+from plekstender.library.queries import visible
+from plekstender.playlists.imports import Entry, match, split_artists
+from plekstender.sync.parse import normalise_artist
 from plekstender.today import CHARTS, month_day, on_day
 
 router = APIRouter(prefix="/api/today", tags=["today"])
 
-MOST_LIBRARY = 30
+MOST_LIBRARY = 30  # albums, and as many artists
 MOST_FILMS = 5
 EVERY_YEARS = 10  # number ones 10, 20, 30... years ago
 # A number one is only taken from a list this close before the day (a gap in a list isn't
 # filled with whatever came before it).
 NUMBER_ONE_REACH = dt.timedelta(days=400)
-
-
-def _round_first(years: int) -> tuple[bool, bool]:
-    return (years % 10 != 0, years % 5 != 0)
 
 
 async def _library(db: DbDep, server_id: int, on: dt.date) -> list[TodayLibraryOut]:
@@ -106,8 +115,12 @@ async def _library(db: DbDep, server_id: int, on: dt.date) -> list[TodayLibraryO
             thumb=thumb,
         )
         found.append((item, pop or 0))
-    found.sort(key=lambda f: (*_round_first(f[0].years), -f[1]))
-    return [item for item, _ in found[:MOST_LIBRARY]]
+    # The best known of each (albums, artists), newest first.
+    out: list[TodayLibraryOut] = []
+    for albums in (True, False):
+        some = sorted((f for f in found if (f[0].kind == "album") == albums), key=lambda f: -f[1])
+        out += sorted((item for item, _ in some[:MOST_LIBRARY]), key=lambda i: i.years)
+    return out
 
 
 async def _number_ones(db: DbDep, charts: Sequence[str], on: dt.date) -> list[TodayWorldOut]:
@@ -144,6 +157,48 @@ async def _number_ones(db: DbDep, charts: Sequence[str], on: dt.date) -> list[To
     return out
 
 
+async def _in_library(
+    db: DbDep, user_id: int, us: UserServer, number_ones: list[TodayWorldOut]
+) -> None:
+    """The number ones in your library: the album each is on, and their artist."""
+    if not number_ones:
+        return
+    entries = [Entry(title=n.text, artists=split_artists(n.artist or "")) for n in number_ones]
+    found = await match(db, user_id, us, entries)
+    keys = [m.rating_key for m in found if m is not None and m.how == "exact"]
+    albums = dict(
+        (
+            await db.execute(
+                select(Track.rating_key, Track.album_rating_key).where(
+                    Track.server_id == us.server_id, Track.rating_key.in_(keys)
+                )
+            )
+        ).all()
+    )
+    names = {k for n in number_ones for k in map(normalise_artist, split_artists(n.artist or ""))}
+    state, cond, where = visible(Artist, user_id, us)
+    artists = dict(
+        (
+            await db.execute(
+                select(Artist.name_key, Artist.rating_key)
+                .join(state, cond)
+                .where(*where, Artist.name_key.in_(names))
+            )
+        ).all()
+    )
+    for n, m in zip(number_ones, found, strict=True):
+        if m is not None and m.how == "exact":
+            n.album_key = albums.get(m.rating_key)
+        n.artist_key = next(
+            (
+                artists[k]
+                for k in map(normalise_artist, split_artists(n.artist or ""))
+                if k in artists
+            ),
+            None,
+        )
+
+
 @router.get("", response_model=TodayOut)
 async def today(
     db: DbDep,
@@ -172,20 +227,29 @@ async def today(
 
         await enqueue_today_refresh([day])
 
+    number_ones = await _number_ones(db, charts, on) if charts else []
+    await _in_library(db, user.id, us, number_ones)
     return TodayOut(
         day=day,
         library=await _library(db, us.server_id, on),
-        number_ones=await _number_ones(db, charts, on) if charts else [],
-        events=[
-            TodayWorldOut(kind="event", year=e["year"], text=e["text"], link=e.get("link"))
-            for e in (events.items if events else [])
-            if e["year"] <= on.year
-        ],
-        films=[
-            TodayWorldOut(kind="film", year=f["year"], text=f["title"], link=f.get("link"))
-            for f in (films.items if films else [])[:MOST_FILMS]
-            if f["year"] <= on.year
-        ],
+        number_ones=number_ones,
+        events=sorted(
+            (
+                TodayWorldOut(kind="event", year=e["year"], text=e["text"], link=e.get("link"))
+                for e in (events.items if events else [])
+                if e["year"] <= on.year
+            ),
+            key=lambda w: -w.year,
+        ),
+        # (The best known, newest first.)
+        films=sorted(
+            (
+                TodayWorldOut(kind="film", year=f["year"], text=f["title"], link=f.get("link"))
+                for f in (films.items if films else [])[:MOST_FILMS]
+                if f["year"] <= on.year
+            ),
+            key=lambda w: -w.year,
+        ),
         charts=charts,
         pending=pending,
     )

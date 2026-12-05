@@ -21,6 +21,7 @@ import {
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
 import { isLossless, targetFor, type Target } from './quality'
+import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
@@ -60,6 +61,9 @@ export type PlayerState = {
   error: string | null
   /** A station of Plekstender's playing (its dials can be turned while it plays). */
   station: PlayingStation | null
+  /** A radio playing, Plekstender's station or one of Plex's: no shuffling it, and repeating
+   * is just this track (there's no "all" to go round). */
+  radio: boolean
   /** Queue items a DJ put in (a station's, or the one on what's playing; marked in the queue). */
   dj: number[]
   /** The DJ on what's playing (not a station: it has its own), kept in this browser; null:
@@ -133,6 +137,7 @@ let state: PlayerState = {
   label: null,
   error: null,
   station: null,
+  radio: false,
   dj: [],
   guestDj: loadGuestDj(),
   note: null,
@@ -288,9 +293,13 @@ export function playingTime(): number {
 // Audio's is stereo, so through the chain everything is) and the output, in stereo when
 // downmixing. Safari doesn't get it for levelling: an element in Web Audio may not reach
 // AirPlay, so there levelling only turns tracks down, by the element's volume.
-type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode }
+// Before the limiter, both decks together go through the equaliser: its preamp, then a band
+// for each of BANDS (the lowest and highest as shelves). Off, every band is at 0 dB, which
+// leaves the sound as it is.
+type Chain = { ctx: AudioContext; fades: GainNode[]; levels: GainNode[]; cuts: GainNode[]; limiter: DynamicsCompressorNode; pre: GainNode; bands: BiquadFilterNode[] }
 let chain: Chain | null = null
 let levelling: Levelling = NO_LEVELLING
+let equaliser: Equaliser = currentEqualiser()
 
 function makeChain(): Chain | null {
   if (chain) return chain
@@ -299,6 +308,15 @@ function makeChain(): Chain | null {
     const ctx = new AudioContext()
     const limiter = ctx.createDynamicsCompressor()
     limiter.connect(ctx.destination)
+    const pre = ctx.createGain()
+    const bands = BANDS.map((hz, i) => {
+      const band = ctx.createBiquadFilter()
+      band.type = i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking'
+      band.frequency.value = hz
+      band.Q.value = 1.41 // (an octave wide)
+      return band
+    })
+    bands.reduce<AudioNode>((from, band) => from.connect(band), pre).connect(limiter)
     const fades: GainNode[] = []
     const levels: GainNode[] = []
     const cuts: GainNode[] = []
@@ -309,7 +327,7 @@ function makeChain(): Chain | null {
       fade.gain.value = d.gain
       const level = ctx.createGain()
       source.connect(fade).connect(level)
-      level.connect(limiter)
+      level.connect(pre)
       const split = ctx.createChannelSplitter(2)
       level.connect(split)
       const mid = ctx.createGain()
@@ -328,12 +346,12 @@ function makeChain(): Chain | null {
       mid.connect(low).connect(high).connect(cut)
       cut.connect(merge, 0, 0)
       cut.connect(merge, 0, 1)
-      merge.connect(limiter)
+      merge.connect(pre)
       fades.push(fade)
       levels.push(level)
       cuts.push(cut)
     }
-    chain = { ctx, fades, levels, cuts, limiter }
+    chain = { ctx, fades, levels, cuts, limiter, pre, bands }
     tuneChain()
     return chain
   } catch {
@@ -342,11 +360,13 @@ function makeChain(): Chain | null {
 }
 
 /** The limiter (on: catches anything over -1 dB; off: lets everything through) and the output
- * (stereo when downmixing, else as many channels as the device has). */
+ * (stereo when downmixing, else as many channels as the device has). The limiter is also on
+ * while the equaliser turns anything up, whatever levelling's own says: a band at +6 dB on a
+ * track mastered to the top would clip. */
 function tuneChain() {
   if (!chain) return
   const { limiter, ctx } = chain
-  const on = levelling.limiter
+  const on = levelling.limiter || (equaliser.on && boost(equaliser) > 0)
   limiter.threshold.value = on ? -1 : 0
   limiter.knee.value = 0
   limiter.ratio.value = on ? 20 : 1
@@ -354,14 +374,33 @@ function tuneChain() {
   limiter.release.value = 0.15
   ctx.destination.channelCount = levelling.downmix ? 2 : Math.max(2, ctx.destination.maxChannelCount)
   ctx.destination.channelInterpretation = 'speakers'
+  // The equaliser: moved to where it's set over a moment, so a slider being dragged doesn't click.
+  const at = ctx.currentTime
+  chain.pre.gain.setTargetAtTime(equaliser.on ? gainOf(equaliser.preamp) : 1, at, 0.03)
+  chain.bands.forEach((band, i) => band.gain.setTargetAtTime(equaliser.on ? (equaliser.gains[i] ?? 0) : 0, at, 0.03))
 }
 
 const safari = () => typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
 
+/** Whether the equaliser can work here: it needs the sound chain, which Safari doesn't get
+ * (see above), nor a browser without Web Audio. */
+export const equaliserWorks = () => typeof window !== 'undefined' && 'AudioContext' in window && !safari()
+
+/** Whether what's playing goes through the equaliser's curve (it's on, and the chain's there). */
+export const equalised = () => equaliser.on && chain !== null && remote === null
+
+// The equaliser as it's set (this browser's): now, and whenever it's changed.
+function applyEqualiser(next: Equaliser) {
+  equaliser = next
+  if (next.on && equaliserWorks()) makeChain()
+  tuneChain()
+}
+watchEqualiser(applyEqualiser)
+
 /** The levelling chosen (Layout, from the player's settings). */
 export function setLevelling(next: Levelling) {
   levelling = next
-  if (!safari() && (next.on || next.downmix || next.dsd > 0)) makeChain()
+  if (!safari() && (next.on || next.downmix || next.dsd > 0 || equaliser.on)) makeChain()
   tuneChain()
   applyVolume()
 }
@@ -578,8 +617,8 @@ function maybeFade(el: HTMLAudioElement) {
   void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in } })
 }
 
-/** A skip's fade, when something's playing. */
-const skipping = (press: Press = 'click') => (state.status === 'playing' ? (skipFade(fades, press) ?? undefined) : undefined)
+/** A skip's fade into the song at `to` (in the queue's window), when something's playing. */
+const skipping = (to: number, press: Press = 'click') => (state.status === 'playing' ? (skipFade(fades, press, state.items[to]) ?? undefined) : undefined)
 
 // Formats no browser plays (converted for it).
 const NEVER_PLAYED = ['dsd', 'ape', 'wavpack', 'wma', 'tta', 'mpc', 'dca', 'dts', 'mp2']
@@ -876,7 +915,8 @@ export async function start(serverId: number, what: QueueSource, label: string |
   if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
   source = what
   djDone.clear()
-  set({ serverId, status: 'loading', label, error: null, station: null, dj: [], moar: [], autoplayed: autoStarting })
+  const radio = what.kind === 'station'
+  set({ serverId, status: 'loading', label, error: null, station: null, radio, repeat: radioRepeat(radio), dj: [], moar: [], autoplayed: autoStarting })
   autoStarting = false
   try {
     const q = await createQueue(serverId, what)
@@ -914,12 +954,15 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   const st = s.station
   radioPlayed = st ? [...st.played] : []
   radioIds = []
+  const radio = Boolean(st) || s.source?.kind === 'station'
   set({
     serverId,
     status: 'loading',
     label: s.label,
     error: null,
     station: st ? { id: st.id, name: st.name, spec: specOf(st.spec), rules: st.rules, startedAt: Date.now() - st.elapsed_s * 1000 } : null,
+    radio,
+    repeat: radioRepeat(radio),
     dj: [],
     moar: [],
     autoplayed: false,
@@ -931,10 +974,13 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   } catch {
     try {
       const songs: QueueSource = { kind: 'songs', rating_keys: s.songs }
-      if (!st) source = songs
+      if (!st) {
+        source = songs
+        set({ radio: false })
+      }
       take(await createQueue(serverId, songs), null)
     } catch (error) {
-      set({ status: state.items.length ? 'paused' : 'idle', station: null, error: errorMessage(error) })
+      set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: errorMessage(error) })
       return
     }
   }
@@ -953,7 +999,7 @@ export async function startStation(serverId: number, station: { id: number | nul
   radioPlayed = []
   radioIds = []
   const playing: PlayingStation = { ...station, spec: specOf(station.spec), startedAt: Date.now() }
-  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, dj: [], autoplayed: false })
+  set({ serverId, status: 'loading', label: station.name, error: null, station: playing, radio: true, repeat: radioRepeat(true), dj: [], autoplayed: false })
   try {
     const songs = await fetchRadioNext(serverId, playing.spec, [], AHEAD, 0)
     if (!songs.length) throw new Error(`${station.name} has nothing to play (is everything left out?).`)
@@ -966,7 +1012,7 @@ export async function startStation(serverId: number, station: { id: number | nul
     set({ dj: q.items.filter((x) => bridges.has(x.rating_key)).map((x) => x.item_id) })
     await playIndex(state.index)
   } catch (error) {
-    set({ status: state.items.length ? 'paused' : 'idle', station: null, error: error instanceof ApiError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error) })
+    set({ status: state.items.length ? 'paused' : 'idle', station: null, radio: false, error: error instanceof ApiError ? errorMessage(error) : error instanceof Error ? error.message : errorMessage(error) })
   }
 }
 
@@ -1191,14 +1237,14 @@ export function canGoBack(): boolean {
 /** The next song: a click skips or fades into it, and so does a long press, as the settings say. */
 export function next(press: Press = 'click') {
   if (!canSkip()) return
-  void advance(1, skipping(press))
+  void advance(1, skipping(state.index + 1, press))
 }
 
 /** Back to the start of the song, or (in its first 3 seconds) to the one before. */
 export function previous() {
   if (!canGoBack()) return
   if (state.position > 3 || state.index <= 0) return seek(0)
-  void playIndex(state.index - 1, { fade: skipping() })
+  void playIndex(state.index - 1, { fade: skipping(state.index - 1) })
 }
 
 /** Whether what's ahead in the queue can be changed (moved, taken out): not on a station that
@@ -1283,7 +1329,7 @@ export async function moveQueueItem(itemId: number, after: number | null): Promi
 export function jumpTo(itemId: number) {
   const i = state.items.findIndex((x) => x.item_id === itemId)
   if ((i > state.index && !canSkip()) || (i < state.index && !canGoBack())) return
-  if (i >= 0) void playIndex(i, { fade: skipping() })
+  if (i >= 0) void playIndex(i, { fade: skipping(i) })
 }
 
 /** Whether the song can be moved to there: a station that can't be skipped can't be jumped
@@ -1323,14 +1369,21 @@ export function radioLike(player: { station: PlayingStation | null } = state): b
   return Boolean(player.station && !player.station.rules.skip)
 }
 
+/** Repeat: off, all, this track, and round again. On a radio, just off and this track. */
 export function cycleRepeat() {
   if (radioLike()) return
-  set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
+  if (state.radio) set({ repeat: state.repeat === 'off' ? 'one' : 'off' })
+  else set({ repeat: state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off' })
   remember()
 }
 
+/** A radio starting: repeating all would mean nothing on it, so that's off. */
+function radioRepeat(radio: boolean): Repeat {
+  return radio && state.repeat === 'all' ? 'off' : state.repeat
+}
+
 export async function toggleShuffle() {
-  if (state.serverId === null || state.queueId === null || radioLike()) return
+  if (state.serverId === null || state.queueId === null || state.radio) return
   const item = current()
   try {
     const q = await shuffleQueue(state.serverId, state.queueId, !state.shuffled)
@@ -1348,7 +1401,7 @@ export function stop() {
   source = null
   radioPlayed = []
   radioIds = []
-  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, dj: [], moar: [], autoplayed: false })
+  set({ serverId: null, queueId: null, items: [], index: -1, total: 0, status: 'idle', position: 0, duration: 0, label: null, error: null, station: null, radio: false, dj: [], moar: [], autoplayed: false })
   localStorage.setItem(STORE_KEY, JSON.stringify({ volume: state.volume, muted: state.muted, repeat: state.repeat }))
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }
@@ -1366,7 +1419,7 @@ export function dismissError() {
 export async function restore(): Promise<void> {
   const s = loadSaved()
   if (state.queueId !== null || !s.serverId || !s.queueId || !s.itemId) return
-  set({ serverId: s.serverId, label: s.label ?? null, station: s.station ?? null })
+  set({ serverId: s.serverId, label: s.label ?? null, station: s.station ?? null, radio: Boolean(s.station) || s.source?.kind === 'station' })
   try {
     const q = await fetchQueue(s.serverId, s.queueId, s.itemId, WINDOW)
     take(q, s.itemId)

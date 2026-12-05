@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from plekstender import __version__
+from plekstender import __version__, shared
 
 USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
 INTERVAL = 0.34  # seconds between lookups (AcoustID's limit is 3 a second)
@@ -27,7 +26,6 @@ MIN_SCORE = 0.5
 MAX_RELEASES = 40
 
 _lock = asyncio.Lock()
-_last = 0.0
 
 
 class AcoustIdError(Exception):
@@ -90,19 +88,14 @@ async def _fpcalc(fpcalc: str, path: Path, *options: str) -> Any:
 
 
 async def _request(http: httpx.AsyncClient, url: str, data: dict[str, str]) -> dict[str, Any]:
-    global _last
     async with _lock:
-        wait = _last + INTERVAL - time.monotonic()
-        if wait > 0:
-            await asyncio.sleep(wait)
+        await shared.gate("acoustid", INTERVAL)
         try:
             resp = await http.post(
                 f"{url}/lookup", data=data, headers={"User-Agent": USER_AGENT}, timeout=30
             )
         except httpx.HTTPError as exc:
             raise AcoustIdError(f"AcoustID can't be reached: {exc}") from exc
-        finally:
-            _last = time.monotonic()
     try:
         body: dict[str, Any] = resp.json()
     except ValueError as exc:

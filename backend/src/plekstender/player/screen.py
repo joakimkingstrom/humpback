@@ -18,6 +18,7 @@ import asyncio
 import hashlib
 import io
 import logging
+import os
 from pathlib import Path
 
 import httpx
@@ -186,11 +187,12 @@ async def screen_video(
             return path
         await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
         fonts = await _fonts(http, settings)
-        picture = path.with_name(path.name + ".png")
-        clip = path.with_name(path.name + ".clip.mp4")
+        # (Each process writes files of its own until the video is whole.)
+        picture = path.with_name(f"{path.name}.{os.getpid()}.png")
+        clip = path.with_name(f"{path.name}.{os.getpid()}.clip.mp4")
         png = await asyncio.to_thread(render, cover, title, byline, fonts)
         await asyncio.to_thread(picture.write_bytes, png)
-        partial = path.with_name(path.name + ".part")
+        partial = path.with_name(f"{path.name}.{os.getpid()}.part")
         exe = ffmpeg_exe(settings)
         seconds = track.duration_ms / 1000 if track.duration_ms else None
         make = _command(clip, lossless, seconds)

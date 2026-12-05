@@ -7,9 +7,11 @@ libraries they chose."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Any, Literal, cast
+import re
+from collections.abc import Sequence
+from typing import Annotated, Any, Literal, cast, get_args
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import (
     ColumnElement,
     Text,
@@ -26,10 +28,20 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
 
 from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library import _VARIOUS, _like, plays_of, visible
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import TrackCover, TrackListPage, TrackRow
-from plekstender.db.models import Album, Artist, ItemTag, MediaFile, SongCover, Tag, Track
+from plekstender.db.models import (
+    Album,
+    Artist,
+    ItemTag,
+    Listen,
+    MediaFile,
+    ScrobbledArtistChoice,
+    SongCover,
+    Tag,
+    Track,
+)
+from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
 from plekstender.tags.lyrics_kinds import Kind, best
 from plekstender.tags.read import LYRICS_READER
 
@@ -48,7 +60,13 @@ TrackSort = Literal[
     "popularity",
     "format",
     "size",
+    "recent",
 ]
+# A further sort (`then`): a column, ":desc" for most first.
+THEN = rf"^({'|'.join(get_args(TrackSort))})(:desc)?$"
+
+# "Lately", for the plays a track has had lately (the `recent` sort, On repeat): this many days.
+RECENT_DAYS = 30
 
 # How many genres a row shows.
 GENRES = 3
@@ -61,6 +79,48 @@ LYRICS_OF = {
     "synced": ("word", "synced"),
     "word": ("word",),
 }
+
+
+def _recent_plays(user_id: int, server_id: int, keys: Sequence[int] | None = None) -> Any:
+    """(track, how often it was listened to in the last RECENT_DAYS days): the person's history
+    (Plex plays and imports) matched to the library as the play counts are
+    (`history.listen_counts`): by title and track or album artist, an artist scrobbled under
+    another name counted as the library's. Every version of a song has its song's count.
+    `keys`: only these tracks."""
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
+    choice = aliased(ScrobbledArtistChoice)
+    by = func.coalesce(choice.to_key, Listen.artist_key)
+    heard = (
+        select(by.label("artist_key"), Listen.track_key, func.count().label("n"))
+        .outerjoin(
+            choice,
+            and_(
+                choice.user_id == Listen.user_id,
+                choice.artist_key == Listen.artist_key,
+                choice.to_key.is_not(None),
+            ),
+        )
+        .where(
+            Listen.user_id == user_id,
+            Listen.duplicate_of.is_(None),
+            Listen.listened_at >= since,
+        )
+        .group_by(by, Listen.track_key)
+        .cte("heard")
+    )
+    track, artist = aliased(Track), aliased(Artist)
+    found = (
+        select(track.rating_key, func.sum(heard.c.n).label("n"))
+        .select_from(heard)
+        .join(track, and_(track.server_id == server_id, track.title_norm == heard.c.track_key))
+        .outerjoin(
+            artist,
+            and_(artist.server_id == track.server_id, artist.rating_key == track.artist_rating_key),
+        )
+        .where(or_(heard.c.artist_key == track.artist_key, heard.c.artist_key == artist.name_key))
+        .group_by(track.rating_key)
+    )
+    return found if keys is None else found.where(track.rating_key.in_(keys))
 
 
 def _has_lyrics(kinds: tuple[str, ...]) -> ColumnElement[bool]:
@@ -134,6 +194,14 @@ async def list_tracks(
     ),
     sort: TrackSort = "artist",
     desc: bool = False,
+    then: Annotated[
+        list[str],
+        Query(
+            max_length=2,
+            description='Sorted further by these, in turn, when the sort ties: a column, ":desc" '
+            'for most first ("year", "plays:desc").',
+        ),
+    ] = [],  # noqa: B006 (FastAPI copies it)
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
 ) -> TrackListPage:
@@ -142,6 +210,12 @@ async def list_tracks(
     played or not, added lately, file type, and lyrics; sorted by any column. By default each
     song is listed once, as its oldest release, with how many versions there are of it
     (`versions_of` lists them)."""
+    further: list[tuple[str, bool]] = []
+    for asked in then:
+        if not re.match(THEN, asked):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Can't sort by {asked!r}")
+        column, _, how = asked.partition(":")
+        further.append((column, how == "desc"))
     us = await get_user_server(db, user, server_id)
     state, cond, where = visible(Track, user.id, us)
     plays = plays_of(state)
@@ -175,7 +249,7 @@ async def list_tracks(
             Artist.rating_key,
             Artist.title,
             func.lower(func.coalesce(Artist.title_sort, Artist.title)).label("sort_name"),
-            func.lower(func.btrim(Artist.title)).in_(sorted(_VARIOUS)).label("various"),
+            func.lower(func.btrim(Artist.title)).in_(sorted(VARIOUS)).label("various"),
         )
         .where(Artist.server_id == us.server_id)
         .cte("ar")
@@ -183,18 +257,28 @@ async def list_tracks(
     )
     artist = func.coalesce(Track.original_title, ar.c.title)
 
+    # (Only worked out for the whole library when that's what it's sorted by.)
+    recent = (
+        _recent_plays(user.id, us.server_id).cte("recent").prefix_with("MATERIALIZED")
+        if sort == "recent" or any(column == "recent" for column, _ in further)
+        else None
+    )
+
     def listing(*columns: Any) -> Any:
-        return (
+        found = (
             select(*columns)
             .select_from(Track)
             .join(state, cond)
             .outerjoin(al, al.c.rating_key == Track.album_rating_key)
             .outerjoin(ar, ar.c.rating_key == Track.artist_rating_key)
         )
+        if recent is not None:
+            found = found.outerjoin(recent, recent.c.rating_key == Track.rating_key)
+        return found
 
     filters: list[Any] = list(where)
     if q:
-        like = _like(q)
+        like = like_pattern(q)
         filters.append(
             or_(
                 Track.title.ilike(like, escape="\\"),
@@ -256,8 +340,15 @@ async def list_tracks(
             return TrackListPage(items=[], total=0, offset=offset, limit=limit, formats=[])
         filters = [*filters, song_artist == its[0], song_title == its[1]]
         sort, desc, versions = "year", False, "all"
+        further = []
 
-    by_artist = func.coalesce(func.lower(Track.original_title), ar.c.sort_name)
+    # The artist sorted by: the album's artist (its sort name, "Beatles, The"), so an album's
+    # tracks stay together whoever is featured on them; on a compilation of various artists,
+    # each track's own artist (as it's written).
+    by_artist = case(
+        (and_(ar.c.various, Track.original_title.is_not(None)), func.lower(Track.original_title)),
+        else_=func.coalesce(ar.c.sort_name, func.lower(Track.original_title)),
+    )
     primary: dict[str, Any] = {
         "title": func.lower(func.coalesce(Track.title_sort, Track.title)),
         "artist": by_artist,
@@ -271,11 +362,13 @@ async def list_tracks(
         "popularity": Track.popularity,
         "format": Track.file_format,
         "size": Track.file_size,
+        "recent": func.coalesce(recent.c.n, 0) if recent is not None else literal(0),
     }
-    # What the list is put in order by: the column asked for, then as an album's tracks are,
-    # within each artist.
+    # What the list is put in order by: the column asked for, those asked for after it, then
+    # as an album's tracks are, within each artist.
     order_by = (
         primary[sort].label("first"),
+        *(primary[column].label(f"then{n}") for n, (column, _) in enumerate(further)),
         by_artist.label("by_artist"),
         al.c.year.label("year"),
         al.c.title_lower.label("by_album"),
@@ -323,11 +416,22 @@ async def list_tracks(
         listed_rows = listing(*order_by, literal(1).label("versions")).where(*filters)
     listed = listed_rows.cte("listed").prefix_with("MATERIALIZED")
     total_of = select(func.count()).select_from(listed)
+    every_of = select(func.coalesce(func.sum(listed.c.versions), 0)).select_from(listed)
+
+    def way(column: Any, most_first: bool) -> Any:
+        return (column.desc() if most_first else column.asc()).nulls_last()
+
     found_rows = (
         await db.execute(
-            select(listed.c.rk, listed.c.versions, total_of.scalar_subquery())
+            select(
+                listed.c.rk,
+                listed.c.versions,
+                total_of.scalar_subquery(),
+                every_of.scalar_subquery(),
+            )
             .order_by(
-                (listed.c.first.desc() if desc else listed.c.first.asc()).nulls_last(),
+                way(listed.c.first, desc),
+                *(way(listed.c[f"then{n}"], most) for n, (_, most) in enumerate(further)),
                 listed.c.by_artist,
                 listed.c.year.nulls_last(),
                 listed.c.by_album,
@@ -339,12 +443,15 @@ async def list_tracks(
             .limit(limit)
         )
     ).all()
-    keys = [rk for rk, _, _ in found_rows]
-    count_of = {rk: n for rk, n, _ in found_rows}
+    keys = [rk for rk, _, _, _ in found_rows]
+    count_of = {rk: n for rk, n, _, _ in found_rows}
     if found_rows:
-        total = found_rows[0][2]
-    else:  # (past the end, or nothing at all)
-        total = (await db.scalar(total_of) or 0) if offset else 0
+        total, every = found_rows[0][2], int(found_rows[0][3])
+    elif offset:  # (past the end)
+        total = await db.scalar(total_of) or 0
+        every = int(await db.scalar(every_of) or 0)
+    else:  # (nothing at all)
+        total = every = 0
 
     # The page's rows, in the order found.
     by_key = {
@@ -380,6 +487,9 @@ async def list_tracks(
         ).all()
     }
     rows = [by_key[key] for key in keys if key in by_key]
+
+    # How often each was played lately.
+    lately = dict((await db.execute(_recent_plays(user.id, us.server_id, keys))).all())
 
     # Each row's genres: its album's, else its artist's.
     owners = {r[0].album_rating_key for r in rows} | {r[0].artist_rating_key for r in rows}
@@ -474,6 +584,7 @@ async def list_tracks(
                 number=track.number,
                 duration_ms=track.duration_ms,
                 plays=n,
+                recent_plays=int(lately.get(track.rating_key, 0)),
                 last_played=last,
                 user_rating=user_rating,
                 added_at=track.added_at,
@@ -490,4 +601,6 @@ async def list_tracks(
                 cover_of=cover_ofs.get(track.rating_key),
             )
         )
-    return TrackListPage(items=items, total=total, offset=offset, limit=limit, formats=formats)
+    return TrackListPage(
+        items=items, total=total, every=every, offset=offset, limit=limit, formats=formats
+    )

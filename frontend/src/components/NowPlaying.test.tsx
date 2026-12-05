@@ -1,17 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
-  item_id: 500 + i, rating_key: 300 + i, title: titles[i], artist: 'Radiohead', album: 'OK Computer', album_rating_key: 200,
+  item_id: 500 + i, rating_key: 300 + i, title: titles[i], artist: 'Radiohead', album: 'OK Computer', year: 1997, album_rating_key: 200,
   artist_rating_key: 100, duration_ms: 200_000, thumb: null, codec: 'flac', container: 'flac', bitrate: 900, sampling_rate: 44100,
   bit_depth: 16, loudness: -9, gain: -3, peak: 1, start_ramp: [], end_ramp: [],
 })
+let cover: Record<string, unknown> | null = null
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 
 beforeEach(() => {
+  cover = null
   vi.resetModules()
   localStorage.clear()
   vi.stubGlobal(
@@ -23,7 +25,7 @@ beforeEach(() => {
       if (url.includes('/library/albums/')) return json({ rating_key: 200, title: 'OK Computer', summary: 'The third album.', tracks: titles.map((t, i) => ({ rating_key: 300 + i, title: t, original_title: null, duration_ms: 200_000 })) })
       if (url.includes('/library/artists/')) return json({ rating_key: 100, title: 'Radiohead', country: null, summary: 'An English band.', similar: [] })
       if (url.includes('/auth/me')) return json({ preferences: {} })
-      return json({ queue_id: 77, version: 1, selected_item_id: 500, total: 3, shuffled: false, items: titles.map((_, i) => item(i)) })
+      return json({ queue_id: 77, version: 1, selected_item_id: 500, total: 3, shuffled: false, items: titles.map((_, i) => ({ ...item(i), cover_of: i === 0 ? cover : null })) })
     }),
   )
   HTMLMediaElement.prototype.play = vi.fn(function (this: HTMLMediaElement) {
@@ -55,6 +57,7 @@ it('opens full screen: the song, its track list, About and the lyrics; Esc close
   act(() => view.openNowPlaying())
   const dialog = screen.getByRole('dialog', { name: 'Now playing' })
   expect(within(dialog).getByRole('heading', { name: 'Airbag' })).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'OK Computer' }).parentElement).toHaveTextContent('Radiohead · OK Computer (1997)')
   expect(within(dialog).getByText('Playing from OK Computer')).toBeInTheDocument()
   expect(await within(dialog).findByText('LYRICS')).toBeInTheDocument() // (line-synced)
   // The pills' borders say how good: line-synced lyrics are good (word by word is the best);
@@ -162,4 +165,30 @@ it('About, as in the mockup: facts, members, the album with its stars, your play
   fireEvent.pointerDown(dialog, { button: 0, clientX: 1200, clientY: 300 })
   fireEvent.pointerUp(dialog, { clientX: 1320, clientY: 302 })
   expect(document.querySelector('aside[aria-label="About and lyrics"]')).toHaveAttribute('aria-hidden', 'true')
+})
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>
+}
+
+it('a cover: its pill goes to the original in your library, and an info icon to SecondHandSongs', async () => {
+  cover = { artist: 'Portishead', title: 'Glory Box', url: 'https://secondhandsongs.com/work/1', cover_url: null, source: 'secondhandsongs', artist_rating_key: 101, original_rating_key: 304, original_album_rating_key: 202, original_versions: 1 }
+  const { NowPlaying } = await import('./NowPlaying')
+  const engine = await import('../player/engine')
+  const view = await import('../player/nowPlaying')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NowPlaying />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await act(() => engine.start(5, { kind: 'album', key: 200 }, 'OK Computer'))
+  act(() => view.openNowPlaying())
+  const dialog = screen.getByRole('dialog', { name: 'Now playing' })
+  expect(within(dialog).getByRole('link', { name: 'The original on SecondHandSongs' })).toHaveAttribute('href', 'https://secondhandsongs.com/work/1')
+  fireEvent.click(within(dialog).getByRole('button', { name: /A cover · the original by Portishead/ }))
+  expect(screen.getByTestId('where')).toHaveTextContent('/library/albums/202')
+  expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument()
 })

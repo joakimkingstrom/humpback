@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
-import time
 from typing import Any
 
 import httpx
@@ -16,6 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import shared
 from plekstender.db.models import Gig, GigPlace
 from plekstender.gigs.service import place_key
 from plekstender.live.jambase import USER_AGENT
@@ -31,7 +31,6 @@ PER_RUN = 300
 VENUE_SEARCH = dt.datetime(2026, 11, 21, 12, tzinfo=dt.UTC)
 
 _lock = asyncio.Lock()
-_last = 0.0
 
 
 class PlaceError(Exception):
@@ -41,12 +40,8 @@ class PlaceError(Exception):
 async def _search(
     http: httpx.AsyncClient, base_url: str, params: dict[str, Any], limit: int = 1
 ) -> list[dict[str, Any]]:
-    global _last
     async with _lock:
-        wait = _last + INTERVAL - time.monotonic()
-        if wait > 0:
-            await asyncio.sleep(wait)
-        _last = time.monotonic()
+        await shared.gate("nominatim", INTERVAL)
         try:
             resp = await http.get(
                 f"{base_url}/search",

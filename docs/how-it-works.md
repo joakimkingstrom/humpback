@@ -650,6 +650,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - The gains are Plex's (queue items: `gain` and `peak`, and now `album_gain`/`album_peak` from the stream's `albumGain`/`albumPeak`): a track uses its album's when the track before or after it is from the same album (an album played in order keeps its own dynamics), else its own (`player/loudness.ts`). Without the limiter a track is never turned up past its peak, less the headroom.
 - In the engine, one Web Audio chain for both decks (made when levelling, downmixing, DSD gain or karaoke's voice cut first need it): each deck's level into a DynamicsCompressor (on: −1 dB threshold, ratio 20, 2 ms attack; off: ratio 1), karaoke's mid cut beside it, and the output at 2 channels when downmixing. Web Audio's compressor is stereo, so everything through the chain is. Safari doesn't get the chain for levelling (an element in Web Audio may not reach AirPlay): there the gain goes into the element's volume, so it can only turn tracks down; iOS doesn't let a page set the volume at all. Casting plays at the TV's level.
 
+## The equaliser (5 Dec)
+
+- Settings → Player → Playing → Equaliser: ten bands an octave apart (31 Hz to 16 kHz) and a preamp, each −12 to +12 dB in half decibels, with presets to start from (More bass, Voices forward, Small speakers…) and a button back to flat. A double click on a slider puts that band back at 0.
+- It's kept in the browser (`localStorage`, `player/equaliser.ts`), not with the account's player settings: an equaliser is set for what the music comes out of, and a browser is the nearest a page gets to that (which output device is in use isn't known to a page without asking for the microphone).
+- In the engine it's part of the levelling chain: both decks (and karaoke's cut) go into a preamp gain, then ten BiquadFilters in a row (a low shelf, eight peaking filters with Q 1.41, a high shelf), then the limiter. Off, the bands sit at 0 dB, which leaves the sound as it is; changes are eased over 30 ms so dragging a slider doesn't click. The chain is made the first time the equaliser is on.
+- While the equaliser turns anything up (its highest band plus the preamp is above 0 dB), the limiter is on whatever levelling's own switch says, so a boosted band can't clip; turning the preamp down keeps clear of it.
+- Safari plays without it (the chain would cost AirPlay, as with levelling), and so does a TV that's cast to. The signal path says "equalised" on the browser's step, and the format pill goes blue for a lossless file that's equalised, as it does for one that's levelled.
+
 ## The demo (3 Dec)
 
 - demo.plekstender.com: the app in the browser with no server behind it, on the screenshots' made-up library (`scripts/screenshots/mocks.tsx`, with `PLEK_DEMO` set by `demo/main.ts`). `npm run build:demo` builds it into `frontend/dist-demo/` (`vite.demo.config.ts`, mode `demo`); the website's deploy builds it from the latest release and puts it on its own Worker (`plekstender-demo`, every address answered by the app).
@@ -691,7 +699,7 @@ People who aren't admins can ask for music to be added; admins approve or declin
   - **green**, the best there is: a lossless file played as it is, all the way (the volume aside); lyrics word by word;
   - **yellow**, good: lossless, but resampled to the output's rate or converted to a lower lossless form; lyrics line by line;
   - **orange**, fair: a lossy file, or one converted to lossy;
-  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it.
+  - **blue**, improved, and nothing else is blue (as Plexamp has it): a lossless file as it is, with loudness levelling on for it, or the equaliser.
 - The signal path says when a track is levelled, and by how much ("levelled to the same loudness as the rest (−7.6 dB)", from `engine.levelOfTrack`); its dots use the same colours. The format pill's tooltip is the path's one-line summary.
 
 ## Polish (27 Nov)
@@ -707,12 +715,25 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Settings → Services → Artwork**: Deezer, iTunes and the Cover Art Archive can be turned off (instance setting `cover_sources`); off, they aren't offered on the album covers page, their candidates are refused, and best matches skip them.
 - Servers: Reconnect sits above Disconnect. Home's "Gigs you've got tickets for" leaves out the "Got a ticket" pill.
 
+## On repeat and Rediscover lead somewhere (5 Dec)
+
+- On Play's home, the titles of **On repeat** and **Rediscover** are links (a widget's `to`).
+- **On repeat → Tracks sorted by plays in the last 30 days** (`/play/tracks?sort=recent`). The Tracks page has a column for it, "Last 30 days" (`recent_plays` on each row, the `recent` sort): the person's listens in that time (Plex plays and imports), matched to the library as the play counts are (`_recent_plays` in `routes/tracks.py`, after `history.listen_counts`: by title and track or album artist; every version of a song has its song's count). The count for the page's rows is always worked out (a few milliseconds); for the whole library only when it's what the list is sorted by.
+- **A sort in the address is for that visit**: the page is sorted that way with the column shown, nothing is saved to the person's view, and the filters kept for next time are left as they were. Sorting another way by hand is kept as always.
+- **Rediscover → Play's own page** (`/play/rediscover`, `PlayRediscover.tsx`): Forgotten favourites and Loved but hardly played, to play (from a track, all of it, or shuffled), with stars and the quick menu. Explore's page (History → Rediscover) stays the one for putting ratings right: it has the tracks played a lot and rated low, and hiding.
+
 ## Lidarr (27 Nov)
 - **Connecting** (Settings → Services → Lidarr, admins): Lidarr's address (as Plekstender's server reaches it; a base path like `/lidarr` is fine) and API key, checked with `/api/v1/system/status`, then a root folder, quality profile and metadata profile for artists new to Lidarr (from its own lists), and who may add to it: admins only (the default) or everyone. The key is kept encrypted (purpose `instance.lidarr_api_key`) and never sent back; changing other settings keeps it. Lidarr's address isn't held to the outbound fetcher's rules: like a Plex server's, it's an admin's choice and usually on the local network. `GET /api/lidarr` tells the page whether to show Lidarr's buttons.
 - **Downloading** (Library → Releases, albums out and not in the library): a download button opens two choices. *Let Lidarr find it* adds the album monitored and has Lidarr search its indexers and grab the best its profile allows (`AlbumSearch`). *Choose a release* adds it monitored without searching, then lists what the indexers have (`GET /api/v1/release?albumId=`, which can take a minute): quality, size, seeders, age and indexer, the ones Lidarr's profile would take first and the others with its reasons; *Download* grabs one (`POST /api/v1/release`). An album new to Lidarr is added with its artist (in the admin's root folder and profiles) monitored for nothing else. Release cards say when an album is in Lidarr or downloaded by it (`POST /api/lidarr/albums/states`, eight albums asked at a time).
 - **Monitoring** (Library → Releases → Coming up): *Monitor* adds the album to Lidarr monitored, without searching (it isn't out); Lidarr grabs it when it turns up. One already in Lidarr but not monitored is monitored. The card then shows a green bookmark.
 - **Out in the last 90 days** can show only the albums not in the library (*All / Not in your library*, remembered in the browser).
 - **Discover → + Lidarr**: looks the artist up by name in Lidarr's metadata (up to six matches, with MusicBrainz's disambiguation, type and the start of the biography; those in Lidarr already can't be picked), then adds the one picked, monitoring new albums from now on (the default), the latest and new ones, every album, or nothing yet, and optionally searching for them now (`searchForMissingAlbums`).
+
+## Heard so far and achievements are worked out once an hour (5 Dec)
+
+- "Heard so far" (Play's home, and the achievements that go by it) reads every track a person can see to count the songs, albums and artists they've played: a tenth to a third of a second for a large library. It was asked for on every load of Play's home and every three minutes by every open tab, and with many people on at once it was over a third of all the database's work.
+- The numbers move slowly, so each person's are kept for an hour in the web process that worked them out (`history/heard.py`): a song heard for the first time shows in the count within the hour.
+- Achievements the same (`achievements.evaluate`): their numbers are a dozen counts over a person's library, ratings and whole listening history. They're worked out once an hour for each person (`kept.Kept`, which "Heard so far" uses too), and that's when anything newly reached is unlocked; what's unlocked and what's been celebrated is read as it is, every time. The browser asks for new ones every quarter of an hour (it was every three minutes), so an achievement is celebrated within about an hour of being reached, and the Achievements page's progress is up to an hour old.
 
 ## Polish, third round (28 Nov)
 - **The light/dark button** in the header is a moon or a sun drawn like the bell and the sign-out icon beside it, at the same size (it was a small text character).
@@ -743,6 +764,14 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - **Swiping a row** (the queue's, the sidebar's) with a finger goes by touch events, not pointer events (`onTouchSwipe` in `components/swipeAway.ts`). On an iPad a finger's pointer is cancelled as soon as the list it's in could scroll, though the finger goes sideways, so with enough in the queue or the sidebar a swipe never started. Touch events keep coming; once the finger is going sideways the list is kept from scrolling, and a finger going up or down scrolls as before. The mouse and the trackpad swipe as they did.
 - **Play's Library and Mixes menus** open while the pointer's on them. A finger has nothing to hover with, so a tap on the name went straight to its first page. Now a finger's first tap opens the menu, a second on the name goes to the first page, and a tap elsewhere closes it. A mouse's click is unchanged.
 
+## Pages loaded when they're opened (5 Dec)
+
+- The app was one JavaScript file with every page in it: 1.72 MB (477 kB compressed), all of it downloaded and read by the browser before anything showed. Now the first download is the frame (the header, the player, the sidebar), signing in, and the pages people land on (home, Play's home, and Rate, the installed app's start page): 922 kB (269 kB compressed), most of which is React, the router and the data library. Every other page is a file of its own (`pages()` in `lazyPages.tsx`, used by the route table in `main.tsx`).
+- The rest follows in the background: two seconds after the app is up, when the browser is idle, one file at a time (`loadTheRest`). So going to another page doesn't wait for a download, the installed app has every page if the connection goes (the service worker keeps `/assets` files once fetched), and a tab left open through an update still has the pages it came with. Not for a browser set to save data: there each page comes when it's opened.
+- A page that's still being fetched shows the spinner where the page goes (`Suspense` around the frame's page in `Layout`, and around the router for the pages outside the frame: a public link's, the TV window's). Going from one page to another, the page you're on stays until the next is there.
+- A page whose file doesn't come (mostly: the server was updated and has only the new version's files) reloads the app once, unless music is playing or there's no connection; then it says so with a Reload button, and it never reloads twice within a minute.
+- A module the frame imports stays in the first download with everything it imports: the Library page was, for a server picker only the section tabs used (now in `Sections.tsx`).
+
 ## Covers kept on the server (5 Dec)
 
 - A page of albums asks for 15 to 40 covers (`GET /api/servers/{id}/image`), and each was fetched from Plex, resized by it, again for everyone who looked. Now a cover fetched once is kept under `DATA_DIR/cache/images` (`plex_images.py`), by Plex server, item, version and size, and served from there.
@@ -751,9 +780,22 @@ People who aren't admins can ask for music to be added; admins approve or declin
 - The folder is kept under 1 GB: the hourly cleanup job removes the least recently used (`disk_cache.trim`, which the preview clips and the conversions use too). It can be deleted at any time; covers come back as they're asked for.
 - The route gives its database connection back before any wait on Plex.
 
+## Covers in files: two faults the tests found (5 Dec)
+
+- An Ogg Vorbis or Opus file keeps its pictures as text, one block each. A block that wasn't a picture (cut short by another tagger, say) made the whole file's cover unreadable and unwritable: mutagen's own error for it wasn't among those passed over. Now that block is skipped when reading, and dropped when a cover is written, as other unreadable blocks already were.
+- A folder picture (cover.jpg) is written beside itself under a hidden name (`.cover.jpg.plekstender`) and then moved over, so it's whole or not there. When the write or the move failed (a full disk), that hidden file stayed in the music folder. Now it's removed (`pictures.write_whole`, which the picture store and the thumbnails use too).
+- `tests/test_pictures.py` covers what the picture code does when things aren't as it expects: broken and unsupported files, read-only files, a cover that changed since the scan, sources that went or changed, paths and links out of the music folder, failed writes, and Ogg, ID3v2.3 and PNG-in-M4A covers.
+
 ## Now playing: the corner's controls in one button (5 Dec)
 
 - The buttons at the top right of now playing (karaoke, volume, the cover's side, casting, full screen, the TV window) are tucked into one (an arrow pointing left; right once they're out) until it's clicked: then they move out of it to its left, the nearest first, and back into it on the next click (`Tucked` in `NowPlaying.tsx`; each is laid out where it ends up and moved from the button by a transform, so nothing else shifts). Tucked away they can't be clicked or tabbed to (`inert`). The way out of the screen stays beside it: on a touch screen there's no Esc.
+
+## Tracks: sorted by the album's artist, further sorts, back where it was (5 Dec)
+
+- **By artist** sorts by the album's artist (its sort name, "Beatles, The"), then, as before, the albums by year, each by disc and number. So an album's tracks stay together whoever is featured on them ("Wyclef Jean feat. Avicii" on Wyclef Jean's album). On a compilation of various artists (`library.queries.VARIOUS`), each track goes by its own artist as written. No regular expression and nothing stored: as quick as before on 100,000 tracks.
+- **Further sorts**: `then=` (up to two: `year`, `plays:desc`), between the first sort and the album order. A shift-click on a header adds one (or turns it round); a click sorts by that column alone. Kept on the account in `tracks_view.then`.
+- **The count** comes with `every`: how many tracks the listed songs are with every version (the sum of each row's `versions`, in the same query). Its tooltip says why it isn't the library's number. The `#` column widens by a digit for each digit past four.
+- **Coming back**: how far down the list was is kept in `sessionStorage` with its sort and filters, and restored once the list is drawn; another sort or filter starts at the top. The filters themselves were already in the address and kept in the browser.
 
 ## The original design
 

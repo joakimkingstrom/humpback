@@ -7,11 +7,13 @@ import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
+import { useEqualiser } from '../player/equaliser'
 import {
   browserPlays,
   current,
   cycleRepeat,
   dismissError,
+  equalised,
   levelOfTrack,
   next,
   previous,
@@ -267,59 +269,87 @@ function PlayPauseGlyph({ busy }: { busy: boolean }) {
 
 // --- the song -----------------------------------------------------------------------------
 
-/** The track's title, its format and stars (beside it where there's room, under it where
- * there isn't), and its artist and album (links to them). */
+/** The track's title over its artist and album (links to them); to their right its stars (as
+ * tall as MOAR!), and its format after them: those only while the words fit beside them (on a
+ * narrower window, or a longer title, they make way rather than cut the words short). */
 function SongText({ item, serverId }: { item: QueueItem; serverId: number | null }) {
   const stars = serverId !== null && (
-    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-3.5" onRated={(r) => setItemRating(item.rating_key, r)} />
+    <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} size="size-6" onRated={(r) => setItemRating(item.rating_key, r)} />
   )
   const link = 'hover:text-text hover:underline'
+  const root = useRef<HTMLDivElement>(null)
+  const words = useRef<HTMLDivElement>(null)
+  const extras = useRef<HTMLDivElement>(null)
+  // (How wide the stars and the format were when last shown: room is kept for them by that.)
+  const extrasWidth = useRef(0)
+  const [roomy, setRoomy] = useState(true)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const box = root.current
+      const text = words.current
+      if (!box || !text) return
+      if (extras.current) extrasWidth.current = extras.current.offsetWidth
+      const lines = [...text.children] as HTMLElement[]
+      const need = Math.max(0, ...lines.map((l) => l.scrollWidth)) + (extrasWidth.current ? extrasWidth.current + 12 : 0)
+      setRoomy(need <= box.clientWidth)
+    }
+    fit()
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    if (root.current) watch?.observe(root.current)
+    return () => watch?.disconnect()
+  }, [item.item_id, item.title, item.artist, item.album, item.year, roomy])
   return (
-    <div className="min-w-0 flex-1">
-      <div className="flex items-center gap-2">
-        <span
+    <div ref={root} className="flex min-w-0 flex-1 items-center gap-3">
+      {/* (As wide as its words: the stars and the format follow right after them.) */}
+      <div ref={words} className="min-w-0">
+        <div
           className="truncate text-sm font-semibold"
           {...(serverId !== null
             ? menuProps({ kind: 'song', serverId, key: item.rating_key, title: item.title, artist: item.artist, album: item.album, albumKey: item.album_rating_key, artistKey: item.artist_rating_key, thumb: item.thumb, queueItem: item.item_id })
             : {})}
         >
           {item.title}
-        </span>
-        <FormatBadge item={item} />
-        {stars && <span className="hidden shrink-0 xl:inline-flex">{stars}</span>}
-      </div>
-      <div className="truncate text-xs text-muted">
-        {item.artist_rating_key ? (
-          <Link
-            to={`/library/artists/${item.artist_rating_key}`}
-            className={link}
-            {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
-          >
-            {item.artist}
-          </Link>
-        ) : (
-          item.artist
-        )}
+        </div>
+        <div className="truncate text-xs text-muted">
+          {item.artist_rating_key ? (
+            <Link
+              to={`/library/artists/${item.artist_rating_key}`}
+              className={link}
+              {...(serverId !== null ? menuProps({ kind: 'artist', serverId, key: item.artist_rating_key, title: item.artist ?? 'Artist' }) : {})}
+            >
+              {item.artist}
+            </Link>
+          ) : (
+            item.artist
+          )}
+        </div>
         {item.album && (
-          <>
-            {' · '}
-            {item.album_rating_key ? (
-              <Link
-                to={`/library/albums/${item.album_rating_key}`}
-                className={link}
-                {...(serverId !== null
-                  ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
-                  : {})}
-              >
-                {item.album}
-              </Link>
-            ) : (
-              item.album
-            )}
-          </>
+          <div className="truncate text-xs text-muted">
+            <>
+              {item.album_rating_key ? (
+                <Link
+                  to={`/library/albums/${item.album_rating_key}`}
+                  className={link}
+                  {...(serverId !== null
+                    ? menuProps({ kind: 'album', serverId, key: item.album_rating_key, title: item.album, artist: item.artist, artistKey: item.artist_rating_key, thumb: item.thumb })
+                    : {})}
+                >
+                  {item.album}
+                </Link>
+              ) : (
+                item.album
+              )}
+              {item.year != null && ` (${item.year})`}
+            </>
+          </div>
         )}
       </div>
-      {stars && <div className="mt-0.5 xl:hidden">{stars}</div>}
+      {roomy && (
+        <div ref={extras} className="flex shrink-0 items-center gap-3">
+          {stars && <span className="inline-flex">{stars}</span>}
+          <FormatBadge item={item} />
+        </div>
+      )}
     </div>
   )
 }
@@ -331,13 +361,15 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
   const label = formatLabel(item)
+  useEqualiser() // (drawn again when it's changed)
   if (!label) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
-  // that, levelled; yellow: lossless but resampled or converted; orange: lossy).
+  // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
   const level = levelOfTrack(item)
-  const how = summary(item, out, target, browserPlays(item), level)
+  const eq = equalised()
+  const how = summary(item, out, target, browserPlays(item), level, eq)
   return (
     <>
       <Tooltip content={`Signal path · ${how}`} className="shrink-0">
@@ -346,9 +378,9 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={(e) => setAnchor(open ? null : e.currentTarget)}
-          data-grade={grade(item, out, target, level !== null)}
+          data-grade={grade(item, out, target, level !== null || eq)}
           className={`rounded border-[1.5px] px-1.5 py-px font-semibold tracking-wide tabular-nums ${big ? 'text-[11px] leading-[17px]' : 'text-[10px]'} ${
-            GRADE_PILL[grade(item, out, target, level !== null)]
+            GRADE_PILL[grade(item, out, target, level !== null || eq)]
           } ${open ? 'text-text' : 'text-muted hover:text-text'}`}
         >
           {label}
@@ -382,7 +414,9 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
   const target = streamTarget(item)
   const level = levelOfTrack(item)
-  const steps = signalPath(item, out, target, level)
+  useEqualiser()
+  const eq = equalised()
+  const steps = signalPath(item, out, target, level, eq)
   useLayoutEffect(() => {
     const el = box.current
     const r = anchor?.getBoundingClientRect()
@@ -429,7 +463,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item), level)}</p>
+      <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted">{summary(item, out, target, browserPlays(item), level, eq)}</p>
     </div>,
     document.body,
   )
@@ -507,14 +541,20 @@ function Controls({ player }: { player: PlayerState }) {
   const settings = usePlayerSettings()
   const busy = player.status === 'playing' || player.status === 'loading'
   const repeatTip =
-    player.repeat === 'off' ? 'Repeat' : player.repeat === 'all' ? 'Repeating all (click: just this track)' : 'Repeating this track (click: stop)'
+    player.repeat === 'off'
+      ? player.radio
+        ? 'Repeat this track'
+        : 'Repeat'
+      : player.repeat === 'all'
+        ? 'Repeating all (click: just this track)'
+        : 'Repeating this track (click: stop)'
   return (
     <div className="flex shrink-0 items-center gap-1">
       <IconButton
         label="Shuffle"
-        tip={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
+        tip={player.radio ? 'No shuffling on a radio: it picks as it goes' : player.shuffled ? 'Shuffle: on' : 'Shuffle'}
         pressed={player.shuffled}
-        disabled={radioLike(player)}
+        disabled={player.radio}
         onClick={() => void toggleShuffle()}
       >
         <Icon d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />

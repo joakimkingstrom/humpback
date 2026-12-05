@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { imageUrl, useTags } from '../api/library'
-import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
+import { PAGE, useTrackPages, useTrackVersions, type ColumnId, type SortKey, type TrackFilters, type TrackRow, type TrackSort, type TracksView } from '../api/tracks'
 import { errorMessage } from '../api/client'
 import { SongLyricsIcon } from '../components/LyricsIcon'
 import { MoreButton } from '../components/QuickMenu'
@@ -18,20 +18,23 @@ import { menuProps, type MenuTarget } from '../player/quickMenu'
 /**
  * Play's Tracks page, like Plex's: every track in a table. The columns are each person's own
  * (which, in what order, how wide: dragged at a header's right edge), and so is the sort (a
- * header's click). Searched and filtered (genre, style or mood, decade, rating, played or not,
+ * header's click; a shift-click sorts further by it, up to three deep). Searched and filtered (genre, style or mood, decade, rating, played or not,
  * added lately, file type, lyrics, covers); the filters are in the address, so Back keeps them.
  * Only the rows in view are drawn, and fetched a page at a time as they come into it.
  * Each song is listed once (its oldest release); one with more versions (live, demo,
  * remastered…) opens to show them under it.
  */
 
-/** A row's height, the header's, and the play / … columns' widths (px). */
+/** A row's height, the header's, and the play / … columns' widths (px; the play column's
+ * for up to 9,999 rows: wider by a digit's width for each digit more). */
 const ROW = 44
 const HEAD = 36
 const LEAD = 52
 const TAIL = 44
 /** Rows drawn beyond those in view, above and below. */
 const OVERSCAN = 12
+/** How far down the list was, for the same sort and filters: back there on coming back. */
+const PLACE_KEY = 'plekstender-tracks-place'
 const MIN_WIDTH = 48
 const MAX_WIDTH = 800
 
@@ -89,6 +92,7 @@ const COLUMNS: Record<ColumnId, Column> = {
   year: { label: 'Year', width: 72, sort: 'year', right: true, cell: (r) => r.year ?? dash },
   length: { label: 'Length', width: 76, sort: 'length', right: true, cell: (r) => formatDuration(r.duration_ms) || dash },
   plays: { label: 'Plays', width: 72, sort: 'plays', most: true, right: true, cell: (r) => (r.plays ? formatCount(r.plays) : dash) },
+  recent: { label: 'Last 30 days', width: 108, sort: 'recent', most: true, right: true, cell: (r) => (r.recent_plays ? formatCount(r.recent_plays) : dash) },
   last_played: { label: 'Last played', width: 132, sort: 'last_played', most: true, cell: (r) => (r.last_played ? formatRelative(r.last_played) : dash) },
   rating: {
     label: 'Rating',
@@ -127,6 +131,7 @@ const DEFAULT_VIEW: TracksView = {
   columns: (['title', 'artist', 'album', 'year', 'length', 'plays', 'rating'] as ColumnId[]).map((id) => ({ id, width: COLUMNS[id].width })),
   sort: 'artist',
   desc: false,
+  then: [],
 }
 
 /** A saved view, without what's no longer a column (and the title always there). */
@@ -134,8 +139,45 @@ function cleaned(view: TracksView | null | undefined): TracksView {
   if (!view) return DEFAULT_VIEW
   const columns = view.columns.filter((c, i, all) => c.id in COLUMNS && all.findIndex((x) => x.id === c.id) === i)
   if (!columns.some((c) => c.id === 'title')) columns.unshift({ id: 'title', width: COLUMNS.title.width })
-  const sort = Object.values(COLUMNS).some((c) => c.sort === view.sort) ? view.sort : 'artist'
-  return { columns, sort, desc: view.desc }
+  const sortable = (key: string) => Object.values(COLUMNS).some((c) => c.sort === key)
+  const sort = sortable(view.sort) ? view.sort : 'artist'
+  // (Each further sort a column's, once, not the first's.)
+  const then = (view.then ?? []).filter((k, i, all) => sortable(k.sort) && k.sort !== sort && all.findIndex((x) => x.sort === k.sort) === i).slice(0, 2)
+  return { columns, sort, desc: view.desc, then }
+}
+
+/** The column the address asks the list to be sorted by (`?sort=recent`: On repeat's title
+ * links here), if it is one. */
+function askedColumn(params: URLSearchParams): ColumnId | null {
+  const asked = params.get('sort')
+  return (asked && ALL.find((id) => COLUMNS[id].sort === asked)) || null
+}
+
+/** The view as it's shown: the person's own, or sorted as the address asks, with that column
+ * in it (after the last one). Nothing's saved by being shown. */
+function viewShown(view: TracksView, asked: ColumnId | null): TracksView {
+  if (!asked) return view
+  const col = COLUMNS[asked]
+  const columns = view.columns.some((c) => c.id === asked) ? view.columns : [...view.columns, { id: asked, width: col.width }]
+  return { columns, sort: col.sort!, desc: Boolean(col.most), then: [] }
+}
+
+/** Where the list was last scrolled to, if it was with these sort and filters. */
+function readPlace(key: string): number | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as { key: string; top: number } | null
+    return kept?.key === key ? kept.top : null
+  } catch {
+    return null
+  }
+}
+
+function savePlace(key: string, top: number) {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ key, top }))
+  } catch {
+    // (not kept)
+  }
 }
 
 export function TracksPage() {
@@ -196,18 +238,32 @@ function Tracks({ serverId }: { serverId: number }) {
   const me = useMe()
   const savePrefs = useSetPreferences()
   const [draft, setDraft] = useState<TracksView | null>(null)
-  const view = cleaned(draft ?? me.data?.preferences?.tracks_view)
+  const [params, setAddress] = useSearchParams()
+  const asked = askedColumn(params)
+  const view = viewShown(cleaned(draft ?? me.data?.preferences?.tracks_view), asked)
   const put = (next: TracksView, save = true) => {
     setDraft(next)
     if (save) savePrefs.mutate({ tracks_view: next })
+    // (Sorted another way by hand: the address no longer asks for its own.)
+    if (asked && (next.sort !== view.sort || next.desc !== view.desc || next.then?.length))
+      setAddress(
+        (p) => {
+          const out = new URLSearchParams(p)
+          out.delete('sort')
+          return out
+        },
+        { replace: true },
+      )
   }
 
-  const [params, setAddress] = useSearchParams()
-  // (Each change kept in the browser as it's made: opened again without any, it's as it was.)
+  // (Each change kept in the browser as it's made: opened again without any, it's as it was.
+  // Not a sort the address asked for: that's for this visit.)
   const setParams: typeof setAddress = (next, options) =>
     setAddress((p) => {
       const out = typeof next === 'function' ? next(p) : new URLSearchParams(next as ConstructorParameters<typeof URLSearchParams>[0])
-      saveFilters(out.toString())
+      const kept = new URLSearchParams(out as ConstructorParameters<typeof URLSearchParams>[0])
+      kept.delete('sort')
+      saveFilters(kept.toString())
       return out
     }, options)
   const { decade, ...filters } = filtersOf(params)
@@ -245,9 +301,14 @@ function Tracks({ serverId }: { serverId: number }) {
       watch?.disconnect()
     }
   }, [])
-  // The rows in view (and a few more); back at the top for another sort or filter.
-  const filterKey = JSON.stringify([filters, view.sort, view.desc])
-  const [scrolled, setScrolled] = useState({ key: filterKey, start: 0, end: 40 })
+  // The rows in view (and a few more); back at the top for another sort or filter, and where
+  // it was on coming back to the page (from a track's album, say) with the same ones.
+  const filterKey = JSON.stringify([filters, view.sort, view.desc, view.then])
+  const [scrolled, setScrolled] = useState(() => {
+    const top = readPlace(filterKey)
+    const at = top === null ? 0 : Math.floor(Math.max(0, top - HEAD) / ROW)
+    return { key: filterKey, start: Math.max(0, at - OVERSCAN), end: at + 40 }
+  })
   const range = scrolled.key === filterKey ? scrolled : { start: 0, end: 40 }
   const onScroll = () => {
     const el = scroller.current
@@ -255,9 +316,14 @@ function Tracks({ serverId }: { serverId: number }) {
     const first = Math.floor(Math.max(0, el.scrollTop - HEAD) / ROW)
     const shown = Math.ceil(el.clientHeight / ROW)
     setScrolled({ key: filterKey, start: Math.max(0, first - OVERSCAN), end: first + shown + OVERSCAN })
+    savePlace(filterKey, el.scrollTop)
   }
+  const placed = useRef<string | null>(null)
   useEffect(() => {
-    scroller.current?.scrollTo?.({ top: 0 })
+    // (Not before it's been put where it was, below; nor for the sort and filters it was put there for.)
+    if (placed.current === null || placed.current === filterKey) return
+    placed.current = filterKey
+    if (scroller.current) scroller.current.scrollTop = 0
   }, [filterKey])
 
   // The songs opened to show their versions (by the listed track's key, with where it is in the
@@ -276,7 +342,7 @@ function Tracks({ serverId }: { serverId: number }) {
   // what's drawn down by at most that many) to the last.
   const wantedPages: number[] = []
   for (let p = Math.floor(Math.max(0, range.start - extra) / PAGE); p <= Math.floor(range.end / PAGE); p++) wantedPages.push(p)
-  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, wantedPages)
+  const { pages, first, isPending, reloading, error } = useTrackPages(serverId, filters, view.sort as TrackSort, view.desc, view.then ?? [], wantedPages)
   // Where the opened songs' versions go: under each where it is in the list now (it can move
   // as the list reloads: plays and ratings change), else where it was opened.
   const placeOf = (key: number, was: number): number => {
@@ -300,6 +366,14 @@ function Tracks({ serverId }: { serverId: number }) {
 
   const total = first?.total ?? 0
   const drawn = total + extra
+  // Back where it was, once the list is there to scroll (the first time it's drawn).
+  useLayoutEffect(() => {
+    if (placed.current !== null || !first) return
+    placed.current = filterKey
+    const top = readPlace(filterKey)
+    if (top && scroller.current) scroller.current.scrollTop = top
+  }, [first, filterKey])
+  const lead = LEAD + Math.max(0, String(total).length - 4) * 8
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
   // The tracks loaded around one (it plays from there; Previous goes back through them).
   const around = (i: number) => {
@@ -319,14 +393,14 @@ function Tracks({ serverId }: { serverId: number }) {
   }
 
   const template = [
-    `${LEAD}px`,
+    `${lead}px`,
     // (Each column at its own width, the room left over after the last: dragging a column's
     // right edge moves that edge, and the columns after it, whether they fit or not.)
     ...view.columns.map((c) => `${c.width}px`),
     'minmax(0, 1fr)',
     `${TAIL}px`,
   ].join(' ')
-  const least = LEAD + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
+  const least = lead + TAIL + view.columns.reduce((n, c) => n + c.width, 0)
   const shown: number[] = []
   for (let v = range.start; v < Math.min(drawn, range.end); v++) shown.push(v)
   const filtered = Object.values(filters).some((v) => (Array.isArray(v) ? v.length : v !== undefined))
@@ -337,9 +411,7 @@ function Tracks({ serverId }: { serverId: number }) {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">Tracks</h1>
           <div className="flex items-center gap-2">
-            <p className="text-sm text-muted tabular-nums" aria-live="polite">
-              {first ? `${formatCount(total)} ${total === 1 ? 'track' : 'tracks'}` : ''}
-            </p>
+            {first && <TrackCount total={total} every={first.every ?? total} filtered={filtered} />}
             <ColumnMenu view={view} put={put} />
           </div>
         </div>
@@ -501,13 +573,30 @@ function useDragOrder(axis: 'x' | 'y', onDrop: (id: ColumnId, to: number) => voi
 
 function Header({ view, template, put }: { view: TracksView; template: string; put: (next: TracksView, save?: boolean) => void }) {
   const row = useRef<HTMLDivElement>(null)
-  // A header dragged sideways moves its column (dropped between two others); a click sorts.
+  // A header dragged sideways moves its column (dropped between two others); a click sorts by
+  // it (alone: the other way round if it already was); a shift-click sorts further by it,
+  // after those there are (up to three in all; the last one makes way), or turns it round.
   const order = useDragOrder('x', (id, to) => put(moved(view, id, to)))
   const cells = () => [...(row.current?.querySelectorAll<HTMLElement>('[data-col]') ?? [])]
-  const sortBy = (c: Column) => {
+  const then = view.then ?? []
+  const sortBy = (c: Column, further: boolean) => {
     if (!c.sort || order.wasDragged()) return
-    put({ ...view, sort: c.sort, desc: view.sort === c.sort ? !view.desc : Boolean(c.most) })
+    if (!further || c.sort === view.sort) {
+      const desc = view.sort === c.sort ? !view.desc : Boolean(c.most)
+      put({ ...view, sort: c.sort, desc, then: further ? then : [] })
+      return
+    }
+    const next: SortKey[] = then.some((k) => k.sort === c.sort)
+      ? then.map((k) => (k.sort === c.sort ? { ...k, desc: !k.desc } : k))
+      : [...then.slice(0, 1), { sort: c.sort, desc: Boolean(c.most) }]
+    put({ ...view, then: next })
   }
+  /** Where a column is among the sorts (0: the first; -1: not), and which way. */
+  const sortOf = (key: string | undefined): { at: number; desc: boolean } =>
+    key === view.sort ? { at: 0, desc: view.desc } : (() => {
+      const at = then.findIndex((k) => k.sort === key)
+      return { at: at < 0 ? -1 : at + 1, desc: at < 0 ? false : then[at].desc }
+    })()
   const dropAt = order.drag?.line ?? null
   const widen = (id: ColumnId, width: number | null, save: boolean) =>
     put(
@@ -531,28 +620,34 @@ function Header({ view, template, put }: { view: TracksView; template: string; p
       </span>
       {view.columns.map((c) => {
         const col = COLUMNS[c.id]
-        const sorted = col.sort && view.sort === col.sort
+        const { at, desc } = sortOf(col.sort)
+        const sorted = at === 0
         return (
           <div
             key={c.id}
             data-col={c.id}
             role="columnheader"
             aria-sort={sorted ? (view.desc ? 'descending' : 'ascending') : undefined}
-            title={`${col.label}: drag to move`}
+            title={`${col.label}: ${col.sort ? 'click to sort, shift-click to sort further by it, ' : ''}drag to move`}
             onPointerDown={(e) => order.start(e, c.id, cells, () => row.current)}
             className={`group/h relative flex min-w-0 cursor-grab items-center touch-none ${order.drag?.id === c.id ? 'opacity-40' : ''}`}
           >
             {col.sort ? (
               <button
                 type="button"
-                onClick={() => sortBy(col)}
-                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${sorted ? 'text-text' : ''}`}
+                onClick={(e) => sortBy(col, e.shiftKey)}
+                aria-label={at > 0 ? `${col.label}, sorted ${ordinal(at + 1)}, ${desc ? 'descending' : 'ascending'}` : undefined}
+                className={`flex h-full min-w-0 flex-1 items-center gap-1 px-3 uppercase tracking-wider hover:text-text ${col.right ? 'justify-end' : ''} ${at >= 0 ? 'text-text' : ''}`}
               >
                 <span className="truncate">{col.label}</span>
-                {sorted && (
-                  <svg viewBox="0 0 24 24" className={`size-3 shrink-0 ${view.desc ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                {at >= 0 && (
+                  <span className="relative inline-flex shrink-0">
+                    <svg viewBox="0 0 24 24" className={`size-3 ${desc ? '' : 'rotate-180'} ${at > 0 ? 'opacity-70' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                    {/* (Sorted further too: which sort each is, at the arrow's corner.) */}
+                    {then.length > 0 && <span className="absolute -right-1.5 -top-1.5 text-[9px] leading-none tabular-nums text-muted">{at + 1}</span>}
+                  </span>
                 )}
               </button>
             ) : (
@@ -986,5 +1081,40 @@ function Filters({
         </div>
       )}
     </div>
+  )
+}
+
+/** "second", "third". */
+function ordinal(n: number): string {
+  return n === 2 ? 'second' : n === 3 ? 'third' : `${n}th`
+}
+
+/** The number of tracks listed; over it (and its (i)), why it isn't the library's number. */
+function TrackCount({ total, every, filtered }: { total: number; every: number; filtered: boolean }) {
+  const folded = every > total
+  return (
+    <Tooltip
+      content={
+        <span className="block max-w-72 space-y-1">
+          {folded && (
+            <span className="block">
+              Each song is listed once; its other versions (live, remastered, on compilations…) open under it, from the arrow by its title. With every version,
+              there are {formatCount(every)} {every === 1 ? 'track' : 'tracks'}.
+            </span>
+          )}
+          <span className="block">
+            {filtered ? 'Only the tracks the search and filters let through, ' : 'Only '}in the music libraries you chose, that your Plex account can see.
+          </span>
+        </span>
+      }
+    >
+      <span tabIndex={0} className="inline-flex cursor-default items-center gap-1 rounded text-sm text-muted tabular-nums" aria-live="polite">
+        {formatCount(total)} {total === 1 ? 'track' : 'tracks'}
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Why this number">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5.5M12 7.8v.1" />
+        </svg>
+      </span>
+    </Tooltip>
   )
 }

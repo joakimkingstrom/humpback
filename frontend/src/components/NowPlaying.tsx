@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import { usePlayerSettings, useSetPreferences } from '../api/hooks'
 import { imageUrl, useAlbum } from '../api/library'
@@ -27,6 +27,7 @@ import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { useWidth } from '../player/sidePanels'
+import { nowPlayingLayout, useWindowSize } from '../player/nowPlayingLayout'
 import { About, LyricsView, useLyrics } from './AboutLyrics'
 import { FlagArea } from './Flag'
 import { Sizer } from './Sizer'
@@ -161,6 +162,10 @@ function View({
   // The panel slides out with what it showed (and shows nothing until it's first opened); its
   // width is dragged at its left edge.
   const pw = useWidth('np')
+  // The cover, the gap and the track info's scale: in proportion on every window, and all
+  // shrinking together (the room either side too) when the panel opens.
+  const [ww, wh] = useWindowSize()
+  const sizes = nowPlayingLayout(ww, wh, panel ? pw : 0)
   const swipe = useRef<{ x: number; y: number; open: boolean } | null>(null)
   const [shownTab, setShownTab] = useState(panel)
   if (panel && panel !== shownTab) setShownTab(panel)
@@ -220,20 +225,25 @@ function View({
         </RoundButton>
       </div>
 
+      {/* The cover and the track, centred in the room the panel leaves (not in the whole
+          window: the track's row ran under the panel). On a window too small for both, the
+          cover gives way before the row does. */}
       <div
-        className={`side-panel mx-auto flex h-full max-w-6xl items-center gap-12 px-10 transition-[padding] duration-500 ${right ? 'flex-row-reverse' : ''}`}
-        style={panel ? { paddingRight: pw + 32 } : undefined}
+        className="side-panel absolute inset-y-0 left-0 transition-[right] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ right: panel ? pw : 0 }}
       >
-        <div
-          ref={coverBox}
-          className={`relative aspect-square shrink-0 transition-[width] duration-500 [perspective:1600px] ${panel ? 'w-[min(50vh,28vw)]' : 'w-[min(62vh,44vw)]'}`}
-        >
-          {/* (Another album: the cover's the right way up again.) */}
-          <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
-        </div>
-        {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
-        <div ref={infoBox} className="relative w-min min-w-[20rem] max-w-xl flex-none">
-          <Info serverId={serverId} item={item} player={player} panel={panel} />
+        <div className={`flex h-full items-center justify-center px-10 ${right ? 'flex-row-reverse' : ''}`} style={{ gap: sizes.gap }}>
+          <div
+            ref={coverBox}
+            className="relative aspect-square min-w-40 shrink transition-[width] duration-500 [perspective:1600px] motion-reduce:transition-none"
+            style={{ width: sizes.cover }}
+          >
+            {/* (Another album: the cover's the right way up again.) */}
+            <Cover key={item.album_rating_key ?? item.rating_key} serverId={serverId} item={item} art={art} player={player} mode={settings.track_list} />
+          </div>
+          <InfoScaled scale={sizes.info} box={infoBox}>
+            <Info serverId={serverId} item={item} player={player} panel={panel} />
+          </InfoScaled>
         </div>
       </div>
 
@@ -741,13 +751,13 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
               ) : (
                 item.album
               )}
+              {item.year != null && ` (${item.year})`}
             </>
           )}
         </p>
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} onRated={(r) => setItemRating(item.rating_key, r)} />
           <span className="flex-1" />
-          {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
               <button
@@ -762,6 +772,11 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           )}
           {label && <FormatBadge item={item} big />}
         </div>
+        {item.cover_of?.artist && (
+          <div className="mt-2 flex min-w-0">
+            <CoverNote cover={item.cover_of} go={go} />
+          </div>
+        )}
       </div>
 
       <Progress player={player} />
@@ -772,7 +787,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
           on={player.shuffled}
           onClick={() => void toggleShuffle()}
           d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
-          off={radioLike(player) ? 'No shuffling on this station: it plays on as a radio does' : undefined}
+          off={player.radio ? 'No shuffling on a radio: it picks as it goes' : undefined}
         />
         <Control
           label="Previous"
@@ -824,8 +839,47 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
   )
 }
 
-/** A cover (as Cover songs found it): whose song it is, linking to the original on its source. */
-function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
+/** The track info at a scale (it grows and shrinks with the cover): drawn at its own size and
+ * scaled, in a box as big as it looks, so the row lays out around what's seen. (A transform,
+ * not zoom: its menus and the progress line measure where things are on screen.) */
+export function InfoScaled({ scale, box, children }: { scale: number; box: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null)
+  // The box's size is set here and not through state: as the view opens, the cover's flight in
+  // measures where the cover will be in this same moment, and the row must be laid out by then
+  // (through state, the box was a render late and the cover landed beside the track, then moved).
+  useLayoutEffect(() => {
+    const el = inner.current
+    const outer = box.current
+    if (!el || !outer) return
+    const fit = () => {
+      outer.style.width = `${el.offsetWidth * scale}px`
+      outer.style.height = `${el.offsetHeight * scale}px`
+    }
+    fit()
+    if (typeof ResizeObserver !== 'function') return
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [scale, box])
+  return (
+    <div ref={box} className="relative flex-none transition-[width,height] duration-500 motion-reduce:transition-none">
+      {/* (As wide as the row of controls: the title, the pills and the progress line wrap to it.) */}
+      <div
+        ref={inner}
+        className="w-min min-w-[20rem] max-w-xl origin-top-left transition-transform duration-500 motion-reduce:transition-none"
+        style={{ transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** A cover (as Cover songs found it): whose song it is, linking to the original in the library
+ * when it's there (its album, else its artist), else to the original on its source. Linking in
+ * the library, a small info icon beside it still goes to the source (SecondHandSongs asks to be
+ * linked to). */
+function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
@@ -849,6 +903,31 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
   )
   // (As the format's pill beside it: no louder.)
   const pill = 'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
+  const mine = cover.original_album_rating_key
+    ? { to: `/library/albums/${cover.original_album_rating_key}`, tip: 'The original, in your library' }
+    : cover.artist_rating_key
+      ? { to: `/library/artists/${cover.artist_rating_key}`, tip: `${cover.artist}, in your library` }
+      : null
+  if (mine)
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <Tooltip content={mine.tip} className="min-w-0">
+          <button type="button" onClick={() => go(mine.to)} className={`${pill} max-w-full hover:border-muted hover:text-text`}>
+            {body}
+          </button>
+        </Tooltip>
+        {cover.url && (
+          <Tooltip content={`The original on ${source}`}>
+            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} data-no-out className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+            </a>
+          </Tooltip>
+        )}
+      </span>
+    )
   if (!cover.url) return <div className={pill}>{body}</div>
   return (
     <Tooltip content={`The original on ${source}`}>

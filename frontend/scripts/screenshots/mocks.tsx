@@ -44,7 +44,7 @@ const row = (i: number) => { const al = i % N; const { title: album, year, track
 /** An album's tracks, as its page lists them (track k of album a is row a + k·N). */
 const tracksOf = (a: number) => MUSIC[a].tracks.map((title, k) => { const r = row(a + k * N); return { rating_key: r.rating_key, title, original_title: null, disc: 1, number: k + 1, duration_ms: r.duration_ms, popularity: 1000 - k * 90, user_rating: k === 0 ? 8 : null, plays: 3 + ((a + k) % 5), album_rating_key: 200 + a, album_title: MUSIC[a].title, album_thumb: `/cover/${MUSIC[a].title}`, artist_rating_key: 100 + a, listens: 3, seen_live: 0, cover_of: null, lyrics: null } })
 const listensOf = (n: number) => ({ listens: n, first_at: '2021-03-02T20:00:00Z', last_at: '2026-11-30T21:00:00Z', years: [{ year: 2024, listens: Math.round(n * 0.3) }, { year: 2025, listens: Math.round(n * 0.45) }, { year: 2026, listens: Math.round(n * 0.25) }], songs: [], artist_keys: [], album_key: null })
-const item = (i: number) => { const r = row(i); return { item_id: 1000 + i, rating_key: r.rating_key, title: r.title, artist: r.artist, album: r.album_title, album_rating_key: r.album_rating_key, artist_rating_key: r.artist_rating_key, duration_ms: r.duration_ms, thumb: r.album_thumb, codec: 'flac', container: 'flac', bitrate: 1411, sampling_rate: 44100, bit_depth: 16, loudness: -9, gain: -9, peak: 1, start_ramp: [], end_ramp: [] } }
+const item = (i: number) => { const r = row(i); return { item_id: 1000 + i, rating_key: r.rating_key, title: r.title, artist: r.artist, album: r.album_title, year: r.year, album_rating_key: r.album_rating_key, artist_rating_key: r.artist_rating_key, duration_ms: r.duration_ms, thumb: r.album_thumb, codec: 'flac', container: 'flac', bitrate: 1411, sampling_rate: 44100, bit_depth: 16, loudness: -9, gain: -9, peak: 1, start_ramp: [], end_ramp: [] } }
 // What plays: the first album, in order (until something else is played).
 const queue = { queue_id: 55, version: 1, selected_item_id: 1000, total: MUSIC[0].tracks.length, shuffled: false, items: MUSIC[0].tracks.map((_, k) => ({ ...item(k * N), item_id: 1000 + k })) }
 type QueueAsk = { kind: string; key?: number | null; rating_keys?: number[] | null; shuffle?: boolean; start_rating_key?: number | null }
@@ -140,6 +140,13 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     const shown = all.filter((s) => !mine || s.artists.length).sort((a, b) => Number(!a.artists.length) - Number(!b.artists.length))
     return { enabled: true, stories: shown.map((s) => ({ id: s.id, title: s.title, link: 'https://example.com', summary: null, site: s.site, published_at: new Date(Date.now() - s.hours * 3600_000).toISOString(), picture: false, artists: s.artists })) }
   }],
+  [/^\/api\/news\/sources$/, 'GET', () => [
+    { id: 1, name: 'The Guardian (Music)', yours: false, left_out: false },
+    { id: 2, name: 'NME', yours: false, left_out: false },
+    { id: 3, name: 'Stereogum', yours: false, left_out: true },
+    { id: 4, name: 'Pitchfork', yours: false, left_out: false },
+    { id: 5, name: 'Consequence', yours: false, left_out: false },
+  ]],
   // Heard so far.
   [/^\/api\/servers\/1\/library\/heard$/, 'GET', () => ({ heard: 35912, songs: 94498, share: 38, artists_heard: 812, artists: 1367, albums_heard: 4120, albums: 7790 })],
   // Plex's collections.
@@ -159,16 +166,16 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     charts: ['billboard', 'uk', 'se'],
     pending: false,
     library: [
+      { kind: 'album', year: 2019, years: 7, title: MUSIC[5].title, artist: ARTISTS[5], rating_key: 205, artist_key: 105, thumb: `/cover/${MUSIC[5].title}` },
       { kind: 'album', year: 2006, years: 20, title: MUSIC[2].title, artist: ARTISTS[2], rating_key: 202, artist_key: 102, thumb: `/cover/${MUSIC[2].title}` },
       { kind: 'formed', year: 1991, years: 35, title: ARTISTS[4], rating_key: 104, artist_key: 104, thumb: `/cover/${ARTISTS[4]}?round` },
       { kind: 'born', year: 1972, years: 54, title: ARTISTS[1], rating_key: 101, artist_key: 101, thumb: `/cover/${ARTISTS[1]}?round` },
-      { kind: 'album', year: 2019, years: 7, title: MUSIC[5].title, artist: ARTISTS[5], rating_key: 205, artist_key: 105, thumb: `/cover/${MUSIC[5].title}` },
     ],
     number_ones: [
       { kind: 'number_one', year: 2016, text: 'Paper Planes at Midnight', artist: 'The Lantern Kids', chart: 'billboard', link: null },
       { kind: 'number_one', year: 2016, text: 'Golden Hour Again', artist: 'Mira Holt', chart: 'uk', link: null },
       { kind: 'number_one', year: 2016, text: 'Snö i april', artist: 'Ellen Vik', chart: 'se', link: null },
-      { kind: 'number_one', year: 2006, text: 'Satellite Heart', artist: 'Nova Lane', chart: 'billboard', link: null },
+      { kind: 'number_one', year: 2006, text: 'Walk on the Mild Side', artist: ARTISTS[0], chart: 'billboard', link: null, album_key: 200, artist_key: 100 },
       { kind: 'number_one', year: 2006, text: 'Rain on the Westway', artist: 'The Harbour Lights', chart: 'uk', link: null },
       { kind: 'number_one', year: 1996, text: 'Slow Motion Summer', artist: 'Jody Blue', chart: 'billboard', link: null },
     ],

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
-import { useArtistCovers, useChooseOriginal, useCoverOriginals } from '../api/library'
+import { useArtistCovers, useChooseOriginal, useCoverOriginals, useMarkCover } from '../api/library'
 import { formatCount } from '../format'
 import { SongVersions } from './SongVersions'
 import { Tooltip } from './Tooltip'
@@ -69,7 +69,7 @@ function SourceLink({ url, source }: { url: string | null | undefined; source: s
   const label = `This cover on ${SITES[source] ?? source}`
   return (
     <Tooltip content={label} className="shrink-0">
-      <a href={url} target="_blank" rel="noreferrer" aria-label={label} className="block rounded p-0.5 text-muted hover:text-text">
+      <a href={url} target="_blank" rel="noreferrer" aria-label={label} data-no-out className="block rounded p-0.5 text-muted hover:text-text">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M14 4h6v6" />
           <path d="M20 4l-9 9" />
@@ -108,75 +108,118 @@ export function CoverOf({ serverId, trackKey, cover }: { serverId: number; track
           ))}
       </span>
       <SourceLink url={cover.cover_url ?? cover.url} source={cover.source} />
-      {choosing && <Originals serverId={serverId} trackKey={trackKey} onClose={() => setChoosing(false)} />}
+      {choosing && <CoverDialog serverId={serverId} trackKey={trackKey} onClose={() => setChoosing(false)} />}
     </span>
   )
 }
 
+const SAID: Record<string, string> = {
+  cover: 'Cover songs say it’s a cover.',
+  original: 'Cover songs say it isn’t a cover.',
+  unknown: 'Cover songs don’t know whether it’s a cover.',
+}
+
 /** The library's songs with a cover's song title, by other artists: each links to its album,
- * and admins can mark the one it's a cover of (for everyone). */
-function Originals({ serverId, trackKey, onClose }: { serverId: number; trackKey: number; onClose: () => void }) {
+ * and admins can mark the one it's a cover of (for everyone). Admins get it for any track
+ * (the track's menu: Mark as a cover…): a cover of one of them, a cover all the same, not a
+ * cover, or what they said forgotten (Cover songs look it up again). */
+export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number; trackKey: number; onClose: () => void }) {
   const found = useCoverOriginals(serverId, trackKey)
   const choose = useChooseOriginal(serverId, trackKey)
+  const mark = useMarkCover(serverId, trackKey)
   const title = found.data?.title ?? ''
   const songs = found.data?.songs ?? []
   const chosen = songs.some((s) => s.original)
+  const admin = Boolean(found.data?.can_choose)
+  const status = found.data?.status ?? 'cover'
+  const marking = admin && status !== 'cover'
+  const busy = (what: 'cover' | 'not' | 'forget') => mark.isPending && mark.variables === what
   return (
     <Dialog
-      title={title ? `Tracks called “${title}”` : 'Tracks with this title'}
-      subtitle={found.data?.can_choose ? 'In the library, by other artists: choose the one this is a cover of.' : 'In the library, by other artists.'}
+      title={marking ? 'Mark as a cover' : title ? `Tracks called “${title}”` : 'Tracks with this title'}
+      subtitle={
+        marking
+          ? `“${title}”: choose the track it’s a cover of, by another artist. It’s for everyone, and Cover songs leave it be.`
+          : admin
+            ? 'In the library, by other artists: choose the one this is a cover of.'
+            : 'In the library, by other artists.'
+      }
       onClose={onClose}
     >
       {found.isPending ? (
         <Spinner />
       ) : found.isError ? (
         <Notice tone="error">{errorMessage(found.error)}</Notice>
-      ) : songs.length === 0 ? (
-        <p className="text-sm text-muted">No other artist’s track with this title in the library.</p>
       ) : (
         <div className="space-y-3">
-          <ul className="divide-y divide-border" aria-label="Tracks with this title">
-            {songs.map((s) => (
-              <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
-                <Artwork serverId={serverId} path={s.album_thumb} title={s.album_title ?? s.title} size={96} className="size-10 shrink-0 rounded" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">
-                    {s.artist && (
-                      <>
-                        <ArtistLink serverId={serverId} name={s.artist} ratingKey={s.artist_rating_key} />
-                        {' · '}
-                      </>
+          {songs.length === 0 ? (
+            <p className="text-sm text-muted">No other artist’s track with this title in the library.</p>
+          ) : (
+            <ul className="divide-y divide-border" aria-label="Tracks with this title">
+              {songs.map((s) => (
+                <li key={s.rating_key} className="flex items-center gap-3 py-2 text-sm">
+                  <Artwork serverId={serverId} path={s.album_thumb} title={s.album_title ?? s.title} size={96} className="size-10 shrink-0 rounded" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {s.artist && (
+                        <>
+                          <ArtistLink serverId={serverId} name={s.artist} ratingKey={s.artist_rating_key} />
+                          {' · '}
+                        </>
+                      )}
+                      {s.title}
+                    </span>
+                    {s.album_rating_key && (
+                      <Link
+                        to={`/library/albums/${s.album_rating_key}`}
+                        className="block truncate text-xs text-muted hover:text-text hover:underline"
+                        {...menuProps({ kind: 'album', serverId, key: s.album_rating_key, title: s.album_title ?? 'Album', artist: s.artist, artistKey: s.artist_rating_key, thumb: s.album_thumb })}
+                      >
+                        {[s.album_title, s.year].filter(Boolean).join(' · ')}
+                      </Link>
                     )}
-                    {s.title}
                   </span>
-                  {s.album_rating_key && (
-                    <Link
-                      to={`/library/albums/${s.album_rating_key}`}
-                      className="block truncate text-xs text-muted hover:text-text hover:underline"
-                      {...menuProps({ kind: 'album', serverId, key: s.album_rating_key, title: s.album_title ?? 'Album', artist: s.artist, artistKey: s.artist_rating_key, thumb: s.album_thumb })}
-                    >
-                      {[s.album_title, s.year].filter(Boolean).join(' · ')}
-                    </Link>
+                  {s.original ? (
+                    <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">The original</span>
+                  ) : (
+                    admin && (
+                      <Button size="xs" variant="ghost" busy={choose.isPending && choose.variables === s.rating_key} onClick={() => choose.mutate(s.rating_key)}>
+                        This is the original
+                      </Button>
+                    )
                   )}
-                </span>
-                {s.original ? (
-                  <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">The original</span>
-                ) : (
-                  found.data.can_choose && (
-                    <Button size="xs" variant="ghost" busy={choose.isPending && choose.variables === s.rating_key} onClick={() => choose.mutate(s.rating_key)}>
-                      This is the original
-                    </Button>
-                  )
-                )}
-              </li>
-            ))}
-          </ul>
-          {chosen && found.data.can_choose && (
-            <Button size="xs" variant="ghost" busy={choose.isPending && choose.variables === null} onClick={() => choose.mutate(null)}>
-              None of these
-            </Button>
+                </li>
+              ))}
+            </ul>
           )}
-          {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
+          {admin && (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs text-muted">{found.data.by_hand ? 'Marked by hand.' : SAID[status]}</p>
+              <div className="flex flex-wrap gap-2">
+                {status === 'cover' && chosen && (
+                  <Button size="xs" variant="ghost" busy={choose.isPending && choose.variables === null} onClick={() => choose.mutate(null)}>
+                    None of these
+                  </Button>
+                )}
+                {status !== 'cover' && (
+                  <Button size="xs" variant="ghost" busy={busy('cover')} onClick={() => mark.mutate('cover')}>
+                    A cover, of none of these
+                  </Button>
+                )}
+                {!(status === 'original' && found.data.by_hand) && (
+                  <Button size="xs" variant="ghost" busy={busy('not')} onClick={() => mark.mutate('not')}>
+                    Not a cover
+                  </Button>
+                )}
+                {found.data.by_hand && (
+                  <Button size="xs" variant="ghost" busy={busy('forget')} onClick={() => mark.mutate('forget')}>
+                    Forget it: let Cover songs say
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          {(choose.isError || mark.isError) && <Notice tone="error">{errorMessage(choose.error ?? mark.error)}</Notice>}
         </div>
       )}
     </Dialog>

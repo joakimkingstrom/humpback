@@ -577,15 +577,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artists": {
+    "/api/servers/{server_id}/library/tracklists": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Artists */
-        get: operations["list_artists_api_servers__server_id__library_artists_get"];
+        /**
+         * Tracklists
+         * @description The track lists of these albums (titles, lengths, disc and number) and their record
+         *     labels, in album order:
+         *     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
+         *     flipped album's back plays).
+         */
+        get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tracks/{rating_key}/originals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cover Originals
+         * @description For a cover: the library's songs with its song's title by other artists, any of which
+         *     an admin can choose as its original (MusicBrainz covers don't name one). Admins get them
+         *     for any track, to mark it as a cover.
+         */
+        get: operations["cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tracks/{rating_key}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Cover Original
+         * @description Choose a cover's original among the library's songs of its title (admins), or none:
+         *     for everyone, as Cover songs' answers are. Any track can be marked as a cover this way,
+         *     or as not one (`cover`: false); Cover songs leave what's marked by hand.
+         */
+        put: operations["choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put"];
+        post?: never;
+        /**
+         * Forget Cover Mark
+         * @description Forget a track's cover marked by hand (admins): Cover songs look it up again.
+         */
+        delete: operations["forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tracks/{rating_key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Song Versions
+         * @description Every release of the song by the same artist: remasters, live, demo and other
+         *     versions (the same title without its bracketed or dashed suffix), oldest first.
+         */
+        get: operations["song_versions_api_servers__server_id__library_tracks__rating_key__versions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -637,27 +712,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Tags
-         * @description Tags of the artists in your libraries (on the artist or one of their albums),
-         *     counted by artist, most common first.
-         */
-        get: operations["list_tags_api_servers__server_id__library_tags_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/library/recent": {
         parameters: {
             query?: never;
@@ -678,19 +732,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tags/{tag_id}": {
+    "/api/servers/{server_id}/library/albums/{rating_key}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Tag
-         * @description A genre's, style's or mood's page: the artists and albums with it, and the tags
-         *     most often found with it.
-         */
-        get: operations["get_tag_api_servers__server_id__library_tags__tag_id__get"];
+        /** Get Album */
+        get: operations["get_album_api_servers__server_id__library_albums__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -699,7 +749,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/search": {
+    "/api/servers/{server_id}/library/albums/{rating_key}/video": {
         parameters: {
             query?: never;
             header?: never;
@@ -707,11 +757,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search Library
-         * @description Artists, albums and songs whose names contain the text (names starting with it first,
-         *     then the most popular), for the header's search.
+         * Album Video
+         * @description The album's video cover (a copy the scan keeps), streamed with range requests.
          */
-        get: operations["search_library_api_servers__server_id__library_search_get"];
+        get: operations["album_video_api_servers__server_id__library_albums__rating_key__video_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Artists */
+        get: operations["list_artists_api_servers__server_id__library_artists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -821,7 +887,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/tracklists": {
+    "/api/servers/{server_id}/library/artist-links": {
         parameters: {
             query?: never;
             header?: never;
@@ -829,13 +895,32 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Tracklists
-         * @description The track lists of these albums (titles, lengths, disc and number) and their record
-         *     labels, in album order:
-         *     the backs of the sleeves in Library → Albums' and the artist page's crate (a song on a
-         *     flipped album's back plays).
+         * Artist Links
+         * @description Islands: the artists with the fewest similar artists in the library (the ones played
+         *     most first); hubs: the most. For Play's home.
          */
-        get: operations["tracklists_api_servers__server_id__library_tracklists_get"];
+        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sounds Like
+         * @description Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
+         *     closest first; none without it. (Similar artists, by listeners, are the artist's own.)
+         */
+        get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -905,148 +990,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/library/artist-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Artist Links
-         * @description Islands: the artists with the fewest similar artists in the library (the ones played
-         *     most first); hubs: the most. For Play's home.
-         */
-        get: operations["artist_links_api_servers__server_id__library_artist_links_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/artists/{rating_key}/sounds-like": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Sounds Like
-         * @description Artists in the library that sound like this one, by Plex's sonic analysis (Plex Pass),
-         *     closest first; none without it. (Similar artists, by listeners, are the artist's own.)
-         */
-        get: operations["sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/albums/{rating_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Album */
-        get: operations["get_album_api_servers__server_id__library_albums__rating_key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/originals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cover Originals
-         * @description For a cover: the library's songs with its song's title by other artists, any of which
-         *     an admin can choose as its original (MusicBrainz covers don't name one).
-         */
-        get: operations["cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/original": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Choose Cover Original
-         * @description Choose a cover's original among the library's songs of its title (admins), or none:
-         *     for everyone, as Cover songs' answers are.
-         */
-        put: operations["choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/tracks/{rating_key}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Song Versions
-         * @description Every release of the song by the same artist: remasters, live, demo and other
-         *     versions (the same title without its bracketed or dashed suffix), oldest first.
-         */
-        get: operations["song_versions_api_servers__server_id__library_tracks__rating_key__versions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/library/albums/{rating_key}/video": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Album Video
-         * @description The album's video cover (a copy the scan keeps), streamed with range requests.
-         */
-        get: operations["album_video_api_servers__server_id__library_albums__rating_key__video_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/image": {
         parameters: {
             query?: never;
@@ -1061,6 +1004,69 @@ export interface paths {
          *     Only Plex library artwork paths are accepted; this is not a general-purpose proxy.
          */
         get: operations["image_api_servers__server_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Library
+         * @description Artists, albums and songs whose names contain the text (names starting with it first,
+         *     then the most popular), for the header's search.
+         */
+        get: operations["search_library_api_servers__server_id__library_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tags
+         * @description Tags of the artists in your libraries (on the artist or one of their albums),
+         *     counted by artist, most common first.
+         */
+        get: operations["list_tags_api_servers__server_id__library_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/library/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tag
+         * @description A genre's, style's or mood's page: the artists and albums with it, and the tags
+         *     most often found with it.
+         */
+        get: operations["get_tag_api_servers__server_id__library_tags__tag_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5374,6 +5380,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/news/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sources
+         * @description The feeds your news comes from (the server's, then your own), each with whether you've
+         *     left it out (a news widget's cog; kept in `Preferences.news_left_out`).
+         */
+        get: operations["sources_api_news_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/news/mine": {
         parameters: {
             query?: never;
@@ -8782,12 +8809,18 @@ export interface components {
              * @description The library song that's the original; None: none of them (no artist).
              */
             rating_key: number | null;
+            /**
+             * Cover
+             * @description False: it isn't a cover (the artist's own song), whatever the sources say.
+             * @default true
+             */
+            cover: boolean;
         };
         /** CoverOriginalsOut */
         CoverOriginalsOut: {
             /**
              * Title
-             * @description The song the cover is of.
+             * @description The song the cover is of (or, not one yet, the track's).
              */
             title: string;
             /**
@@ -8800,6 +8833,19 @@ export interface components {
              * @description The user may choose the original (admins).
              */
             can_choose: boolean;
+            /**
+             * Status
+             * @description A cover, not one (the artist's own song), or not known (not looked up, or the sources don't know it).
+             * @default cover
+             * @enum {string}
+             */
+            status: "cover" | "original" | "unknown";
+            /**
+             * By Hand
+             * @description An admin said so (Cover songs leave it).
+             * @default false
+             */
+            by_hand: boolean;
         };
         /** CoverRenderIn */
         CoverRenderIn: {
@@ -12422,6 +12468,30 @@ export interface components {
             stories: components["schemas"]["NewsStoryOut"][];
         };
         /**
+         * NewsSourceOut
+         * @description A feed your news comes from (the server's and your own, those switched on), and whether
+         *     you've left it out.
+         */
+        NewsSourceOut: {
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @description Its title, else its site.
+             */
+            name: string;
+            /**
+             * Yours
+             * @description One of your own feeds.
+             */
+            yours: boolean;
+            /**
+             * Left Out
+             * @description Left out of your news (Preferences.news_left_out).
+             */
+            left_out: boolean;
+        };
+        /**
          * NewsStoryOut
          * @description A news story: its headline, where it's from and when, and the library's artists it's
          *     about (by their names in the headline).
@@ -13470,6 +13540,11 @@ export interface components {
                 [key: string]: components["schemas"]["HomeBox"];
             };
             /**
+             * News Left Out
+             * @description Play's news widgets: the feeds (by id) whose stories you've left out.
+             */
+            news_left_out?: number[];
+            /**
              * Today Charts
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).
              */
@@ -13676,6 +13751,11 @@ export interface components {
             artist: string | null;
             /** Album */
             album: string | null;
+            /**
+             * Year
+             * @description Its album's year.
+             */
+            year?: number | null;
             /** Album Rating Key */
             album_rating_key: number | null;
             /** Artist Rating Key */
@@ -16261,6 +16341,16 @@ export interface components {
              * @description Its Wikipedia page.
              */
             link?: string | null;
+            /**
+             * Album Key
+             * @description A number one in your library: the album it's on.
+             */
+            album_key?: number | null;
+            /**
+             * Artist Key
+             * @description A number one's artist, when they're in your library.
+             */
+            artist_key?: number | null;
         };
         /** TopItemOut */
         TopItemOut: {
@@ -16357,6 +16447,12 @@ export interface components {
             items: components["schemas"]["TrackRow"][];
             /** Total */
             total: number;
+            /**
+             * Every
+             * @description How many tracks those listed are, every version of each song counted (the same as `total` when each version is listed).
+             * @default 0
+             */
+            every: number;
             /** Offset */
             offset: number;
             /** Limit */
@@ -16457,6 +16553,12 @@ export interface components {
             /** Plays */
             plays: number;
             /**
+             * Recent Plays
+             * @description Listens in the last 30 days (your history, Plex plays and imports).
+             * @default 0
+             */
+            recent_plays: number;
+            /**
              * Last Played
              * @description In Plex, or in your listens.
              */
@@ -16529,12 +16631,25 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
+            id: "number" | "title" | "artist" | "album" | "year" | "length" | "plays" | "recent" | "last_played" | "rating" | "added" | "popularity" | "genre" | "format" | "size" | "lyrics" | "cover";
             /**
              * Width
              * @description In pixels.
              */
             width: number;
+        };
+        /**
+         * TracksSortKey
+         * @description A further sort on the Tracks page (shift-click a column's header).
+         */
+        TracksSortKey: {
+            /** Sort */
+            sort: string;
+            /**
+             * Desc
+             * @default false
+             */
+            desc: boolean;
         };
         /**
          * TracksView
@@ -16553,6 +16668,11 @@ export interface components {
              * @default false
              */
             desc: boolean;
+            /**
+             * Then
+             * @description Sorted further by these, in turn.
+             */
+            then?: components["schemas"]["TracksSortKey"][];
         };
         /**
          * Transform
@@ -17719,14 +17839,10 @@ export interface operations {
             };
         };
     };
-    list_artists_api_servers__server_id__library_artists_get: {
+    tracklists_api_servers__server_id__library_tracklists_get: {
         parameters: {
-            query?: {
-                q?: string | null;
-                tag?: number | null;
-                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
-                offset?: number;
-                limit?: number;
+            query: {
+                albums: number[];
             };
             header?: never;
             path: {
@@ -17742,7 +17858,139 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ArtistPage"];
+                    "application/json": components["schemas"]["TracklistsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOriginalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverOriginalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOriginalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_cover_mark_api_servers__server_id__library_tracks__rating_key__original_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOriginalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    song_versions_api_servers__server_id__library_tracks__rating_key__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongVersionsOut"];
                 };
             };
             /** @description Validation Error */
@@ -17830,40 +18078,6 @@ export interface operations {
             };
         };
     };
-    list_tags_api_servers__server_id__library_tags_get: {
-        parameters: {
-            query?: {
-                kind?: "genre" | "mood" | "style" | "country";
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     recently_added_api_servers__server_id__library_recent_get: {
         parameters: {
             query?: {
@@ -17898,15 +18112,16 @@ export interface operations {
             };
         };
     };
-    get_tag_api_servers__server_id__library_tags__tag_id__get: {
+    get_album_api_servers__server_id__library_albums__rating_key__get: {
         parameters: {
             query?: {
-                sort?: "plays" | "rating" | "year" | "name";
+                /** @description IANA time zone for yearly counts */
+                tz?: string;
             };
             header?: never;
             path: {
                 server_id: number;
-                tag_id: number;
+                rating_key: number;
             };
             cookie?: never;
         };
@@ -17918,7 +18133,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TagDetail"];
+                    "application/json": components["schemas"]["AlbumDetail"];
                 };
             };
             /** @description Validation Error */
@@ -17932,10 +18147,46 @@ export interface operations {
             };
         };
     };
-    search_library_api_servers__server_id__library_search_get: {
+    album_video_api_servers__server_id__library_albums__rating_key__video_get: {
         parameters: {
-            query: {
-                q: string;
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_artists_api_servers__server_id__library_artists_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: number | null;
+                sort?: "title" | "popularity" | "plays" | "rating" | "added" | "country";
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -17951,7 +18202,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LibrarySearchOut"];
+                    "application/json": components["schemas"]["ArtistPage"];
                 };
             };
             /** @description Validation Error */
@@ -18128,10 +18379,11 @@ export interface operations {
             };
         };
     };
-    tracklists_api_servers__server_id__library_tracklists_get: {
+    artist_links_api_servers__server_id__library_artist_links_get: {
         parameters: {
-            query: {
-                albums: number[];
+            query?: {
+                order?: "islands" | "hubs";
+                limit?: number;
             };
             header?: never;
             path: {
@@ -18147,7 +18399,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TracklistsOut"];
+                    "application/json": components["schemas"]["ArtistLinksOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarArtistOut"][];
                 };
             };
             /** @description Validation Error */
@@ -18255,239 +18539,6 @@ export interface operations {
             };
         };
     };
-    artist_links_api_servers__server_id__library_artist_links_get: {
-        parameters: {
-            query?: {
-                order?: "islands" | "hubs";
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArtistLinksOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sounds_like_api_servers__server_id__library_artists__rating_key__sounds_like_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SimilarArtistOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_album_api_servers__server_id__library_albums__rating_key__get: {
-        parameters: {
-            query?: {
-                /** @description IANA time zone for yearly counts */
-                tz?: string;
-            };
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlbumDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cover_originals_api_servers__server_id__library_tracks__rating_key__originals_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverOriginalsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    choose_cover_original_api_servers__server_id__library_tracks__rating_key__original_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CoverOriginalIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverOriginalsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    song_versions_api_servers__server_id__library_tracks__rating_key__versions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SongVersionsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    album_video_api_servers__server_id__library_albums__rating_key__video_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "video/mp4": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     image_api_servers__server_id__image_get: {
         parameters: {
             query: {
@@ -18522,6 +18573,107 @@ export interface operations {
             };
         };
     };
+    search_library_api_servers__server_id__library_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tags_api_servers__server_id__library_tags_get: {
+        parameters: {
+            query?: {
+                kind?: "genre" | "mood" | "style" | "country";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tag_api_servers__server_id__library_tags__tag_id__get: {
+        parameters: {
+            query?: {
+                sort?: "plays" | "rating" | "year" | "name";
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tracks_api_servers__server_id__library_tracks_get: {
         parameters: {
             query?: {
@@ -18542,8 +18694,10 @@ export interface operations {
                 versions?: "one" | "all";
                 /** @description Only this track's versions (the same artist and title without its bracketed or dashed suffix), oldest first, the track itself among them. */
                 versions_of?: number | null;
-                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size";
+                sort?: "title" | "artist" | "album" | "year" | "length" | "plays" | "last_played" | "rating" | "added" | "popularity" | "format" | "size" | "recent";
                 desc?: boolean;
+                /** @description Sorted further by these, in turn, when the sort ties: a column, ":desc" for most first ("year", "plays:desc"). */
+                then?: string[];
                 offset?: number;
                 limit?: number;
             };
@@ -26339,6 +26493,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_news_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSourceOut"][];
                 };
             };
         };

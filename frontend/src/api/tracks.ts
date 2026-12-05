@@ -8,6 +8,8 @@ import type { components, operations } from './schema'
 export type TrackRow = components['schemas']['TrackRow']
 export type TrackListPage = components['schemas']['TrackListPage']
 export type TracksView = components['schemas']['TracksView']
+/** A further sort (a shift-clicked header). */
+export type SortKey = components['schemas']['TracksSortKey']
 export type ColumnId = components['schemas']['TracksColumn']['id']
 type Query = NonNullable<operations['list_tracks_api_servers__server_id__library_tracks_get']['parameters']['query']>
 export type TrackSort = NonNullable<Query['sort']>
@@ -40,12 +42,13 @@ const trackKeys = {
 
 /** The pages with these rows in them (and always the first: it has the total and the file
  * types), keyed by page number. */
-export function useTrackPages(serverId: number, filters: TrackFilters, sort: TrackSort, desc: boolean, pages: number[]) {
+export function useTrackPages(serverId: number, filters: TrackFilters, sort: TrackSort, desc: boolean, further: SortKey[], pages: number[]) {
   const wanted = [...new Set([0, ...pages])]
+  const then = further.map((k) => (k.desc ? `${k.sort}:desc` : k.sort))
   const results = useQueries({
     queries: wanted.map((page) => ({
-      queryKey: [...trackKeys.all(serverId), filters, sort, desc, page],
-      queryFn: () => fetchTracks(serverId, { ...filters, sort, desc, offset: page * PAGE, limit: PAGE }),
+      queryKey: [...trackKeys.all(serverId), filters, sort, desc, then, page],
+      queryFn: () => fetchTracks(serverId, { ...filters, sort, desc, then, offset: page * PAGE, limit: PAGE }),
       staleTime: 60_000,
     })),
   })

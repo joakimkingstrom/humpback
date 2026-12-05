@@ -64,6 +64,12 @@ it('shows each widget in its own card, at its size', async () => {
   // (As many covers as fit: here, with nothing measured, all of them.)
   await waitFor(() => expect(within(added).getAllByRole('listitem')).toHaveLength(8))
   expect(await within(yearAgo).findByText('Nothing played this week last year.')).toBeTruthy()
+  // Two titles lead to more of the same: On repeat to the tracks by their plays these 30 days,
+  // Rediscover to Play's own page. The others are plain titles.
+  const title = (name: string) => within(screen.getByRole('region', { name })).queryByRole('link', { name })
+  if (screen.queryByRole('region', { name: 'On repeat' })) expect(title('On repeat')).toHaveAttribute('href', '/play/tracks?sort=recent')
+  if (screen.queryByRole('region', { name: 'Rediscover' })) expect(title('Rediscover')).toHaveAttribute('href', '/play/rediscover')
+  expect(title('Recently added')).toBeNull()
 })
 
 it('edits in place: add at the top, size, and reset (asked first)', async () => {
@@ -179,4 +185,22 @@ it('keeps a sideways list at its start until it is scrolled', async () => {
   list.scrollLeft = 300
   list.dispatchEvent(new Event('load'))
   expect(list.scrollLeft).toBe(300)
+})
+
+it('lets a tall widget have two beside it, one above the other', async () => {
+  prefs = { play_home: ['added', 'yearago', 'hubs'], play_home_boxes: { added: { w: 4, h: 1 }, yearago: { w: 2, h: 2 }, hubs: { w: 4, h: 1 } } }
+  show()
+  // (As many of the grid's rows as it's tall: the others take one each.)
+  expect((await screen.findByRole('region', { name: 'A year ago' })).style.gridRow).toBe('span 2')
+  expect(screen.getByRole('region', { name: 'Recently added' }).style.gridRow).toBe('span 1')
+})
+
+it("shows a widget's cog only while the page is being edited", async () => {
+  prefs = { play_home: ['todaynumberones'] }
+  show()
+  await screen.findByRole('region', { name: 'Number ones on this day' })
+  expect(screen.queryByRole('button', { name: 'Number ones on this day: settings' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: "Change what's here" }))
+  fireEvent.click(screen.getByRole('button', { name: 'Number ones on this day: settings' }))
+  expect(screen.getByRole('dialog', { name: 'Number ones on this day: settings' })).toBeTruthy()
 })

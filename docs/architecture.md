@@ -52,12 +52,13 @@ plekstender/                         # repo
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions
 │       ├── worker.py                # procrastinate app + periodic tasks
-│       ├── api/                     # FastAPI app, middleware, routes, schemas
+│       ├── api/                     # FastAPI app, middleware, routes and schemas (packages by area where they grew)
 │       ├── auth/                    # access policy, sessions, the setup code
-│       ├── db/                      # SQLAlchemy 2.0 models, instance settings
+│       ├── db/                      # SQLAlchemy 2.0 models (a package by area), instance settings
 │       ├── plex/                    # plex.tv + Plex server clients, connection picker
 │       ├── security/                # token encryption, signing
 │       ├── sync/                    # library mirror
+│       ├── library/                 # what queries on the mirror share: who sees what, how plays count
 │       ├── ratings/                 # rating queues, rating writes
 │       ├── history/                 # listening history: Plex play capture, imports, scrobbling, stats
 │       ├── artwork/                 # artist images and album covers; the safe outbound fetcher
@@ -136,10 +137,36 @@ Some features only work when the app runs next to the Plex server:
 
 The UI hides or disables features based on these flags rather than failing.
 
+## More than one web process
+
+`WEB_WORKERS` (1 by default) runs the web app as that many processes: uvicorn starts them,
+shares the port between them, and brings back any that stops. One process uses one core at
+most and serves about 25 people clicking at the same moment; past that, pages slow down.
+More processes move the limit to the database, so they pay off for as long as Postgres has
+cores to spare.
+
+What a process used to keep in its own memory, and all of them have to agree on, is shared
+through the database (`plekstender/shared.py`):
+
+| What | How it's shared |
+|---|---|
+| One writer per play queue | `shared.lock`: a Postgres advisory lock, held for the edit |
+| Converting a track, making an Apple TV screen | `shared.lock` per file: one process makes it, the others wait and find it made. Each writes to a file of its own until it's whole |
+| Requests to MusicBrainz, AcoustID, LRCLIB, Nominatim, Ticketmaster and setlist.fm | `shared.gate`: the next free moment is handed out by the database (`rate_gates`), so the web processes and the worker keep to each service's limit together (before, each process kept to it alone) |
+| A share link's allowance for the day, and its counts of plays and openings | Columns and a small table (`share_links.bytes_today`, `share_visitors.opened_at`, `share_play_starts`), decided in the statement that notes them |
+| The setup code, Tailscale's serving, the watch on a disconnect | One process does them: the first to ask (`shared.leading`) |
+| The Tailscale address | Learnt from the database by the processes that didn't see it added |
+| The connection pool | `DB_POOL_SIZE` and `DB_POOL_OVERFLOW` are the web app's in all: each process takes its share |
+
+What stays each process's own, on purpose: caches (each fills its own, and they expire); the
+rate limits on the API's routes (guards against runaway use, not exact quotas: with W
+processes someone can make up to W times as many requests of a kind); and how many
+conversions run at once (two per process).
+
 ## Database connections
 
 The web app and the worker each keep a pool of connections (`DB_POOL_SIZE`, 10, and up to
-`DB_POOL_OVERFLOW`, 20, more when busy). Both turn JIT off on their own connections
+`DB_POOL_OVERFLOW`, 20, more when busy); the web app's processes share theirs between them. Both turn JIT off on their own connections
 (compiling a query costs more than it saves at these sizes), whatever Postgres is used. The
 web app also stops a statement that has run for `DB_STATEMENT_TIMEOUT` seconds (60; 0 for
 never); the worker's jobs aren't limited.

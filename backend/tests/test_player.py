@@ -434,7 +434,8 @@ async def test_an_items_own_radio(app: FastAPI, plex: FakePlex) -> None:
 
 
 async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex) -> None:
-    """For the app's colours from what's playing: each song's album colour, when worked out."""
+    """For the app's colours from what's playing: each song's album colour, when worked out;
+    and its album's year, shown after the album's title."""
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
         server_id = (await db.scalars(select(PlexServer.id))).one()
@@ -453,9 +454,9 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
         json={"kind": "songs", "rating_keys": [300, 302]},
         headers=HEAD,
     )
-    assert [(i["rating_key"], i["colour"]) for i in q.json()["items"]] == [
-        (300, "#3e63dd"),
-        (302, None),
+    assert [(i["rating_key"], i["colour"], i["year"]) for i in q.json()["items"]] == [
+        (300, "#3e63dd", 1997),
+        (302, None, 2017),
     ]
 
 
@@ -622,8 +623,9 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
         songs = {t.rating_key: t for t in await db.scalars(select(Track))}
         now = dt.datetime.now(dt.UTC)
         db.add_all([
+            # (Say it were a cover of Portishead's Glory Box: the original's in the library.)
             SongCover(artist_key=songs[302].artist_key, title_norm=songs[302].title_norm,
-                      status="cover", original_artist="Joni Mitchell", original_title="River",
+                      status="cover", original_artist="Portishead", original_title="Glory Box",
                       original_url="https://secondhandsongs.com/work/1", checked_at=now),
             SongCover(artist_key=songs[303].artist_key, title_norm=songs[303].title_norm,
                       status="cover", original_artist=None, checked_at=now),
@@ -631,8 +633,10 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
         await db.commit()
     queue = await _album_queue(owner, f"/api/servers/{sid}/player/queues")
     found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
-    assert found[302]["artist"] == "Joni Mitchell" and found[302]["title"] == "River"
+    assert found[302]["artist"] == "Portishead" and found[302]["title"] == "Glory Box"
     assert found[303] is None
+    # Where the original is in the library (Now playing's note links there).
+    assert (found[302]["artist_rating_key"], found[302]["original_album_rating_key"]) == (101, 202)
 
 
 async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:

@@ -358,6 +358,12 @@ function arc(cx: number, cy: number, outer: number, inner: number, a: number, b:
   return `M${point(outer, a)}A${outer},${outer} 0 ${large} 1 ${point(outer, b)}L${point(inner, b)}A${inner},${inner} 0 ${large} 0 ${point(inner, a)}Z`
 }
 
+/** The size (px) of the number in a donut's hole: 24 at most, smaller when it has more
+ * characters than fit across the hole (a digit of the display font is about 0.6 of its size). */
+export function centreSize(text: string, hole: number): number {
+  return Math.max(12, Math.min(24, Math.floor((hole - 12) / (text.length * 0.6))))
+}
+
 /**
  * One whole split into a few parts, as a ring: slices in their given order, a 2px gap in
  * the surface colour between them, and a legend with each part's share and count (which
@@ -417,7 +423,10 @@ export function Donut({
         </svg>
         {center && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="font-display text-2xl font-bold tabular-nums">{center.value}</span>
+            {/* (As large as fits the hole: "100,605" is wider than "1,204".) */}
+            <span className="font-display font-bold leading-8 tabular-nums" style={{ fontSize: centreSize(String(center.value), inner * 2) }}>
+              {center.value}
+            </span>
             <span className="max-w-20 text-[11px] leading-tight text-muted">{center.label}</span>
           </div>
         )}

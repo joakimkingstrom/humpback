@@ -30,6 +30,8 @@ def cmd_web(_: argparse.Namespace) -> int:
         proxy_headers=True,
         log_config=None,
         server_header=False,
+        # (More than one: uvicorn starts them and brings back any that stops.)
+        workers=settings.web_workers if settings.web_workers > 1 else None,
     )
     return 0
 

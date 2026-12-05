@@ -509,8 +509,9 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
         (3200, "Isaac Hayes", 1969, False),
         (3201, "Radiohead", 1997, False),
     ]  # not Portishead's own
-    not_a_cover = await owner.get(f"/api/servers/{sid}/library/tracks/301/originals")
-    assert not_a_cover.status_code == 404
+    # Not a cover: an admin gets its title's songs all the same (to mark it as one).
+    not_a_cover = (await owner.get(f"/api/servers/{sid}/library/tracks/301/originals")).json()
+    assert (not_a_cover["status"], not_a_cover["by_hand"]) == ("unknown", False)
 
     chosen = await owner.put(f"{base}/original", json={"rating_key": 3200}, headers=CSRF)
     assert chosen.status_code == 200, chosen.text
@@ -532,12 +533,76 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
     await run_queued_syncs()
     seen = (await friend.get(f"/api/servers/{friend_sid}/library/tracks/304/originals")).json()
     assert seen["can_choose"] is False
+    not_theirs = await friend.get(f"/api/servers/{friend_sid}/library/tracks/301/originals")
+    assert not_theirs.status_code == 404
     refused = await friend.put(
         f"/api/servers/{friend_sid}/library/tracks/304/original",
         json={"rating_key": 3200},
         headers=CSRF,
     )
     assert refused.status_code == 403
+
+
+async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
+    """An admin marks a track as a cover of another (for everyone), or as not one; Cover songs
+    leave it be, until it's forgotten."""
+    from tests.fakes import _album, _artist, _track
+
+    lib = plex.library
+    for item in (
+        _artist(120, "Isaac Hayes"),
+        _album(220, "Hot Buttered Soul", 120, 1969),
+        _track(3200, "Glory Box", 220, 120, 1, 10),
+        _track(3201, "Glory Box (Live)", 200, 100, 14, 10),  # Radiohead's
+    ):
+        lib.items[int(item["ratingKey"])] = item
+    lib.items[3200]["grandparentTitle"] = "Isaac Hayes"
+    lib.items[3201]["grandparentTitle"] = "Radiohead"
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/library/tracks/3201"
+    before = (await owner.get(f"{base}/originals")).json()
+    assert (before["status"], before["title"]) == ("unknown", "Glory Box (Live)")
+    assert [s["rating_key"] for s in before["songs"]] == [3200, 304]  # (and Portishead's)
+
+    marked = await owner.put(f"{base}/original", json={"rating_key": 3200}, headers=CSRF)
+    assert marked.status_code == 200, marked.text
+    got = marked.json()
+    assert (got["status"], got["by_hand"], [s["original"] for s in got["songs"]]) == (
+        "cover", True, [True, False],
+    )  # fmt: skip
+    album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
+    live = next(t for t in album["tracks"] if t["rating_key"] == 3201)
+    assert (live["cover_of"]["artist"], live["cover_of"]["source"]) == ("Isaac Hayes", "manual")
+    # Cover songs' answers don't go over it.
+    async with get_sessionmaker()() as db:
+        key = (
+            await db.execute(
+                select(SongCover.artist_key, SongCover.title_norm).where(
+                    SongCover.source == "manual"
+                )
+            )
+        ).one()
+        await cover_songs._save(
+            db,
+            key[0],
+            key[1],
+            cover_songs.Found(status="original", requests=0),
+            ["secondhandsongs"],
+        )
+        row = await db.get(SongCover, tuple(key))
+        assert row is not None and (row.status, row.source) == ("cover", "manual")
+
+    # Not a cover, whatever the sources say; then forgotten: looked up again.
+    no = (
+        await owner.put(f"{base}/original", json={"rating_key": None, "cover": False}, headers=CSRF)
+    ).json()
+    assert (no["status"], no["by_hand"], [s["original"] for s in no["songs"]]) == (
+        "original", True, [False, False],
+    )  # fmt: skip
+    gone = (await owner.delete(f"{base}/original", headers=CSRF)).json()
+    assert (gone["status"], gone["by_hand"]) == ("unknown", False)
+    async with get_sessionmaker()() as db:
+        assert await db.get(SongCover, tuple(key)) is None
 
 
 async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakePlex) -> None:

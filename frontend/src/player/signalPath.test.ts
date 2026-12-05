@@ -64,3 +64,13 @@ it('says when a track is levelled', () => {
   expect(summary(flac, out, null, true, -7.6)).toBe('Lossless all the way, and levelled to the same loudness as the rest')
   expect(summary(flac, { ...out, sampleRate: 48000 }, null, true, -7.6)).toBe('Lossless, but not bit-perfect (resampled)')
 })
+
+it('says when the equaliser is on', () => {
+  const browser = signalPath(flac, out, null, null, true)[2]
+  expect(browser).toEqual({ name: 'Browser', text: 'Decoded at 44.1 kHz, as it is; equalised', changed: false, better: true })
+  expect(signalPath(flac, out, null, -7.6, true)[2].text).toBe('Decoded at 44.1 kHz, as it is; levelled to the same loudness as the rest (−7.6 dB); equalised')
+  expect(summary(flac, out, null, true, null, true)).toBe('Lossless all the way, and equalised')
+  expect(summary(flac, out, null, true, -7.6, true)).toBe('Lossless all the way, levelled to the same loudness as the rest, and equalised')
+  expect(summary(flac, { ...out, sampleRate: 48000 }, null, true, null, true)).toBe('Lossless, but not bit-perfect (resampled)')
+  expect(signalPath(flac, out)[2].text).not.toContain('equalised')
+})

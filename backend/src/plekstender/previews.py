@@ -226,7 +226,8 @@ async def make_clip(
     """Cut the clip to `target`; returns the intro's leading silence in ms."""
     exe = ffmpeg_exe(settings)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
-    partial = target.with_suffix(".part.m4a")
+    # (Each process writes a file of its own until it's whole.)
+    partial = target.with_suffix(f".{os.getpid()}.part.m4a")
     async with _semaphore:
         code, log_text = await _run_piped(exe, client, part_key, partial)
         if code != 0 or not partial.exists() or partial.stat().st_size == 0:

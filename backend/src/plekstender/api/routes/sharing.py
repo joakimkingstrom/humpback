@@ -15,7 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.responses import Response as RawResponse
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -30,7 +30,6 @@ from plekstender.api.deps import (
     UserDep,
 )
 from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.library import visible
 from plekstender.api.routes.player import stream_converted, stream_file
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
@@ -60,6 +59,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
+from plekstender.library.queries import visible
 from plekstender.player import transcode
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import DecryptionError, TokenCipher
@@ -357,7 +357,7 @@ async def public_share(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link doesn't work any more")
     # Opened: for its maker's numbers (who by country, not by address).
     visitor = await sharing.seen(db, settings, link.id, _address(request))
-    if sharing.is_new_open(link.id, visitor):
+    if await sharing.is_new_open(db, link.id, visitor):
         link.opens += 1
         link.last_opened_at = dt.datetime.now(dt.UTC)
     await db.commit()
@@ -509,11 +509,11 @@ async def public_stream(
     tracks = await _tracks(db, link, us)
     if not 0 <= n < len(tracks):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such track")
-    if sharing.over_bandwidth(link.id, limits.bandwidth_mb):
+    if sharing.over_bandwidth(link, limits.bandwidth_mb):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This link has played enough today")
     byte_range = request.headers.get("range")
     listener = _address(request)
-    if sharing.is_new_play(link.id, n, listener, byte_range):
+    if await sharing.is_new_play(db, settings, link.id, n, listener, byte_range):
         link.plays += 1
         await sharing.seen(db, settings, link.id, listener)
     await release(db)  # (converting, and Plex answering, can take a while)
@@ -535,9 +535,9 @@ SAVE_EVERY = 1_000_000  # bytes sent between two writes of a link's total
 
 
 async def _counted(link_id: int, body: Any) -> AsyncIterator[bytes]:
-    """`body`, with what it sends counted: towards the link's allowance for the day as it
-    goes, and into the link's total a megabyte at a time and when the stream ends (not a
-    write to the database for every 64 kB)."""
+    """`body`, with what it sends counted: into the link's total and its allowance for the
+    day, a megabyte at a time and when the stream ends (not a write to the database for every
+    64 kB)."""
     unsaved = 0
 
     async def save() -> None:
@@ -545,17 +545,12 @@ async def _counted(link_id: int, body: Any) -> AsyncIterator[bytes]:
         size, unsaved = unsaved, 0
         if size:
             async with get_sessionmaker()() as db:
-                await db.execute(
-                    update(ShareLink)
-                    .where(ShareLink.id == link_id)
-                    .values(bytes_sent=ShareLink.bytes_sent + size)
-                )
+                await db.execute(sharing.sent(link_id, size))
                 await db.commit()
 
     try:
         async with aclosing(body):  # (the response's own generator: its clean-up runs)
             async for chunk in body:
-                sharing.count_bytes(link_id, len(chunk))
                 unsaved += len(chunk)
                 if unsaved >= SAVE_EVERY:
                     await save()
