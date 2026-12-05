@@ -752,7 +752,7 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <RateStars serverId={serverId} ratingKey={item.rating_key} value={item.user_rating} label={`Rate ${item.title}`} onRated={(r) => setItemRating(item.rating_key, r)} />
           <span className="flex-1" />
-          {item.cover_of?.artist && <CoverNote cover={item.cover_of} />}
+          {item.cover_of?.artist && <CoverNote cover={item.cover_of} go={go} />}
           {(lyricKind === 'word' || lyricKind === 'synced') && (
             <Tooltip content={lyricKind === 'word' ? 'Lyrics, word by word' : 'Lyrics, line by line'}>
               <button
@@ -829,8 +829,11 @@ function Info({ serverId, item, player, panel }: { serverId: number; item: Queue
   )
 }
 
-/** A cover (as Cover songs found it): whose song it is, linking to the original on its source. */
-function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
+/** A cover (as Cover songs found it): whose song it is, linking to the original in the library
+ * when it's there (its album, else its artist), else to the original on its source. Linking in
+ * the library, a small info icon beside it still goes to the source (SecondHandSongs asks to be
+ * linked to). */
+function CoverNote({ cover, go }: { cover: NonNullable<QueueItem['cover_of']>; go: (to: string) => void }) {
   const source = cover.source === 'musicbrainz' ? 'MusicBrainz' : 'SecondHandSongs'
   const body = (
     <>
@@ -854,6 +857,31 @@ function CoverNote({ cover }: { cover: NonNullable<QueueItem['cover_of']> }) {
   )
   // (As the format's pill beside it: no louder.)
   const pill = 'inline-flex min-w-0 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] font-medium leading-[18px] tracking-wide text-muted'
+  const mine = cover.original_album_rating_key
+    ? { to: `/library/albums/${cover.original_album_rating_key}`, tip: 'The original, in your library' }
+    : cover.artist_rating_key
+      ? { to: `/library/artists/${cover.artist_rating_key}`, tip: `${cover.artist}, in your library` }
+      : null
+  if (mine)
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <Tooltip content={mine.tip} className="min-w-0">
+          <button type="button" onClick={() => go(mine.to)} className={`${pill} max-w-full hover:border-muted hover:text-text`}>
+            {body}
+          </button>
+        </Tooltip>
+        {cover.url && (
+          <Tooltip content={`The original on ${source}`}>
+            <a href={cover.url} target="_blank" rel="noreferrer" aria-label={`The original on ${source}`} className="flex shrink-0 rounded p-0.5 text-muted hover:text-text">
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+            </a>
+          </Tooltip>
+        )}
+      </span>
+    )
   if (!cover.url) return <div className={pill}>{body}</div>
   return (
     <Tooltip content={`The original on ${source}`}>

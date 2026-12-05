@@ -622,8 +622,9 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
         songs = {t.rating_key: t for t in await db.scalars(select(Track))}
         now = dt.datetime.now(dt.UTC)
         db.add_all([
+            # (Say it were a cover of Portishead's Glory Box: the original's in the library.)
             SongCover(artist_key=songs[302].artist_key, title_norm=songs[302].title_norm,
-                      status="cover", original_artist="Joni Mitchell", original_title="River",
+                      status="cover", original_artist="Portishead", original_title="Glory Box",
                       original_url="https://secondhandsongs.com/work/1", checked_at=now),
             SongCover(artist_key=songs[303].artist_key, title_norm=songs[303].title_norm,
                       status="cover", original_artist=None, checked_at=now),
@@ -631,8 +632,10 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
         await db.commit()
     queue = await _album_queue(owner, f"/api/servers/{sid}/player/queues")
     found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
-    assert found[302]["artist"] == "Joni Mitchell" and found[302]["title"] == "River"
+    assert found[302]["artist"] == "Portishead" and found[302]["title"] == "Glory Box"
     assert found[303] is None
+    # Where the original is in the library (Now playing's note links there).
+    assert (found[302]["artist_rating_key"], found[302]["original_album_rating_key"]) == (101, 202)
 
 
 async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:

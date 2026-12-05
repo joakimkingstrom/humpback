@@ -32,6 +32,7 @@ from plekstender.api.deps import (
     UserDep,
 )
 from plekstender.api.routes.library.base import IMAGE_PATH
+from plekstender.api.routes.library.parts import _cover_of, _originals
 from plekstender.api.routes.previews import visible_track
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
@@ -161,15 +162,20 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                 SongCover.original_url.is_not(None),  # (whose song isn't known yet)
             )
         )
+        cover_rows = found.all()
+        # (Where the original is in the library, as album pages have it: Now playing links there.)
+        originals = await _originals(
+            db,
+            us.user_id,
+            us,
+            {(c.original_artist, c.original_title) for _, c in cover_rows if c.original_artist},
+        )
         covers = {
-            key: CoverOf(
-                artist=c.original_artist,
-                title=c.original_title,
-                url=c.original_url,
-                cover_url=c.performance_url,
-                source=c.source,
+            key: _cover_of(
+                c,
+                originals.get((c.original_artist, c.original_title)) if c.original_artist else None,
             )
-            for key, c in found.all()
+            for key, c in cover_rows
         }
     return QueueOut(
         queue_id=queue.queue_id,
