@@ -33,6 +33,13 @@
   --color-lyrics-word: #f2ad45;
   --color-lyrics-instrumental: #8b8a85;
   --color-lyrics-none: #3d3e45;
+  /* How good something is, on the format and lyrics pills' borders: the best there is (green),
+     good (yellow), fair (orange). Blue is for "made better on the way" (loudness levelling)
+     and nothing else, as Plexamp has it. */
+  --color-grade-best: #3ccf91;
+  --color-grade-good: #f5c451;
+  --color-grade-fair: #e8833a;
+  --color-grade-improved: #4a9cf0;
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Bricolage Grotesque', var(--font-sans);
 }
@@ -107,6 +114,10 @@
   --color-lyrics-word: #7a4708;
   --color-lyrics-instrumental: #9a978f;
   --color-lyrics-none: #d9d6ce;
+  --color-grade-best: #198754;
+  --color-grade-good: #b98400;
+  --color-grade-fair: #c2540f;
+  --color-grade-improved: #2a78d6;
 }
 
 html {
