@@ -33,6 +33,8 @@ const LEAD = 52
 const TAIL = 44
 /** Rows drawn beyond those in view, above and below. */
 const OVERSCAN = 12
+/** How far down the list was, for the same sort and filters: back there on coming back. */
+const PLACE_KEY = 'plekstender-tracks-place'
 const MIN_WIDTH = 48
 const MAX_WIDTH = 800
 
@@ -160,6 +162,24 @@ function viewShown(view: TracksView, asked: ColumnId | null): TracksView {
   return { columns, sort: col.sort!, desc: Boolean(col.most), then: [] }
 }
 
+/** Where the list was last scrolled to, if it was with these sort and filters. */
+function readPlace(key: string): number | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as { key: string; top: number } | null
+    return kept?.key === key ? kept.top : null
+  } catch {
+    return null
+  }
+}
+
+function savePlace(key: string, top: number) {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ key, top }))
+  } catch {
+    // (not kept)
+  }
+}
+
 export function TracksPage() {
   const { active, blocker } = useLibraryServer()
   const [params] = useSearchParams()
@@ -281,9 +301,14 @@ function Tracks({ serverId }: { serverId: number }) {
       watch?.disconnect()
     }
   }, [])
-  // The rows in view (and a few more); back at the top for another sort or filter.
+  // The rows in view (and a few more); back at the top for another sort or filter, and where
+  // it was on coming back to the page (from a track's album, say) with the same ones.
   const filterKey = JSON.stringify([filters, view.sort, view.desc, view.then])
-  const [scrolled, setScrolled] = useState({ key: filterKey, start: 0, end: 40 })
+  const [scrolled, setScrolled] = useState(() => {
+    const top = readPlace(filterKey)
+    const at = top === null ? 0 : Math.floor(Math.max(0, top - HEAD) / ROW)
+    return { key: filterKey, start: Math.max(0, at - OVERSCAN), end: at + 40 }
+  })
   const range = scrolled.key === filterKey ? scrolled : { start: 0, end: 40 }
   const onScroll = () => {
     const el = scroller.current
@@ -291,9 +316,14 @@ function Tracks({ serverId }: { serverId: number }) {
     const first = Math.floor(Math.max(0, el.scrollTop - HEAD) / ROW)
     const shown = Math.ceil(el.clientHeight / ROW)
     setScrolled({ key: filterKey, start: Math.max(0, first - OVERSCAN), end: first + shown + OVERSCAN })
+    savePlace(filterKey, el.scrollTop)
   }
+  const placed = useRef<string | null>(null)
   useEffect(() => {
-    scroller.current?.scrollTo?.({ top: 0 })
+    // (Not before it's been put where it was, below; nor for the sort and filters it was put there for.)
+    if (placed.current === null || placed.current === filterKey) return
+    placed.current = filterKey
+    if (scroller.current) scroller.current.scrollTop = 0
   }, [filterKey])
 
   // The songs opened to show their versions (by the listed track's key, with where it is in the
@@ -336,6 +366,13 @@ function Tracks({ serverId }: { serverId: number }) {
 
   const total = first?.total ?? 0
   const drawn = total + extra
+  // Back where it was, once the list is there to scroll (the first time it's drawn).
+  useLayoutEffect(() => {
+    if (placed.current !== null || !first) return
+    placed.current = filterKey
+    const top = readPlace(filterKey)
+    if (top && scroller.current) scroller.current.scrollTop = top
+  }, [first, filterKey])
   const lead = LEAD + Math.max(0, String(total).length - 4) * 8
   const rowAt = (i: number): TrackRow | undefined => pages.get(Math.floor(i / PAGE))?.items[i % PAGE]
   // The tracks loaded around one (it plays from there; Previous goes back through them).

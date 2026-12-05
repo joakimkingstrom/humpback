@@ -287,3 +287,20 @@ it('says why the count isn’t the library’s, and widens the numbers for a lon
   expect(header.style.gridTemplateColumns.startsWith('60px ')).toBe(true)
 })
 
+it('comes back to where it was in the list', async () => {
+  total = 3_000
+  let table = await show()
+  await within(table).findByText('Angel')
+  table.scrollTop = 4_400
+  fireEvent.scroll(table)
+  cleanup()
+  table = await show()
+  // (Angel, at the top, isn't drawn there.)
+  await waitFor(() => expect(table.scrollTop).toBe(4_400))
+  expect(within(table).queryByText('Angel')).toBeNull()
+  // Another sort: back at the top.
+  fireEvent.click(within(table).getByRole('button', { name: 'Year' }))
+  await waitFor(() => expect(last().get('sort')).toBe('year'))
+  await waitFor(() => expect(table.scrollTop).toBe(0))
+})
+
