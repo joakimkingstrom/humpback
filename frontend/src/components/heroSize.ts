@@ -5,7 +5,7 @@ export function heroBase(windowWidth: number, rem = 16): number {
 }
 
 /** The middle size: this much taller than the usual one. */
-export const LARGER = 1.5
+const LARGER = 1.5
 
 /**
  * The heights the picture can be shown at, smallest first: the usual one, half as tall again

@@ -29,13 +29,13 @@ export function setQuality(next: { home: Quality; mobile: Quality }) {
 }
 
 /** Whether the browser says it's on mobile data (only some do: Chrome on Android). */
-export function onMobileData(): boolean {
+function onMobileData(): boolean {
   const connection = (navigator as Navigator & { connection?: { type?: string } }).connection
   return connection?.type === 'cellular'
 }
 
 /** The quality in use now (mobile data's where the browser says it's on it). */
-export function currentQuality(): Quality {
+function currentQuality(): Quality {
   return onMobileData() ? chosen.mobile : chosen.home
 }
 
