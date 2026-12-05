@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,6 +73,26 @@ MODELS: dict[str, type[Artist] | type[Album] | type[Track]] = {
 
 def utcnow() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
+
+
+def _first_tag(kind: str) -> Any:
+    return (
+        select(func.min(Tag.name))
+        .select_from(ItemTag)
+        .join(Tag, ItemTag.tag_id == Tag.id)
+        .where(
+            ItemTag.server_id == Album.server_id,
+            ItemTag.rating_key == Album.rating_key,
+            Tag.kind == kind,
+        )
+        .correlate(Album)
+        .scalar_subquery()
+    )
+
+
+# An album's release type, from its tags: its Subformat (Compilation, Live…) if Plex set one,
+# else its Format (Album, EP, Single), else Album. Stored as `albums.release_type`.
+RELEASE_TYPE = func.coalesce(_first_tag("subformat"), _first_tag("format"), literal("Album"))
 
 
 async def upsert_items(
@@ -242,6 +262,16 @@ class Sync:
         ]
         if tag_rows:
             await self.db.execute(insert(ItemTag).values(tag_rows).on_conflict_do_nothing())
+        if item_type == "album":  # its kind, kept with the tags it comes from
+            await self.db.execute(
+                update(Album)
+                .where(
+                    Album.server_id == self.server_id,
+                    Album.rating_key.in_(keys),
+                    Album.release_type != RELEASE_TYPE,
+                )
+                .values(release_type=RELEASE_TYPE)
+            )
 
         if item_type == "artist":
             await self.db.execute(

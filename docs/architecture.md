@@ -19,7 +19,7 @@ browser ──► frontend  (FastAPI: /api + built React SPA)            │
 
 | Service | Image | Role |
 |---|---|---|
-| `db` | `postgres:18` | Primary store. Healthcheck with `pg_isready`. |
+| `db` | `postgres:18` | Primary store. Healthcheck with `pg_isready`. Started with memory and disk settings for 2 GB or more and an SSD (`POSTGRES_SHARED_BUFFERS` and three more in `.env`). |
 | `db-init` | app image | Runs `alembic upgrade head`, then exits. Others depend on `service_completed_successfully`. |
 | `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`PLEKSTENDER_LISTEN`). |
 | `worker` | app image | Procrastinate worker (Postgres-backed queue, supports periodic tasks; no Redis needed). |
@@ -135,6 +135,14 @@ Some features only work when the app runs next to the Plex server:
 - `is_owner`: required for changing artist posters.
 
 The UI hides or disables features based on these flags rather than failing.
+
+## Database connections
+
+The web app and the worker each keep a pool of connections (`DB_POOL_SIZE`, 10, and up to
+`DB_POOL_OVERFLOW`, 20, more when busy). Both turn JIT off on their own connections
+(compiling a query costs more than it saves at these sizes), whatever Postgres is used. The
+web app also stops a statement that has run for `DB_STATEMENT_TIMEOUT` seconds (60; 0 for
+never); the worker's jobs aren't limited.
 
 ## Keeping the database in check
 
