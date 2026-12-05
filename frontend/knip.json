@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/world-map.mjs"
+  ],
+  "ignore": [
+    "public/cast/**",
+    "public/sw.js",
+    "src/api/schema.d.ts"
+  ],
+  "ignoreDependencies": [
+    "flag-icons"
+  ],
+  "ignoreBinaries": [
+    "uv"
+  ]
+}

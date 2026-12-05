@@ -11,7 +11,7 @@ type Chart = 'billboard' | 'uk' | 'se'
 type LibraryItem = Schemas['TodayLibraryOut']
 type WorldItem = Schemas['TodayWorldOut']
 
-export const CHARTS: { id: Chart; name: string; short: string }[] = [
+const CHARTS: { id: Chart; name: string; short: string }[] = [
   { id: 'billboard', name: 'Billboard Hot 100', short: 'Hot 100' },
   { id: 'uk', name: 'UK Singles Chart', short: 'UK' },
   { id: 'se', name: 'Sverigetopplistan', short: 'Sverigetopplistan' },

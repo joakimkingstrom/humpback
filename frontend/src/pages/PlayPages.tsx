@@ -46,7 +46,7 @@ export function usePlexStations(serverId: number) {
   return useQuery({ queryKey: ['player', serverId, 'stations'], queryFn: () => fetchStations(serverId), staleTime: 10 * 60_000 })
 }
 
-export function Stations({ serverId, large = false }: { serverId: number; large?: boolean }) {
+function Stations({ serverId, large = false }: { serverId: number; large?: boolean }) {
   const stations = usePlexStations(serverId)
   const player = usePlayer()
   if (stations.isPending) return <Spinner />

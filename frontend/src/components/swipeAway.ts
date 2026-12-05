@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 
 /** How far (of the row's width) a swipe has to go to take the row away. */
-export const AWAY_AT = 0.35
+const AWAY_AT = 0.35
 /** Movement before a press becomes a swipe (px). */
 const START = 10
 
