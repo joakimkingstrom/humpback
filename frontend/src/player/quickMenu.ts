@@ -279,7 +279,8 @@ export function useMenuOpeners(target: MenuTarget) {
 // --- what's in it -----------------------------------------------------------------------------
 
 /** `more`: it opens a page of the menu (it stays open) rather than doing something. */
-export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean }
+/** `out`: it opens another site (an icon at the row's end says so). */
+export type MenuItem = { id: string; label: string; icon: string; action: () => void | Promise<void>; more?: boolean; out?: boolean }
 
 /** A song's, an album's or an artist's radio: the station Plex keeps for it (as Plexamp
  * starts one). */
@@ -342,8 +343,9 @@ export function menuItems(
     const name = encodeURIComponent(t.title)
     if (ctx.lidarr) add('lidarr', 'Add to Lidarr…', ICONS.download, ctx.lidarr)
     else if (ctx.request) add('request', 'Request them', ICONS.request, () => ctx.go(`/library/requests?q=${name}`))
-    add('lastfm', 'Open on Last.fm', ICONS.external, () => void window.open(`https://www.last.fm/music/${name.replace(/%20/g, '+')}`, '_blank', 'noopener'))
-    add('gigs', 'Find gigs', ICONS.ticket, () => void window.open(`https://www.songkick.com/search?type=artists&query=${name}`, '_blank', 'noopener'))
+    const outside = (id: string, label: string, icon: string, url: string) => items.push({ id, label, icon, action: () => void window.open(url, '_blank', 'noopener'), out: true })
+    outside('lastfm', 'Open on Last.fm', ICONS.web, `https://www.last.fm/music/${name.replace(/%20/g, '+')}`)
+    outside('gigs', 'Find gigs on Songkick', ICONS.ticket, `https://www.songkick.com/search?type=artists&query=${name}`)
     return items
   }
   if (t.kind === 'collection') {
@@ -448,7 +450,7 @@ const ICONS = {
   unpin: 'M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3zM3 3l18 18',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   request: 'M4 5h16v11H8l-4 4zM12 8v5M9.5 10.5h5',
-  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  web: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
   ticket: 'M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3zM14 4v16',
   remove: 'M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3',
 }

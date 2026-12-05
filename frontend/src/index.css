@@ -922,3 +922,21 @@ body.sizing .side-panel {
     stroke-dashoffset: 0;
   }
 }
+
+/* A link that leaves the app (another site, in a new tab): a small "out" icon after it, the
+   same box and arrow as the quick menu's. It's drawn in the padding of a no-break space, so it
+   never wraps onto a line of its own. Links that are that icon already, or where it'd sit
+   badly, have data-no-out (and may place an .out-icon themselves). */
+a[target='_blank'][href^='http']:not([data-no-out])::after,
+.out-icon::after {
+  content: '\00a0';
+  flex: none;
+  align-self: center;
+  padding-right: 0.8em;
+  background-color: currentColor;
+  opacity: 0.7;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
+    right center / 0.8em 0.8em no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
+    right center / 0.8em 0.8em no-repeat;
+}
