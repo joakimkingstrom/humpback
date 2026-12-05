@@ -96,16 +96,24 @@ RELEASE_TYPE = func.coalesce(_first_tag("subformat"), _first_tag("format"), lite
 
 
 async def upsert_items(
-    db: AsyncSession, model: type[Artist] | type[Album] | type[Track], rows: list[dict[str, Any]]
+    db: AsyncSession,
+    model: type[Artist] | type[Album] | type[Track],
+    rows: list[dict[str, Any]],
+    *,
+    only_new: bool = False,
 ) -> None:
+    """Store the library's rows. `only_new`: rows already there are left as they are."""
     if not rows:
         return
     stmt = insert(model).values(rows)
-    columns = rows[0].keys() - {"server_id", "rating_key"}
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["server_id", "rating_key"],
-        set_={c: stmt.excluded[c] for c in columns},
-    )
+    if only_new:
+        stmt = stmt.on_conflict_do_nothing(index_elements=["server_id", "rating_key"])
+    else:
+        columns = rows[0].keys() - {"server_id", "rating_key"}
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["server_id", "rating_key"],
+            set_={c: stmt.excluded[c] for c in columns},
+        )
     await db.execute(stmt)
 
 
@@ -136,6 +144,11 @@ class Sync:
     # Someone other than the owner: the listing is their own ratings and plays, shown as one
     # step ("own_state"), counted across artists, albums and tracks: (done before, all).
     _own: tuple[int, int] | None = None
+    # Someone other than the owner, in a full sync after a recent full sync of the owner's:
+    # the artists, albums and tracks are the owner's sync's to keep (it sees everything, and
+    # the same rows are everyone's), so this one only adds any that aren't there yet. Without
+    # this every person's weekly sync rewrote the whole library's rows.
+    _library_kept: bool = False
     modes: dict[str, str] = field(default_factory=dict)
     _tag_ids: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -198,7 +211,9 @@ class Sync:
                 section_key=section,
                 seen=self.started,
             )
-        await upsert_items(self.db, MODELS[item_type], list(rows.values()))
+        await upsert_items(
+            self.db, MODELS[item_type], list(rows.values()), only_new=self._library_kept
+        )
         await upsert_states(self.db, list(states.values()))
         self.stats[f"{item_type}s"] += len(rows)
         return list(rows)
@@ -411,6 +426,7 @@ class Sync:
         )
 
         detail_keys: dict[str, set[int]] = {"artist": set(), "album": set()}
+        self._library_kept = full and self._owner_has_details(library_section)
         if not self.us.is_owner:
             self._own = (0, await self._own_total(section, filters))
         for item_type in ITEM_TYPES:
@@ -422,7 +438,7 @@ class Sync:
         if not full and since is not None:
             await self._state_changes(section, since - INCREMENTAL_OVERLAP)
 
-        if full and self._owner_has_details(library_section):
+        if self._library_kept:
             # (Everyone's ratings and plays come with the listing above; the details are
             # the library's, read by the owner's own full syncs, which see everything.)
             self.stats["details_shared"] += sum(len(k) for k in detail_keys.values())
