@@ -1074,6 +1074,62 @@ class ScrobbledChoiceIn(BaseModel):
     rating_key: int | None = Field(default=None, description="Linking: the library artist.")
 
 
+class NewsArtistOut(BaseModel):
+    rating_key: int
+    name: str
+
+
+class NewsStoryOut(BaseModel):
+    """A news story: its headline, where it's from and when, and the library's artists it's
+    about (by their names in the headline)."""
+
+    id: int
+    title: str
+    link: str
+    summary: str | None
+    site: str
+    published_at: dt.datetime
+    picture: bool = Field(
+        description="It has a picture (served at /api/news/stories/{id}/picture)."
+    )
+    artists: list[NewsArtistOut]
+
+
+class NewsOut(BaseModel):
+    enabled: bool = Field(description="News is on (an admin switches it on).")
+    stories: list[NewsStoryOut]
+
+
+class NewsFeedOut(BaseModel):
+    id: int | None = Field(description="None: a suggested feed never switched on.")
+    url: str
+    title: str | None
+    suggested: str | None
+    enabled: bool
+    fetched_at: dt.datetime | None
+    error: str | None
+    stories: int
+
+
+class NewsAdminOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsMineOut(BaseModel):
+    enabled: bool
+    feeds: list[NewsFeedOut]
+
+
+class NewsFeedIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000, pattern=r"^https?://")
+    everyone: bool = Field(default=False, description="Admins: the instance's, for everyone.")
+
+
+class NewsOnIn(BaseModel):
+    enabled: bool
+
+
 class YearListens(BaseModel):
     year: int
     listens: int
