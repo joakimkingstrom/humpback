@@ -130,7 +130,7 @@ services:
   # COMPOSE_PROFILES=search in .env (with any other profiles, comma-separated).
   # Not published on any port; only Plekstender can reach it.
   searxng:
-    image: searxng/searxng:2026.11.26-b5605b8f2
+    image: searxng/searxng:2026.11.30-ac80ddb03
     profiles: ["search"]
     restart: unless-stopped
     environment:
