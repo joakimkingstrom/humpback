@@ -123,8 +123,7 @@ export function usePlexSignIn(onSignedIn: () => void) {
       if (nativeBridge()) {
         setState({ phase: 'waiting', where: 'browser' })
         try {
-          const body = setupCode ? { setup_code: setupCode, in_browser: true } : { in_browser: true }
-          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body }))
+          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: true } }))
           // (The app opens Plex's address in the browser.)
           window.open(auth_url, '_blank')
           startPolling()
@@ -137,7 +136,7 @@ export function usePlexSignIn(onSignedIn: () => void) {
       // Open the popup synchronously in the click handler so it isn't blocked.
       const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
       try {
-        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: setupCode ? { setup_code: setupCode } : {} }))
+        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: false } }))
         if (popup && !popup.closed) {
           popup.location.href = auth_url
           startPolling()

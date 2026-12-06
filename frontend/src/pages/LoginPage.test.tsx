@@ -59,7 +59,7 @@ describe('LoginPage', () => {
     fireEvent.click(button)
     expect(await screen.findByText('That isn’t this Plekstender’s setup code.')).toBeInTheDocument()
     const pin = requests.find((r) => new URL(r.url).pathname === '/api/auth/plex/pin')!
-    expect(await pin.clone().json()).toEqual({ setup_code: 'k7qf-2mxa-9wrt' })
+    expect(await pin.clone().json()).toEqual({ setup_code: 'k7qf-2mxa-9wrt', in_browser: false })
   })
 
   it('signs in in the browser in the desktop app, and waits', async () => {
