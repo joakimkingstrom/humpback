@@ -300,6 +300,17 @@ async def test_artwork_editor_flow(app: FastAPI, plex: FakePlex, web: respx.Mock
     # Recently changed: the artist just done first.
     changed = (await owner.get(f"{base}/artists", params={"sort": "changed"})).json()["items"]
     assert changed[0]["rating_key"] == 100
+    # One artist on their own (from their page), as the list has them.
+    one = await owner.get(f"{base}/artists/100")
+    assert one.status_code == 200, one.text
+    assert one.json() == changed[0]
+    untouched = (await owner.get(f"{base}/artists/101")).json()
+    assert (untouched["title"], untouched["status"], untouched["applied_at"]) == (
+        "Portishead",
+        "none",
+        None,
+    )
+    assert (await owner.get(f"{base}/artists/999")).status_code == 404
 
     # Upload your own, and a Plex poster.
     upload = await owner.post(
@@ -480,6 +491,7 @@ async def test_only_the_owner_edits_artwork(
     fsid = await connect(friend)
     await run_queued_syncs()
     assert (await friend.get(f"/api/servers/{fsid}/artwork/artists")).status_code == 403
+    assert (await friend.get(f"/api/servers/{fsid}/artwork/artists/100")).status_code == 403
     resp = await friend.post(
         f"/api/servers/{fsid}/artwork/artists/100/apply",
         json={"source": {"kind": "current"}},

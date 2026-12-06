@@ -12,6 +12,7 @@ import { ArtistCovers, CoverOf } from '../components/Covers'
 import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
+import { ArtistPictureView } from '../components/ArtistPictureView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
@@ -19,7 +20,6 @@ import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
-import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
@@ -1326,9 +1326,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const header = (
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       <div className="relative w-40 shrink-0 self-center sm:self-start">
-        <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
+        <ArtistPictureView serverId={serverId} artist={a} className="w-full">
           <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-        </Zoomable>
+        </ArtistPictureView>
         {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
       </div>
       <div className="min-w-0 flex-1 space-y-3">

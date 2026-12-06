@@ -135,10 +135,14 @@ const artist = (key: number, title: string) => ({
 
 let chose: unknown[] = []
 let original: number | null = null
+let owner = false
+let picture: string | null = null
 
 beforeEach(() => {
   chose = []
   original = null
+  owner = false
+  picture = null
   localStorage.removeItem('artist-cover-size')
   vi.stubGlobal(
     'fetch',
@@ -210,7 +214,29 @@ beforeEach(() => {
       }
       if (url.pathname === '/api/servers/1/library/tracks/301/versions')
         return json({ title: 'Karma Police', artist: 'Radiohead', versions: [] })
-      if (m) return json(artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'))
+      if (m)
+        return json({
+          ...artist(Number(m[1]), { 99: 'Portishead', 100: 'Radiohead', 101: 'Sigur Rós' }[Number(m[1])] ?? '?'),
+          thumb: picture,
+        })
+      if (url.pathname === '/api/servers/1/artwork/artists/100')
+        return json({
+          rating_key: 100,
+          title: 'Radiohead',
+          thumb: picture,
+          status: 'none',
+          source: null,
+          applied_at: null,
+          has_mbid: true,
+          folder: null,
+          folder_saved_at: null,
+          folder_error: null,
+          folder_queued: false,
+          added_at: null,
+        })
+      if (url.pathname === '/api/servers/1/artwork/artists/100/candidates') return json({ candidates: [], note: null })
+      // (The owner's: no artist.nfo.)
+      if (url.pathname === '/api/servers/1/files/artists/100/nfo') return json(null)
       if (url.pathname.endsWith('/members')) return json({ status: 'none', members: [] })
       if (url.pathname === '/api/servers')
         return json([
@@ -218,7 +244,7 @@ beforeEach(() => {
             id: 1,
             machine_identifier: 'm',
             name: 'Home',
-            is_owner: false,
+            is_owner: owner,
             approved: true,
             connection_kind: 'local',
             music_section_keys: ['3'],
@@ -392,6 +418,47 @@ describe('Artist page', () => {
     expect(await screen.findByRole('heading', { name: 'Radiohead' })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByRole('link', { name: /artist:/ })).not.toBeInTheDocument()
+  })
+
+  it('opens the artist’s picture larger in a card', async () => {
+    picture = '/library/metadata/100/thumb/7'
+    renderArtist(100)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Radiohead’s picture larger' }))
+    const card = screen.getByRole('dialog', { name: 'Radiohead' })
+    expect(within(card).getByRole('img', { name: 'Radiohead' })).toHaveAttribute(
+      'src',
+      '/api/servers/1/image?path=%2Flibrary%2Fmetadata%2F100%2Fthumb%2F7&size=1000',
+    )
+    // Not the server's owner: nothing to change.
+    expect(within(card).queryByRole('button', { name: 'Find a better picture' })).not.toBeInTheDocument()
+  })
+
+  it('lets the server’s owner find a better picture from there, and go back', async () => {
+    owner = true
+    picture = '/library/metadata/100/thumb/7'
+    renderArtist(100)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Radiohead’s picture larger' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Find a better picture' }))
+    // The artist pictures page's editor, for this artist: now and new side by side, and the sources.
+    expect(await screen.findByText('Choose an image below')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save to Plex' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'fanart.tv' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '← The picture' }))
+    expect(await screen.findByRole('button', { name: 'Find a better picture' })).toBeInTheDocument()
+  })
+
+  it('with no picture yet: the owner goes straight to finding one; anyone else has nothing to open', async () => {
+    renderArtist(100)
+    await screen.findByRole('heading', { level: 1, name: 'Radiohead' })
+    expect(screen.queryByRole('button', { name: /Radiohead’s picture|picture for Radiohead/ })).not.toBeInTheDocument()
+    cleanup()
+    owner = true
+    renderArtist(100)
+    fireEvent.click(await screen.findByRole('button', { name: 'Find a picture for Radiohead' }))
+    expect(await screen.findByText('Choose an image below')).toBeInTheDocument()
+    // Back: there's no picture to go back to, so the card closes.
+    fireEvent.click(screen.getByRole('button', { name: '← The picture' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('in Play: Plex’s picture first in the header, fanart.tv’s only without one', async () => {

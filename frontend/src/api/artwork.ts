@@ -14,6 +14,7 @@ export const artworkKeys = {
   all: (serverId: number) => ['servers', serverId, 'artwork'] as const,
   artists: (serverId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') =>
     ['servers', serverId, 'artwork', 'artists', { q, status, sort }] as const,
+  artist: (serverId: number, key: number) => ['servers', serverId, 'artwork', 'artist', key] as const,
   candidates: (serverId: number, key: number, source: CandidateSource) =>
     ['servers', serverId, 'artwork', 'candidates', key, source] as const,
   fonts: ['artwork', 'fonts'] as const,
@@ -40,6 +41,17 @@ export function useArtworkArtists(serverId: number, q: string, status: ArtworkSt
       return loaded < last.total ? loaded : undefined
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+/** One artist and their artwork: for changing their picture from their own page. */
+export function useArtworkArtist(serverId: number, key: number) {
+  return useQuery({
+    queryKey: artworkKeys.artist(serverId, key),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/artwork/artists/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
+      ),
   })
 }
 
