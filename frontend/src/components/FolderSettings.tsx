@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 /**
  * The music folder (server owners): where Plex's music paths are in the worker container,
@@ -19,7 +20,7 @@ export function FolderSettings({ serverId }: { serverId: number }) {
   const local = form?.local ?? data.local_prefix ?? ''
   const artistJpg = form?.artistJpg ?? data.enabled
   const mapped = Boolean(data.plex_prefix && data.local_prefix)
-  const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+  const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
   const set = (patch: Partial<{ plex: string; local: string; artistJpg: boolean }>) => setForm({ plex, local, artistJpg, ...patch })
 
   return (

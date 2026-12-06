@@ -10,6 +10,7 @@ import { ListensDialog } from '../components/listens'
 import { ColumnChart, Heatmap, type ColumnPoint } from '../components/charts'
 import { Artwork } from '../components/library'
 import { RangePicker } from '../components/RangePicker'
+import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatChange, formatCount, formatListeningTime, formatShare } from '../format'
 
@@ -52,7 +53,7 @@ function bucketRange(start: string, bucket: Schemas['StatsActivityOut']['bucket'
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-3">
+    <div className="pop-card rounded-2xl border border-border bg-surface px-4 py-3">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="font-display text-2xl font-bold">{value}</dd>
       {note && <dd className="text-xs text-muted">{note}</dd>}
@@ -225,24 +226,16 @@ export function StatsPage() {
       </Card>
 
       <div className="flex justify-end">
-        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-sm" role="group" aria-label="Rank top lists">
-          {(
-            [
-              ['listens', 'By listens'],
-              ['time', 'By time'],
-            ] as const
-          ).map(([key, text]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={by === key}
-              onClick={() => setParams({ range, by: key }, { replace: true })}
-              className={`rounded-md px-3 py-1 ${by === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Rank top lists"
+          size="sm"
+          value={by}
+          options={[
+            ['listens', 'By listens'],
+            ['time', 'By time'],
+          ]}
+          onChange={(key) => setParams({ range, by: key }, { replace: true })}
+        />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <TopList title="Top artists" items={o.top_artists} kind="artist" serverId={serverId} compared={compared} by={by} />
@@ -356,24 +349,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
   const skips = useSkips(serverId, range, kind)
   const data = skips.data
   return (
-    <Card
-      title="Most skipped"
-      action={
-        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Skipped">
-          {SKIP_KINDS.map(([key, text]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={kind === key}
-              onClick={() => setKind(key)}
-              className={`rounded-md px-2.5 py-1 ${kind === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <Card title="Most skipped" action={<Segmented label="Skipped" size="sm" value={kind} options={SKIP_KINDS} onChange={setKind} />}>
       {skips.isPending ? (
         <Spinner small />
       ) : skips.isError ? (

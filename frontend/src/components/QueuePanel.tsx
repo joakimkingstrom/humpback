@@ -24,6 +24,7 @@ import { pinQueue, usePanels, useWidth } from '../player/sidePanels'
 import { Sizer } from './Sizer'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
+import { Button } from './ui'
 
 /**
  * The queue: what's been played, what's playing and what's next (a station's rules may hide
@@ -130,10 +131,11 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
-    <div className="sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
-      <button
-        type="button"
-        disabled={busy}
+    <div className="pop-bar sticky -bottom-2 -mx-2 -mb-2 mt-2 border-t border-border bg-surface p-2">
+      <Button
+        variant="ghost"
+        busy={busy}
+        className="pop-outline w-full"
         onClick={async () => {
           setBusy(true)
           try {
@@ -146,11 +148,10 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
             void qc.invalidateQueries({ queryKey: sessionKeys.all(serverId) })
           }
         }}
-        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text disabled:opacity-60"
       >
-        <Icon d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-6h8v6" />
+        {!busy && <Icon d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-6h8v6" />}
         Save this session
-      </button>
+      </Button>
     </div>
   )
 }

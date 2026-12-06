@@ -331,7 +331,7 @@ export function Layout() {
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
-  // Play: every page the whole width, but Settings (at the left, as wide as is easy to read).
+  // Play: every page the whole width, but Settings (at the left, as wide as in Explore).
   const settingsPage = location.pathname.startsWith('/settings')
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
@@ -441,7 +441,7 @@ export function Layout() {
           <div data-page-area className="flex min-w-0 flex-1">
             <main
               key={play ? 'play' : 'explore'}
-              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-5xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
+              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-6xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >

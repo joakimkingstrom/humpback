@@ -30,7 +30,8 @@ export function Artwork({
   if (!src || failed) {
     return (
       <div
-        className={`flex aspect-square items-center justify-center bg-surface-2 font-display text-2xl font-bold text-muted ${shape} ${className}`}
+        // (Outlined as a picture would be: the same frame, letter or not.)
+        className={`pop-art ${size < 200 ? 'pop-thin' : ''} flex aspect-square items-center justify-center bg-surface-2 font-display text-2xl font-bold text-muted ${shape} ${className}`}
         style={style}
         aria-hidden
       >

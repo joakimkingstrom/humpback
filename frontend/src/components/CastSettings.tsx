@@ -6,6 +6,7 @@ import { useMe } from '../api/hooks'
 import { Segmented } from './Segmented'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Notice } from './ui'
+import { fieldFrame } from './looks'
 
 /** Settings → Player → Casting (admins): whose Chromecast receiver the TV shows. Plekstender's
  * (at plekstender.com, nothing to set up), your own (registered with Google, the steps here), or
@@ -126,7 +127,7 @@ export function CastSettings() {
                 placeholder="Application ID"
                 aria-label="The Cast application’s ID"
                 onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^0-9A-F]/g, ''))}
-                className="w-40 rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm uppercase"
+                className={`w-40 ${fieldFrame} px-3 py-2 font-mono text-sm uppercase`}
               />
               <Button
                 variant="primary"

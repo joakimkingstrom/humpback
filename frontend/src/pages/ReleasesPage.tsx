@@ -20,7 +20,8 @@ import { useMyRequests } from '../api/requests'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { Tooltip } from '../components/Tooltip'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { useCoverSize, type CoverSize } from '../coverSize'
@@ -232,15 +233,9 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of release">
           {KINDS.map(([kind, label]) => (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={kinds.includes(kind)}
-              onClick={() => toggleKind(kind)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${kinds.includes(kind) ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'}`}
-            >
+            <Chip key={kind} on={kinds.includes(kind)} onClick={() => toggleKind(kind)}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-3">
@@ -452,7 +447,7 @@ function MissingArtistCard({
   const lidarrOn = useLidarrStatesOn()
   const lidarr = useLidarrStates(open ? artist.releases.map((r) => r.mbid) : [], lidarrOn)
   return (
-    <section className="rounded-2xl border border-border bg-surface">
+    <section className="pop-card rounded-2xl border border-border bg-surface">
       {/* A click anywhere on the row opens or closes it (the button stays, for the keyboard;
           the artist's link keeps its own click). */}
       <div
@@ -526,7 +521,7 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
           onChange={(e) => setQ(e.target.value)}
           placeholder="Find an artist"
           aria-label="Find an artist"
-          className="w-full max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full max-w-xs ${fieldClass}`}
         />
         {first && (
           <p className="text-sm text-muted">

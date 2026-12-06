@@ -46,7 +46,7 @@ export function PlayButton({
           if (onPlay) onPlay()
           else void (kind ? playSample(serverId, kind, ratingKey) : playTrack(serverId, ratingKey))
         }}
-        className={`flex ${size} shrink-0 items-center justify-center rounded-full ${
+        className={`pop-outline flex ${size} shrink-0 items-center justify-center rounded-full ${
           playing ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text hover:bg-border'
         }`}
       >

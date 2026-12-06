@@ -5,6 +5,7 @@ import { limitsText, useAskForMusic, useMyRequests } from '../api/requests'
 import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
 import { Button, Notice } from './ui'
+import { fieldFrame } from './looks'
 
 export type Requestable = Pick<Schemas['RequestIn'], 'kind' | 'mbid' | 'title' | 'artist' | 'release_kind'>
 
@@ -119,7 +120,7 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
                     maxLength={2000}
                     rows={2}
                     onChange={(e) => setNote(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+                    className={`w-full ${fieldFrame} px-3 py-2`}
                   />
                 </label>
               )}

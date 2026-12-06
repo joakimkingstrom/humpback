@@ -107,7 +107,12 @@ export function ColumnChart({
             return (
               <g key={i}>
                 {p.value > 0 && (
-                  <path d={column(x, y(p.value), barW, h)} fill="var(--color-chart)" opacity={hover === null || hover === i ? 1 : 0.45} />
+                  <path
+                    className="pop-shape"
+                    d={column(x, y(p.value), barW, h)}
+                    fill="var(--color-chart)"
+                    opacity={hover === null || hover === i ? 1 : 0.45}
+                  />
                 )}
                 {onSelect && focused === i && (
                   <rect
@@ -412,10 +417,15 @@ export function Donut({
             <circle cx={c} cy={c} r={(outer + inner) / 2} fill="none" stroke="var(--color-surface-2)" strokeWidth={outer - inner} />
           ) : shown.length === 1 ? (
             <circle cx={c} cy={c} r={(outer + inner) / 2} fill="none" stroke={shown[0].color} strokeWidth={outer - inner} />
-          ) : (
+          ) : null}
+          {/* (A whole ring has no edges of its own: these are its outline where a style draws one.) */}
+          {shown.length <= 1 &&
+            [outer, inner].map((r) => <circle key={r} className="pop-shape" cx={c} cy={c} r={r} fill="none" stroke="none" />)}
+          {shown.length > 1 &&
             paths.map(({ slice, a, b }) => (
               <path
                 key={slice.key}
+                className="pop-shape"
                 d={arc(c, c, outer, inner, a, b)}
                 fill={slice.color}
                 stroke="var(--color-surface)"
@@ -424,8 +434,7 @@ export function Donut({
                 onMouseEnter={() => setHover(slice.key)}
                 onTouchStart={() => setHover(slice.key)}
               />
-            ))
-          )}
+            ))}
         </svg>
         {center && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">

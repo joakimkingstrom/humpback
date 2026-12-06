@@ -41,6 +41,7 @@ import { FormatBadge } from './NowPlayingBar'
 import { GRADE_PILL } from '../player/signalPath'
 import { Tooltip } from './Tooltip'
 import { scrollRowToTop } from './scrollToTop'
+import { roundButton } from './looks'
 
 /**
  * Now playing, full screen (as in the Play mockup). It slides up from the bottom as the bar's
@@ -437,7 +438,7 @@ function VolumeButton({ player }: { player: PlayerState }) {
           else return
           e.preventDefault()
         }}
-        className={`pop-round flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
+        className={`${roundButton} bg-surface/50 ${player.muted ? 'text-accent' : 'text-muted'}`}
       >
         <svg
           viewBox="0 0 24 24"
@@ -520,7 +521,7 @@ function Tucked({ children }: { children: ReactNode }) {
           aria-label={label}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className={`pop-round relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
+          className={`${roundButton} relative ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
         >
           {/* (An arrow the way they'll go: left, out of it; right, back into it.) */}
           <svg
@@ -544,12 +545,7 @@ function Tucked({ children }: { children: ReactNode }) {
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip content={label}>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        className="pop-round flex size-10 items-center justify-center rounded-full bg-surface/50 text-muted backdrop-blur hover:bg-surface/80 hover:text-text"
-      >
+      <button type="button" aria-label={label} onClick={onClick} className={`${roundButton} bg-surface/50 text-muted`}>
         <svg
           viewBox="0 0 24 24"
           className="size-[18px]"
@@ -1276,7 +1272,7 @@ function Panel({
   const pw = useWidth('np')
   return (
     <aside
-      className={`absolute inset-y-0 right-0 z-10 flex flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
+      className={`side-panel absolute inset-y-0 right-0 z-10 flex flex-col border-l border-border/60 bg-surface/75 backdrop-blur-xl transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? '' : 'translate-x-full'}`}
       style={{ width: pw }}
       aria-label="About and lyrics"
       aria-hidden={!open}

@@ -31,7 +31,7 @@ export function GameIntro({
   const seconds = settings.round_seconds
   const guesses = settings.max_guesses
   return (
-    <section className="mx-auto max-w-md space-y-4 rounded-2xl border border-border bg-surface p-5" aria-labelledby="game-intro">
+    <section className="mx-auto max-w-md space-y-4 pop-card rounded-2xl border border-border bg-surface p-5" aria-labelledby="game-intro">
       <h2 id="game-intro" className="font-display text-2xl font-bold">
         <span className="text-accent">♪</span> Guess the intro
       </h2>

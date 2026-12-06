@@ -9,7 +9,8 @@ import { useActiveServer } from '../api/library'
 import { fontPreviewUrl, useEditFonts, useFanartKey, useFontCatalogue, useFonts, useSetFanartKey, type FontGroupName } from '../api/artwork'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
-import { EXPORT_PARTS, SERVICE_KINDS } from '../settingsSections'
+import { ELSEWHERE, FILES_PARTS, searchGroups, settingsGroups, type Section } from '../settingsSearch'
+import { SettingsNavGroups, SettingsSearch } from '../components/SettingsNav'
 import { FolderSettings } from '../components/FolderSettings'
 import { ScanCard } from '../components/MusicFiles'
 import { ArtworkSummaryCard } from '../components/FileArtwork'
@@ -18,218 +19,10 @@ import { CoverTags } from '../components/CoverTags'
 import { TagHistory } from '../components/TagEditor'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
-import { Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, PageTitle, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
-
-/** A settings page. `keywords`: what's on it, for the search (the titles of its cards, and
- * the words people would look for). */
-type Section = { to: string; label: string; end?: boolean; keywords?: string; children?: Section[] }
-
-/** Settings → Music files, a page each ('' is the main one). */
-const FILES_PARTS = [
-  {
-    slug: '',
-    title: 'Folder and tools',
-    keywords:
-      "song songs track tracks music folder path mount artist.jpg Plex's metadata into the files cover tracks into the files artwork in the files embed covers shrink",
-  },
-  { slug: 'scan', title: 'Folder scan', keywords: 'scan tags lyrics nfo video covers allow changing files tag editing rename' },
-  { slug: 'unknown', title: 'Unknown files', keywords: 'identify AcoustID fingerprint folders untagged' },
-  { slug: 'history', title: 'Tag history', keywords: 'undo edits changes written' },
-] as const
-
-/** Search words for Settings → Services, page by page. */
-const SERVICE_KEYWORDS: Record<string, string> = {
-  gigs: 'JamBase Ticketmaster Data Thistle setlist.fm concerts events tickets API key',
-  playlists: 'Spotify Tidal import app client Unsplash photos',
-  artwork: 'fanart.tv logos album cover sources Deezer iTunes Cover Art Archive Tidal image search SearXNG',
-  lidarr: 'Lidarr download monitor',
-  covers: 'SecondHandSongs originals versions requests',
-  files: 'AcoustID fingerprint Chromaprint fpcalc identify',
-  musicbrainz: 'contact email User-Agent',
-}
-
-/** Search words for Settings → Export & import, page by page. */
-const EXPORT_KEYWORDS: Record<string, string> = {
-  history: 'Last.fm ListenBrainz plays scrobbles JSONL download',
-  library: 'ratings plays CSV JSON download',
-  gigs: 'setlist.fm spreadsheet CSV calendar ICS',
-  logos: 'logo packs share',
-}
-type Group = { name: string; sections: Section[] }
-
-/** The Settings sections, in groups: yours, your server's library (owners), and the admin's. */
-function settingsGroups(owner: boolean, admin: boolean): Group[] {
-  const groups: Group[] = [
-    {
-      name: 'You',
-      sections: [
-        {
-          to: '/settings/scrobbling',
-          label: 'Scrobbling',
-          keywords: 'Last.fm ListenBrainz Maloja Koito Multi-Scrobbler Libre.fm scrobble send plays',
-        },
-        {
-          to: '/settings/listening',
-          label: 'Listening history',
-          keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete',
-        },
-        { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
-        {
-          to: '/settings/export',
-          label: 'Export & import',
-          keywords: 'download backup',
-          children: EXPORT_PARTS.filter((p) => !p.owners || owner).map((p) => ({
-            to: `/settings/export/${p.slug}`,
-            label: p.title,
-            keywords: `${p.about} ${EXPORT_KEYWORDS[p.slug] ?? ''}`,
-          })),
-        },
-        { to: '/settings/jobs', label: 'Jobs', keywords: 'running waiting finished queue stop worker' },
-      ],
-    },
-  ]
-  if (owner)
-    groups.push({
-      name: 'Library',
-      sections: [
-        {
-          to: '/settings/files',
-          label: 'Music files',
-          children: FILES_PARTS.map((p) => ({
-            to: p.slug ? `/settings/files/${p.slug}` : '/settings/files',
-            label: p.title,
-            end: !p.slug,
-            keywords: p.keywords,
-          })),
-        },
-        { to: '/settings/new-music', label: 'New music', keywords: 'new releases albums added automatic actions playlist' },
-        {
-          to: '/settings/playlist-images',
-          label: 'Playlist images',
-          keywords: 'playlist cover image artwork preset font colours gradient pattern artist photo fanart.tv gigs',
-        },
-      ],
-    })
-  if (admin)
-    groups.push({
-      name: 'Admin',
-      sections: [
-        {
-          to: '/settings/users',
-          label: 'Users & access',
-          keywords: 'who can sign in allowlist approved servers open admins users achievements music requests add limits quota Lidarr',
-        },
-        {
-          to: '/settings/library',
-          label: 'Library tuning',
-          keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule',
-        },
-        { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
-        {
-          to: '/settings/fonts',
-          label: 'Text logo fonts',
-          keywords: 'fonts artist logos',
-          children: [
-            { to: '/settings/fonts/offered', label: 'Offered', keywords: 'fonts list remove' },
-            { to: '/settings/fonts/add', label: 'Add from Google Fonts', keywords: 'fonts Google' },
-          ],
-        },
-        {
-          to: '/settings/services',
-          label: 'Services',
-          keywords: 'API keys status',
-          children: SERVICE_KINDS.map((k) => ({
-            to: `/settings/services/${k.slug}`,
-            label: k.title,
-            keywords: `${k.about} ${SERVICE_KEYWORDS[k.slug] ?? ''}`,
-          })),
-        },
-      ],
-    })
-  return groups
-}
-
-/** Only in search results: what's on the profile page, so "theme" finds it from here. */
-const ELSEWHERE: Group = {
-  name: 'Elsewhere',
-  sections: [
-    {
-      to: '/settings',
-      label: 'Common: theme, appearance, Plex server',
-      end: true,
-      keywords:
-        'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
-    },
-    {
-      to: '/settings/player/playing/taps',
-      label: 'Player: tapping and holding',
-      keywords: 'play 1-tap 2-tap tap quick menu click hold long press swap',
-    },
-    {
-      to: '/settings/player/playing/autoplay',
-      label: 'Player: autoplay and history',
-      keywords: 'autoplay next album recently played history scrobble private record staging',
-    },
-    {
-      to: '/settings/player/playing/sound',
-      label: 'Player: sound',
-      keywords: 'quality mobile data AAC hi-res FLAC loudness levelling ReplayGain preamp limiter headroom DSD downmix stereo equaliser EQ',
-    },
-    {
-      to: '/settings/player/fades',
-      label: 'Player: fades and skipping',
-      keywords: 'sweet fades crossfade fade length skip next long press hold',
-    },
-    { to: '/settings/player/radios', label: 'Player: radios and MOAR!', keywords: 'radio degrees roam moar deep cuts favourites' },
-    {
-      to: '/settings/player/layout',
-      label: 'Player: layout',
-      keywords: 'song songs track tracks sidebar mini player size cover side track list flip',
-    },
-    { to: '/settings/player/casting', label: 'Player: casting', keywords: 'cast chromecast airplay tv receiver' },
-    { to: '/settings/player/links', label: 'Player: public links', keywords: 'share sharing public links bandwidth expiry mix tape cd' },
-    { to: '/settings/player/shortcuts', label: 'Player: keyboard shortcuts', keywords: 'keyboard keys shortcuts hotkeys space' },
-    { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
-    {
-      to: '/profile',
-      label: 'Your profile',
-      keywords: 'song songs track tracks notifications lyrics icons track previews play button achievements phone start page',
-    },
-  ],
-}
-
-/** Lower case, without accents ("Sigur Rós" finds "ros"). */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-}
-
-/** The groups narrowed to what matches every word of `query`, like the macOS settings: a page
- * matches by its name or its keywords; a page with parts keeps the parts that match (all of
- * them when the page's own name matches). */
-function searchGroups(groups: Group[], query: string): Group[] {
-  const words = fold(query).split(/\s+/).filter(Boolean)
-  if (!words.length) return groups
-  const hit = (...texts: (string | undefined)[]) => {
-    const haystack = fold(texts.filter(Boolean).join(' '))
-    return words.every((w) => haystack.includes(w))
-  }
-  return groups
-    .map((g) => ({
-      ...g,
-      sections: g.sections.flatMap((s): Section[] => {
-        if (!s.children) return hit(s.label, s.keywords) ? [s] : []
-        if (hit(s.label, s.keywords)) return [s]
-        const children = s.children.filter((c) => hit(s.label, c.label, c.keywords))
-        return children.length ? [{ ...s, children }] : []
-      }),
-    }))
-    .filter((g) => g.sections.length > 0)
-}
 
 /** Settings shell: a grouped sidebar (a section picker on phones) beside the section. */
 export function SettingsLayout() {
@@ -248,10 +41,6 @@ export function SettingsLayout() {
   // The most specific section the address is in (Services → Gigs rather than Services).
   const current = sections.filter(matches).sort((a, b) => b.to.length - a.to.length)[0] ?? sections[0]
   const parent = sections.find((s) => s.children?.includes(current))
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
-  const subLink = ({ isActive }: { isActive: boolean }) =>
-    `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
   const tab =
     pathname === '/settings' || pathname === '/settings/'
       ? 'common'
@@ -278,27 +67,7 @@ export function SettingsLayout() {
         <nav aria-label="Settings" className="hidden lg:block">
           <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className="mb-4" />
           {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
-          {found.map((g) => (
-            <div key={g.name} className="mb-5">
-              <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.name}</p>
-              {g.sections.map((s) => (
-                <div key={s.to}>
-                  <NavLink to={s.children ? s.children[0].to : s.to} end={s.end} className={link}>
-                    {s.label}
-                  </NavLink>
-                  {s.children && (matches(s) || searching) && (
-                    <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
-                      {s.children.map((c) => (
-                        <NavLink key={c.to} to={c.to} end={c.end} className={subLink}>
-                          {c.label}
-                        </NavLink>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
+          <SettingsNavGroups groups={found} open={(s) => matches(s) || searching} />
         </nav>
         <div className="min-w-0">
           <div className="mb-4 space-y-2 lg:hidden">
@@ -339,7 +108,7 @@ function SettingsTabsNav({ tab }: { tab: Tab }) {
     ['about', 'About', '/settings/about'],
   ]
   return (
-    <nav aria-label="Settings tabs" className="mb-6 flex gap-6 border-b border-border">
+    <nav aria-label="Settings tabs" className="pop-tabs mb-6 flex gap-6 border-b border-border">
       {tabs.map(([id, label, to]) => (
         <Link
           key={id}
@@ -351,51 +120,6 @@ function SettingsTabsNav({ tab }: { tab: Tab }) {
         </Link>
       ))}
     </nav>
-  )
-}
-
-/** The search field above the settings' list: it narrows the list as you type; Enter opens
- * the first page left, Esc clears it. */
-function SettingsSearch({
-  query,
-  onChange,
-  onOpen,
-  className = '',
-}: {
-  query: string
-  onChange: (query: string) => void
-  onOpen: () => void
-  className?: string
-}) {
-  return (
-    <label
-      className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-4 shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        aria-hidden
-      >
-        <circle cx="11" cy="11" r="6.5" />
-        <path d="M16 16l4.5 4.5" />
-      </svg>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') onOpen()
-          if (e.key === 'Escape') onChange('')
-        }}
-        placeholder="Search settings"
-        aria-label="Search settings"
-        className="focus-in-box w-full bg-transparent py-1.5 text-sm text-text placeholder:text-muted"
-      />
-    </label>
   )
 }
 
@@ -490,7 +214,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
         maxLength={40}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Each font's name (or type an artist)"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
     </label>
   )
@@ -631,8 +355,6 @@ function FontBrowser({
   const [limit, setLimit] = useState(CATALOGUE_PAGE)
   const query = useDeferredValue(q.trim())
   const page = useFontCatalogue(query, group, limit)
-  const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-xs font-medium ${active ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'}`
 
   return (
     <section aria-labelledby="add-fonts" className="space-y-3">
@@ -648,22 +370,20 @@ function FontBrowser({
         }}
         placeholder="Search fonts, e.g. roboto"
         aria-label="Search Google Fonts"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Font group">
         {[null, ...FONT_GROUPS].map((g) => (
-          <button
+          <Chip
             key={g ?? 'all'}
-            type="button"
-            aria-pressed={group === g}
+            on={group === g}
             onClick={() => {
               setGroup(g)
               setLimit(CATALOGUE_PAGE)
             }}
-            className={chip(group === g)}
           >
             {g ?? 'All'}
-          </button>
+          </Chip>
         ))}
       </div>
       {added && (
@@ -683,7 +403,7 @@ function FontBrowser({
         <>
           <ul className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-3 ${page.isPlaceholderData ? 'opacity-60' : ''}`}>
             {page.data.items.map((f) => (
-              <li key={f.name} className="flex items-center gap-3 rounded-xl border border-border p-3">
+              <li key={f.name} className="pop-outline flex items-center gap-3 rounded-xl border border-border p-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <FontPreview family={f.name} text={sample} className="h-8" />
                   <p className="truncate text-xs text-muted">

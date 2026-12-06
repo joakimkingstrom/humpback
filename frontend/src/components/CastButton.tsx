@@ -1,6 +1,7 @@
 import { pickAirPlay, useAirPlay } from '../player/airplay'
 import { startCasting, stopCasting, useCast } from '../player/cast'
 import { Tooltip } from './Tooltip'
+import { roundButton } from './looks'
 
 const ICON = 'M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'
 
@@ -52,8 +53,8 @@ function useCastOrAirPlay(soundOnly: boolean) {
 export function CastButton({ round = false }: { round?: boolean }) {
   const c = useCastOrAirPlay(round)
   const look = round
-    ? `size-10 backdrop-blur ${c.on ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted hover:bg-surface/80 hover:text-text'}`
-    : `size-9 transition-colors ${c.on ? 'text-accent hover:bg-surface-2' : 'text-muted hover:bg-surface-2 hover:text-text'}`
+    ? `${roundButton} ${c.on ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted'}`
+    : `flex size-9 items-center justify-center rounded-full transition-colors ${c.on ? 'text-accent hover:bg-surface-2' : 'text-muted hover:bg-surface-2 hover:text-text'}`
   return (
     <Tooltip content={c.tip}>
       <button
@@ -62,7 +63,7 @@ export function CastButton({ round = false }: { round?: boolean }) {
         aria-pressed={c.on}
         aria-disabled={!c.can || undefined}
         onClick={() => c.can && c.go()}
-        className={`flex items-center justify-center rounded-full ${look} ${c.can ? '' : 'cursor-not-allowed opacity-40'}`}
+        className={`${look} ${c.can ? '' : 'cursor-not-allowed opacity-40'}`}
       >
         <svg
           viewBox="0 0 24 24"

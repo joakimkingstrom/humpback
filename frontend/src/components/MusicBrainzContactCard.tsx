@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 const KEY = ['admin', 'musicbrainz'] as const
 // An email address or a web page (what the server accepts).
@@ -73,7 +74,7 @@ export function MusicBrainzContactCard() {
                 setValue(e.target.value)
               }}
               placeholder="you@example.com or https://…"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full ${fieldClass}`}
             />
           </label>
           <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>

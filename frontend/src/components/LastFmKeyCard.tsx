@@ -2,9 +2,10 @@ import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useLastFmKey, useSetLastFmKey } from '../api/listens'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 const HEX32 = /^[0-9A-Fa-f]{32}$/
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 
 /**
  * The instance's Last.fm API key and its shared secret (admins). The key alone is enough for

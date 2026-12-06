@@ -17,6 +17,7 @@ import { formatRelative } from '../format'
 import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 type Feed = Schemas['NewsFeedOut']
 
@@ -170,7 +171,7 @@ function AddFeed({ everyone = false }: { everyone?: boolean }) {
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://… (an RSS or Atom feed)"
           aria-label="A news feed's address"
-          className="min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm"
+          className={`min-w-0 flex-1 ${fieldFrame} px-3 py-1.5 text-sm`}
         />
         <Button type="submit" busy={add.isPending} disabled={!url.trim()}>
           Add

@@ -20,6 +20,7 @@ import { RateStars } from '../components/RateStars'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Notice, Spinner } from '../components/ui'
+import { fieldFrame } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { describeCover, formatBytes, formatCompact, formatCount, formatDuration, formatRelative } from '../format'
 import { start, usePlayer } from '../player/engine'
@@ -1155,7 +1156,7 @@ function Filters({
           onChange={(e) => onType(e.target.value)}
           placeholder="Search tracks, artists or albums"
           aria-label="Search tracks, artists or albums"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm sm:w-72"
+          className={`w-full ${fieldFrame} px-3 py-1.5 text-sm sm:w-72`}
         />
         <Select
           size="sm"

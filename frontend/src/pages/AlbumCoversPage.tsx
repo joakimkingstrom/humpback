@@ -28,7 +28,8 @@ import { ArtworkJobStop } from '../components/ArtworkJobStatus'
 import { ResultStrip } from '../components/ResultStrip'
 import { ScrollTabs } from '../components/ScrollTabs'
 import { Segmented } from '../components/Segmented'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass, fieldFrame } from '../components/looks'
 import { useFillHeight } from '../fillHeight'
 import { formatCount, formatRelative } from '../format'
 import { useRangeSelection } from '../selection'
@@ -146,7 +147,7 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
     >
       <section
         aria-label="Albums"
-        className={`min-h-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
+        className={`min-h-0 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
       >
         <input
           type="search"
@@ -154,21 +155,13 @@ export function AlbumCovers({ serverId }: { serverId: number }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search albums or artists"
           aria-label="Search albums or artists"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
           {FILTERS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={show === key}
-              onClick={() => setShow(key)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                show === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-              }`}
-            >
+            <Chip key={key} on={show === key} onClick={() => setShow(key)}>
               {label} <span className="tabular-nums opacity-70">{formatCount(filterCount[key])}</span>
-            </button>
+            </Chip>
           ))}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 text-xs text-muted">
@@ -361,7 +354,10 @@ export function CoverEditor({
   return (
     <div className={`flex min-h-0 min-w-0 flex-col gap-4 ${className}`}>
       {/* The album and the preview: all the room above the results. */}
-      <section aria-label="Preview" className="flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      <section
+        aria-label="Preview"
+        className="flex min-h-0 flex-1 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      >
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={onBack} className={`text-sm text-muted hover:text-text ${back ? '' : 'lg:hidden'}`}>
             ← {back ?? 'Albums'}
@@ -533,11 +529,11 @@ export function CoverEditor({
       {/* The covers found: one row, glued to the bottom of the window, scrolling sideways. */}
       <section
         aria-label="Where from"
-        className="flex h-[19rem] shrink-0 flex-col rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
+        className="flex h-[19rem] shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
       >
         <ScrollTabs
           label="Where from"
-          className="mb-3 border-b border-border"
+          className="pop-tabs mb-3 border-b border-border"
           order={tabOrder}
           onReorder={(order) => savePreferences.mutate({ cover_tabs: order })}
           renderTab={(key) => (
@@ -643,7 +639,7 @@ function BestMatches({
   }
   const stats = (latest?.stats ?? {}) as Record<string, number>
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm">
+    <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm">
       {running ? (
         <div className="space-y-2" aria-live="polite">
           <p>
@@ -833,7 +829,7 @@ function WebSearch({
           aria-label="Search the web for a cover"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm"
+          className={`w-full ${fieldFrame} px-3 py-1.5 text-sm`}
         />
         <Button type="submit" variant="secondary" size="sm" disabled={!text.trim()} className="shrink-0">
           Search

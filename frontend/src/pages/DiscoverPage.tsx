@@ -244,7 +244,7 @@ function Actions({
 function TopCard({ artist, rank, mostPlayed, ...actions }: SuggestionProps) {
   const art = artist.art
   return (
-    <li className="relative h-80 overflow-hidden rounded-2xl border border-border bg-surface-2">
+    <li className="relative h-80 overflow-hidden pop-card rounded-2xl border border-border bg-surface-2">
       {art?.background && <img src={art.background} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/35 to-black/90" />
       <div className="absolute inset-0 flex flex-col p-4 text-[#f1efe9]">

@@ -4,6 +4,7 @@ import { useArtPresets, useArtPreview, useEditArtPresets, type ArtPreset, type A
 import { fitText, useSettled } from '../artStyles'
 import { ArtStyleEditor } from '../components/ArtStyleEditor'
 import { Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 
 const OTHER_NAMES = [
@@ -36,7 +37,7 @@ function Preview({
   const preview = useArtPreview(serverId, body)
   return (
     <div className="space-y-1.5">
-      <div className={`relative overflow-hidden rounded-lg bg-surface-2 ${className}`}>
+      <div className={`pop-outline relative overflow-hidden rounded-lg border border-border bg-surface-2 ${className}`}>
         {preview.data && <img src={preview.data.image} alt={`“${title}” as a playlist image`} className="size-full" />}
         {preview.isFetching && (
           <span className="absolute right-1.5 top-1.5">
@@ -150,7 +151,7 @@ function Presets({ serverId }: { serverId: number }) {
                 value={current.name}
                 maxLength={80}
                 onChange={(e) => setDraft({ ...current, name: e.target.value })}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <ArtStyleEditor style={current.style} onChange={(style) => setDraft({ ...current, style })} />
@@ -199,7 +200,7 @@ function Presets({ serverId }: { serverId: number }) {
                 value={sample}
                 maxLength={200}
                 onChange={(e) => setSample(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <Preview
