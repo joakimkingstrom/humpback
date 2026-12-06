@@ -40,7 +40,11 @@ export function useSideways(gap: number, top: number | `${number}%`) {
     const el = list.current
     if (!el) return
     const mine = () => (moved.current = true)
-    const kept = () => toStart()
+    // (A picture coming in or a new size: still at its start, and the arrows where there's more.)
+    const kept = () => {
+      toStart()
+      look()
+    }
     el.addEventListener('wheel', mine, { passive: true })
     el.addEventListener('pointerdown', mine)
     el.addEventListener('touchstart', mine, { passive: true })

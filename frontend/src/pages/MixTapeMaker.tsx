@@ -400,7 +400,7 @@ function Maker({
                     aria-checked={look.hand === k}
                     aria-label={label}
                     onClick={() => put({ hand: k })}
-                    className={`w-full truncate rounded-lg px-1.5 py-2 text-center leading-tight ring-1 ring-border ${look.hand === k ? 'ring-2 ring-accent' : ''}`}
+                    className={`pop-pick w-full truncate rounded-lg px-1.5 py-2 text-center leading-tight ring-1 ring-border ${look.hand === k ? 'ring-2 ring-accent' : ''}`}
                     style={{
                       fontFamily: `'${family}', cursive`,
                       fontSize: Math.round(size * 0.78),
@@ -471,7 +471,7 @@ function Maker({
                     role="radio"
                     aria-checked={picture === null}
                     onClick={() => setPicture(null)}
-                    className={`grid size-14 place-items-center rounded-lg text-xs ring-1 ring-border ${picture === null ? 'ring-2 ring-accent' : ''}`}
+                    className={`pop-pick grid size-14 place-items-center rounded-lg text-xs ring-1 ring-border ${picture === null ? 'ring-2 ring-accent' : ''}`}
                     style={{ background: paperOf(look.paper), color: inkOf(look.ink) }}
                   >
                     None
@@ -499,7 +499,7 @@ function Maker({
                         aria-checked={picture === 'own'}
                         aria-label="Your own picture"
                         onClick={() => setPicture('own')}
-                        className={`size-14 overflow-hidden rounded-lg ring-1 ring-border ${picture === 'own' ? 'ring-2 ring-accent' : ''}`}
+                        className={`pop-pick size-14 overflow-hidden rounded-lg ring-1 ring-border ${picture === 'own' ? 'ring-2 ring-accent' : ''}`}
                       >
                         <img src={uploaded} alt="" className="size-full object-cover" />
                       </button>
@@ -847,7 +847,7 @@ function PresetPick({
         aria-checked={on}
         aria-label={preset.name}
         onClick={onPick}
-        className={`size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}
+        className={`pop-pick size-14 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-border ${on ? 'ring-2 ring-accent' : ''}`}
       >
         {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
       </button>

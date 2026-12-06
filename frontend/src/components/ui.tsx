@@ -176,7 +176,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 
 
 export function Avatar({ url, name }: { url?: string | null; name: string }) {
   if (url) {
-    return <img src={url} alt="" className="size-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+    return <img src={url} alt="" className="pop-thin size-8 rounded-full object-cover" referrerPolicy="no-referrer" />
   }
   return (
     <span className="pop-outline flex size-8 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold">
