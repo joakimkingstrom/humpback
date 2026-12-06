@@ -13446,6 +13446,11 @@ export interface components {
              */
             theme?: ("dark" | "light") | null;
             /**
+             * Style
+             * @description Soft (the app's own) or Pop (the website's look) on every device, kept with the theme; None: each browser's own choice.
+             */
+            style?: ("soft" | "pop") | null;
+            /**
              * Achievements
              * @description Achievements and their pop-ups.
              * @default true

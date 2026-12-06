@@ -390,6 +390,11 @@ class Preferences(BaseModel):
     theme: Literal["dark", "light"] | None = Field(
         default=None, description="Light or dark on every device; None: each browser's own choice."
     )
+    style: Literal["soft", "pop"] | None = Field(
+        default=None,
+        description="Soft (the app's own) or Pop (the website's look) on every device, kept with "
+        "the theme; None: each browser's own choice.",
+    )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
     player: PlayerSettings = Field(default_factory=PlayerSettings)
     play_pins: list[Pin] = Field(

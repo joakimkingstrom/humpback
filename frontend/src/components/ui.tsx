@@ -101,7 +101,7 @@ export function Card({
   return (
     <section
       onClick={closedCard ? clicked : undefined}
-      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
+      className={`pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
     >
       {(title || action || summary) && (
         <header

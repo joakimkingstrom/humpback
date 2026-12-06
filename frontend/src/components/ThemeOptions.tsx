@@ -1,7 +1,7 @@
 import { useMe, useSetPreferences } from '../api/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion, useRoomForBackgrounds } from '../motion'
-import { useTheme, type ThemeChoice } from '../theme'
+import { STYLES, useStyle, useTheme, type ThemeChoice } from '../theme'
 import type { BackgroundSettings } from './CoverBackground'
 import { Segmented } from './Segmented'
 type Family = NonNullable<BackgroundSettings['family']>
@@ -30,6 +30,7 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
   const reduced = useReducedMotion()
   const room = useRoomForBackgrounds()
   const [, setChoice, choice] = useTheme()
+  const [style, setStyle] = useStyle()
   const background: Required<BackgroundSettings> = { ...DEFAULT, ...me.data?.preferences?.background }
   const set = (patch: Partial<BackgroundSettings>) => save.mutate({ background: { ...background, ...patch } })
   const choose = (next: ThemeChoice) => {
@@ -50,6 +51,21 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             ['dark', 'Dark'],
             ['system', 'System'],
           ]}
+          className="w-full"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Style</p>
+        <Segmented
+          label="Style"
+          value={style}
+          onChange={(next) => {
+            setStyle(next)
+            // (On the account with the theme, when it keeps one.)
+            if (me.data?.preferences?.theme) save.mutate({ style: next })
+          }}
+          options={STYLES.map((s) => [s.id, s.label] as [typeof s.id, string])}
+          tips={Object.fromEntries(STYLES.map((s) => [s.id, s.tip]))}
           className="w-full"
         />
       </div>

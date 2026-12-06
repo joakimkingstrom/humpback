@@ -10,7 +10,7 @@ import { usePlayingColour } from '../player/coverColour'
 import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
-import { useTheme } from '../theme'
+import { useStyle, useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
@@ -152,7 +152,7 @@ function ModeSwitch({ play }: { play: boolean }) {
               })
             }
             data-tour="mode"
-            className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+            className="pop-btn hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
           >
             <span aria-hidden>←</span> Explore
           </button>
@@ -166,7 +166,7 @@ function ModeSwitch({ play }: { play: boolean }) {
         type="button"
         onClick={() => switchMode(() => navigate(enterPlay()))}
         data-tour="mode"
-        className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
+        className="pop-btn hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
           <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -281,6 +281,12 @@ export function Layout() {
   useEffect(() => {
     if (savedTheme) setTheme(savedTheme)
   }, [savedTheme, setTheme])
+  // So does a style (Soft or Pop), kept with it.
+  const [, setStyle] = useStyle()
+  const savedStyle = me?.preferences?.style ?? null
+  useEffect(() => {
+    if (savedStyle) setStyle(savedStyle)
+  }, [savedStyle, setStyle])
 
   if (isPending) {
     return <PageLoader />
@@ -316,7 +322,7 @@ export function Layout() {
 
   const nav = play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
@@ -326,7 +332,9 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
-      <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
+      <header
+        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
+      >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
@@ -462,7 +470,7 @@ export function Layout() {
 
       {/* Mobile bottom navigation */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
+        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
         aria-label="Main"
       >
         {NAV.map((item) => (

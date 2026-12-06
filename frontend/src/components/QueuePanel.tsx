@@ -308,7 +308,8 @@ function QueueRow({
         ref={swipe.ref}
         {...swipe.handlers}
         style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
-        className={`group relative flex items-center rounded-lg ${swipe.offset ? 'bg-surface-2' : 'transition-transform duration-200'} ${now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
+        data-playing={now || undefined}
+        className={`pop-row group relative flex items-center rounded-lg ${swipe.offset ? 'bg-surface-2' : 'transition-transform duration-200'} ${now ? 'bg-surface-2' : 'hover:bg-surface-2'} touch-pan-y`}
       >
         {grip && (
           <Tooltip content="Drag it (anywhere on it) to move it, or the arrow keys here">

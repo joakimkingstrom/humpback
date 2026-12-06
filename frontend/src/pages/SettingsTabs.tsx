@@ -12,7 +12,7 @@ import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
 import { YourNewsFeedsCard } from '../components/News'
-import { useTheme } from '../theme'
+import { useStyle, useTheme } from '../theme'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
 
@@ -719,6 +719,7 @@ export function CommonSettingsPage() {
   const me = useMe()
   const save = useSetPreferences()
   const [theme, setChoice, choice] = useTheme()
+  const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
     <div className="space-y-8">
@@ -735,11 +736,12 @@ export function CommonSettingsPage() {
                 onChange={(e) => {
                   // The account keeps light or dark: the system's is each device's own.
                   if (e.target.checked && choice === 'system') setChoice(theme)
-                  save.mutate({ theme: e.target.checked ? theme : null })
+                  // (And the style with it: Soft or Pop.)
+                  save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })
                 }}
               />
               <span>
-                <span className="font-medium">Use this theme on all your devices</span>
+                <span className="font-medium">Use this theme and style on all your devices</span>
                 <span className="block text-xs text-muted">
                   Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each
                   browser keeps its own.
