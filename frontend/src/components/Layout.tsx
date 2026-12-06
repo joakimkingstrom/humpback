@@ -361,8 +361,8 @@ export function Layout() {
           </nav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
-            <HeaderSearch />
             {play && <GoBack />}
+            <HeaderSearch />
             {/* (The demo is Play mode only: Explore needs a library behind it.) */}
             {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
             <ThemeMenu />
