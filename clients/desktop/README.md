@@ -24,7 +24,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
 - `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.
 
-The window only loads your server and Plex's sign-in. Other links open in your browser.
+The window only loads your server. Other links open in your browser, and so does Plex's sign-in, where Google, Apple and passkeys work: the app waits until Plex says yes.
 
 ## Settings
 

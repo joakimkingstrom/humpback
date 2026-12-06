@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
@@ -50,7 +50,11 @@ export function LoginPage() {
           <div className="flex items-center justify-center gap-3 text-sm text-muted">
             <Spinner small /> Waiting for Plex…
           </div>
-          <p className="text-xs text-muted">Finish signing in in the Plex window.</p>
+          <p className="text-xs text-muted">
+            {state.where === 'browser'
+              ? 'Finish signing in to Plex in your browser, then come back here.'
+              : 'Finish signing in in the Plex window.'}
+          </p>
           <Button variant="ghost" onClick={cancel}>
             Cancel
           </Button>
@@ -100,8 +104,11 @@ export function LoginPage() {
 export function LoginCallbackPage() {
   const navigate = useNavigate()
   const [message, setMessage] = useState<{ tone: 'warn' | 'error'; text: string } | null>(null)
+  // Signing in for the desktop app: the app finishes it, not this browser.
+  const forApp = useSearchParams()[0].get('in') === 'app'
 
   useEffect(() => {
+    if (forApp) return
     let cancelled = false
     async function finish(attempt: number) {
       try {
@@ -133,7 +140,17 @@ export function LoginCallbackPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [navigate, forApp])
+
+  if (forApp)
+    return (
+      <LoginShell>
+        <div className="space-y-2">
+          <p className="font-medium">You’re signed in to Plex.</p>
+          <p className="text-sm text-muted">Go back to Plekstender’s app: it carries on from here. You can close this tab.</p>
+        </div>
+      </LoginShell>
+    )
 
   return (
     <LoginShell>

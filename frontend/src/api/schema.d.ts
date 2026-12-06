@@ -12674,6 +12674,12 @@ export interface components {
              * @description While nobody has signed in: the setup code from the web app's log.
              */
             setup_code?: string | null;
+            /**
+             * In Browser
+             * @description Signing in in the browser for the desktop app: Plex sends the browser to a page that says to go back to the app, which finishes the sign-in itself.
+             * @default false
+             */
+            in_browser?: boolean;
         };
         /** PinStartOut */
         PinStartOut: {

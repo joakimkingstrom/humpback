@@ -50,8 +50,8 @@ export function onServer(url: string, origin: string): boolean {
   }
 }
 
-/** Plex's sign-in (app.plex.tv): opened in a small window of the app's own, as Play's
- * sign-in opens it in a popup, so the server sees it finish. */
+/** Plex's sign-in (app.plex.tv). It opens in the browser now; a server from before that takes
+ * the app's window there, and that's let through. */
 export function isPlexSignIn(url: string): boolean {
   try {
     const u = new URL(url)

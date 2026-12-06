@@ -28,6 +28,11 @@ class PinStartIn(BaseModel):
         max_length=64,
         description="While nobody has signed in: the setup code from the web app's log.",
     )
+    in_browser: bool = Field(
+        default=False,
+        description="Signing in in the browser for the desktop app: Plex sends the browser to a "
+        "page that says to go back to the app, which finishes the sign-in itself.",
+    )
 
 
 class PinStartOut(BaseModel):

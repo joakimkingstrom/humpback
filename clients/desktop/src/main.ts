@@ -173,12 +173,11 @@ function save() {
 
 // --- where the window may go -------------------------------------------------------------
 
-// Every window the app opens (Plex's sign-in, Play's TV window too): your server's pages and
-// Plex's sign-in stay in the app; any other link opens in your browser.
+// Every window the app opens (Play's TV window too): your server's pages stay in the app; any
+// other link opens in your browser. So does Plex's sign-in, where Google, Apple and passkeys
+// work (Google won't sign in inside an app's window); the app waits until Plex says yes.
 app.on('web-contents-created', (_e, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
-    if (isPlexSignIn(url))
-      return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, parent: win ?? undefined } }
     if (settings.server && onServer(url, settings.server))
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
     if (opensOutside(url)) void shell.openExternal(url)
@@ -187,6 +186,7 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-navigate', (e, url) => {
     if (url.startsWith('file:') && contents === win?.webContents) return
     if (settings.server && onServer(url, settings.server)) return
+    // (A server from before the app signed in in the browser takes the window to Plex.)
     if (isPlexSignIn(url)) return
     e.preventDefault()
     if (opensOutside(url)) void shell.openExternal(url)
