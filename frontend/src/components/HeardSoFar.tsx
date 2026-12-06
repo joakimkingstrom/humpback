@@ -36,6 +36,10 @@ export function HeardSoFar({ serverId }: { serverId: number }) {
             strokeDasharray={round}
             strokeDashoffset={round * (1 - (songs ? heard / songs : 0))}
           />
+          {/* (The ring's edges, where a style draws them.) */}
+          {[r - 5, r + 5].map((edge) => (
+            <circle key={edge} className="pop-shape" cx="50" cy="50" r={edge} fill="none" stroke="none" vectorEffect="non-scaling-stroke" />
+          ))}
         </svg>
         <span className="min-w-0">
           <span className="block font-display text-3xl font-bold tabular-nums">{share}%</span>
@@ -70,7 +74,7 @@ function Part({ label, done, all }: { label: string; done: number; all: number }
           </span>
         </dd>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+      <div className="pop-thin mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
         <div
           className="h-full rounded-full bg-accent transition-[width] duration-700"
           style={{ width: `${all ? (done / all) * 100 : 0}%` }}

@@ -62,7 +62,7 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
     <Card title="Who can sign in">
       <div className="space-y-3">
         {MODES.map((m) => (
-          <label key={m.value} className="flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
+          <label key={m.value} className="pop-pick flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
             <input type="radio" name="mode" className="mt-1 accent-accent" checked={mode === m.value} onChange={() => setMode(m.value)} />
             <span>
               <span className="block text-sm font-medium">{m.label}</span>
