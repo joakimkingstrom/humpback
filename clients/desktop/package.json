@@ -1,7 +1,7 @@
 {
   "name": "plekstender-desktop",
   "productName": "Plekstender",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plekstender for Windows, macOS and Linux: your server's Play, with shortcuts, notifications and the tray.",
   "homepage": "https://plekstender.com",
   "license": "MIT",
