@@ -36,7 +36,7 @@ function Preview({
   const preview = useArtPreview(serverId, body)
   return (
     <div className="space-y-1.5">
-      <div className={`relative overflow-hidden rounded-lg bg-surface-2 ${className}`}>
+      <div className={`pop-outline relative overflow-hidden rounded-lg border border-border bg-surface-2 ${className}`}>
         {preview.data && <img src={preview.data.image} alt={`“${title}” as a playlist image`} className="size-full" />}
         {preview.isFetching && (
           <span className="absolute right-1.5 top-1.5">

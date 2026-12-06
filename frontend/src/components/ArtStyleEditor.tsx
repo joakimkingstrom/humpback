@@ -63,7 +63,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
           value={style.background}
           options={BACKGROUNDS}
           onChange={(background) => set({ background })}
-          className="grid! w-full grid-cols-2 sm:grid-cols-3"
+          className="grid! w-full grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]"
         />
         {style.background === 'pattern' && (
           <div className="pt-1">
