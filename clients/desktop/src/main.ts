@@ -7,6 +7,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   globalShortcut,
   ipcMain,
   Menu,
@@ -21,6 +22,7 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
@@ -28,6 +30,7 @@ import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from
 import { loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { commandFor, toRegister } from './shortcuts'
 import { starsLabel, trayMenu, type Line } from './trayMenu'
+import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
 
 const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
@@ -43,6 +46,9 @@ let notices = NO_NOTICES
 /** Why the connect screen is showing (null: a first start, or asked for from the menu). */
 let problem: string | null = null
 let quitting = false
+let update: UpdateState = { kind: 'idle' }
+/** The release being updated to. */
+let release: Release | null = null
 
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
@@ -61,6 +67,7 @@ void app.whenReady().then(() => {
   setAppMenu()
   registerShortcuts()
   open()
+  startUpdates()
 })
 
 app.on('activate', show)
@@ -263,7 +270,7 @@ function createTray() {
 function updateTray() {
   if (!tray) return
   tray.setToolTip(titleFor(now))
-  tray.setContextMenu(Menu.buildFromTemplate(trayMenu(now, Boolean(settings?.server)).map(menuItem)))
+  tray.setContextMenu(Menu.buildFromTemplate(trayMenu(now, Boolean(settings?.server), updateLabel(update)).map(menuItem)))
 }
 
 function menuItem(line: Line): MenuItemConstructorOptions {
@@ -285,6 +292,8 @@ function menuItem(line: Line): MenuItemConstructorOptions {
           click: () => send({ kind: 'rate', stars }),
         })),
       }
+    case 'update':
+      return { label: line.label, enabled: update.kind !== 'downloading', click: onUpdate }
     case 'show':
       return { label: 'Show Plekstender', click: show }
     case 'change-server':
@@ -320,6 +329,12 @@ function setAppMenu() {
     toggle('Notify when a track starts', settings.notifications.track, (on) => (settings.notifications.track = on)),
     toggle('Notify when the music’s paused', settings.notifications.paused, (on) => (settings.notifications.paused = on)),
     toggle('Keep playing when the window’s closed', settings.keepPlaying, (on) => (settings.keepPlaying = on)),
+    { type: 'separator' },
+    { label: 'Check for updates…', click: () => void lookForUpdate(true) },
+    toggle('Update by itself', settings.updates, (on) => {
+      settings.updates = on
+      if (on) void lookForUpdate(false)
+    }),
   ]
   const playback: MenuItemConstructorOptions = {
     label: 'Playback',
@@ -381,4 +396,72 @@ function setAppMenu() {
     { role: 'windowMenu' },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+// --- updating itself ----------------------------------------------------------------------------
+
+/** Look shortly after starting, then every few hours (when it may update by itself). */
+function startUpdates() {
+  autoUpdater.logger = null
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('update-downloaded', (info) => {
+    setUpdate({ kind: 'ready', version: info.version })
+    if (Notification.isSupported()) {
+      const note = new Notification({
+        title: `Plekstender ${info.version} is ready`,
+        body: 'It’s installed when you quit, or now from the menu: Restart to update.',
+        silent: true,
+      })
+      note.on('click', onUpdate)
+      note.show()
+    }
+  })
+  // (This copy can't update itself, an unsigned Mac app say: the release's page, to download it.)
+  autoUpdater.on('error', cannotUpdate)
+  setTimeout(() => settings.updates && void lookForUpdate(false), 30_000)
+  setInterval(() => settings.updates && void lookForUpdate(false), EVERY)
+}
+
+/** Look for a newer release, and fetch it (asked: from the menu, so say what was found). */
+async function lookForUpdate(asked: boolean) {
+  const say = (message: string, detail?: string) => asked && void dialog.showMessageBox({ type: 'info', message, detail, buttons: ['OK'] })
+  if (update.kind === 'ready' || update.kind === 'downloading') return say(updateLabel(update) ?? '')
+  let found: Release | null
+  try {
+    const response = await net.fetch(RELEASES_API, { headers: { accept: 'application/vnd.github+json' } })
+    found = newerRelease(await response.json(), app.getVersion())
+  } catch {
+    return say('Couldn’t look for updates', 'GitHub didn’t answer. The app looks again later by itself.')
+  }
+  if (!found) return say(`Plekstender ${app.getVersion()} is the newest`)
+  release = found
+  // (Run from its source, it can't install anything: the release's page.)
+  if (!app.isPackaged) return cannotUpdate()
+  setUpdate({ kind: 'downloading', version: found.version })
+  say(`Plekstender ${found.version} is out`, 'It’s downloading, and is installed when you quit.')
+  try {
+    autoUpdater.setFeedURL({ provider: 'generic', url: feedFor(found.tag) })
+    await autoUpdater.checkForUpdates()
+  } catch {
+    cannotUpdate()
+  }
+}
+
+function cannotUpdate() {
+  if (release && update.kind !== 'ready') setUpdate({ kind: 'download', version: release.version, page: release.page })
+}
+
+function setUpdate(state: UpdateState) {
+  update = state
+  updateTray()
+}
+
+/** The tray's or the notification's update line: restart into it, or download it. */
+function onUpdate() {
+  if (update.kind === 'ready') {
+    quitting = true
+    rememberBounds()
+    autoUpdater.quitAndInstall()
+  } else if (update.kind === 'download') void shell.openExternal(update.page)
 }

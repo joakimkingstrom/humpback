@@ -16,6 +16,12 @@ files:
   - build/icon.png
   - build/tray.png
   - package.json
+# Updates: electron-builder writes latest*.yml (what the app updates from) beside the installers,
+# and CI attaches them to the release. The app finds its newest release itself (src/updates.ts),
+# so this address is only a placeholder that makes the files be written.
+publish:
+  provider: generic
+  url: https://github.com/joakimkingstrom/plekstender/releases
 # (Nothing of Electron's own that the app doesn't use: no spell-check dictionaries beyond English.)
 electronLanguages: [en, en-GB, en-US]
 

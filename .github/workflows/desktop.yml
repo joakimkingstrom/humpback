@@ -113,13 +113,16 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.name }}
-          # (The installers and archives; not the unpacked app folders beside them.)
+          # (The installers and archives, and what the app updates from: latest*.yml and the
+          # blockmaps that let it fetch only what changed. Not the unpacked app folders.)
           path: |
             clients/desktop/release/*.dmg
             clients/desktop/release/*.zip
             clients/desktop/release/*.exe
             clients/desktop/release/*.AppImage
             clients/desktop/release/*.deb
+            clients/desktop/release/*.blockmap
+            clients/desktop/release/latest*.yml
           if-no-files-found: error
           retention-days: 14
 

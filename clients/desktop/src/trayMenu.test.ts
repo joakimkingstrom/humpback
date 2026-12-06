@@ -16,4 +16,8 @@ describe('the tray’s menu', () => {
     expect(lines[0]).toEqual({ kind: 'label', label: 'Nothing playing' })
     expect(lines.filter((l) => 'enabled' in l && l.enabled)).toEqual([])
   })
+  it('offers an update when there is one', () => {
+    expect(trayMenu(null, true, 'Restart to update to 0.2.0')).toContainEqual({ kind: 'update', label: 'Restart to update to 0.2.0' })
+    expect(trayMenu(null, true).some((l) => l.kind === 'update')).toBe(false)
+  })
 })

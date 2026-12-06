@@ -58,6 +58,14 @@ On a Mac with signing certificates in the keychain, `npm run dist` tries to sign
 - The releases are tagged `desktop-v<version>` and are never marked latest. The latest release is always the server's: the website reads the API's description from it.
 - A change only to `clients/` doesn't run the server's CI, so it never makes a server image or a server release.
 
+### Updates
+
+The app looks for a new version shortly after it starts, then every six hours. It finds its newest release itself, from GitHub's list of the repository's releases. electron-updater's own GitHub lookup only reads the latest release, which is always the server's. The new version downloads in the background and is installed when the app quits. The tray and the menu offer **Restart to update** once it's ready.
+
+- **Update by itself** in the menu turns the looking off; **Check for updates…** looks now.
+- A copy that can't update itself shows **Download Plekstender …** instead, linking to the release's page. That's an unsigned Mac app (macOS only installs signed updates), or a run from source.
+- Each release carries what the app updates from: `latest.yml` (Windows), `latest-mac.yml`, `latest-linux.yml` and `latest-linux-arm64.yml`, and the blockmaps that let it fetch only what changed.
+
 ### Signing
 
 Without these repository secrets the builds are unsigned, and macOS and Windows warn the first time they're opened. With them, CI signs the builds from main, and notarises the Mac one.

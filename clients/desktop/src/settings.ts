@@ -18,6 +18,8 @@ export type Settings = {
   shortcuts: Record<Action, string | null>
   /** Closing the window keeps the music playing, in the tray (or the Dock). */
   keepPlaying: boolean
+  /** Looks for a newer version every few hours, and fetches it to install on quitting. */
+  updates: boolean
 }
 
 export const DEFAULTS: Settings = {
@@ -26,6 +28,7 @@ export const DEFAULTS: Settings = {
   notifications: { track: true, paused: true },
   shortcuts: DEFAULT_SHORTCUTS,
   keepPlaying: true,
+  updates: true,
 }
 
 /** The settings in `file`, with the defaults for what's missing (or all of them, if it's not
@@ -44,6 +47,7 @@ export function loadSettings(file: string): Settings {
     notifications: { ...DEFAULTS.notifications, ...saved.notifications },
     shortcuts: { ...DEFAULTS.shortcuts, ...saved.shortcuts },
     keepPlaying: typeof saved.keepPlaying === 'boolean' ? saved.keepPlaying : DEFAULTS.keepPlaying,
+    updates: typeof saved.updates === 'boolean' ? saved.updates : DEFAULTS.updates,
   }
 }
 
