@@ -363,8 +363,7 @@ export function Layout() {
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
             <HeaderSearch />
-            {/* (The demo is Play mode only: Explore needs a library behind it.) */}
-            {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
+            <ModeSwitch play={play} />
             <ThemeMenu />
             {!play && <NotificationBell isAdmin={me.is_admin} />}
             {/* (The demo has no one to be, nor to sign out.) */}

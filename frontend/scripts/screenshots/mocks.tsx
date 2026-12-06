@@ -7,6 +7,7 @@
  * silent file of each one's length, so time moves on), what's changed is kept for the visit,
  * and the address opened is the page shown.
  */
+import { exploreRoutes, liveSettings, moved, overviewTotals } from './explore'
 import { ALBUMS as MUSIC, ARTISTS, LYRICS, drawnCover } from './music'
 
 const DEMO = Boolean((globalThis as { PLEK_DEMO?: boolean }).PLEK_DEMO)
@@ -335,15 +336,24 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
   [
     /^\/api\/stats\/overview$/,
     'GET',
-    () => ({
+    (_, url) => ({
+      ...overviewTotals(url),
       top_albums: MUSIC.map((a, i) => ({
         rating_key: 200 + i,
         name: a.title,
         artist: a.artist,
         thumb: `/cover/${a.title}`,
         listens: 30 - i,
+        ...moved(i, 30 - i),
       })),
-      top_artists: ARTISTS.map((n, i) => ({ rating_key: 100 + i, name: n, thumb: `/cover/${n}?round`, listens: 80 - i * 5 })),
+      top_artists: ARTISTS.map((n, i) => ({
+        rating_key: 100 + i,
+        name: n,
+        artist: null,
+        thumb: `/cover/${n}?round`,
+        listens: 80 - i * 5,
+        ...moved(i, 80 - i * 5),
+      })),
       top_tracks: Array.from({ length: 12 }, (_, i) => ({
         rating_key: 200 + (i % N),
         track_rating_key: 5000 + i,
@@ -352,6 +362,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
         artist_rating_key: row(i).artist_rating_key,
         thumb: row(i).album_thumb,
         listens: 24 - i,
+        ...moved(i, 24 - i),
       })),
     }),
   ],
@@ -829,7 +840,7 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     },
   ],
   [/^\/api\/shares$/, 'GET', () => []],
-  [/^\/api\/live\/settings$/, 'GET', () => ({ place_name: null })],
+  [/^\/api\/live\/settings$/, 'GET', liveSettings],
 ]
 const setAttr = Element.prototype.setAttribute
 const STATION_NAMES: Record<string, string> = { '1': 'Your library, tuned', '2': 'Real radio' }
@@ -903,6 +914,7 @@ if (DEMO) {
     return (addL as (...a: unknown[]) => void).call(this, t, ...rest)
   } as typeof addL
 }
+routes.push(...exploreRoutes)
 const realFetch = window.fetch
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(input, init)
@@ -946,7 +958,8 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 localStorage.setItem('plekstender-play-mode', '1')
 if (DEMO) {
   // The page asked for (the site sends every address here), Play's home at the top.
-  if (location.pathname === '/' || !/^\/(play|library|settings)/.test(location.pathname)) history.replaceState(null, '', '/play')
+  if (location.pathname === '/' || !/^\/(play|library|settings|history|gigs|profile)/.test(location.pathname))
+    history.replaceState(null, '', '/play')
 } else {
   const page = location.pathname
   history.replaceState(null, '', new URLSearchParams(location.search).get('at') ?? '/play')
