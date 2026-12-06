@@ -41,6 +41,12 @@ function choose(next: ThemeChoice) {
   listeners.forEach((listener) => listener())
 }
 
+// (At once, as the app loads, so a page in light doesn't flash dark before React's first effect.)
+if (typeof document !== 'undefined') {
+  const first = chosen()
+  document.documentElement.dataset.theme = first === 'system' ? systemTheme() : first
+}
+
 /** The theme in use, the choice behind it, and a way to change the choice (kept in this
  * browser, and the same everywhere it's used). "System" follows the device's light or dark
  * mode, also as it changes. */
@@ -61,28 +67,52 @@ export function useTheme() {
   return [theme, choose, choice] as const
 }
 
-// --- the style: Soft (the app's own) or Pop (the website's look) ----------------------------
+// --- the style: the app's look, beside light or dark -------------------------------------------
 
-export type Style = 'soft' | 'pop'
+/**
+ * The styles. Soft is the app's own look; each other one is a set of rules in index.css on
+ * `:root[data-style=<id>]`, over the same colours (the accent, light or dark, colours from what's
+ * playing). To add one: a line here, its id in the backend's `Preferences.style`, and its rules.
+ */
+export const STYLES = [
+  { id: 'soft', label: 'Soft', tip: 'Rounded and soft, the app’s own look' },
+  { id: 'pop', label: 'Pop', tip: 'Bold borders, solid shadows and square corners, as plekstender.com has them' },
+] as const
+export type Style = (typeof STYLES)[number]['id']
+
+const isStyle = (x: unknown): x is Style => STYLES.some((s) => s.id === x)
 let unstoredStyle: Style = 'soft'
 const styleListeners = new Set<() => void>()
 
 function chosenStyle(): Style {
   try {
-    return localStorage.getItem('style') === 'pop' ? 'pop' : unstoredStyle
+    const stored = localStorage.getItem('style')
+    return isStyle(stored) ? stored : unstoredStyle
   } catch {
     return unstoredStyle
   }
 }
 
+/** Put the style on the page (Soft is the page as it is: no mark). */
+function applyStyle(style: Style) {
+  if (typeof document === 'undefined') return
+  if (style === 'soft') delete document.documentElement.dataset.style
+  else document.documentElement.dataset.style = style
+}
+
 function chooseStyle(next: Style) {
+  if (!isStyle(next)) return
   try {
     localStorage.setItem('style', next)
   } catch {
     unstoredStyle = next
   }
+  applyStyle(next)
   styleListeners.forEach((listener) => listener())
 }
+
+// (At once, as the app loads: every page has it from its first paint, the TV window's too.)
+applyStyle(chosenStyle())
 
 /** The style in use (kept in this browser, as the theme is), and a way to change it. */
 export function useStyle() {
@@ -92,9 +122,5 @@ export function useStyle() {
       styleListeners.delete(l)
     }
   }, chosenStyle)
-  useEffect(() => {
-    if (style === 'pop') document.documentElement.dataset.style = 'pop'
-    else delete document.documentElement.dataset.style
-  }, [style])
   return [style, chooseStyle] as const
 }

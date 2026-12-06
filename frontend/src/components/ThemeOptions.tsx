@@ -1,7 +1,7 @@
 import { useMe, useSetPreferences } from '../api/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion, useRoomForBackgrounds } from '../motion'
-import { useStyle, useTheme, type ThemeChoice } from '../theme'
+import { STYLES, useStyle, useTheme, type ThemeChoice } from '../theme'
 import type { BackgroundSettings } from './CoverBackground'
 import { Segmented } from './Segmented'
 type Family = NonNullable<BackgroundSettings['family']>
@@ -64,14 +64,8 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
             // (On the account with the theme, when it keeps one.)
             if (me.data?.preferences?.theme) save.mutate({ style: next })
           }}
-          options={[
-            ['soft', 'Soft'],
-            ['pop', 'Pop'],
-          ]}
-          tips={{
-            soft: 'Rounded and soft, the app’s own look',
-            pop: 'Bold borders, solid shadows and square corners, as plekstender.com has them',
-          }}
+          options={STYLES.map((s) => [s.id, s.label] as [typeof s.id, string])}
+          tips={Object.fromEntries(STYLES.map((s) => [s.id, s.tip]))}
           className="w-full"
         />
       </div>
