@@ -9,6 +9,7 @@ import { ApiError } from './api/client'
 import { Layout } from './components/Layout'
 import './index.css'
 import { registerServiceWorker } from './online'
+import { connectNative } from './player/native'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
 import { RatePage } from './pages/RatePage'
@@ -224,6 +225,8 @@ const router = createBrowserRouter([
 
 registerServiceWorker()
 loadTheRest()
+// (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
+connectNative(queryClient)
 
 function Waiting() {
   return (
