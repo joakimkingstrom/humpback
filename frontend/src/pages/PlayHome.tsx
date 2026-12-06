@@ -1114,7 +1114,7 @@ function Songs({ serverId, songs: all, label }: { serverId: number; songs: Song[
                 <img
                   src={imageUrl(serverId, s.thumb, 96) ?? undefined}
                   alt=""
-                  className="size-10 rounded bg-surface-2 object-cover"
+                  className="pop-art pop-thin size-10 rounded bg-surface-2 object-cover"
                   loading="lazy"
                 />
                 <span
