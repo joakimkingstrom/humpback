@@ -1,0 +1,31 @@
+{
+  "name": "plekstender-desktop",
+  "productName": "Plekstender",
+  "version": "0.1.0",
+  "description": "Plekstender for Windows, macOS and Linux: your server's Play, with shortcuts, notifications and the tray.",
+  "homepage": "https://plekstender.com",
+  "license": "MIT",
+  "author": "Plekstender",
+  "private": true,
+  "main": "dist/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-static.mjs",
+    "start": "npm run build && electron .",
+    "lint": "oxlint",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dist": "npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "oxlint": "^1.95.0",
+    "prettier": "3.10.2",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'" />
+    <title>Plekstender</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <img class="mark" src="mark.png" alt="" />
+      <h1>Plekstender</h1>
+      <p class="lead">Your server’s address, as you open it in a browser.</p>
+      <p class="problem" id="problem" hidden></p>
+      <form id="form">
+        <input id="address" type="text" placeholder="music.example.com" autocomplete="url" spellcheck="false" autofocus />
+        <button id="go" type="submit">Connect</button>
+      </form>
+      <p class="error" id="error" role="alert" hidden></p>
+      <p class="small">
+        You sign in with Plex once you’re there, as in a browser. The app keeps the address, and the way back here is in its menu:
+        <b>Change server…</b>
+      </p>
+      <p class="small version" id="version"></p>
+    </main>
+    <script src="connect.js"></script>
+  </body>
+</html>

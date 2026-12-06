@@ -46,3 +46,13 @@ updates:
     groups:
       javascript:
         update-types: [minor, patch]
+
+  # The desktop app (clients/desktop): Electron and its build tools.
+  - package-ecosystem: npm
+    directory: /clients/desktop
+    target-branch: staging
+    schedule:
+      interval: weekly
+    groups:
+      desktop:
+        update-types: [minor, patch]
