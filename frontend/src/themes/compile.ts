@@ -145,6 +145,10 @@ export function themeCss(t: ThemeDefinition): string {
       `gap: 0;\npadding: 0;\noverflow: hidden;\nborder: ${w}px solid ${c};\nborder-radius: ${small}px;\nbackground: transparent;`,
     )
     rule('& .pop-seg button', 'border-radius: 0;\nbox-shadow: none;')
+    // (Without the box's inner padding the buttons grow by as much, so the toggles stay as tall
+    // as the dropdowns beside them.)
+    rule("& .pop-seg[data-size='md'] button", 'padding-block: 0.5rem;')
+    rule("& .pop-seg[data-size='sm'] button", 'padding-block: 0.375rem;')
     rule("& .pop-seg button:not([aria-pressed='true']):hover", 'background: color-mix(in srgb, var(--color-text) 8%, transparent);')
     rule("& .pop-seg button[aria-pressed='true']", 'background: var(--color-text);\ncolor: var(--color-bg);')
   }
