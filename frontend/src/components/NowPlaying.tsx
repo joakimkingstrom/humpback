@@ -274,7 +274,7 @@ function View({
             type="button"
             aria-label={panel ? 'Close the panel' : 'About and lyrics'}
             onClick={() => setPanel(panel ? null : 'about')}
-            className="flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
+            className="pop-tab flex h-16 w-7 items-center justify-center rounded-l-xl bg-surface/60 text-muted backdrop-blur hover:text-text"
           >
             <svg
               viewBox="0 0 24 24"
@@ -437,7 +437,7 @@ function VolumeButton({ player }: { player: PlayerState }) {
           else return
           e.preventDefault()
         }}
-        className={`flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
+        className={`pop-round flex size-10 items-center justify-center rounded-full bg-surface/50 backdrop-blur hover:bg-surface/80 hover:text-text ${player.muted ? 'text-accent' : 'text-muted'}`}
       >
         <svg
           viewBox="0 0 24 24"
@@ -520,7 +520,7 @@ function Tucked({ children }: { children: ReactNode }) {
           aria-label={label}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className={`relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
+          className={`pop-round relative flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-surface/80 text-text' : 'bg-surface/50 text-muted'}`}
         >
           {/* (An arrow the way they'll go: left, out of it; right, back into it.) */}
           <svg
@@ -548,7 +548,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
         type="button"
         aria-label={label}
         onClick={onClick}
-        className="flex size-10 items-center justify-center rounded-full bg-surface/50 text-muted backdrop-blur hover:bg-surface/80 hover:text-text"
+        className="pop-round flex size-10 items-center justify-center rounded-full bg-surface/50 text-muted backdrop-blur hover:bg-surface/80 hover:text-text"
       >
         <svg
           viewBox="0 0 24 24"
@@ -585,7 +585,7 @@ function Cover({
   const [flipped, onFlip] = useState(false)
   const flip = mode === 'flip'
   const back = sleeve(item.colour, item.album_rating_key ?? item.rating_key)
-  const face = 'absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]'
+  const face = 'pop-cover absolute inset-0 overflow-hidden rounded-xl shadow-[0_30px_80px_rgba(0,0,0,.45)] [backface-visibility:hidden]'
   return (
     <div
       className={`relative size-full transition-transform duration-700 [transform-style:preserve-3d] ${flip && flipped ? '[transform:rotateY(180deg)]' : ''}`}
@@ -941,7 +941,7 @@ function Info({
             type="button"
             aria-label={busy ? 'Pause' : 'Play'}
             onClick={toggle}
-            className="mx-1 flex size-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong transition-transform hover:scale-105"
+            className="pop-btn mx-1 flex size-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong transition-transform hover:scale-105"
           >
             {busy ? (
               <svg viewBox="0 0 24 24" className="size-7" aria-hidden>
@@ -1241,7 +1241,7 @@ function Progress({ player }: { player: PlayerState }) {
             <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
           </svg>
         ) : (
-          <div className="relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
+          <div className="pop-track relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
             <div className="h-full rounded-full bg-accent" style={{ width: `${done * 100}%` }} />
             <div
               className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"

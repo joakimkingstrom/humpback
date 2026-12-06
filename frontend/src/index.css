@@ -1005,3 +1005,102 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     transform: none;
   }
 }
+
+/* Pop around the page as well: the header, the sidebars and the player bar are framed by 2px
+   lines in the text colour; the buttons that matter (play, MOAR!, the mode switch) have a
+   border and a solid shadow and sink into it when pressed; the menu item you're on is boxed;
+   the search field has a solid border; small pictures sit on a solid shadow. */
+:root[data-style='pop'] .pop-header {
+  border-bottom: 2px solid var(--color-text);
+}
+:root[data-style='pop'] .pop-bar {
+  border-top: 2px solid var(--color-text);
+}
+/* (The progress line runs along the top of the bar: there, the line is the frame.) */
+:root[data-style='pop'] .np-track {
+  stroke: var(--color-text);
+}
+:root[data-style='pop'] .side-panel.border-border {
+  border-color: var(--color-text);
+}
+:root[data-style='pop'] .side-panel.border-r {
+  border-right-width: 2px;
+}
+:root[data-style='pop'] .side-panel.border-l {
+  border-left-width: 2px;
+}
+:root[data-style='pop'] .pop-on {
+  box-shadow:
+    inset 0 0 0 2px var(--color-text),
+    3px 3px 0 var(--color-text);
+}
+:root[data-style='pop'] .pop-field {
+  border: 2px solid var(--color-text);
+  transition: box-shadow 150ms ease;
+}
+:root[data-style='pop'] .pop-field:focus {
+  outline: none;
+  box-shadow: 3px 3px 0 var(--color-text);
+}
+:root[data-style='pop'] .pop-btn {
+  border: 2px solid var(--color-text);
+  box-shadow: 3px 3px 0 var(--color-text);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+:root[data-style='pop'] .pop-btn:hover {
+  scale: none;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--color-text);
+}
+:root[data-style='pop'] .pop-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--color-text);
+}
+:root[data-style='pop'] .pop-thumb {
+  box-shadow: 2px 2px 0 var(--color-text);
+}
+/* (A round picture's shadow follows it round.) */
+:root[data-style='pop'] .pop-thumb:has(> .rounded-full) {
+  border-radius: 9999px;
+}
+:root[data-style='pop'] .pop-row:hover,
+:root[data-style='pop'] .pop-row[data-playing] {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+:root[data-style='pop'] .pop-row[data-playing] {
+  box-shadow:
+    inset 0 0 0 2px var(--color-text),
+    3px 3px 0 var(--color-accent);
+}
+/* Menus, dialogs, lists that open and tooltips: framed like the cards (their shadows are
+   already solid, from the rules above). */
+:root[data-style='pop'] :is([role='menu'], [role='listbox'], [role='dialog'], [role='tooltip']).border {
+  border-width: 2px;
+  border-color: var(--color-text);
+}
+/* Now playing: the cover on a big solid shadow, the round buttons ringed. */
+:root[data-style='pop'] .pop-cover {
+  border: 3px solid var(--color-text);
+  box-shadow: 12px 12px 0 var(--color-text);
+}
+:root[data-style='pop'] .pop-round {
+  border: 2px solid currentColor;
+}
+:root[data-style='pop'] .pop-track {
+  height: 0.5rem;
+  border: 2px solid var(--color-text);
+  background: transparent;
+}
+:root[data-style='pop'] .pop-tab {
+  border: 2px solid var(--color-text);
+  border-right: 0;
+  box-shadow: -3px 3px 0 var(--color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style='pop'] :is(.pop-btn:hover, .pop-btn:active) {
+    transform: none;
+  }
+}

@@ -663,7 +663,7 @@ function Item({
   const shape = e.round ? 'rounded-full' : 'rounded-[5px]'
   const pic = (
     <span
-      className={`relative block shrink-0 size-[var(--sb-pic,46px)] ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}
+      className={`pop-thumb relative block shrink-0 size-[var(--sb-pic,46px)] ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}
     >
       {e.pic ? (
         <img src={e.pic} alt="" loading="lazy" draggable={false} className={`size-full object-cover ${shape}`} />
@@ -714,7 +714,8 @@ function Item({
         data-testid={swipes ? 'swipe-row' : undefined}
         // (Not the browser's own drag of its picture.)
         onDragStart={(ev) => ev.preventDefault()}
-        className={`group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
+        data-playing={playing || undefined}
+        className={`pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         // (Its own pointer handlers swipe it: only the right click here.)
         onContextMenu={menu.props.onContextMenu}

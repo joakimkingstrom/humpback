@@ -20,7 +20,7 @@ export function MoarButton({ big = false }: { big?: boolean }) {
   if (player.serverId === null) return null
   const tip = moar_mode === 'artist' ? 'Another track by this artist, next' : 'A track that sounds like this one, next'
   return (
-    <span className={`inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
+    <span className={`pop-btn inline-flex shrink-0 items-stretch rounded-full bg-accent text-on-accent ${busy ? 'opacity-70' : ''}`}>
       <Tooltip content={tip}>
         <button
           type="button"

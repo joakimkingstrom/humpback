@@ -235,7 +235,7 @@ function Frame({
     >
       <div
         ref={clip}
-        className="absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="pop-bar absolute inset-0 overflow-hidden border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
         <div ref={parts} className="absolute left-[78px] top-0 flex h-[76px] items-center gap-4 pr-4">
           <SongText item={item} serverId={player.serverId} />
@@ -257,7 +257,7 @@ function Frame({
       <div
         ref={cover}
         data-np-cover
-        className="group/mini absolute overflow-hidden bg-surface-2 shadow"
+        className="pop-thumb group/mini absolute overflow-hidden bg-surface-2 shadow"
         style={{ left: 10, top: 10, width: 56, height: 56 }}
       >
         {src && <img src={src} alt="" className="size-full object-cover" draggable={false} />}
@@ -679,7 +679,7 @@ function Controls({ player }: { player: PlayerState }) {
           type="button"
           aria-label={busy ? 'Pause' : 'Play'}
           onClick={toggle}
-          className="mx-1 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
+          className="pop-btn mx-1 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform hover:bg-accent-strong hover:scale-105"
         >
           <PlayPauseGlyph busy={busy} />
         </button>
