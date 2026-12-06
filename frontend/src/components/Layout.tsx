@@ -11,6 +11,7 @@ import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
+import { setOwnThemes } from '../themes/styles'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
@@ -281,7 +282,11 @@ export function Layout() {
   useEffect(() => {
     if (savedTheme) setTheme(savedTheme)
   }, [savedTheme, setTheme])
-  // So does a style (Soft or Pop), kept with it.
+  // The person's own themes (checked again as they arrive), then the style, kept with the theme.
+  const savedThemes = me?.preferences?.themes
+  useEffect(() => {
+    if (savedThemes) setOwnThemes(savedThemes)
+  }, [savedThemes])
   const [, setStyle] = useStyle()
   const savedStyle = me?.preferences?.style ?? null
   useEffect(() => {
