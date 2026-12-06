@@ -447,7 +447,7 @@ export function ArtistEditor({
           ))}
         </div>
         {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className={`flex min-h-0 flex-1 flex-col ${tab === 'text' ? '' : 'overflow-y-auto'}`}>
           {tab === 'upload' ? (
             <UploadTab serverId={serverId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
           ) : tab === 'text' ? (

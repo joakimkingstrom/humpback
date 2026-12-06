@@ -228,11 +228,9 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Song 1' }), { key: 'ArrowDown' })
   const order = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).map((b) => b.getAttribute('aria-label'))
   expect(order().slice(0, 2)).toEqual(['Take Song 2 off', 'Take Song 1 off'])
-  // A paper of its own (the app's colour picker: a hex field).
+  // A paper of its own (one of the colour picker's swatches).
   fireEvent.click(screen.getByRole('button', { name: /^Your own paper/ }))
-  const hex = within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('textbox')
-  fireEvent.change(hex, { target: { value: '#e8d5f0' } })
-  fireEvent.keyDown(hex, { key: 'Enter' })
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('button', { name: '#d4d4d4' }))
   // The placeholders.
   expect(screen.getByLabelText('Title')).toHaveAttribute('placeholder', 'To William')
   expect(screen.getByLabelText('Underneath')).toHaveAttribute(
@@ -243,7 +241,7 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
   await screen.findByLabelText('The link')
-  expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#e8d5f0', cover: 'half' } })
+  expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#d4d4d4', cover: 'half' } })
 })
 
 it('offers the handwriting fonts added in Settings too', async () => {
