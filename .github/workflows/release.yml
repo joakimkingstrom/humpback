@@ -104,6 +104,7 @@ jobs:
             exit 1
           fi
           # The last release before this one (tagged v0.1.214, or 0.1.244 when made by hand).
+          # (The desktop app's releases, desktop-v…, aren't the server's: they don't match.)
           previous=$(git tag --list 'v[0-9]*' '[0-9]*' --merged "$SHA" --sort=-creatordate | head -1)
           # (main's script, not the released commit's: a build from before the script has none.)
           git show main:.github/scripts/release-notes.sh > "$RUNNER_TEMP/release-notes.sh"
