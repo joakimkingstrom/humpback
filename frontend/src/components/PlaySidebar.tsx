@@ -700,7 +700,7 @@ function Item({
       </Tooltip>
     )
   return (
-    <div className="relative overflow-hidden rounded-lg">
+    <div className="pop-swipe relative overflow-hidden rounded-lg">
       {dx !== 0 && (
         <span
           aria-hidden

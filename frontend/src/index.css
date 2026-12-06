@@ -964,10 +964,11 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   border-color: var(--color-text);
   box-shadow: 5px 5px 0 var(--color-text);
 }
-:root[data-style='pop'] .shadow-sm {
-  --tw-shadow: 2px 2px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
+/* (Small things get an outline, not a shadow: solid shadows are for what's big or floats.) */
+:root[data-style='pop'] :is(.shadow-sm, .shadow, .shadow-md) {
+  --tw-shadow: 0 0 0 1px var(--tw-shadow-color, var(--color-text));
 }
-:root[data-style='pop'] :is(.shadow, .shadow-md, .shadow-lg) {
+:root[data-style='pop'] .shadow-lg {
   --tw-shadow: 4px 4px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
 }
 :root[data-style='pop'] :is(.shadow-xl, .shadow-2xl) {
@@ -982,7 +983,7 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   transform: translate(-4px, -4px);
 }
 :root[data-style='pop'] .tile-lift > li :is(img, .aspect-square) {
-  outline: 2px solid transparent;
+  outline: 2px solid var(--color-text);
   transition:
     box-shadow 180ms ease,
     outline-color 180ms ease;
@@ -1059,9 +1060,14 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   box-shadow: 1px 1px 0 var(--color-text);
 }
 :root[data-style='pop'] .pop-thumb {
-  box-shadow: 2px 2px 0 var(--color-text);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--color-text);
 }
-/* (A round picture's shadow follows it round.) */
+/* (The picture takes the outline's corners: no gaps between the two.) */
+:root[data-style='pop'] .pop-thumb > * {
+  border-radius: inherit;
+}
+/* (A round picture's outline follows it round.) */
 :root[data-style='pop'] .pop-thumb:has(> .rounded-full) {
   border-radius: 9999px;
 }
@@ -1075,6 +1081,13 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     inset 0 0 0 2px var(--color-text),
     3px 3px 0 var(--color-accent);
 }
+/* (In the sidebar the row sits in a box that clips it while it's swiped: the box has the shadow.) */
+:root[data-style='pop'] .pop-swipe:has(> .pop-row[data-playing]) {
+  box-shadow: 3px 3px 0 var(--color-accent);
+}
+:root[data-style='pop'] .pop-swipe > .pop-row[data-playing] {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
 /* Menus, dialogs, lists that open and tooltips: framed like the cards (their shadows are
    already solid, from the rules above). */
 :root[data-style='pop'] :is([role='menu'], [role='listbox'], [role='dialog'], [role='tooltip']).border {
@@ -1085,6 +1098,10 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 :root[data-style='pop'] .pop-cover {
   border: 3px solid var(--color-text);
   box-shadow: 12px 12px 0 var(--color-text);
+}
+/* (The back of a sleeve that turns over: its shadow turns with it.) */
+:root[data-style='pop'] .pop-cover.pop-back {
+  box-shadow: -12px 12px 0 var(--color-text);
 }
 :root[data-style='pop'] .pop-round {
   border: 2px solid currentColor;
@@ -1103,4 +1120,68 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   :root[data-style='pop'] :is(.pop-btn:hover, .pop-btn:active) {
     transform: none;
   }
+}
+
+/* Pop's outlines: what you type in, pick from or press, outlined in the text colour, 1px and
+   with no shadow (small things would be too busy with more); pills squared off (round buttons
+   stay round); what floats (menus, lists that open, popovers, dialogs) framed in 2px and on its
+   solid shadow; covers and artist pictures outlined, 2px when they're big, 1px when small. */
+:root[data-style='pop'] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], .pop-field), textarea).border,
+:root[data-style='pop'] .pop-outline,
+:root[data-style='pop'] :is(button, a, label).rounded-full.border:not(.pop-btn) {
+  border-width: 1px;
+  border-color: var(--color-text);
+}
+:root[data-style='pop'] .pop-outline {
+  border-style: solid;
+}
+/* (A pill has words in it; a round button is an icon, a size-* square.) */
+:root[data-style='pop'] :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn):is(.border, .bg-accent, [class*='bg-accent/']) {
+  border-radius: 3px;
+}
+/* (The accent's buttons, Save or Play, say: outlined too.) */
+:root[data-style='pop'] :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md):not(.pop-btn) {
+  border: 1px solid var(--color-text);
+}
+:root[data-style='pop'] :is(.shadow-lg, .shadow-xl, .shadow-2xl).border {
+  border-width: 2px;
+  border-color: var(--color-text);
+}
+/* (Not in the stage or the crate: those covers are sleeves, drawn as they are.) */
+:root[data-style='pop'] .pop-art {
+  outline: 2px solid var(--color-text);
+  outline-offset: -1px;
+}
+:root[data-style='pop'] .pop-art.pop-thin {
+  outline-width: 1px;
+  outline-offset: 0;
+}
+:root[data-style='pop'] input[type='checkbox']:not(:checked) {
+  border: 1.5px solid var(--color-text);
+  border-radius: 3px;
+}
+:root[data-style='pop'] input[type='checkbox']:checked {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--color-text);
+}
+/* Segment toggles (Genres | Styles | Moods, Light | Dark): one 1px frame, square segments, the
+   chosen one filled in the text colour (not a box in a box). */
+:root[data-style='pop'] .pop-seg {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-text);
+  border-radius: 3px;
+  background: transparent;
+}
+:root[data-style='pop'] .pop-seg button {
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-style='pop'] .pop-seg button:not([aria-pressed='true']):hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+:root[data-style='pop'] .pop-seg button[aria-pressed='true'] {
+  background: var(--color-text);
+  color: var(--color-bg);
 }

@@ -885,8 +885,10 @@ function Strip({ children, text = true, scroll = true }: { children: ReactNode; 
       <ul
         ref={list}
         onScroll={look}
-        // (Room above and below for a tile's lift and shadow, which the scrolling would cut off.)
-        className={`tile-lift -my-3 grid py-3 ${scroll ? 'no-scrollbar snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
+        // (Room all round for a tile's lift and shadow, which the scrolling would cut off: Pop's
+        // lifts up and to the left. It snaps inside that room, so the tiles still line up with the
+        // widget's title.)
+        className={`tile-lift -m-3 grid p-3 ${scroll ? 'no-scrollbar snap-x snap-mandatory scroll-px-3 overflow-x-auto overscroll-x-contain [&>li]:snap-start' : ''}`}
         style={
           cols
             ? {
