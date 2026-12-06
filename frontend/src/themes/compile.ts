@@ -175,6 +175,14 @@ export function themeCss(t: ThemeDefinition): string {
     rule("& .pop-seg[data-size='sm'] button", 'padding-block: 0.375rem;')
     rule("& .pop-seg button:not([aria-pressed='true']):hover", 'background: color-mix(in srgb, var(--color-text) 8%, transparent);')
     rule("& .pop-seg button[aria-pressed='true']", 'background: var(--color-text);\ncolor: var(--color-bg);')
+    // Switches: square, framed on or off, the knob framed too (as much smaller as the frame is
+    // wide, so it keeps its 2px from the edge).
+    rule('& .pop-switch', `border: ${w}px solid ${c};\nborder-radius: ${small}px;`)
+    rule("& .pop-switch[aria-checked='false']", 'background: var(--color-surface-2);')
+    rule(
+      '& .pop-switch > span',
+      `width: calc(1.25rem - ${2 * w}px);\nheight: calc(1.25rem - ${2 * w}px);\nborder-radius: ${Math.max(1, small - 1)}px;\nbox-shadow: 0 0 0 ${w}px ${c};`,
+    )
   }
 
   // Pictures: covers and artist pictures outlined (not the stage's or the crate's sleeves).
