@@ -8,6 +8,7 @@ export type Line =
   /** An update: ready to restart into, or to download. */
   | { kind: 'update'; label: string }
   | { kind: 'show' }
+  | { kind: 'settings' }
   | { kind: 'change-server' }
   | { kind: 'quit' }
   | { kind: 'separator' }
@@ -29,6 +30,7 @@ export function trayMenu(now: NowPlaying | null, connected: boolean, update: str
     { kind: 'separator' },
     ...(update ? ([{ kind: 'update', label: update }, { kind: 'separator' }] as const) : []),
     { kind: 'show' },
+    { kind: 'settings' },
     { kind: 'change-server' },
     { kind: 'quit' },
   ]

@@ -27,8 +27,10 @@ import { join } from 'node:path'
 import { CHANNEL, type Command, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
 import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
-import { loadSettings, onScreen, saveSettings, type Settings } from './settings'
-import { commandFor, toRegister } from './shortcuts'
+import { recordKey } from './keys'
+import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
+import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
+import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
 import { starsLabel, trayMenu, type Line } from './trayMenu'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
 
@@ -36,10 +38,19 @@ const MAC = process.platform === 'darwin'
 const ICON = join(__dirname, '..', 'build', 'icon.png')
 const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
+const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 
 let settings: Settings
 let win: BrowserWindow | null = null
+let settingsWin: BrowserWindow | null = null
+/** The shortcut listening for its keys in the settings window (its keys go to it, not to the
+ * shortcuts, until it has them). */
+let recording: Action | null = null
+/** The settings window's word about the last change. */
+let note: string | null = null
+/** The shortcuts that couldn't be registered: another app has their keys. */
+let failed: string[] = []
 let tray: Tray | null = null
 let now: NowPlaying | null = null
 let notices = NO_NOTICES
@@ -250,12 +261,16 @@ async function showNotice(notice: Notice) {
 
 function registerShortcuts() {
   globalShortcut.unregisterAll()
-  for (const [key, action] of toRegister(settings.shortcuts)) {
+  failed = []
+  // (None while the settings window listens for keys: pressing them there sets them.)
+  if (recording) return
+  for (const [key, action] of toRegister(settings.shortcuts, MAC)) {
     try {
       // (false: another app has it; the others still work.)
-      globalShortcut.register(key, () => send(commandFor(action)))
+      if (!globalShortcut.register(key, () => send(commandFor(action)))) failed.push(key)
     } catch {
       // (Not a key the system knows.)
+      failed.push(key)
     }
   }
 }
@@ -296,6 +311,8 @@ function menuItem(line: Line): MenuItemConstructorOptions {
       return { label: line.label, enabled: update.kind !== 'downloading', click: onUpdate }
     case 'show':
       return { label: 'Show Plekstender', click: show }
+    case 'settings':
+      return { label: 'Settings…', click: openSettings }
     case 'change-server':
       return { label: 'Change server…', click: changeServer }
     case 'quit':
@@ -314,27 +331,10 @@ function quit() {
 }
 
 function setAppMenu() {
-  const toggle = (label: string, checked: boolean, set: (on: boolean) => void): MenuItemConstructorOptions => ({
-    label,
-    type: 'checkbox',
-    checked,
-    click: (item) => {
-      set(item.checked)
-      save()
-    },
-  })
   const settingsMenu: MenuItemConstructorOptions[] = [
+    { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
     { label: 'Change server…', click: changeServer },
-    { type: 'separator' },
-    toggle('Notify when a track starts', settings.notifications.track, (on) => (settings.notifications.track = on)),
-    toggle('Notify when the music’s paused', settings.notifications.paused, (on) => (settings.notifications.paused = on)),
-    toggle('Keep playing when the window’s closed', settings.keepPlaying, (on) => (settings.keepPlaying = on)),
-    { type: 'separator' },
     { label: 'Check for updates…', click: () => void lookForUpdate(true) },
-    toggle('Update by itself', settings.updates, (on) => {
-      settings.updates = on
-      if (on) void lookForUpdate(false)
-    }),
   ]
   const playback: MenuItemConstructorOptions = {
     label: 'Playback',
@@ -455,6 +455,7 @@ function cannotUpdate() {
 function setUpdate(state: UpdateState) {
   update = state
   updateTray()
+  showSettings()
 }
 
 /** The tray's or the notification's update line: restart into it, or download it. */
@@ -464,4 +465,134 @@ function onUpdate() {
     rememberBounds()
     autoUpdater.quitAndInstall()
   } else if (update.kind === 'download') void shell.openExternal(update.page)
+}
+
+// --- the settings window --------------------------------------------------------------------
+
+function openSettings() {
+  if (settingsWin) {
+    settingsWin.show()
+    settingsWin.focus()
+    return
+  }
+  note = null
+  settingsWin = new BrowserWindow({
+    width: 540,
+    height: 860,
+    minWidth: 440,
+    minHeight: 400,
+    title: 'Settings',
+    backgroundColor: '#1c1d21',
+    show: false,
+    autoHideMenuBar: true,
+    minimizable: false,
+    fullscreenable: false,
+    icon: MAC ? undefined : ICON,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      additionalArguments: [`--plekstender-app=${app.getVersion()}`],
+    },
+  })
+  settingsWin.once('ready-to-show', () => settingsWin?.show())
+  // Keys pressed while a shortcut listens are its keys: they go to it (and not to the menu,
+  // so ⌘W or Ctrl+Q can be set too). Escape cancels; otherwise it closes the window.
+  settingsWin.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return
+    if (!recording) {
+      if (input.key === 'Escape' && !input.meta && !input.control && !input.alt && !input.shift) settingsWin?.close()
+      return
+    }
+    e.preventDefault()
+    onKeys(recordKey(input, MAC))
+  })
+  settingsWin.on('blur', stopRecording)
+  settingsWin.on('closed', () => {
+    settingsWin = null
+    stopRecording()
+  })
+  void settingsWin.loadFile(SETTINGS_SCREEN)
+}
+
+const fromSettings = (e: IpcMainInvokeEvent) =>
+  Boolean(settingsWin) && e.sender === settingsWin?.webContents && (e.senderFrame?.url ?? '').startsWith('file:')
+
+const currentView = () =>
+  settingsView(settings, { mac: MAC, version: app.getVersion(), failed, recording, note, update: updateLabel(update) })
+
+/** Show the settings window what's what, after a change. */
+function showSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send(CHANNEL.settingsChanged, currentView())
+}
+
+ipcMain.handle(CHANNEL.settingsView, (e) => (fromSettings(e) ? currentView() : null))
+
+ipcMain.handle(CHANNEL.settingsChange, (e, sent: unknown) => {
+  const change = fromSettings(e) ? settingsChange(sent) : null
+  if (change) onSettingsChange(change)
+})
+
+function onSettingsChange(change: SettingsChange) {
+  note = null
+  switch (change.kind) {
+    case 'toggle':
+      if (change.setting === 'track' || change.setting === 'paused') settings.notifications[change.setting] = change.on
+      else settings[change.setting] = change.on
+      if (change.setting === 'updates' && change.on) void lookForUpdate(false)
+      save()
+      break
+    case 'record':
+      recording = change.action
+      registerShortcuts()
+      break
+    case 'stop':
+      return stopRecording()
+    case 'clear':
+      settings.shortcuts = assign(settings.shortcuts, change.action, null, MAC).shortcuts
+      recording = null
+      save()
+      registerShortcuts()
+      break
+    case 'defaults':
+      settings.shortcuts = { ...DEFAULTS.shortcuts }
+      recording = null
+      save()
+      registerShortcuts()
+      break
+    case 'check-updates':
+      void lookForUpdate(true)
+      break
+    case 'update':
+      return onUpdate()
+    case 'change-server':
+      return changeServer()
+  }
+  showSettings()
+}
+
+/** Keys pressed for the shortcut listening: set them, or say what's wrong with them. */
+function onKeys(recorded: ReturnType<typeof recordKey>) {
+  if (!recording || 'waiting' in recorded) return
+  if ('cancel' in recorded) return stopRecording()
+  if ('problem' in recorded) {
+    note = recorded.problem
+    return showSettings()
+  }
+  const { shortcuts, moved } = assign(settings.shortcuts, recording, recorded.accelerator, MAC)
+  settings.shortcuts = shortcuts
+  note = moved ? `Taken from “${ACTION_NAMES[moved]}”, which now has none.` : null
+  recording = null
+  save()
+  registerShortcuts()
+  showSettings()
+}
+
+function stopRecording() {
+  if (!recording) return
+  recording = null
+  registerShortcuts()
+  showSettings()
 }

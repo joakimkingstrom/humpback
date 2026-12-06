@@ -1,4 +1,5 @@
 import type { Command } from './bridge'
+import { sameKeys } from './keys'
 
 /**
  * Shortcuts that work when the app isn't in front (the system's media keys already do, through
@@ -41,14 +42,33 @@ export function commandFor(action: Action): Command {
 
 /** The shortcuts to register: the ones set, each key once (the first action keeps a key
  * that's been given twice). */
-export function toRegister(shortcuts: Record<Action, string | null>): [string, Action][] {
-  const taken = new Set<string>()
+export function toRegister(shortcuts: Record<Action, string | null>, mac = false): [string, Action][] {
   const out: [string, Action][] = []
   for (const action of ACTIONS) {
     const key = shortcuts[action]?.trim()
-    if (!key || taken.has(key.toLowerCase())) continue
-    taken.add(key.toLowerCase())
+    if (!key || out.some(([taken]) => sameKeys(taken, key, mac))) continue
     out.push([key, action])
   }
   return out
+}
+
+/** Give an action keys (null: none). Another action that had the same keys loses them: it's
+ * named in `moved`, to say so. */
+export function assign(
+  shortcuts: Record<Action, string | null>,
+  action: Action,
+  keys: string | null,
+  mac: boolean,
+): { shortcuts: Record<Action, string | null>; moved: Action | null } {
+  const next = { ...shortcuts, [action]: keys }
+  let moved: Action | null = null
+  if (keys)
+    for (const other of ACTIONS) {
+      const theirs = next[other]
+      if (other !== action && theirs && sameKeys(theirs, keys, mac)) {
+        next[other] = null
+        moved = other
+      }
+    }
+  return { shortcuts: next, moved }
 }

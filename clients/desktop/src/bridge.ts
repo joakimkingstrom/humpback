@@ -49,4 +49,7 @@ export const CHANNEL = {
   command: 'plekstender:command',
   connect: 'plekstender:connect',
   connectInfo: 'plekstender:connect-info',
+  settingsView: 'plekstender:settings-view',
+  settingsChange: 'plekstender:settings-change',
+  settingsChanged: 'plekstender:settings-changed',
 } as const

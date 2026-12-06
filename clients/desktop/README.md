@@ -22,6 +22,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 - `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.plekstender.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
+- `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.
 
 The window only loads your server and Plex's sign-in. Other links open in your browser.
 
@@ -35,7 +36,10 @@ Kept in `settings.json` in the app's data folder:
 | Windows | `%APPDATA%\Plekstender`                     |
 | Linux   | `~/.config/Plekstender`                     |
 
-The shortcuts are there too, under `shortcuts`. Each one is an [Electron accelerator](https://www.electronjs.org/docs/latest/api/accelerator), or `null` to turn it off. Restart the app after changing them.
+They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, the shortcuts, the notifications, keeping playing and updates. Each change counts at once.
+
+- **Shortcuts:** click one, then press the keys. Escape cancels. Keys another shortcut had move to this one (the window says so), and a shortcut another app already has is marked: it won't work until one of them gives the keys up. A key needs ⌘, ⌥ or ⌃ with it (Ctrl or Alt elsewhere), so it isn't taken from every app; F1–F24 can be on their own.
+- In the file, each shortcut is an [Electron accelerator](https://www.electronjs.org/docs/latest/api/accelerator), or `null` for none.
 
 ## Working on it
 
@@ -62,7 +66,7 @@ On a Mac with signing certificates in the keychain, `npm run dist` tries to sign
 
 The app looks for a new version shortly after it starts, then every six hours. It finds its newest release itself, from GitHub's list of the repository's releases. electron-updater's own GitHub lookup only reads the latest release, which is always the server's. The new version downloads in the background and is installed when the app quits. The tray and the menu offer **Restart to update** once it's ready.
 
-- **Update by itself** in the menu turns the looking off; **Check for updates…** looks now.
+- **Update by itself** in the settings turns the looking off; **Check for updates…** (in the menu, and in the settings) looks now.
 - A copy that can't update itself shows **Download Plekstender …** instead, linking to the release's page. That's an unsigned Mac app (macOS only installs signed updates), or a run from source.
 - Each release carries what the app updates from: `latest.yml` (Windows), `latest-mac.yml`, `latest-linux.yml` and `latest-linux-arm64.yml`, and the blockmaps that let it fetch only what changed.
 
