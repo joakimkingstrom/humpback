@@ -1060,7 +1060,12 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   box-shadow: 1px 1px 0 var(--color-text);
 }
 :root[data-style='pop'] .pop-thumb {
+  border-radius: 3px;
   box-shadow: 0 0 0 1px var(--color-text);
+}
+/* (The picture takes the outline's corners: no gaps between the two.) */
+:root[data-style='pop'] .pop-thumb > * {
+  border-radius: inherit;
 }
 /* (A round picture's outline follows it round.) */
 :root[data-style='pop'] .pop-thumb:has(> .rounded-full) {
