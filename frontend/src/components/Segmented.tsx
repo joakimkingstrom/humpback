@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <div
-      className={`pop-outline inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
+      className={`pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
       role="group"
       aria-label={label}
     >
@@ -88,7 +88,7 @@ export function Toggles<T extends string>({
 }) {
   return (
     <div
-      className="pop-outline inline-flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
+      className="pop-seg inline-flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
       role="group"
       aria-label={label}
     >

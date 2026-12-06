@@ -1279,7 +1279,7 @@ export function AlbumViewSwitch({
 }) {
   return (
     <div
-      className="pop-outline inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
+      className="pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
       role="group"
       aria-label="Show the albums as"
     >

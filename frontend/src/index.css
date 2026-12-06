@@ -966,7 +966,7 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
 }
 /* (Small things get an outline, not a shadow: solid shadows are for what's big or floats.) */
 :root[data-style='pop'] :is(.shadow-sm, .shadow, .shadow-md) {
-  --tw-shadow: 0 0 0 2px var(--tw-shadow-color, var(--color-text));
+  --tw-shadow: 0 0 0 1px var(--tw-shadow-color, var(--color-text));
 }
 :root[data-style='pop'] .shadow-lg {
   --tw-shadow: 4px 4px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
@@ -1060,9 +1060,9 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   box-shadow: 1px 1px 0 var(--color-text);
 }
 :root[data-style='pop'] .pop-thumb {
-  box-shadow: 2px 2px 0 var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-text);
 }
-/* (A round picture's shadow follows it round.) */
+/* (A round picture's outline follows it round.) */
 :root[data-style='pop'] .pop-thumb:has(> .rounded-full) {
   border-radius: 9999px;
 }
@@ -1106,22 +1106,26 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   }
 }
 
-/* Pop's outlines: what you type in, pick from or press, framed in the text colour, with no
-   shadow (small things would be too busy with one); what floats (menus, lists that open,
-   popovers, dialogs) framed the same and on its solid shadow; covers and artist pictures
-   outlined, as the website's are. */
-:root[data-style='pop'] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), textarea).border,
+/* Pop's outlines: what you type in, pick from or press, outlined in the text colour, 1px and
+   with no shadow (small things would be too busy with more); pills squared off (round buttons
+   stay round); what floats (menus, lists that open, popovers, dialogs) framed in 2px and on its
+   solid shadow; covers and artist pictures outlined, 2px when they're big, 1px when small. */
+:root[data-style='pop'] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], .pop-field), textarea).border,
 :root[data-style='pop'] .pop-outline,
-:root[data-style='pop'] :is(button, a, label).rounded-full.border {
-  border-width: 2px;
+:root[data-style='pop'] :is(button, a, label).rounded-full.border:not(.pop-btn) {
+  border-width: 1px;
   border-color: var(--color-text);
 }
 :root[data-style='pop'] .pop-outline {
   border-style: solid;
 }
+/* (A pill has words in it; a round button is an icon, a size-* square.) */
+:root[data-style='pop'] :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn):is(.border, .bg-accent, [class*='bg-accent/']) {
+  border-radius: 3px;
+}
 /* (The accent's buttons, Save or Play, say: outlined too.) */
-:root[data-style='pop'] :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md) {
-  border: 2px solid var(--color-text);
+:root[data-style='pop'] :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md):not(.pop-btn) {
+  border: 1px solid var(--color-text);
 }
 :root[data-style='pop'] :is(.shadow-lg, .shadow-xl, .shadow-2xl).border {
   border-width: 2px;
@@ -1132,11 +1136,36 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   outline: 2px solid var(--color-text);
   outline-offset: -1px;
 }
+:root[data-style='pop'] .pop-art.pop-thin {
+  outline-width: 1px;
+  outline-offset: 0;
+}
 :root[data-style='pop'] input[type='checkbox']:not(:checked) {
-  border: 2px solid var(--color-text);
+  border: 1.5px solid var(--color-text);
   border-radius: 3px;
 }
 :root[data-style='pop'] input[type='checkbox']:checked {
   border-radius: 3px;
-  box-shadow: 0 0 0 2px var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-text);
+}
+/* Segment toggles (Genres | Styles | Moods, Light | Dark): one 1px frame, square segments, the
+   chosen one filled in the text colour (not a box in a box). */
+:root[data-style='pop'] .pop-seg {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-text);
+  border-radius: 3px;
+  background: transparent;
+}
+:root[data-style='pop'] .pop-seg button {
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-style='pop'] .pop-seg button:not([aria-pressed='true']):hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+:root[data-style='pop'] .pop-seg button[aria-pressed='true'] {
+  background: var(--color-text);
+  color: var(--color-bg);
 }
