@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { isMac, openTvWindow, TV_WINDOW_ICON, useTvWindowOpen } from '../player/tv'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
+import { roundButton } from './looks'
 
 const SEEN = 'plekstender-tv-window-help'
 
@@ -40,7 +42,7 @@ export function TvWindowButton() {
           aria-label="Show it in a TV window"
           aria-pressed={open}
           onClick={click}
-          className={`flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-accent/25 text-accent' : 'bg-surface/50 text-muted'}`}
+          className={`${roundButton} ${open ? 'bg-accent/25 text-accent' : 'bg-surface/50 text-muted'}`}
         >
           <svg
             viewBox="0 0 24 24"
@@ -101,13 +103,9 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
         </li>
       </ol>
       <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          onClick={onOpen}
-          className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:brightness-110"
-        >
+        <Button variant="primary" size="sm" onClick={onOpen}>
           Open the TV window
-        </button>
+        </Button>
       </div>
     </div>
   )

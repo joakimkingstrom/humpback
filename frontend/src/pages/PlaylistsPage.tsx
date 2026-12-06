@@ -41,6 +41,7 @@ import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { buttonClass, fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { useStoredChoice } from '../storedChoice'
 import { formatCount, formatDuration, formatListeningTime, formatRelative } from '../format'
@@ -1109,7 +1110,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 maxLength={200}
                 onChange={(e) => set({ name: e.target.value })}
                 placeholder="e.g. Trip hop essentials"
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <label className="block text-sm">
@@ -1121,7 +1122,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 maxLength={2000}
                 rows={2}
                 onChange={(e) => set({ description: e.target.value })}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <div className="space-y-1.5">
@@ -1143,10 +1144,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               <Button variant="primary" onClick={submit} disabled={!canSave} busy={save.isPending}>
                 {initial ? 'Save and update in Plex' : 'Create in Plex'}
               </Button>
-              <Link
-                to="/library/playlists"
-                className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-text"
-              >
+              <Link to="/library/playlists" className={buttonClass('ghost')}>
                 Cancel
               </Link>
             </div>
@@ -1269,7 +1267,7 @@ function StartFrom({
           onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
           placeholder="Search artists and tracks"
           aria-label="Search artists and tracks"
-          className="min-w-0 flex-1 basis-56 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`min-w-0 flex-1 basis-56 ${fieldClass}`}
         />
         <Select label="Genre, style, or mood" className="max-w-full" value={0} options={tagOptions} onChange={(id) => void pickTag(id)} />
         {loadingGenre && <Spinner small />}

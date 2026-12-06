@@ -20,6 +20,7 @@ import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { DIALS, NO_DIALS } from '../dials'
 import { startStation } from '../player/engine'
@@ -122,7 +123,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               maxLength={60}
               onChange={(e) => put({ name: e.target.value })}
               aria-label="Name"
-              className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
           <Field title="Picture" about="Its name, in one of the playlist image looks.">
@@ -487,7 +488,7 @@ function SearchPick({
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {open && query.trim().length >= 2 && (
         <ul

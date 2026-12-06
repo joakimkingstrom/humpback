@@ -23,7 +23,8 @@ import {
 import { Slider } from '../components/controls'
 import { Select } from '../components/Select'
 import { DataThistleLogo } from '../components/DataThistleLogo'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
 import { formatRelative } from '../format'
 import { describePeriod, followCount, localDate } from '../live'
 import { GigRow } from '../components/GigRow'
@@ -209,7 +210,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for a city"
                 aria-label="Search for a city"
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
               {q.length >= 2 &&
                 (places.isPending ? (
@@ -275,7 +276,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                   value={periodCount}
                   onChange={(e) => setPeriodCount(Number(e.target.value))}
                   aria-label="How many"
-                  className="w-20 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm tabular-nums"
+                  className={`w-20 ${fieldClass} tabular-nums`}
                 />
                 <Select
                   label="Months or years"
@@ -457,17 +458,9 @@ function Shows({ settings }: { settings: LiveSettings }) {
           )}
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="When">
             {RANGES.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={range === key}
-                onClick={() => chooseRange(key)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  range === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-                }`}
-              >
+              <Chip key={key} on={range === key} onClick={() => chooseRange(key)}>
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
@@ -495,7 +488,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
         months.map(([label, list]) => (
           <section key={label} className="space-y-2">
             <h2 className="text-sm font-semibold text-muted">{label}</h2>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
               {list.map((show) => (
                 <GigRow key={show.id} show={show} serverId={active?.id ?? null} />
               ))}
@@ -560,7 +553,7 @@ function HiddenGigs({ shows, serverId }: { shows: LiveShow[]; serverId: number |
       </button>
       {open && (
         <ul
-          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface opacity-80"
+          className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface opacity-80"
           aria-label="Hidden gigs"
         >
           {shows.map((show) => (
@@ -599,10 +592,10 @@ function CalendarCard() {
               value={url}
               aria-label="Calendar address"
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-xs"
+              className={`w-full ${fieldFrame} px-3 py-2 font-mono text-xs`}
             />
             <div className="flex flex-wrap gap-2">
-              <a href={url.replace(/^https?:/, 'webcal:')} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent">
+              <a href={url.replace(/^https?:/, 'webcal:')} className={buttonClass('primary', 'sm')}>
                 Subscribe
               </a>
               <Button
@@ -710,7 +703,7 @@ function FeedsCard() {
             onChange={(e) => setUrl(e.target.value)}
             placeholder="webcal://… or https://….ics"
             aria-label="Calendar link"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+            className={`w-full ${fieldClass}`}
           />
           <Button type="submit" disabled={!valid} busy={add.isPending}>
             Add link

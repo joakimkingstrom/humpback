@@ -19,7 +19,8 @@ function years(m: Member): string {
 }
 
 function Photo({ member, className }: { member: Member; className: string }) {
-  if (member.photo) return <img src={member.photo} alt="" className={`${className} rounded-full bg-surface-2 object-cover`} />
+  if (member.photo)
+    return <img src={member.photo} alt="" className={`pop-art pop-thin ${className} rounded-full bg-surface-2 object-cover`} />
   const initials = member.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -28,7 +29,7 @@ function Photo({ member, className }: { member: Member; className: string }) {
   return (
     <span
       aria-hidden
-      className={`${className} flex items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted`}
+      className={`pop-art pop-thin ${className} flex items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted`}
     >
       {initials}
     </span>

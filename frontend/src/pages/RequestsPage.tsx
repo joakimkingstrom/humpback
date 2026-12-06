@@ -15,6 +15,7 @@ import { Dialog } from '../components/Dialog'
 import { MusicRequestButton } from '../components/MusicRequestButton'
 import { Select } from '../components/Select'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass, fieldFrame } from '../components/looks'
 import { formatBytes, formatRelative } from '../format'
 
 const KIND_NAMES: Record<string, string> = {
@@ -111,7 +112,7 @@ function Search() {
         onChange={(e) => setTyped(e.target.value)}
         placeholder="An album or an artist, e.g. OK Computer"
         aria-label="Search for music to request"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {found.isFetching && <Spinner small />}
       {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
@@ -186,7 +187,7 @@ function Decide({ request }: { request: MusicRequest }) {
                 maxLength={2000}
                 rows={2}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+                className={`w-full ${fieldFrame} px-3 py-2`}
               />
             </label>
             <Button type="submit" variant="danger" busy={decline.isPending}>

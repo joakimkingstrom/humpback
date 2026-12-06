@@ -7,6 +7,7 @@ import { Dialog } from './Dialog'
 import { OutsideArtist } from './QuickMenu'
 import { Tooltip } from './Tooltip'
 import { Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type Missing = Schemas['ScrobbledArtistOut']
 
@@ -168,7 +169,7 @@ function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: M
           onChange={(e) => setQ(e.target.value)}
           placeholder="Find an artist in your library"
           aria-label="Find an artist in your library"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
         {q.trim().length >= 2 && search.isPending ? (
           <Spinner small />

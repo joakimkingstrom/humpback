@@ -18,7 +18,8 @@ import { CoverTags } from '../components/CoverTags'
 import { TagHistory } from '../components/TagEditor'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
-import { Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, PageTitle, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
 
@@ -249,7 +250,7 @@ export function SettingsLayout() {
   const current = sections.filter(matches).sort((a, b) => b.to.length - a.to.length)[0] ?? sections[0]
   const parent = sections.find((s) => s.children?.includes(current))
   const link = ({ isActive }: { isActive: boolean }) =>
-    `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
+    `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'pop-on bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
   const subLink = ({ isActive }: { isActive: boolean }) =>
     `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
   const tab =
@@ -339,7 +340,7 @@ function SettingsTabsNav({ tab }: { tab: Tab }) {
     ['about', 'About', '/settings/about'],
   ]
   return (
-    <nav aria-label="Settings tabs" className="mb-6 flex gap-6 border-b border-border">
+    <nav aria-label="Settings tabs" className="pop-tabs mb-6 flex gap-6 border-b border-border">
       {tabs.map(([id, label, to]) => (
         <Link
           key={id}
@@ -369,7 +370,7 @@ function SettingsSearch({
 }) {
   return (
     <label
-      className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}
+      className={`pop-field flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-muted focus-within:border-accent ${className}`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -490,7 +491,7 @@ function PreviewWith({ value, onChange }: { value: string; onChange: (text: stri
         maxLength={40}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Each font's name (or type an artist)"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
     </label>
   )
@@ -631,8 +632,6 @@ function FontBrowser({
   const [limit, setLimit] = useState(CATALOGUE_PAGE)
   const query = useDeferredValue(q.trim())
   const page = useFontCatalogue(query, group, limit)
-  const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-xs font-medium ${active ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'}`
 
   return (
     <section aria-labelledby="add-fonts" className="space-y-3">
@@ -648,22 +647,20 @@ function FontBrowser({
         }}
         placeholder="Search fonts, e.g. roboto"
         aria-label="Search Google Fonts"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Font group">
         {[null, ...FONT_GROUPS].map((g) => (
-          <button
+          <Chip
             key={g ?? 'all'}
-            type="button"
-            aria-pressed={group === g}
+            on={group === g}
             onClick={() => {
               setGroup(g)
               setLimit(CATALOGUE_PAGE)
             }}
-            className={chip(group === g)}
           >
             {g ?? 'All'}
-          </button>
+          </Chip>
         ))}
       </div>
       {added && (
@@ -683,7 +680,7 @@ function FontBrowser({
         <>
           <ul className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-3 ${page.isPlaceholderData ? 'opacity-60' : ''}`}>
             {page.data.items.map((f) => (
-              <li key={f.name} className="flex items-center gap-3 rounded-xl border border-border p-3">
+              <li key={f.name} className="pop-outline flex items-center gap-3 rounded-xl border border-border p-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <FontPreview family={f.name} text={sample} className="h-8" />
                   <p className="truncate text-xs text-muted">

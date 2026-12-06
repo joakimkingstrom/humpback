@@ -7,7 +7,7 @@ import { SongVersions } from './SongVersions'
 import { Tooltip } from './Tooltip'
 import { Dialog } from './Dialog'
 import { Artwork } from './library'
-import { Button, Card, Notice, Spinner } from './ui'
+import { Badge, Button, Card, Notice, Spinner } from './ui'
 import { menuProps } from '../player/quickMenu'
 
 type Cover = Schemas['CoverOf']
@@ -217,7 +217,9 @@ export function CoverDialog({ serverId, trackKey, onClose }: { serverId: number;
                     )}
                   </span>
                   {s.original ? (
-                    <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">The original</span>
+                    <Badge tone="accent" className="shrink-0">
+                      The original
+                    </Badge>
                   ) : (
                     admin && (
                       <Button

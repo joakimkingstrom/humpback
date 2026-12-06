@@ -283,13 +283,9 @@ export function PlayHomePage() {
                 Cancel
               </button>
             </Tooltip>
-            <button
-              type="button"
-              onClick={stop}
-              className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong"
-            >
+            <Button variant="primary" size="sm" round onClick={stop}>
               Done
-            </button>
+            </Button>
           </div>
         ) : (
           <Tooltip content="Change what's here">

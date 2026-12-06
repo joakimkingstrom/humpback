@@ -17,6 +17,7 @@ import { formatCount, formatDuration } from '../format'
 import { fieldLabel, showOld, showValue } from '../tags'
 import { Dialog } from './Dialog'
 import { Badge, Button, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type MbField = MbApply['fields'] extends (infer F)[] | undefined ? F : never
 
@@ -37,7 +38,7 @@ const GROUPS: { label: string; fields: MbField[] }[] = [
     ],
   },
 ]
-const input = 'min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+const input = `min-w-0 flex-1 ${fieldClass}`
 
 /**
  * Picking a MusicBrainz release for an album, the way Picard does: search, choose the

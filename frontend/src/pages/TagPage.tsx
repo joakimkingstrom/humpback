@@ -7,6 +7,7 @@ import { Select } from '../components/Select'
 import { TagChip } from '../components/TagChip'
 import { KIND_LABELS } from '../tagKinds'
 import { Card, Notice, Spinner } from '../components/ui'
+import { buttonClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount } from '../format'
 import { useStoredChoice } from '../storedChoice'
@@ -57,7 +58,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
           {t.artist_count > 0 && (
             <Link
               to={`/library/playlists/new?${new URLSearchParams({ tag: String(t.id), name: t.name, kind: t.kind })}`}
-              className="inline-flex items-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+              className={buttonClass('primary')}
             >
               Make a playlist
             </Link>

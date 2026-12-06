@@ -18,7 +18,7 @@ function Summary({ summary }: { summary: Schemas['ListenSummary'] }) {
   return (
     <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {stats.map(([label, value]) => (
-        <div key={label} className="rounded-2xl border border-border bg-surface px-4 py-3">
+        <div key={label} className="pop-card rounded-2xl border border-border bg-surface px-4 py-3">
           <dt className="text-xs text-muted">{label}</dt>
           <dd className="font-display text-xl font-bold tabular-nums">{value}</dd>
         </div>

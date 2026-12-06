@@ -6,6 +6,7 @@ import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
 import { Wordmark } from '../components/Layout'
 import { Button, Notice, Spinner } from '../components/ui'
+import { fieldFrame } from '../components/looks'
 import { useTheme } from '../theme'
 
 function safeRedirect(state: unknown): string {
@@ -17,7 +18,7 @@ function LoginShell({ children }: { children: React.ReactNode }) {
   useTheme()
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 text-center">
+      <div className="w-full max-w-sm pop-card rounded-2xl border border-border bg-surface p-8 text-center">
         <div className="mb-2 flex justify-center">
           <Wordmark size="text-3xl" />
         </div>
@@ -77,7 +78,7 @@ export function LoginPage() {
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono tracking-wider"
+                className={`w-full ${fieldFrame} px-3 py-2 font-mono tracking-wider`}
               />
             </div>
           )}

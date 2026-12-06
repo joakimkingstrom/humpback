@@ -25,7 +25,7 @@ export function ListenList({ items, deletable = false }: { items: Schemas['Liste
       {groupByDay(items).map(({ day, items: dayItems }) => (
         <section key={day}>
           <h3 className="mb-2 text-sm font-semibold text-muted">{day}</h3>
-          <ol className="divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
             {dayItems.map((listen) => (
               <li key={listen.id} className="group flex items-center gap-3 px-4 py-2.5">
                 <time dateTime={listen.listened_at} className="w-12 shrink-0 text-xs text-muted tabular-nums">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useSetSpotifyApp, useSpotifyApp } from '../api/playlists'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 /** The Spotify app (admins) used to read public playlist links for imports. */
 export function SpotifyAppCard() {
@@ -11,7 +12,7 @@ export function SpotifyAppCard() {
   const [secret, setSecret] = useState('')
   const [saved, setSaved] = useState(false)
   const valid = /^[A-Za-z0-9]{20,64}$/.test(id.trim()) && /^[A-Za-z0-9]{20,64}$/.test(secret.trim())
-  const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+  const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
   return (
     <Card title="Spotify app">
       <div className="space-y-3">

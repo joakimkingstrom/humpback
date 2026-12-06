@@ -6,6 +6,7 @@ import { useActiveServer } from '../api/library'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { DEFAULT_GAME, type GameSettings } from '../game'
 
 const LENGTHS: GameSettings['round_seconds'][] = [15, 20, 25, 30]
@@ -91,7 +92,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
               value={form.playlist}
               maxLength={100}
               onChange={(e) => set({ playlist: e.target.value })}
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full ${fieldClass}`}
             />
           </label>
           {playlists.data && playlists.data.length > 0 && (

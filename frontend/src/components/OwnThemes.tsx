@@ -4,6 +4,7 @@ import { MAX_THEME_BYTES, readTheme, type ThemeDefinition } from '../themes/defi
 import pop from '../themes/pop.json'
 import { BUILT_IN_IDS, previewStyle, setOwnThemes, useStyle } from '../themes/styles'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 
 /** As many as an account keeps (the server's MAX_THEMES). */
 const MAX_THEMES = 10
@@ -143,21 +144,12 @@ export function OwnThemes() {
             <span className="text-xs text-muted">On the page now, to try</span>
           </Named>
           <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              disabled={save.isPending}
-              onClick={() => keep(trying)}
-              className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-60"
-            >
+            <Button variant="primary" size="sm" busy={save.isPending} onClick={() => keep(trying)}>
               Keep it
-            </button>
-            <button
-              type="button"
-              onClick={cancel}
-              className="pop-outline rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface"
-            >
+            </Button>
+            <Button size="sm" onClick={cancel}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}

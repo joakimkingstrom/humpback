@@ -5,6 +5,7 @@ import { formatCount } from '../format'
 import { storedTemplate, storeTemplate } from '../renameTemplate'
 import { Dialog } from './Dialog'
 import { Button, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 const FIELDS = ['albumartist', 'artist', 'album', 'year', 'title', 'track', 'disc', 'genre']
 
@@ -58,7 +59,7 @@ export function RenameFiles({
               }}
               spellCheck={false}
               autoComplete="off"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
+              className={`w-full ${fieldFrame} px-3 py-2 font-mono text-sm`}
             />
           </label>
           <div className="space-y-1 text-xs text-muted">

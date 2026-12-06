@@ -16,6 +16,7 @@ import { coloursUsed, fitText, useSettled } from '../artStyles'
 import { ColourPickers } from './ArtStyleEditor'
 import { Segmented } from './Segmented'
 import { Button, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type Kind = PlaylistArt['kind']
 const KINDS: [Kind, string][] = [
@@ -51,7 +52,7 @@ function UnsplashPhotos({
         }}
         placeholder="Search Unsplash, e.g. night road"
         aria-label="Search Unsplash"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
       {found.data && !found.data.configured && (

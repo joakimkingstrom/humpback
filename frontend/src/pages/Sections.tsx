@@ -93,12 +93,12 @@ export function LibraryLayout() {
     )
   }
   const pill = ({ isActive }: { isActive: boolean }) =>
-    `shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}`
+    `shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
   return (
     <>
       <h1 className="sr-only">{here ? here.page.label : 'Library'}</h1>
       <div className={focus ? 'max-md:hidden' : ''}>
-        <div className="flex items-end justify-between gap-3 border-b border-border">
+        <div className="pop-tabs flex items-end justify-between gap-3 border-b border-border">
           <nav aria-label="Library" className="no-scrollbar flex gap-6 overflow-x-auto whitespace-nowrap">
             {groups.map((g) => {
               const on = g === current
@@ -122,7 +122,10 @@ export function LibraryLayout() {
             </div>
           )}
         </div>
-        <nav aria-label={`${current.label} pages`} className="no-scrollbar mb-6 mt-2.5 flex gap-1 overflow-x-auto whitespace-nowrap">
+        <nav
+          aria-label={`${current.label} pages`}
+          className="pop-room no-scrollbar mb-6 mt-2.5 flex gap-1 overflow-x-auto whitespace-nowrap"
+        >
           {current.pages.map((p) => (
             <NavLink key={p.to} to={p.to} end={p.end} className={pill}>
               {p.label}

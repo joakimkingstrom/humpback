@@ -62,7 +62,7 @@ export function themeCss(t: ThemeDefinition): string {
     rule('& .pop-bar', `border-top: ${w}px solid ${c};`)
     // (The progress line runs along the top of the bar: there, the line is the frame.)
     rule('& .np-track', `stroke: ${c};`)
-    rule('& .side-panel.border-border', `border-color: ${c};`)
+    rule("& .side-panel[class*='border-border']", `border-color: ${c};`)
     rule('& .side-panel.border-r', `border-right-width: ${w}px;`)
     rule('& .side-panel.border-l', `border-left-width: ${w}px;`)
     rule('& .pop-card', `border-width: ${w}px;\nborder-color: ${c};${shadow ? `\nbox-shadow: ${solid(shadow.o)};` : ''}`)
@@ -71,8 +71,27 @@ export function themeCss(t: ThemeDefinition): string {
       `border-width: ${w}px;\nborder-color: ${c};`,
     )
     rule('& .pop-on', `box-shadow: inset 0 0 0 ${w}px ${c}${shadow ? `, ${solid(nudge)}` : ''};`)
+    // A row of tabs: the line under it is the frame's, and the tab you're on is boxed (as the
+    // header's page is) rather than underlined. (Room below and to the right for its shadow:
+    // the rows scroll sideways, which would cut it off.)
+    rule('& .pop-tabs.border-b', `border-bottom: ${w}px solid ${c};`)
+    rule('& .pop-tabs', 'gap: 0.25rem;')
+    rule(
+      '& .pop-tabs .border-b-2',
+      `border-bottom-width: 0;\npadding-block: 0.375rem;\nmargin: 0 ${nudge}px 0.5rem 0;\nborder-radius: var(--radius-lg);`,
+    )
+    rule('& .pop-tabs .border-b-2.px-1', 'padding-inline: 0.75rem;')
+    rule(
+      '& .pop-tabs .border-b-2.border-accent',
+      `background: var(--color-surface);\nbox-shadow: inset 0 0 0 ${w}px ${c}${shadow ? `, ${solid(nudge)}` : ''};`,
+    )
+    rule('& .pop-room', `padding: 0 ${nudge}px ${nudge}px 0;`)
+    // (The sidebar's sections: the line between them the frame's, the heading and its arrow firmer.)
+    rule('& .pop-divide::before', `border-top: ${w}px solid ${c};`)
+    rule('& .pop-divide button[aria-expanded]', 'color: var(--color-text);')
+    rule('& .pop-divide svg', 'stroke-width: 2.6;')
     rule('& .pop-field', `border: ${w}px solid ${c};\ntransition: box-shadow 150ms ease;`)
-    rule('& .pop-field:focus', `outline: none;${shadow ? `\nbox-shadow: ${solid(nudge)};` : ''}`)
+    rule('& :is(.pop-field:focus, label.pop-field:focus-within)', `outline: none;${shadow ? `\nbox-shadow: ${solid(nudge)};` : ''}`)
     rule('& .pop-row:hover, & .pop-row[data-playing]', `background: var(--color-surface);\nbox-shadow: inset 0 0 0 ${w}px ${c};`)
     rule('& .pop-row[data-playing]', `box-shadow: inset 0 0 0 ${w}px ${c}${shadow ? `, ${solid(nudge, COLOUR.accent)}` : ''};`)
     if (shadow) {
@@ -104,7 +123,10 @@ export function themeCss(t: ThemeDefinition): string {
       `border-width: ${w}px;\nborder-color: ${c};`,
     )
     rule('& .pop-outline', 'border-style: solid;')
-    rule('& :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md):not(.pop-btn)', `border: ${w}px solid ${c};`)
+    // (Something without a border of its own is outlined inside it, so it keeps its size and
+    // still lines up with the dropdowns and fields beside it.)
+    rule('& .pop-outline:not(.border)', `border-width: 0;\nbox-shadow: inset 0 0 0 ${w}px ${c};`)
+    rule('& :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md):not(.pop-btn, .pop-outline)', `border: ${w}px solid ${c};`)
     rule('& .pop-thumb', `border-radius: ${small}px;\nbox-shadow: 0 0 0 ${w}px ${c};`)
     // (The picture takes the outline's corners: no gaps between the two.)
     rule('& .pop-thumb > *', 'border-radius: inherit;')
@@ -113,12 +135,14 @@ export function themeCss(t: ThemeDefinition): string {
     rule("& input[type='checkbox']:not(:checked)", `border: ${w + 0.5}px solid ${c};\nborder-radius: ${small}px;`)
     rule("& input[type='checkbox']:checked", `border-radius: ${small}px;\nbox-shadow: 0 0 0 ${w}px ${c};`)
     rule('& .pop-art.pop-thin', `outline: ${w}px solid ${c};\noutline-offset: 0;`)
+    // (A chart's bars and slices, and a ring's edges.)
+    rule('& .pop-shape', `stroke: ${c};\nstroke-width: ${w}px;`)
   }
 
   // Pills: squared off (a pill has words in it; a round button is an icon, a size-* square).
   if (t.pills === 'square')
     rule(
-      "& :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn):is(.border, .bg-accent, [class*='bg-accent/'])",
+      "& :is(button, a, label, span).rounded-full:not([class*='size-'], .pop-btn):is(.border, .bg-accent, [class*='bg-accent/'], [role='tab'], .pop-outline)",
       `border-radius: ${small}px;`,
     )
 

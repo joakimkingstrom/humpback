@@ -20,6 +20,7 @@ import { Artwork } from '../components/library'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Notice, Spinner } from '../components/ui'
+import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount, formatRelative } from '../format'
 import { storedTemplate, storeTemplate } from '../renameTemplate'
@@ -143,10 +144,7 @@ function TagEditing({ serverId }: { serverId: number }) {
         on its album page.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Link
-          to="/library/edit/lyrics"
-          className="inline-flex items-center rounded-lg bg-surface-2 px-3 py-1.5 text-xs font-semibold hover:bg-border"
-        >
+        <Link to="/library/edit/lyrics" className={buttonClass('secondary', 'sm')}>
           Lyrics for the whole library
         </Link>
         <Button size="sm" onClick={() => setAction('duplicates')}>
@@ -187,7 +185,7 @@ function TagEditing({ serverId }: { serverId: number }) {
           }}
           placeholder="Search albums and artists"
           aria-label="Search albums and artists"
-          className="min-w-0 flex-1 basis-56 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`min-w-0 flex-1 basis-56 ${fieldClass}`}
         />
       </div>
       <label className="flex items-center gap-2 text-sm text-muted">
@@ -800,7 +798,7 @@ function BulkRename({
             aria-label="Template"
             spellCheck={false}
             autoComplete="off"
-            className="min-w-0 flex-1 basis-72 rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm"
+            className={`min-w-0 flex-1 basis-72 ${fieldFrame} px-3 py-2 font-mono text-sm`}
           />
           <Button type="submit" variant="secondary" busy={looking} disabled={!template.trim()}>
             Check where everything goes

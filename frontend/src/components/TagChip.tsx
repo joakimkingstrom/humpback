@@ -24,7 +24,7 @@ export function TagChip({
       to={`/library/tags/${tag.id}`}
       title={kind}
       aria-label={`${kind}: ${tag.name}`}
-      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${TONES[tag.kind] ?? TONES.country}`}
+      className={`pop-outline inline-block rounded-full px-2 py-0.5 text-xs font-medium ${TONES[tag.kind] ?? TONES.country}`}
     >
       {tag.name}
       {showCount && tag.count ? <span className="ml-1 opacity-70 tabular-nums">{tag.count}</span> : null}

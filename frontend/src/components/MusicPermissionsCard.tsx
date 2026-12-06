@@ -3,6 +3,7 @@ import { errorMessage, type Schemas } from '../api/client'
 import { useMusicPermissions, useSetMusicPermissions, type MusicPermission } from '../api/requests'
 import { Segmented } from './Segmented'
 import { Avatar, Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 type Kind = NonNullable<Schemas['Limits']['kinds']>[number]
 type Limits = Schemas['Limits'] & { kinds: Kind[] }
@@ -46,7 +47,7 @@ function LimitField({
         value={value ?? ''}
         placeholder="No limit"
         onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
-        className="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-sm"
+        className={`w-full ${fieldFrame} px-2.5 py-1.5 text-sm`}
       />
     </label>
   )

@@ -30,7 +30,8 @@ import { errorMessage, type Schemas } from '../api/client'
 import { useMe } from '../api/hooks'
 import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
@@ -128,7 +129,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
     >
       <section
         aria-label="Artists"
-        className={`min-h-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
+        className={`min-h-0 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
       >
         <BulkLogos
           serverId={serverId}
@@ -142,22 +143,14 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search artists"
           aria-label="Search artists"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status">
           {([[null, 'All', total], ...STATUSES.map(([k, l]) => [k, l, counts[k] ?? 0])] as [ArtworkStatus | null, string, number][]).map(
             ([key, label, n]) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={status === key}
-                onClick={() => setStatus(key)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  status === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-                }`}
-              >
+              <Chip key={label} on={status === key} onClick={() => setStatus(key)}>
                 {label} <span className="tabular-nums opacity-70">{n}</span>
-              </button>
+              </Chip>
             ),
           )}
         </div>
@@ -270,7 +263,10 @@ function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number;
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-4">
       {/* The artist, the preview and the adjustments: all the room above the results. */}
-      <section aria-label="Preview" className="flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      <section
+        aria-label="Preview"
+        className="flex min-h-0 flex-1 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      >
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={onBack} className="text-sm text-muted hover:text-text lg:hidden">
             ← Artists
@@ -292,19 +288,13 @@ function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number;
               </p>
             ) : null}
           </div>
-          <div className="inline-flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Status">
-            {STATUSES.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={artist.status === key}
-                onClick={() => setStatus.mutate({ key: artist.rating_key, status: key })}
-                className={`rounded-md px-3 py-1 text-sm ${artist.status === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Status"
+            size="sm"
+            value={artist.status}
+            options={STATUSES}
+            onChange={(status) => setStatus.mutate({ key: artist.rating_key, status })}
+          />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row">
@@ -420,9 +410,9 @@ function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number;
       {/* The images found: one row, glued to the bottom of the window, scrolling sideways. */}
       <section
         aria-label="Where from"
-        className="flex h-[17rem] shrink-0 flex-col rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
+        className="flex h-[17rem] shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
       >
-        <div className="mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
+        <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
           {TABS.map(([key, label]) => (
             <button
               key={key}
@@ -571,7 +561,7 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
     setSpec(next)
     if (next.text.trim()) onChange(next)
   }
-  const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+  const field = `w-full ${fieldClass}`
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="sm:col-span-2">
@@ -755,7 +745,7 @@ function BulkLogos({
 
   if (running) {
     return (
-      <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
+      <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
         <p>
           {latest.kind === 'text' ? 'Making text logos…' : 'Applying fanart.tv logos…'}{' '}
           <span className="text-muted tabular-nums">
@@ -770,7 +760,7 @@ function BulkLogos({
     )
   }
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm">
+    <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm">
       {!open ? (
         <>
           <Button variant="secondary" disabled={count === 0} onClick={() => setOpen(true)} className="w-full">
@@ -904,7 +894,7 @@ function BulkStatus({ serverId, todo }: { serverId: number; todo: number }) {
   return (
     <div className="space-y-1.5 text-xs">
       {confirming ? (
-        <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm">
+        <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm">
           <p>
             Mark all {todo} "To do" artists as {label(confirming)}? Their images stay as they are.
           </p>

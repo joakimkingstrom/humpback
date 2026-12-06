@@ -5,10 +5,11 @@ import { useActiveServer } from '../api/library'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { Card, Spinner } from '../components/ui'
+import { buttonClass } from '../components/looks'
 import { EXPORT_PARTS, type ExportPart } from '../settingsSections'
 import { LastFmImportCard, ListenBrainzImportCard } from './ListeningSettingsPage'
 
-const linkButton = 'inline-flex items-center rounded-lg bg-surface-2 px-4 py-2 text-sm font-semibold hover:bg-border'
+const linkButton = buttonClass()
 
 /**
  * Settings → Export & import → one part (listening history, library, gigs, artist logos):
