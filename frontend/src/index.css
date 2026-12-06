@@ -1127,7 +1127,8 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   border-width: 2px;
   border-color: var(--color-text);
 }
-:root[data-style='pop'] :is(.pop-art, .flow-sleeve > img) {
+/* (Not in the stage or the crate: those covers are sleeves, drawn as they are.) */
+:root[data-style='pop'] .pop-art {
   outline: 2px solid var(--color-text);
   outline-offset: -1px;
 }
