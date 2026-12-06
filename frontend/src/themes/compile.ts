@@ -182,6 +182,9 @@ export function themeCss(t: ThemeDefinition): string {
     const p = px(t.pictures, 0, 4)
     const c = lines?.c ?? COLOUR.text
     rule('& .pop-art', `outline: ${p}px solid ${c};\noutline-offset: -1px;`)
+    // (A tile with a picture or a shade laid over it would hide the part drawn inside its edge:
+    // its outline is drawn outside it.)
+    rule('& .pop-art:not(img, .pop-thin)', 'outline-offset: 0;')
     rule(
       '& .tile-lift > li :is(img, .aspect-square)',
       `outline: ${p}px solid ${c};\ntransition: box-shadow 180ms ease, outline-color 180ms ease;`,
