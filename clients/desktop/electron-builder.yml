@@ -6,7 +6,8 @@
 # then warn the first time they're opened).
 appId: com.plekstender.desktop
 productName: Plekstender
-copyright: Copyright © 2026 Joakim Kingström
+# The About window's line under the version (macOS shows it as the copyright).
+copyright: Free and open source, under the MIT licence
 artifactName: Plekstender-${version}-${os}-${arch}.${ext}
 directories:
   output: release
@@ -16,6 +17,10 @@ files:
   - build/icon.png
   - build/tray.png
   - package.json
+# The licence goes with every copy of the app, as MIT asks (in Resources on a Mac).
+extraResources:
+  - from: ../../LICENSE
+    to: LICENSE
 # Updates: electron-builder writes latest*.yml (what the app updates from) beside the installers,
 # and CI attaches them to the release. The app finds its newest release itself (src/updates.ts),
 # so this address is only a placeholder that makes the files be written.
