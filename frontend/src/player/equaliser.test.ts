@@ -51,3 +51,56 @@ it('knows a preset when it sees one, and how much is turned up', async () => {
   expect(eq.boost({ on: true, preamp: -3, gains: [6, 0, 0, 0, 0, 0, 0, 0, 0, 0] })).toBe(3)
   expect(eq.boost({ on: true, preamp: -6, gains: [6, 0, 0, 0, 0, 0, 0, 0, 0, 0] })).toBe(0)
 })
+
+it('keeps one per output where the output’s name is known, starting from the browser’s', async () => {
+  const eq = await load()
+  const browsers = { on: true, preamp: 0, gains: [3, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+  eq.setEqualiser(browsers)
+  const heard = vi.fn()
+  eq.watchEqualiser(heard)
+
+  // Headphones, new: the browser's to start from, and their own once set.
+  eq.setOutput('AirPods Pro')
+  expect(eq.currentOutput()).toBe('AirPods Pro')
+  expect(eq.currentEqualiser()).toEqual(browsers)
+  const theirs = { on: true, preamp: -2, gains: [0, 0, 0, 0, 0, 2, 4, 0, 0, 0] }
+  eq.setEqualiser(theirs)
+
+  // The speakers again: the browser's, untouched.
+  eq.setOutput('MacBook Air Speakers (Built-in)')
+  expect(eq.currentEqualiser()).toEqual(browsers)
+  expect(heard).toHaveBeenLastCalledWith(browsers)
+
+  // Back to the headphones, after a reload too.
+  eq.setOutput('AirPods Pro')
+  expect(eq.currentEqualiser()).toEqual(theirs)
+  vi.resetModules()
+  const again = await load()
+  expect(again.currentEqualiser()).toEqual(browsers)
+  again.setOutput('AirPods Pro')
+  expect(again.currentEqualiser()).toEqual(theirs)
+
+  // Not known any more: the browser's.
+  again.setOutput(null)
+  expect(again.currentOutput()).toBeNull()
+  expect(again.currentEqualiser()).toEqual(browsers)
+})
+
+it('forgets the output set longest ago, past twenty', async () => {
+  const eq = await load()
+  for (let i = 0; i < 21; i++) {
+    eq.setOutput(`Output ${i}`)
+    eq.setEqualiser({ on: true, preamp: i % 12, gains: [] })
+  }
+  const kept = JSON.parse(localStorage.getItem('plekstender-equaliser-outputs')!)
+  expect(Object.keys(kept)).toHaveLength(20)
+  expect(kept['Output 0']).toBeUndefined()
+  expect(kept['Output 20'].preamp).toBe(8)
+})
+
+it('takes no harm from odd outputs kept', async () => {
+  localStorage.setItem('plekstender-equaliser-outputs', '["x"]')
+  const eq = await load()
+  eq.setOutput('Speakers')
+  expect(eq.currentEqualiser()).toEqual(eq.FLAT)
+})
