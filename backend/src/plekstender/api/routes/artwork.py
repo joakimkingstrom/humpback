@@ -253,25 +253,37 @@ async def list_artists(
         .limit(limit)
     )
     return ArtworkArtistPage(
-        items=[
-            ArtworkArtistOut(
-                rating_key=a.rating_key,
-                title=a.title,
-                thumb=a.thumb,
-                status=(w.status if w else "none"),
-                source=w.source if w else None,
-                applied_at=w.applied_at if w else None,
-                has_mbid=bool(a.mbid or (w and w.mbid)),
-                folder=w.folder_path if w else None,
-                folder_saved_at=w.folder_saved_at if w else None,
-                folder_error=w.folder_error if w else None,
-                added_at=a.added_at,
-            )
-            for a, w in rows.all()
-        ],
+        items=[artist_out(a, w) for a, w in rows.all()],
         total=total,
         counts={k: int(v) for k, v in counts.items()},
     )
+
+
+def artist_out(a: Artist, w: ArtistArtwork | None) -> ArtworkArtistOut:
+    return ArtworkArtistOut(
+        rating_key=a.rating_key,
+        title=a.title,
+        thumb=a.thumb,
+        status=(w.status if w else "none"),
+        source=w.source if w else None,
+        applied_at=w.applied_at if w else None,
+        has_mbid=bool(a.mbid or (w and w.mbid)),
+        folder=w.folder_path if w else None,
+        folder_saved_at=w.folder_saved_at if w else None,
+        folder_error=w.folder_error if w else None,
+        added_at=a.added_at,
+    )
+
+
+@router.get("/artists/{rating_key}", response_model=ArtworkArtistOut)
+async def get_artist_artwork(
+    server_id: int, rating_key: int, db: DbDep, user: UserDep
+) -> ArtworkArtistOut:
+    """One artist and their artwork: for changing their picture from their own page."""
+    us = await owner_server(db, user, server_id)
+    artist = await get_artist(db, user, us, rating_key)
+    work = await db.get(ArtistArtwork, (artist.server_id, artist.rating_key))
+    return artist_out(artist, work)
 
 
 @router.post("/artists/bulk-status", response_model=ArtworkBulkStatusOut)

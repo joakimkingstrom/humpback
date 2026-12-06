@@ -14,8 +14,8 @@ export function useWide(): boolean {
 }
 
 /** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
- * each a page on (`top`: how far down they sit, px). */
-export function useSideways(gap: number, top: number) {
+ * each a page on (`top`: how far down they sit, px or a share of the list's height). */
+export function useSideways(gap: number, top: number | `${number}%`) {
   const list = useRef<HTMLOListElement & HTMLUListElement>(null)
   const [ends, setEnds] = useState({ left: false, right: false })
   const look = () => {
@@ -66,12 +66,14 @@ export function useSideways(gap: number, top: number) {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     })
   }
+  // (Inside the strip's edges: a widget that fills its height clips what's outside them. The
+  // right one leaves room for its shadow.)
   const arrow = (side: 'left' | 'right') => (
     <button
       type="button"
       aria-label={side === 'left' ? 'Back' : 'More'}
       onClick={() => go(side === 'left' ? -1 : 1)}
-      className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? '-left-3' : '-right-3'}`}
+      className={`absolute z-[1] flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/95 text-text opacity-0 shadow-lg backdrop-blur transition-opacity group-hover/strip:opacity-100 focus-visible:opacity-100 ${side === 'left' ? 'left-1' : 'right-2'}`}
       style={{ top }}
     >
       <svg

@@ -7,7 +7,8 @@ import { formatPrice, localDate } from '../live'
 import { countryName } from '../places'
 import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
-import { Button } from './ui'
+import { Badge, Button } from './ui'
+import { buttonClass } from './looks'
 
 const SOURCE_NAMES: Record<string, string> = {
   jambase: 'JamBase',
@@ -94,7 +95,11 @@ export function GigRow({
               )}
             </span>
           ))}
-          {status && <span className="ml-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-medium text-warn">{status}</span>}
+          {status && (
+            <Badge tone="warn" className="ml-2">
+              {status}
+            </Badge>
+          )}
           {gotTicket && ticketPill && (
             <button
               type="button"
@@ -201,7 +206,7 @@ export function GigRow({
             href={first.url}
             target="_blank"
             rel="nofollow noopener noreferrer"
-            className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-medium hover:text-accent"
+            className={buttonClass('secondary', 'sm')}
             title={first.seller ? `${gotTicket ? 'The gig' : 'Tickets'} on ${first.seller}` : undefined}
           >
             {/* Already got a ticket: the same page, for the gig's details. */}

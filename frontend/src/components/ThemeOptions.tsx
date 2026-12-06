@@ -1,9 +1,11 @@
 import { useMe, useSetPreferences } from '../api/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion, useRoomForBackgrounds } from '../motion'
-import { useTheme, type ThemeChoice } from '../theme'
+import { useStyle, useTheme, type ThemeChoice } from '../theme'
 import type { BackgroundSettings } from './CoverBackground'
 import { Segmented } from './Segmented'
+import { OwnThemes } from './OwnThemes'
+import { Select } from './Select'
 type Family = NonNullable<BackgroundSettings['family']>
 /** The colour families (as Library → Stats → Colours groups covers), with a swatch each. */
 const FAMILIES: [Family, string, string][] = [
@@ -30,6 +32,12 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
   const reduced = useReducedMotion()
   const room = useRoomForBackgrounds()
   const [, setChoice, choice] = useTheme()
+  const [style, setStyle, styles] = useStyle()
+  const pickStyle = (next: string) => {
+    setStyle(next)
+    // (On the account with the theme, when it keeps one.)
+    if (me.data?.preferences?.theme) save.mutate({ style: next })
+  }
   const background: Required<BackgroundSettings> = { ...DEFAULT, ...me.data?.preferences?.background }
   const set = (patch: Partial<BackgroundSettings>) => save.mutate({ background: { ...background, ...patch } })
   const choose = (next: ThemeChoice) => {
@@ -53,6 +61,30 @@ export function ThemeOptions({ about = false }: { about?: boolean }) {
           className="w-full"
         />
       </div>
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Style</p>
+        {/* (A few side by side; more, the person's own themes say, in a list.) */}
+        {styles.length <= 3 ? (
+          <Segmented
+            label="Style"
+            value={style}
+            onChange={pickStyle}
+            options={styles.map((s) => [s.id, s.label] as [string, string])}
+            tips={Object.fromEntries(styles.map((s) => [s.id, s.tip]))}
+            className="w-full"
+          />
+        ) : (
+          <Select
+            label="Style"
+            value={style}
+            onChange={pickStyle}
+            options={styles.map((s) => ({ value: s.id, label: s.label, group: s.own ? 'Your own' : 'The app’s' }))}
+            className="w-full"
+          />
+        )}
+      </div>
+      {/* (Uploading one: in Settings, not the header's menu.) */}
+      {about && me.data && <OwnThemes />}
       <label className={`flex gap-2 ${about ? 'items-start' : 'items-center'}`}>
         <input
           type="checkbox"

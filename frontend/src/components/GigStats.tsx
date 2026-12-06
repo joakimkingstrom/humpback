@@ -11,7 +11,7 @@ const gigs = (n: number) => `${formatCount(n)} ${n === 1 ? 'gig' : 'gigs'}`
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-3">
+    <div className="pop-card rounded-2xl border border-border bg-surface px-4 py-3">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="font-display text-2xl font-bold">{value}</dd>
       {note && <dd className="text-xs text-muted">{note}</dd>}

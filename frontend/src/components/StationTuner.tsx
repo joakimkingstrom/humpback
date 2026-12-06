@@ -7,6 +7,7 @@ import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
 import { Dial } from './DjDials'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 
 type Dials = StationSpec['dials']
 
@@ -178,17 +179,14 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
       {saved && (
         <div className="flex items-center justify-end gap-2">
           {changed && (
-            <button
-              type="button"
-              onClick={() => setDials(saved.dials)}
-              className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-text"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setDials(saved.dials)}>
               Back to the station's
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            disabled={!changed || saving}
+          <Button
+            size="sm"
+            disabled={!changed}
+            busy={saving}
             onClick={async () => {
               setSaving(true)
               try {
@@ -198,10 +196,9 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
                 setSaving(false)
               }
             }}
-            className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold hover:bg-border disabled:cursor-not-allowed disabled:opacity-50"
           >
             Save to the station
-          </button>
+          </Button>
         </div>
       )}
     </div>,

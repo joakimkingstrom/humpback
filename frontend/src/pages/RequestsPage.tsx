@@ -15,6 +15,7 @@ import { Dialog } from '../components/Dialog'
 import { MusicRequestButton } from '../components/MusicRequestButton'
 import { Select } from '../components/Select'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass, fieldFrame } from '../components/looks'
 import { formatBytes, formatRelative } from '../format'
 
 const KIND_NAMES: Record<string, string> = {
@@ -50,7 +51,7 @@ function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'tit
     return (
       <span
         aria-hidden
-        className={`flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}
+        className={`pop-art pop-thin flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}
       >
         {request.title.slice(0, 1)}
       </span>
@@ -61,7 +62,7 @@ function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'tit
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className="size-12 shrink-0 rounded-md bg-surface-2 object-cover"
+      className="pop-art pop-thin size-12 shrink-0 rounded-md bg-surface-2 object-cover"
     />
   )
 }
@@ -111,7 +112,7 @@ function Search() {
         onChange={(e) => setTyped(e.target.value)}
         placeholder="An album or an artist, e.g. OK Computer"
         aria-label="Search for music to request"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {found.isFetching && <Spinner small />}
       {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
@@ -186,7 +187,7 @@ function Decide({ request }: { request: MusicRequest }) {
                 maxLength={2000}
                 rows={2}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+                className={`w-full ${fieldFrame} px-3 py-2`}
               />
             </label>
             <Button type="submit" variant="danger" busy={decline.isPending}>

@@ -8,6 +8,8 @@ function Star({ fill, size }: { fill: number; size: string }) {
     <svg viewBox="0 0 20 20" className={size} aria-hidden>
       <path d={STAR} fill="currentColor" opacity={0.2} />
       {fill > 0 && <path d={STAR} fill="currentColor" style={fill < 1 ? { clipPath: 'inset(0 50% 0 0)' } : undefined} />}
+      {/* (Its edge, where a style draws one.) */}
+      <path d={STAR} className="pop-shape" fill="none" stroke="none" strokeLinejoin="round" />
     </svg>
   )
 }

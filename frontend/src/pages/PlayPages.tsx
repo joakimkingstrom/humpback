@@ -89,7 +89,7 @@ export function RadioTile({
         type="button"
         onClick={(e) => menu.tapped(e) || void start(serverId, { kind: 'station', station: station.station }, station.title)}
         data-click="play"
-        className="relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
+        className="pop-art relative flex aspect-square w-full flex-col justify-end overflow-hidden rounded-xl p-3 text-left text-white shadow"
         style={{ background: `radial-gradient(120% 90% at 20% 10%, ${colour}, #111 85%)` }}
         aria-label={`Play ${station.title}`}
       >

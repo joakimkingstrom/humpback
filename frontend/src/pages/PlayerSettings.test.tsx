@@ -81,3 +81,35 @@ it('splits Playing into its parts, each its own page', async () => {
   fireEvent.click(within(nav).getByRole('link', { name: 'Fades and skipping' }))
   await waitFor(() => expect(within(nav).queryByRole('link', { name: 'Sound' })).toBeNull())
 })
+
+it('has a search, as App has: Player’s pages first, then the rest of the settings', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/settings/player/fades']}>
+        <Routes>
+          <Route path="/settings/player/:part/:sub?" element={<PlayerSettingsPage />} />
+          <Route path="/settings/*" element={<p>elsewhere</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const nav = screen.getByRole('navigation', { name: 'Player settings' })
+  const search = within(nav).getByRole('searchbox', { name: 'Search settings' })
+  // By what's on a page: the equaliser is on Playing → Sound.
+  fireEvent.change(search, { target: { value: 'equaliser' } })
+  expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Sound'])
+  expect(within(nav).getByRole('link', { name: 'Sound' })).toHaveAttribute('href', '/settings/player/playing/sound')
+  // App's pages are found from here too, after Player's own.
+  fireEvent.change(search, { target: { value: 'scrobble' } })
+  expect([...nav.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Player', 'You'])
+  expect(within(nav).getByRole('link', { name: 'Scrobbling' })).toHaveAttribute('href', '/settings/scrobbling')
+  fireEvent.change(search, { target: { value: 'nothing like this' } })
+  expect(within(nav).getByText('No settings match.')).toBeInTheDocument()
+  // Esc clears it: Player's own list again.
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expect(within(nav).getByRole('link', { name: 'Fades and skipping' })).toHaveAttribute('href', '/settings/player/fades')
+  // Enter opens the first page left.
+  fireEvent.change(search, { target: { value: 'chromecast' } })
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(await screen.findByRole('heading', { name: 'Casting' })).toBeInTheDocument()
+})

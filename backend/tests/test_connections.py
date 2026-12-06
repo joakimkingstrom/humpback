@@ -4,7 +4,7 @@ played (a response open for minutes) can't use up the pool and stop the app for 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import httpx
 import pytest
@@ -17,6 +17,13 @@ from tests.test_sync import owner_with_library
 pytestmark = pytest.mark.db
 
 PLAYER = "test-player-0001"
+
+
+@pytest.fixture(autouse=True)
+def _fresh() -> Iterator[None]:
+    """The address the test adds is forgotten after it, so the next test doesn't have it."""
+    yield
+    origins.forget()
 
 
 @pytest.fixture

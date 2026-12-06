@@ -12,6 +12,7 @@ import {
   useUpdateUser,
 } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldFrame } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { useConfirm } from '../components/Confirm'
@@ -76,7 +77,7 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
               value={allowlist}
               onChange={(e) => setAllowlist(e.target.value)}
               rows={4}
-              className="w-full rounded-lg border border-border bg-surface-2 p-2 text-sm"
+              className={`w-full ${fieldFrame} p-2 text-sm`}
             />
           </label>
         )}

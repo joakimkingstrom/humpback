@@ -3,6 +3,7 @@ import type { ArtStyle } from '../api/playlistArt'
 import { BACKGROUNDS, coloursUsed } from '../artStyles'
 import { Segmented } from './Segmented'
 import { ColorPicker } from './controls'
+import { fieldClass } from './looks'
 
 const PATTERNS: [ArtStyle['pattern'], string][] = [
   ['stripes', 'Stripes'],
@@ -63,7 +64,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
           value={style.background}
           options={BACKGROUNDS}
           onChange={(background) => set({ background })}
-          className="grid! w-full grid-cols-2 sm:grid-cols-3"
+          className="grid! w-full grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]"
         />
         {style.background === 'pattern' && (
           <div className="pt-1">
@@ -139,7 +140,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
           maxLength={40}
           placeholder="None"
           onChange={(e) => set({ tag: e.target.value })}
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
       </label>
     </div>

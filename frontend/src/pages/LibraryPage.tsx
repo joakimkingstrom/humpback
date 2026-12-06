@@ -12,6 +12,7 @@ import { ArtistCovers, CoverOf } from '../components/Covers'
 import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
+import { ArtistPictureView } from '../components/ArtistPictureView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
@@ -19,7 +20,6 @@ import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
-import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
@@ -51,7 +51,8 @@ import { ArtistNfo } from '../components/NfoCards'
 import { TagHistory } from '../components/TagEditor'
 import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
-import { Card, Notice, Spinner } from '../components/ui'
+import { Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass, pillClass } from '../components/looks'
 import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
 import { countryFlag, countryName, sungInOtherLanguages } from '../places'
 import { InfoNote } from '../components/InfoNote'
@@ -107,7 +108,7 @@ function ArtistsView({ serverId }: { serverId: number }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search artists"
-        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`mb-3 w-full ${fieldClass}`}
         aria-label="Search artists"
       />
       <TagFilter
@@ -188,7 +189,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search albums or artists"
-        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`mb-3 w-full ${fieldClass}`}
         aria-label="Search albums or artists"
       />
       <TagFilter
@@ -220,17 +221,9 @@ function AlbumsView({ serverId }: { serverId: number }) {
             ([value, label, n]) => {
               const on = type === value
               return (
-                <button
-                  key={value ?? 'all'}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setType(value)}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
-                    on ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-                  }`}
-                >
+                <Chip key={value ?? 'all'} on={on} onClick={() => setType(value)} className="shrink-0">
                   {label} <span className="tabular-nums opacity-75">{formatCount(n)}</span>
-                </button>
+                </Chip>
               )
             },
           )}
@@ -426,17 +419,9 @@ function TagFilter({
         {tags.data?.slice(0, 40).map((t) => {
           const on = t.id === selected
           return (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onSelect(on ? null : t.id)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
-                on ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-              } ${kind === 'mood' ? 'italic' : ''}`}
-            >
+            <Chip key={t.id} on={on} onClick={() => onSelect(on ? null : t.id)} className={`shrink-0 ${kind === 'mood' ? 'italic' : ''}`}>
               {t.name}
-            </button>
+            </Chip>
           )
         })}
       </div>
@@ -1087,7 +1072,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
     <div
       ref={setBox}
       {...menu}
-      className={`relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      className={`pop-card relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
       style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
     >
       <img
@@ -1326,9 +1311,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const header = (
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       <div className="relative w-40 shrink-0 self-center sm:self-start">
-        <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
+        <ArtistPictureView serverId={serverId} artist={a} className="w-full">
           <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-        </Zoomable>
+        </ArtistPictureView>
         {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
@@ -1421,7 +1406,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                 <li key={s.name}>
                   <Link
                     to={`/library/artists/${s.rating_key}`}
-                    className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25"
+                    className={`block ${pillClass('accent', 'md')}`}
                     {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}
                   >
                     {s.name}
@@ -1514,7 +1499,7 @@ function PlayAlbum({
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
-        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+        className="pop-btn inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
           <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -1526,7 +1511,7 @@ function PlayAlbum({
           type="button"
           aria-label={`Shuffle ${title}`}
           onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
-          className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
+          className="pop-outline flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
         >
           <svg
             viewBox="0 0 24 24"
@@ -1661,7 +1646,7 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
           <li key={s.rating_key}>
             <Link
               to={`/library/artists/${s.rating_key}`}
-              className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25"
+              className={`block ${pillClass('accent', 'md')}`}
               {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}
             >
               {s.name}

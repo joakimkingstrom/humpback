@@ -11,6 +11,7 @@ import { seek, type PlayerState } from '../player/engine'
 import { closeNowPlaying } from '../player/nowPlaying'
 import { menuProps } from '../player/quickMenu'
 import { OutsideArtist } from './QuickMenu'
+import { pillClass } from './looks'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
@@ -187,18 +188,13 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
                   type="button"
                   data-click="open"
                   onClick={() => go(`/library/artists/${x.rating_key}`)}
-                  className="rounded-full bg-surface-2 px-2.5 py-1 text-xs hover:bg-border"
+                  className={pillClass()}
                   {...menuProps({ kind: 'artist', serverId, key: x.rating_key, title: x.name })}
                 >
                   {x.name}
                 </button>
               ) : (
-                <OutsideArtist
-                  key={x.name}
-                  serverId={serverId}
-                  name={x.name}
-                  className="rounded-full border border-border px-2.5 py-1 text-xs text-muted hover:text-text"
-                />
+                <OutsideArtist key={x.name} serverId={serverId} name={x.name} className={pillClass('plain')} />
               ),
             )}
           </div>

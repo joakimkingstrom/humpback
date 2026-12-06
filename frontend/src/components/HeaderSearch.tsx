@@ -4,6 +4,7 @@ import type { Schemas } from '../api/client'
 import { useActiveServer, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
+import { fieldFrame } from './looks'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -110,7 +111,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={keys}
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm"
+        className={`w-full ${fieldFrame} px-3 py-1.5 text-sm`}
       />
       {shown && (
         <div

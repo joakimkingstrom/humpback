@@ -29,7 +29,8 @@ import type { MapPoint } from '../components/GigMap'
 import { GigPlacePicker, type PlaceChoice } from '../components/GigPlacePicker'
 import { GigStats } from '../components/GigStats'
 import { Select } from '../components/Select'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { localDate } from '../live'
 import { countryName } from '../places'
 import { useConfirm } from '../components/Confirm'
@@ -208,16 +209,9 @@ function GigFilterBar({
         />
       )}
       {(unplaced > 0 || filters.unplaced) && (
-        <button
-          type="button"
-          aria-pressed={filters.unplaced}
-          onClick={() => set({ unplaced: !filters.unplaced })}
-          className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-            filters.unplaced ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-          }`}
-        >
+        <Chip on={filters.unplaced} onClick={() => set({ unplaced: !filters.unplaced })} size="md">
           📍 Venue not found ({unplaced})
-        </button>
+        </Chip>
       )}
       {JSON.stringify(filters) !== JSON.stringify(NO_GIG_FILTERS) && (
         <Button variant="ghost" onClick={() => onChange(NO_GIG_FILTERS)}>
@@ -310,7 +304,7 @@ function GigList({ gigs }: { gigs: Gig[] }) {
               · {list.length} {list.length === 1 ? 'gig' : 'gigs'}
             </span>
           </h2>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+          <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
             {list.map((gig) => (
               <GigItem key={gig.id} gig={gig} serverId={active?.id ?? null} />
             ))}
@@ -375,7 +369,7 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
   )
 }
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+const field = `w-full ${fieldClass}`
 
 /** The same venue to the server (case, accents and spacing aside), roughly. */
 const placeKey = (...parts: (string | null | undefined)[]) =>

@@ -16,6 +16,7 @@ import { Select } from '../components/Select'
 import { ShareDialog } from '../components/ShareDialog'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import {
   CD_S,
@@ -366,7 +367,7 @@ function Maker({
               onChange={(e) => put({ title: e.target.value })}
               aria-label="Title"
               placeholder="To William"
-              className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full max-w-md ${fieldClass}`}
             />
             <textarea
               value={look.note}
@@ -375,7 +376,7 @@ function Maker({
               onChange={(e) => put({ note: e.target.value.replace(/\n/g, ' ') })}
               aria-label="Underneath"
               placeholder="Listen to Tommy with a candle burning, and you will see your entire future."
-              className="w-full max-w-md resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full max-w-md resize-none ${fieldClass}`}
             />
           </Field>
           <Field
@@ -388,7 +389,7 @@ function Maker({
               rows={4}
               onChange={(e) => put({ message: e.target.value })}
               aria-label="The note"
-              className="w-full resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full resize-y ${fieldClass}`}
             />
             <div role="radiogroup" aria-label="Its handwriting" className="grid grid-cols-3 gap-2">
               {hands.map(([k, [family, label, size, weight]]) => (
@@ -577,7 +578,7 @@ function Maker({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Find a track or an artist"
                   aria-label="Find a track to put on"
-                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                  className={`min-w-0 flex-1 ${fieldClass}`}
                 />
                 {tape && (
                   <Segmented

@@ -41,6 +41,7 @@ import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { buttonClass, fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { useStoredChoice } from '../storedChoice'
 import { formatCount, formatDuration, formatListeningTime, formatRelative } from '../format'
@@ -347,7 +348,7 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
           const pic = imageUrl(serverId, p.picture, 400)
           const go = () => void start(serverId, { kind: 'playlist', key: p.key }, p.title)
           return (
-            <li key={p.key} className="group relative overflow-hidden rounded-2xl bg-surface-2">
+            <li key={p.key} className="pop-art group relative overflow-hidden rounded-2xl bg-surface-2">
               <button type="button" onClick={go} aria-label={`Play ${p.title}`} className="block w-full">
                 {pic ? (
                   <img
@@ -471,7 +472,7 @@ function PlaylistInfo({ serverId, playlist, onClose }: { serverId: number; playl
     >
       <div className="space-y-4 text-sm">
         <div className="flex items-start gap-4">
-          <PlaylistPicture serverId={serverId} playlist={playlist} className="w-24 shrink-0 rounded-lg" />
+          <PlaylistPicture serverId={serverId} playlist={playlist} className="pop-art pop-thin w-24 shrink-0 rounded-lg" />
           <div className="min-w-0 space-y-2">
             {playlist.description && <p className="leading-relaxed">{playlist.description}</p>}
             <StatusBadge playlist={playlist} />
@@ -563,7 +564,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
             const result = p.last_result as Result
             const building = p.status === 'queued' || p.status === 'running'
             return (
-              <li key={p.id} className="group relative overflow-hidden rounded-2xl bg-surface-2">
+              <li key={p.id} className="pop-art group relative overflow-hidden rounded-2xl bg-surface-2">
                 <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="block">
                   <PlaylistPicture serverId={serverId} playlist={p} className="w-full transition-opacity group-hover:opacity-90" />
                 </Link>
@@ -608,7 +609,7 @@ function PlaylistList({ serverId, view }: { serverId: number; view: CardView }) 
                 <Card className="h-full">
                   <div className="flex gap-4">
                     <Link to={`/library/playlists/${p.id}/songs`} aria-label={`Open ${p.name}`} className="w-28 shrink-0">
-                      <PlaylistPicture serverId={serverId} playlist={p} className="w-full rounded-lg hover:opacity-90" />
+                      <PlaylistPicture serverId={serverId} playlist={p} className="pop-art pop-thin w-full rounded-lg hover:opacity-90" />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex items-start justify-between gap-3">
@@ -725,7 +726,11 @@ function PlaylistSongs({ serverId, id }: { serverId: number; id: number }) {
         ← Playlists
       </Link>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-        <PlaylistPicture serverId={serverId} playlist={playlist} className="w-40 shrink-0 self-center rounded-xl shadow-lg sm:self-auto" />
+        <PlaylistPicture
+          serverId={serverId}
+          playlist={playlist}
+          className="pop-art w-40 shrink-0 self-center rounded-xl shadow-lg sm:self-auto"
+        />
         <div className="min-w-0 flex-1 space-y-2">
           <h1 className="text-3xl font-bold tracking-tight">{playlist.name}</h1>
           {playlist.description && <p className="text-sm leading-relaxed text-muted">{playlist.description}</p>}
@@ -1109,7 +1114,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 maxLength={200}
                 onChange={(e) => set({ name: e.target.value })}
                 placeholder="e.g. Trip hop essentials"
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <label className="block text-sm">
@@ -1121,7 +1126,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
                 maxLength={2000}
                 rows={2}
                 onChange={(e) => set({ description: e.target.value })}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <div className="space-y-1.5">
@@ -1143,10 +1148,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
               <Button variant="primary" onClick={submit} disabled={!canSave} busy={save.isPending}>
                 {initial ? 'Save and update in Plex' : 'Create in Plex'}
               </Button>
-              <Link
-                to="/library/playlists"
-                className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-text"
-              >
+              <Link to="/library/playlists" className={buttonClass('ghost')}>
                 Cancel
               </Link>
             </div>
@@ -1269,7 +1271,7 @@ function StartFrom({
           onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
           placeholder="Search artists and tracks"
           aria-label="Search artists and tracks"
-          className="min-w-0 flex-1 basis-56 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`min-w-0 flex-1 basis-56 ${fieldClass}`}
         />
         <Select label="Genre, style, or mood" className="max-w-full" value={0} options={tagOptions} onChange={(id) => void pickTag(id)} />
         {loadingGenre && <Spinner small />}

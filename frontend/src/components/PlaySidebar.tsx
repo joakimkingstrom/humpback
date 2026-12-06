@@ -26,6 +26,7 @@ import { errorMessage } from '../api/client'
 import { MoreButton } from './QuickMenu'
 import { onTouchSwipe, TOUCH_EVENTS } from './swipeAway'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 
 /**
  * Play mode's sidebar (a Player setting, each person's own): the sessions saved for later,
@@ -135,7 +136,7 @@ export function PlaySidebar() {
                 aria-label="Edit the sidebar"
                 aria-pressed={editing}
                 onClick={() => setEditing(!editing)}
-                className={`flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
+                className={`pop-round flex size-8 items-center justify-center rounded-full hover:bg-surface-2 ${editing ? 'text-accent' : 'text-muted hover:text-text'}`}
               >
                 <Icon d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
               </button>
@@ -143,7 +144,7 @@ export function PlaySidebar() {
           )}
           {!ui.rail && editing && (
             // How big its rows are (kept in this browser, as its width is), while editing.
-            <div className="flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
+            <div className="pop-seg flex items-center rounded-lg bg-surface-2 p-0.5" role="group" aria-label="The sidebar's size">
               {(Object.keys(ROW_SIZES) as RowSize[]).map((k) => (
                 <Tooltip key={k} content={`${ROW_SIZES[k].name} rows`}>
                   <button
@@ -168,7 +169,7 @@ export function PlaySidebar() {
               type="button"
               aria-label={ui.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}
               onClick={() => narrow(!ui.rail)}
-              className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+              className="pop-round flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
             >
               <Icon d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16" />
             </button>
@@ -388,7 +389,7 @@ function Sidebar({
       <section key={s.id} aria-label={title}>
         {/* (The same height wide and narrow; narrowing, the line between sections fades in, and
             the arrow glides to the middle.) */}
-        <div className="relative mt-2.5 flex h-7 items-center before:absolute before:inset-x-1 before:-top-1 before:border-t before:border-border before:opacity-0 before:transition-opacity before:duration-300 group-data-[narrow]/sb:before:opacity-100">
+        <div className="pop-divide relative mt-2.5 flex h-7 items-center before:absolute before:inset-x-1 before:-top-1 before:border-t before:border-border before:opacity-0 before:transition-opacity before:duration-300 group-data-[narrow]/sb:before:opacity-100">
           <Tooltip content={ui.rail ? title : null} className="min-w-0 flex-1">
             <button
               type="button"
@@ -514,13 +515,9 @@ function SidebarEditor({
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          onClick={onDone}
-          className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent hover:bg-accent-strong"
-        >
+        <Button variant="primary" size="xs" round onClick={onDone}>
           Done
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -663,7 +660,7 @@ function Item({
   const shape = e.round ? 'rounded-full' : 'rounded-[5px]'
   const pic = (
     <span
-      className={`relative block shrink-0 size-[var(--sb-pic,46px)] ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}
+      className={`pop-thumb relative block shrink-0 size-[var(--sb-pic,46px)] ${rail && playing ? `outline-2 outline-offset-2 outline-accent ${shape}` : ''}`}
     >
       {e.pic ? (
         <img src={e.pic} alt="" loading="lazy" draggable={false} className={`size-full object-cover ${shape}`} />
@@ -700,7 +697,7 @@ function Item({
       </Tooltip>
     )
   return (
-    <div className="relative overflow-hidden rounded-lg">
+    <div className="pop-swipe relative overflow-hidden rounded-lg">
       {dx !== 0 && (
         <span
           aria-hidden
@@ -714,7 +711,8 @@ function Item({
         data-testid={swipes ? 'swipe-row' : undefined}
         // (Not the browser's own drag of its picture.)
         onDragStart={(ev) => ev.preventDefault()}
-        className={`group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
+        data-playing={playing || undefined}
+        className={`pop-row group relative flex h-[var(--sb-row,44px)] min-w-0 touch-pan-y items-center gap-2.5 rounded-lg px-1.5 hover:bg-surface-2/70 ${dx === 0 ? 'transition-transform' : 'bg-bg'}`}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         // (Its own pointer handlers swipe it: only the right click here.)
         onContextMenu={menu.props.onContextMenu}

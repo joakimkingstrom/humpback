@@ -41,7 +41,12 @@ export function Segmented<T extends string>({
   prefix?: string
 }) {
   return (
-    <div className={`inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`} role="group" aria-label={label}>
+    <div
+      className={`pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5 ${className}`}
+      data-size={size}
+      role="group"
+      aria-label={label}
+    >
       {prefix && (
         <span className={`flex items-center pl-2.5 pr-1.5 text-muted max-sm:hidden ${size === 'sm' ? 'text-xs' : 'text-sm'}`} aria-hidden>
           {prefix}
@@ -53,7 +58,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={key === value}
             onClick={() => onChange(key)}
-            className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
+            className={`flex-1 whitespace-nowrap rounded-md font-medium ${size === 'sm' ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'} ${
               key === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
             }`}
           >
@@ -83,7 +88,11 @@ export function Toggles<T extends string>({
   tips?: Partial<Record<T, string>>
 }) {
   return (
-    <div className="inline-flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label={label}>
+    <div
+      className="pop-seg inline-flex flex-wrap gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
+      role="group"
+      aria-label={label}
+    >
       {options.map(([key, text]) => {
         const pressed = on.includes(key)
         return (

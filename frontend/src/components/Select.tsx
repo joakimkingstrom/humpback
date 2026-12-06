@@ -152,7 +152,7 @@ export function Select<T extends string | number>({
         aria-labelledby={labelledBy ? `${labelledBy} ${id}-value` : undefined}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onButtonKey}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 text-left hover:border-muted ${padding}`}
+        className={`pop-outline flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 text-left hover:border-muted ${padding}`}
       >
         <span id={`${id}-value`} className="truncate">
           {selected?.label ?? ''}

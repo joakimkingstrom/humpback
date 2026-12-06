@@ -25,6 +25,7 @@ import { Artwork } from '../components/library'
 import { Segmented } from '../components/Segmented'
 import { WordCloud } from '../components/WordCloud'
 import { Button, Card, Notice, Spinner } from '../components/ui'
+import { buttonClass, pillClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatBytes, formatCount, formatShare } from '../format'
 
@@ -144,7 +145,7 @@ function CountTile({
       </span>
     </>
   )
-  const box = 'group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
+  const box = 'pop-card group relative block overflow-hidden rounded-xl border border-border bg-surface p-4'
   const tip = heard ? `${share}% heard: ${formatCount(done)} of ${formatCount(all)} ${what[1]}` : undefined
   return to && heard ? (
     <Link
@@ -444,7 +445,7 @@ function Countries({ serverId }: { serverId: number }) {
                 key={x.country_code}
                 type="button"
                 onClick={() => setArea({ level: 'country', continent: null, country: x.country_code })}
-                className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted hover:text-text"
+                className={pillClass('plain')}
               >
                 {countryName(x.country_code)} <span className="tabular-nums">{formatCount(x.artists)}</span>
               </button>
@@ -627,7 +628,7 @@ function Colours({ serverId }: { serverId: number }) {
         </p>
       ) : (
         <>
-          <div className="flex h-8 overflow-hidden rounded-lg" aria-hidden>
+          <div className="pop-art pop-thin flex h-8 overflow-hidden rounded-lg" aria-hidden>
             {c.strip.map((hex, i) => (
               <div key={i} className="min-w-0 flex-1" style={{ background: hex }} />
             ))}
@@ -643,7 +644,7 @@ function Colours({ serverId }: { serverId: number }) {
                   aria-label={`${name(f.name)}: ${plural(f.albums, 'album', 'albums')}`}
                   title={`${name(f.name)}: ${plural(f.albums, 'album', 'albums')}`}
                   onClick={() => setChosen(on ? null : (f.name as ColourName))}
-                  className={`min-w-2 rounded-md border-2 transition-transform hover:-translate-y-0.5 ${on ? 'border-text' : 'border-transparent'}`}
+                  className={`pop-art pop-thin min-w-2 rounded-md border-2 transition-transform hover:-translate-y-0.5 ${on ? 'border-text' : 'border-transparent'}`}
                   style={{ background: f.hex, flexGrow: f.albums, flexBasis: 0 }}
                 />
               )
@@ -652,7 +653,7 @@ function Colours({ serverId }: { serverId: number }) {
           <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" aria-hidden>
             {c.families.map((f) => (
               <li key={f.name} className="flex items-center gap-1">
-                <span className="size-2.5 rounded-sm border border-border" style={{ background: f.hex }} />
+                <span className="pop-outline size-2.5 rounded-sm border border-border" style={{ background: f.hex }} />
                 {name(f.name)} <span className="tabular-nums">{formatCount(f.albums)}</span>
               </li>
             ))}
@@ -761,10 +762,7 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
           >
             Make the playlist
           </Button>
-          <Link
-            to={`/library/playlists/new?word=${encodeURIComponent(word)}`}
-            className="inline-flex items-center rounded-lg px-4 py-2 font-semibold text-muted hover:bg-surface-2 hover:text-text"
-          >
+          <Link to={`/library/playlists/new?word=${encodeURIComponent(word)}`} className={buttonClass('ghost')}>
             Adjust it first
           </Link>
         </div>

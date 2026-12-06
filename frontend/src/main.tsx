@@ -10,6 +10,7 @@ import { Layout } from './components/Layout'
 import './index.css'
 import { registerServiceWorker } from './online'
 import { connectNative } from './player/native'
+import { followOutput } from './player/output'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
 import { RatePage } from './pages/RatePage'
@@ -224,6 +225,8 @@ const router = createBrowserRouter([
 ])
 
 registerServiceWorker()
+// (The equaliser keeps one per output, where the output's name is known.)
+followOutput()
 loadTheRest()
 // (In the desktop app: the tray, notifications and shortcuts. In a browser it does nothing.)
 connectNative(queryClient)

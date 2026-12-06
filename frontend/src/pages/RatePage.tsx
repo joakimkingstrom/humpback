@@ -762,7 +762,7 @@ function SongsGrid({ serverId, queue, overrides, rate }: ViewProps) {
 
   return (
     <div ref={ref}>
-      <ol className="divide-y divide-border rounded-2xl border border-border bg-surface">
+      <ol className="divide-y divide-border pop-card rounded-2xl border border-border bg-surface">
         {page.map((item, index) => {
           const value = current(item, overrides)
           const isSkipped = skipped.has(item.rating_key) && !(item.rating_key in overrides)

@@ -4,8 +4,9 @@ import { checkLidarr, useDisconnectLidarr, useLidarrAdmin, useSaveLidarr, type L
 import { formatBytes } from '../format'
 import { Select } from './Select'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 
 type Access = 'admins' | 'everyone'
 

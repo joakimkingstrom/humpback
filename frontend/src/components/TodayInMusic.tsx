@@ -253,7 +253,8 @@ function Years<T extends { year: number }>({
   round?: boolean
   item: (x: T) => ReactNode
 }) {
-  const { list, ends, look, arrow } = useSideways(YEAR_GAP, 14)
+  // (The arrows halfway down, as the other widgets have them.)
+  const { list, ends, look, arrow } = useSideways(YEAR_GAP, '50%')
   // (This year, read once: for how long ago each year was.)
   const [now] = useState(() => new Date().getFullYear())
   return (

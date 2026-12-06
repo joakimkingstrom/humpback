@@ -10,7 +10,7 @@ import { playSample, stopAudio, unlockAudio, useAudio } from '../audio'
 import { DatePicker } from '../components/DatePicker'
 import { rewindBackground } from '../rewindPatterns'
 import { Pile } from '../components/Pile'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { formatCount, formatListeningTime } from '../format'
 
 type Rewind = Schemas['RewindOut']
@@ -51,17 +51,9 @@ export function RewindPage() {
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
           {options.map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              aria-pressed={range.label === o.label}
-              onClick={() => setRange(o)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
-                range.label === o.label ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-              }`}
-            >
+            <Chip key={o.label} on={range.label === o.label} onClick={() => setRange(o)} size="md">
               {o.label}
-            </button>
+            </Chip>
           ))}
         </div>
         <form

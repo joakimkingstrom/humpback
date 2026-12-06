@@ -20,3 +20,4 @@ from plekstender.api.schemas.releases import *  # noqa: F403
 from plekstender.api.schemas.settings import *  # noqa: F403
 from plekstender.api.schemas.sharing import *  # noqa: F403
 from plekstender.api.schemas.sync import *  # noqa: F403
+from plekstender.api.schemas.themes import *  # noqa: F403

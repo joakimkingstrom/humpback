@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
+import { useActiveServer } from '../api/library'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
@@ -12,7 +13,9 @@ import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
 import { YourNewsFeedsCard } from '../components/News'
-import { useTheme } from '../theme'
+import { useStyle, useTheme } from '../theme'
+import { SettingsNavGroups, SettingsSearch } from '../components/SettingsNav'
+import { playerSearchGroups, searchGroups, settingsLink, settingsSubLink } from '../settingsSearch'
 import { AppearancePage } from './SettingsPage'
 import { ServersPage } from './ServersPage'
 
@@ -47,47 +50,61 @@ export function PlayerSettingsPage() {
   const shown = page === 'playing' ? PLAYING_PARTS.find((p) => p.slug === playing)! : null
   const title = shown?.label ?? PLAYER_PAGES.find((p) => p.slug === page)!.label
   const to = (p: (typeof PLAYER_PAGES)[number]) => `/settings/player/${p.slug}${'parts' in p ? `/${p.parts[0].slug}` : ''}`
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `block rounded-lg px-3 py-1.5 text-sm ${isActive ? 'bg-surface-2 font-medium text-text' : 'text-muted hover:text-text'}`
-  const subLink = ({ isActive }: { isActive: boolean }) =>
-    `block rounded-md px-2 py-1 text-sm ${isActive ? 'font-medium text-accent' : 'text-muted hover:text-text'}`
-  // On a phone, one list: Playing's parts in place of Playing.
-  const choices = PLAYER_PAGES.flatMap((p) =>
-    'parts' in p
-      ? p.parts.map((c) => ({ value: `${p.slug}/${c.slug}`, label: `${p.label}: ${c.label}` }))
-      : [{ value: p.slug, label: p.label }],
+  // The search (as App's): Player's pages first, then the rest of the settings.
+  const { data: me } = useMe()
+  const { active } = useActiveServer()
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  const found = searching ? searchGroups(playerSearchGroups(Boolean(active?.is_owner), Boolean(me?.is_admin)), query) : []
+  const foundPages = found.flatMap((g) => g.sections.flatMap((s) => s.children ?? [s]))
+  const search = (className?: string) => (
+    <SettingsSearch query={query} onChange={setQuery} onOpen={() => foundPages[0] && navigate(foundPages[0].to)} className={className} />
   )
+  // On a phone, one list: Playing's parts in place of Playing (what the search leaves, searching).
+  const choices = searching
+    ? foundPages.map((s) => ({ value: s.to, label: s.label }))
+    : PLAYER_PAGES.flatMap((p) =>
+        'parts' in p
+          ? p.parts.map((c) => ({ value: `/settings/player/${p.slug}/${c.slug}`, label: `${p.label}: ${c.label}` }))
+          : [{ value: `/settings/player/${p.slug}`, label: p.label }],
+      )
   return (
     <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
       <nav aria-label="Player settings" className="hidden lg:block">
-        {PLAYER_PAGES.map((p) => (
-          <div key={p.slug}>
-            <NavLink to={to(p)} className={() => link({ isActive: p.slug === page })}>
-              {p.label}
-            </NavLink>
-            {'parts' in p && p.slug === page && (
-              <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
-                {p.parts.map((c) => (
-                  <NavLink
-                    key={c.slug}
-                    to={`/settings/player/${p.slug}/${c.slug}`}
-                    className={() => subLink({ isActive: c.slug === playing })}
-                  >
-                    {c.label}
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+        {search('mb-4')}
+        {searching && found.length === 0 && <p className="px-3 text-sm text-muted">No settings match.</p>}
+        {searching && <SettingsNavGroups groups={found} open={() => true} />}
+        {!searching &&
+          PLAYER_PAGES.map((p) => (
+            <div key={p.slug}>
+              <NavLink to={to(p)} className={() => settingsLink({ isActive: p.slug === page })}>
+                {p.label}
+              </NavLink>
+              {'parts' in p && p.slug === page && (
+                <div className="mb-1 ml-3 mt-0.5 border-l border-border pl-2">
+                  {p.parts.map((c) => (
+                    <NavLink
+                      key={c.slug}
+                      to={`/settings/player/${p.slug}/${c.slug}`}
+                      className={() => settingsSubLink({ isActive: c.slug === playing })}
+                    >
+                      {c.label}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
       </nav>
       <div className="min-w-0">
-        <div className="mb-4 lg:hidden">
+        <div className="mb-4 space-y-2 lg:hidden">
+          {search()}
+          {searching && found.length === 0 && <p className="text-sm text-muted">No settings match.</p>}
           <Select
             label="Player settings"
-            value={page === 'playing' ? `playing/${playing}` : page}
-            options={choices}
-            onChange={(slug) => navigate(`/settings/player/${slug}`)}
+            value={`/settings/player/${page === 'playing' ? `playing/${playing}` : page}`}
+            options={choices.length ? choices : [{ value: `/settings/player/${page}`, label: title }]}
+            onChange={(to) => navigate(to)}
           />
         </div>
         <h2 className="mb-4 hidden text-lg font-semibold lg:block">{title}</h2>
@@ -719,6 +736,7 @@ export function CommonSettingsPage() {
   const me = useMe()
   const save = useSetPreferences()
   const [theme, setChoice, choice] = useTheme()
+  const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
     <div className="space-y-8">
@@ -735,11 +753,12 @@ export function CommonSettingsPage() {
                 onChange={(e) => {
                   // The account keeps light or dark: the system's is each device's own.
                   if (e.target.checked && choice === 'system') setChoice(theme)
-                  save.mutate({ theme: e.target.checked ? theme : null })
+                  // (And the style with it: Soft or Pop.)
+                  save.mutate(e.target.checked ? { theme, style } : { theme: null, style: null })
                 }}
               />
               <span>
-                <span className="font-medium">Use this theme on all your devices</span>
+                <span className="font-medium">Use this theme and style on all your devices</span>
                 <span className="block text-xs text-muted">
                   Saved to your account, so every device you sign in on follows it (System becomes the theme it shows now). Off: each
                   browser keeps its own.

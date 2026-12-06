@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useSetTidal, useTidal } from '../api/albumCovers'
 import { errorMessage } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 
 /** Tidal's catalogue for album covers and playlist links (admins): a free app's client ID and secret. */
 export function TidalCard() {

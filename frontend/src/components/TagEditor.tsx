@@ -24,8 +24,9 @@ import {
 import { Dialog } from './Dialog'
 import { JobStop } from './JobStop'
 import { Badge, Button, Card, Notice, Spinner, UndoIcon } from './ui'
+import { fieldFrame } from './looks'
 
-const input = 'w-full rounded-md border border-border bg-surface-2 px-2 py-1 text-sm'
+const input = `w-full ${fieldFrame} px-2 py-1 text-sm`
 
 /** The album's common value for a field ("" when the songs differ). */
 function common(files: EditableFile[], field: TagField): string {

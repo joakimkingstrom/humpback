@@ -1,42 +1,49 @@
 import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Mark } from './Mark'
+import { buttonClass, type ButtonSize, type Variant } from './looks'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
-
-const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
-  secondary: 'bg-surface-2 text-text hover:bg-border',
-  ghost: 'text-muted hover:text-text hover:bg-surface-2',
-  danger: 'text-danger hover:bg-danger/10',
-}
-
-// Padding, text size and gap for each size of button. Set them with `size`, not in
-// className: two classes for the same property don't reliably override each other.
-const sizes = {
-  xs: 'gap-1 px-2 py-1 text-xs',
-  sm: 'gap-1.5 px-3 py-1.5 text-xs',
-  md: 'gap-2 px-4 py-2 text-sm',
-  lg: 'gap-2 px-4 py-3 text-sm',
-  none: 'gap-2', // className sets them
+/** A pill that's on or off: one of a row of filters or periods. */
+export function Chip({
+  on,
+  size = 'sm',
+  className = '',
+  children,
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> & { on: boolean; size?: 'sm' | 'md' }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      className={`pop-outline rounded-full px-3 font-medium ${size === 'md' ? 'py-1.5 text-sm' : 'py-1 text-xs'} ${
+        on ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
+      } ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  )
 }
 
 export function Button({
   variant = 'secondary',
   size = 'md',
   busy = false,
+  round = false,
   className = '',
   children,
   disabled,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant
-  size?: keyof typeof sizes
+  size?: ButtonSize
   busy?: boolean
+  /** A pill rather than a box (where the buttons beside it are round). */
+  round?: boolean
 }) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`${buttonClass(variant, size, round)} disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       {...props}
@@ -101,7 +108,7 @@ export function Card({
   return (
     <section
       onClick={closedCard ? clicked : undefined}
-      className={`rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
+      className={`pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
     >
       {(title || action || summary) && (
         <header
@@ -156,7 +163,7 @@ export function Spinner({ small = false, large = false }: { small?: boolean; lar
 
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 'warn'; children: ReactNode }) {
   const tones = {
-    info: 'border-border bg-surface-2 text-text',
+    info: 'pop-outline border-border bg-surface-2 text-text',
     error: 'border-danger/40 bg-danger/10 text-danger',
     warn: 'border-warn/40 bg-warn/10 text-warn',
   }
@@ -172,19 +179,28 @@ export function Avatar({ url, name }: { url?: string | null; name: string }) {
     return <img src={url} alt="" className="size-8 rounded-full object-cover" referrerPolicy="no-referrer" />
   }
   return (
-    <span className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold">
+    <span className="pop-outline flex size-8 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold">
       {name.slice(0, 1).toUpperCase()}
     </span>
   )
 }
 
-export function Badge({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'accent' | 'ok' }) {
+export function Badge({
+  children,
+  tone = 'muted',
+  className = '',
+}: {
+  children: ReactNode
+  tone?: 'muted' | 'accent' | 'ok' | 'warn'
+  className?: string
+}) {
   const tones = {
     muted: 'bg-surface-2 text-muted',
     accent: 'bg-accent/15 text-accent',
     ok: 'bg-ok/15 text-ok',
+    warn: 'bg-warn/15 text-warn',
   }
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
+  return <span className={`pop-outline rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]} ${className}`}>{children}</span>
 }
 
 export function PageTitle({
