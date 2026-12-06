@@ -1278,7 +1278,11 @@ export function AlbumViewSwitch({
   views?: AlbumView[]
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
+    <div
+      className="pop-outline inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
+      role="group"
+      aria-label="Show the albums as"
+    >
       {VIEW_NAMES.filter(([view]) => !views || views.includes(view)).map(([view, name]) => (
         <Tooltip key={view} content={name}>
           <button

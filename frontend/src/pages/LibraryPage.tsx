@@ -1514,7 +1514,7 @@ function PlayAlbum({
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
-        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+        className="pop-btn inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
           <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -1526,7 +1526,7 @@ function PlayAlbum({
           type="button"
           aria-label={`Shuffle ${title}`}
           onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
-          className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
+          className="pop-outline flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
         >
           <svg
             viewBox="0 0 24 24"

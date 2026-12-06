@@ -45,7 +45,7 @@ export function Artwork({
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className={`aspect-square bg-surface-2 object-cover ${shape} ${className}`}
+      className={`pop-art aspect-square bg-surface-2 object-cover ${shape} ${className}`}
       style={style}
     />
   )

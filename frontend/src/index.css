@@ -964,10 +964,11 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   border-color: var(--color-text);
   box-shadow: 5px 5px 0 var(--color-text);
 }
-:root[data-style='pop'] .shadow-sm {
-  --tw-shadow: 2px 2px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
+/* (Small things get an outline, not a shadow: solid shadows are for what's big or floats.) */
+:root[data-style='pop'] :is(.shadow-sm, .shadow, .shadow-md) {
+  --tw-shadow: 0 0 0 2px var(--tw-shadow-color, var(--color-text));
 }
-:root[data-style='pop'] :is(.shadow, .shadow-md, .shadow-lg) {
+:root[data-style='pop'] .shadow-lg {
   --tw-shadow: 4px 4px 0 var(--tw-shadow-color, color-mix(in srgb, var(--color-text) 85%, transparent));
 }
 :root[data-style='pop'] :is(.shadow-xl, .shadow-2xl) {
@@ -982,7 +983,7 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   transform: translate(-4px, -4px);
 }
 :root[data-style='pop'] .tile-lift > li :is(img, .aspect-square) {
-  outline: 2px solid transparent;
+  outline: 2px solid var(--color-text);
   transition:
     box-shadow 180ms ease,
     outline-color 180ms ease;
@@ -1103,4 +1104,38 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   :root[data-style='pop'] :is(.pop-btn:hover, .pop-btn:active) {
     transform: none;
   }
+}
+
+/* Pop's outlines: what you type in, pick from or press, framed in the text colour, with no
+   shadow (small things would be too busy with one); what floats (menus, lists that open,
+   popovers, dialogs) framed the same and on its solid shadow; covers and artist pictures
+   outlined, as the website's are. */
+:root[data-style='pop'] :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), textarea).border,
+:root[data-style='pop'] .pop-outline,
+:root[data-style='pop'] :is(button, a, label).rounded-full.border {
+  border-width: 2px;
+  border-color: var(--color-text);
+}
+:root[data-style='pop'] .pop-outline {
+  border-style: solid;
+}
+/* (The accent's buttons, Save or Play, say: outlined too.) */
+:root[data-style='pop'] :is(button, a).bg-accent:is(.rounded-full, .rounded-lg, .rounded-md) {
+  border: 2px solid var(--color-text);
+}
+:root[data-style='pop'] :is(.shadow-lg, .shadow-xl, .shadow-2xl).border {
+  border-width: 2px;
+  border-color: var(--color-text);
+}
+:root[data-style='pop'] :is(.pop-art, .flow-sleeve > img) {
+  outline: 2px solid var(--color-text);
+  outline-offset: -1px;
+}
+:root[data-style='pop'] input[type='checkbox']:not(:checked) {
+  border: 2px solid var(--color-text);
+  border-radius: 3px;
+}
+:root[data-style='pop'] input[type='checkbox']:checked {
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--color-text);
 }
