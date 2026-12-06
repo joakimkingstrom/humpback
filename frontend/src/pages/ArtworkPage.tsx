@@ -251,7 +251,25 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
   )
 }
 
-function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number; artist: Artist; isAdmin: boolean; onBack: () => void }) {
+/** One artist's picture: now and a new one side by side, the sources below, and Save to Plex.
+ * On this page, and from an artist's own page (`back` names where Back goes, always shown). */
+export function ArtistEditor({
+  serverId,
+  artist,
+  isAdmin,
+  onBack,
+  onSaved,
+  back,
+  className = '',
+}: {
+  serverId: number
+  artist: Artist
+  isAdmin: boolean
+  onBack: () => void
+  onSaved?: () => void
+  back?: string
+  className?: string
+}) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
   const [source, setSource] = useState<SourceSpec | null>(null)
@@ -268,12 +286,12 @@ function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number;
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col gap-4">
+    <div className={`flex min-h-0 min-w-0 flex-col gap-4 ${className}`}>
       {/* The artist, the preview and the adjustments: all the room above the results. */}
       <section aria-label="Preview" className="flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={onBack} className="text-sm text-muted hover:text-text lg:hidden">
-            ← Artists
+          <button type="button" onClick={onBack} className={`text-sm text-muted hover:text-text ${back ? '' : 'lg:hidden'}`}>
+            ← {back ?? 'Artists'}
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-2xl font-bold">
@@ -367,6 +385,7 @@ function ArtistEditor({ serverId, artist, isAdmin, onBack }: { serverId: number;
                     { key: artist.rating_key, source, transform },
                     {
                       onSuccess: (result) => {
+                        onSaved?.()
                         // The worker writes artist.jpg: look again for how it went.
                         if (result.folder_queued)
                           window.setTimeout(

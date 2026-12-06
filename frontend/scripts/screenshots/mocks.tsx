@@ -531,6 +531,41 @@ const routes: [RegExp, string, (body: unknown, url: URL) => unknown][] = [
     },
   ],
   [/^\/api\/servers\/1\/library\/artists\/\d+\/members$/, 'GET', () => ({ status: 'none', members: [] })],
+  // An artist's picture, from their page (the owner's): the record, and pictures to choose from.
+  [
+    /^\/api\/servers\/1\/artwork\/artists\/\d+$/,
+    'GET',
+    (_, url) => {
+      const a = which(url, 100)
+      return {
+        ...artItem(a),
+        status: 'none',
+        source: null,
+        applied_at: null,
+        has_mbid: true,
+        folder: null,
+        folder_saved_at: null,
+        folder_error: null,
+        folder_queued: false,
+        added_at: null,
+      }
+    },
+  ],
+  [
+    /^\/api\/servers\/1\/artwork\/artists\/\d+\/candidates$/,
+    'GET',
+    () => ({
+      candidates: [0, 1, 2, 3, 4, 5].map((k) => ({
+        token: `demo-${k}`,
+        thumb: `/cover/${MUSIC[k].title}`,
+        label: k ? null : 'Logo',
+        likes: 12 - k * 2,
+        width: 1000,
+        height: 1000,
+      })),
+      note: null,
+    }),
+  ],
   [
     /^\/api\/servers\/1\/library\/tags$/,
     'GET',
