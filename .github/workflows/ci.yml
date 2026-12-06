@@ -7,12 +7,16 @@ on:
     # A push that only changes these (the README, say) isn't run: nothing to test, and no image
     # or release follows it (publish.yml and release.yml run after CI). A push that changes
     # anything else as well runs as usual. (backend/README.md isn't here: it's in the image.)
+    # The clients (clients/desktop…) aren't in the server's image: they have workflows of their
+    # own (desktop.yml), and a change to them alone makes no image and no server release.
     paths-ignore:
       - README.md
       - LICENSE
       - docs/**
       - branding/README.md
       - .github/pull_request_template.md
+      - clients/**
+      - .github/workflows/desktop.yml
   # Pull requests always: their checks are required to merge, and a skipped one would wait.
   pull_request:
 
