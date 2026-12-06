@@ -1,0 +1,598 @@
+/**
+ * Plekstender for desktop: a window showing Play from your own server (so the app and the
+ * server are always the same version), plus what a browser can't do: shortcuts that work when
+ * the app isn't in front, notifications, the tray, and music that keeps playing when the
+ * window's closed.
+ */
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  net,
+  Notification,
+  screen,
+  session,
+  shell,
+  Tray,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  type MenuItemConstructorOptions,
+} from 'electron'
+import { autoUpdater } from 'electron-updater'
+import { join } from 'node:path'
+import { CHANNEL, type Command, type NowPlaying } from './bridge'
+import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
+import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
+import { recordKey } from './keys'
+import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
+import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
+import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
+import { starsLabel, trayMenu, type Line } from './trayMenu'
+import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
+
+const MAC = process.platform === 'darwin'
+const ICON = join(__dirname, '..', 'build', 'icon.png')
+const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
+const CONNECT = join(__dirname, 'connect', 'index.html')
+const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
+const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+
+let settings: Settings
+let win: BrowserWindow | null = null
+let settingsWin: BrowserWindow | null = null
+/** The shortcut listening for its keys in the settings window (its keys go to it, not to the
+ * shortcuts, until it has them). */
+let recording: Action | null = null
+/** The settings window's word about the last change. */
+let note: string | null = null
+/** The shortcuts that couldn't be registered: another app has their keys. */
+let failed: string[] = []
+let tray: Tray | null = null
+let now: NowPlaying | null = null
+let notices = NO_NOTICES
+/** Why the connect screen is showing (null: a first start, or asked for from the menu). */
+let problem: string | null = null
+let quitting = false
+let update: UpdateState = { kind: 'idle' }
+/** The release being updated to. */
+let release: Release | null = null
+
+// One app at a time: starting it again brings the window back (also the way back to it where
+// the system has no tray to click).
+if (!app.requestSingleInstanceLock()) app.quit()
+app.on('second-instance', show)
+
+app.setName('Plekstender')
+// (The server can tell the app from a browser, should it need to.)
+app.userAgentFallback = `${app.userAgentFallback} PlekstenderDesktop/${app.getVersion()}`
+
+void app.whenReady().then(() => {
+  settings = loadSettings(settingsFile())
+  guardPermissions()
+  createWindow()
+  createTray()
+  setAppMenu()
+  registerShortcuts()
+  open()
+  startUpdates()
+})
+
+app.on('activate', show)
+app.on('before-quit', () => {
+  quitting = true
+  rememberBounds()
+})
+app.on('will-quit', () => globalShortcut.unregisterAll())
+app.on('window-all-closed', () => {
+  if (!MAC) app.quit()
+})
+
+// --- the window ----------------------------------------------------------------------------
+
+function createWindow() {
+  const bounds = onScreen(
+    settings.bounds,
+    screen.getAllDisplays().map((d) => d.workArea),
+  )
+  win = new BrowserWindow({
+    ...bounds,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Plekstender',
+    backgroundColor: '#1c1d21',
+    show: false,
+    autoHideMenuBar: true,
+    icon: MAC ? undefined : ICON,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      // (Play resumes where it was, and the next track starts by itself, with no click first.)
+      autoplayPolicy: 'no-user-gesture-required',
+      additionalArguments: [`--plekstender-app=${app.getVersion()}`],
+    },
+  })
+  if (settings.bounds.maximised) win.maximize()
+  win.once('ready-to-show', () => win?.show())
+  win.on('close', (e) => {
+    rememberBounds()
+    // Closing the window keeps the music playing; Quit (in the menu or the tray) stops it.
+    if (!quitting && settings.keepPlaying) {
+      e.preventDefault()
+      win?.hide()
+    }
+  })
+  win.webContents.on('did-fail-load', (_e, code, description, _url, mainFrame) => {
+    // (-3: a load replaced by another, which isn't a failure.)
+    if (mainFrame && code !== -3) showConnect(`${settings.server ?? 'Your server'} didn’t answer (${description}).`)
+  })
+}
+
+/** Your server's Play, or the connect screen if there's no server yet. */
+function open() {
+  if (!win) return
+  if (!settings.server) return showConnect(null)
+  now = null
+  void win.loadURL(`${settings.server}/play`).catch(() => undefined)
+}
+
+function showConnect(why: string | null) {
+  problem = why
+  now = null
+  updateTray()
+  void win?.loadFile(CONNECT)
+}
+
+function show() {
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+function rememberBounds() {
+  if (!win || win.isDestroyed()) return
+  const maximised = win.isMaximized()
+  settings.bounds = maximised ? { ...settings.bounds, maximised } : { ...win.getNormalBounds(), maximised }
+  save()
+}
+
+function save() {
+  try {
+    saveSettings(settingsFile(), settings)
+  } catch {
+    // (Not writable: they're kept for this time.)
+  }
+}
+
+// --- where the window may go -------------------------------------------------------------
+
+// Every window the app opens (Play's TV window too): your server's pages stay in the app; any
+// other link opens in your browser. So does Plex's sign-in, where Google, Apple and passkeys
+// work (Google won't sign in inside an app's window); the app waits until Plex says yes.
+app.on('web-contents-created', (_e, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (settings.server && onServer(url, settings.server))
+      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
+    if (opensOutside(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (e, url) => {
+    if (url.startsWith('file:') && contents === win?.webContents) return
+    if (settings.server && onServer(url, settings.server)) return
+    // (A server from before the app signed in in the browser takes the window to Plex.)
+    if (isPlexSignIn(url)) return
+    e.preventDefault()
+    if (opensOutside(url)) void shell.openExternal(url)
+  })
+})
+
+/** Your server's pages get what Play asks for (full screen, copying); nothing else gets any. */
+function guardPermissions() {
+  const allowed = new Set(['fullscreen', 'clipboard-sanitized-write', 'media', 'speaker-selection'])
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done) => {
+    done(Boolean(settings.server && onServer(contents.getURL(), settings.server) && allowed.has(permission)))
+  })
+}
+
+// --- talking with Play and the connect screen -----------------------------------------------
+
+const fromConnect = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  e.sender === win?.webContents && (e.senderFrame?.url ?? '').startsWith('file:')
+const fromServer = (e: IpcMainEvent | IpcMainInvokeEvent) =>
+  e.sender === win?.webContents && Boolean(settings.server && onServer(e.senderFrame?.url ?? '', settings.server))
+
+ipcMain.handle(CHANNEL.connectInfo, (e) => (fromConnect(e) ? { server: settings.server, problem, app: app.getVersion() } : null))
+
+ipcMain.handle(CHANNEL.connect, async (e, typed: unknown) => {
+  if (!fromConnect(e)) return 'Not from here.'
+  try {
+    const origin = serverAddress(String(typed ?? ''))
+    await checkServer(origin, (url) => net.fetch(url))
+    settings.server = origin
+    save()
+    problem = null
+    open()
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+})
+
+ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
+  if (!fromServer(e)) return
+  now = nowPlayingFrom(sent)
+  const [state, notice] = noticeStep(notices, now, settings.notifications)
+  notices = state
+  if (notice) void showNotice(notice)
+  updateTray()
+})
+
+/** Ask Play to do something (a shortcut, the tray, the menu). */
+function send(command: Command) {
+  if (!win || !settings.server || !onServer(win.webContents.getURL(), settings.server)) return
+  win.webContents.send(CHANNEL.command, command)
+}
+
+async function showNotice(notice: Notice) {
+  if (!Notification.isSupported()) return
+  let icon: Electron.NativeImage | undefined
+  // The cover, fetched as the window would (signed in), when it's from your server.
+  if (notice.cover && settings.server && onServer(notice.cover, settings.server) && win) {
+    try {
+      const response = await win.webContents.session.fetch(notice.cover)
+      if (response.ok) icon = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()))
+    } catch {
+      // (No cover, then.)
+    }
+  }
+  const note = new Notification({ title: notice.title, body: notice.body, icon, silent: true })
+  note.on('click', show)
+  note.show()
+}
+
+// --- shortcuts, the tray, the menu ------------------------------------------------------------
+
+function registerShortcuts() {
+  globalShortcut.unregisterAll()
+  failed = []
+  // (None while the settings window listens for keys: pressing them there sets them.)
+  if (recording) return
+  for (const [key, action] of toRegister(settings.shortcuts, MAC)) {
+    try {
+      // (false: another app has it; the others still work.)
+      if (!globalShortcut.register(key, () => send(commandFor(action)))) failed.push(key)
+    } catch {
+      // (Not a key the system knows.)
+      failed.push(key)
+    }
+  }
+}
+
+function createTray() {
+  const image = nativeImage.createFromPath(TRAY_ICON).resize({ width: MAC ? 18 : 22, height: MAC ? 18 : 22 })
+  tray = new Tray(image)
+  tray.on('click', () => (MAC ? undefined : show()))
+  updateTray()
+}
+
+function updateTray() {
+  if (!tray) return
+  tray.setToolTip(titleFor(now))
+  tray.setContextMenu(Menu.buildFromTemplate(trayMenu(now, Boolean(settings?.server), updateLabel(update)).map(menuItem)))
+}
+
+function menuItem(line: Line): MenuItemConstructorOptions {
+  switch (line.kind) {
+    case 'label':
+      return { label: line.label, enabled: false }
+    case 'separator':
+      return { type: 'separator' }
+    case 'command':
+      return { label: line.label, enabled: line.enabled, click: () => send(line.command) }
+    case 'stars':
+      return {
+        label: line.label,
+        enabled: line.enabled,
+        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({
+          label: starsLabel(stars),
+          type: 'checkbox',
+          checked: line.current === stars * 2,
+          click: () => send({ kind: 'rate', stars }),
+        })),
+      }
+    case 'update':
+      return { label: line.label, enabled: update.kind !== 'downloading', click: onUpdate }
+    case 'show':
+      return { label: 'Show Plekstender', click: show }
+    case 'settings':
+      return { label: 'Settings…', click: openSettings }
+    case 'change-server':
+      return { label: 'Change server…', click: changeServer }
+    case 'quit':
+      return { label: 'Quit Plekstender', click: quit }
+  }
+}
+
+function changeServer() {
+  show()
+  showConnect(null)
+}
+
+function quit() {
+  quitting = true
+  app.quit()
+}
+
+function setAppMenu() {
+  const settingsMenu: MenuItemConstructorOptions[] = [
+    { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
+    { label: 'Change server…', click: changeServer },
+    { label: 'Check for updates…', click: () => void lookForUpdate(true) },
+  ]
+  const playback: MenuItemConstructorOptions = {
+    label: 'Playback',
+    submenu: [
+      { label: 'Play or pause', click: () => send({ kind: 'play-pause' }) },
+      { label: 'Next', click: () => send({ kind: 'next' }) },
+      { label: 'Previous', click: () => send({ kind: 'previous' }) },
+      { label: 'MOAR!', click: () => send({ kind: 'moar' }) },
+      {
+        label: 'Rate',
+        submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({ label: starsLabel(stars), click: () => send({ kind: 'rate', stars }) })),
+      },
+    ],
+  }
+  const template: MenuItemConstructorOptions[] = [
+    ...(MAC
+      ? [
+          {
+            label: 'Plekstender',
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              ...settingsMenu,
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { label: 'Quit Plekstender', accelerator: 'Command+Q', click: quit },
+            ],
+          } satisfies MenuItemConstructorOptions,
+        ]
+      : [
+          {
+            label: 'File',
+            submenu: [...settingsMenu, { type: 'separator' }, { label: 'Quit Plekstender', accelerator: 'Control+Q', click: quit }],
+          } satisfies MenuItemConstructorOptions,
+        ]),
+    { role: 'editMenu' },
+    playback,
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Back', accelerator: 'CommandOrControl+[', click: () => win?.webContents.navigationHistory.goBack() },
+        { label: 'Forward', accelerator: 'CommandOrControl+]', click: () => win?.webContents.navigationHistory.goForward() },
+        { type: 'separator' },
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    { role: 'windowMenu' },
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+// --- updating itself ----------------------------------------------------------------------------
+
+/** Look shortly after starting, then every few hours (when it may update by itself). */
+function startUpdates() {
+  autoUpdater.logger = null
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('update-downloaded', (info) => {
+    setUpdate({ kind: 'ready', version: info.version })
+    if (Notification.isSupported()) {
+      const note = new Notification({
+        title: `Plekstender ${info.version} is ready`,
+        body: 'It’s installed when you quit, or now from the menu: Restart to update.',
+        silent: true,
+      })
+      note.on('click', onUpdate)
+      note.show()
+    }
+  })
+  // (This copy can't update itself, an unsigned Mac app say: the release's page, to download it.)
+  autoUpdater.on('error', cannotUpdate)
+  setTimeout(() => settings.updates && void lookForUpdate(false), 30_000)
+  setInterval(() => settings.updates && void lookForUpdate(false), EVERY)
+}
+
+/** Look for a newer release, and fetch it (asked: from the menu, so say what was found). */
+async function lookForUpdate(asked: boolean) {
+  const say = (message: string, detail?: string) => asked && void dialog.showMessageBox({ type: 'info', message, detail, buttons: ['OK'] })
+  if (update.kind === 'ready' || update.kind === 'downloading') return say(updateLabel(update) ?? '')
+  let found: Release | null
+  try {
+    const response = await net.fetch(RELEASES_API, { headers: { accept: 'application/vnd.github+json' } })
+    found = newerRelease(await response.json(), app.getVersion())
+  } catch {
+    return say('Couldn’t look for updates', 'GitHub didn’t answer. The app looks again later by itself.')
+  }
+  if (!found) return say(`Plekstender ${app.getVersion()} is the newest`)
+  release = found
+  // (Run from its source, it can't install anything: the release's page.)
+  if (!app.isPackaged) return cannotUpdate()
+  setUpdate({ kind: 'downloading', version: found.version })
+  say(`Plekstender ${found.version} is out`, 'It’s downloading, and is installed when you quit.')
+  try {
+    autoUpdater.setFeedURL({ provider: 'generic', url: feedFor(found.tag) })
+    await autoUpdater.checkForUpdates()
+  } catch {
+    cannotUpdate()
+  }
+}
+
+function cannotUpdate() {
+  if (release && update.kind !== 'ready') setUpdate({ kind: 'download', version: release.version, page: release.page })
+}
+
+function setUpdate(state: UpdateState) {
+  update = state
+  updateTray()
+  showSettings()
+}
+
+/** The tray's or the notification's update line: restart into it, or download it. */
+function onUpdate() {
+  if (update.kind === 'ready') {
+    quitting = true
+    rememberBounds()
+    autoUpdater.quitAndInstall()
+  } else if (update.kind === 'download') void shell.openExternal(update.page)
+}
+
+// --- the settings window --------------------------------------------------------------------
+
+function openSettings() {
+  if (settingsWin) {
+    settingsWin.show()
+    settingsWin.focus()
+    return
+  }
+  note = null
+  settingsWin = new BrowserWindow({
+    width: 540,
+    height: 860,
+    minWidth: 440,
+    minHeight: 400,
+    title: 'Settings',
+    backgroundColor: '#1c1d21',
+    show: false,
+    autoHideMenuBar: true,
+    minimizable: false,
+    fullscreenable: false,
+    icon: MAC ? undefined : ICON,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      additionalArguments: [`--plekstender-app=${app.getVersion()}`],
+    },
+  })
+  settingsWin.once('ready-to-show', () => settingsWin?.show())
+  // Keys pressed while a shortcut listens are its keys: they go to it (and not to the menu,
+  // so ⌘W or Ctrl+Q can be set too). Escape cancels; otherwise it closes the window.
+  settingsWin.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return
+    if (!recording) {
+      if (input.key === 'Escape' && !input.meta && !input.control && !input.alt && !input.shift) settingsWin?.close()
+      return
+    }
+    e.preventDefault()
+    onKeys(recordKey(input, MAC))
+  })
+  settingsWin.on('blur', stopRecording)
+  settingsWin.on('closed', () => {
+    settingsWin = null
+    stopRecording()
+  })
+  void settingsWin.loadFile(SETTINGS_SCREEN)
+}
+
+const fromSettings = (e: IpcMainInvokeEvent) =>
+  Boolean(settingsWin) && e.sender === settingsWin?.webContents && (e.senderFrame?.url ?? '').startsWith('file:')
+
+const currentView = () =>
+  settingsView(settings, { mac: MAC, version: app.getVersion(), failed, recording, note, update: updateLabel(update) })
+
+/** Show the settings window what's what, after a change. */
+function showSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send(CHANNEL.settingsChanged, currentView())
+}
+
+ipcMain.handle(CHANNEL.settingsView, (e) => (fromSettings(e) ? currentView() : null))
+
+ipcMain.handle(CHANNEL.settingsChange, (e, sent: unknown) => {
+  const change = fromSettings(e) ? settingsChange(sent) : null
+  if (change) onSettingsChange(change)
+})
+
+function onSettingsChange(change: SettingsChange) {
+  note = null
+  switch (change.kind) {
+    case 'toggle':
+      if (change.setting === 'track' || change.setting === 'paused') settings.notifications[change.setting] = change.on
+      else settings[change.setting] = change.on
+      if (change.setting === 'updates' && change.on) void lookForUpdate(false)
+      save()
+      break
+    case 'record':
+      recording = change.action
+      registerShortcuts()
+      break
+    case 'stop':
+      return stopRecording()
+    case 'clear':
+      settings.shortcuts = assign(settings.shortcuts, change.action, null, MAC).shortcuts
+      recording = null
+      save()
+      registerShortcuts()
+      break
+    case 'defaults':
+      settings.shortcuts = { ...DEFAULTS.shortcuts }
+      recording = null
+      save()
+      registerShortcuts()
+      break
+    case 'check-updates':
+      void lookForUpdate(true)
+      break
+    case 'update':
+      return onUpdate()
+    case 'change-server':
+      return changeServer()
+  }
+  showSettings()
+}
+
+/** Keys pressed for the shortcut listening: set them, or say what's wrong with them. */
+function onKeys(recorded: ReturnType<typeof recordKey>) {
+  if (!recording || 'waiting' in recorded) return
+  if ('cancel' in recorded) return stopRecording()
+  if ('problem' in recorded) {
+    note = recorded.problem
+    return showSettings()
+  }
+  const { shortcuts, moved } = assign(settings.shortcuts, recording, recorded.accelerator, MAC)
+  settings.shortcuts = shortcuts
+  note = moved ? `Taken from “${ACTION_NAMES[moved]}”, which now has none.` : null
+  recording = null
+  save()
+  registerShortcuts()
+  showSettings()
+}
+
+function stopRecording() {
+  if (!recording) return
+  recording = null
+  registerShortcuts()
+  showSettings()
+}

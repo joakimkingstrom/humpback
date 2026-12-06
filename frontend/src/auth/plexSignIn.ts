@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { keys } from '../api/hooks'
+import { nativeBridge } from '../player/native'
 
 const CHANNEL = 'plekstender-auth'
 const POLL_MS = 1500
@@ -10,7 +11,11 @@ const GIVE_UP_MS = 10 * 60_000
 type CheckResult = Schemas['PinCheckOut']
 
 export type SignInState =
-  { phase: 'idle' } | { phase: 'waiting' } | { phase: 'denied'; message: string } | { phase: 'error'; message: string }
+  | { phase: 'idle' }
+  /** `browser`: in the desktop app, where Plex's sign-in opens in the browser. */
+  | { phase: 'waiting'; where: 'window' | 'browser' }
+  | { phase: 'denied'; message: string }
+  | { phase: 'error'; message: string }
 
 export function checkPin(): Promise<CheckResult> {
   return unwrap(api.POST('/api/auth/plex/check'))
@@ -33,6 +38,9 @@ export function broadcastResult(result: CheckResult) {
  * Desktop: opens app.plex.tv in a popup and polls the backend until the PIN is approved.
  * If the popup is blocked (common on mobile / installed PWAs) the whole page goes to
  * Plex instead and comes back to /login/callback, which finishes the sign-in.
+ *
+ * In the desktop app, Plex's sign-in opens in the browser (where Google, Apple and passkeys
+ * work: Google doesn't sign in inside an app's window), and the app polls until it's approved.
  */
 export function usePlexSignIn(onSignedIn: () => void) {
   const qc = useQueryClient()
@@ -112,11 +120,23 @@ export function usePlexSignIn(onSignedIn: () => void) {
   const start = useCallback(
     async (setupCode?: string) => {
       stop()
-      setState({ phase: 'waiting' })
+      if (nativeBridge()) {
+        setState({ phase: 'waiting', where: 'browser' })
+        try {
+          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: true } }))
+          // (The app opens Plex's address in the browser.)
+          window.open(auth_url, '_blank')
+          startPolling()
+        } catch (e) {
+          setState({ phase: 'error', message: errorMessage(e) })
+        }
+        return
+      }
+      setState({ phase: 'waiting', where: 'window' })
       // Open the popup synchronously in the click handler so it isn't blocked.
       const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
       try {
-        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: setupCode ? { setup_code: setupCode } : {} }))
+        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: false } }))
         if (popup && !popup.closed) {
           popup.location.href = auth_url
           startPolling()

@@ -1,0 +1,118 @@
+/* The connect screen, in Plekstender's colours (dark, with the accent). */
+:root {
+  color-scheme: dark light;
+  --bg: #1c1d21;
+  --surface: #26272c;
+  --border: #3a3b42;
+  --text: #ececf0;
+  --muted: #9a9ba5;
+  --accent: #f2ad45;
+  --on-accent: #1c1d21;
+  --danger: #e5484d;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f3ec;
+    --surface: #ffffff;
+    --border: #ddd8cc;
+    --text: #1c1d21;
+    --muted: #6b6c75;
+    --accent: #d98a17;
+    --on-accent: #ffffff;
+    --danger: #c7353a;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    15px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  -webkit-app-region: drag;
+}
+main {
+  width: min(440px, 90vw);
+  text-align: center;
+  -webkit-app-region: no-drag;
+}
+.mark {
+  width: 72px;
+  height: 72px;
+}
+h1 {
+  margin: 12px 0 4px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.lead {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+form {
+  display: flex;
+  gap: 8px;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.problem,
+.error {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+.problem {
+  background: var(--surface);
+  color: var(--muted);
+}
+.error {
+  margin: 14px 0 0;
+  color: var(--danger);
+}
+.small {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.version {
+  margin-top: 6px;
+  font-size: 12px;
+}
