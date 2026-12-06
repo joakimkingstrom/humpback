@@ -14,8 +14,8 @@ export function useWide(): boolean {
 }
 
 /** Sideways scrolling for a list: where it is (for the arrows at its ends), and the arrows,
- * each a page on (`top`: how far down they sit, px). */
-export function useSideways(gap: number, top: number) {
+ * each a page on (`top`: how far down they sit, px or a share of the list's height). */
+export function useSideways(gap: number, top: number | `${number}%`) {
   const list = useRef<HTMLOListElement & HTMLUListElement>(null)
   const [ends, setEnds] = useState({ left: false, right: false })
   const look = () => {
