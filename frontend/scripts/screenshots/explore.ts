@@ -1,0 +1,466 @@
+/**
+ * Explore's side of the mocked API (mocks.tsx), for the demo and screenshots: years of made-up
+ * listening to the made-up library (music.ts), gigs coming up by its bands at made-up venues,
+ * ratings, connections and the library's numbers. Dates are counted back from today, so the
+ * demo always looks lived in.
+ */
+import { ALBUMS as MUSIC, ARTISTS } from './music'
+
+type Route = [RegExp, string, (body: unknown, url: URL) => unknown]
+
+const N = MUSIC.length
+const DAY = 86_400_000
+/** The same "random" numbers every time (so the demo doesn't change on a reload). */
+const noise = (k: number) => {
+  const x = Math.sin(k * 12.9898) * 43758.5453
+  return x - Math.floor(x)
+}
+const iso = (d: Date) => d.toISOString()
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const today = () => {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+const thumb = (name: string, round = false) => `/cover/${name}${round ? '?round' : ''}`
+
+/** Listens on a day, `ago` days back: more at weekends, a slow drift, some noise. */
+const listensOn = (ago: number) => {
+  const d = new Date(today().getTime() - ago * DAY)
+  const weekend = d.getDay() === 0 || d.getDay() === 6 ? 1.5 : 1
+  return Math.round((28 + 14 * Math.sin(ago / 40) + 20 * noise(ago)) * weekend)
+}
+const FIRST_YEAR = 2015
+const TOTAL = 18_432
+
+/** The listens, newest first: one every few minutes in the evenings, going round the library. */
+function listen(i: number) {
+  const now = Date.now()
+  const at = new Date(now - i * 4.2 * 60_000 - Math.floor(i / 40) * 15 * 3_600_000)
+  const a = (i * 7 + Math.floor(i / 5)) % N
+  const album = MUSIC[a]
+  return {
+    id: 900_000 - i,
+    listened_at: iso(at),
+    source: i % 5 === 0 ? ('lastfm' as const) : ('plex' as const),
+    artist_name: album.artist,
+    album_name: album.title,
+    track_name: album.tracks[i % album.tracks.length],
+    duplicate: false,
+    client: i % 5 === 0 ? null : i % 3 ? 'Plekstender' : 'Plexamp',
+    network: i % 5 === 0 ? null : ('lan' as const),
+    location: null,
+  }
+}
+
+const VENUES: [string, string, string, number][] = [
+  ['The Lantern Room', 'Bristol', 'GB', 12],
+  ['Riverside Hall', 'Gothenburg', 'SE', 4],
+  ['Kettle Works', 'Manchester', 'GB', 210],
+  ['The Old Tram Depot', 'Copenhagen', 'DK', 320],
+  ['Harbour Lights Festival', 'Aarhus', 'DK', 300],
+  ['Glasshouse', 'Oslo', 'NO', 290],
+]
+function show(k: number) {
+  const a = (k * 5 + 3) % N
+  const [venue, city, country, km] = VENUES[k % VENUES.length]
+  const day = new Date(today().getTime() + (6 + k * 11) * DAY)
+  const festival = venue.includes('Festival')
+  const artists = [{ name: ARTISTS[a], headliner: true, server_id: 1, rating_key: 100 + a }]
+  if (festival) artists.push({ name: ARTISTS[(a + 4) % N], headliner: false, server_id: 1, rating_key: 100 + ((a + 4) % N) })
+  return {
+    id: 7000 + k,
+    ids: [7000 + k],
+    source: 'ticketmaster',
+    sources: ['ticketmaster'],
+    starred: k === 1,
+    got_ticket: k === 0,
+    first_seen_at: iso(new Date(today().getTime() - (k + 1) * 3 * DAY)),
+    is_new: k === 2,
+    hidden: false,
+    tickets: [],
+    name: festival ? venue : `${ARTISTS[a]} at ${venue}`,
+    festival,
+    start_date: ymd(day),
+    start_time: festival ? null : '20:00',
+    end_date: festival ? ymd(new Date(day.getTime() + 2 * DAY)) : null,
+    status: 'onsale',
+    venue,
+    city,
+    region: null,
+    country,
+    distance_km: km,
+    ticket_url: null,
+    seller: null,
+    page_url: null,
+    price_min: 24 + k * 3,
+    price_max: null,
+    currency: country === 'GB' ? 'GBP' : country === 'SE' ? 'SEK' : country === 'NO' ? 'NOK' : 'DKK',
+    artists,
+    performers: artists,
+    playlist_id: null,
+  }
+}
+
+const RATED = Array.from({ length: 36 }, (_, i) => {
+  const a = (i * 3) % N
+  const kind = (['track', 'album', 'artist'] as const)[i % 3]
+  const album = MUSIC[a]
+  return {
+    rating_key: kind === 'track' ? 5000 + a : kind === 'album' ? 200 + a : 100 + a,
+    kind,
+    title: kind === 'track' ? album.tracks[i % album.tracks.length] : kind === 'album' ? album.title : album.artist,
+    subtitle: kind === 'artist' ? null : album.artist,
+    thumb: kind === 'artist' ? thumb(album.artist, true) : thumb(album.title),
+    user_rating: [10, 8, 9, 6, 10, 7][i % 6],
+    rated_at: iso(new Date(Date.now() - i * 2.5 * DAY)),
+    link_key: kind === 'track' ? 200 + a : null,
+    undoable: false,
+  }
+})
+
+const GENRES = [...new Set(MUSIC.map((a) => a.genre))]
+const years = () => Array.from({ length: new Date().getFullYear() - FIRST_YEAR + 1 }, (_, k) => FIRST_YEAR + k)
+/** Shares that drift across the years (each year's add up to 1). */
+function drifting(names: string[], seed: number) {
+  const ys = years()
+  const raw = names.map((_, n) => ys.map((_, y) => 0.3 + noise(seed + n * 31 + y) + (n % 3 === y % 3 ? 0.6 : 0)))
+  const sums = ys.map((_, y) => raw.reduce((s, r) => s + r[y], 0))
+  return names.map((name, n) => ({ name, shares: raw[n].map((v, y) => Math.round((v / sums[y]) * 1000) / 1000) }))
+}
+
+const PLACES: [string, string, number][] = [
+  ['GB', 'EU', 9120],
+  ['SE', 'EU', 3410],
+  ['NO', 'EU', 820],
+  ['DE', 'EU', 640],
+  ['NL', 'EU', 410],
+  ['ES', 'EU', 380],
+  ['US', 'NA', 300],
+  ['JP', 'AS', 120],
+]
+
+export const exploreRoutes: Route[] = [
+  [/^\/api\/notifications$/, 'GET', () => ({ items: [], unread: 0 })],
+  [/^\/api\/servers\/1\/artwork\/jobs$/, 'GET', () => []],
+  [
+    /^\/api\/stats\/activity$/,
+    'GET',
+    (_, url) => {
+      const range = url.searchParams.get('range') ?? '30d'
+      const days = { '7d': 7, '30d': 30, '365d': 365 }[range]
+      const heatmap = Array.from({ length: 7 }, (_, d) =>
+        Array.from({ length: 24 }, (_, h) => {
+          const evening = h >= 18 && h <= 23 ? 3 : h >= 7 && h <= 9 ? 1.6 : h < 7 ? 0.1 : 1
+          return Math.round((d >= 5 ? 1.4 : 1) * evening * (6 + 10 * noise(d * 24 + h)))
+        }),
+      )
+      if (days && days <= 30) {
+        const points = Array.from({ length: days }, (_, k) => {
+          const ago = days - 1 - k
+          return { start: ymd(new Date(today().getTime() - ago * DAY)), listens: listensOn(ago) }
+        })
+        return { bucket: 'day', points, heatmap }
+      }
+      if (days) {
+        const points = Array.from({ length: 52 }, (_, k) => {
+          const ago = (51 - k) * 7
+          const sum = Array.from({ length: 7 }, (_, d) => listensOn(ago + d)).reduce((s, n) => s + n, 0)
+          return { start: ymd(new Date(today().getTime() - (ago + 6) * DAY)), listens: sum }
+        })
+        return { bucket: 'week', points, heatmap }
+      }
+      const now = new Date()
+      const months = (now.getFullYear() - FIRST_YEAR) * 12 + now.getMonth() + 1
+      const points = Array.from({ length: months }, (_, k) => ({
+        start: ymd(new Date(FIRST_YEAR, k, 1)),
+        listens: Math.round(600 + 500 * noise(k) + 250 * Math.sin(k / 9)),
+      }))
+      return { bucket: 'month', points, heatmap }
+    },
+  ],
+  [
+    /^\/api\/stats\/on-this-day$/,
+    'GET',
+    () => {
+      const now = new Date()
+      return {
+        date: ymd(now),
+        years: [1, 3, 5, 8].map((back, k) => {
+          const a = (k * 6 + 2) % N
+          const album = MUSIC[a]
+          return {
+            year: now.getFullYear() - back,
+            listens: 42 - k * 7,
+            artists: [0, 1, 2].map((j) => {
+              const b = (a + j * 4) % N
+              return { name: ARTISTS[b], listens: 14 - j * 4, rating_key: 100 + b, thumb: thumb(ARTISTS[b], true) }
+            }),
+            tracks: [0, 1, 2].map((j) => ({ name: album.tracks[j % album.tracks.length], artist: album.artist, listens: 4 - j })),
+            album: album.title,
+            album_rating_key: 200 + a,
+            album_thumb: thumb(album.title),
+            gigs:
+              k === 2 ? [{ id: 31, artists: [ARTISTS[(a + 1) % N]], venue: 'Kettle Works', city: 'Manchester', setlist_url: null }] : [],
+          }
+        }),
+      }
+    },
+  ],
+  [
+    /^\/api\/live\/shows$/,
+    'GET',
+    () => {
+      const shows = Array.from({ length: 8 }, (_, k) => show(k))
+      const count = (key: (s: ReturnType<typeof show>) => string) =>
+        Object.entries(shows.reduce<Record<string, number>>((m, s) => ({ ...m, [key(s)]: (m[key(s)] ?? 0) + 1 }), {}))
+      return {
+        shows,
+        artists: count((s) => s.artists[0].name).map(([name, n]) => ({ name, shows: n })),
+        venues: count((s) => s.venue).map(([name, n]) => ({ name, city: VENUES.find((v) => v[0] === name)?.[1] ?? null, shows: n })),
+        hidden: [],
+      }
+    },
+  ],
+  [/^\/api\/live\/listened$/, 'GET', () => ({ listened_artists: 18 })],
+  [
+    /^\/api\/servers\/1\/ratings$/,
+    'GET',
+    (_, url) => {
+      const kind = url.searchParams.get('kind')
+      const offset = Number(url.searchParams.get('offset') ?? 0)
+      const limit = Number(url.searchParams.get('limit') ?? 50)
+      const items = RATED.filter((r) => !kind || r.kind === kind)
+      return { items: items.slice(offset, offset + limit), total: items.length }
+    },
+  ],
+  [
+    /^\/api\/status\/connections$/,
+    'GET',
+    () => [
+      { name: 'Plex', group: 'yours', state: 'ok', subtitle: 'Home · 4,812 tracks', link: '/settings/library' },
+      { name: 'Last.fm', group: 'yours', state: 'ok', subtitle: 'Scrobbling as alex', link: '/settings/scrobbling' },
+      { name: 'ListenBrainz', group: 'yours', state: 'off', subtitle: 'Not connected', link: '/settings/scrobbling' },
+      { name: 'MusicBrainz', group: 'instance', state: 'ok', subtitle: 'Matching artists' },
+      { name: 'Ticketmaster', group: 'instance', state: 'ok', subtitle: 'Gigs near you', usage: 0.12 },
+    ],
+  ],
+  [
+    /^\/api\/servers\/1\/library\/stats$/,
+    'GET',
+    () => {
+      const now = new Date()
+      const months = (now.getFullYear() - 2019) * 12 + now.getMonth() + 1
+      const growth = Array.from({ length: months }, (_, k) => {
+        const share = (k + 1) / months
+        return {
+          month: ymd(new Date(2019, k, 1)).slice(0, 7),
+          artists: Math.round(ARTISTS.length * share),
+          albums: Math.round(N * share),
+          tracks: Math.round(4812 * share ** 1.2),
+        }
+      })
+      const decades = [...new Set(MUSIC.map((a) => Math.floor(a.year / 10) * 10))]
+        .sort()
+        .map((decade) => ({ decade, albums: MUSIC.filter((a) => Math.floor(a.year / 10) * 10 === decade).length }))
+      return { artists: ARTISTS.length, albums: N, tracks: 4812, growth, decades, undated_albums: 0 }
+    },
+  ],
+  [
+    /^\/api\/listens\/summary$/,
+    'GET',
+    () => ({
+      total: TOTAL,
+      first_at: iso(new Date(FIRST_YEAR, 2, 14, 21, 4)),
+      last_at: listen(0).listened_at,
+      by_source: { lastfm: 14_120, plex: TOTAL - 14_120 },
+    }),
+  ],
+  [
+    /^\/api\/listens$/,
+    'GET',
+    (_, url) => {
+      const offset = Number(url.searchParams.get('offset') ?? 0)
+      const limit = Number(url.searchParams.get('limit') ?? 50)
+      return { items: Array.from({ length: Math.max(0, Math.min(limit, TOTAL - offset)) }, (_, k) => listen(offset + k)), total: TOTAL }
+    },
+  ],
+  [
+    /^\/api\/stats\/taste$/,
+    'GET',
+    () => {
+      const ys = years()
+      const decades = [...new Set(MUSIC.map((a) => `${Math.floor(a.year / 10) * 10}s`))].sort()
+      return {
+        years: ys,
+        listens: ys.map((_, y) => Math.round(1400 + 900 * noise(y + 5) + y * 60)),
+        genres: drifting(GENRES, 3),
+        genre_matched: ys.map(() => 0.92),
+        decades: drifting(decades, 11),
+        decade_matched: ys.map(() => 0.96),
+        median_release: ys.map((y, k) => 1994 + Math.round(k * 0.8 + 3 * noise(y))),
+      }
+    },
+  ],
+  [
+    /^\/api\/stats\/places$/,
+    'GET',
+    () => {
+      const located = PLACES.reduce((s, p) => s + p[2], 0)
+      return {
+        countries: PLACES.map(([country_code, continent_code, listens]) => ({
+          country_code,
+          continent_code,
+          listens,
+          listening_ms: listens * 225_000,
+        })),
+        located,
+        total: TOTAL,
+        attribution: 'Made-up places, for the demo',
+      }
+    },
+  ],
+]
+
+/** The rest of the stats overview (Play's mock has its top lists): the period's totals, the one
+ * before for comparison, the streaks and when listening began. */
+export function overviewTotals(url: URL) {
+  const range = url.searchParams.get('range') ?? '30d'
+  const days = { '7d': 7, '30d': 30, '365d': 365 }[range] ?? null
+  const span = days ?? Math.round((Date.now() - new Date(FIRST_YEAR, 2, 14).getTime()) / DAY)
+  const sum = (from: number, n: number) => Array.from({ length: n }, (_, k) => listensOn(from + k)).reduce((s, x) => s + x, 0)
+  const totals = (listens: number) => ({
+    listens,
+    listening_ms: listens * 228_000,
+    artists: Math.min(ARTISTS.length, 6 + Math.round(listens / 60)),
+    tracks: Math.round(listens * 0.55),
+  })
+  const listens = days ? sum(0, days) : TOTAL
+  return {
+    period: {
+      key: range,
+      start: days ? iso(new Date(today().getTime() - (days - 1) * DAY)) : null,
+      end: iso(new Date()),
+      previous_start: days ? iso(new Date(today().getTime() - (2 * days - 1) * DAY)) : null,
+    },
+    totals: totals(listens),
+    previous: days ? totals(sum(days, days)) : null,
+    new_artists: days ? Math.max(1, Math.round(span / 30)) : ARTISTS.length,
+    current_streak: 23,
+    longest_streak: 61,
+    first_listen_at: iso(new Date(FIRST_YEAR, 2, 14, 21, 4)),
+  }
+}
+
+/** A top list's place last period (some up, some down, one new) and its listening time. */
+export const moved = (i: number, listens: number) => ({
+  listening_ms: listens * 228_000,
+  previous_rank: i === 3 ? null : Math.max(1, i + 1 + ((i % 3) - 1) * 2),
+})
+
+const skipped = (k: number) => {
+  const a = (k * 5 + 1) % N
+  const album = MUSIC[a]
+  return {
+    rating_key: 5000 + a,
+    name: album.tracks[(k + 2) % album.tracks.length],
+    artist: album.artist,
+    thumb: thumb(album.title),
+    skips: 9 - k,
+    plays: 14 - k,
+  }
+}
+exploreRoutes.push(
+  [/^\/api\/stats\/skips$/, 'GET', () => ({ threshold: 0.5, watching: true, items: Array.from({ length: 6 }, (_, k) => skipped(k)) })],
+  [
+    /^\/api\/stats\/skip-rate$/,
+    'GET',
+    () => ({
+      threshold: 0.5,
+      watching: true,
+      skips: 212,
+      plays: 1486,
+      min_plays: 10,
+      artists: Array.from({ length: 4 }, (_, k) => {
+        const a = (k * 7 + 4) % N
+        return { rating_key: 100 + a, name: ARTISTS[a], artist: null, thumb: thumb(ARTISTS[a], true), skips: 18 - k * 3, plays: 40 - k * 4 }
+      }),
+    }),
+  ],
+  [/^\/api\/stats\/missing-artists\/choices$/, 'GET', () => []],
+)
+
+/** Gigs set up: a place, the radius, the artists followed, a source with a key. */
+export const liveSettings = () => ({
+  place_name: 'Bristol, England',
+  latitude: 51.45,
+  longitude: -2.59,
+  radius_km: 350,
+  top_percent: 25,
+  period_months: 12,
+  listened_artists: 18,
+  followed_artists: 9,
+  refresh_status: 'done',
+  refresh_error: null,
+  refreshed_at: iso(new Date(Date.now() - 5 * 3_600_000)),
+  refresh_available_at: null,
+  source_ready: true,
+  sources: ['ticketmaster'],
+  datathistle_at: null,
+  datathistle_error: null,
+})
+
+const CITIES: Record<string, string[]> = {
+  GB: ['Bristol', 'London', 'Manchester'],
+  SE: ['Gothenburg', 'Stockholm'],
+  NO: ['Oslo'],
+  DE: ['Berlin', 'Hamburg'],
+  NL: ['Amsterdam'],
+  ES: ['Barcelona'],
+  US: ['New York'],
+  JP: ['Tokyo'],
+}
+exploreRoutes.push([
+  /^\/api\/stats\/places\/detail$/,
+  'GET',
+  (_, url) => {
+    const country = url.searchParams.get('country')
+    const continent = url.searchParams.get('continent')
+    const places = PLACES.filter(([c, cont]) => (country ? c === country : continent ? cont === continent : true))
+    const listens = places.reduce((s, p) => s + p[2], 0)
+    const top = (k: number) => {
+      const a = (k * 4 + listens) % N
+      return { a, share: Math.round(listens * (0.12 - k * 0.015)) }
+    }
+    return {
+      listens,
+      listening_ms: listens * 225_000,
+      top_artists: Array.from({ length: 5 }, (_, k) => {
+        const { a, share } = top(k)
+        return { name: ARTISTS[a], artist: null, listens: share, ...moved(k, share), rating_key: 100 + a, thumb: thumb(ARTISTS[a], true) }
+      }),
+      top_tracks: Array.from({ length: 5 }, (_, k) => {
+        const { a, share } = top(k + 2)
+        const album = MUSIC[a]
+        return {
+          name: album.tracks[k % album.tracks.length],
+          artist: album.artist,
+          listens: Math.round(share / 4),
+          ...moved(k, Math.round(share / 4)),
+          rating_key: 200 + a,
+          track_rating_key: 5000 + a,
+          artist_rating_key: 100 + a,
+          thumb: thumb(album.title),
+        }
+      }),
+      cities: places.flatMap(([c, , n]) => (CITIES[c] ?? []).map((name, k) => ({ name, listens: Math.round(n / (k + 1.6)) }))),
+    }
+  },
+])
+
+exploreRoutes.push(
+  // (No calendar yet: the demo can't hand out one that works.)
+  [/^\/api\/live\/calendar$/, 'GET', () => ({ exists: false, created_at: null, url: null })],
+  [/^\/api\/live\/feeds$/, 'GET', () => []],
+  [/^\/api\/servers\/1\/playlists\/plex$/, 'GET', () => []],
+)
