@@ -17,6 +17,7 @@ import {
   screen,
   session,
   shell,
+  systemPreferences,
   Tray,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
@@ -24,10 +25,11 @@ import {
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { join } from 'node:path'
-import { CHANNEL, type Command, type NowPlaying } from './bridge'
+import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
 import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
 import { recordKey } from './keys'
+import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe } from './navigation'
 import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from './settings'
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
@@ -58,6 +60,8 @@ let notices = NO_NOTICES
 let problem: string | null = null
 let quitting = false
 let update: UpdateState = { kind: 'idle' }
+/** What the page in the window said it does itself (Play: Reload), until it's loaded again. */
+let handled = new Set<'reload'>()
 /** The release being updated to. */
 let release: Release | null = null
 
@@ -115,7 +119,7 @@ function createWindow() {
       spellcheck: false,
       // (Play resumes where it was, and the next track starts by itself, with no click first.)
       autoplayPolicy: 'no-user-gesture-required',
-      additionalArguments: [`--plekstender-app=${app.getVersion()}`],
+      additionalArguments: [`--plekstender-app=${app.getVersion()}`, `--plekstender-swipe=${swipesWithTwoFingers() ? 1 : 0}`],
     },
   })
   if (settings.bounds.maximised) win.maximize()
@@ -128,6 +132,7 @@ function createWindow() {
       win?.hide()
     }
   })
+  followHistory(win)
   win.webContents.on('did-fail-load', (_e, code, description, _url, mainFrame) => {
     // (-3: a load replaced by another, which isn't a failure.)
     if (mainFrame && code !== -3) showConnect(`${settings.server ?? 'Your server'} didn’t answer (${description}).`)
@@ -169,6 +174,69 @@ function save() {
   } catch {
     // (Not writable: they're kept for this time.)
   }
+}
+
+// --- back, forward and reload -------------------------------------------------------------
+
+/** macOS's "Swipe between pages" (read as the window opens). */
+function swipesWithTwoFingers(): boolean {
+  return twoFingerSwipe(process.platform, () =>
+    MAC ? String(systemPreferences.getUserDefault('AppleEnableSwipeNavigateWithScrolls', 'string') ?? '') : '',
+  )
+}
+
+function historyNow(): History | null {
+  if (!win || win.isDestroyed()) return null
+  const nav = win.webContents.navigationHistory
+  return { back: nav.canGoBack(), forward: nav.canGoForward() }
+}
+
+/** Play hears whether it can go back and forward as the window moves; the connect screen
+ * leaves the history once Play's there; and a new page has said nothing yet of what it does. */
+function followHistory(w: BrowserWindow) {
+  const contents = w.webContents
+  const tell = () => {
+    const history = historyNow()
+    if (history && settings.server && onServer(contents.getURL(), settings.server)) contents.send(CHANNEL.history, history)
+  }
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) handled = new Set()
+  })
+  contents.on('did-navigate', () => {
+    const nav = contents.navigationHistory
+    const server = settings.server
+    if (
+      server &&
+      shouldClearHistory(
+        nav.getAllEntries().map((e) => e.url),
+        contents.getURL(),
+        (url) => onServer(url, server),
+      )
+    )
+      nav.clear()
+    tell()
+  })
+  contents.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
+    if (isMainFrame) tell()
+  })
+  // (A three-finger swipe, when macOS is set to it: two-finger ones are Play's, as scrolling.)
+  w.on('swipe', (_e, direction) => go(swipeTo(direction)))
+}
+
+function go(where: 'back' | 'forward' | null) {
+  const nav = win?.webContents.navigationHistory
+  if (where === 'back' && nav?.canGoBack()) nav.goBack()
+  if (where === 'forward' && nav?.canGoForward()) nav.goForward()
+}
+
+/** The menu's Reload: Play reloads keeping the music going, once it's said it can. */
+function reload(fully: boolean) {
+  if (!win) return
+  const onPlay = Boolean(settings.server && onServer(win.webContents.getURL(), settings.server))
+  const how = reloadAction(onPlay && handled.has('reload'), fully)
+  if (how === 'play') send({ kind: 'reload', fully })
+  else if (how === 'reload-ignoring-cache') win.webContents.reloadIgnoringCache()
+  else win.webContents.reload()
 }
 
 // --- where the window may go -------------------------------------------------------------
@@ -223,6 +291,12 @@ ipcMain.handle(CHANNEL.connect, async (e, typed: unknown) => {
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
+})
+
+ipcMain.handle(CHANNEL.historyNow, (e) => (fromServer(e) ? historyNow() : null))
+
+ipcMain.on(CHANNEL.handles, (e, sent: unknown) => {
+  if (fromServer(e)) handled = handledFrom(sent)
 })
 
 ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
@@ -380,10 +454,11 @@ function setAppMenu() {
     {
       label: 'View',
       submenu: [
-        { label: 'Back', accelerator: 'CommandOrControl+[', click: () => win?.webContents.navigationHistory.goBack() },
-        { label: 'Forward', accelerator: 'CommandOrControl+]', click: () => win?.webContents.navigationHistory.goForward() },
+        { label: 'Back', accelerator: 'CommandOrControl+[', click: () => go('back') },
+        { label: 'Forward', accelerator: 'CommandOrControl+]', click: () => go('forward') },
         { type: 'separator' },
-        { role: 'reload' },
+        { label: 'Reload', accelerator: 'CommandOrControl+R', click: () => reload(false) },
+        { label: 'Reload fully', accelerator: 'Shift+CommandOrControl+R', click: () => reload(true) },
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'resetZoom' },

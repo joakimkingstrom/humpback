@@ -32,6 +32,10 @@ export function buttonClass(variant: Variant = 'secondary', size: ButtonSize = '
 export const roundButton =
   'pop-round flex size-10 shrink-0 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text'
 
+/** A small icon button in a bar (the header's: back, search, the theme, sign out): quiet until
+ * it's hovered, faded when there's nothing to do. */
+export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:pointer-events-none disabled:opacity-35'
+
 const PILL_TONES = {
   filled: 'bg-surface-2 hover:bg-border',
   plain: 'border border-border text-muted hover:text-text',

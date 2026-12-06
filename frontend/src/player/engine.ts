@@ -1561,9 +1561,11 @@ export function dismissError() {
   set({ error: null })
 }
 
-/** After a reload: the queue and the place in it, paused (playing needs a tap). */
+/** After a reload: the queue and the place in it, paused (playing needs a tap), or playing on
+ * when the page reloaded itself while it played (see `handOver`). */
 export async function restore(): Promise<void> {
   const s = loadSaved()
+  const carry = carriesOn()
   if (state.queueId !== null || !s.serverId || !s.queueId || !s.itemId) return
   set({
     serverId: s.serverId,
@@ -1578,8 +1580,40 @@ export async function restore(): Promise<void> {
     if (!item || item.item_id !== s.itemId) throw new Error('gone')
     set({ position: s.position ?? 0, duration: (item.duration_ms ?? 0) / 1000, status: 'paused' })
     mediaSession(item)
+    if (carry) await playIndex(state.index, { at: s.position ?? 0 })
   } catch {
     stop() // (the queue's gone: Plex keeps them only so long)
+  }
+}
+
+// --- carrying on through a reload ------------------------------------------------------------
+
+const CARRY_ON_KEY = 'plekstender-carry-on'
+/** How soon the page has to be back for the music to carry on (a slow server, say). */
+const CARRY_ON_WITHIN_MS = 30_000
+
+/** The whole page is about to load again (the desktop app's Reload fully, or an update): keep
+ * the place to the second, and whether it was playing, so the page carries on where it was. The
+ * music pauses only while the page loads. (Kept for this tab: sessionStorage.) */
+export function handOver() {
+  if (remote) return // (on a Chromecast or AirPlay: it plays on there, not here)
+  remember()
+  const playing = state.status === 'playing' || state.status === 'loading'
+  try {
+    sessionStorage.setItem(CARRY_ON_KEY, JSON.stringify({ at: Date.now(), playing }))
+  } catch {
+    // (Storage turned off: it comes back paused, as after any reload.)
+  }
+}
+
+/** Whether this page should play on from where the last one was (once: it's forgotten). */
+function carriesOn(): boolean {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(CARRY_ON_KEY) ?? 'null') as { at?: number; playing?: boolean } | null
+    sessionStorage.removeItem(CARRY_ON_KEY)
+    return Boolean(kept?.playing && typeof kept.at === 'number' && Date.now() - kept.at < CARRY_ON_WITHIN_MS)
+  } catch {
+    return false
   }
 }
 

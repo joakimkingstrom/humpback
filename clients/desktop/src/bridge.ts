@@ -7,7 +7,10 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 1
+export const BRIDGE_VERSION = 2
+// 1: what's playing, and the commands.
+// 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
+//    the `reload` command).
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -17,6 +20,12 @@ export type Command =
   | { kind: 'moar' }
   /** Rate the track playing: 1 to 5 stars (Plex's 2 to 10). */
   | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
+  /** (2) Reload (the menu's, ⌘R), sent only once Play has said it `handles` it: Play reloads
+   * keeping the music going. `fully`: the whole page (⇧⌘R), carrying on where it was. */
+  | { kind: 'reload'; fully: boolean }
+
+/** (2) Whether the window can go back and forward. */
+export type History = { back: boolean; forward: boolean }
 
 /** What's playing, as Play tells the app (null: nothing). */
 export type NowPlaying = {
@@ -41,6 +50,15 @@ export type NativeBridge = {
   nowPlaying(now: NowPlaying | null): void
   /** Commands from the app; returns a function that stops listening. */
   onCommand(listener: (command: Command) => void): () => void
+  /** (2) Whether the window can go back and forward: now, and whenever it changes. Returns a
+   * function that stops listening. */
+  onHistory(listener: (history: History) => void): () => void
+  /** (2) What Play does itself when asked: the app then sends it those commands instead of
+   * doing them (until the page is loaded again). */
+  handles(what: 'reload'[]): void
+  /** (2) Whether a two-finger sideways swipe goes back and forward: macOS's "Swipe between
+   * pages" setting (on as it comes), and on elsewhere. */
+  twoFingerSwipe: boolean
 }
 
 /** The channels between the preload and the app's main process. */
@@ -52,4 +70,7 @@ export const CHANNEL = {
   settingsView: 'plekstender:settings-view',
   settingsChange: 'plekstender:settings-change',
   settingsChanged: 'plekstender:settings-changed',
+  history: 'plekstender:history',
+  historyNow: 'plekstender:history-now',
+  handles: 'plekstender:handles',
 } as const

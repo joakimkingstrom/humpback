@@ -20,7 +20,11 @@ vi.mock('./engine', () => ({
   moar: vi.fn(),
   setItemRating: vi.fn(),
   showNote: vi.fn(),
+  handOver: vi.fn(),
 }))
+
+const reloadPlay = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('../reload', () => ({ reloadPlay }))
 
 const post = vi.hoisted(() => vi.fn())
 vi.mock('../api/client', async (actual) => ({
@@ -42,11 +46,14 @@ const ITEM = {
 }
 
 type Listener = (command: unknown) => void
-function fakeBridge() {
+function fakeBridge(version = 1) {
   const told: unknown[] = []
+  const handles: unknown[] = []
   let listener: Listener | null = null
   const native = {
-    version: 1,
+    version,
+    handles: (what: unknown) => handles.push(what),
+    onHistory: () => () => undefined,
     platform: 'darwin',
     app: '0.1.0',
     nowPlaying: (now: unknown) => told.push(now),
@@ -56,7 +63,7 @@ function fakeBridge() {
     },
   }
   ;(window as { plekstender?: unknown }).plekstender = { native }
-  return { told, send: (command: unknown) => listener?.(command), listening: () => listener !== null }
+  return { told, handles, send: (command: unknown) => listener?.(command), listening: () => listener !== null }
 }
 
 const changed = () => player.listeners.forEach((l) => l())
@@ -125,6 +132,33 @@ describe('the desktop app’s bridge', () => {
     expect(engine.next).toHaveBeenCalledOnce()
     expect(engine.previous).toHaveBeenCalledOnce()
     expect(engine.moar).toHaveBeenCalledOnce()
+  })
+
+  it('reloads when the app asks, once it’s said it can (bridge 2)', () => {
+    const app = fakeBridge(2)
+    const stop = connectNative(new QueryClient())
+    expect(app.handles).toEqual([['reload']])
+    app.send({ kind: 'reload', fully: false })
+    app.send({ kind: 'reload', fully: true })
+    expect(reloadPlay.mock.calls.map((c) => (c as unknown[])[1])).toEqual([{ fully: false }, { fully: true }])
+    stop()
+  })
+
+  it('doesn’t say so to an app from before', () => {
+    const app = fakeBridge(1)
+    const stop = connectNative(new QueryClient())
+    expect(app.handles).toEqual([])
+    stop()
+  })
+
+  it('carries the music on through any other whole-page load in the app', () => {
+    fakeBridge(2)
+    const stop = connectNative(new QueryClient())
+    window.dispatchEvent(new Event('pagehide'))
+    expect(engine.handOver).toHaveBeenCalledOnce()
+    stop()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(engine.handOver).toHaveBeenCalledOnce()
   })
 
   it('rates the track playing', async () => {
