@@ -1099,6 +1099,10 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   border: 3px solid var(--color-text);
   box-shadow: 12px 12px 0 var(--color-text);
 }
+/* (The back of a sleeve that turns over: its shadow turns with it.) */
+:root[data-style='pop'] .pop-cover.pop-back {
+  box-shadow: -12px 12px 0 var(--color-text);
+}
 :root[data-style='pop'] .pop-round {
   border: 2px solid currentColor;
 }
