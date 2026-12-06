@@ -113,7 +113,7 @@ function Group({ title, items }: { title: string; items: Item[] }) {
 
 function Tile({ item: c }: { item: Item }) {
   return (
-    <li className="min-w-0 rounded-lg border border-border bg-surface-2/40 px-3 py-2">
+    <li className="pop-outline min-w-0 rounded-lg border border-border bg-surface-2/40 px-3 py-2">
       <div className="flex items-center gap-2">
         <span className={`size-2 shrink-0 rounded-full ${DOT[c.state]}`} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm font-medium" title={`${c.name}: ${WORD[c.state]}`}>
