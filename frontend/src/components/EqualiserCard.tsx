@@ -1,5 +1,5 @@
 import { type CSSProperties } from 'react'
-import { BANDS, FLAT, PRESETS, RANGE, boost, presetOf, setEqualiser, useEqualiser } from '../player/equaliser'
+import { BANDS, FLAT, PRESETS, RANGE, boost, presetOf, setEqualiser, useEqualiser, useOutput } from '../player/equaliser'
 import { equaliserWorks } from '../player/engine'
 import { Select } from './Select'
 import { Switch } from './Switch'
@@ -55,9 +55,11 @@ function Band({
   )
 }
 
-/** The equaliser (Settings → Player): this browser's, see player/equaliser. */
+/** The equaliser (Settings → Player): the output's, where its name is known, otherwise this
+ * browser's; see player/equaliser. */
 export function EqualiserCard() {
   const eq = useEqualiser()
+  const output = useOutput()
   const works = equaliserWorks()
   const off = !works || !eq.on
   const preset = presetOf(eq.gains)
@@ -72,8 +74,17 @@ export function EqualiserCard() {
               Equaliser
             </span>
             <span className="block text-xs text-muted">
-              Shapes the sound for what it comes out of. It&rsquo;s kept in this browser, so the laptop&rsquo;s speakers and the headphones
-              at work can each have their own.
+              {output ? (
+                <>
+                  Shapes the sound for what it comes out of. This is for <span className="font-medium text-text">{output}</span>: each
+                  output keeps its own, so the headphones and the speakers can differ.
+                </>
+              ) : (
+                <>
+                  Shapes the sound for what it comes out of. It&rsquo;s kept in this browser, so the laptop&rsquo;s speakers and the
+                  headphones at work can each have their own.
+                </>
+              )}
             </span>
           </span>
           <span className="shrink-0">
