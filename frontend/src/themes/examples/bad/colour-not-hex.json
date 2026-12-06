@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "hexy",
+  "name": "Hexy",
+  "colours": {
+    "dark": { "bg": "url(x)", "surface": "#111111", "surface_2": "#222222", "border": "#333333", "text": "#ffffff", "muted": "#aaaaaa" }
+  }
+}

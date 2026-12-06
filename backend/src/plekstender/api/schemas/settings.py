@@ -6,8 +6,9 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from plekstender.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
 from plekstender.player.transcode import Quality
 
 
@@ -364,6 +365,9 @@ TodayChart = Literal["billboard", "uk", "se"]
 TODAY_CHARTS: tuple[TodayChart, ...] = ("billboard", "uk", "se")
 
 
+MAX_THEMES = 10
+
+
 class Preferences(BaseModel):
     """Per-user settings, stored on the account so they follow the user across devices."""
 
@@ -390,10 +394,16 @@ class Preferences(BaseModel):
     theme: Literal["dark", "light"] | None = Field(
         default=None, description="Light or dark on every device; None: each browser's own choice."
     )
-    style: Literal["soft", "pop"] | None = Field(
+    style: str | None = Field(
         default=None,
-        description="Soft (the app's own) or Pop (the website's look) on every device, kept with "
-        "the theme; None: each browser's own choice.",
+        pattern=r"^[a-z][a-z0-9-]{1,29}$",
+        description="The style on every device, kept with the theme: soft (the app's own), pop "
+        "(the website's look) or the id of one of `themes`; None: each browser's own choice.",
+    )
+    themes: list[ThemeDefinition] = Field(
+        default_factory=list,
+        max_length=MAX_THEMES,
+        description="Themes the person uploaded (styles of their own), on the account.",
     )
     achievements: bool = Field(default=True, description="Achievements and their pop-ups.")
     player: PlayerSettings = Field(default_factory=PlayerSettings)
@@ -486,3 +496,12 @@ class Preferences(BaseModel):
         description="The tour (Show me around): False until it's been offered, once, to a new "
         "account; None for accounts from before it (never offered).",
     )
+
+    @model_validator(mode="after")
+    def _own_themes(self) -> Preferences:
+        ids = [t.id for t in self.themes]
+        if any(i in BUILT_IN_STYLES for i in ids):
+            raise ValueError("a theme of your own can't use the id of one of the app's own")
+        if len(set(ids)) != len(ids):
+            raise ValueError("two of your themes have the same id")
+        return self

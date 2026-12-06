@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "murky",
+  "name": "Murky",
+  "colours": {
+    "dark": { "bg": "#000000", "surface": "#111111", "surface_2": "#222222", "border": "#333333", "text": "#444444", "muted": "#555555" }
+  }
+}
