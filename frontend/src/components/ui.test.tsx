@@ -9,7 +9,12 @@ afterEach(() => {
 
 function renderCard() {
   render(
-    <Card title="Tags in the files" collapsible="test-card" summary={<span>13 of 13 songs differ from Plex</span>} action={<a href="#help">Help</a>}>
+    <Card
+      title="Tags in the files"
+      collapsible="test-card"
+      summary={<span>13 of 13 songs differ from Plex</span>}
+      action={<a href="#help">Help</a>}
+    >
       <p>The songs</p>
       <button type="button">Fix</button>
     </Card>,

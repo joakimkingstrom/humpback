@@ -22,7 +22,9 @@ export function postSession(serverId: number, body: SavedSessionIn): Promise<Sav
 
 export async function deleteSession(serverId: number, id: number): Promise<void> {
   try {
-    await unwrap(api.DELETE('/api/servers/{server_id}/player/sessions/{session_id}', { params: { path: { server_id: serverId, session_id: id } } }))
+    await unwrap(
+      api.DELETE('/api/servers/{server_id}/player/sessions/{session_id}', { params: { path: { server_id: serverId, session_id: id } } }),
+    )
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 404)) throw error // (gone already)
   }

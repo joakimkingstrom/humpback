@@ -4,7 +4,15 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LyricsDialog } from './LyricsDialog'
 
-const job = { id: 5, status: 'succeeded', progress: { done: 3, total: 3 }, stats: {}, error: null, created_at: '2026-11-24T10:00:00Z', finished_at: '2026-11-24T10:01:00Z' }
+const job = {
+  id: 5,
+  status: 'succeeded',
+  progress: { done: 3, total: 3 },
+  stats: {},
+  error: null,
+  created_at: '2026-11-24T10:00:00Z',
+  finished_at: '2026-11-24T10:01:00Z',
+}
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let asFound: { running: boolean } | null = null
@@ -13,31 +21,99 @@ beforeEach(() => {
   asFound = null
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
-    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (url.pathname === '/api/servers/1/files/lyrics' && input.method === 'POST') return json({ ...job, status: 'queued' }, 201)
     if (url.pathname === '/api/servers/1/files/lyrics/5') {
       const tags = url.searchParams.get('embedded') === 'true'
       if (asFound)
         return json({
-          job: { ...job, status: asFound.running ? 'running' : 'succeeded', progress: { done: 40, total: 100, looked_up: 30, written: 25 } },
-          files: 100, looked_up: 40, synced: 20, word_synced: 5, plain: 5, instrumental: 0, none: 15, untagged: 0, errors: 0, had_lyrics: 0,
-          lrc: 0, txt: 0, lyricsfile: 0, lyrics: 0, songs: 0, sample: [], applied_set_id: 9,
+          job: {
+            ...job,
+            status: asFound.running ? 'running' : 'succeeded',
+            progress: { done: 40, total: 100, looked_up: 30, written: 25 },
+          },
+          files: 100,
+          looked_up: 40,
+          synced: 20,
+          word_synced: 5,
+          plain: 5,
+          instrumental: 0,
+          none: 15,
+          untagged: 0,
+          errors: 0,
+          had_lyrics: 0,
+          lrc: 0,
+          txt: 0,
+          lyricsfile: 0,
+          lyrics: 0,
+          songs: 0,
+          sample: [],
+          applied_set_id: 9,
         })
       return json({
         job,
-        files: 3, looked_up: 3, synced: 1, word_synced: 1, plain: 1, instrumental: 0, none: 1, untagged: 0, errors: 0, had_lyrics: 1,
-        lrc: 1, txt: 1, lyricsfile: 0, lyrics: tags ? 1 : 0, songs: 2,
+        files: 3,
+        looked_up: 3,
+        synced: 1,
+        word_synced: 1,
+        plain: 1,
+        instrumental: 0,
+        none: 1,
+        untagged: 0,
+        errors: 0,
+        had_lyrics: 1,
+        lrc: 1,
+        txt: 1,
+        lyricsfile: 0,
+        lyrics: tags ? 1 : 0,
+        songs: 2,
         sample: [
-          { path: 'Radiohead/OK Computer/02 Paranoid Android.flac', status: 'synced', lrc: true, txt: false, lyricsfile: false, word_synced: true, lyrics: tags, had_lyrics: false, preview: 'Please could you stop the noise\nI am trying to get some rest' },
-          { path: 'Radiohead/OK Computer/06 Karma Police.flac', status: 'plain', lrc: false, txt: true, lyricsfile: false, word_synced: false, lyrics: false, had_lyrics: true, preview: 'Karma police' },
+          {
+            path: 'Radiohead/OK Computer/02 Paranoid Android.flac',
+            status: 'synced',
+            lrc: true,
+            txt: false,
+            lyricsfile: false,
+            word_synced: true,
+            lyrics: tags,
+            had_lyrics: false,
+            preview: 'Please could you stop the noise\nI am trying to get some rest',
+          },
+          {
+            path: 'Radiohead/OK Computer/06 Karma Police.flac',
+            status: 'plain',
+            lrc: false,
+            txt: true,
+            lyricsfile: false,
+            word_synced: false,
+            lyrics: false,
+            had_lyrics: true,
+            preview: 'Karma police',
+          },
         ],
         applied_set_id: null,
       })
     }
-    if (url.pathname === '/api/servers/1/files/lyrics/5/stop')
-      return json({ ...job, status: 'running' })
+    if (url.pathname === '/api/servers/1/files/lyrics/5/stop') return json({ ...job, status: 'running' })
     if (url.pathname === '/api/servers/1/files/lyrics/5/apply')
-      return json({ id: 9, kind: 'edit', description: 'Lyrics', status: 'queued', error: null, user: 'me', created_at: '2026-11-24T10:02:00Z', applied_at: null, total: 3, counts: { pending: 3 }, undoable: 0, changes: [] }, 201)
+      return json(
+        {
+          id: 9,
+          kind: 'edit',
+          description: 'Lyrics',
+          status: 'queued',
+          error: null,
+          user: 'me',
+          created_at: '2026-11-24T10:02:00Z',
+          applied_at: null,
+          total: 3,
+          counts: { pending: 3 },
+          undoable: 0,
+          changes: [],
+        },
+        201,
+      )
     return json({ detail: 'Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)

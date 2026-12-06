@@ -173,21 +173,24 @@ body {
   caret-color: var(--color-accent);
 }
 
-/* Scrollbars: thin, in the border colour. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
-}
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
+/* Scrollbars: thin, in the border colour. (In the base layer, so no-scrollbar, a utility, can
+   still hide them: a rule outside the layers would win over every utility.) */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 input[type='checkbox'] {
@@ -933,10 +936,14 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
   flex: none;
   align-self: center;
   padding-right: 0.8em;
-  background-color: currentColor;
+  /* (Painted only where the icon goes: some browsers show what's outside a mask's picture.) */
+  background: linear-gradient(currentColor, currentColor) right center / 0.8em 0.8em no-repeat;
   opacity: 0.7;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
     right center / 0.8em 0.8em no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
     right center / 0.8em 0.8em no-repeat;
 }
+
+/* Styles other than Soft (Pop, and anyone's own) are written from their definitions by
+   src/themes/compile.ts, under :root[data-styled]. */

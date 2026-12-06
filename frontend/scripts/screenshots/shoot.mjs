@@ -12,8 +12,7 @@ import { createServer } from 'vite'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const out = path.resolve(process.argv[2] ?? 'screenshots-out')
 const CHROME =
-  process.env.CHROME ??
-  (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome')
+  process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome')
 const PORT = 9333
 
 // Something playing first (an album), so the player bar shows.
@@ -23,7 +22,11 @@ const SHOTS = [
   { name: 'tracks', at: '/play/tracks' },
   { name: 'album', at: '/library/albums/200' },
   { name: 'station', at: '/play/radios/1' },
-  { name: 'now-playing', at: '/play', then: ["import('/src/player/nowPlaying.ts').then((n) => { n.openNowPlaying(); n.setPanel('lyrics') })"] },
+  {
+    name: 'now-playing',
+    at: '/play',
+    then: ["import('/src/player/nowPlaying.ts').then((n) => { n.openNowPlaying(); n.setPanel('lyrics') })"],
+  },
   {
     name: 'mixtape',
     at: '/play/mixtape/new?kind=tape',
@@ -38,7 +41,19 @@ const vite = await createServer({ root: path.resolve(here, '../..'), server: { p
 await vite.listen()
 fs.mkdirSync(out, { recursive: true })
 const profile = fs.mkdtempSync(path.join(out, '.chrome-'))
-const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1440,900', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' })
+const chrome = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--window-size=1440,900',
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=${profile}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+)
 
 try {
   let tabs

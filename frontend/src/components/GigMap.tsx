@@ -129,7 +129,15 @@ export default function GigMap({ gigs, focus }: { gigs: Gig[]; focus?: MapPoint[
   const mapRef = useRef<MapLibre | null>(null)
   const focusRef = useRef<MapPoint[] | null>(null)
   // Only move when the places to frame change (not on every refetch).
-  const focusKey = focus === undefined ? undefined : focus === null ? 'all' : focus.map((p) => `${p.latitude},${p.longitude}`).sort().join(';')
+  const focusKey =
+    focus === undefined
+      ? undefined
+      : focus === null
+        ? 'all'
+        : focus
+            .map((p) => `${p.latitude},${p.longitude}`)
+            .sort()
+            .join(';')
 
   useEffect(() => {
     const element = container.current

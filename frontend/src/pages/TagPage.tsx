@@ -7,6 +7,7 @@ import { Select } from '../components/Select'
 import { TagChip } from '../components/TagChip'
 import { KIND_LABELS } from '../tagKinds'
 import { Card, Notice, Spinner } from '../components/ui'
+import { buttonClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { formatCount } from '../format'
 import { useStoredChoice } from '../storedChoice'
@@ -57,7 +58,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
           {t.artist_count > 0 && (
             <Link
               to={`/library/playlists/new?${new URLSearchParams({ tag: String(t.id), name: t.name, kind: t.kind })}`}
-              className="inline-flex items-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+              className={buttonClass('primary')}
             >
               Make a playlist
             </Link>
@@ -88,9 +89,7 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
                     <Artwork serverId={serverId} path={a.thumb} title={a.title} round className="w-full group-hover:opacity-85" />
                     <div className="mt-1.5 truncate text-center text-sm font-medium">{a.title}</div>
                   </Link>
-                  <p className="text-center text-xs text-muted tabular-nums">
-                    {a.plays > 0 ? plural(a.plays, 'play', 'plays') : ' '}
-                  </p>
+                  <p className="text-center text-xs text-muted tabular-nums">{a.plays > 0 ? plural(a.plays, 'play', 'plays') : ' '}</p>
                 </li>
               ))}
             </ul>
@@ -108,10 +107,14 @@ function TagView({ serverId, tagId }: { serverId: number; tagId: number }) {
                     <Artwork serverId={serverId} path={al.thumb} title={al.title} className="w-full group-hover:opacity-85" />
                     <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
                   </Link>
-                  <div className="truncate text-xs text-muted">
-                    {[al.artist_title, al.year].filter(Boolean).join(' · ')}
-                  </div>
-                  <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
+                  <div className="truncate text-xs text-muted">{[al.artist_title, al.year].filter(Boolean).join(' · ')}</div>
+                  <RateStars
+                    serverId={serverId}
+                    ratingKey={al.rating_key}
+                    value={al.user_rating}
+                    label={`Rate ${al.title}`}
+                    size="size-3.5"
+                  />
                 </li>
               ))}
             </ul>

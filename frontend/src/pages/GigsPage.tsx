@@ -29,7 +29,8 @@ import type { MapPoint } from '../components/GigMap'
 import { GigPlacePicker, type PlaceChoice } from '../components/GigPlacePicker'
 import { GigStats } from '../components/GigStats'
 import { Select } from '../components/Select'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { localDate } from '../live'
 import { countryName } from '../places'
 import { useConfirm } from '../components/Confirm'
@@ -48,10 +49,24 @@ export function GigsPage() {
       <Suggestions />
       <GigStats />
       <WhereMap
-        focus={!filtered ? null : gigs.isPlaceholderData || !gigs.data ? undefined : gigs.data.gigs.flatMap((g) => (g.latitude != null && g.longitude != null ? [{ latitude: g.latitude, longitude: g.longitude }] : []))}
+        focus={
+          !filtered
+            ? null
+            : gigs.isPlaceholderData || !gigs.data
+              ? undefined
+              : gigs.data.gigs.flatMap((g) =>
+                  g.latitude != null && g.longitude != null ? [{ latitude: g.latitude, longitude: g.longitude }] : [],
+                )
+        }
       />
       <div className="flex flex-wrap items-start gap-2">
-        <GigFilterBar filters={filters} onChange={setFilters} years={gigs.data?.years ?? []} places={gigs.data?.places ?? []} unplaced={gigs.data?.unplaced ?? 0} />
+        <GigFilterBar
+          filters={filters}
+          onChange={setFilters}
+          years={gigs.data?.years ?? []}
+          places={gigs.data?.places ?? []}
+          unplaced={gigs.data?.unplaced ?? 0}
+        />
         <Button variant="primary" className="ml-auto" onClick={() => setAdding(true)}>
           Add a gig
         </Button>
@@ -59,8 +74,7 @@ export function GigsPage() {
       {adding && <GigDialog onClose={() => setAdding(false)} />}
       {filters.unplaced && (
         <p className="text-sm text-muted">
-          These aren’t pinned at their venue on the map: only the town was found, or nothing was. Edit a gig to pick its
-          place by hand.
+          These aren’t pinned at their venue on the map: only the town was found, or nothing was. Edit a gig to pick its place by hand.
         </p>
       )}
       {gigs.isPending ? (
@@ -195,16 +209,9 @@ function GigFilterBar({
         />
       )}
       {(unplaced > 0 || filters.unplaced) && (
-        <button
-          type="button"
-          aria-pressed={filters.unplaced}
-          onClick={() => set({ unplaced: !filters.unplaced })}
-          className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-            filters.unplaced ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-          }`}
-        >
+        <Chip on={filters.unplaced} onClick={() => set({ unplaced: !filters.unplaced })} size="md">
           📍 Venue not found ({unplaced})
-        </button>
+        </Chip>
       )}
       {JSON.stringify(filters) !== JSON.stringify(NO_GIG_FILTERS) && (
         <Button variant="ghost" onClick={() => onChange(NO_GIG_FILTERS)}>
@@ -226,13 +233,19 @@ function WhereMap({ focus }: { focus?: MapPoint[] | null }) {
   const waiting = (all.data?.gigs.length ?? 0) - placed.length
   return (
     <Card title="Where">
-      <Suspense fallback={<div className="h-[26rem]"><Spinner /></div>}>
+      <Suspense
+        fallback={
+          <div className="h-[26rem]">
+            <Spinner />
+          </div>
+        }
+      >
         <GigMap gigs={placed} focus={focus} />
       </Suspense>
       {waiting > 0 && (
         <p className="mt-2 text-xs text-muted">
-          {waiting} {waiting === 1 ? 'gig isn’t' : 'gigs aren’t'} on the map yet: places are looked up in the background
-          (a venue a second), or there isn’t one to look up.
+          {waiting} {waiting === 1 ? 'gig isn’t' : 'gigs aren’t'} on the map yet: places are looked up in the background (a venue a second),
+          or there isn’t one to look up.
         </p>
       )}
     </Card>
@@ -286,9 +299,12 @@ function GigList({ gigs }: { gigs: Gig[] }) {
       {years.map(([year, list]) => (
         <section key={year} className="space-y-2">
           <h2 className="text-sm font-semibold text-muted">
-            {year} <span className="font-normal">· {list.length} {list.length === 1 ? 'gig' : 'gigs'}</span>
+            {year}{' '}
+            <span className="font-normal">
+              · {list.length} {list.length === 1 ? 'gig' : 'gigs'}
+            </span>
           </h2>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+          <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
             {list.map((gig) => (
               <GigItem key={gig.id} gig={gig} serverId={active?.id ?? null} />
             ))}
@@ -319,7 +335,10 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
             <span key={a.name}>
               {i > 0 && ', '}
               {a.server_id === serverId && a.rating_key != null ? (
-                <Link to={`/library/artists/${a.rating_key}`} className={i === 0 ? 'font-semibold hover:underline' : 'font-normal hover:underline'}>
+                <Link
+                  to={`/library/artists/${a.rating_key}`}
+                  className={i === 0 ? 'font-semibold hover:underline' : 'font-normal hover:underline'}
+                >
                   {a.name}
                 </Link>
               ) : (
@@ -350,7 +369,7 @@ function GigItem({ gig, serverId }: { gig: Gig; serverId: number | null }) {
   )
 }
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+const field = `w-full ${fieldClass}`
 
 /** The same venue to the server (case, accents and spacing aside), roughly. */
 const placeKey = (...parts: (string | null | undefined)[]) =>
@@ -374,7 +393,11 @@ function OtherGigs({
   onBack: () => void
 }) {
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-surface-2 p-3 text-sm sm:col-span-2" role="group" aria-label="Other gigs here">
+    <div
+      className="space-y-2 rounded-lg border border-border bg-surface-2 p-3 text-sm sm:col-span-2"
+      role="group"
+      aria-label="Other gigs here"
+    >
       <p>{text}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" busy={busy === 'yes'} disabled={busy !== null} onClick={() => onAnswer(true)}>
@@ -485,8 +508,22 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
         <p className="font-medium">Or search setlist.fm</p>
         <div className="grid gap-2 sm:grid-cols-[1fr_6rem_1fr_auto]">
           <input aria-label="Artist" placeholder="Artist" value={artist} onChange={(e) => setArtist(e.target.value)} className={field} />
-          <input aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))} className={field} />
-          <input aria-label="Town or city" placeholder="Town or city" value={city} onChange={(e) => setCity(e.target.value)} className={field} />
+          <input
+            aria-label="Year"
+            placeholder="Year"
+            inputMode="numeric"
+            maxLength={4}
+            value={year}
+            onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))}
+            className={field}
+          />
+          <input
+            aria-label="Town or city"
+            placeholder="Town or city"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className={field}
+          />
           <Button type="submit" variant="primary" disabled={!canSearch} busy={results.isFetching}>
             Search
           </Button>
@@ -509,7 +546,9 @@ function GigFinder({ onFound, onByHand }: { onFound: (found: SetlistLookup) => v
                     onClick={() => open(r.url)}
                     className="flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 disabled:opacity-60"
                   >
-                    <span className="w-24 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted">{shortDay.format(localDate(r.date))}</span>
+                    <span className="w-24 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted">
+                      {shortDay.format(localDate(r.date))}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{r.artist}</span>
                       <span className="block truncate text-xs text-muted">
@@ -573,7 +612,10 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
   const toRename = renamed ? (atOldVenue.data?.gigs ?? 0) : 0
   const atVenue = useSameVenue(venue, city, country, gig?.id, Boolean(place.picked))
   const toPlace = place.picked ? (atVenue.data?.gigs ?? 0) + (renameOthers ? toRename : 0) : 0
-  const names = artists.split('\n').map((a) => a.trim()).filter(Boolean)
+  const names = artists
+    .split('\n')
+    .map((a) => a.trim())
+    .filter(Boolean)
   const dateId = useId()
   const valid = Boolean(date) && names.length > 0 && (!country || /^[A-Za-z]{2}$/.test(country)) && (!url || /^https?:\/\//.test(url))
   const body: GigIn = {
@@ -620,115 +662,128 @@ function GigForm({ gig, found, onDone }: { gig?: Gig; found?: SetlistLookup; onD
     if (SETLIST_LINK.test(next) && !SETLIST_LINK.test(url)) fillIn(next)
   }
   return (
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!valid) return
-          if (toRename > 0) setAsking('rename')
-          else if (toPlace > 0) setAsking('place')
-          else submit(false, false)
-        }}
-      >
-        <div className="space-y-1 text-sm sm:col-span-2">
-          <label htmlFor={`${dateId}-link`} className="block font-medium">
-            Link (setlist, tickets…)
-          </label>
-          <div className="flex gap-2">
-            <input id={`${dateId}-link`} type="url" value={url} onChange={(e) => onUrl(e.target.value)} placeholder="https://" className={field} />
-            {SETLIST_LINK.test(url) && (
-              <Button type="button" variant="ghost" busy={lookup.isPending} onClick={() => fillIn(url)} className="shrink-0">
-                Fill in from setlist.fm
-              </Button>
-            )}
-          </div>
-          <p className="text-xs text-muted">
-            {lookup.isPending
-              ? 'Looking it up on setlist.fm…'
-              : filled ?? 'Paste a setlist.fm link to fill in the rest: the date, the venue, everyone on the bill, and what they played.'}
+    <form
+      className="grid gap-3 sm:grid-cols-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!valid) return
+        if (toRename > 0) setAsking('rename')
+        else if (toPlace > 0) setAsking('place')
+        else submit(false, false)
+      }}
+    >
+      <div className="space-y-1 text-sm sm:col-span-2">
+        <label htmlFor={`${dateId}-link`} className="block font-medium">
+          Link (setlist, tickets…)
+        </label>
+        <div className="flex gap-2">
+          <input
+            id={`${dateId}-link`}
+            type="url"
+            value={url}
+            onChange={(e) => onUrl(e.target.value)}
+            placeholder="https://"
+            className={field}
+          />
+          {SETLIST_LINK.test(url) && (
+            <Button type="button" variant="ghost" busy={lookup.isPending} onClick={() => fillIn(url)} className="shrink-0">
+              Fill in from setlist.fm
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-muted">
+          {lookup.isPending
+            ? 'Looking it up on setlist.fm…'
+            : (filled ?? 'Paste a setlist.fm link to fill in the rest: the date, the venue, everyone on the bill, and what they played.')}
+        </p>
+        {lookup.isError && <Notice tone="error">{errorMessage(lookup.error)}</Notice>}
+      </div>
+      <div className="space-y-1 text-sm">
+        <span id={dateId} className="block font-medium">
+          Date
+        </span>
+        <DatePicker value={date} onChange={setDate} labelledBy={dateId} className="w-full" />
+      </div>
+      <label className="space-y-1 text-sm">
+        <span className="block font-medium">Festival or tour (optional)</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
+      </label>
+      <label className="space-y-1 text-sm sm:col-span-2">
+        <span className="block font-medium">Artists (one a line, the headliner first)</span>
+        <textarea required rows={3} value={artists} onChange={(e) => setArtists(e.target.value)} className={field} />
+      </label>
+      <label className="space-y-1 text-sm">
+        <span className="block font-medium">Venue</span>
+        <input value={venue} onChange={(e) => setVenue(e.target.value)} className={field} />
+      </label>
+      <div className="grid grid-cols-[1fr_6rem] gap-3">
+        <label className="space-y-1 text-sm">
+          <span className="block font-medium">Town or city</span>
+          <input value={city} onChange={(e) => setCity(e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="block font-medium">Country</span>
+          <input
+            value={country}
+            maxLength={2}
+            placeholder="GB"
+            onChange={(e) => setCountry(e.target.value.toUpperCase())}
+            className={field}
+          />
+        </label>
+      </div>
+      <GigPlacePicker gig={gig} venue={venue} city={city} country={country} choice={place} onChange={setPlace} />
+      <label className="space-y-1 text-sm sm:col-span-2">
+        <span className="block font-medium">Notes</span>
+        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={field} />
+      </label>
+      {setlists.length > 0 && (
+        <div className="text-sm sm:col-span-2">
+          <p className="font-medium">Setlists</p>
+          <p className="text-muted">
+            {setlists.map((s) => `${s.artist} (${s.songs.length} ${s.songs.length === 1 ? 'track' : 'tracks'})`).join(', ')}. The tracks in
+            your library are marked as seen live.{' '}
+            <button type="button" className="text-accent hover:underline" onClick={() => setSetlists([])}>
+              Remove
+            </button>
           </p>
-          {lookup.isError && <Notice tone="error">{errorMessage(lookup.error)}</Notice>}
         </div>
-        <div className="space-y-1 text-sm">
-          <span id={dateId} className="block font-medium">
-            Date
-          </span>
-          <DatePicker value={date} onChange={setDate} labelledBy={dateId} className="w-full" />
+      )}
+      {asking === 'rename' ? (
+        <OtherGigs
+          text={`You’ve been to ${toRename} other ${toRename === 1 ? 'gig' : 'gigs'} at ${venueName(gig?.venue, gig?.city)}. Change ${
+            toRename === 1 ? 'it' : 'them'
+          } to ${venueName(venue, city)} too?`}
+          count={toRename}
+          busy={save.isPending ? (save.variables?.gig.rename_others ? 'yes' : 'no') : null}
+          onAnswer={afterRename}
+          onBack={() => setAsking(null)}
+        />
+      ) : asking === 'place' ? (
+        <OtherGigs
+          text={`You’ve been to ${toPlace} other ${toPlace === 1 ? 'gig' : 'gigs'} at ${venueName(venue, city)}. Put ${
+            toPlace === 1 ? 'it' : 'them'
+          } at this place on the map too?`}
+          count={toPlace}
+          busy={save.isPending ? (save.variables?.gig.place_others ? 'yes' : 'no') : null}
+          onAnswer={(yes) => submit(renameOthers, yes)}
+          onBack={() => (setRenameOthers(false), setAsking(null))}
+        />
+      ) : (
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending}>
+            Save
+          </Button>
+          <Button variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
         </div>
-        <label className="space-y-1 text-sm">
-          <span className="block font-medium">Festival or tour (optional)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
-        </label>
-        <label className="space-y-1 text-sm sm:col-span-2">
-          <span className="block font-medium">Artists (one a line, the headliner first)</span>
-          <textarea required rows={3} value={artists} onChange={(e) => setArtists(e.target.value)} className={field} />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="block font-medium">Venue</span>
-          <input value={venue} onChange={(e) => setVenue(e.target.value)} className={field} />
-        </label>
-        <div className="grid grid-cols-[1fr_6rem] gap-3">
-          <label className="space-y-1 text-sm">
-            <span className="block font-medium">Town or city</span>
-            <input value={city} onChange={(e) => setCity(e.target.value)} className={field} />
-          </label>
-          <label className="space-y-1 text-sm">
-            <span className="block font-medium">Country</span>
-            <input value={country} maxLength={2} placeholder="GB" onChange={(e) => setCountry(e.target.value.toUpperCase())} className={field} />
-          </label>
+      )}
+      {save.isError && (
+        <div className="sm:col-span-2">
+          <Notice tone="error">{errorMessage(save.error)}</Notice>
         </div>
-        <GigPlacePicker gig={gig} venue={venue} city={city} country={country} choice={place} onChange={setPlace} />
-        <label className="space-y-1 text-sm sm:col-span-2">
-          <span className="block font-medium">Notes</span>
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={field} />
-        </label>
-        {setlists.length > 0 && (
-          <div className="text-sm sm:col-span-2">
-            <p className="font-medium">Setlists</p>
-            <p className="text-muted">
-              {setlists.map((s) => `${s.artist} (${s.songs.length} ${s.songs.length === 1 ? 'track' : 'tracks'})`).join(', ')}. The
-              tracks in your library are marked as seen live.{' '}
-              <button type="button" className="text-accent hover:underline" onClick={() => setSetlists([])}>
-                Remove
-              </button>
-            </p>
-          </div>
-        )}
-        {asking === 'rename' ? (
-          <OtherGigs
-            text={`You’ve been to ${toRename} other ${toRename === 1 ? 'gig' : 'gigs'} at ${venueName(gig?.venue, gig?.city)}. Change ${
-              toRename === 1 ? 'it' : 'them'
-            } to ${venueName(venue, city)} too?`}
-            count={toRename}
-            busy={save.isPending ? (save.variables?.gig.rename_others ? 'yes' : 'no') : null}
-            onAnswer={afterRename}
-            onBack={() => setAsking(null)}
-          />
-        ) : asking === 'place' ? (
-          <OtherGigs
-            text={`You’ve been to ${toPlace} other ${toPlace === 1 ? 'gig' : 'gigs'} at ${venueName(venue, city)}. Put ${
-              toPlace === 1 ? 'it' : 'them'
-            } at this place on the map too?`}
-            count={toPlace}
-            busy={save.isPending ? (save.variables?.gig.place_others ? 'yes' : 'no') : null}
-            onAnswer={(yes) => submit(renameOthers, yes)}
-            onBack={() => (setRenameOthers(false), setAsking(null))}
-          />
-        ) : (
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending}>
-              Save
-            </Button>
-            <Button variant="ghost" onClick={onDone}>
-              Cancel
-            </Button>
-          </div>
-        )}
-        {save.isError && (
-          <div className="sm:col-span-2">
-            <Notice tone="error">{errorMessage(save.error)}</Notice>
-          </div>
-        )}
-      </form>
+      )}
+    </form>
   )
 }

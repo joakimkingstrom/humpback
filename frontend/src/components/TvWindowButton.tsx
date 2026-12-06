@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { isMac, openTvWindow, TV_WINDOW_ICON, useTvWindowOpen } from '../player/tv'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
+import { roundButton } from './looks'
 
 const SEEN = 'plekstender-tv-window-help'
 
@@ -40,9 +42,18 @@ export function TvWindowButton() {
           aria-label="Show it in a TV window"
           aria-pressed={open}
           onClick={click}
-          className={`flex size-10 items-center justify-center rounded-full backdrop-blur hover:bg-surface/80 hover:text-text ${open ? 'bg-accent/25 text-accent' : 'bg-surface/50 text-muted'}`}
+          className={`${roundButton} ${open ? 'bg-accent/25 text-accent' : 'bg-surface/50 text-muted'}`}
         >
-          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d={TV_WINDOW_ICON} />
           </svg>
         </button>
@@ -74,8 +85,8 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
     >
       <p className="font-semibold">Showing it on a TV</p>
       <p className="mt-1.5 text-muted">
-        To show it on a TV with AirPlay, choose <b className="text-text">Use as separate display</b>, not Mirror. You keep using your Mac while the TV shows
-        only what&rsquo;s playing. Then drag the window to the TV and double-click it for full screen.
+        To show it on a TV with AirPlay, choose <b className="text-text">Use as separate display</b>, not Mirror. You keep using your Mac
+        while the TV shows only what&rsquo;s playing. Then drag the window to the TV and double-click it for full screen.
       </p>
       <ol className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted">
         <li>
@@ -92,9 +103,9 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
         </li>
       </ol>
       <div className="mt-4 flex justify-end">
-        <button type="button" onClick={onOpen} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:brightness-110">
+        <Button variant="primary" size="sm" onClick={onOpen}>
           Open the TV window
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -116,10 +127,14 @@ function ControlCentre() {
       <rect x="85" y="19" width="24" height="18" rx="4" className="fill-border" />
       <rect x="57" y="40" width="52" height="16" rx="4" className="fill-accent/30 stroke-accent" />
       <rect x="61" y="44" width="9" height="7" rx="1" fill="none" className="stroke-accent" strokeWidth="1.2" />
-      <text x="72" y="50.3" fontSize="4.6" className="fill-text">Screen Mirroring</text>
+      <text x="72" y="50.3" fontSize="4.6" className="fill-text">
+        Screen Mirroring
+      </text>
       {/* The TV, chosen. */}
       <rect x="57" y="60" width="52" height="11" rx="3" className="fill-border" />
-      <text x="61" y="67.5" fontSize="5.5" className="fill-text">Living room TV ✓</text>
+      <text x="61" y="67.5" fontSize="5.5" className="fill-text">
+        Living room TV ✓
+      </text>
     </svg>
   )
 }
@@ -128,11 +143,17 @@ function SeparateDisplay() {
   return (
     <svg viewBox="0 0 120 90" className={FRAME} aria-hidden>
       <rect x="10" y="12" width="100" height="66" rx="6" className="fill-surface stroke-border" />
-      <text x="17" y="25" fontSize="6" className="fill-muted">Living room TV</text>
+      <text x="17" y="25" fontSize="6" className="fill-muted">
+        Living room TV
+      </text>
       <rect x="15" y="31" width="90" height="16" rx="4" className="fill-border/60" />
-      <text x="21" y="41.5" fontSize="6" className="fill-muted">Mirror built-in display</text>
+      <text x="21" y="41.5" fontSize="6" className="fill-muted">
+        Mirror built-in display
+      </text>
       <rect x="15" y="51" width="90" height="16" rx="4" className="fill-accent/30 stroke-accent" />
-      <text x="21" y="61.5" fontSize="6" className="fill-text">✓ Use as separate display</text>
+      <text x="21" y="61.5" fontSize="6" className="fill-text">
+        ✓ Use as separate display
+      </text>
     </svg>
   )
 }

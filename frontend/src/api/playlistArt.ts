@@ -29,7 +29,9 @@ export function useEditArtPresets(serverId: number) {
     }),
     save: useMutation({
       mutationFn: ({ id, ...body }: Schemas['PlaylistArtPresetIn'] & { id: number }) =>
-        unwrap(api.PUT('/api/servers/{server_id}/playlist-art/presets/{preset_id}', { params: { path: { ...path, preset_id: id } }, body })),
+        unwrap(
+          api.PUT('/api/servers/{server_id}/playlist-art/presets/{preset_id}', { params: { path: { ...path, preset_id: id } }, body }),
+        ),
       onSuccess: refresh,
     }),
     remove: useMutation({

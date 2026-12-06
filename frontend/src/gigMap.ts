@@ -137,9 +137,18 @@ export function mapStyle(c: MapColours): StyleSpecification {
         filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]] as unknown as never,
         paint: { 'line-color': c.border, 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 8, 1.4] as unknown as never },
       },
-      line('streets', ['minor', 'service', 'tertiary'], 12, c.road, [[12, 0.5], [18, 10]]),
-      line('roads', ['primary', 'secondary', 'trunk'], 7, c.road, [[7, 0.4], [18, 16]]),
-      line('motorways', ['motorway'], 5, c.major, [[5, 0.5], [18, 18]]),
+      line('streets', ['minor', 'service', 'tertiary'], 12, c.road, [
+        [12, 0.5],
+        [18, 10],
+      ]),
+      line('roads', ['primary', 'secondary', 'trunk'], 7, c.road, [
+        [7, 0.4],
+        [18, 16],
+      ]),
+      line('motorways', ['motorway'], 5, c.major, [
+        [5, 0.5],
+        [18, 18],
+      ]),
       {
         id: 'street-names',
         type: 'symbol',
@@ -154,10 +163,29 @@ export function mapStyle(c: MapColours): StyleSpecification {
         },
         paint: { 'text-color': c.label, 'text-halo-color': c.road, 'text-halo-width': 1 },
       },
-      label('neighbourhoods', ['suburb', 'neighbourhood', 'quarter'], 12, 24, [[12, 11], [16, 13]]),
-      label('towns', ['town', 'village'], 8, 24, [[8, 11], [14, 14]]),
-      label('cities', ['city'], 3, 24, [[3, 11], [10, 16]], true),
-      label('country-names', ['country'], 1, 6, [[1, 10], [5, 13]]),
+      label('neighbourhoods', ['suburb', 'neighbourhood', 'quarter'], 12, 24, [
+        [12, 11],
+        [16, 13],
+      ]),
+      label('towns', ['town', 'village'], 8, 24, [
+        [8, 11],
+        [14, 14],
+      ]),
+      label(
+        'cities',
+        ['city'],
+        3,
+        24,
+        [
+          [3, 11],
+          [10, 16],
+        ],
+        true,
+      ),
+      label('country-names', ['country'], 1, 6, [
+        [1, 10],
+        [5, 13],
+      ]),
     ],
   }
 }

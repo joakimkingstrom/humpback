@@ -85,16 +85,11 @@ export function useRateQueue(
   }, [current.items.length, current.exhausted, current.error, fetchPage, tick, keep])
 
   /** Take the first `n` items off the queue (rated or skipped). */
-  const advance = useCallback(
-    (n = 1) => setState((s) => (s.key === key ? { ...s, items: s.items.slice(n) } : s)),
-    [key],
-  )
+  const advance = useCallback((n = 1) => setState((s) => (s.key === key ? { ...s, items: s.items.slice(n) } : s)), [key])
   /** Put an item back at the front (after an undo). */
   const putBack = useCallback(
     (item: RateItem) =>
-      setState((s) =>
-        s.key === key ? { ...s, items: [item, ...s.items.filter((i) => i.rating_key !== item.rating_key)] } : s,
-      ),
+      setState((s) => (s.key === key ? { ...s, items: [item, ...s.items.filter((i) => i.rating_key !== item.rating_key)] } : s)),
     [key],
   )
   const retry = useCallback(() => {
@@ -124,8 +119,7 @@ export function useRate(serverId: number) {
 export function useUndoRating(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      unwrap(api.POST('/api/servers/{server_id}/ratings/undo', { params: { path: { server_id: serverId } } })),
+    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/ratings/undo', { params: { path: { server_id: serverId } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
   })
 }

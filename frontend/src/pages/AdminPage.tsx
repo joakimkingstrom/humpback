@@ -12,6 +12,7 @@ import {
   useUpdateUser,
 } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldFrame } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { useConfirm } from '../components/Confirm'
@@ -30,7 +31,12 @@ const MODES: { value: Mode; label: string; text: string }[] = [
 
 function AccessCard() {
   const access = useAdminAccess()
-  if (access.isPending) return <Card title="Who can sign in"><Spinner small /></Card>
+  if (access.isPending)
+    return (
+      <Card title="Who can sign in">
+        <Spinner small />
+      </Card>
+    )
   if (access.isError) return <Notice tone="error">{errorMessage(access.error)}</Notice>
   return <AccessForm initial={access.data} />
 }
@@ -42,7 +48,13 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
 
   const save = () =>
     update.mutate(
-      { mode, allowlist: allowlist.split(/[\n,]/).map((s) => s.trim()).filter(Boolean) },
+      {
+        mode,
+        allowlist: allowlist
+          .split(/[\n,]/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      },
       { onSuccess: (data) => setAllowlist(data.allowlist.join('\n')) },
     )
 
@@ -50,14 +62,8 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
     <Card title="Who can sign in">
       <div className="space-y-3">
         {MODES.map((m) => (
-          <label key={m.value} className="flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
-            <input
-              type="radio"
-              name="mode"
-              className="mt-1 accent-accent"
-              checked={mode === m.value}
-              onChange={() => setMode(m.value)}
-            />
+          <label key={m.value} className="pop-pick flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
+            <input type="radio" name="mode" className="mt-1 accent-accent" checked={mode === m.value} onChange={() => setMode(m.value)} />
             <span>
               <span className="block text-sm font-medium">{m.label}</span>
               <span className="block text-xs text-muted">{m.text}</span>
@@ -71,7 +77,7 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
               value={allowlist}
               onChange={(e) => setAllowlist(e.target.value)}
               rows={4}
-              className="w-full rounded-lg border border-border bg-surface-2 p-2 text-sm"
+              className={`w-full ${fieldFrame} p-2 text-sm`}
             />
           </label>
         )}
@@ -130,9 +136,7 @@ function UsersCard({ selfId }: { selfId: number }) {
       {asking}
       {users.isPending && <Spinner small />}
       {users.isError && <Notice tone="error">{errorMessage(users.error)}</Notice>}
-      {(update.isError || remove.isError) && (
-        <Notice tone="error">{errorMessage(update.error ?? remove.error)}</Notice>
-      )}
+      {(update.isError || remove.isError) && <Notice tone="error">{errorMessage(update.error ?? remove.error)}</Notice>}
       <ul className="divide-y divide-border">
         {users.data?.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
@@ -211,12 +215,18 @@ function AchievementsCard() {
   return (
     <Card title="Achievements">
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={on} disabled={settings.isPending} onChange={(e) => set.mutate(e.target.checked)} className="mt-0.5" />
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={settings.isPending}
+          onChange={(e) => set.mutate(e.target.checked)}
+          className="mt-0.5"
+        />
         <span>
           <span className="font-medium">On for everyone</span>
           <span className="block text-muted">
-            Small rewards for milestones, with a pop-up when one unlocks. Off: no pop-ups and no list, for anyone. Each
-            person can also turn them off for themselves on their profile.
+            Small rewards for milestones, with a pop-up when one unlocks. Off: no pop-ups and no list, for anyone. Each person can also turn
+            them off for themselves on their profile.
           </span>
         </span>
       </label>

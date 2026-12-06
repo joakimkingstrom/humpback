@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest'
 import { comboOf, keysOf, shortcutFor, showKeys, startsOne } from './shortcuts'
 
-const press = (key: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({ key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...mods })
+const press = (key: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
+  key,
+  shiftKey: false,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  ...mods,
+})
 
 it('writes key presses down as they are, and shows them plainly', () => {
   expect(comboOf(press(' '))).toBe('Space')

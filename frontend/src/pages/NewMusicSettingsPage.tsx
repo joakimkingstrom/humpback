@@ -40,8 +40,8 @@ function NewMusicCard({ serverId }: { serverId: number }) {
     <Card title="New music">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each library sync, Plekstender can do these for artists and albums new in Plex. Only what’s added from the
-          moment you turn one on counts as new; you’re told what was done, and the jobs show on{' '}
+          After each library sync, Plekstender can do these for artists and albums new in Plex. Only what’s added from the moment you turn
+          one on counts as new; you’re told what was done, and the jobs show on{' '}
           <Link to="/settings/jobs" className="underline hover:text-text">
             Jobs
           </Link>
@@ -66,7 +66,9 @@ function NewMusicCard({ serverId }: { serverId: number }) {
             label="Lyrics for new albums"
             hint="Looked up on LRCLIB for every new track."
             checked={choice.lyrics}
-            onChange={(lyrics) => set({ lyrics, lyrics_write: lyrics && !choice.lyrics_write ? { ...NO_WRITE, sidecar: true } : choice.lyrics_write })}
+            onChange={(lyrics) =>
+              set({ lyrics, lyrics_write: lyrics && !choice.lyrics_write ? { ...NO_WRITE, sidecar: true } : choice.lyrics_write })
+            }
             problem={!now.folder_ready ? 'Needs the music folder: set it up on Settings → Music files.' : null}
           />
           {choice.lyrics && (
@@ -78,7 +80,9 @@ function NewMusicCard({ serverId }: { serverId: number }) {
                   {label}
                 </label>
               ))}
-              {!now.tag_editing && <p className="text-xs text-warn">Tag editing is off for this server: lyrics are only looked up until it’s on.</p>}
+              {!now.tag_editing && (
+                <p className="text-xs text-warn">Tag editing is off for this server: lyrics are only looked up until it’s on.</p>
+              )}
             </fieldset>
           )}
         </fieldset>
@@ -89,7 +93,19 @@ function NewMusicCard({ serverId }: { serverId: number }) {
   )
 }
 
-function Choice({ label, hint, checked, onChange, problem = null }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void; problem?: string | null }) {
+function Choice({
+  label,
+  hint,
+  checked,
+  onChange,
+  problem = null,
+}: {
+  label: string
+  hint: string
+  checked: boolean
+  onChange: (on: boolean) => void
+  problem?: string | null
+}) {
   return (
     <label className="flex items-start gap-2">
       <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />

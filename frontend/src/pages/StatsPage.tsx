@@ -10,6 +10,7 @@ import { ListensDialog } from '../components/listens'
 import { ColumnChart, Heatmap, type ColumnPoint } from '../components/charts'
 import { Artwork } from '../components/library'
 import { RangePicker } from '../components/RangePicker'
+import { Segmented } from '../components/Segmented'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatChange, formatCount, formatListeningTime, formatShare } from '../format'
 
@@ -46,18 +47,13 @@ function activityPoints(activity: Schemas['StatsActivityOut']): ColumnPoint[] {
 function bucketRange(start: string, bucket: Schemas['StatsActivityOut']['bucket']): { start: string; end: string } {
   const [y, m, d] = start.split('-').map(Number)
   const from = new Date(y, m - 1, d)
-  const to =
-    bucket === 'day'
-      ? new Date(y, m - 1, d + 1)
-      : bucket === 'week'
-        ? new Date(y, m - 1, d + 7)
-        : new Date(y, m, 1)
+  const to = bucket === 'day' ? new Date(y, m - 1, d + 1) : bucket === 'week' ? new Date(y, m - 1, d + 7) : new Date(y, m, 1)
   return { start: from.toISOString(), end: to.toISOString() }
 }
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-3">
+    <div className="pop-card rounded-2xl border border-border bg-surface px-4 py-3">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="font-display text-2xl font-bold">{value}</dd>
       {note && <dd className="text-xs text-muted">{note}</dd>}
@@ -69,7 +65,12 @@ function RankChange({ rank, previous, compared }: { rank: number; previous: numb
   if (!compared) return null
   if (previous === null) return <span className="text-xs text-accent">New</span>
   const delta = previous - rank
-  if (delta === 0) return <span className="text-xs text-muted" aria-label="Same rank">–</span>
+  if (delta === 0)
+    return (
+      <span className="text-xs text-muted" aria-label="Same rank">
+        –
+      </span>
+    )
   return (
     <Tooltip content={`Previously #${previous}`}>
       <span className={`text-xs tabular-nums ${delta > 0 ? 'text-ok' : 'text-danger'}`}>
@@ -162,8 +163,8 @@ export function StatsPage() {
     return (
       <Card>
         <p className="text-sm text-muted">
-          No listens yet. Plays from your Plex servers are added every few minutes once a library has
-          synced, and you can import your Last.fm or ListenBrainz history on{' '}
+          No listens yet. Plays from your Plex servers are added every few minutes once a library has synced, and you can import your
+          Last.fm or ListenBrainz history on{' '}
           <Link to="/settings/export/history" className="text-accent underline">
             Settings → Export &amp; import → History
           </Link>
@@ -225,24 +226,16 @@ export function StatsPage() {
       </Card>
 
       <div className="flex justify-end">
-        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-sm" role="group" aria-label="Rank top lists">
-          {(
-            [
-              ['listens', 'By listens'],
-              ['time', 'By time'],
-            ] as const
-          ).map(([key, text]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={by === key}
-              onClick={() => setParams({ range, by: key }, { replace: true })}
-              className={`rounded-md px-3 py-1 ${by === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Rank top lists"
+          size="sm"
+          value={by}
+          options={[
+            ['listens', 'By listens'],
+            ['time', 'By time'],
+          ]}
+          onChange={(key) => setParams({ range, by: key }, { replace: true })}
+        />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <TopList title="Top artists" items={o.top_artists} kind="artist" serverId={serverId} compared={compared} by={by} />
@@ -255,7 +248,10 @@ export function StatsPage() {
           <MostSkipped serverId={serverId} range={range} />
           <SkipRate serverId={serverId} range={range} />
           <Card title="Scrobbled, not in your library">
-            <p className="mb-3 text-xs text-muted">The artists you&rsquo;ve listened to most, all time, that your library doesn&rsquo;t have. Click one for Lidarr, Last.fm or gigs.</p>
+            <p className="mb-3 text-xs text-muted">
+              The artists you&rsquo;ve listened to most, all time, that your library doesn&rsquo;t have. Click one for Lidarr, Last.fm or
+              gigs.
+            </p>
             <ScrobbledMissing serverId={serverId} />
           </Card>
         </div>
@@ -313,9 +309,7 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
           <p className="text-xs text-muted">{skipNote(data!.skips, data!.plays)} in Plex</p>
           <h3 className="mt-4 mb-2 text-sm font-medium">Artists you skip most often</h3>
           {data!.artists.length === 0 ? (
-            <p className="text-sm text-muted">
-              No artist with {data!.min_plays} or more plays has been skipped in this period.
-            </p>
+            <p className="text-sm text-muted">No artist with {data!.min_plays} or more plays has been skipped in this period.</p>
           ) : (
             <ol className="space-y-2">
               {data!.artists.map((artist, i) => (
@@ -336,8 +330,8 @@ function SkipRate({ serverId, range }: { serverId: number; range: string }) {
             </ol>
           )}
           <p className="mt-3 text-xs text-muted">
-            Of their plays in Plex, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays
-            aren't counted, since they don't say how much of a track was heard.
+            Of their plays in Plex, for artists played at least {data!.min_plays} times. Last.fm and ListenBrainz plays aren't counted,
+            since they don't say how much of a track was heard.
           </p>
         </>
       )}
@@ -355,32 +349,14 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
   const skips = useSkips(serverId, range, kind)
   const data = skips.data
   return (
-    <Card
-      title="Most skipped"
-      action={
-        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Skipped">
-          {SKIP_KINDS.map(([key, text]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={kind === key}
-              onClick={() => setKind(key)}
-              className={`rounded-md px-2.5 py-1 ${kind === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <Card title="Most skipped" action={<Segmented label="Skipped" size="sm" value={kind} options={SKIP_KINDS} onChange={setKind} />}>
       {skips.isPending ? (
         <Spinner small />
       ) : skips.isError ? (
         <Notice tone="error">{errorMessage(skips.error)}</Notice>
       ) : !data!.watching ? (
         <p className="text-sm text-muted">
-          Skips are recorded from now on: Plekstender checks what's playing in Plex every 10 seconds and notes how far
-          each track got.
+          Skips are recorded from now on: Plekstender checks what's playing in Plex every 10 seconds and notes how far each track got.
         </p>
       ) : data!.items.length === 0 ? (
         <p className="text-sm text-muted">Nothing skipped in this period.</p>
@@ -389,15 +365,19 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
           {data!.items.map((item, i) => (
             <li key={item.rating_key} className="flex items-center gap-3">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-              <Artwork serverId={serverId} path={item.thumb} title={item.name} size={96} round={kind === 'artist'} className="size-9 shrink-0" />
+              <Artwork
+                serverId={serverId}
+                path={item.thumb}
+                title={item.name}
+                size={96}
+                round={kind === 'artist'}
+                className="size-9 shrink-0"
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{item.name}</p>
                 {item.artist && <p className="truncate text-xs text-muted">{item.artist}</p>}
               </div>
-              <span
-                className="shrink-0 text-right text-xs text-muted tabular-nums"
-                title={skipNote(item.skips, item.plays)}
-              >
+              <span className="shrink-0 text-right text-xs text-muted tabular-nums" title={skipNote(item.skips, item.plays)}>
                 {formatCount(item.skips)} {item.skips === 1 ? 'skip' : 'skips'}
               </span>
             </li>
@@ -406,8 +386,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
       )}
       {data && (
         <p className="mt-3 text-xs text-muted">
-          A play counts as skipped when less than {data.threshold}% of the track was heard and another track started
-          straight after.{' '}
+          A play counts as skipped when less than {data.threshold}% of the track was heard and another track started straight after.{' '}
           <Link to="/settings/listening" className="underline">
             Change
           </Link>

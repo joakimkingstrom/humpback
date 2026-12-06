@@ -16,17 +16,39 @@ beforeEach(() => {
         case '/api/auth/me':
           return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: false })
         case '/api/servers':
-          return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: false,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
         case '/api/servers/1/sync':
-          return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 4, tracks: 6, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+          return json({
+            active: null,
+            last: null,
+            last_sync_at: null,
+            counts: { artists: 3, albums: 4, tracks: 6, rated_tracks: 0, plays: 0 },
+            incremental_minutes: 30,
+            full_days: 7,
+          })
         case '/api/servers/1/library/stats':
           return json({
-            artists: 3, albums: 4, tracks: 1234,
+            artists: 3,
+            albums: 4,
+            tracks: 1234,
             growth: [
               { month: '2025-12', artists: 1, albums: 1, tracks: 600 },
               { month: '2026-01', artists: 3, albums: 4, tracks: 1234 },
             ],
-            decades: [{ decade: 1990, albums: 2 }, { decade: 2010, albums: 2 }],
+            decades: [
+              { decade: 1990, albums: 2 },
+              { decade: 2010, albums: 2 },
+            ],
             undated_albums: 1,
           })
         case '/api/servers/1/library/stats/released':
@@ -37,11 +59,26 @@ beforeEach(() => {
             })
           return json({ buckets: Array.from({ length: 10 }, (_, i) => ({ decade: 1990 + i, albums: i === 7 ? 2 : 0 })), albums: [] })
         case '/api/servers/1/library/stats/countries':
-          return json({ countries: [{ country_code: 'GB', artists: 2 }, { country_code: 'SE', artists: 1 }], unknown: 4, pending: 3 })
+          return json({
+            countries: [
+              { country_code: 'GB', artists: 2 },
+              { country_code: 'SE', artists: 1 },
+            ],
+            unknown: 4,
+            pending: 3,
+          })
         case '/api/servers/1/library/stats/countries/SE':
           return json([{ rating_key: 105, title: 'The Knife', thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1 }])
         case '/api/servers/1/library/stats/colours':
-          return json({ families: [{ name: 'red', albums: 1, hex: '#c81e1e' }, { name: 'blue', albums: 2, hex: '#2850c8' }], strip: ['#c81e1e', '#2850c8', '#2850c8'], albums: 3, waiting: 1 })
+          return json({
+            families: [
+              { name: 'red', albums: 1, hex: '#c81e1e' },
+              { name: 'blue', albums: 2, hex: '#2850c8' },
+            ],
+            strip: ['#c81e1e', '#2850c8', '#2850c8'],
+            albums: 3,
+            waiting: 1,
+          })
         case '/api/servers/1/library/stats/colours/blue':
           return json([{ rating_key: 200, title: 'OK Computer', thumb: null, artist_title: 'Radiohead', hex: '#2850c8' }])
         case '/api/servers/1/library/stats/file-types':
@@ -54,16 +91,29 @@ beforeEach(() => {
             { format: '', tracks: 8, bytes: 0, sized: 0 },
           ])
         case '/api/servers/1/library/stats/seen-live':
-          return json({ tracks: 1234, seen: 9, setlists: 4, gigs: 6, artists_total: 300, artists_seen: 12, artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }] })
+          return json({
+            tracks: 1234,
+            seen: 9,
+            setlists: 4,
+            gigs: 6,
+            artists_total: 300,
+            artists_seen: 12,
+            artists: [{ rating_key: 100, title: 'Radiohead', thumb: null, tracks: 40, seen: 8 }],
+          })
         case '/api/servers/1/library/stats/covers':
           return json({
-            songs: 1000, checked: 400, covers: 12,
+            songs: 1000,
+            checked: 400,
+            covers: 12,
             most_covers: [{ name: 'Johnny Cash', rating_key: 160, thumb: null, songs: 5, artists: 0 }],
             most_covered: [{ name: 'Nine Inch Nails', rating_key: null, thumb: null, songs: 4, artists: 3 }],
             most_versions: [{ title: 'Hurt', artist: 'Nine Inch Nails', artist_rating_key: null, versions: 4, artists: 3 }],
           })
         case '/api/servers/1/library/stats/words':
-          return json([{ word: 'Love', count: 40 }, { word: 'Karma', count: 2 }])
+          return json([
+            { word: 'Love', count: 40 },
+            { word: 'Karma', count: 2 },
+          ])
         default:
           return json({ detail: 'Not found' })
       }
@@ -110,7 +160,9 @@ describe('Library stats', () => {
       Promise.all(
         (vi.mocked(fetch).mock.calls as [Request | string][])
           .map(([r]) => r)
-          .filter((r): r is Request => typeof r !== 'string' && r.method === 'POST' && new URL(r.url).pathname === '/api/servers/1/playlists')
+          .filter(
+            (r): r is Request => typeof r !== 'string' && r.method === 'POST' && new URL(r.url).pathname === '/api/servers/1/playlists',
+          )
           .map((r) => r.clone().json()),
       )
     await vi.waitFor(async () =>
@@ -118,7 +170,15 @@ describe('Library stats', () => {
         expect.objectContaining({
           name: 'Tracks about Love',
           schedule: 'weekly',
-          definition: { title_words: ['Love'], forgotten: false, long_unheard: false, all_covers: false, whole_library: false, order: 'random', limit: null },
+          definition: {
+            title_words: ['Love'],
+            forgotten: false,
+            long_unheard: false,
+            all_covers: false,
+            whole_library: false,
+            order: 'random',
+            limit: null,
+          },
         }),
       ]),
     )
@@ -136,13 +196,11 @@ describe('Library stats', () => {
     expect(screen.getByRole('img', { name: 'Total tracks by when they were added to Plex' })).toBeInTheDocument()
     // File types: the four most common, the rest as "Other" (named underneath).
     const types = await screen.findByRole('table', { name: 'Tracks by file type' })
-    expect(within(types).getAllByRole('row').map((r) => r.textContent)).toEqual([
-      'FLAC600 tracks60%',
-      'MP3300 tracks30%',
-      'M4A50 tracks5.0%',
-      'OGG30 tracks3.0%',
-      'Other20 tracks2.0%',
-    ])
+    expect(
+      within(types)
+        .getAllByRole('row')
+        .map((r) => r.textContent),
+    ).toEqual(['FLAC600 tracks60%', 'MP3300 tracks30%', 'M4A50 tracks5.0%', 'OGG30 tracks3.0%', 'Other20 tracks2.0%'])
     // Each type's tracks and the room it takes under its name (the legend fits beside the ring).
     expect(screen.getByText('20 tracks · 60 MB · OPUS 12, Unknown 8')).toBeInTheDocument()
     expect(screen.getByText('600 tracks · 18 GB')).toBeInTheDocument()

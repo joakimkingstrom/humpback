@@ -57,8 +57,7 @@ export function PlexSync({
           <span>
             Your ratings
             <span className="block text-xs text-muted">
-              The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most
-              players read.
+              The tracks you've rated, as POPM in MP3s and RATING (0–100) in FLAC, Ogg, and M4A files, which most players read.
             </span>
           </span>
         </label>
@@ -96,8 +95,7 @@ export function PlexSync({
         ))}
       {write.isSuccess && !data && (
         <Notice>
-          Writing in the background: follow it in the tag history (album and artist pages), where it can be undone as
-          a whole.
+          Writing in the background: follow it in the tag history (album and artist pages), where it can be undone as a whole.
         </Notice>
       )}
     </div>
@@ -137,9 +135,7 @@ export function PlannedChanges({ data }: { data: PlexSyncPreview }) {
           </tbody>
         </table>
       </div>
-      {data.changes > data.samples.length && (
-        <p className="text-xs text-muted">The first {data.samples.length} are shown.</p>
-      )}
+      {data.changes > data.samples.length && <p className="text-xs text-muted">The first {data.samples.length} are shown.</p>}
     </>
   )
 }

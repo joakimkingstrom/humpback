@@ -7,7 +7,17 @@ import { CoverDialog } from './Covers'
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let answer: Record<string, unknown>
 let sent: [string, unknown][]
-const song = { rating_key: 3200, title: 'Glory Box', artist: 'Isaac Hayes', artist_rating_key: 120, album_rating_key: 220, album_title: 'Hot Buttered Soul', album_thumb: null, year: 1969, original: false }
+const song = {
+  rating_key: 3200,
+  title: 'Glory Box',
+  artist: 'Isaac Hayes',
+  artist_rating_key: 120,
+  album_rating_key: 220,
+  album_title: 'Hot Buttered Soul',
+  album_thumb: null,
+  year: 1969,
+  original: false,
+}
 
 beforeEach(() => {
   sent = []

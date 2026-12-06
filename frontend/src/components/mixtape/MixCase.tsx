@@ -90,7 +90,16 @@ export function MixCase({
       </div>
     </div>
   )
-  const list = <SongCard kind={kind} sideA={look.side_a ?? null} songs={songs} seconds={seconds} now={open ? now : -1} onPick={open ? onPick : undefined} />
+  const list = (
+    <SongCard
+      kind={kind}
+      sideA={look.side_a ?? null}
+      songs={songs}
+      seconds={seconds}
+      now={open ? now : -1}
+      onPick={open ? onPick : undefined}
+    />
+  )
 
   if (tape) {
     const spd = (x: number, y: number) => (
@@ -186,7 +195,21 @@ export function MixCase({
 
 /** The inside of the card: the songs, by hand, smaller as the list gets longer so it all fits
  * (a tape's by side; a long CD list in two columns, just the songs' names). */
-function SongCard({ kind, sideA, songs, seconds, now, onPick }: { kind: MixKind; sideA: number | null; songs: MixSong[]; seconds: number[]; now: number; onPick?: (n: number) => void }) {
+function SongCard({
+  kind,
+  sideA,
+  songs,
+  seconds,
+  now,
+  onPick,
+}: {
+  kind: MixKind
+  sideA: number | null
+  songs: MixSong[]
+  seconds: number[]
+  now: number
+  onPick?: (n: number) => void
+}) {
   const tape = kind === 'tape'
   const two = !tape && songs.length > 11
   const half = tape ? sideSplit(seconds, sideA) : Math.ceil(songs.length / 2)
@@ -212,7 +235,9 @@ function SongCard({ kind, sideA, songs, seconds, now, onPick }: { kind: MixKind;
     )
   }
   // (A tape's side B is numbered from 1 again; a CD's second column carries on.)
-  const ol = (from: number, to: number, numbered = from) => <ol style={{ '--from': numbered } as CSSProperties}>{songs.slice(from, to).map((s, i) => item(s, i + from))}</ol>
+  const ol = (from: number, to: number, numbered = from) => (
+    <ol style={{ '--from': numbered } as CSSProperties}>{songs.slice(from, to).map((s, i) => item(s, i + from))}</ol>
+  )
   return (
     <div className="mt-jlist">
       <div className={`mt-cols ${two ? 'is-two' : ''}`} style={{ '--lh': `${lh}px` } as CSSProperties}>
@@ -282,7 +307,17 @@ function Cassette({ look, side, wound, where }: { look: MixLook; side: 'A' | 'B'
       <text x={358} y={80} textAnchor="end" fontFamily="system-ui, sans-serif" fontWeight={800} fontSize={22} fill={ink} opacity={0.65}>
         {side}
       </text>
-      <text x={358} y={164} textAnchor="end" fontFamily="system-ui, sans-serif" fontWeight={800} fontSize={15} letterSpacing={1} fill={ink} opacity={0.5}>
+      <text
+        x={358}
+        y={164}
+        textAnchor="end"
+        fontFamily="system-ui, sans-serif"
+        fontWeight={800}
+        fontSize={15}
+        letterSpacing={1}
+        fill={ink}
+        opacity={0.5}
+      >
         90
       </text>
       <rect x={104} y={91} width={192} height={64} rx={32} fill="#2a2420" />
@@ -311,7 +346,16 @@ export function MixNote({ look, mini = false }: { look: MixLook; mini?: boolean 
   return (
     <div
       className={`mt-note ${mini ? 'is-mini' : ''}`}
-      style={{ '--nw': `${width}px`, fontFamily: `'${family}', cursive`, fontSize: size, fontWeight: weight, color: inkOf(look.ink), background: paperOf(look.paper) } as CSSProperties}
+      style={
+        {
+          '--nw': `${width}px`,
+          fontFamily: `'${family}', cursive`,
+          fontSize: size,
+          fontWeight: weight,
+          color: inkOf(look.ink),
+          background: paperOf(look.paper),
+        } as CSSProperties
+      }
     >
       {look.message}
     </div>

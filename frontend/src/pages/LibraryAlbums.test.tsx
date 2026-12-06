@@ -5,10 +5,26 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LibraryAlbumsPage, LibraryArtistsPage, LibraryPage } from './LibraryPage'
 
 const album = (key: number, title: string, artist: string, year: number, release_type = 'Album') => ({
-  rating_key: key, title, year, thumb: null, popularity: null, critic_rating: null, track_count: 10,
-  user_rating: null, plays: 0, release_type, video: null, lyrics: null, artist_rating_key: key - 100, artist_title: artist,
+  rating_key: key,
+  title,
+  year,
+  thumb: null,
+  popularity: null,
+  critic_rating: null,
+  track_count: 10,
+  user_rating: null,
+  plays: 0,
+  release_type,
+  video: null,
+  lyrics: null,
+  artist_rating_key: key - 100,
+  artist_title: artist,
 })
-const ALL = [album(202, 'Dummy', 'Portishead', 1994, 'EP'), album(200, 'OK Computer', 'Radiohead', 1997), album(201, 'OKNOTOK', 'Radiohead', 2017, 'Compilation')]
+const ALL = [
+  album(202, 'Dummy', 'Portishead', 1994, 'EP'),
+  album(200, 'OK Computer', 'Radiohead', 1997),
+  album(201, 'OKNOTOK', 'Radiohead', 2017, 'Compilation'),
+]
 let asked: URL[] = []
 
 beforeEach(() => {
@@ -27,7 +43,14 @@ beforeEach(() => {
       if (url.pathname === '/api/servers/1/library/artists') {
         asked.push(url)
         const by = (key: number, title: string, country: string | null) => ({
-          rating_key: key, title, thumb: null, popularity: null, user_rating: null, plays: 0, album_count: 1, country_code: country,
+          rating_key: key,
+          title,
+          thumb: null,
+          popularity: null,
+          user_rating: null,
+          plays: 0,
+          album_count: 1,
+          country_code: country,
         })
         const items =
           url.searchParams.get('sort') === 'country'
@@ -35,8 +58,27 @@ beforeEach(() => {
             : []
         return json({ items, total: items.length, offset: 0, limit: 60 })
       }
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: false, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: '2026-11-28T10:00:00Z', counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: false,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
+      if (url.pathname === '/api/servers/1/sync')
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: '2026-11-28T10:00:00Z',
+          counts: { artists: 2, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       return json([])
     }),
   )
@@ -65,7 +107,11 @@ function renderLibrary(at: string) {
 it('lists every album with its artist, and filters them by release type', async () => {
   renderLibrary('/library/albums')
   const grid = await screen.findByRole('list', { name: 'Albums' })
-  expect(within(grid).getAllByRole('listitem').map((li) => li.textContent?.split('Rate')[0])).toEqual([
+  expect(
+    within(grid)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent?.split('Rate')[0]),
+  ).toEqual([
     // (The cover's placeholder letter first: there's no cover.)
     'DDummyPortishead · 1994 · EP',
     'OOK ComputerRadiohead · 1997',
@@ -74,7 +120,11 @@ it('lists every album with its artist, and filters them by release type', async 
   expect(within(grid).getAllByRole('link', { name: 'Radiohead' })[0]).toHaveAttribute('href', '/library/artists/100')
   // The release types there are, named for the filter.
   const types = screen.getByRole('group', { name: 'Release type' })
-  expect(within(types).getAllByRole('button').map((b) => b.textContent)).toEqual(['All 3', 'Albums 1', 'Compilations 1', 'EPs 1'])
+  expect(
+    within(types)
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual(['All 3', 'Albums 1', 'Compilations 1', 'EPs 1'])
   fireEvent.click(within(types).getByRole('button', { name: /Compilations/ }))
   await vi.waitFor(() => expect(asked.at(-1)?.searchParams.get('release_type')).toBe('Compilation'))
   expect(await screen.findByText('1 album')).toBeInTheDocument()
@@ -131,8 +181,12 @@ it('opens the Stage where it was left with one request for that page, not one fo
       if (url.pathname === '/api/servers/1/library/albums') {
         asked.push(url)
         const offset = Number(url.searchParams.get('offset') ?? 0)
-        const items = Array.from({ length: Math.min(60, 200 - offset) }, (_, i) => album(1000 + offset + i, `Album ${offset + i}`, 'Radiohead', 2000))
-        return new Response(JSON.stringify({ items, total: 200, offset, limit: 60, types: { Album: 200 } }), { headers: { 'content-type': 'application/json' } })
+        const items = Array.from({ length: Math.min(60, 200 - offset) }, (_, i) =>
+          album(1000 + offset + i, `Album ${offset + i}`, 'Radiohead', 2000),
+        )
+        return new Response(JSON.stringify({ items, total: 200, offset, limit: 60, types: { Album: 200 } }), {
+          headers: { 'content-type': 'application/json' },
+        })
       }
       return real(input as Request)
     }),
@@ -161,7 +215,13 @@ it('shows the letters to jump to on the Stage, from where each starts in the lis
       const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
       if (url.pathname === '/api/servers/1/library/albums/index') {
         asked.push(url)
-        return new Response(JSON.stringify([{ label: 'D', position: 0, count: 1 }, { label: 'O', position: 1, count: 2 }]), { headers: { 'content-type': 'application/json' } })
+        return new Response(
+          JSON.stringify([
+            { label: 'D', position: 0, count: 1 },
+            { label: 'O', position: 1, count: 2 },
+          ]),
+          { headers: { 'content-type': 'application/json' } },
+        )
       }
       return real(input as Request)
     }),

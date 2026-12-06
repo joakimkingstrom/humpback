@@ -48,7 +48,13 @@ export function playedPin(
   if (station?.id) return { kind: 'station', key: `radio:${station.id}`, title: station.name, subtitle: 'Your station', thumb: null }
   if (!source) return null
   if (source.kind === 'album' && source.key)
-    return { kind: 'album', key: String(source.key), title: item?.album ?? label ?? 'An album', subtitle: item?.artist ?? null, thumb: item?.thumb ?? null }
+    return {
+      kind: 'album',
+      key: String(source.key),
+      title: item?.album ?? label ?? 'An album',
+      subtitle: item?.artist ?? null,
+      thumb: item?.thumb ?? null,
+    }
   if (source.kind === 'playlist' && source.key) {
     const ours = playlists.find((p) => p.plex_playlist_key === source.key)
     // (Another of theirs in Plex: by its Plex key.)
@@ -56,7 +62,8 @@ export function playedPin(
       ? { kind: 'playlist', key: String(ours.id), title: ours.name, subtitle: 'Playlist', thumb: null }
       : { kind: 'playlist', key: `plex:${source.key}`, title: label ?? 'A playlist', subtitle: 'Playlist', thumb: null }
   }
-  if (source.kind === 'station' && source.station) return { kind: 'station', key: source.station, title: label ?? 'A radio', subtitle: 'Radio', thumb: null }
+  if (source.kind === 'station' && source.station)
+    return { kind: 'station', key: source.station, title: label ?? 'A radio', subtitle: 'Radio', thumb: null }
   return null
 }
 

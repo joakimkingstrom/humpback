@@ -4,6 +4,7 @@ import type { Schemas } from '../api/client'
 import { imageUrl, useStartSync, useSyncStatus } from '../api/library'
 import { errorMessage } from '../api/client'
 import { describeSchedule, formatCount, formatRelative } from '../format'
+import { statTile } from './looks'
 import { Button, Notice, Spinner } from './ui'
 
 /** Square artwork from Plex, with a lettered placeholder when there's none (or it fails). */
@@ -30,7 +31,8 @@ export function Artwork({
   if (!src || failed) {
     return (
       <div
-        className={`flex aspect-square items-center justify-center bg-surface-2 font-display text-2xl font-bold text-muted ${shape} ${className}`}
+        // (Outlined as a picture would be: the same frame, letter or not.)
+        className={`pop-art ${size < 200 ? 'pop-thin' : ''} flex aspect-square items-center justify-center bg-surface-2 font-display text-2xl font-bold text-muted ${shape} ${className}`}
         style={style}
         aria-hidden
       >
@@ -45,7 +47,7 @@ export function Artwork({
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className={`aspect-square bg-surface-2 object-cover ${shape} ${className}`}
+      className={`pop-art ${size < 200 ? 'pop-thin' : ''} aspect-square bg-surface-2 object-cover ${shape} ${className}`}
       style={style}
     />
   )
@@ -58,11 +60,7 @@ export function Stars({ rating, className = '' }: { rating: number | null | unde
   }
   const stars = rating / 2
   return (
-    <span
-      className={`inline-flex items-center gap-px text-accent ${className}`}
-      role="img"
-      aria-label={`${stars} out of 5 stars`}
-    >
+    <span className={`inline-flex items-center gap-px text-accent ${className}`} role="img" aria-label={`${stars} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((i) => {
         const fill = Math.max(0, Math.min(1, stars - (i - 1)))
         return (
@@ -73,10 +71,7 @@ export function Stars({ rating, className = '' }: { rating: number | null | unde
                 <stop offset={`${fill * 100}%`} stopColor="currentColor" stopOpacity="0.2" />
               </linearGradient>
             </defs>
-            <path
-              fill={`url(#star-${i}-${fill})`}
-              d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z"
-            />
+            <path fill={`url(#star-${i}-${fill})`} d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" />
           </svg>
         )
       })}
@@ -147,29 +142,26 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
       )}
       {!active && !compact && own && (
         <p className="text-xs text-muted">
-          This server is someone else&rsquo;s: syncing reads your own ratings and plays. The artists, albums and tracks themselves come with the
-          owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
+          This server is someone else&rsquo;s: syncing reads your own ratings and plays. The artists, albums and tracks themselves come with
+          the owner&rsquo;s syncs{owner_full_sync_at ? ` (their last full one ${formatRelative(owner_full_sync_at)})` : ''}.
         </p>
       )}
-      {!active && last?.status === 'failed' && (
-        <Notice tone="error">Last sync failed: {last.error ?? 'unknown error'}</Notice>
-      )}
+      {!active && last?.status === 'failed' && <Notice tone="error">Last sync failed: {last.error ?? 'unknown error'}</Notice>}
       {counts.tracks > 0 && (
         <dl className="grid grid-cols-3 gap-3 text-center">
-          {(
-            own
-              ? ([
-                  ['Tracks', counts.tracks],
-                  ['Rated by you', counts.rated_tracks],
-                  ['Your plays', counts.plays],
-                ] as const)
-              : ([
-                  ['Artists', counts.artists],
-                  ['Albums', counts.albums],
-                  ['Tracks', counts.tracks],
-                ] as const)
+          {(own
+            ? ([
+                ['Tracks', counts.tracks],
+                ['Rated by you', counts.rated_tracks],
+                ['Your plays', counts.plays],
+              ] as const)
+            : ([
+                ['Artists', counts.artists],
+                ['Albums', counts.albums],
+                ['Tracks', counts.tracks],
+              ] as const)
           ).map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-surface-2 px-2 py-3">
+            <div key={label} className={`${statTile} px-2 py-3`}>
               <dt className="text-xs text-muted">{label}</dt>
               <dd className="font-display text-lg font-bold tabular-nums">{formatCount(value)}</dd>
             </div>
@@ -189,11 +181,7 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
             Sync changes
           </Button>
           <Tooltip content="Re-read the whole library, including removals">
-            <Button
-              variant="ghost"
-              busy={start.isPending && start.variables === 'full'}
-              onClick={() => start.mutate('full')}
-            >
+            <Button variant="ghost" busy={start.isPending && start.variables === 'full'} onClick={() => start.mutate('full')}>
               Full resync
             </Button>
           </Tooltip>

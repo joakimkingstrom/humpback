@@ -5,9 +5,9 @@ import { useSyncExternalStore } from 'react'
  * (Web Audio, as loudness levelling is; see the engine).
  *
  * It's kept in this browser, not on the account: an equaliser is set for what the music comes
- * out of (this laptop's speakers, the headphones on that desk), and a browser is the nearest a
- * web page gets to that. (Which output is in use it can't tell without asking for the
- * microphone.)
+ * out of (this laptop's speakers, the headphones on that desk). Where the output's name is known
+ * (in the desktop app; a browser only names them once the microphone's been allowed), each output
+ * keeps its own: a new one starts from the browser's. Elsewhere it's one for the browser.
  */
 
 /** Each band's centre (Hz). */
@@ -47,18 +47,53 @@ export function presetOf(gains: number[]): string | null {
 }
 
 const KEY = 'plekstender-equaliser'
-function load(): Equaliser {
+/** Each output's own, by its name. */
+const OUTPUTS_KEY = 'plekstender-equaliser-outputs'
+/** (Beyond this many outputs, the one set longest ago goes.) */
+const MOST_OUTPUTS = 20
+
+function read(key: string): unknown {
   try {
-    return cleaned(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+    return typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
-    return FLAT
+    return null
   }
 }
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // (private browsing: it's as set until the page goes)
+  }
+}
+function readOutputs(): Map<string, Equaliser> {
+  const raw = read(OUTPUTS_KEY)
+  const kept = new Map<string, Equaliser>()
+  if (raw && typeof raw === 'object' && !Array.isArray(raw))
+    for (const [name, eq] of Object.entries(raw)) if (name) kept.set(name, cleaned(eq))
+  return kept
+}
 
-let now: Equaliser = typeof localStorage === 'undefined' ? FLAT : load()
+/** The browser's: for where the output isn't known, and where a new one starts. */
+let general: Equaliser = cleaned(read(KEY))
+let outputs = readOutputs()
+/** The output the music comes out of, if its name is known. */
+let output: string | null = null
+let now: Equaliser = general
 const watchers = new Set<(eq: Equaliser) => void>()
+const outputWatchers = new Set<() => void>()
 
 export const currentEqualiser = () => now
+export const currentOutput = () => output
+
+/** The output's own if it has one, otherwise the browser's. */
+const pick = () => (output !== null && outputs.get(output)) || general
+
+function changed(next: Equaliser) {
+  if (next === now) return
+  now = next
+  for (const w of watchers) w(now)
+}
 
 /** Told of every change (the engine: it's what turns the bands). */
 export function watchEqualiser(watcher: (eq: Equaliser) => void): () => void {
@@ -67,18 +102,44 @@ export function watchEqualiser(watcher: (eq: Equaliser) => void): () => void {
 }
 
 export function setEqualiser(next: Equaliser) {
-  now = cleaned(next)
-  try {
-    localStorage.setItem(KEY, JSON.stringify(now))
-  } catch {
-    // (private browsing: it's as set until the page goes)
+  const eq = cleaned(next)
+  if (output === null) {
+    general = eq
+    write(KEY, general)
+  } else {
+    // (Set last goes last: the first to go when there are too many.)
+    outputs.delete(output)
+    outputs.set(output, eq)
+    while (outputs.size > MOST_OUTPUTS) outputs.delete(outputs.keys().next().value as string)
+    write(OUTPUTS_KEY, Object.fromEntries(outputs))
   }
+  now = eq
   for (const w of watchers) w(now)
+}
+
+/** The music's output changed (null: its name isn't known): its equaliser, from now on. */
+export function setOutput(name: string | null) {
+  output = name?.trim() || null
+  // (Another tab may have set this output's since.)
+  outputs = readOutputs()
+  changed(pick())
+  for (const w of outputWatchers) w()
 }
 
 export function useEqualiser(): Equaliser {
   return useSyncExternalStore(
     (changed) => watchEqualiser(changed),
     () => now,
+  )
+}
+
+/** The output's name, if it's known (the card says whose equaliser it is). */
+export function useOutput(): string | null {
+  return useSyncExternalStore(
+    (changed) => {
+      outputWatchers.add(changed)
+      return () => outputWatchers.delete(changed)
+    },
+    () => output,
   )
 }

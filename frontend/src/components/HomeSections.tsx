@@ -10,6 +10,7 @@ import { formatChange, formatCount, formatListeningTime } from '../format'
 import { ColumnChart } from './charts'
 import { GigRow } from './GigRow'
 import { Artwork, Stars } from './library'
+import { statTile } from './looks'
 import { Segmented } from './Segmented'
 import { Card, Spinner } from './ui'
 
@@ -17,7 +18,7 @@ const more = 'text-sm text-accent hover:underline'
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string | null }) {
   return (
-    <div className="rounded-xl bg-surface-2/60 p-3">
+    <div className={`${statTile} p-3`}>
       <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
       <p className="font-display text-2xl font-bold tabular-nums">{value}</p>
       {note && <p className="text-xs text-muted">{note}</p>}
@@ -30,7 +31,12 @@ export function YourListening({ serverId }: { serverId: number | null }) {
   const week = useStatsOverview('7d', serverId)
   const month = useStatsOverview('30d', serverId)
   const activity = useStatsActivity('30d')
-  if (week.isPending || month.isPending) return <Card title="Your listening"><Spinner /></Card>
+  if (week.isPending || month.isPending)
+    return (
+      <Card title="Your listening">
+        <Spinner />
+      </Card>
+    )
   const w = week.data
   const m = month.data
   if (!w?.totals || !m?.totals) return null
@@ -83,7 +89,12 @@ export function YourListening({ serverId }: { serverId: number | null }) {
       </div>
       {points.length > 0 && (
         <div className="mt-4">
-          <ColumnChart points={points} unit={(n) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`} caption="Listens per day, the last 30 days" height={140} />
+          <ColumnChart
+            points={points}
+            unit={(n) => `${formatCount(n)} ${n === 1 ? 'listen' : 'listens'}`}
+            caption="Listens per day, the last 30 days"
+            height={140}
+          />
         </div>
       )}
     </Card>
@@ -103,7 +114,14 @@ function TopList({ serverId, items, kind }: { serverId: number | null; items: Sc
           <>
             <span className="w-4 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
             {serverId !== null && (
-              <Artwork serverId={serverId} path={item.thumb} title={item.name} size={64} round={kind === 'artist'} className="size-9 shrink-0" />
+              <Artwork
+                serverId={serverId}
+                path={item.thumb}
+                title={item.name}
+                size={64}
+                round={kind === 'artist'}
+                className="size-9 shrink-0"
+              />
             )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{item.name}</span>
@@ -184,7 +202,13 @@ export function RecentlyAdded({ serverId }: { serverId: number }) {
           {recent.data.map((item) => (
             <li key={item.rating_key}>
               <Link to={`/library/${kind === 'album' ? 'albums' : 'artists'}/${item.rating_key}`} className="group block">
-                <Artwork serverId={serverId} path={item.thumb} title={item.title} round={kind === 'artist'} className="w-full group-hover:opacity-85" />
+                <Artwork
+                  serverId={serverId}
+                  path={item.thumb}
+                  title={item.title}
+                  round={kind === 'artist'}
+                  className="w-full group-hover:opacity-85"
+                />
                 <div className={`mt-1 truncate text-xs font-medium ${kind === 'artist' ? 'text-center' : ''}`}>{item.title}</div>
               </Link>
               {item.subtitle && <div className="truncate text-xs text-muted">{item.subtitle}</div>}
@@ -312,7 +336,14 @@ export function LatestRatings({ serverId }: { serverId: number }) {
             const to = item.link_key ? `/library/${item.kind === 'artist' ? 'artists' : 'albums'}/${item.link_key}` : null
             return (
               <li key={`${item.kind}-${item.rating_key}`} className="flex items-center gap-2">
-                <Artwork serverId={serverId} path={item.thumb} title={item.title} size={64} round={item.kind === 'artist'} className="size-9 shrink-0" />
+                <Artwork
+                  serverId={serverId}
+                  path={item.thumb}
+                  title={item.title}
+                  size={64}
+                  round={item.kind === 'artist'}
+                  className="size-9 shrink-0"
+                />
                 <span className="min-w-0 flex-1">
                   {to ? (
                     <Link to={to} className="block truncate text-sm font-medium hover:underline">
@@ -353,7 +384,16 @@ function DayArtist({ artist }: { artist: { name: string; rating_key: number | nu
 
 function TicketIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-label="Gig" role="img">
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4 shrink-0 text-accent"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      aria-label="Gig"
+      role="img"
+    >
       <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
       <path d="M14 6v12" strokeDasharray="2 2" />
     </svg>

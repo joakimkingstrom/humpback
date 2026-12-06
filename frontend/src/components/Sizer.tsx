@@ -32,7 +32,10 @@ export function Sizer({ which, label, edge = 'left' }: { which: Which; label: st
     el.addEventListener('pointercancel', up)
   }
   return (
-    <Tooltip content="Drag to resize (double-click: as it was)" className={`absolute inset-y-0 z-10 ${edge === 'left' ? 'left-0' : 'right-0'}`}>
+    <Tooltip
+      content="Drag to resize (double-click: as it was)"
+      className={`absolute inset-y-0 z-10 ${edge === 'left' ? 'left-0' : 'right-0'}`}
+    >
       <div
         role="separator"
         aria-orientation="vertical"
@@ -50,7 +53,9 @@ export function Sizer({ which, label, edge = 'left' }: { which: Which; label: st
         }}
         className="group h-full w-[9px] cursor-col-resize touch-none focus-visible:outline-none"
       >
-        <span className={`absolute inset-y-0 ${edge === 'left' ? 'left-0' : 'right-0'} w-[3px] bg-accent transition-opacity ${dragging ? 'opacity-85' : 'opacity-0 group-hover:opacity-85 group-focus-visible:opacity-85'}`} />
+        <span
+          className={`absolute inset-y-0 ${edge === 'left' ? 'left-0' : 'right-0'} w-[3px] bg-accent transition-opacity ${dragging ? 'opacity-85' : 'opacity-0 group-hover:opacity-85 group-focus-visible:opacity-85'}`}
+        />
       </div>
     </Tooltip>
   )

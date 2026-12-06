@@ -12,6 +12,7 @@ import {
 import { formatCount, formatRelative } from '../format'
 import { Select } from './Select'
 import { Button, Card, Notice, Spinner } from './ui'
+import { buttonClass, fieldClass } from './looks'
 
 type Choice = ScrobbleService | ''
 
@@ -47,8 +48,7 @@ const SERVICES: { value: ScrobbleService; label: string; group: string; url?: st
   { value: 'lastfm', label: 'Last.fm', group: 'Last.fm-style' },
   { value: 'librefm', label: 'Libre.fm', group: 'Last.fm-style' },
 ]
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
-const linkButton = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors'
+const field = `w-full ${fieldClass}`
 
 /** Other places your new Plex plays are scrobbled to: listed compactly, added from a list. */
 export function ScrobbleServicesCard() {
@@ -96,7 +96,10 @@ export function ScrobbleServicesCard() {
           <Select<Choice>
             label="Add a scrobble service"
             value=""
-            options={[{ value: '', label: 'Add a scrobble service…' }, ...SERVICES.map((s) => ({ value: s.value, label: s.label, group: s.group }))]}
+            options={[
+              { value: '', label: 'Add a scrobble service…' },
+              ...SERVICES.map((s) => ({ value: s.value, label: s.label, group: s.group })),
+            ]}
             onChange={setChoice}
           />
         )}
@@ -131,7 +134,7 @@ function TargetRow({ target, onAgain }: { target: ScrobbleTarget; onAgain: () =>
       </div>
       {target.paused &&
         (target.service === 'lastfm' ? (
-          <a href={LASTFM_CONNECT} className={`${linkButton} bg-surface-2 text-text hover:bg-border`}>
+          <a href={LASTFM_CONNECT} className={buttonClass()}>
             Connect again
           </a>
         ) : (
@@ -159,18 +162,17 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
         <Spinner small />
       ) : lastfm.data?.available ? (
         <p className="text-muted">
-          You’ll go to last.fm to let Plekstender scrobble for you, then come back here. Your Last.fm password isn’t
-          shared with Plekstender. Plays from then on are sent (like ListenBrainz above).
+          You’ll go to last.fm to let Plekstender scrobble for you, then come back here. Your Last.fm password isn’t shared with
+          Plekstender. Plays from then on are sent (like ListenBrainz above).
         </p>
       ) : (
         <p className="text-muted">
-          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings →
-          Scrobbling).
+          Not set up on this server yet: an admin needs to add a Last.fm API key and its shared secret (Settings → Scrobbling).
         </p>
       )}
       <div className="flex gap-2">
         {lastfm.data?.available && (
-          <a href={LASTFM_CONNECT} className={`${linkButton} bg-accent text-on-accent hover:bg-accent-strong`}>
+          <a href={LASTFM_CONNECT} className={buttonClass('primary')}>
             Connect Last.fm
           </a>
         )}

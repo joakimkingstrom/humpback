@@ -12,7 +12,9 @@ function setup(status: number) {
   const fetch = vi.fn(async (input: Request) => {
     const body = await input.clone().json()
     return new Response(
-      JSON.stringify(status === 200 ? { rating_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "Plex didn't save it" }),
+      JSON.stringify(
+        status === 200 ? { rating_key: 300, item_type: 'track', user_rating: body.rating } : { detail: "Plex didn't save it" },
+      ),
       { status, headers: { 'content-type': 'application/json' } },
     )
   })

@@ -26,6 +26,8 @@ pytestmark = pytest.mark.db
 
 @pytest.fixture(autouse=True)
 def _fresh() -> Iterator[None]:
+    # (Before too: a test run before this one in the same worker may have added an https one.)
+    origins.forget()
     yield
     origins.forget()
 

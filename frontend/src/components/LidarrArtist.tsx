@@ -27,7 +27,7 @@ export function LidarrArtistDialog({ name, onClose }: { name: string; onClose: (
         {add.isSuccess ? (
           <Notice>
             Added {add.data.name} to Lidarr
-            {monitor === 'none' ? '.' : search ? ': it\'s looking for their albums now.' : ', monitored.'}
+            {monitor === 'none' ? '.' : search ? ": it's looking for their albums now." : ', monitored.'}
           </Notice>
         ) : found.isPending ? (
           <p className="flex items-center gap-2 text-muted">
@@ -42,7 +42,10 @@ export function LidarrArtistDialog({ name, onClose }: { name: string; onClose: (
             <fieldset className="space-y-2">
               <legend className="mb-1 font-medium">Which {name}?</legend>
               {candidates.map((a) => (
-                <label key={a.mbid} className={`flex items-start gap-3 rounded-lg border p-2.5 ${chosen === a.mbid ? 'border-accent' : 'border-border'}`}>
+                <label
+                  key={a.mbid}
+                  className={`flex items-start gap-3 rounded-lg border p-2.5 ${chosen === a.mbid ? 'border-accent' : 'border-border'}`}
+                >
                   <input
                     type="radio"
                     name="lidarr-artist"
@@ -54,11 +57,18 @@ export function LidarrArtistDialog({ name, onClose }: { name: string; onClose: (
                   <span className="min-w-0 space-y-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{a.name}</span>
-                      {(a.disambiguation || a.kind) && <span className="text-muted">{[a.disambiguation, a.kind].filter(Boolean).join(' · ')}</span>}
+                      {(a.disambiguation || a.kind) && (
+                        <span className="text-muted">{[a.disambiguation, a.kind].filter(Boolean).join(' · ')}</span>
+                      )}
                       {a.in_lidarr && <Badge>In Lidarr already</Badge>}
                     </span>
                     {a.overview && <span className="block text-xs text-muted">{a.overview}</span>}
-                    <a href={`https://musicbrainz.org/artist/${a.mbid}`} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
+                    <a
+                      href={`https://musicbrainz.org/artist/${a.mbid}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-accent hover:underline"
+                    >
                       On MusicBrainz
                     </a>
                   </span>

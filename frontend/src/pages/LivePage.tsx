@@ -23,7 +23,8 @@ import {
 import { Slider } from '../components/controls'
 import { Select } from '../components/Select'
 import { DataThistleLogo } from '../components/DataThistleLogo'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { buttonClass, fieldClass, fieldFrame } from '../components/looks'
 import { formatRelative } from '../format'
 import { describePeriod, followCount, localDate } from '../live'
 import { GigRow } from '../components/GigRow'
@@ -56,7 +57,11 @@ export function LivePage() {
         <Notice tone="error">{errorMessage(settings.error)}</Notice>
       ) : !settings.data.place_name || editing ? (
         <div className="max-w-xl">
-          <SetupCard settings={settings.data} onDone={() => setEditing(false)} onCancel={settings.data.place_name ? () => setEditing(false) : undefined} />
+          <SetupCard
+            settings={settings.data}
+            onDone={() => setEditing(false)}
+            onCancel={settings.data.place_name ? () => setEditing(false) : undefined}
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -99,9 +104,8 @@ function Summary({ settings, onEdit }: { settings: LiveSettings; onEdit: () => v
     <Card>
       <div className="space-y-3 text-sm">
         <p>
-          Within <strong>{settings.radius_km} km</strong> of <strong>{settings.place_name}</strong>, for your top{' '}
-          {settings.top_percent}% of {describePeriod(settings.period_months)} ({settings.followed_artists} of{' '}
-          {settings.listened_artists} artists you've played).
+          Within <strong>{settings.radius_km} km</strong> of <strong>{settings.place_name}</strong>, for your top {settings.top_percent}% of{' '}
+          {describePeriod(settings.period_months)} ({settings.followed_artists} of {settings.listened_artists} artists you've played).
         </p>
         <p className="text-muted" aria-live="polite">
           {busy
@@ -206,7 +210,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for a city"
                 aria-label="Search for a city"
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
               {q.length >= 2 &&
                 (places.isPending ? (
@@ -272,7 +276,7 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                   value={periodCount}
                   onChange={(e) => setPeriodCount(Number(e.target.value))}
                   aria-label="How many"
-                  className="w-20 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm tabular-nums"
+                  className={`w-20 ${fieldClass} tabular-nums`}
                 />
                 <Select
                   label="Months or years"
@@ -296,14 +300,14 @@ function SetupCard({ settings, onDone, onCancel }: { settings: LiveSettings; onD
                 ? "You haven't played any artists yet; gigs are found for the artists you play."
                 : `You haven't played any artists in ${describePeriod(periodMonths)}.`
               : `Your ${following} most played of the ${listened} artists you've played in ${describePeriod(periodMonths)}.${
-                  following > 150 ? ' Following many artists uses more of the shared JamBase allowance, so gigs are refreshed less often.' : ''
+                  following > 150
+                    ? ' Following many artists uses more of the shared JamBase allowance, so gigs are refreshed less often.'
+                    : ''
                 }`}
           </p>
         </div>
 
-        <p className="text-xs text-muted">
-          Only the place is stored, and it's used just to look up gigs (about once a day).
-        </p>
+        <p className="text-xs text-muted">Only the place is stored, and it's used just to look up gigs (about once a day).</p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
@@ -383,9 +387,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
   // A Data Thistle lookup runs in the background when the tab is opened: look again for a bit.
   const [opened] = useState(() => Date.now())
   const dtPending =
-    settings.sources.includes('datathistle') &&
-    settings.datathistle_at != null &&
-    Date.parse(settings.datathistle_at) > opened - 60_000
+    settings.sources.includes('datathistle') && settings.datathistle_at != null && Date.parse(settings.datathistle_at) > opened - 60_000
   const [watching, setWatching] = useState(true)
   useEffect(() => {
     const stop = setTimeout(() => setWatching(false), 60_000)
@@ -456,17 +458,9 @@ function Shows({ settings }: { settings: LiveSettings }) {
           )}
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="When">
             {RANGES.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={range === key}
-                onClick={() => chooseRange(key)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  range === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-                }`}
-              >
+              <Chip key={key} on={range === key} onClick={() => chooseRange(key)}>
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
@@ -481,12 +475,12 @@ function Shows({ settings }: { settings: LiveSettings }) {
               {range === 'starred'
                 ? 'No starred gigs yet: star a gig to keep it and put it in your calendar.'
                 : range === 'tickets'
-                ? 'No gigs with tickets yet: choose “I’ve got a ticket” on a gig once you have one.'
-                : range === 'new'
-                ? 'Nothing new this past week: gigs appear here for a week after they’re first found.'
-                : artist || venue || range !== 'all'
-                ? 'No gigs match these filters.'
-                : `No upcoming gigs within ${settings.radius_km} km by your top ${settings.followed_artists} artists. A larger distance or more artists may find some.`}
+                  ? 'No gigs with tickets yet: choose “I’ve got a ticket” on a gig once you have one.'
+                  : range === 'new'
+                    ? 'Nothing new this past week: gigs appear here for a week after they’re first found.'
+                    : artist || venue || range !== 'all'
+                      ? 'No gigs match these filters.'
+                      : `No upcoming gigs within ${settings.radius_km} km by your top ${settings.followed_artists} artists. A larger distance or more artists may find some.`}
             </p>
           </Card>
         ) : null
@@ -494,7 +488,7 @@ function Shows({ settings }: { settings: LiveSettings }) {
         months.map(([label, list]) => (
           <section key={label} className="space-y-2">
             <h2 className="text-sm font-semibold text-muted">{label}</h2>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <ul className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface">
               {list.map((show) => (
                 <GigRow key={show.id} show={show} serverId={active?.id ?? null} />
               ))}
@@ -543,13 +537,25 @@ function HiddenGigs({ shows, serverId }: { shows: LiveShow[]; serverId: number |
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text"
       >
-        <svg viewBox="0 0 16 16" className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 16 16"
+          className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d="M6 4l4 4-4 4" />
         </svg>
         Hidden ({shows.length})
       </button>
       {open && (
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface opacity-80" aria-label="Hidden gigs">
+        <ul
+          className="divide-y divide-border overflow-hidden pop-card rounded-2xl border border-border bg-surface opacity-80"
+          aria-label="Hidden gigs"
+        >
           {shows.map((show) => (
             <GigRow key={show.id} show={show} serverId={serverId} />
           ))}
@@ -572,8 +578,8 @@ function CalendarCard() {
     <Card title="Your calendar">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Star gigs (☆) to keep them and add them to a calendar you subscribe to once in Apple Calendar, Google Calendar,
-          or Outlook. It stays up to date by itself.
+          Star gigs (☆) to keep them and add them to a calendar you subscribe to once in Apple Calendar, Google Calendar, or Outlook. It
+          stays up to date by itself.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -586,10 +592,10 @@ function CalendarCard() {
               value={url}
               aria-label="Calendar address"
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-xs"
+              className={`w-full ${fieldFrame} px-3 py-2 font-mono text-xs`}
             />
             <div className="flex flex-wrap gap-2">
-              <a href={url.replace(/^https?:/, 'webcal:')} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent">
+              <a href={url.replace(/^https?:/, 'webcal:')} className={buttonClass('primary', 'sm')}>
                 Subscribe
               </a>
               <Button
@@ -611,13 +617,15 @@ function CalendarCard() {
         ) : status.data?.exists ? (
           <div className="space-y-2">
             <p>
-              You have a calendar address{made ? `, made ${new Date(made).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}. It's
-              only shown when it's made: if you've lost it, make a new one.
+              You have a calendar address{made ? `, made ${new Date(made).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : ''}.
+              It's only shown when it's made: if you've lost it, make a new one.
             </p>
             {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
             <Button
               busy={make.isPending}
-              onClick={() => ask({ title: 'Make a new address?', body: 'The old one stops working.', yes: 'New address', then: () => make.mutate() })}
+              onClick={() =>
+                ask({ title: 'Make a new address?', body: 'The old one stops working.', yes: 'New address', then: () => make.mutate() })
+              }
             >
               New address
             </Button>
@@ -647,8 +655,8 @@ function FeedsCard() {
     <Card title="Calendar links">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Add a calendar link to list its gigs here too, such as your Songkick calendar (its export link, for the artists
-          you track or your plans). It's read along with the other sources.
+          Add a calendar link to list its gigs here too, such as your Songkick calendar (its export link, for the artists you track or your
+          plans). It's read along with the other sources.
         </p>
         {feeds.isPending ? (
           <Spinner small />
@@ -695,7 +703,7 @@ function FeedsCard() {
             onChange={(e) => setUrl(e.target.value)}
             placeholder="webcal://… or https://….ics"
             aria-label="Calendar link"
-            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+            className={`w-full ${fieldClass}`}
           />
           <Button type="submit" disabled={!valid} busy={add.isPending}>
             Add link

@@ -20,8 +20,7 @@ export function TicketmasterKeyCard() {
         </p>
       }
     >
-      A second source for Gigs → Upcoming: all gigs near each person are read and matched against their artists.
-      Create a free app at{' '}
+      A second source for Gigs → Upcoming: all gigs near each person are read and matched against their artists. Create a free app at{' '}
       <a href="https://developer.ticketmaster.com" target="_blank" rel="noreferrer" className="text-accent underline">
         developer.ticketmaster.com
       </a>{' '}

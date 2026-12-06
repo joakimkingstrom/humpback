@@ -60,9 +60,7 @@ export function layoutCloud(words: CloudWord[], width: number, measure: Measure)
         if (r * shape > width) break // spiralled out past both sides: give up on this one
         continue
       }
-      const clash = placed.some(
-        (p) => Math.abs(p.x - x) * 2 < p.w + w && Math.abs(p.y - y) * 2 < p.h + h,
-      )
+      const clash = placed.some((p) => Math.abs(p.x - x) * 2 < p.w + w && Math.abs(p.y - y) * 2 < p.h + h)
       if (!clash) {
         placed.push({ ...word, x, y, w, h, size, weight, tier, vertical })
         return

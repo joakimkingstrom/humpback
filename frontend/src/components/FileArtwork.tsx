@@ -23,17 +23,7 @@ function kb(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.round(bytes / 1000)} KB`
 }
 
-function Picture({
-  serverId,
-  sha1,
-  caption,
-  warn,
-}: {
-  serverId: number
-  sha1: string | null | undefined
-  caption: string
-  warn?: string
-}) {
+function Picture({ serverId, sha1, caption, warn }: { serverId: number; sha1: string | null | undefined; caption: string; warn?: string }) {
   return (
     <figure className="w-32 space-y-1">
       {sha1 ? (
@@ -180,8 +170,8 @@ function ArtworkBody({ serverId, albumKey, art, canWrite }: { serverId: number; 
             </div>
           )}
           <p className="text-xs text-muted">
-            Covers put in tracks are made JPEGs that players can show (not progressive, at most the size chosen). The
-            pictures they replace are kept: undo puts them back.
+            Covers put in tracks are made JPEGs that players can show (not progressive, at most the size chosen). The pictures they replace
+            are kept: undo puts them back.
           </p>
           {(embed.isSuccess || save.isSuccess) && <Notice>Writing in the background: see the tag history below.</Notice>}
           {embed.isError && <Notice tone="error">{errorMessage(embed.error)}</Notice>}
@@ -210,8 +200,8 @@ export function ArtworkSummaryCard({ serverId, canWrite }: { serverId: number; c
           </li>
           <li>{formatCount(s.folders_without_cover)} folders with tracks have no cover.jpg or folder.jpg.</li>
           <li className={s.oversized ? 'text-warn' : undefined}>
-            {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} too big for some players
-            (over 1000 px or about 1 MB).
+            {formatCount(s.oversized)} embedded {s.oversized === 1 ? 'cover is' : 'covers are'} too big for some players (over 1000 px or
+            about 1 MB).
           </li>
         </ul>
         {s.oversized > 0 &&

@@ -25,7 +25,8 @@ export function AboutPage() {
     }
   }
   const a = about.data
-  const channel = a?.channel === 'staging' ? 'a staging build (changes on their way to a release)' : a?.channel === 'dev' ? 'a development build' : null
+  const channel =
+    a?.channel === 'staging' ? 'a staging build (changes on their way to a release)' : a?.channel === 'dev' ? 'a development build' : null
   return (
     <div className="max-w-2xl space-y-6">
       <Card>
@@ -34,8 +35,8 @@ export function AboutPage() {
           <div className="min-w-0 space-y-2 text-sm">
             <h2 className="font-display text-2xl font-bold tracking-tight">Plekstender</h2>
             <p className="text-muted">
-              A Plex client and self-hosted companion app for your music library: explore it (your history, stats, gigs, tags, lyrics and artwork), and play it, with
-              radios and DJs, sweet fades, karaoke, casting, and mix tapes to give away.
+              A Plex client and self-hosted companion app for your music library: explore it (your history, stats, gigs, tags, lyrics and
+              artwork), and play it, with radios and DJs, sweet fades, karaoke, casting, and mix tapes to give away.
             </p>
           </div>
         </div>
@@ -82,7 +83,12 @@ export function AboutPage() {
                 <>
                   {' '}
                   (this build:{' '}
-                  <a href={`${a.source_url}/commit/${a.commit}`} target="_blank" rel="noreferrer" className="font-mono underline hover:text-text">
+                  <a
+                    href={`${a.source_url}/commit/${a.commit}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono underline hover:text-text"
+                  >
                     {a.commit.slice(0, 7)}
                   </a>
                   )

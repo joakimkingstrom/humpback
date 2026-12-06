@@ -41,8 +41,8 @@ function Discover({ serverId }: { serverId: number }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">
-          Artists you don't have yet that Plex says are similar to the ones you do. The more of your artists they're like,
-          the higher they come; your own listens to them (scrobbles count too) break ties.
+          Artists you don't have yet that Plex says are similar to the ones you do. The more of your artists they're like, the higher they
+          come; your own listens to them (scrobbles count too) break ties.
         </p>
         <Segmented
           label="Show"
@@ -81,28 +81,28 @@ function Discover({ serverId }: { serverId: number }) {
               ))}
             </ol>
           )}
-        <Card>
-          <ol className="-my-2 divide-y divide-border" start={view === 'suggested' ? TOP + 1 : 1}>
-            {found.data.items.slice(view === 'suggested' ? TOP : 0).map((artist, i) => {
-              const rank = i + 1 + (view === 'suggested' ? TOP : 0)
-              return view === 'suggested' && rank <= BANNERS ? (
-                <BannerRow key={artist.key} artist={artist} rank={rank} mostPlayed={mostPlayed} {...actions(artist)} />
-              ) : (
-                <Suggestion key={artist.key} artist={artist} mostPlayed={mostPlayed} rank={rank} {...actions(artist)} />
-              )
-            })}
-          </ol>
-          {found.data.total > found.data.items.length && (
-            <div className="mt-3 flex items-center justify-between text-sm text-muted">
-              <span>
-                {formatCount(found.data.items.length)} of {formatCount(found.data.total)}
-              </span>
-              <Button variant="ghost" busy={found.isFetching} onClick={() => setLimit(limit + PAGE)}>
-                Show more
-              </Button>
-            </div>
-          )}
-        </Card>
+          <Card>
+            <ol className="-my-2 divide-y divide-border" start={view === 'suggested' ? TOP + 1 : 1}>
+              {found.data.items.slice(view === 'suggested' ? TOP : 0).map((artist, i) => {
+                const rank = i + 1 + (view === 'suggested' ? TOP : 0)
+                return view === 'suggested' && rank <= BANNERS ? (
+                  <BannerRow key={artist.key} artist={artist} rank={rank} mostPlayed={mostPlayed} {...actions(artist)} />
+                ) : (
+                  <Suggestion key={artist.key} artist={artist} mostPlayed={mostPlayed} rank={rank} {...actions(artist)} />
+                )
+              })}
+            </ol>
+            {found.data.total > found.data.items.length && (
+              <div className="mt-3 flex items-center justify-between text-sm text-muted">
+                <span>
+                  {formatCount(found.data.items.length)} of {formatCount(found.data.total)}
+                </span>
+                <Button variant="ghost" busy={found.isFetching} onClick={() => setLimit(limit + PAGE)}>
+                  Show more
+                </Button>
+              </div>
+            )}
+          </Card>
         </div>
       )}
     </div>
@@ -163,7 +163,13 @@ function Sources({ artist, linkClass = 'text-text' }: { artist: ArtistSuggestion
 }
 
 /** Last.fm, add to Lidarr, hide: `onArt`, round and dark, to sit on a picture. */
-function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<SuggestionProps, 'artist' | 'hidden' | 'busy' | 'onToggle'> & { onArt?: boolean }) {
+function Actions({
+  artist,
+  hidden,
+  busy,
+  onToggle,
+  onArt = false,
+}: Pick<SuggestionProps, 'artist' | 'hidden' | 'busy' | 'onToggle'> & { onArt?: boolean }) {
   const lidarr = useLidarrAvailable()
   const me = useMyRequests()
   const canRequest = Boolean(me.data?.permission && me.data.permission.permission !== 'none')
@@ -171,7 +177,9 @@ function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<Suggest
   return (
     <div
       className={`flex shrink-0 items-center gap-1 ${
-        onArt ? 'text-[#f1efe9] [&_a]:rounded-full [&_a]:bg-black/55 [&_a]:text-[#f1efe9] [&_button]:rounded-full [&_button]:bg-black/55 [&_button]:text-[#f1efe9]' : ''
+        onArt
+          ? 'text-[#f1efe9] [&_a]:rounded-full [&_a]:bg-black/55 [&_a]:text-[#f1efe9] [&_button]:rounded-full [&_button]:bg-black/55 [&_button]:text-[#f1efe9]'
+          : ''
       }`}
     >
       <Tooltip content="On Last.fm">
@@ -184,7 +192,14 @@ function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<Suggest
           data-no-out
         >
           <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-            <path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </a>
       </Tooltip>
@@ -203,7 +218,16 @@ function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<Suggest
             aria-label={`Request ${artist.name}`}
             className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-text"
           >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="M4 5h16v11H8l-4 4z" />
               <path d="M12 8v5M9.5 10.5h5" />
             </svg>
@@ -220,7 +244,7 @@ function Actions({ artist, hidden, busy, onToggle, onArt = false }: Pick<Suggest
 function TopCard({ artist, rank, mostPlayed, ...actions }: SuggestionProps) {
   const art = artist.art
   return (
-    <li className="relative h-80 overflow-hidden rounded-2xl border border-border bg-surface-2">
+    <li className="relative h-80 overflow-hidden pop-card rounded-2xl border border-border bg-surface-2">
       {art?.background && <img src={art.background} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/35 to-black/90" />
       <div className="absolute inset-0 flex flex-col p-4 text-[#f1efe9]">
@@ -232,7 +256,9 @@ function TopCard({ artist, rank, mostPlayed, ...actions }: SuggestionProps) {
           {art?.logo ? (
             <img src={art.logo} alt={artist.name} className="max-h-28 max-w-full object-contain drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]" />
           ) : (
-            <h3 className="text-center font-display text-4xl leading-none font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">{artist.name}</h3>
+            <h3 className="text-center font-display text-4xl leading-none font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+              {artist.name}
+            </h3>
           )}
         </div>
         <div className="space-y-1 text-xs">
@@ -253,7 +279,10 @@ function BannerRow({ artist, rank, mostPlayed, ...actions }: SuggestionProps) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
       <span className="w-7 shrink-0 text-right text-xs tabular-nums text-muted">{rank}</span>
-      <div className="flex h-14 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 sm:w-72" aria-hidden>
+      <div
+        className="pop-art pop-thin flex h-14 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 sm:w-72"
+        aria-hidden
+      >
         {artist.art?.banner ? (
           <img src={artist.art.banner} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
@@ -283,9 +312,7 @@ function Suggestion({ artist, mostPlayed, rank, ...actions }: SuggestionProps) {
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold">{artist.name}</span>
-          <span className="text-xs text-muted">
-            similar to {formatCount(artist.similar_to)} of your artists
-          </span>
+          <span className="text-xs text-muted">similar to {formatCount(artist.similar_to)} of your artists</span>
         </p>
         {artist.listens > 0 && <PlaysBar plays={artist.listens} most={mostPlayed} name={artist.name} />}
         <p className="text-xs text-muted">

@@ -23,19 +23,58 @@ beforeEach(() => {
       case '/api/auth/me':
         return json({ id: 1, username: 'owner', email: null, thumb_url: null, is_admin: true })
       case '/api/servers':
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: owner, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: owner,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       case '/api/servers/1/sync':
-        return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       case '/api/servers/1/artwork/artists':
         return json({ items: [radiohead, portishead, sigur], total: 3, counts: { none: 3 } })
       case '/api/artwork/fonts':
         return json([{ name: 'Sans serif', fonts: ['Anton', 'Oswald'] }])
       case '/api/servers/1/artwork/jobs/text':
       case '/api/servers/1/artwork/jobs/fanart':
-        return json({ id: 6, kind: url.pathname.endsWith('text') ? 'text' : 'fanart', status: 'queued', progress: {}, stats: {}, error: null, created_at: '2026-11-28T00:00:00Z', finished_at: null, download: null }, 201)
+        return json(
+          {
+            id: 6,
+            kind: url.pathname.endsWith('text') ? 'text' : 'fanart',
+            status: 'queued',
+            progress: {},
+            stats: {},
+            error: null,
+            created_at: '2026-11-28T00:00:00Z',
+            finished_at: null,
+            download: null,
+          },
+          201,
+        )
       case '/api/servers/1/artwork/artists/100/candidates':
         return json({
-          candidates: [{ token: 'tok-1', thumb: '/api/servers/1/artwork/image?t=tok-1', label: 'HD logo · 30 likes', likes: 30, width: null, height: null }],
+          candidates: [
+            {
+              token: 'tok-1',
+              thumb: '/api/servers/1/artwork/image?t=tok-1',
+              label: 'HD logo · 30 likes',
+              likes: 30,
+              width: null,
+              height: null,
+            },
+          ],
           note: null,
         })
       case '/api/servers/1/artwork/artists/100/preview':
@@ -52,12 +91,29 @@ beforeEach(() => {
           matched: 1,
           total: 2,
           entries: [
-            { index: 0, artist_name: 'Radiohead', mbid: 'x', image: '/img/0', match: { rating_key: 100, title: 'Radiohead', thumb: null, status: 'none' }, matched_by: 'mbid' },
+            {
+              index: 0,
+              artist_name: 'Radiohead',
+              mbid: 'x',
+              image: '/img/0',
+              match: { rating_key: 100, title: 'Radiohead', thumb: null, status: 'none' },
+              matched_by: 'mbid',
+            },
             { index: 1, artist_name: 'Unknown Band', mbid: null, image: '/img/1', match: null, matched_by: null },
           ],
         })
       case '/api/servers/1/artwork/imports/abc/apply':
-        return json({ id: 5, kind: 'import', status: 'queued', progress: {}, stats: {}, error: null, created_at: '2026-11-19T00:00:00Z', finished_at: null, download: null })
+        return json({
+          id: 5,
+          kind: 'import',
+          status: 'queued',
+          progress: {},
+          stats: {},
+          error: null,
+          created_at: '2026-11-19T00:00:00Z',
+          finished_at: null,
+          download: null,
+        })
       case '/api/servers/1/artwork/folder':
         return json({ enabled: false, plex_prefix: null, local_prefix: null, plex_root: '/music', example: null })
       case '/api/servers/1/artwork/artists/100/apply':
@@ -77,9 +133,7 @@ afterEach(() => {
 function renderPage(page: ReactNode = <ArtworkPage />) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        {page}
-      </MemoryRouter>
+      <MemoryRouter>{page}</MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -102,9 +156,7 @@ describe('ArtworkPage', () => {
     })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Invert' }))
-    await vi.waitFor(() =>
-      expect(bodiesFor('/api/servers/1/artwork/artists/100/preview').at(-1)?.transform.invert).toBe(true),
-    )
+    await vi.waitFor(() => expect(bodiesFor('/api/servers/1/artwork/artists/100/preview').at(-1)?.transform.invert).toBe(true))
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to Plex' }))
     expect(await screen.findByText('Saved to Plex.')).toBeInTheDocument()
@@ -146,7 +198,9 @@ describe('ArtworkPage', () => {
       Promise.all(
         fetchMock.mock.calls
           .map(([input]) => input)
-          .filter((input): input is Request => typeof input !== 'string' && new URL(input.url).pathname === '/api/servers/1/artwork/jobs/text')
+          .filter(
+            (input): input is Request => typeof input !== 'string' && new URL(input.url).pathname === '/api/servers/1/artwork/jobs/text',
+          )
           .map((r) => r.clone().json()),
       )
     await vi.waitFor(async () =>

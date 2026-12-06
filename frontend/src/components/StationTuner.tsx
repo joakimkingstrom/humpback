@@ -7,6 +7,7 @@ import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
 import { Dial } from './DjDials'
 import { Tooltip } from './Tooltip'
+import { Button } from './ui'
 
 type Dials = StationSpec['dials']
 
@@ -35,7 +36,15 @@ export function DjButton({ big = false }: { big?: boolean }) {
           onClick={() => setOpen((o) => !o)}
           className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-surface-2 ${open || (on && !st) ? 'text-accent' : 'text-muted hover:text-text'} ${big ? 'size-11' : 'size-9'}`}
         >
-          <svg viewBox="0 0 24 24" className={big ? 'size-5' : 'size-[18px]'} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className={big ? 'size-5' : 'size-[18px]'}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden
+          >
             <circle cx="12" cy="12" r="9" />
             <circle cx="12" cy="12" r="3" />
             <path d="M12 3v3" />
@@ -99,7 +108,9 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${on ? 'bg-accent' : 'bg-border'}`} aria-hidden />
         <span className="min-w-0">
           <span className="block text-sm font-medium">{dj ? DJ_NAMES[dj] : 'No DJ'}</span>
-          <span className="block text-xs text-muted">{dj === 'bridge' ? GUEST_BRIDGE_ABOUT : dj ? DJ_ABOUT[dj] : 'Just what you put on, as it is.'}</span>
+          <span className="block text-xs text-muted">
+            {dj === 'bridge' ? GUEST_BRIDGE_ABOUT : dj ? DJ_ABOUT[dj] : 'Just what you put on, as it is.'}
+          </span>
         </span>
       </button>
     )
@@ -140,8 +151,8 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
     return () => clearTimeout(t)
   }, [dials, st.spec.dials])
 
-
-  const changed = saved && (saved.dials.energy !== dials.energy || saved.dials.popularity !== dials.popularity || saved.dials.rating !== dials.rating)
+  const changed =
+    saved && (saved.dials.energy !== dials.energy || saved.dials.popularity !== dials.popularity || saved.dials.rating !== dials.rating)
   return createPortal(
     <div
       ref={box}
@@ -152,9 +163,7 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
     >
       <div>
         <h4 className="font-semibold">{st.name}</h4>
-        <p className="text-xs text-muted">
-          DJ: {DJ_NAMES[st.spec.dj]}. Turn a dial and the tracks ahead change (the next one stays).
-        </p>
+        <p className="text-xs text-muted">DJ: {DJ_NAMES[st.spec.dj]}. Turn a dial and the tracks ahead change (the next one stays).</p>
       </div>
       {DIALS.map((x) => (
         <Dial
@@ -170,13 +179,14 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
       {saved && (
         <div className="flex items-center justify-end gap-2">
           {changed && (
-            <button type="button" onClick={() => setDials(saved.dials)} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-text">
+            <Button variant="ghost" size="sm" onClick={() => setDials(saved.dials)}>
               Back to the station's
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            disabled={!changed || saving}
+          <Button
+            size="sm"
+            disabled={!changed}
+            busy={saving}
             onClick={async () => {
               setSaving(true)
               try {
@@ -186,10 +196,9 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
                 setSaving(false)
               }
             }}
-            className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold hover:bg-border disabled:cursor-not-allowed disabled:opacity-50"
           >
             Save to the station
-          </button>
+          </Button>
         </div>
       )}
     </div>,

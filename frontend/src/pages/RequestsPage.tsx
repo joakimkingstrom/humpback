@@ -15,10 +15,17 @@ import { Dialog } from '../components/Dialog'
 import { MusicRequestButton } from '../components/MusicRequestButton'
 import { Select } from '../components/Select'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass, fieldFrame } from '../components/looks'
 import { formatBytes, formatRelative } from '../format'
 
 const KIND_NAMES: Record<string, string> = {
-  album: 'Album', ep: 'EP', single: 'Single', live: 'Live', compilation: 'Compilation', soundtrack: 'Soundtrack', other: 'Other',
+  album: 'Album',
+  ep: 'EP',
+  single: 'Single',
+  live: 'Live',
+  compilation: 'Compilation',
+  soundtrack: 'Soundtrack',
+  other: 'Other',
 }
 
 const STATUS: Record<MusicRequest['status'], { label: string; tone?: 'ok' | 'muted' | 'accent' }> = {
@@ -42,16 +49,29 @@ function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'tit
   const [failed, setFailed] = useState(false)
   if (request.kind === 'artist' || failed)
     return (
-      <span aria-hidden className={`flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}>
+      <span
+        aria-hidden
+        className={`pop-art pop-thin flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}
+      >
         {request.title.slice(0, 1)}
       </span>
     )
-  return <img src={`/api/releases/${request.mbid}/cover`} alt="" loading="lazy" onError={() => setFailed(true)} className="size-12 shrink-0 rounded-md bg-surface-2 object-cover" />
+  return (
+    <img
+      src={`/api/releases/${request.mbid}/cover`}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="pop-art pop-thin size-12 shrink-0 rounded-md bg-surface-2 object-cover"
+    />
+  )
 }
 
 /** "Radiohead · Album · 1997", what's known about something asked for. */
 function about(r: { kind: string; artist?: string | null; release_kind?: string | null; tracks?: number | null }): string {
-  return [r.artist, r.kind === 'artist' ? 'Artist' : KIND_NAMES[r.release_kind ?? ''] ?? null, r.tracks ? `${r.tracks} tracks` : null].filter(Boolean).join(' · ')
+  return [r.artist, r.kind === 'artist' ? 'Artist' : (KIND_NAMES[r.release_kind ?? ''] ?? null), r.tracks ? `${r.tracks} tracks` : null]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 function RequestRow({ request, children }: { request: MusicRequest; children?: ReactNode }) {
@@ -92,7 +112,7 @@ function Search() {
         onChange={(e) => setTyped(e.target.value)}
         placeholder="An album or an artist, e.g. OK Computer"
         aria-label="Search for music to request"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {found.isFetching && <Spinner small />}
       {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
@@ -104,12 +124,16 @@ function Search() {
               <Cover request={r} />
               <div className="min-w-0 flex-1 text-sm">
                 <p className="truncate font-medium">{r.title}</p>
-                <p className="truncate text-xs text-muted">
-                  {[about(r), r.year, r.detail].filter(Boolean).join(' · ')}
-                </p>
+                <p className="truncate text-xs text-muted">{[about(r), r.year, r.detail].filter(Boolean).join(' · ')}</p>
               </div>
               <MusicRequestButton
-                item={{ kind: r.kind, mbid: r.mbid, title: r.title, artist: r.artist ?? null, release_kind: (r.release_kind as never) ?? null }}
+                item={{
+                  kind: r.kind,
+                  mbid: r.mbid,
+                  title: r.title,
+                  artist: r.artist ?? null,
+                  release_kind: (r.release_kind as never) ?? null,
+                }}
               />
             </li>
           ))}
@@ -129,7 +153,9 @@ function Decide({ request }: { request: MusicRequest }) {
   return (
     <div className="flex shrink-0 flex-col items-end gap-1.5">
       <div className="flex flex-wrap justify-end gap-1.5">
-        {request.kind === 'artist' && <Select size="sm" label="Which of their albums" value={monitor} onChange={setMonitor} options={MONITOR} />}
+        {request.kind === 'artist' && (
+          <Select size="sm" label="Which of their albums" value={monitor} onChange={setMonitor} options={MONITOR} />
+        )}
         <Button size="sm" variant="primary" busy={approve.isPending} onClick={() => approve.mutate({ id: request.id, monitor })}>
           Approve
         </Button>
@@ -139,7 +165,12 @@ function Decide({ request }: { request: MusicRequest }) {
       </div>
       {error && <p className="text-xs text-danger">{errorMessage(error)}</p>}
       {declining && (
-        <Dialog title={`Decline “${request.title}”?`} subtitle={request.user ? `Asked by ${request.user}` : undefined} onClose={() => setDeclining(false)} panelClassName="w-full max-w-md">
+        <Dialog
+          title={`Decline “${request.title}”?`}
+          subtitle={request.user ? `Asked by ${request.user}` : undefined}
+          onClose={() => setDeclining(false)}
+          panelClassName="w-full max-w-md"
+        >
           <form
             className="space-y-3 text-sm"
             onSubmit={(e) => {
@@ -151,7 +182,13 @@ function Decide({ request }: { request: MusicRequest }) {
               <span className="block font-medium">
                 Why <span className="font-normal text-muted">(they’ll see it)</span>
               </span>
-              <textarea value={reason} maxLength={2000} rows={2} onChange={(e) => setReason(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2" />
+              <textarea
+                value={reason}
+                maxLength={2000}
+                rows={2}
+                onChange={(e) => setReason(e.target.value)}
+                className={`w-full ${fieldFrame} px-3 py-2`}
+              />
             </label>
             <Button type="submit" variant="danger" busy={decline.isPending}>
               Decline
@@ -175,8 +212,7 @@ export function RequestsPage() {
   if (me.isError) return <Notice tone="error">{errorMessage(me.error)}</Notice>
   const m = me.data
   const permission = m.permission.permission
-  if (permission === 'none')
-    return <Notice>You can’t request music here. Ask an admin if you’d like to.</Notice>
+  if (permission === 'none') return <Notice>You can’t request music here. Ask an admin if you’d like to.</Notice>
   const left = limitsText(m)
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -202,7 +238,12 @@ export function RequestsPage() {
               {m.requests.map((r) => (
                 <RequestRow key={r.id} request={r}>
                   {r.status === 'waiting' && (
-                    <Button size="sm" variant="ghost" busy={cancel.isPending && cancel.variables === r.id} onClick={() => cancel.mutate(r.id)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      busy={cancel.isPending && cancel.variables === r.id}
+                      onClick={() => cancel.mutate(r.id)}
+                    >
                       Take back
                     </Button>
                   )}

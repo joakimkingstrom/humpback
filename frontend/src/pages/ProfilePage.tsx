@@ -12,7 +12,17 @@ function useProfile() {
   return useQuery({ queryKey: ['me', 'profile'], queryFn: () => unwrap(api.GET('/api/auth/me/profile')) })
 }
 
-function Toggle({ label, checked, onChange, children }: { label: string; checked: boolean; onChange: (on: boolean) => void; children?: string }) {
+function Toggle({
+  label,
+  checked,
+  onChange,
+  children,
+}: {
+  label: string
+  checked: boolean
+  onChange: (on: boolean) => void
+  children?: string
+}) {
   return (
     <label className="flex items-start gap-3 text-sm">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
@@ -46,9 +56,7 @@ export function ProfilePage() {
           <Avatar url={p.thumb_url} name={p.username} />
         </span>
         <div className="min-w-0">
-          <PageTitle subtitle={[p.email, `Here since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}>
-            {p.username}
-          </PageTitle>
+          <PageTitle subtitle={[p.email, `Here since ${formatDate(p.joined_at)}`].filter(Boolean).join(' · ')}>{p.username}</PageTitle>
         </div>
         {p.is_admin && <Badge tone="accent">Admin</Badge>}
       </div>
@@ -61,10 +69,19 @@ export function ProfilePage() {
           </Link>
         ))}
       </div>
-      {p.first_listen_at && <p className="-mt-3 mb-6 text-xs text-muted">Your listening history goes back to {formatDate(p.first_listen_at)}.</p>}
+      {p.first_listen_at && (
+        <p className="-mt-3 mb-6 text-xs text-muted">Your listening history goes back to {formatDate(p.first_listen_at)}.</p>
+      )}
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Card title="Servers" action={<Link to="/settings" className="text-sm text-accent hover:underline">Manage</Link>}>
+        <Card
+          title="Servers"
+          action={
+            <Link to="/settings" className="text-sm text-accent hover:underline">
+              Manage
+            </Link>
+          }
+        >
           <ul className="space-y-1.5 text-sm">
             {p.servers.map((s) => (
               <li key={s.name} className="flex items-center justify-between gap-2">
@@ -75,10 +92,17 @@ export function ProfilePage() {
             {p.servers.length === 0 && <li className="text-muted">None yet.</li>}
           </ul>
         </Card>
-        <Card title="Theme and appearance" action={<Link to="/settings" className="text-sm text-accent hover:underline">Settings → Common</Link>}>
+        <Card
+          title="Theme and appearance"
+          action={
+            <Link to="/settings" className="text-sm text-accent hover:underline">
+              Settings → Common
+            </Link>
+          }
+        >
           <p className="text-sm text-muted">
-            The theme, the accent colour and the covers behind the pages are in Settings → Common, with the Plex server:
-            what both Play and Explore use.
+            The theme, the accent colour and the covers behind the pages are in Settings → Common, with the Plex server: what both Play and
+            Explore use.
           </p>
         </Card>
         <GigPlaylistsCard />
@@ -88,8 +112,7 @@ export function ProfilePage() {
         <Card title="Notifications">
           <div className="space-y-3">
             <p className="text-sm text-muted">
-              The bell in the header tells you when one of your connections stops working: a server, a scrobble service,
-              a calendar link.
+              The bell in the header tells you when one of your connections stops working: a server, a scrobble service, a calendar link.
             </p>
             {p.is_admin && (
               <Toggle
@@ -97,8 +120,7 @@ export function ProfilePage() {
                 checked={prefs?.instance_notifications ?? true}
                 onChange={(instance_notifications) => save.mutate({ instance_notifications })}
               >
-                Service keys and their limits (JamBase, Ticketmaster, Data Thistle), and image search. Other admins get
-                them either way.
+                Service keys and their limits (JamBase, Ticketmaster, Data Thistle), and image search. Other admins get them either way.
               </Toggle>
             )}
           </div>
@@ -111,12 +133,15 @@ export function ProfilePage() {
               save.mutate(
                 { lyrics_icons },
                 // Artist and album pages already open fetch them again, with the lyrics.
-                { onSuccess: () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'servers' && q.queryKey[2] === 'library' }) },
+                {
+                  onSuccess: () =>
+                    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'servers' && q.queryKey[2] === 'library' }),
+                },
               )
             }
           >
-            A small icon on tracks (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of
-            their songs), from what the music files have. Needs the music folder read on Settings → Music files.
+            A small icon on tracks (plain, synced, or word-synced lyrics, or none) and on albums (all, some, or none of their songs), from
+            what the music files have. Needs the music folder read on Settings → Music files.
           </Toggle>
         </Card>
         <Card title="Track previews">
@@ -125,16 +150,15 @@ export function ProfilePage() {
             checked={prefs?.track_previews ?? false}
             onChange={(track_previews) => save.mutate({ track_previews })}
           >
-            On album and artist pages in Explore, a round button with a note on each track: it plays 40 seconds of the
-            track (from where the music starts), as on Rate. In Play, previews are in a track's quick menu instead
-            (right click, or its …).
+            On album and artist pages in Explore, a round button with a note on each track: it plays 40 seconds of the track (from where the
+            music starts), as on Rate. In Play, previews are in a track's quick menu instead (right click, or its …).
           </Toggle>
         </Card>
         <TourButtons />
         <Card title="Achievements">
           <Toggle label="Achievements" checked={prefs?.achievements ?? true} onChange={(achievements) => save.mutate({ achievements })}>
-            Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one
-            unlocks. Off: no pop-ups, and the list is hidden.
+            Small, silly rewards for milestones in your library, ratings, gigs and games, with a pop-up when one unlocks. Off: no pop-ups,
+            and the list is hidden.
           </Toggle>
         </Card>
       </div>
@@ -144,7 +168,11 @@ export function ProfilePage() {
           <AchievementList />
         </>
       )}
-      {save.isError && <div className="mt-4"><Notice tone="error">{errorMessage(save.error)}</Notice></div>}
+      {save.isError && (
+        <div className="mt-4">
+          <Notice tone="error">{errorMessage(save.error)}</Notice>
+        </div>
+      )}
     </>
   )
 }

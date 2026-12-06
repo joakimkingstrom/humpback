@@ -17,6 +17,7 @@ import { formatCount, formatDuration } from '../format'
 import { fieldLabel, showOld, showValue } from '../tags'
 import { Dialog } from './Dialog'
 import { Badge, Button, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type MbField = MbApply['fields'] extends (infer F)[] | undefined ? F : never
 
@@ -37,7 +38,7 @@ const GROUPS: { label: string; fields: MbField[] }[] = [
     ],
   },
 ]
-const input = 'min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+const input = `min-w-0 flex-1 ${fieldClass}`
 
 /**
  * Picking a MusicBrainz release for an album, the way Picard does: search, choose the
@@ -129,7 +130,11 @@ function ReleaseRow({
 }) {
   return (
     <li>
-      <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-2">
+      <button
+        type="button"
+        onClick={() => onPick(r)}
+        className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-2"
+      >
         <Cover serverId={serverId} id={r.id} className="size-14" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">
@@ -146,15 +151,7 @@ function ReleaseRow({
 }
 
 /** Releases the album's files sound like (identified by AcoustID), or a way to find out. */
-function SoundsLike({
-  serverId,
-  albumKey,
-  onPick,
-}: {
-  serverId: number
-  albumKey: number
-  onPick: (release: MbRelease) => void
-}) {
+function SoundsLike({ serverId, albumKey, onPick }: { serverId: number; albumKey: number; onPick: (release: MbRelease) => void }) {
   const suggested = useMbSuggested(serverId, albumKey)
   const status = useIdentifyStatus(serverId)
   const start = useStartIdentify(serverId)
@@ -178,12 +175,7 @@ function SoundsLike({
     )
   return (
     <div className="space-y-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        busy={start.isPending}
-        onClick={() => start.mutate({ album_key: albumKey, again: false })}
-      >
+      <Button variant="ghost" size="sm" busy={start.isPending} onClick={() => start.mutate({ album_key: albumKey, again: false })}>
         Identify these files by sound
       </Button>
       {start.isError && <Notice tone="error">{errorMessage(start.error)}</Notice>}
@@ -256,9 +248,7 @@ function ReleaseSearch({
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted">
-        Results from MusicBrainz, the open music encyclopedia. Covers from the Cover Art Archive.
-      </p>
+      <p className="text-xs text-muted">Results from MusicBrainz, the open music encyclopedia. Covers from the Cover Art Archive.</p>
     </div>
   )
 }
@@ -431,7 +421,11 @@ function FileMatches({
                         <span className="font-medium text-ok">{showValue(c.new_value)}</span>
                       </li>
                     ))}
-                  {ids > 0 && <li className="text-muted">+ {ids} MusicBrainz {ids === 1 ? 'ID' : 'IDs'}</li>}
+                  {ids > 0 && (
+                    <li className="text-muted">
+                      + {ids} MusicBrainz {ids === 1 ? 'ID' : 'IDs'}
+                    </li>
+                  )}
                 </ul>
               ) : (
                 f.track_id && <p className="text-xs text-muted">Already matches.</p>

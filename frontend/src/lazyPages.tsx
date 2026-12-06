@@ -20,7 +20,10 @@ type Named<M> = { [K in keyof M]: M[K] extends Page ? K : never }[keyof M]
 
 const loaders: (() => Promise<unknown>)[] = []
 
-export function pages<M, K extends Named<M>>(load: () => Promise<M>, ...names: K[]): { [P in K]: LazyExoticComponent<Extract<M[P], Page>> } {
+export function pages<M, K extends Named<M>>(
+  load: () => Promise<M>,
+  ...names: K[]
+): { [P in K]: LazyExoticComponent<Extract<M[P], Page>> } {
   loaders.push(load)
   const made = names.map((name) => [
     name,
@@ -74,7 +77,8 @@ function NotLoaded() {
   return (
     <div className="mx-auto max-w-md space-y-3 py-10 text-center">
       <Notice tone="warn">
-        This page couldn&rsquo;t be loaded. If Plekstender has just been updated, reloading gets the new version (the music stops while it does).
+        This page couldn&rsquo;t be loaded. If Plekstender has just been updated, reloading gets the new version (the music stops while it
+        does).
       </Notice>
       <Button variant="primary" onClick={() => browser.reload()}>
         Reload

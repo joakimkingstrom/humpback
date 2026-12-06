@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
 import { useOnline } from '../online'
@@ -7,10 +7,11 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
+import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
-import { useTheme } from '../theme'
+import { useStyle, useTheme } from '../theme'
+import { setOwnThemes } from '../themes/styles'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
@@ -103,6 +104,38 @@ function PageLoader() {
   )
 }
 
+/** Back to what played before what's playing was started (a radio tapped by mistake, say),
+ * where it was: shown once there's something to go back to. */
+function GoBack() {
+  const { previous } = usePlayer()
+  if (!previous) return null
+  const what = previous.label ? `Back to ${previous.label}` : 'Back to what was playing'
+  return (
+    <Tooltip content={`${what}, where it was`}>
+      <button
+        type="button"
+        aria-label={what}
+        onClick={() => void goBack()}
+        className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        </svg>
+      </button>
+    </Tooltip>
+  )
+}
+
 /** Shell for signed-in pages; redirects to /login when signed out. */
 /** The way into Play mode (desktop only, as it is), and in it the way back to Explore. */
 function ModeSwitch({ play }: { play: boolean }) {
@@ -111,19 +144,19 @@ function ModeSwitch({ play }: { play: boolean }) {
     return (
       <>
         <Tooltip content="Back to Explore: the rest of the app">
-        <button
-          type="button"
-          onClick={() =>
-            switchMode(() => {
-              leavePlay()
-              navigate(explorePath())
-            })
-          }
-          data-tour="mode"
-          className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
-        >
-          <span aria-hidden>←</span> Explore
-        </button>
+          <button
+            type="button"
+            onClick={() =>
+              switchMode(() => {
+                leavePlay()
+                navigate(explorePath())
+              })
+            }
+            data-tour="mode"
+            className="pop-btn hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex"
+          >
+            <span aria-hidden>←</span> Explore
+          </button>
         </Tooltip>
       </>
     )
@@ -134,7 +167,7 @@ function ModeSwitch({ play }: { play: boolean }) {
         type="button"
         onClick={() => switchMode(() => navigate(enterPlay()))}
         data-tour="mode"
-        className="hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
+        className="pop-btn hidden items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-strong md:inline-flex"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
           <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -160,7 +193,13 @@ export function Layout() {
         onHold: playerSettings.hold_fade,
         skipSeconds: playerSettings.skip_fade_seconds,
       }),
-    [playerSettings.fades, playerSettings.fade_seconds, playerSettings.skip_fade, playerSettings.hold_fade, playerSettings.skip_fade_seconds],
+    [
+      playerSettings.fades,
+      playerSettings.fade_seconds,
+      playerSettings.skip_fade,
+      playerSettings.hold_fade,
+      playerSettings.skip_fade_seconds,
+    ],
   )
   // The engine follows the levelling chosen (and downmixing).
   const { loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix } = playerSettings
@@ -169,7 +208,10 @@ export function Layout() {
     [loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix],
   )
   // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
-  useEffect(() => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }), [playerSettings.quality, playerSettings.quality_mobile])
+  useEffect(
+    () => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }),
+    [playerSettings.quality, playerSettings.quality_mobile],
+  )
   // A TV window, if one is opened, follows what plays here.
   useEffect(serveTvWindow, [])
   // Play's pointers that say what a click does (index.css); not in 2-tap mode.
@@ -180,7 +222,12 @@ export function Layout() {
   }, [pointers])
   // The engine follows the player's settings (autoplay, how far Plex's radios roam).
   useEffect(
-    () => setPlayerOptions({ autoplay: playerSettings.autoplay, albums: playerSettings.autoplay_albums, degrees: playerSettings.radio_degrees }),
+    () =>
+      setPlayerOptions({
+        autoplay: playerSettings.autoplay,
+        albums: playerSettings.autoplay_albums,
+        degrees: playerSettings.radio_degrees,
+      }),
     [playerSettings.autoplay, playerSettings.autoplay_albums, playerSettings.radio_degrees],
   )
   // Casting (in Chrome): ready once we know whose receiver it is.
@@ -235,6 +282,16 @@ export function Layout() {
   useEffect(() => {
     if (savedTheme) setTheme(savedTheme)
   }, [savedTheme, setTheme])
+  // The person's own themes (checked again as they arrive), then the style, kept with the theme.
+  const savedThemes = me?.preferences?.themes
+  useEffect(() => {
+    if (savedThemes) setOwnThemes(savedThemes)
+  }, [savedThemes])
+  const [, setStyle] = useStyle()
+  const savedStyle = me?.preferences?.style ?? null
+  useEffect(() => {
+    if (savedStyle) setStyle(savedStyle)
+  }, [savedStyle, setStyle])
 
   if (isPending) {
     return <PageLoader />
@@ -244,9 +301,7 @@ export function Layout() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <Mark className="size-12 text-text" />
-        <h1 className="font-display text-xl font-bold">
-          {online ? "Plekstender can't be reached" : "You're offline"}
-        </h1>
+        <h1 className="font-display text-xl font-bold">{online ? "Plekstender can't be reached" : "You're offline"}</h1>
         <p className="max-w-sm text-sm text-muted">
           {online
             ? 'The server is not answering right now. Check that it is running, then try again.'
@@ -272,26 +327,34 @@ export function Layout() {
 
   const nav = play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-      isActive ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'
-    }`
+    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
   // On a phone, Rate takes the whole screen (no header or tab bar); it has its own close button.
   const focus = location.pathname === '/library/rate'
-  // Play: every page the whole width, but Settings (at the left, as wide as is easy to read).
+  // Play: every page the whole width, but Settings (at the left, as wide as in Explore).
   const settingsPage = location.pathname.startsWith('/settings')
   const phoneHidden = focus ? 'max-md:hidden' : ''
   return (
     <div className="flex min-h-dvh flex-col">
       <CoverBackground theme={theme} settings={me.preferences?.background} />
-      <header className={`sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}>
+      <header
+        className={`pop-header sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur ${phoneHidden}`}
+      >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
-          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Plekstender home'} onClick={(e) => spinPick(e.currentTarget)}>
+          <NavLink
+            to={play ? '/play' : '/'}
+            aria-label={play ? 'Play: home' : 'Plekstender home'}
+            onClick={(e) => spinPick(e.currentTarget)}
+          >
             <Wordmark />
           </NavLink>
-          <nav key={play ? 'play' : 'explore'} className="mode-fade mode-in hidden shrink-0 gap-1 md:flex" aria-label={play ? 'Play' : 'Main'}>
+          <nav
+            key={play ? 'play' : 'explore'}
+            className="mode-fade mode-in hidden shrink-0 gap-1 md:flex"
+            aria-label={play ? 'Play' : 'Main'}
+          >
             {nav.map((item) =>
               'items' in item ? (
                 <NavMenu key={item.label} group={item} navClass={navClass} />
@@ -300,7 +363,9 @@ export function Layout() {
                   key={item.to}
                   to={item.to}
                   end={item.end}
-                  className={({ isActive }) => navClass({ isActive: isActive || Boolean(item.match && location.pathname.startsWith(item.match)) })}
+                  className={({ isActive }) =>
+                    navClass({ isActive: isActive || Boolean(item.match && location.pathname.startsWith(item.match)) })
+                  }
                 >
                   {item.label}
                 </NavLink>
@@ -309,9 +374,9 @@ export function Layout() {
           </nav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+            {play && <GoBack />}
             <HeaderSearch />
-            {/* (The demo is Play mode only: Explore needs a library behind it.) */}
-            {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
+            <ModeSwitch play={play} />
             <ThemeMenu />
             {!play && <NotificationBell isAdmin={me.is_admin} />}
             {/* (The demo has no one to be, nor to sign out.) */}
@@ -327,7 +392,16 @@ export function Layout() {
                   className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
                 >
-                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
                     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
                     <path d="M10 17l-5-5 5-5" />
                     <path d="M5 12h11" />
@@ -367,7 +441,7 @@ export function Layout() {
           <div data-page-area className="flex min-w-0 flex-1">
             <main
               key={play ? 'play' : 'explore'}
-              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-5xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
+              className={`mode-fade mode-in mx-auto w-full min-w-0 flex-1 px-4 py-6 md:pb-6 ${play ? (settingsPage ? 'ml-0 max-w-6xl md:px-6' : 'max-w-none md:px-6') : 'max-w-6xl'} ${
                 focus ? 'max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:pt-[calc(env(safe-area-inset-top)+0.5rem)]' : 'pb-24'
               }`}
             >
@@ -401,7 +475,7 @@ export function Layout() {
 
       {/* Mobile bottom navigation */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
+        className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
         aria-label="Main"
       >
         {NAV.map((item) => (
@@ -430,6 +504,16 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
   // (An album's or an artist's own page counts too: it's in the library.)
   const here = group.items.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`))
   const [open, setOpen] = useState(false)
+  // Shut after a click on one of its pages (or its name), even with the pointer still on it and
+  // the page's link focused (Chrome focuses a clicked link; the menu shows while it has focus),
+  // until the pointer or the focus leaves it.
+  const [shut, setShut] = useState(false)
+  const close = (e: MouseEvent<HTMLElement>) => {
+    setOpen(false)
+    setShut(true)
+    // (A click, not Enter on a key: the focus needn't stay.)
+    if (e.detail > 0) e.currentTarget.blur()
+  }
   const byFinger = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const [shownAt, setShownAt] = useState(pathname)
@@ -452,7 +536,13 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
     }
   }, [open])
   return (
-    <div ref={box} className="group/menu relative">
+    <div
+      ref={box}
+      className="group/menu relative"
+      onMouseLeave={() => setShut(false)}
+      // (Focus moving on to something else; not the blur after a click, which goes nowhere.)
+      onBlur={(e) => e.relatedTarget && !box.current?.contains(e.relatedTarget as Node) && setShut(false)}
+    >
       <NavLink
         to={group.items[0].to}
         aria-haspopup="true"
@@ -463,29 +553,38 @@ function NavMenu({ group, navClass }: { group: NavGroup; navClass: (s: { isActiv
           if (byFinger.current && !open) {
             e.preventDefault()
             setOpen(true)
-          } else setOpen(false)
+            setShut(false)
+          } else close(e)
           byFinger.current = false
         }}
       >
         <span className="inline-flex items-center gap-1">
           {group.label}
-          <svg viewBox="0 0 12 12" className={`size-3 opacity-60 transition-transform group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`} aria-hidden>
+          <svg
+            viewBox="0 0 12 12"
+            className={`size-3 opacity-60 transition-transform ${shut ? '' : `group-hover/menu:rotate-180 ${open ? 'rotate-180' : ''}`}`}
+            aria-hidden
+          >
             <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
           </svg>
         </span>
       </NavLink>
       {/* (pt-1.5: no gap to cross between the name and the menu) */}
       <div
-        className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`absolute left-0 top-full z-40 pt-1.5 transition-[opacity,visibility] duration-150 ${shut ? 'invisible opacity-0' : `group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}`}
       >
-        <div role="menu" aria-label={group.label} className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl">
+        <div
+          role="menu"
+          aria-label={group.label}
+          className="flex min-w-40 flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-2xl"
+        >
           {group.items.map((x) => (
             <NavLink
               key={x.to}
               to={x.to}
               end={x.end}
               role="menuitem"
-              onClick={() => setOpen(false)}
+              onClick={close}
               className={({ isActive }) =>
                 `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2 hover:text-text'}`
               }

@@ -31,13 +31,11 @@ export function GameIntro({
   const seconds = settings.round_seconds
   const guesses = settings.max_guesses
   return (
-    <section className="mx-auto max-w-md space-y-4 rounded-2xl border border-border bg-surface p-5" aria-labelledby="game-intro">
+    <section className="mx-auto max-w-md space-y-4 pop-card rounded-2xl border border-border bg-surface p-5" aria-labelledby="game-intro">
       <h2 id="game-intro" className="font-display text-2xl font-bold">
         <span className="text-accent">♪</span> Guess the intro
       </h2>
-      <p className="text-sm">
-        A track from your library starts playing with its card hidden. Name {WHAT[mode]} before the time runs out.
-      </p>
+      <p className="text-sm">A track from your library starts playing with its card hidden. Name {WHAT[mode]} before the time runs out.</p>
       <ul className="space-y-2 text-sm text-muted">
         <li>
           <span className="font-semibold text-text">Type to guess.</span>{' '}
@@ -183,7 +181,13 @@ export function GuessBox({
   const nameResults = mode === 'track' && artist ? [] : text.length >= 2 ? (names.data ?? []) : []
   const songResults = mode === 'track' && (artist !== null || text.length >= songsFrom) ? (songs.data ?? []) : []
   const placeholder =
-    mode === 'artist' ? 'Which artist is it?' : mode === 'album' ? 'Which album is it?' : artist ? `A track by ${artist.title}…` : 'Artist or track…'
+    mode === 'artist'
+      ? 'Which artist is it?'
+      : mode === 'album'
+        ? 'Which album is it?'
+        : artist
+          ? `A track by ${artist.title}…`
+          : 'Artist or track…'
   // No pictures in the suggestions: a cover (even blurred on the card) gives the answer away.
   const pictures = false
 
@@ -288,7 +292,14 @@ function GuessRow({
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50"
       >
         {picture && (
-          <Artwork serverId={serverId} path={item.thumb} title={item.title} size={64} round={item.kind === 'artist'} className="size-8 shrink-0 text-xs" />
+          <Artwork
+            serverId={serverId}
+            path={item.thumb}
+            title={item.title}
+            size={64}
+            round={item.kind === 'artist'}
+            className="size-8 shrink-0 text-xs"
+          />
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{item.title}</span>

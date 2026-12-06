@@ -13,7 +13,7 @@ const targets = [
     enabled_at: '2026-11-20T10:00:00Z', sent: 5, pending: 9, last_submitted_at: null, paused: true,
     error: 'Libre.fm rejected the token, so scrobbling is paused. Add it again with a new token to resume.',
   },
-]  // prettier-ignore
+] // prettier-ignore
 
 let lastfmAvailable = true
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string) => Promise<Response>>>
@@ -63,7 +63,7 @@ describe('More scrobble services', () => {
     targets.push({
       ...targets[1], id: 4, service: 'lastfm', label: 'Last.fm', url: 'https://ws.audioscrobbler.com/2.0/',
       error: "Last.fm no longer accepts Plekstender's access, so scrobbling is paused. Connect Last.fm again to resume.",
-    })  // prettier-ignore
+    }) // prettier-ignore
     try {
       renderCard()
       expect(await screen.findByRole('link', { name: 'Connect again' })).toHaveAttribute('href', '/api/scrobblers/lastfm/connect')

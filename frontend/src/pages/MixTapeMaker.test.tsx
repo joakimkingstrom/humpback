@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MixTapeMakerPage } from './MixTapeMaker'
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 // Twenty-five songs of ten minutes: four a side on a tape (90 minutes), seven on a CD (74).
 const songs = Array.from({ length: 25 }, (_, i) => ({
   rating_key: 300 + i,
@@ -27,27 +28,103 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       if (path === '/api/servers')
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       if (path === '/api/servers/1/sync')
-        return json({ active: null, last: null, last_sync_at: null, counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
-      if (path === '/api/servers/1/playlists/12') return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
+      if (path === '/api/servers/1/playlists/12')
+        return json({ id: 12, name: 'Drive up the coast', last_built_at: '2026-12-01T00:00:00Z', status: 'ok' })
       if (path === '/api/servers/1/playlists/12/songs') return json({ songs, built: true })
       if (path === '/api/servers/1/playlist-art/presets') return json([])
-      if (path === '/api/artwork/fonts') return json([{ name: 'Handwriting', fonts: ['Indie Flower', 'Pacifico'] }, { name: 'Serif', fonts: ['Lora'] }])
+      if (path === '/api/artwork/fonts')
+        return json([
+          { name: 'Handwriting', fonts: ['Indie Flower', 'Pacifico'] },
+          { name: 'Serif', fonts: ['Lora'] },
+        ])
       if (path === '/api/sharing')
-        return json({ enabled: true, can_enable: true, addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }], address: 'https://music.example.org', expiry: 'never', bandwidth_mb: 2000 })
+        return json({
+          enabled: true,
+          can_enable: true,
+          addresses: [{ url: 'https://music.example.org', source: 'APP_URL', https: true }],
+          address: 'https://music.example.org',
+          expiry: 'never',
+          bandwidth_mb: 2000,
+        })
       if (path === '/api/servers/1/mixes/search')
         return json([{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }])
       if (path === '/api/servers/1/mixes' && input.method === 'POST') {
         const body = await input.clone().json()
         kept.push(body)
-        return json({ id: 31, kind: body.kind, title: body.look.title, look: body.look, count: body.songs.length, playlist_id: body.playlist_id, picture: false, updated_at: '2026-12-03T00:00:00Z', songs: [] }, 201)
+        return json(
+          {
+            id: 31,
+            kind: body.kind,
+            title: body.look.title,
+            look: body.look,
+            count: body.songs.length,
+            playlist_id: body.playlist_id,
+            picture: false,
+            updated_at: '2026-12-03T00:00:00Z',
+            songs: [],
+          },
+          201,
+        )
       }
       if (path === '/api/servers/1/mixes/31')
-        return json({ id: 31, kind: 'cd', title: 'To William', look: { title: 'To William', note: '', message: '', hand: 'caveat', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', sound: 'played' }, count: 1, playlist_id: null, picture: false, updated_at: '2026-12-03T00:00:00Z', songs: [{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }] })
+        return json({
+          id: 31,
+          kind: 'cd',
+          title: 'To William',
+          look: {
+            title: 'To William',
+            note: '',
+            message: '',
+            hand: 'caveat',
+            shell: 'cream',
+            disc: 'silver',
+            paper: 'cream',
+            ink: 'blue',
+            sound: 'played',
+          },
+          count: 1,
+          playlist_id: null,
+          picture: false,
+          updated_at: '2026-12-03T00:00:00Z',
+          songs: [{ rating_key: 900, title: 'Glory Box', artist: 'Portishead', thumb: null, duration_ms: 300_000 }],
+        })
       if (path === '/api/servers/1/shares') {
         made.push(await input.clone().json())
-        return json({ id: 4, token: 'tok', kind: 'tape', title: 'Drive up the coast', subtitle: null, created_at: '2026-12-02T00:00:00Z', expires_at: null, revoked_at: null, plays: 0, by: 'me' }, 201)
+        return json(
+          {
+            id: 4,
+            token: 'tok',
+            kind: 'tape',
+            title: 'Drive up the coast',
+            subtitle: null,
+            created_at: '2026-12-02T00:00:00Z',
+            expires_at: null,
+            revoked_at: null,
+            plays: 0,
+            by: 'me',
+          },
+          201,
+        )
       }
       return json({ detail: 'no' }, 404)
     }),
@@ -151,19 +228,20 @@ it('moves a track, takes a colour of its own, and puts the picture over the whol
   fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Song 1' }), { key: 'ArrowDown' })
   const order = () => screen.getAllByRole('button', { name: /^Take .* off$/ }).map((b) => b.getAttribute('aria-label'))
   expect(order().slice(0, 2)).toEqual(['Take Song 2 off', 'Take Song 1 off'])
-  // A paper of its own (the app's colour picker: a hex field).
+  // A paper of its own (one of the colour picker's swatches).
   fireEvent.click(screen.getByRole('button', { name: /^Your own paper/ }))
-  const hex = within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('textbox')
-  fireEvent.change(hex, { target: { value: '#e8d5f0' } })
-  fireEvent.keyDown(hex, { key: 'Enter' })
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Your own paper' })).getByRole('button', { name: '#d4d4d4' }))
   // The placeholders.
   expect(screen.getByLabelText('Title')).toHaveAttribute('placeholder', 'To William')
-  expect(screen.getByLabelText('Underneath')).toHaveAttribute('placeholder', 'Listen to Tommy with a candle burning, and you will see your entire future.')
+  expect(screen.getByLabelText('Underneath')).toHaveAttribute(
+    'placeholder',
+    'Listen to Tommy with a candle burning, and you will see your entire future.',
+  )
   fireEvent.click(screen.getAllByRole('button', { name: 'Create link' })[0])
   const dialog = await screen.findByRole('dialog', { name: /Share Drive up the coast/ })
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Make the link' }))
   await screen.findByLabelText('The link')
-  expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#e8d5f0', cover: 'half' } })
+  expect(made[0]).toMatchObject({ kind: 'cd', songs: [301, 300, 302, 303, 304, 305, 306], look: { paper: '#d4d4d4', cover: 'half' } })
 })
 
 it('offers the handwriting fonts added in Settings too', async () => {
@@ -181,4 +259,3 @@ it('offers the handwriting fonts added in Settings too', async () => {
   await screen.findByLabelText('The link')
   expect(made[0]).toMatchObject({ look: { hand: 'font:Pacifico' } })
 })
-

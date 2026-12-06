@@ -5,6 +5,7 @@ import { limitsText, useAskForMusic, useMyRequests } from '../api/requests'
 import { Dialog } from './Dialog'
 import { Tooltip } from './Tooltip'
 import { Button, Notice } from './ui'
+import { fieldFrame } from './looks'
 
 export type Requestable = Pick<Schemas['RequestIn'], 'kind' | 'mbid' | 'title' | 'artist' | 'release_kind'>
 
@@ -12,7 +13,16 @@ const ADDED = new Set(['approved', 'downloaded', 'done'])
 
 function RequestIcon({ add }: { add: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       {add ? (
         <path d="M12 5v14M5 12h14" />
       ) : (
@@ -33,7 +43,9 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   if (!me.data?.permission || me.data.permission.permission === 'none') return null
-  const existing = me.data.requests.find((r) => r.mbid === item.mbid && r.kind === item.kind && r.status !== 'declined' && r.status !== 'failed')
+  const existing = me.data.requests.find(
+    (r) => r.mbid === item.mbid && r.kind === item.kind && r.status !== 'declined' && r.status !== 'failed',
+  )
   if (existing) {
     const added = ADDED.has(existing.status)
     return (
@@ -108,7 +120,7 @@ export function MusicRequestButton({ item }: { item: Requestable }) {
                     maxLength={2000}
                     rows={2}
                     onChange={(e) => setNote(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+                    className={`w-full ${fieldFrame} px-3 py-2`}
                   />
                 </label>
               )}

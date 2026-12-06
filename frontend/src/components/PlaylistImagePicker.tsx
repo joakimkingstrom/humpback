@@ -16,6 +16,7 @@ import { coloursUsed, fitText, useSettled } from '../artStyles'
 import { ColourPickers } from './ArtStyleEditor'
 import { Segmented } from './Segmented'
 import { Button, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type Kind = PlaylistArt['kind']
 const KINDS: [Kind, string][] = [
@@ -26,7 +27,15 @@ const KINDS: [Kind, string][] = [
 ]
 
 /** Unsplash: search, choose a photo (Unsplash is told), each credited to its photographer. */
-function UnsplashPhotos({ serverId, chosen, onChoose }: { serverId: number; chosen: string | null; onChoose: (photo: UnsplashPhoto) => void }) {
+function UnsplashPhotos({
+  serverId,
+  chosen,
+  onChoose,
+}: {
+  serverId: number
+  chosen: string | null
+  onChoose: (photo: UnsplashPhoto) => void
+}) {
   const [typed, setTyped] = useState('')
   const [page, setPage] = useState(1)
   const q = useSettled(typed.trim(), 500)
@@ -43,10 +52,12 @@ function UnsplashPhotos({ serverId, chosen, onChoose }: { serverId: number; chos
         }}
         placeholder="Search Unsplash, e.g. night road"
         aria-label="Search Unsplash"
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {found.isError && <Notice tone="error">{errorMessage(found.error)}</Notice>}
-      {found.data && !found.data.configured && <Notice>Unsplash isn’t set up here: an admin can add its key in Settings → Services → Playlists.</Notice>}
+      {found.data && !found.data.configured && (
+        <Notice>Unsplash isn’t set up here: an admin can add its key in Settings → Services → Playlists.</Notice>
+      )}
       {found.data?.configured && found.data.results.length === 0 && <p className="text-xs text-muted">No photos for that.</p>}
       {found.data && found.data.results.length > 0 && (
         <>
@@ -65,7 +76,12 @@ function UnsplashPhotos({ serverId, chosen, onChoose }: { serverId: number; chos
                 >
                   <img src={photo.thumb} alt="" loading="lazy" className="size-full object-cover" />
                 </button>
-                <a href={photo.photographer_url} target="_blank" rel="noopener noreferrer" className="block truncate text-[11px] text-muted hover:underline">
+                <a
+                  href={photo.photographer_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block truncate text-[11px] text-muted hover:underline"
+                >
                   {photo.photographer}
                 </a>
               </li>
@@ -74,7 +90,12 @@ function UnsplashPhotos({ serverId, chosen, onChoose }: { serverId: number; chos
           <div className="flex items-center gap-2 text-xs text-muted">
             <span>
               Photos from{' '}
-              <a href="https://unsplash.com/?utm_source=plekstender&utm_medium=referral" target="_blank" rel="noopener noreferrer" className="underline">
+              <a
+                href="https://unsplash.com/?utm_source=plekstender&utm_medium=referral"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
                 Unsplash
               </a>
               . The name always goes on the photo, in the preset’s style.
@@ -211,7 +232,9 @@ export function PlaylistImagePicker({
             <div className="space-y-1.5">
               <span className="block text-sm font-medium">Photo</span>
               {artistKey === null ? (
-                <p className="text-xs text-muted">Add an artist to choose one of their photos; otherwise one of the playlist’s artist, at random.</p>
+                <p className="text-xs text-muted">
+                  Add an artist to choose one of their photos; otherwise one of the playlist’s artist, at random.
+                </p>
               ) : photos.data && photos.data.length > 0 ? (
                 <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Photo">
                   <button
@@ -236,7 +259,9 @@ export function PlaylistImagePicker({
                   ))}
                 </div>
               ) : (
-                photos.data && <p className="text-xs text-muted">fanart.tv has no photos of them (or there’s no fanart.tv key): a gradient instead.</p>
+                photos.data && (
+                  <p className="text-xs text-muted">fanart.tv has no photos of them (or there’s no fanart.tv key): a gradient instead.</p>
+                )
               )}
             </div>
           )}

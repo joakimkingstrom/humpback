@@ -4,6 +4,7 @@ import type { Schemas } from '../api/client'
 import { useActiveServer, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
+import { fieldFrame } from './looks'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -22,8 +23,17 @@ function hrefOf(hit: Hit): string {
 /** Its quick menu (a right click, or a hold). */
 function targetOf(hit: Hit, serverId: number): MenuTarget {
   if (hit.kind === 'artist') return { kind: 'artist', serverId, key: hit.rating_key, title: hit.title, thumb: hit.thumb }
-  if (hit.kind === 'album') return { kind: 'album', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
-  return { kind: 'song', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, albumKey: hit.album_rating_key, thumb: hit.thumb }
+  if (hit.kind === 'album')
+    return { kind: 'album', serverId, key: hit.rating_key, title: hit.title, artist: hit.subtitle, thumb: hit.thumb }
+  return {
+    kind: 'song',
+    serverId,
+    key: hit.rating_key,
+    title: hit.title,
+    artist: hit.subtitle,
+    albumKey: hit.album_rating_key,
+    thumb: hit.thumb,
+  }
 }
 
 function useDebounced(value: string, ms: number): string {
@@ -101,7 +111,7 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={keys}
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm"
+        className={`w-full ${fieldFrame} px-3 py-1.5 text-sm`}
       />
       {shown && (
         <div
@@ -145,7 +155,14 @@ function SearchField({ autoFocus = false, onDone, className = '' }: { autoFocus?
                         className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 ${i === at ? 'bg-surface-2' : ''}`}
                       >
                         {active && (
-                          <Artwork serverId={active.id} path={hit.thumb} title={hit.title} size={96} round={kind === 'artist'} className="size-8 shrink-0" />
+                          <Artwork
+                            serverId={active.id}
+                            path={hit.thumb}
+                            title={hit.title}
+                            size={96}
+                            round={kind === 'artist'}
+                            className="size-8 shrink-0"
+                          />
                         )}
                         <span className="min-w-0">
                           <span className="block truncate">{hit.title}</span>

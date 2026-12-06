@@ -13,7 +13,29 @@ import {
 import { Link, useNavigate } from 'react-router'
 import { imageUrl, useTracklists } from '../api/library'
 import { start as play } from '../player/engine'
-import { backRows, glarePosition, glareStyle, labelInset, mainColour, NO_COLOUR, plasticKind, plasticSleeve, recordInches, rgb, seeded, sleeveBack, sleeveScale, vinylLook, vinylOf, wearLevel, wearName, wearOverlay, wearRank, wornFilter, type Rgb } from '../albumArt'
+import {
+  backRows,
+  glarePosition,
+  glareStyle,
+  labelInset,
+  mainColour,
+  NO_COLOUR,
+  plasticKind,
+  plasticSleeve,
+  recordInches,
+  rgb,
+  seeded,
+  sleeveBack,
+  sleeveScale,
+  vinylLook,
+  vinylOf,
+  wearLevel,
+  wearName,
+  wearOverlay,
+  wearRank,
+  wornFilter,
+  type Rgb,
+} from '../albumArt'
 import { formatCount } from '../format'
 import { useReducedMotion } from '../motion'
 import { savedSpot, saveSpot } from '../flowSpots'
@@ -198,9 +220,7 @@ export function AlbumFlow({
     }
     const w = stage.clientWidth || 800
     const side =
-      mode === 'stage'
-        ? Math.round(Math.min(wide ? 380 : 320, Math.max(150, w * 0.34)))
-        : Math.round(Math.min(320, Math.max(180, w * 0.6)))
+      mode === 'stage' ? Math.round(Math.min(wide ? 380 : 320, Math.max(150, w * 0.34))) : Math.round(Math.min(320, Math.max(180, w * 0.6)))
     around.current = Math.min(30, Math.max(AROUND.stage[0], Math.ceil((w / 2 - side * LOOK.stageSpread) / (side * LOOK.stageGap)) + 2))
     const height = Math.round(side * (mode === 'stage' ? 1.62 : 2.15))
     const shading = Number(getComputedStyle(document.documentElement).getPropertyValue('--flow-shading')) || 1
@@ -475,7 +495,8 @@ export function AlbumFlow({
       }
       const [lo, hi] = rangeFor(pos.current)
       setRange((r) => (r[0] === lo && r[1] === hi ? r : [lo, hi]))
-      if (pos.current !== goal.current || dragging.current || flipAmt.current !== flipTo.current) frame.current = raf((t) => tickRef.current(t))
+      if (pos.current !== goal.current || dragging.current || flipAmt.current !== flipTo.current)
+        frame.current = raf((t) => tickRef.current(t))
       else {
         frame.current = 0
         lastTime.current = 0
@@ -560,7 +581,16 @@ export function AlbumFlow({
     if (backCache.has(key)) return backCache.get(key)!
     const colour = colours.get(a.rating_key)
     if (!colour || !listsSettled) return null
-    const url = sleeveBack({ seed: a.rating_key, colour, title: a.title, artist: a.artist_title, year: a.year, tracks: tracks.get(a.rating_key) ?? null, studio: studios.get(a.rating_key), scale: big ? 3 : 1 })
+    const url = sleeveBack({
+      seed: a.rating_key,
+      colour,
+      title: a.title,
+      artist: a.artist_title,
+      year: a.year,
+      tracks: tracks.get(a.rating_key) ?? null,
+      studio: studios.get(a.rating_key),
+      scale: big ? 3 : 1,
+    })
     if (url) backCache.set(key, url)
     return url
   }
@@ -638,11 +668,31 @@ export function AlbumFlow({
     if (open && front) navigate(`/library/albums/${front.rating_key}`)
     else if (!open) flipFront()
   }
-  const drag = useRef<{ x: number; y: number; id: number; from: number; on: number | null; moved: boolean; t: number; v: number; along: number } | null>(null)
+  const drag = useRef<{
+    x: number
+    y: number
+    id: number
+    from: number
+    on: number | null
+    moved: boolean
+    t: number
+    v: number
+    along: number
+  } | null>(null)
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const on = (e.target as HTMLElement).closest<HTMLElement>('[data-index]')
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, from: pos.current, on: on ? Number(on.dataset.index) : null, moved: false, t: performance.now(), v: 0, along: 0 }
+    drag.current = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      from: pos.current,
+      on: on ? Number(on.dataset.index) : null,
+      moved: false,
+      t: performance.now(),
+      v: 0,
+      along: 0,
+    }
   }
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = drag.current
@@ -790,7 +840,13 @@ export function AlbumFlow({
             // The flipped album's record: black, or in colour for a special edition.
             <div ref={lpRef} aria-hidden className="flow-lp" style={{ visibility: 'hidden' }}>
               <div style={{ background: recordLook(albums[flipped]!) }}>
-                <div className="flow-label" style={{ background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR), inset: `${labelInset(recordInches(albums[flipped]!.release_type))}%` }}>
+                <div
+                  className="flow-label"
+                  style={{
+                    background: rgb(colours.get(albums[flipped]!.rating_key) ?? NO_COLOUR),
+                    inset: `${labelInset(recordInches(albums[flipped]!.release_type))}%`,
+                  }}
+                >
                   <div className="absolute inset-[44%] rounded-full bg-black/85" />
                 </div>
               </div>
@@ -817,7 +873,16 @@ export function AlbumFlow({
               onClick={() => onWide(!wide)}
               className="flex size-8 items-center justify-center rounded-full bg-black/45 text-white/80 backdrop-blur hover:bg-black/60 hover:text-white"
             >
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg
+                viewBox="0 0 24 24"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
                 <path d={wide ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
               </svg>
             </button>
@@ -834,7 +899,15 @@ export function AlbumFlow({
           <Link
             to={`/library/albums/${album.rating_key}`}
             className="max-w-full truncate font-display text-lg font-semibold hover:underline"
-            {...menuProps({ kind: 'album', serverId, key: album.rating_key, title: album.title, artist: album.artist_title, artistKey: album.artist_rating_key, thumb: album.thumb })}
+            {...menuProps({
+              kind: 'album',
+              serverId,
+              key: album.rating_key,
+              title: album.title,
+              artist: album.artist_title,
+              artistKey: album.artist_rating_key,
+              thumb: album.thumb,
+            })}
           >
             {album.title}
           </Link>
@@ -860,7 +933,11 @@ export function AlbumFlow({
           )}
           {loaded && (
             <span>
-              {[album.year, album.release_type && album.release_type !== 'Album' ? album.release_type : null, `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`]
+              {[
+                album.year,
+                album.release_type && album.release_type !== 'Album' ? album.release_type : null,
+                `${formatCount(plays)} ${plays === 1 ? 'play' : 'plays'}`,
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
@@ -873,14 +950,23 @@ export function AlbumFlow({
             </Tooltip>
           )}
         </p>
-        {loaded && <RateStars serverId={serverId} ratingKey={album.rating_key} value={album.user_rating ?? null} label={`Rate ${album.title}`} size="size-4" />}
+        {loaded && (
+          <RateStars
+            serverId={serverId}
+            ratingKey={album.rating_key}
+            value={album.user_rating ?? null}
+            label={`Rate ${album.title}`}
+            size="size-4"
+          />
+        )}
       </div>
       {asking && (
         <Dialog title="Open the album, or flip it?" onClose={() => answer(null)} panelClassName="w-full max-w-md">
           <div className="space-y-4 text-sm">
             <p>
               A click opens the album’s page. A <strong>double click</strong> flips the cover round to its back showing its track list (the{' '}
-              <kbd className="rounded border border-border px-1">F</kbd> key does too; a click, <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
+              <kbd className="rounded border border-border px-1">F</kbd> key does too; a click,{' '}
+              <kbd className="rounded border border-border px-1">F</kbd> again or{' '}
               <kbd className="rounded border border-border px-1">Esc</kbd> flips it back).
             </p>
             <div className="flex flex-wrap gap-2">
@@ -1033,7 +1119,12 @@ function BackSongs({
   return (
     // (Only its tracks take a click: anywhere else on the back reaches the album, turning it
     // back to its front.)
-    <div className="pointer-events-none absolute z-[4000]" style={{ left: box.left, top: box.top, width: box.side, height: box.side }} role="list" aria-label={`${album.title}: its tracks`}>
+    <div
+      className="pointer-events-none absolute z-[4000]"
+      style={{ left: box.left, top: box.top, width: box.side, height: box.side }}
+      role="list"
+      aria-label={`${album.title}: its tracks`}
+    >
       {backRows(tracks.length).map(({ k, x, y, row, width }) => {
         const t = tracks[k]
         if (t.rating_key === undefined) return null
@@ -1099,7 +1190,11 @@ function JumpTo({ index, current, onJump }: { index: IndexEntry[]; current: numb
               onMouseEnter={() => rest(label)}
               onClick={() => position !== undefined && onJump(position)}
               className={`min-w-6 rounded px-1 py-0.5 text-xs font-medium tabular-nums ${
-                label === here ? 'bg-accent text-on-accent' : position === undefined ? 'text-muted/40' : 'text-muted hover:bg-surface-2 hover:text-text'
+                label === here
+                  ? 'bg-accent text-on-accent'
+                  : position === undefined
+                    ? 'text-muted/40'
+                    : 'text-muted hover:bg-surface-2 hover:text-text'
               }`}
             >
               {label}
@@ -1144,7 +1239,16 @@ function StepButton({ label, onClick, disabled, back = false }: { label: string;
       onClick={onClick}
       className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-muted hover:text-text disabled:opacity-40"
     >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d={back ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
       </svg>
     </button>
@@ -1174,7 +1278,7 @@ export function AlbumViewSwitch({
   views?: AlbumView[]
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
+    <div className="pop-seg inline-flex rounded-lg border border-border bg-surface-2 p-0.5" role="group" aria-label="Show the albums as">
       {VIEW_NAMES.filter(([view]) => !views || views.includes(view)).map(([view, name]) => (
         <Tooltip key={view} content={name}>
           <button
@@ -1184,7 +1288,16 @@ export function AlbumViewSwitch({
             onClick={() => onChange(view)}
             className={`flex h-full items-center rounded-md px-2 py-1.5 ${view === value ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
           >
-            <svg viewBox="0 0 24 24" className="size-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-[1.15rem]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d={VIEW_ICONS[view]} />
             </svg>
           </button>

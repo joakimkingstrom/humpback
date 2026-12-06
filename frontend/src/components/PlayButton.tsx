@@ -46,7 +46,7 @@ export function PlayButton({
           if (onPlay) onPlay()
           else void (kind ? playSample(serverId, kind, ratingKey) : playTrack(serverId, ratingKey))
         }}
-        className={`flex ${size} shrink-0 items-center justify-center rounded-full ${
+        className={`pop-outline flex ${size} shrink-0 items-center justify-center rounded-full ${
           playing ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text hover:bg-border'
         }`}
       >
@@ -58,7 +58,16 @@ export function PlayButton({
           </svg>
         ) : (
           // A note, not a play icon: a song's own play button is often beside it.
-          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
           </svg>
         )}

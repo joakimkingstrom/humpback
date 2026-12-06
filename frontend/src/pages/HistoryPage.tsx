@@ -10,14 +10,15 @@ function Summary({ summary }: { summary: Schemas['ListenSummary'] }) {
   const stats: [string, string][] = [
     ['Listens', formatCount(summary.total)],
     ['Since', summary.first_at ? formatDate(summary.first_at) : '–'],
-    ...Object.entries(summary.by_source).map(
-      ([source, n]): [string, string] => [`From ${SOURCES[source as keyof typeof SOURCES] ?? source}`, formatCount(n)],
-    ),
+    ...Object.entries(summary.by_source).map(([source, n]): [string, string] => [
+      `From ${SOURCES[source as keyof typeof SOURCES] ?? source}`,
+      formatCount(n),
+    ]),
   ]
   return (
     <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {stats.map(([label, value]) => (
-        <div key={label} className="rounded-2xl border border-border bg-surface px-4 py-3">
+        <div key={label} className="pop-card rounded-2xl border border-border bg-surface px-4 py-3">
           <dt className="text-xs text-muted">{label}</dt>
           <dd className="font-display text-xl font-bold tabular-nums">{value}</dd>
         </div>
@@ -63,8 +64,8 @@ export function ListensPage() {
       {items.length === 0 ? (
         <Card>
           <p className="text-sm text-muted">
-            No listens yet. Plays from your Plex servers are added every few minutes once a
-            library has synced, and you can import your Last.fm or ListenBrainz history on{' '}
+            No listens yet. Plays from your Plex servers are added every few minutes once a library has synced, and you can import your
+            Last.fm or ListenBrainz history on{' '}
             <Link to="/settings/export/history" className="text-accent underline">
               Settings → Export &amp; import → History
             </Link>

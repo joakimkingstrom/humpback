@@ -59,7 +59,8 @@ export function useMyNews() {
 export function useAddNewsFeed() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ url, everyone = false }: { url: string; everyone?: boolean }) => unwrap(api.POST('/api/news/feeds', { body: { url, everyone } })),
+    mutationFn: ({ url, everyone = false }: { url: string; everyone?: boolean }) =>
+      unwrap(api.POST('/api/news/feeds', { body: { url, everyone } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.all }),
   })
 }

@@ -38,12 +38,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderFlow(mode: FlowMode = 'stage', want = vi.fn(), list: ((typeof albums)[number] | null)[] = listOf(albums), remember?: string) {
+function renderFlow(
+  mode: FlowMode = 'stage',
+  want = vi.fn(),
+  list: ((typeof albums)[number] | null)[] = listOf(albums),
+  remember?: string,
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} want={want} remember={remember} />} />
+          <Route
+            path="/library/albums"
+            element={<AlbumFlow serverId={1} albums={list} total={120} mode={mode} want={want} remember={remember} />}
+          />
           <Route path="/library/albums/:key" element={<p>the album page</p>} />
         </Routes>
       </MemoryRouter>
@@ -165,7 +173,19 @@ it('jumps to a letter, lighting the one the album in front is under', () => {
         <Routes>
           <Route
             path="/library/albums"
-            element={<AlbumFlow serverId={1} albums={listOf(albums)} total={120} mode="crate" index={[{ label: 'B', position: 0 }, { label: 'P', position: 12 }, { label: 'R', position: 20 }]} />}
+            element={
+              <AlbumFlow
+                serverId={1}
+                albums={listOf(albums)}
+                total={120}
+                mode="crate"
+                index={[
+                  { label: 'B', position: 0 },
+                  { label: 'P', position: 12 },
+                  { label: 'R', position: 20 },
+                ]}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>
@@ -199,7 +219,15 @@ it('pops out the narrower jumps under a letter with many albums, a moment after 
                 mode="crate"
                 index={[
                   { label: 'B', position: 0 },
-                  { label: 'L', position: 12, parts: [{ label: 'LAB', position: 12 }, { label: 'LAC', position: 30 }, { label: 'LE', position: 44 }] },
+                  {
+                    label: 'L',
+                    position: 12,
+                    parts: [
+                      { label: 'LAB', position: 12 },
+                      { label: 'LAC', position: 30 },
+                      { label: 'LE', position: 44 },
+                    ],
+                  },
                 ]}
               />
             }
@@ -237,7 +265,9 @@ it('explains the first click: a click opens the album, a double click flips it',
   click(front())
   const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
   expect(dialog).toHaveTextContent(/double click/)
-  expect(dialog).toHaveTextContent('A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; a click, F again or Esc flips it back).')
+  expect(dialog).toHaveTextContent(
+    'A click opens the album’s page. A double click flips the cover round to its back showing its track list (the F key does too; a click, F again or Esc flips it back).',
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
   expect(screen.getByText('the album page')).toBeInTheDocument()
   expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
@@ -282,7 +312,10 @@ it('asks for the track list of a flipped album on the Stage (and not before)', a
 it('draws EPs and singles on smaller sleeves than albums', () => {
   const sizes = listOf(albums.map((a, i) => ({ ...a, release_type: i === 0 ? 'Single' : i === 1 ? 'EP' : 'Album' })))
   renderFlow('stage', vi.fn(), sizes)
-  const scale = (i: number) => (stage().querySelector<HTMLElement>(`[data-index="${i}"]`)!.style.transform.match(/scale\(([\d.]+)\)/) ?? [])[1]
+  const scale = (i: number) =>
+    (stage()
+      .querySelector<HTMLElement>(`[data-index="${i}"]`)!
+      .style.transform.match(/scale\(([\d.]+)\)/) ?? [])[1]
   expect(Number(scale(0))).toBeCloseTo(7 / 12, 3)
   expect(Number(scale(1))).toBeCloseTo(10 / 12, 3)
   expect(scale(2)).toBeUndefined() // a 12 inch is full size
@@ -329,7 +362,10 @@ it('goes straight back to where it was, before the album there has arrived', () 
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/library/albums']}>
         <Routes>
-          <Route path="/library/albums" element={<AlbumFlow serverId={1} albums={listOf(more)} total={120} mode="stage" want={vi.fn()} remember="long-list" />} />
+          <Route
+            path="/library/albums"
+            element={<AlbumFlow serverId={1} albums={listOf(more)} total={120} mode="stage" want={vi.fn()} remember="long-list" />}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

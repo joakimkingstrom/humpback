@@ -48,8 +48,8 @@ function Connection({ t }: { t: Tailscale }) {
         <Dialog title="Remove Plekstender from your tailnet?" onClose={() => setRemoving(false)} panelClassName="w-full max-w-md">
           <div className="space-y-3 text-sm">
             <p>
-              This signs Plekstender out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new
-              sign-in. Serve and Funnel stop with it.
+              This signs Plekstender out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new sign-in.
+              Serve and Funnel stop with it.
             </p>
             <p>
               Tailscale keeps it on your tailnet’s{' '}
@@ -59,8 +59,8 @@ function Connection({ t }: { t: Tailscale }) {
               as signed out: delete it there to remove it completely.
             </p>
             <p className="text-xs text-muted">
-              With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs it in again: take the key out, or stop
-              Tailscale’s container (<code>docker compose --profile tailscale stop tailscale</code>).
+              With <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, a restart signs it in again: take the key out, or stop Tailscale’s
+              container (<code>docker compose --profile tailscale stop tailscale</code>).
             </p>
             <div className="flex gap-2">
               <Button
@@ -95,18 +95,17 @@ export function TailscalePage() {
       <Card title="Tailscale isn’t running">
         <div className="space-y-3 text-sm">
           <p>
-            With Tailscale, Plekstender is on your tailnet at <code>https://plekstender.&lt;your tailnet&gt;.ts.net</code>, with
-            a proper HTTPS certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own
-            container, next to Plekstender’s:
+            With Tailscale, Plekstender is on your tailnet at <code>https://plekstender.&lt;your tailnet&gt;.ts.net</code>, with a proper
+            HTTPS certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own container, next to
+            Plekstender’s:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>
-              In the tailnet’s admin console, turn on <strong>MagicDNS</strong> and <strong>HTTPS certificates</strong> (DNS
-              page).
+              In the tailnet’s admin console, turn on <strong>MagicDNS</strong> and <strong>HTTPS certificates</strong> (DNS page).
             </li>
             <li>
-              Optionally, make an auth key (Settings → Keys) and set <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, so it
-              signs in by itself. <code>TAILSCALE_HOSTNAME</code> changes its name (plekstender).
+              Optionally, make an auth key (Settings → Keys) and set <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, so it signs in by
+              itself. <code>TAILSCALE_HOSTNAME</code> changes its name (plekstender).
             </li>
             <li>
               Start it: <code>docker compose --profile tailscale up -d</code>. Then come back here.
@@ -157,7 +156,13 @@ export function TailscalePage() {
       <Card title="Serve and Funnel">
         <div className="space-y-4 text-sm">
           <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-0.5" checked={t.serve} disabled={change.isPending} onChange={(e) => set(e.target.checked, false)} />
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={t.serve}
+              disabled={change.isPending}
+              onChange={(e) => set(e.target.checked, false)}
+            />
             <span>
               <span className="font-medium">Serve Plekstender on the tailnet</span>
               <span className="block text-xs text-muted">Over HTTPS, for the devices on your tailnet only.</span>
@@ -173,15 +178,13 @@ export function TailscalePage() {
             />
             <span>
               <span className="font-medium">Also on the internet (Funnel)</span>
-              <span className="block text-xs text-muted">
-                The same address, for anyone: people outside your tailnet can open it too.
-              </span>
+              <span className="block text-xs text-muted">The same address, for anyone: people outside your tailnet can open it too.</span>
             </span>
           </label>
           {!t.funnel_allowed && (
             <p className="text-xs text-muted">
-              Funnel needs the tailnet’s permission first: add the <code>funnel</code> attribute for this machine in the admin
-              console’s access controls (
+              Funnel needs the tailnet’s permission first: add the <code>funnel</code> attribute for this machine in the admin console’s
+              access controls (
               <a href="https://tailscale.com/kb/1223/funnel" target="_blank" rel="noopener noreferrer" className="underline">
                 how
               </a>
@@ -190,8 +193,8 @@ export function TailscalePage() {
           )}
           {t.funnel && (
             <Notice tone="warn">
-              Plekstender’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the Plex accounts allowed in
-              Settings → Users &amp; access can sign in.
+              Plekstender’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the Plex accounts allowed in Settings →
+              Users &amp; access can sign in.
             </Notice>
           )}
           {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}

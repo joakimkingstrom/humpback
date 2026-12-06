@@ -68,7 +68,7 @@ describe('AppearancePage', () => {
       const path = new URL(input.url).pathname
       if (path === '/api/auth/me/preferences') {
         const body = await input.clone().json()
-        return new Response(JSON.stringify({ ...responses['/api/auth/me'] as object, preferences: body }), {
+        return new Response(JSON.stringify({ ...(responses['/api/auth/me'] as object), preferences: body }), {
           headers: { 'content-type': 'application/json' },
         })
       }
@@ -89,7 +89,21 @@ describe('AppearancePage', () => {
     expect(await screen.findByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true')
     await vi.waitFor(async () => {
       const put = fetchMock.mock.calls.find(([r]) => r.method === 'PUT')
-      expect(await put![0].clone().json()).toEqual({ accent: '#3e63dd', skip_threshold: 80, phone_start: 'rate', theme: null, achievements: true, lyrics_icons: false, track_previews: false, instance_notifications: true, cover_source: 'deezer', cover_tabs: [], square_covers: false, cover_colours: false })
+      expect(await put![0].clone().json()).toEqual({
+        accent: '#3e63dd',
+        skip_threshold: 80,
+        phone_start: 'rate',
+        theme: null,
+        style: null,
+        achievements: true,
+        lyrics_icons: false,
+        track_previews: false,
+        instance_notifications: true,
+        cover_source: 'deezer',
+        cover_tabs: [],
+        square_covers: false,
+        cover_colours: false,
+      })
     })
   })
 })

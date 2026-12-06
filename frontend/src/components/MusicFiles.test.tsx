@@ -54,9 +54,25 @@ describe('Music files', () => {
         matched: 4188,
         errors: 3,
         active: null,
-        last: { id: 2, status: 'succeeded', progress: {}, stats: { videos: 3 }, error: null, created_at: new Date().toISOString(), finished_at: new Date().toISOString() },
+        last: {
+          id: 2,
+          status: 'succeeded',
+          progress: {},
+          stats: { videos: 3 },
+          error: null,
+          created_at: new Date().toISOString(),
+          finished_at: new Date().toISOString(),
+        },
       },
-      'POST /api/servers/1/files/scans': { id: 3, status: 'queued', progress: {}, stats: {}, error: null, created_at: new Date().toISOString(), finished_at: null },
+      'POST /api/servers/1/files/scans': {
+        id: 3,
+        status: 'queued',
+        progress: {},
+        stats: {},
+        error: null,
+        created_at: new Date().toISOString(),
+        finished_at: null,
+      },
     })
     expect(await screen.findByText(/4,210 files, 4,188 of them Plex tracks/)).toBeInTheDocument()
     expect(screen.getByText(/3 couldn't be read/)).toBeInTheDocument()
@@ -70,9 +86,61 @@ describe('Music files', () => {
       'GET /api/servers/1/files/albums/200': {
         scanned: true,
         tracks: [
-          { rating_key: 300, disc: 1, number: 2, plex: plex('Paranoid Android', 2), file: 'Radiohead/OK Computer/02.flac', format: 'flac', duration_ms: 383_000, has_cover: true, tags: { title: 'Paranoid Android', artist: 'Radiohead', album: 'OK Computer', albumartist: 'Radiohead', track: 2, date: '1997', genre: ['Rock'] }, error: null, differences: [] },
-          { rating_key: 301, disc: 1, number: 6, plex: plex('Karma Police', 6), file: 'Radiohead/OK Computer/06.flac', format: 'flac', duration_ms: 261_000, has_cover: false, tags: { title: 'Karma Police (Live)', artist: 'Radiohead', album: 'OK Computer', albumartist: 'Radiohead', track: 6, date: '1997', genre: ['Rock'] }, error: null, differences: ['title'] },
-          { rating_key: 303, disc: 1, number: 11, plex: plex('Lucky', 11), file: null, format: null, duration_ms: null, has_cover: false, tags: {}, error: null, differences: [] },
+          {
+            rating_key: 300,
+            disc: 1,
+            number: 2,
+            plex: plex('Paranoid Android', 2),
+            file: 'Radiohead/OK Computer/02.flac',
+            format: 'flac',
+            duration_ms: 383_000,
+            has_cover: true,
+            tags: {
+              title: 'Paranoid Android',
+              artist: 'Radiohead',
+              album: 'OK Computer',
+              albumartist: 'Radiohead',
+              track: 2,
+              date: '1997',
+              genre: ['Rock'],
+            },
+            error: null,
+            differences: [],
+          },
+          {
+            rating_key: 301,
+            disc: 1,
+            number: 6,
+            plex: plex('Karma Police', 6),
+            file: 'Radiohead/OK Computer/06.flac',
+            format: 'flac',
+            duration_ms: 261_000,
+            has_cover: false,
+            tags: {
+              title: 'Karma Police (Live)',
+              artist: 'Radiohead',
+              album: 'OK Computer',
+              albumartist: 'Radiohead',
+              track: 6,
+              date: '1997',
+              genre: ['Rock'],
+            },
+            error: null,
+            differences: ['title'],
+          },
+          {
+            rating_key: 303,
+            disc: 1,
+            number: 11,
+            plex: plex('Lucky', 11),
+            file: null,
+            format: null,
+            duration_ms: null,
+            has_cover: false,
+            tags: {},
+            error: null,
+            differences: [],
+          },
         ],
       },
     })
@@ -89,7 +157,19 @@ describe('Music files', () => {
       'GET /api/servers/1/files/albums/200': {
         scanned: true,
         tracks: [
-          { rating_key: 301, disc: 1, number: 6, plex: plex('Karma Police', 6), file: 'Radiohead/OK Computer/06.flac', format: 'flac', duration_ms: 261_000, has_cover: false, tags: { title: 'Karma Police (Live)' }, error: null, differences: ['title'] },
+          {
+            rating_key: 301,
+            disc: 1,
+            number: 6,
+            plex: plex('Karma Police', 6),
+            file: 'Radiohead/OK Computer/06.flac',
+            format: 'flac',
+            duration_ms: 261_000,
+            has_cover: false,
+            tags: { title: 'Karma Police (Live)' },
+            error: null,
+            differences: ['title'],
+          },
         ],
       },
     }
@@ -107,6 +187,9 @@ describe('Music files', () => {
     renderWith(<AlbumFiles serverId={1} albumKey={200} />, {
       'GET /api/servers/1/files/albums/200': { scanned: false, tracks: [] },
     })
-    expect(await screen.findByRole('link', { name: 'Settings → Music files → Folder scan' })).toHaveAttribute('href', '/settings/files/scan')
+    expect(await screen.findByRole('link', { name: 'Settings → Music files → Folder scan' })).toHaveAttribute(
+      'href',
+      '/settings/files/scan',
+    )
   })
 })

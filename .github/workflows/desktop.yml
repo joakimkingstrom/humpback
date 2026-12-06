@@ -1,0 +1,182 @@
+name: Desktop app
+
+# The desktop app (clients/desktop): checked on every pull request and push that touches it,
+# built for macOS, Windows and Linux, and released from main.
+#
+# Its releases are its own: tagged desktop-v<version> (the version in clients/desktop/package.json),
+# never marked latest. The server's releases are v<version> and are latest, and the website
+# reads openapi.json from the latest one. ci.yml skips a push that only changes clients/ or this
+# file, so the desktop app never sets off a server image or a server release.
+#
+# A release is made when main has a desktop version that has no release yet (raise the version
+# in package.json to release), or by hand: Actions -> Desktop app -> Run workflow, on main.
+#
+# Signing: with these secrets the builds are signed (and notarised for macOS); without them they
+# aren't (macOS and Windows warn the first time they're opened). See clients/desktop/README.md.
+#   MAC_CERTIFICATE (a .p12 as base64), MAC_CERTIFICATE_PASSWORD, APPLE_ID,
+#   APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID; WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD
+on:
+  pull_request:
+    paths:
+      - clients/desktop/**
+      - .github/workflows/desktop.yml
+  push:
+    branches: [main, staging]
+    paths:
+      - clients/desktop/**
+      - .github/workflows/desktop.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    working-directory: clients/desktop
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: clients/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: mac
+          - os: windows-latest
+            name: windows
+          - os: ubuntu-latest
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: clients/desktop/package-lock.json
+      - run: npm ci
+      # Signed only on pushes to main (pull requests, even the repository's own, get no secrets
+      # here), and only when the secrets are there.
+      - name: Build
+        shell: bash
+        env:
+          SIGN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          # (electron-builder reads its own names for these: only what's set is passed on, so an
+          # unset secret means an unsigned build rather than a failed one.)
+          export CSC_IDENTITY_AUTO_DISCOVERY=false
+          if [ "$SIGN" = true ]; then
+            if [ "$RUNNER_OS" = macOS ] && [ -n "$MAC_CERTIFICATE" ]; then
+              export CSC_LINK="$MAC_CERTIFICATE" CSC_KEY_PASSWORD="$MAC_CERTIFICATE_PASSWORD"
+              unset CSC_IDENTITY_AUTO_DISCOVERY
+              if [ -z "$APPLE_ID" ]; then unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; fi
+            fi
+            if [ "$RUNNER_OS" = Windows ] && [ -n "$WINDOWS_CERTIFICATE" ]; then
+              export CSC_LINK="$WINDOWS_CERTIFICATE" CSC_KEY_PASSWORD="$WINDOWS_CERTIFICATE_PASSWORD"
+              unset CSC_IDENTITY_AUTO_DISCOVERY
+            fi
+          fi
+          if [ -z "${CSC_LINK:-}" ]; then unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; fi
+          unset MAC_CERTIFICATE MAC_CERTIFICATE_PASSWORD WINDOWS_CERTIFICATE WINDOWS_CERTIFICATE_PASSWORD
+          npm run dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.name }}
+          # (The installers and archives, and what the app updates from: latest*.yml and the
+          # blockmaps that let it fetch only what changed. Not the unpacked app folders.)
+          path: |
+            clients/desktop/release/*.dmg
+            clients/desktop/release/*.zip
+            clients/desktop/release/*.exe
+            clients/desktop/release/*.AppImage
+            clients/desktop/release/*.deb
+            clients/desktop/release/*.blockmap
+            clients/desktop/release/latest*.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release and its tag
+    concurrency:
+      group: desktop-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "desktop-v$version" > /dev/null 2>&1; then
+            echo "desktop-v$version is already released: raise the version in package.json for a new one." >> "$GITHUB_STEP_SUMMARY"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      - if: steps.version.outputs.released != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: clients/desktop/out
+          merge-multiple: true
+      # Releases are immutable once published: made as a draft with everything attached, then
+      # published. Never `latest` (that's the server's).
+      - if: steps.version.outputs.released != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="desktop-v$VERSION"
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$tag" --yes
+          fi
+          cat > notes.md <<EOF
+          Plekstender for desktop $VERSION: your server's Play in an app of its own, with shortcuts that work from anywhere, notifications and the tray (the menu bar on a Mac).
+
+          - **macOS** (Apple silicon and Intel): the .dmg
+          - **Windows**: the -windows-setup.exe
+          - **Linux**: the .AppImage, or the .deb for Debian and Ubuntu (x64 and arm64)
+
+          It needs a Plekstender server: the first time it opens, it asks for its address.
+          EOF
+          gh release create "$tag" out/* --draft --latest=false --target "$SHA" --title "Plekstender for desktop $VERSION" --notes-file notes.md
+          gh release edit "$tag" --draft=false --latest=false

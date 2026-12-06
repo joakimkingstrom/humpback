@@ -37,8 +37,19 @@ export function useShareLinks(all = false) {
 /** What a mix tape or a CD has (made from a playlist: its id is the link's rating key). */
 export type MixParts = { songs: number[]; look: Schemas['MixLook']; picture: string | null }
 
-export function makeShareLink(serverId: number, kind: ShareKind, ratingKey: number, expiry: NonNullable<Expiry>, mix?: MixParts): Promise<ShareLink> {
-  return unwrap(api.POST('/api/servers/{server_id}/shares', { params: { path: { server_id: serverId } }, body: { kind, rating_key: ratingKey, expiry, ...mix } }))
+export function makeShareLink(
+  serverId: number,
+  kind: ShareKind,
+  ratingKey: number,
+  expiry: NonNullable<Expiry>,
+  mix?: MixParts,
+): Promise<ShareLink> {
+  return unwrap(
+    api.POST('/api/servers/{server_id}/shares', {
+      params: { path: { server_id: serverId } },
+      body: { kind, rating_key: ratingKey, expiry, ...mix },
+    }),
+  )
 }
 
 export function revokeShareLink(id: number): Promise<void> {

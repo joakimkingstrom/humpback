@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
 import { Wordmark } from '../components/Layout'
 import { Button, Notice, Spinner } from '../components/ui'
+import { fieldFrame } from '../components/looks'
 import { useTheme } from '../theme'
 
 function safeRedirect(state: unknown): string {
@@ -17,7 +18,7 @@ function LoginShell({ children }: { children: React.ReactNode }) {
   useTheme()
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 text-center">
+      <div className="w-full max-w-sm pop-card rounded-2xl border border-border bg-surface p-8 text-center">
         <div className="mb-2 flex justify-center">
           <Wordmark size="text-3xl" />
         </div>
@@ -50,7 +51,11 @@ export function LoginPage() {
           <div className="flex items-center justify-center gap-3 text-sm text-muted">
             <Spinner small /> Waiting for Plex…
           </div>
-          <p className="text-xs text-muted">Finish signing in in the Plex window.</p>
+          <p className="text-xs text-muted">
+            {state.where === 'browser'
+              ? 'Finish signing in to Plex in your browser, then come back here.'
+              : 'Finish signing in in the Plex window.'}
+          </p>
           <Button variant="ghost" onClick={cancel}>
             Cancel
           </Button>
@@ -62,9 +67,9 @@ export function LoginPage() {
           {unclaimed && (
             <div className="space-y-2 text-left text-sm">
               <p className="text-muted">
-                This Plekstender hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from
-                the web app’s log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or
-                open the frontend container’s log in your Docker tool.
+                This Plekstender hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from the web app’s
+                log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend container’s
+                log in your Docker tool.
               </p>
               <label htmlFor={codeId} className="block font-medium">
                 Setup code
@@ -77,7 +82,7 @@ export function LoginPage() {
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono tracking-wider"
+                className={`w-full ${fieldFrame} px-3 py-2 font-mono tracking-wider`}
               />
             </div>
           )}
@@ -100,8 +105,11 @@ export function LoginPage() {
 export function LoginCallbackPage() {
   const navigate = useNavigate()
   const [message, setMessage] = useState<{ tone: 'warn' | 'error'; text: string } | null>(null)
+  // Signing in for the desktop app: the app finishes it, not this browser.
+  const forApp = useSearchParams()[0].get('in') === 'app'
 
   useEffect(() => {
+    if (forApp) return
     let cancelled = false
     async function finish(attempt: number) {
       try {
@@ -133,7 +141,17 @@ export function LoginCallbackPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [navigate, forApp])
+
+  if (forApp)
+    return (
+      <LoginShell>
+        <div className="space-y-2">
+          <p className="font-medium">You’re signed in to Plex.</p>
+          <p className="text-sm text-muted">Go back to Plekstender’s app: it carries on from here. You can close this tab.</p>
+        </div>
+      </LoginShell>
+    )
 
   return (
     <LoginShell>

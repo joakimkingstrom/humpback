@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 const KEY = ['admin', 'musicbrainz'] as const
 // An email address or a web page (what the server accepts).
@@ -23,9 +24,9 @@ export function MusicBrainzContactCard() {
     <Card title="Contact for MusicBrainz">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Plekstender asks it nothing until
-          there's one: covers, new releases, band members and identifying files wait for it. An email address or a web
-          page; it's sent only to MusicBrainz, with each request.
+          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Plekstender asks it nothing until there's one: covers,
+          new releases, band members and identifying files wait for it. An email address or a web page; it's sent only to MusicBrainz, with
+          each request.
         </p>
         {current.isPending ? (
           <Spinner small />
@@ -39,8 +40,8 @@ export function MusicBrainzContactCard() {
               </>
             ) : current.data.source === 'environment' ? (
               <>
-                Using MUSICBRAINZ_CONTACT from the environment: <span className="font-medium">{current.data.contact}</span>. One
-                saved here takes precedence.
+                Using MUSICBRAINZ_CONTACT from the environment: <span className="font-medium">{current.data.contact}</span>. One saved here
+                takes precedence.
               </>
             ) : null}
           </p>
@@ -73,7 +74,7 @@ export function MusicBrainzContactCard() {
                 setValue(e.target.value)
               }}
               placeholder="you@example.com or https://…"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full ${fieldClass}`}
             />
           </label>
           <Button type="submit" variant="primary" disabled={!valid} busy={save.isPending && save.variables !== null}>

@@ -5,20 +5,50 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AlbumPage } from './LibraryPage'
 
 const summary = (key: number, title: string, year: number, release_type = 'Album') => ({
-  rating_key: key, title, year, thumb: null, user_rating: null, plays: 0, popularity: null, critic_rating: null,
-  track_count: 10, release_type, lyrics: null,
+  rating_key: key,
+  title,
+  year,
+  thumb: null,
+  user_rating: null,
+  plays: 0,
+  popularity: null,
+  critic_rating: null,
+  track_count: 10,
+  release_type,
+  lyrics: null,
 })
 // As the artist page lists them: albums oldest first, then EPs (an EP older than all the albums too).
 const albums = [summary(200, 'Pablo Honey', 1993), summary(201, 'The Bends', 1995), summary(205, 'Drill', 1992, 'EP')]
 const listens = { listens: 0, first_at: null, last_at: null, years: [], songs: [], artist_keys: [], album_key: null }
 const highAndDry = {
-  rating_key: 2011, title: 'High and Dry', original_title: null, disc: 1, number: 2, duration_ms: 257_000, popularity: 900,
-  user_rating: null, plays: 4, album_rating_key: 201, album_title: 'The Bends', album_thumb: null, listens: 0, seen_live: 0,
+  rating_key: 2011,
+  title: 'High and Dry',
+  original_title: null,
+  disc: 1,
+  number: 2,
+  duration_ms: 257_000,
+  popularity: 900,
+  user_rating: null,
+  plays: 4,
+  album_rating_key: 201,
+  album_title: 'The Bends',
+  album_thumb: null,
+  listens: 0,
+  seen_live: 0,
   lyrics: null,
 }
 const version = (key: number, title: string, album: number, album_title: string, year: number, release_type: string, current: boolean) => ({
-  rating_key: key, title, album_rating_key: album, album_title, album_thumb: null, year, release_type, duration_ms: 257_000,
-  user_rating: null, plays: current ? 4 : 0, current,
+  rating_key: key,
+  title,
+  album_rating_key: album,
+  album_title,
+  album_thumb: null,
+  year,
+  release_type,
+  duration_ms: 257_000,
+  user_rating: null,
+  plays: current ? 4 : 0,
+  current,
 })
 
 let owner = false
@@ -36,50 +66,176 @@ beforeEach(() => {
       if (album) {
         if (album[1] === '211')
           return json({
-            ...summary(211, 'Hail to the Thief', 2003), thumb: '/library/metadata/211/thumb/1', video: '/api/servers/1/library/albums/211/video',
-            summary: null, released: null, studio: null, artist_rating_key: 100, artist_title: 'Radiohead', tags: [], tracks: [], your_listens: listens,
+            ...summary(211, 'Hail to the Thief', 2003),
+            thumb: '/library/metadata/211/thumb/1',
+            video: '/api/servers/1/library/albums/211/video',
+            summary: null,
+            released: null,
+            studio: null,
+            artist_rating_key: 100,
+            artist_title: 'Radiohead',
+            tags: [],
+            tracks: [],
+            your_listens: listens,
           })
         if (album[1] === '209')
           return json({
-            ...summary(209, 'I Might Be Wrong', 2001, 'Live'), summary: null, released: null, studio: null, artist_rating_key: 100,
-            artist_title: 'Radiohead', tags: [], tracks: [], your_listens: listens, sources_unmatched: 2,
+            ...summary(209, 'I Might Be Wrong', 2001, 'Live'),
+            summary: null,
+            released: null,
+            studio: null,
+            artist_rating_key: 100,
+            artist_title: 'Radiohead',
+            tags: [],
+            tracks: [],
+            your_listens: listens,
+            sources_unmatched: 2,
             song_sources: [
-              { rating_key: 205, title: 'Drill', artist: 'Radiohead', year: 1992, thumb: null, release_type: 'EP', songs: 1, tracks: [{ rating_key: 2093, title: 'Thinking About You (Live)', disc: 1, number: 3 }] },
-              { rating_key: 201, title: 'The Bends', artist: 'Radiohead', year: 1995, thumb: null, release_type: 'Album', songs: 4, tracks: [] },
+              {
+                rating_key: 205,
+                title: 'Drill',
+                artist: 'Radiohead',
+                year: 1992,
+                thumb: null,
+                release_type: 'EP',
+                songs: 1,
+                tracks: [{ rating_key: 2093, title: 'Thinking About You (Live)', disc: 1, number: 3 }],
+              },
+              {
+                rating_key: 201,
+                title: 'The Bends',
+                artist: 'Radiohead',
+                year: 1995,
+                thumb: null,
+                release_type: 'Album',
+                songs: 4,
+                tracks: [],
+              },
             ],
           })
         if (album[1] === '210')
           return json({
-            ...summary(210, 'Trip-Hop Classics', 2005, 'Compilation'), summary: null, released: null, studio: null, artist_rating_key: 104,
-            artist_title: 'Various Artists', tags: [], tracks: [], your_listens: listens, sources_unmatched: 1,
+            ...summary(210, 'Trip-Hop Classics', 2005, 'Compilation'),
+            summary: null,
+            released: null,
+            studio: null,
+            artist_rating_key: 104,
+            artist_title: 'Various Artists',
+            tags: [],
+            tracks: [],
+            your_listens: listens,
+            sources_unmatched: 1,
             song_sources: [
-              { rating_key: 300, title: 'Dummy', artist: 'Portishead', year: 1994, thumb: null, release_type: 'Album', songs: 2, tracks: [{ rating_key: 2101, title: 'Glory Box', disc: 1, number: 1 }, { rating_key: 2104, title: 'Sour Times', disc: 1, number: 4 }] },
-              { rating_key: 301, title: 'Mezzanine', artist: 'Massive Attack', year: 1998, thumb: null, release_type: 'Album', songs: 1, tracks: [{ rating_key: 2102, title: 'Teardrop', disc: 1, number: 2 }] },
+              {
+                rating_key: 300,
+                title: 'Dummy',
+                artist: 'Portishead',
+                year: 1994,
+                thumb: null,
+                release_type: 'Album',
+                songs: 2,
+                tracks: [
+                  { rating_key: 2101, title: 'Glory Box', disc: 1, number: 1 },
+                  { rating_key: 2104, title: 'Sour Times', disc: 1, number: 4 },
+                ],
+              },
+              {
+                rating_key: 301,
+                title: 'Mezzanine',
+                artist: 'Massive Attack',
+                year: 1998,
+                thumb: null,
+                release_type: 'Album',
+                songs: 1,
+                tracks: [{ rating_key: 2102, title: 'Teardrop', disc: 1, number: 2 }],
+              },
             ],
           })
         const al = albums.find((a) => a.rating_key === Number(album[1]))!
         const tracks = al.rating_key === 201 ? [highAndDry] : []
-        return json({ ...al, summary: null, released: null, studio: null, artist_rating_key: 100, artist_title: 'Radiohead', tags: [], tracks, your_listens: listens })
+        return json({
+          ...al,
+          summary: null,
+          released: null,
+          studio: null,
+          artist_rating_key: 100,
+          artist_title: 'Radiohead',
+          tags: [],
+          tracks,
+          your_listens: listens,
+        })
       }
       if (url.pathname === '/api/servers/1/library/tracks/2011/versions')
         return json({
-          title: 'High and Dry', artist: 'Radiohead',
+          title: 'High and Dry',
+          artist: 'Radiohead',
           versions: [
             version(2011, 'High and Dry', 201, 'The Bends', 1995, 'Album', true),
             version(2091, 'High and Dry (Live)', 209, 'I Might Be Wrong', 2001, 'Live', false),
           ],
         })
       if (url.pathname === '/api/servers/1/library/artists/100')
-        return json({ ...summary(100, 'Radiohead', 0), album_count: 3, summary: null, art: null, country: null, tags: [], similar: [], albums, top_tracks: [], your_listens: listens })
-      if (url.pathname === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: owner, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', email: null, thumb_url: null, is_admin: owner, preferences: { cover_source: 'deezer', track_previews: previews } })
+        return json({
+          ...summary(100, 'Radiohead', 0),
+          album_count: 3,
+          summary: null,
+          art: null,
+          country: null,
+          tags: [],
+          similar: [],
+          albums,
+          top_tracks: [],
+          your_listens: listens,
+        })
+      if (url.pathname === '/api/servers')
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: owner,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
+      if (url.pathname === '/api/auth/me')
+        return json({
+          id: 1,
+          username: 'me',
+          email: null,
+          thumb_url: null,
+          is_admin: owner,
+          preferences: { cover_source: 'deezer', track_previews: previews },
+        })
       // Its files aren't part of this.
       if (url.pathname.includes('/files')) return new Response('{}', { status: 403, headers: { 'content-type': 'application/json' } })
       if (url.pathname === '/api/servers/1/artwork/albums/sources') return json({ sources: ['deezer'] })
       if (url.pathname === '/api/servers/1/artwork/albums/211')
-        return json({ rating_key: 211, title: 'Hail to the Thief', artist: 'Radiohead', year: 2003, thumb: '/library/metadata/211/thumb/1', width: 500, height: 500, state: 'low', kept: false, source: null, applied_at: null, added_at: null })
+        return json({
+          rating_key: 211,
+          title: 'Hail to the Thief',
+          artist: 'Radiohead',
+          year: 2003,
+          thumb: '/library/metadata/211/thumb/1',
+          width: 500,
+          height: 500,
+          state: 'low',
+          kept: false,
+          source: null,
+          applied_at: null,
+          added_at: null,
+        })
       if (url.pathname === '/api/servers/1/artwork/albums/211/candidates') return json({ candidates: [], note: null })
-      if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      if (url.pathname === '/api/servers/1/sync')
+        return json({
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 1, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        })
       return json([])
     }),
   )
@@ -197,7 +353,11 @@ it('shows where a compilation’s tracks come from, each release artist first', 
   fireEvent.click(releases[0])
   expect(releases[0]).toHaveAttribute('aria-expanded', 'true')
   const songs = screen.getByRole('list', { name: 'Tracks from Portishead · Dummy' })
-  expect(within(songs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Glory Box', '4Sour Times'])
+  expect(
+    within(songs)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['1Glory Box', '4Sour Times'])
   fireEvent.click(releases[0])
   expect(screen.queryByRole('list', { name: 'Tracks from Portishead · Dummy' })).not.toBeInTheDocument()
   expect(screen.getByText(/1 of 4 tracks aren’t on another album, EP, or single in the library/)).toBeInTheDocument()

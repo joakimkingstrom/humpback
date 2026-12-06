@@ -63,7 +63,10 @@ export function Stepper({
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, (valid ? value : min) + delta)))
   const button = 'flex w-8 items-center justify-center text-muted hover:text-text disabled:opacity-30'
   return (
-    <span className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border focus-within:border-accent'}`}>
+    <span
+      // (A field's frame, in Pop too; a wrong number keeps its red.)
+      className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'pop-field border-border focus-within:border-accent'}`}
+    >
       <button type="button" className={button} onClick={() => step(-1)} disabled={valid && value <= min} aria-label={`Decrease ${label}`}>
         −
       </button>
@@ -144,21 +147,72 @@ const SWATCHES = [
   '#ffffff', '#d4d4d4', '#8a8a8a', '#3a3a3a', '#000000',
   '#f2ad45', '#d9821a', '#e5484d', '#e93d82', '#8e4ec6',
   '#3e63dd', '#0090ff', '#12a594', '#30a46c', '#ffc53d',
-]  // prettier-ignore
+] // prettier-ignore
 
-/** A colour button that opens preset swatches and a hex field (no browser colour dialog). */
-export function ColorPicker({
-  value,
-  onChange,
-  label,
-}: {
-  value: string
-  onChange: (hex: string) => void
-  label: string
-}) {
+/** A colour as hue (0–360), saturation and brightness (0–1): what the picker moves. */
+type Hsv = { h: number; s: number; v: number }
+
+function toHsv(hex: string): Hsv {
+  let x = hex.trim().replace(/^#/, '')
+  if (x.length === 3) x = [...x].map((c) => c + c).join('')
+  if (!/^[0-9a-f]{6}$/i.test(x)) return { h: 0, s: 0, v: 1 }
+  const n = Number.parseInt(x, 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => c / 255)
+  const max = Math.max(r, g, b)
+  const d = max - Math.min(r, g, b)
+  const h = !d ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max }
+}
+
+function toHex({ h, s, v }: Hsv): string {
+  const part = (k: number) => {
+    const n = (k + h / 60) % 6
+    return v - v * s * Math.max(0, Math.min(n, 4 - n, 1))
+  }
+  return `#${[part(5), part(3), part(1)]
+    .map((c) =>
+      Math.round(c * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
+const within = (x: number) => Math.min(1, Math.max(0, x))
+
+/** Follows a press and a drag over an element: where the pointer is, 0–1 across and down, and
+ * when it's let go. */
+function follow(e: React.PointerEvent<HTMLElement>, at: (x: number, y: number) => void, done: () => void) {
+  const el = e.currentTarget
+  const box = el.getBoundingClientRect()
+  const place = (p: { clientX: number; clientY: number }) =>
+    at(within((p.clientX - box.left) / (box.width || 1)), within((p.clientY - box.top) / (box.height || 1)))
+  place(e)
+  el.setPointerCapture?.(e.pointerId)
+  const move = (p: PointerEvent) => place(p)
+  const up = () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', up)
+    el.removeEventListener('pointercancel', up)
+    done()
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', up)
+  el.addEventListener('pointercancel', up)
+}
+
+const KNOB =
+  'pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.45)]'
+
+/** A colour button that opens preset swatches and a picker of our own for any other colour:
+ * saturation and brightness in a square, the hue in a bar (no browser colour dialog). A drag
+ * sets the colour when it's let go; the arrow keys set it as they go. */
+export function ColorPicker({ value, onChange, label }: { value: string; onChange: (hex: string) => void; label: string }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [text, setText] = useState(value)
+  const [hsv, setHsv] = useState(() => toHsv(value))
+  // (The colour as it's dragged: kept for when the drag ends, between renders.)
+  const latest = useRef(hsv)
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -170,10 +224,30 @@ export function ColorPicker({
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const commit = (hex: string) => {
-    const clean = hex.trim().startsWith('#') ? hex.trim() : `#${hex.trim()}`
-    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(clean)) onChange(clean.toLowerCase())
+  const move = (next: Hsv) => {
+    latest.current = next
+    setHsv(next)
   }
+  const commit = () => {
+    const hex = toHex(latest.current)
+    if (hex !== value.toLowerCase()) onChange(hex)
+  }
+  const nudge = (next: Hsv) => {
+    move(next)
+    commit()
+  }
+  const keys = (e: React.KeyboardEvent, step: Partial<Record<string, Partial<Hsv>>>) => {
+    const by = step[e.key]
+    if (!by) return
+    e.preventDefault()
+    const big = e.shiftKey ? 5 : 1
+    nudge({
+      h: (((hsv.h + (by.h ?? 0) * big) % 360) + 360) % 360,
+      s: within(hsv.s + (by.s ?? 0) * big),
+      v: within(hsv.v + (by.v ?? 0) * big),
+    })
+  }
+  const shown = toHex(hsv)
 
   return (
     <div ref={root} className="relative inline-block">
@@ -183,13 +257,13 @@ export function ColorPicker({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => {
-          setText(value)
+          move(toHsv(value))
           setOpen(!open)
         }}
-        // (The colour itself: no code beside it. The field inside gives the code.)
-        className="flex h-9 w-11 items-center justify-center rounded-lg border border-border bg-surface-2 hover:border-muted"
+        // (The colour itself: no code beside it.)
+        className="pop-field flex h-9 w-11 items-center justify-center rounded-lg border border-border bg-surface-2 hover:border-muted"
       >
-        <span className="size-6 rounded border border-border" style={{ background: value }} />
+        <span className="pop-outline size-6 rounded border border-border" style={{ background: value }} />
       </button>
       {open && (
         <div
@@ -197,7 +271,7 @@ export function ColorPicker({
           role="dialog"
           aria-label={label}
           onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-          className="absolute left-0 z-40 mt-1 w-52 space-y-2 rounded-xl border border-border bg-surface p-3 shadow-xl"
+          className="absolute left-0 z-40 mt-1 w-52 space-y-3 rounded-xl border border-border bg-surface p-3 shadow-xl"
         >
           <div className="grid grid-cols-5 gap-1.5">
             {SWATCHES.map((hex) => (
@@ -210,23 +284,45 @@ export function ColorPicker({
                   onChange(hex)
                   setOpen(false)
                 }}
-                className={`aspect-square rounded-md border ${hex === value.toLowerCase() ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : 'border-border'}`}
+                className={`pop-pick aspect-square rounded-md border ${hex === value.toLowerCase() ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : 'border-border'}`}
                 style={{ background: hex }}
               />
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs">
-            Hex
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onBlur={() => commit(text)}
-              onKeyDown={(e) => e.key === 'Enter' && (commit(text), setOpen(false))}
-              maxLength={7}
-              spellCheck={false}
-              className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 font-mono"
-            />
-          </label>
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="Saturation and brightness"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(hsv.v * 100)}
+            aria-valuetext={`Saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
+            onPointerDown={(e) => follow(e, (x, y) => move({ ...latest.current, s: x, v: 1 - y }), commit)}
+            onKeyDown={(e) => keys(e, { ArrowLeft: { s: -0.02 }, ArrowRight: { s: 0.02 }, ArrowUp: { v: 0.02 }, ArrowDown: { v: -0.02 } })}
+            className="pop-outline relative h-28 w-full cursor-crosshair touch-none rounded-md ring-1 ring-inset ring-border focus-visible:outline-2 focus-visible:outline-accent"
+            style={{
+              background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)`,
+            }}
+          >
+            <span className={KNOB} style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: shown }} />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="pop-outline size-6 shrink-0 rounded border border-border" style={{ background: shown }} aria-hidden />
+            <div
+              role="slider"
+              tabIndex={0}
+              aria-label="Hue"
+              aria-valuemin={0}
+              aria-valuemax={359}
+              aria-valuenow={Math.round(hsv.h)}
+              onPointerDown={(e) => follow(e, (x) => move({ ...latest.current, h: Math.min(359.9, x * 360) }), commit)}
+              onKeyDown={(e) => keys(e, { ArrowLeft: { h: -3 }, ArrowDown: { h: -3 }, ArrowRight: { h: 3 }, ArrowUp: { h: 3 } })}
+              className="pop-outline relative h-3 flex-1 cursor-pointer touch-none rounded-full ring-1 ring-inset ring-border focus-visible:outline-2 focus-visible:outline-accent"
+              style={{ background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' }}
+            >
+              <span className={`${KNOB} top-1/2`} style={{ left: `${(hsv.h / 360) * 100}%`, background: `hsl(${hsv.h} 100% 50%)` }} />
+            </div>
+          </div>
         </div>
       )}
     </div>

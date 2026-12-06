@@ -17,7 +17,8 @@ export const DJ_NAMES: Record<StationSpec['dj'], string> = {
 
 export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
   none: 'Each track mostly one that sounds like the last, and now and then one from anywhere.',
-  bridge: 'As that, with an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.',
+  bridge:
+    'As that, with an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.',
   arc: 'The energy builds for half an hour, then winds down for a quarter of one, and round again.',
   stretch: 'Wanders further afield: a sonic path of one to three tracks leads to each next one.',
   gemini: 'After each track, the one that sounds most like it.',
@@ -27,7 +28,8 @@ export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
 }
 
 /** The bridge on what's playing (not a station: there's no "as that" before it). */
-export const GUEST_BRIDGE_ABOUT = 'Like an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.'
+export const GUEST_BRIDGE_ABOUT =
+  'Like an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.'
 
 /** The DJs, in their groups: Plekstender's own, and the Plex DJs (as Plexamp has them). */
 export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']

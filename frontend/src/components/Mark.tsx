@@ -14,14 +14,7 @@ export function Mark({ className = 'size-6' }: { className?: string }) {
         <rect x="-8" y="-8" width="40" height="80" />
       </clipPath>
       <path fill="currentColor" d={PICK_PATH} />
-      <path
-        fill="none"
-        stroke="var(--color-mark-star)"
-        strokeWidth={2.4}
-        strokeLinejoin="miter"
-        strokeMiterlimit={4}
-        d={STAR_PATH}
-      />
+      <path fill="none" stroke="var(--color-mark-star)" strokeWidth={2.4} strokeLinejoin="miter" strokeMiterlimit={4} d={STAR_PATH} />
       <path fill="var(--color-mark-star)" clipPath={`url(#${clipId})`} d={STAR_PATH} />
     </svg>
   )

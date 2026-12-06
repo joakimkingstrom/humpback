@@ -4,8 +4,9 @@ import { checkLidarr, useDisconnectLidarr, useLidarrAdmin, useSaveLidarr, type L
 import { formatBytes } from '../format'
 import { Select } from './Select'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
+const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
 
 type Access = 'admins' | 'everyone'
 
@@ -65,8 +66,9 @@ export function LidarrCard() {
     <Card title="Lidarr">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming) and artists from
-          Discover. Its address as Plekstender's server reaches it (e.g. <span className="font-mono">http://lidarr:8686</span>
+          Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming)
+          and artists from Discover. Its address as Plekstender's server reaches it (e.g.{' '}
+          <span className="font-mono">http://lidarr:8686</span>
           ), and its API key from Lidarr's Settings → General.
         </p>
         {saved.isPending ? (
@@ -109,7 +111,12 @@ export function LidarrCard() {
               />
             </label>
           </div>
-          <Button type="submit" variant={options ? 'secondary' : 'primary'} busy={checking} disabled={!url.trim() || (!configured && !apiKey.trim())}>
+          <Button
+            type="submit"
+            variant={options ? 'secondary' : 'primary'}
+            busy={checking}
+            disabled={!url.trim() || (!configured && !apiKey.trim())}
+          >
             Check
           </Button>
         </form>
@@ -156,8 +163,8 @@ export function LidarrCard() {
               </div>
             </div>
             <p className="text-xs text-muted">
-              Who may request music, or add it themselves (with or without limits), is set on Settings → Users &amp; access →
-              Music requests.
+              Who may request music, or add it themselves (with or without limits), is set on Settings → Users &amp; access → Music
+              requests.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -181,7 +188,11 @@ export function LidarrCard() {
                 Save
               </Button>
               {configured && (
-                <Button variant="ghost" busy={disconnect.isPending} onClick={() => disconnect.mutate(undefined, { onSuccess: () => setOptions(null) })}>
+                <Button
+                  variant="ghost"
+                  busy={disconnect.isPending}
+                  onClick={() => disconnect.mutate(undefined, { onSuccess: () => setOptions(null) })}
+                >
                   Disconnect
                 </Button>
               )}

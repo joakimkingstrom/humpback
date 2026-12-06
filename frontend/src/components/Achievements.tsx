@@ -39,14 +39,15 @@ function AchievementCard({ a, number, total }: { a: Achievement; number: number;
             <span className="absolute inset-[10%] rounded-full border border-white/10" />
             <span className="absolute inset-[20%] rounded-full border border-white/10" />
             <span className="absolute inset-[29%] rounded-full border border-white/5" />
-            <span className="relative flex size-9 items-center justify-center rounded-full text-lg text-white" style={{ background: colour }}>
+            <span
+              className="relative flex size-9 items-center justify-center rounded-full text-lg text-white"
+              style={{ background: colour }}
+            >
               {GROUP_SYMBOL[a.group]}
             </span>
           </span>
         </div>
-        <p className="mt-1.5 border-b border-border pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-          {label}
-        </p>
+        <p className="mt-1.5 border-b border-border pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</p>
         <p className="mt-1.5 min-h-0 flex-1 overflow-hidden text-xs italic leading-snug">{a.message}</p>
         <p className="mt-1 text-xs font-semibold leading-snug">✓ {a.hint}</p>
         <footer className="mt-1 flex justify-between text-[10px] text-muted tabular-nums">
@@ -67,9 +68,7 @@ export function AchievementList() {
   if (!achievements.data?.enabled) return null
   const items = achievements.data.items
   const numbers = new Map(items.map((a, i) => [a.id, i + 1]))
-  const collected = items
-    .filter((a) => a.unlocked_at)
-    .sort((a, b) => (b.unlocked_at ?? '').localeCompare(a.unlocked_at ?? ''))
+  const collected = items.filter((a) => a.unlocked_at).sort((a, b) => (b.unlocked_at ?? '').localeCompare(a.unlocked_at ?? ''))
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">

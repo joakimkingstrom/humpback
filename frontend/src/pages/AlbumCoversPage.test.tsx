@@ -4,8 +4,32 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlbumCovers } from './AlbumCoversPage'
 
-const dummy = { rating_key: 202, title: 'Dummy', artist: 'Portishead', year: 1994, thumb: null, width: null, height: null, state: 'missing', kept: false, source: null, applied_at: null }
-const oknotok = { rating_key: 201, title: 'OK Computer OKNOTOK', artist: 'Radiohead', year: 2017, thumb: '/library/metadata/201/thumb/1', width: 300, height: 300, state: 'low', kept: false, source: null, applied_at: null }
+const dummy = {
+  rating_key: 202,
+  title: 'Dummy',
+  artist: 'Portishead',
+  year: 1994,
+  thumb: null,
+  width: null,
+  height: null,
+  state: 'missing',
+  kept: false,
+  source: null,
+  applied_at: null,
+}
+const oknotok = {
+  rating_key: 201,
+  title: 'OK Computer OKNOTOK',
+  artist: 'Radiohead',
+  year: 2017,
+  thumb: '/library/metadata/201/thumb/1',
+  width: 300,
+  height: 300,
+  state: 'low',
+  kept: false,
+  source: null,
+  applied_at: null,
+}
 const counts = { missing: 1, low: 1, ok: 2, unchecked: 0, kept: 0 }
 
 let jobs: unknown[] = []
@@ -19,11 +43,18 @@ beforeEach(() => {
   localStorage.clear() // the threshold and sort chosen are kept between visits
   jobs = []
   usable = ['deezer', 'itunes', 'coverartarchive', 'tidal', 'fanart', 'plex', 'search']
-  prefs = { accent: null, skip_threshold: 80, phone_start: 'rate', cover_source: 'deezer', best_cover_sources: ['deezer', 'itunes', 'tidal', 'coverartarchive'] }
+  prefs = {
+    accent: null,
+    skip_threshold: 80,
+    phone_start: 'rate',
+    cover_source: 'deezer',
+    best_cover_sources: ['deezer', 'itunes', 'tidal', 'coverartarchive'],
+  }
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:cover', revokeObjectURL: () => undefined }))
   fetchMock = vi.fn(async (input: Request | string) => {
     const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
-    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     switch (url.pathname) {
       case '/api/servers/1/artwork/albums':
         return json({ items: url.searchParams.get('show') === 'low' ? [oknotok] : [dummy, oknotok], total: 2, counts })
@@ -33,22 +64,50 @@ beforeEach(() => {
             ? [{ token: 'tok-deezer', thumb: '/thumb/1', label: 'OK Computer OKNOTOK 1997 2017 · Radiohead', likes: null, width: 1000, height: 1000, up_to: null }]
             : [{ token: 'tok-itunes', thumb: '/thumb/2', label: 'OKNOTOK · Radiohead', likes: null, width: null, height: null, up_to: 3000 }],
           note: null,
-        })  // prettier-ignore
+        }) // prettier-ignore
       case '/api/servers/1/artwork/albums/201/preview':
-        return new Response(new Blob(['jpeg']), { headers: { 'content-type': 'image/jpeg', 'x-image-width': '1000', 'x-image-height': '1000' } })
+        return new Response(new Blob(['jpeg']), {
+          headers: { 'content-type': 'image/jpeg', 'x-image-width': '1000', 'x-image-height': '1000' },
+        })
       case '/api/servers/1/artwork/albums/sources':
         return json({ sources: usable })
       case '/api/auth/me':
-        if ((input as Request).method === 'PUT') return json({ id: 1, username: 'joakim', preferences: await (input as Request).clone().json() })
+        if ((input as Request).method === 'PUT')
+          return json({ id: 1, username: 'joakim', preferences: await (input as Request).clone().json() })
         return json({ id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: true, preferences: { ...prefs } })
       case '/api/auth/me/preferences':
-        return json({ id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: true, preferences: await (input as Request).clone().json() })
+        return json({
+          id: 1,
+          username: 'joakim',
+          email: null,
+          thumb_url: null,
+          is_admin: true,
+          preferences: await (input as Request).clone().json(),
+        })
       case '/api/servers/1/artwork/albums/201/best':
-        return json({ outcome: 'applied', cover: { ...oknotok, width: 1400, height: 1400, state: 'ok', source: 'itunes' }, source: 'itunes', width: 1400, height: 1400, problems: [] })
+        return json({
+          outcome: 'applied',
+          cover: { ...oknotok, width: 1400, height: 1400, state: 'ok', source: 'itunes' },
+          source: 'itunes',
+          width: 1400,
+          height: 1400,
+          problems: [],
+        })
       case '/api/servers/1/artwork/albums/202/best':
         return json({ outcome: 'not_found', cover: null, source: null, width: null, height: null, problems: [] })
       case '/api/servers/1/artwork/albums/best':
-        jobs = [{ id: 7, kind: 'covers', status: 'running', progress: { done: 1, total: 2 }, stats: {}, error: null, created_at: '2026-11-21T12:00:00Z', finished_at: null }]
+        jobs = [
+          {
+            id: 7,
+            kind: 'covers',
+            status: 'running',
+            progress: { done: 1, total: 2 },
+            stats: {},
+            error: null,
+            created_at: '2026-11-21T12:00:00Z',
+            finished_at: null,
+          },
+        ]
         return json(jobs[0], 201)
       case '/api/servers/1/artwork/jobs':
         return json(jobs)
@@ -76,7 +135,11 @@ describe('Album covers', () => {
       </QueryClientProvider>,
     )
     const list = await screen.findByRole('list', { name: 'Albums' })
-    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([
       'DDummyPortishead · 1994No cover', // (D: the letter shown where there's no image)
       'OK Computer OKNOTOKRadiohead · 2017300×300',
     ])
@@ -125,7 +188,12 @@ describe('Album covers', () => {
     expect(await screen.findByText('Applying best matches…')).toBeInTheDocument()
     expect(screen.getByText('1 / 2')).toBeInTheDocument()
     const [started] = requests('/api/servers/1/artwork/albums/best')
-    expect(await (started[0] as Request).clone().json()).toEqual({ show: 'needs', low_px: 600, sources: ['deezer', 'itunes', 'tidal', 'coverartarchive'], rating_keys: null })
+    expect(await (started[0] as Request).clone().json()).toEqual({
+      show: 'needs',
+      low_px: 600,
+      sources: ['deezer', 'itunes', 'tidal', 'coverartarchive'],
+      rating_keys: null,
+    })
   })
 
   it('applies the best match to the ticked albums, and upgrades the fine ones', async () => {
@@ -178,10 +246,18 @@ describe('Album covers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
     await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/best')).toHaveLength(1))
     const [started] = requests('/api/servers/1/artwork/albums/best')[0]
-    expect(await (started as Request).clone().json()).toEqual({ show: 'needs', low_px: 600, sources: ['itunes', 'tidal', 'coverartarchive'], rating_keys: null })
+    expect(await (started as Request).clone().json()).toEqual({
+      show: 'needs',
+      low_px: 600,
+      sources: ['itunes', 'tidal', 'coverartarchive'],
+      rating_keys: null,
+    })
     await vi.waitFor(async () => {
       const [put] = requests('/api/auth/me/preferences').at(-1) ?? []
-      expect(await (put as Request).clone().json()).toMatchObject({ cover_source: 'coverartarchive', best_cover_sources: ['itunes', 'tidal', 'coverartarchive'] })
+      expect(await (put as Request).clone().json()).toMatchObject({
+        cover_source: 'coverartarchive',
+        best_cover_sources: ['itunes', 'tidal', 'coverartarchive'],
+      })
     })
   })
 
@@ -201,12 +277,21 @@ describe('Album covers', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply best matches' }))
-    expect(within(screen.getByRole('group', { name: 'Look on' })).getAllByRole('checkbox').map((c) => c.closest('label')!.textContent)).toEqual(['Deezer', 'iTunes', 'Cover Art Archive'])
+    expect(
+      within(screen.getByRole('group', { name: 'Look on' }))
+        .getAllByRole('checkbox')
+        .map((c) => c.closest('label')!.textContent),
+    ).toEqual(['Deezer', 'iTunes', 'Cover Art Archive'])
     fireEvent.click(screen.getByRole('checkbox', { name: 'Deezer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }))
     await vi.waitFor(() => expect(requests('/api/servers/1/artwork/albums/best')).toHaveLength(1))
     const [started] = requests('/api/servers/1/artwork/albums/best')[0]
-    expect(await (started as Request).clone().json()).toEqual({ show: 'needs', low_px: 600, sources: ['itunes', 'coverartarchive'], rating_keys: null })
+    expect(await (started as Request).clone().json()).toEqual({
+      show: 'needs',
+      low_px: 600,
+      sources: ['itunes', 'coverartarchive'],
+      rating_keys: null,
+    })
     // Tidal stays chosen for when it's set up.
     await vi.waitFor(async () => {
       const [put] = requests('/api/auth/me/preferences').at(-1) ?? []

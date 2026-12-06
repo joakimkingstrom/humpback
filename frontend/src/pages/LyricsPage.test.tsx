@@ -13,10 +13,35 @@ beforeEach(() => {
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
       const body: Record<string, unknown> = {
-        '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
-        '/api/servers/1/sync': { active: null, last: null, last_sync_at: null, counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 },
+        '/api/servers': [
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ],
+        '/api/servers/1/sync': {
+          active: null,
+          last: null,
+          last_sync_at: null,
+          counts: { artists: 2, albums: 1, tracks: 4, rated_tracks: 0, plays: 0 },
+          incremental_minutes: 30,
+          full_days: 7,
+        },
         '/api/servers/1/files/summary': { mapped: true, tag_editing: true, files: 1000, matched: 990, errors: 0, active: null, last: null },
-        '/api/servers/1/files/lyrics/coverage': { files: 1000, word: 50, synced: 300, plain: 150, instrumental: 20, none: 400, unchecked: 80 },
+        '/api/servers/1/files/lyrics/coverage': {
+          files: 1000,
+          word: 50,
+          synced: 300,
+          plain: 150,
+          instrumental: 20,
+          none: 400,
+          unchecked: 80,
+        },
         '/api/servers/1/files/lyrics/latest': latest,
       }
       return new Response(JSON.stringify(body[path] ?? { detail: 'Not found' }), {
@@ -43,7 +68,11 @@ it('shows how much of the library has which kind of lyrics, and offers to get mo
   // 500 of the 920 songs looked at have lyrics.
   expect(await within(card).findByText('54%')).toBeInTheDocument()
   const table = within(card).getByRole('table', { name: 'Tracks by kind of lyrics' })
-  expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual([
+  expect(
+    within(table)
+      .getAllByRole('row')
+      .map((r) => r.textContent),
+  ).toEqual([
     'Word-synced50 tracks5.4%',
     'Synced300 tracks33%',
     'Plain150 tracks16%',

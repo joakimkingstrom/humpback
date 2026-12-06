@@ -65,11 +65,26 @@ export function comboOf(e: Pick<KeyboardEvent | ReactKeyboardEvent, 'key' | 'shi
   const letter = /^[a-z]$/i.test(e.key)
   const named = e.key.length > 1
   const key = e.key === ' ' ? 'Space' : letter ? e.key.toUpperCase() : e.key
-  const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.metaKey && 'Meta', e.shiftKey && (letter || named || e.key === ' ') && 'Shift'].filter(Boolean)
+  const mods = [
+    e.ctrlKey && 'Ctrl',
+    e.altKey && 'Alt',
+    e.metaKey && 'Meta',
+    e.shiftKey && (letter || named || e.key === ' ') && 'Shift',
+  ].filter(Boolean)
   return [...mods, key].join('+')
 }
 
-const NAMES: Record<string, string> = { ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space', Meta: '⌘', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' }
+const NAMES: Record<string, string> = {
+  ArrowRight: '→',
+  ArrowLeft: '←',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  Space: 'Space',
+  Meta: '⌘',
+  Ctrl: 'Ctrl',
+  Alt: 'Alt',
+  Shift: 'Shift',
+}
 
 /** How keys are shown: "Shift + →", "G then H". */
 export function showKeys(keys: string): string {

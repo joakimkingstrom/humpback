@@ -37,7 +37,16 @@ export function ThemeMenu() {
         className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
       >
         {/* The same size and stroke as the bell and the sign-out icon beside it. */}
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           {theme === 'dark' ? (
             <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
           ) : (

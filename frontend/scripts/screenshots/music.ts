@@ -7,8 +7,7 @@
 const INK = '#1c1d21'
 /** A thick cartoon outline (thinner with `w`). */
 const line = (w = 8, colour = INK) => `stroke="${colour}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`
-const svg = (body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">${body}</svg>`
+const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">${body}</svg>`
 const bg = (fill: string) => `<rect width="600" height="600" fill="${fill}"/>`
 const gradient = (id: string, a: string, b: string, vertical = true) =>
   `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
@@ -107,7 +106,10 @@ const COVERS = {
         `<path d="M118 225 L68 175 L95 240Z M118 255 L68 305 L95 240Z" fill="#7d868e" ${line()}/>` +
         `<ellipse cx="300" cy="240" rx="200" ry="85" fill="#9aa3ab" ${line()}/>` +
         `<path d="M220 160 Q200 240 220 320 M300 155 Q285 240 300 325 M380 160 Q370 240 380 320" fill="none" stroke="#6f777e" stroke-width="5"/>` +
-        Array.from({ length: 18 }, (_, i) => `<circle cx="${150 + (i % 6) * 55}" cy="${200 + Math.floor(i / 6) * 40}" r="5" fill="#5d656c"/>`).join('') +
+        Array.from(
+          { length: 18 },
+          (_, i) => `<circle cx="${150 + (i % 6) * 55}" cy="${200 + Math.floor(i / 6) * 40}" r="5" fill="#5d656c"/>`,
+        ).join('') +
         `<rect x="270" y="318" width="80" height="32" rx="6" fill="#5d656c" ${line(6)}/></g>` +
         `<path d="M150 90 L230 70 M140 120 L210 104 M170 150 L240 132" stroke="white" stroke-width="7" stroke-linecap="round"/>` +
         text(40, 70, 'STEEL BLIMP II', 40, INK, FONT.heavy),
@@ -122,7 +124,10 @@ const COVERS = {
         `<circle cx="330" cy="175" r="42" fill="#f1d1b5" ${line()}/>` +
         face(330, 178, 'cross', 0.9) +
         `<g transform="rotate(-12 330 90)"><rect x="215" y="62" width="230" height="60" rx="8" fill="#ececec" ${line()}/>` +
-        Array.from({ length: 16 }, (_, i) => `<rect x="${228 + (i % 8) * 26}" y="${72 + Math.floor(i / 8) * 22}" width="20" height="16" rx="3" fill="#cfcfcf"/>`).join('') +
+        Array.from(
+          { length: 16 },
+          (_, i) => `<rect x="${228 + (i % 8) * 26}" y="${72 + Math.floor(i / 8) * 22}" width="20" height="16" rx="3" fill="#cfcfcf"/>`,
+        ).join('') +
         `</g>` +
         [
           [140, 90, 'Q', -20],
@@ -131,7 +136,10 @@ const COVERS = {
           [500, 70, '!', -15],
           [150, 360, '@', 18],
         ]
-          .map(([x, y, k, r]) => `<g transform="rotate(${r} ${x} ${y})"><rect x="${Number(x) - 20}" y="${Number(y) - 20}" width="40" height="40" rx="6" fill="#ececec" ${line(5)}/>${text(Number(x), Number(y) + 10, String(k), 26, INK, FONT.heavy, 'middle')}</g>`)
+          .map(
+            ([x, y, k, r]) =>
+              `<g transform="rotate(${r} ${x} ${y})"><rect x="${Number(x) - 20}" y="${Number(y) - 20}" width="40" height="40" rx="6" fill="#ececec" ${line(5)}/>${text(Number(x), Number(y) + 10, String(k), 26, INK, FONT.heavy, 'middle')}</g>`,
+          )
           .join('') +
         `<text x="52" y="30" transform="rotate(90 52 30)" font-family="${FONT.heavy}" font-size="78" font-weight="bold" fill="#f08bb0">LONDON</text>` +
         text(80, 575, 'TEXTING', 96, '#5fbf6a', FONT.heavy),
@@ -174,7 +182,11 @@ const COVERS = {
     svg(
       gradient('tea', '#e8643c', '#f2a046', false) +
         `<rect width="600" height="600" fill="url(#tea)"/>` +
-        Array.from({ length: 7 }, (_, i) => `<path d="M-20 ${120 + i * 55} C 150 ${60 + i * 55}, 260 ${200 + i * 55}, 620 ${90 + i * 60}" fill="none" stroke="#fff4e0" stroke-opacity=".35" stroke-width="10"/>`).join('') +
+        Array.from(
+          { length: 7 },
+          (_, i) =>
+            `<path d="M-20 ${120 + i * 55} C 150 ${60 + i * 55}, 260 ${200 + i * 55}, 620 ${90 + i * 60}" fill="none" stroke="#fff4e0" stroke-opacity=".35" stroke-width="10"/>`,
+        ).join('') +
         `<path d="M300 380 Q320 220 420 140" fill="none" ${line(4)}/><rect x="400" y="100" width="60" height="50" rx="6" fill="#fff4e0" ${line(6)}/>` +
         `<path d="M200 380 H400 L380 500 Q300 530 220 500Z" fill="#fff4e0" ${line()}/><path d="M400 405 Q450 410 440 450 Q430 480 390 470" fill="none" ${line()}/>` +
         `<ellipse cx="300" cy="384" rx="98" ry="14" fill="#b5652a"/>` +
@@ -233,7 +245,10 @@ const COVERS = {
     svg(
       gradient('sea', '#2b86cf', '#0b3a66') +
         `<rect width="600" height="600" fill="url(#sea)"/>` +
-        Array.from({ length: 5 }, (_, i) => `<path d="M${-40 + i * 140} 60 q35 -20 70 0 t70 0" fill="none" stroke="white" stroke-opacity=".3" stroke-width="6"/>`).join('') +
+        Array.from(
+          { length: 5 },
+          (_, i) => `<path d="M${-40 + i * 140} 60 q35 -20 70 0 t70 0" fill="none" stroke="white" stroke-opacity=".3" stroke-width="6"/>`,
+        ).join('') +
         `<path d="M370 0 V275" stroke="white" stroke-width="3"/><path d="M370 275 V300 Q370 322 350 318" fill="none" stroke="#d8dde2" stroke-width="6" stroke-linecap="round"/>` +
         `<g transform="rotate(-8 370 300)"><rect x="300" y="300" width="140" height="70" rx="6" fill="#f7e27a" ${line(6)}/><rect x="310" y="310" width="120" height="50" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="8 6"/>` +
         text(370, 345, '10% OFF', 26, INK, FONT.heavy, 'middle') +
@@ -290,7 +305,10 @@ const COVERS = {
   donkey: () =>
     svg(
       bg('#14203d') +
-        Array.from({ length: 22 }, (_, i) => `<circle cx="${(i * 173) % 600}" cy="${(i * 97) % 300}" r="${2 + (i % 3)}" fill="white"/>`).join('') +
+        Array.from(
+          { length: 22 },
+          (_, i) => `<circle cx="${(i * 173) % 600}" cy="${(i * 97) % 300}" r="${2 + (i % 3)}" fill="white"/>`,
+        ).join('') +
         `<circle cx="480" cy="110" r="50" fill="#f6efc6"/><circle cx="500" cy="95" r="48" fill="#14203d"/>` +
         `<path d="M40 600 L120 430 L220 470 L300 380 L420 450 L560 410 L600 600Z" fill="#e9f4fb" ${line()}/>` +
         `<path d="M250 250 L232 140 L280 225Z M330 250 L360 140 L310 225Z" fill="#9b9b9b" ${line()}/>` +
@@ -336,7 +354,10 @@ const COVERS = {
   opera: () =>
     svg(
       bg('#9e1b2c') +
-        Array.from({ length: 10 }, (_, i) => `<path d="M${30 + i * 60} 0 Q${10 + i * 60} 300 ${30 + i * 60} 600" fill="none" stroke="#7a1221" stroke-width="12"/>`).join('') +
+        Array.from(
+          { length: 10 },
+          (_, i) => `<path d="M${30 + i * 60} 0 Q${10 + i * 60} 300 ${30 + i * 60} 600" fill="none" stroke="#7a1221" stroke-width="12"/>`,
+        ).join('') +
         `<circle cx="300" cy="340" r="62" fill="#f1d1b5" ${line()}/>` +
         face(300, 345, 'asleep') +
         `<path d="M262 285 L268 250 L285 272 L300 245 L315 272 L332 250 L338 285Z" fill="#f2c94c" ${line(6)}/>` +
@@ -397,7 +418,10 @@ const COVERS = {
       bg('#3b6fb6') +
         `<rect x="40" y="200" width="40" height="320" rx="10" fill="#a9713c" ${line()}/><rect x="60" y="380" width="480" height="70" rx="10" fill="#f5efe2" ${line()}/>` +
         `<path d="M60 380 Q80 290 200 300 H480 Q530 300 520 380Z" fill="#f2c94c" ${line()}/>` +
-        Array.from({ length: 9 }, (_, i) => `<circle cx="${150 + (i % 5) * 75}" cy="${330 + Math.floor(i / 5) * 30}" r="7" fill="#e0464f"/>`).join('') +
+        Array.from(
+          { length: 9 },
+          (_, i) => `<circle cx="${150 + (i % 5) * 75}" cy="${330 + Math.floor(i / 5) * 30}" r="7" fill="#e0464f"/>`,
+        ).join('') +
         `<ellipse cx="110" cy="320" rx="52" ry="30" fill="white" ${line()}/>` +
         `<path d="M520 335 Q570 330 572 300 Q560 280 540 290 L520 300Z M520 370 Q575 368 578 340 Q566 320 545 330 L520 340Z" fill="#f1c9a5" ${line(6)}/>` +
         `<rect x="60" y="450" width="20" height="70" fill="#a9713c" ${line(6)}/><rect x="510" y="450" width="20" height="70" fill="#a9713c" ${line(6)}/>` +
@@ -453,36 +477,206 @@ export type Album = { artist: string; title: string; year: number; genre: string
 // [artist, album, year, genre, tracks, cover]: the first plays in the screenshots, the first
 // nine are the ones on Play's home, the rest fill out the library.
 const RAW: [string, string, number, string, string[], keyof typeof COVERS][] = [
-  ['Satin Tube', 'Grate Slowly and See', 1967, 'Art Rock', ['Walk on the Mild Side', 'Sunday Afternoon', 'Waiting for My Plumber', 'Pale Green Eyes', "I'll Be Your Microwave", 'Femme Fatigue', 'Run Run Run Errands', 'Venus in Fleece'], 'zucchini'],
+  [
+    'Satin Tube',
+    'Grate Slowly and See',
+    1967,
+    'Art Rock',
+    [
+      'Walk on the Mild Side',
+      'Sunday Afternoon',
+      'Waiting for My Plumber',
+      'Pale Green Eyes',
+      "I'll Be Your Microwave",
+      'Femme Fatigue',
+      'Run Run Run Errands',
+      'Venus in Fleece',
+    ],
+    'zucchini',
+  ],
   ['Seamstress Hasty', '1689', 2014, 'Pop', ['Iron It Flat', 'Blank Spreadsheet', 'Hemline', 'Pro-Sidekick', 'Cruel Autumn'], 'seagull'],
-  ['Steel Blimp', 'Steel Blimp II', 1969, 'Hard Rock', ['Escalator to Purgatory', 'A Fair Amount of Fondness', 'Commuter Song', 'Beige Cat', 'Cashmere'], 'blimp'],
-  ['The Skirmish', 'London Texting', 1979, 'Punk', ['London Texting', 'Should I Stay or Should I Log Off', 'Rock the Casserole', 'I Fought the Lawn', 'Bus Mildly Late'], 'keyboard'],
-  ['Double Blind', "Without You I'm Nothing in Particular", 1998, 'Alternative', ['Impure Afternoon', 'Every Him Every Her', 'Special Offer', 'The Slightly Sour Middle', 'Song to Say Hello'], 'pills'],
-  ['Stationary Pebbles', 'Staycation on Side Street', 1972, 'Rock', ['Paint It Eggshell', '(I Can Get Some) Mild Contentment', 'Gimme Shelf Space', 'Calm Ponies', 'Switch Me Off and On Again'], 'pebbles'],
-  ['Wild Rooibok', 'Steeping', 2015, 'Psychedelic', ['The More I Know the Worse', 'Let It Be Postponed', 'Feels Like We Only Go Sideways', 'Immediately', 'Bordering On'], 'teabag'],
-  ['ADMN', 'Binocular Spectacular', 2007, 'Synth-pop', ['Time to Admit', 'Battery Hunch', 'Adults', 'Weekday Truces', 'Condolences'], 'admins'],
+  [
+    'Steel Blimp',
+    'Steel Blimp II',
+    1969,
+    'Hard Rock',
+    ['Escalator to Purgatory', 'A Fair Amount of Fondness', 'Commuter Song', 'Beige Cat', 'Cashmere'],
+    'blimp',
+  ],
+  [
+    'The Skirmish',
+    'London Texting',
+    1979,
+    'Punk',
+    ['London Texting', 'Should I Stay or Should I Log Off', 'Rock the Casserole', 'I Fought the Lawn', 'Bus Mildly Late'],
+    'keyboard',
+  ],
+  [
+    'Double Blind',
+    "Without You I'm Nothing in Particular",
+    1998,
+    'Alternative',
+    ['Impure Afternoon', 'Every Him Every Her', 'Special Offer', 'The Slightly Sour Middle', 'Song to Say Hello'],
+    'pills',
+  ],
+  [
+    'Stationary Pebbles',
+    'Staycation on Side Street',
+    1972,
+    'Rock',
+    ['Paint It Eggshell', '(I Can Get Some) Mild Contentment', 'Gimme Shelf Space', 'Calm Ponies', 'Switch Me Off and On Again'],
+    'pebbles',
+  ],
+  [
+    'Wild Rooibok',
+    'Steeping',
+    2015,
+    'Psychedelic',
+    ['The More I Know the Worse', 'Let It Be Postponed', 'Feels Like We Only Go Sideways', 'Immediately', 'Bordering On'],
+    'teabag',
+  ],
+  [
+    'ADMN',
+    'Binocular Spectacular',
+    2007,
+    'Synth-pop',
+    ['Time to Admit', 'Battery Hunch', 'Adults', 'Weekday Truces', 'Condolences'],
+    'admins',
+  ],
   ['Furry Vibes', "Furry's Hutch", 2022, 'Pop', ['As It Is', 'Cantaloupe Salt', 'Sign of the Tides', 'Tolerate You', 'Beige'], 'hutch'],
-  ['Salmon Lloyd', 'The Dark Side of the Spoon', 1973, 'Prog Rock', ['Loose Change', 'Half Past', 'Glad You Are Over There', 'Moderately Comfy', 'Another Shelf on the Wall'], 'spoon'],
-  ['Purgatory', 'Whatever', 1991, 'Grunge', ['Smells Like Damp Laundry', 'Come When You Can', 'Magnesium', 'In Compost', 'Heart-Shaped Tupperware'], 'goldfish'],
-  ['The Weevils', 'Shabby Road', 1969, 'Rock', ['Come Separately', 'Anything', 'There Goes the Drizzle', 'Oi Gerald', 'Let It Simmer'], 'snails'],
-  ['Toasterhead', 'Fine, Calculator', 1997, 'Alternative', ['Mildly Concerned Toaster', 'Karma Traffic Warden', 'Some Surprises', 'Low and Damp', 'Tiptoe'], 'toaster'],
-  ['Daft Monk', 'Random Excess Laundry', 2013, 'Electronic', ['Get Moderately Fortunate', 'Gradual Fondness', 'Just This Once', 'Around the Block', 'Softer, Okay, Slower, Gentler'], 'monks'],
-  ['Antarctic Donkeys', 'PM', 2013, 'Indie Rock', ['Do I Need to Know?', 'R U OK?', "Why'd You Only Text Me When You're Peckish?", 'Incandescent Pensioner', '404'], 'donkey'],
-  ['Mild Subtraction', 'Known Inconveniences', 1979, 'Post-punk', ['Love Will Fold Us Neatly', 'Voicemail', 'Mild Untidiness', "She's Misplaced the Remote"], 'snores'],
-  ['Fleetwood Snack', 'Tea', 1977, 'Soft Rock', ['Naps', 'Go the Scenic Route', 'The Bike Lock', 'Small Rockfall', 'Most Places'], 'sandwiches'],
-  ['Duchess', 'A Nap at the Opera', 1975, 'Rock', ['Suburban Lullaby', 'We Will Gently Nudge You', 'Do Pause Me Now', 'Under Mild Stress', 'Another One Vacuums the Dust'], 'opera'],
+  [
+    'Salmon Lloyd',
+    'The Dark Side of the Spoon',
+    1973,
+    'Prog Rock',
+    ['Loose Change', 'Half Past', 'Glad You Are Over There', 'Moderately Comfy', 'Another Shelf on the Wall'],
+    'spoon',
+  ],
+  [
+    'Purgatory',
+    'Whatever',
+    1991,
+    'Grunge',
+    ['Smells Like Damp Laundry', 'Come When You Can', 'Magnesium', 'In Compost', 'Heart-Shaped Tupperware'],
+    'goldfish',
+  ],
+  [
+    'The Weevils',
+    'Shabby Road',
+    1969,
+    'Rock',
+    ['Come Separately', 'Anything', 'There Goes the Drizzle', 'Oi Gerald', 'Let It Simmer'],
+    'snails',
+  ],
+  [
+    'Toasterhead',
+    'Fine, Calculator',
+    1997,
+    'Alternative',
+    ['Mildly Concerned Toaster', 'Karma Traffic Warden', 'Some Surprises', 'Low and Damp', 'Tiptoe'],
+    'toaster',
+  ],
+  [
+    'Daft Monk',
+    'Random Excess Laundry',
+    2013,
+    'Electronic',
+    ['Get Moderately Fortunate', 'Gradual Fondness', 'Just This Once', 'Around the Block', 'Softer, Okay, Slower, Gentler'],
+    'monks',
+  ],
+  [
+    'Antarctic Donkeys',
+    'PM',
+    2013,
+    'Indie Rock',
+    ['Do I Need to Know?', 'R U OK?', "Why'd You Only Text Me When You're Peckish?", 'Incandescent Pensioner', '404'],
+    'donkey',
+  ],
+  [
+    'Mild Subtraction',
+    'Known Inconveniences',
+    1979,
+    'Post-punk',
+    ['Love Will Fold Us Neatly', 'Voicemail', 'Mild Untidiness', "She's Misplaced the Remote"],
+    'snores',
+  ],
+  [
+    'Fleetwood Snack',
+    'Tea',
+    1977,
+    'Soft Rock',
+    ['Naps', 'Go the Scenic Route', 'The Bike Lock', 'Small Rockfall', 'Most Places'],
+    'sandwiches',
+  ],
+  [
+    'Duchess',
+    'A Nap at the Opera',
+    1975,
+    'Rock',
+    ['Suburban Lullaby', 'We Will Gently Nudge You', 'Do Pause Me Now', 'Under Mild Stress', 'Another One Vacuums the Dust'],
+    'opera',
+  ],
   ['USB/C', 'Back in Beige', 1980, 'Hard Rock', ['Cul-de-sac to Heck', 'Drizzle-Dampened', 'You Nudged Me Until Ten', 'P.T.A.'], 'cable'],
-  ['Lukewarm Work', 'Umbrellas', 2000, 'Britpop', ['Mustard', 'Assemble You', 'Sundials', 'Viva la Siesta', 'The Lab Assistant'], 'umbrella'],
-  ['Mirage', "(What's the Plan) Afternoon Nap", 1995, 'Britpop', ['Plasterboard', 'Do Look Back in Mild Irritation', 'Lemonade Supernova', 'Live Until Thursday', 'Subsonic'], 'hammock'],
-  ['The Beige Polka Dots', 'Hamster', 2003, 'Garage Rock', ['Six Neighbour Committee', 'Fell in Line with a Queue', 'Sticky Bump', "We're Going to Be Acquaintances"], 'tablecloth'],
-  ['Mumbling Feet', 'Remain in Bed', 1980, 'New Wave', ['Twice on a Tuesday', 'Psycho Kettle', 'Tidying Up the House', 'Path to Somewhere Nearby', 'This Could Be the Place'], 'bed'],
-  ['Werewolf Monday', 'Modern Vampires of the Suburbs', 2013, 'Indie Pop', ['A-Polite', 'Semicolon', 'Harmony Hallway', 'Cape Cod Casserole', 'Stair'], 'werewolf'],
+  [
+    'Lukewarm Work',
+    'Umbrellas',
+    2000,
+    'Britpop',
+    ['Mustard', 'Assemble You', 'Sundials', 'Viva la Siesta', 'The Lab Assistant'],
+    'umbrella',
+  ],
+  [
+    'Mirage',
+    "(What's the Plan) Afternoon Nap",
+    1995,
+    'Britpop',
+    ['Plasterboard', 'Do Look Back in Mild Irritation', 'Lemonade Supernova', 'Live Until Thursday', 'Subsonic'],
+    'hammock',
+  ],
+  [
+    'The Beige Polka Dots',
+    'Hamster',
+    2003,
+    'Garage Rock',
+    ['Six Neighbour Committee', 'Fell in Line with a Queue', 'Sticky Bump', "We're Going to Be Acquaintances"],
+    'tablecloth',
+  ],
+  [
+    'Mumbling Feet',
+    'Remain in Bed',
+    1980,
+    'New Wave',
+    ['Twice on a Tuesday', 'Psycho Kettle', 'Tidying Up the House', 'Path to Somewhere Nearby', 'This Could Be the Place'],
+    'bed',
+  ],
+  [
+    'Werewolf Monday',
+    'Modern Vampires of the Suburbs',
+    2013,
+    'Indie Pop',
+    ['A-Polite', 'Semicolon', 'Harmony Hallway', 'Cape Cod Casserole', 'Stair'],
+    'werewolf',
+  ],
   ['Hamsterz', 'Tuesday Days', 2005, 'Alternative', ['Feel Okay Ltd.', 'Clint Westwood', 'MAYBE', 'On Mildly Sad Hill'], 'hamsterz'],
-  ['The Plaster', 'Mild Crumbling', 1989, 'Post-punk', ['Thursday I\'m Mildly Keen', "Boys Don't Iron", 'Just Like Leeds', 'Snooze Button', 'A Reasonable Distance from Me'], 'plaster'],
+  [
+    'The Plaster',
+    'Mild Crumbling',
+    1989,
+    'Post-punk',
+    ["Thursday I'm Mildly Keen", "Boys Don't Iron", 'Just Like Leeds', 'Snooze Button', 'A Reasonable Distance from Me'],
+    'plaster',
+  ],
 ]
 
 const dataUrl = (s: string) => 'data:image/svg+xml,' + encodeURIComponent(s)
-export const ALBUMS: Album[] = RAW.map(([artist, title, year, genre, tracks, art]) => ({ artist, title, year, genre, tracks, art: dataUrl(COVERS[art]()) }))
+export const ALBUMS: Album[] = RAW.map(([artist, title, year, genre, tracks, art]) => ({
+  artist,
+  title,
+  year,
+  genre,
+  tracks,
+  art: dataUrl(COVERS[art]()),
+}))
 export const ARTISTS = ALBUMS.map((a) => a.artist)
 
 /** A drawn cover by album or artist name (an artist shows their album's), if there is one. */

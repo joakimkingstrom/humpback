@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { imageUrl } from '../api/library'
 import { Lightbox, Zoomable } from '../components/Lightbox'
 import { ColorPicker, FilePicker, Slider } from '../components/controls'
+import { FontPicker } from '../components/FontPicker'
 import { Select } from '../components/Select'
 import { ResultStrip } from '../components/ResultStrip'
 import { Tooltip } from '../components/Tooltip'
@@ -30,7 +31,8 @@ import { errorMessage, type Schemas } from '../api/client'
 import { useMe } from '../api/hooks'
 import { Artwork } from '../components/library'
 import { ArtworkJobStop } from '../components/ArtworkJobStatus'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { AlbumCovers } from './AlbumCoversPage'
 import { useFillHeight } from '../fillHeight'
@@ -100,7 +102,9 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ArtworkStatus | null>(null)
   const [selected, setSelected] = useState<Artist | null>(null)
-  const [sort, setSortState] = useState<ArtistSort>(() => ((['added', 'changed'] as const).find((s) => s === localStorage.getItem('artwork-sort')) ?? 'name'))
+  const [sort, setSortState] = useState<ArtistSort>(
+    () => (['added', 'changed'] as const).find((s) => s === localStorage.getItem('artwork-sort')) ?? 'name',
+  )
   const setSort = (v: ArtistSort) => {
     localStorage.setItem('artwork-sort', v)
     setSortState(v)
@@ -126,7 +130,7 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
     >
       <section
         aria-label="Artists"
-        className={`min-h-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
+        className={`min-h-0 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-3 ${current ? 'hidden lg:flex' : 'flex'}`}
       >
         <BulkLogos
           serverId={serverId}
@@ -140,22 +144,14 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search artists"
           aria-label="Search artists"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status">
           {([[null, 'All', total], ...STATUSES.map(([k, l]) => [k, l, counts[k] ?? 0])] as [ArtworkStatus | null, string, number][]).map(
             ([key, label, n]) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={status === key}
-                onClick={() => setStatus(key)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  status === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'
-                }`}
-              >
+              <Chip key={label} on={status === key} onClick={() => setStatus(key)}>
                 {label} <span className="tabular-nums opacity-70">{n}</span>
-              </button>
+              </Chip>
             ),
           )}
         </div>
@@ -249,16 +245,24 @@ function ArtworkEditor({ serverId, isAdmin }: { serverId: number; isAdmin: boole
   )
 }
 
-function ArtistEditor({
+/** One artist's picture: now and a new one side by side, the sources below, and Save to Plex.
+ * On this page, and from an artist's own page (`back` names where Back goes, always shown). */
+export function ArtistEditor({
   serverId,
   artist,
   isAdmin,
   onBack,
+  onSaved,
+  back,
+  className = '',
 }: {
   serverId: number
   artist: Artist
   isAdmin: boolean
   onBack: () => void
+  onSaved?: () => void
+  back?: string
+  className?: string
 }) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('fanart')
@@ -276,12 +280,15 @@ function ArtistEditor({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col gap-4">
+    <div className={`flex min-h-0 min-w-0 flex-col gap-4 ${className}`}>
       {/* The artist, the preview and the adjustments: all the room above the results. */}
-      <section aria-label="Preview" className="flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      <section
+        aria-label="Preview"
+        className="flex min-h-0 flex-1 flex-col gap-3 pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      >
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={onBack} className="text-sm text-muted hover:text-text lg:hidden">
-            ← Artists
+          <button type="button" onClick={onBack} className={`text-sm text-muted hover:text-text ${back ? '' : 'lg:hidden'}`}>
+            ← {back ?? 'Artists'}
           </button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-2xl font-bold">
@@ -300,19 +307,13 @@ function ArtistEditor({
               </p>
             ) : null}
           </div>
-          <div className="inline-flex rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Status">
-            {STATUSES.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={artist.status === key}
-                onClick={() => setStatus.mutate({ key: artist.rating_key, status: key })}
-                className={`rounded-md px-3 py-1 text-sm ${artist.status === key ? 'bg-surface font-medium shadow-sm' : 'text-muted hover:text-text'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Status"
+            size="sm"
+            value={artist.status}
+            options={STATUSES}
+            onChange={(status) => setStatus.mutate({ key: artist.rating_key, status })}
+          />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 xl:flex-row">
@@ -359,7 +360,11 @@ function ArtistEditor({
                 </div>
               </Figure>
             </div>
-            {preview.error && <div className="mt-3"><Notice tone="error">{preview.error}</Notice></div>}
+            {preview.error && (
+              <div className="mt-3">
+                <Notice tone="error">{preview.error}</Notice>
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 variant="primary"
@@ -371,6 +376,7 @@ function ArtistEditor({
                     { key: artist.rating_key, source, transform },
                     {
                       onSuccess: (result) => {
+                        onSaved?.()
                         // The worker writes artist.jpg: look again for how it went.
                         if (result.folder_queued)
                           window.setTimeout(
@@ -384,10 +390,10 @@ function ArtistEditor({
                           result.folder_queued
                             ? 'Saved to Plex. artist.jpg is being written to the artist folder.'
                             : result.folder
-                            ? `Saved to Plex and to ${result.folder}.`
-                            : result.folder_error
-                              ? `Saved to Plex, but not to the artist folder: ${result.folder_error}`
-                              : 'Saved to Plex.',
+                              ? `Saved to Plex and to ${result.folder}.`
+                              : result.folder_error
+                                ? `Saved to Plex, but not to the artist folder: ${result.folder_error}`
+                                : 'Saved to Plex.',
                         )
                       },
                     },
@@ -402,7 +408,11 @@ function ArtistEditor({
                 </Button>
               </Tooltip>
             </div>
-            {apply.isError && <div className="mt-3"><Notice tone="error">{errorMessage(apply.error)}</Notice></div>}
+            {apply.isError && (
+              <div className="mt-3">
+                <Notice tone="error">{errorMessage(apply.error)}</Notice>
+              </div>
+            )}
             {notice && <p className="mt-3 text-sm text-ok">{notice}</p>}
             {artist.applied_at && (
               <p className="mt-2 text-xs text-muted">
@@ -420,9 +430,9 @@ function ArtistEditor({
       {/* The images found: one row, glued to the bottom of the window, scrolling sideways. */}
       <section
         aria-label="Where from"
-        className="flex h-[17rem] shrink-0 flex-col rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
+        className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
-        <div className="mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
+        <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
           {TABS.map(([key, label]) => (
             <button
               key={key}
@@ -436,8 +446,8 @@ function ArtistEditor({
             </button>
           ))}
         </div>
-        {/* Upload and Text are forms: they scroll in the row when they don't fit. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
+        <div className={`flex min-h-0 flex-1 flex-col ${tab === 'text' ? '' : 'overflow-y-auto'}`}>
           {tab === 'upload' ? (
             <UploadTab serverId={serverId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
           ) : tab === 'text' ? (
@@ -520,8 +530,7 @@ function CandidateGrid({
                 <img src={c.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
               </div>
               <span className="mt-1 block truncate text-xs text-muted">
-                {c.label}
-                {c.width && c.height ? ` · ${c.width}×${c.height}` : ''}
+                {[c.label, c.width && c.height ? `${c.width}×${c.height}` : null].filter(Boolean).join(' · ')}
               </span>
             </button>
             <ZoomCandidate src={`${c.thumb}&size=600`} label={c.label ?? 'Candidate'} />
@@ -571,56 +580,59 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
     setSpec(next)
     if (next.text.trim()) onChange(next)
   }
-  const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+  const field = `w-full ${fieldClass}`
+  // (The settings beside the fonts on a wide window, so the row needn't scroll.)
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="sm:col-span-2">
-        <span className="mb-1 block text-sm font-medium">Text</span>
-        <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
-      </label>
-      <div>
-        <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">Font</span>
-        <Select
-          labelledBy={`${ids}-font`}
-          className="w-full"
-          value={font}
-          onChange={(f) => update({ font: f })}
-          options={(fonts.data ?? []).flatMap((g) => g.fonts.map((f) => ({ value: f, label: f, group: g.name })))}
-        />
+    <div className="grid gap-x-5 gap-y-3 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <div className="grid content-start gap-3 sm:grid-cols-3">
+        <label className="sm:col-span-3">
+          <span className="mb-1 block text-sm font-medium">Text</span>
+          <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
+        </label>
+        <div>
+          <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">
+            Lines
+          </span>
+          <Select
+            labelledBy={`${ids}-rows`}
+            className="w-full"
+            value={spec.rows ?? 1}
+            onChange={(rows) => update({ rows })}
+            options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
+          />
+        </div>
+        <div>
+          <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">
+            Case
+          </span>
+          <Select
+            labelledBy={`${ids}-case`}
+            className="w-full"
+            value={spec.case ?? 'none'}
+            onChange={(c) => update({ case: c })}
+            options={[
+              { value: 'none' as const, label: 'As written' },
+              { value: 'upper' as const, label: 'UPPER CASE' },
+              { value: 'lower' as const, label: 'lower case' },
+            ]}
+          />
+        </div>
+        <div>
+          <span className="mb-1 block text-sm font-medium">Colour</span>
+          <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
+        </div>
+        <div className="sm:col-span-3">
+          <button type="button" className="text-sm text-accent" onClick={() => update({})}>
+            Preview this text
+          </button>
+          <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
+        </div>
       </div>
       <div>
-        <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">Lines</span>
-        <Select
-          labelledBy={`${ids}-rows`}
-          className="w-full"
-          value={spec.rows ?? 1}
-          onChange={(rows) => update({ rows })}
-          options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
-        />
-      </div>
-      <div>
-        <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">Case</span>
-        <Select
-          labelledBy={`${ids}-case`}
-          className="w-full"
-          value={spec.case ?? 'none'}
-          onChange={(c) => update({ case: c })}
-          options={[
-            { value: 'none' as const, label: 'As written' },
-            { value: 'upper' as const, label: 'UPPER CASE' },
-            { value: 'lower' as const, label: 'lower case' },
-          ]}
-        />
-      </div>
-      <div>
-        <span className="mb-1 block text-sm font-medium">Colour</span>
-        <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
-      </div>
-      <div className="sm:col-span-2">
-        <button type="button" className="text-sm text-accent" onClick={() => update({})}>
-          Preview this text
-        </button>
-        <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
+        <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
+          Font
+        </span>
+        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" />
       </div>
     </div>
   )
@@ -654,8 +666,23 @@ function Adjustments({
       </div>
       <div className="space-y-3">
         <Toggle label="Fit with a margin (looks right on phones)" checked={transform.fit ?? true} onChange={(fit) => onChange({ fit })} />
-        <Slider label="Zoom" value={transform.zoom ?? 1} min={0.25} max={4} step={0.05} disabled={transform.fit ?? true} onChange={(zoom) => onChange({ zoom })} />
-        <Slider label="Contrast" value={transform.contrast ?? 1} min={0} max={3} step={0.1} onChange={(contrast) => onChange({ contrast })} />
+        <Slider
+          label="Zoom"
+          value={transform.zoom ?? 1}
+          min={0.25}
+          max={4}
+          step={0.05}
+          disabled={transform.fit ?? true}
+          onChange={(zoom) => onChange({ zoom })}
+        />
+        <Slider
+          label="Contrast"
+          value={transform.contrast ?? 1}
+          min={0}
+          max={3}
+          step={0.1}
+          onChange={(contrast) => onChange({ contrast })}
+        />
         <div className="grid grid-cols-2 gap-2">
           <Toggle label="Invert" checked={transform.invert ?? false} onChange={(invert) => onChange({ invert })} />
           <Toggle label="Greyscale" checked={transform.greyscale ?? false} onChange={(greyscale) => onChange({ greyscale })} />
@@ -671,7 +698,11 @@ function Adjustments({
           )}
           <span className="flex items-center gap-2">
             Background
-            <ColorPicker label="Background colour" value={transform.background ?? '#000000'} onChange={(background) => onChange({ background })} />
+            <ColorPicker
+              label="Background colour"
+              value={transform.background ?? '#000000'}
+              onChange={(background) => onChange({ background })}
+            />
           </span>
         </div>
       </div>
@@ -730,10 +761,12 @@ function BulkLogos({
 
   if (running) {
     return (
-      <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
+      <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm" aria-live="polite">
         <p>
           {latest.kind === 'text' ? 'Making text logos…' : 'Applying fanart.tv logos…'}{' '}
-          <span className="text-muted tabular-nums">{done} / {total || '?'}</span>
+          <span className="text-muted tabular-nums">
+            {done} / {total || '?'}
+          </span>
         </p>
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
           <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 5}%` }} />
@@ -743,7 +776,7 @@ function BulkLogos({
     )
   }
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm">
+    <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm">
       {!open ? (
         <>
           <Button variant="secondary" disabled={count === 0} onClick={() => setOpen(true)} className="w-full">
@@ -856,7 +889,9 @@ function BulkLogos({
               Cancel
             </Button>
           </div>
-          <p className="text-xs text-muted">Saved to Plex as the artists’ pictures; the whole run can be cancelled to put the old ones back.</p>
+          <p className="text-xs text-muted">
+            Saved to Plex as the artists’ pictures; the whole run can be cancelled to put the old ones back.
+          </p>
         </div>
       )}
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
@@ -875,7 +910,7 @@ function BulkStatus({ serverId, todo }: { serverId: number; todo: number }) {
   return (
     <div className="space-y-1.5 text-xs">
       {confirming ? (
-        <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-sm">
+        <div className="space-y-2 pop-outline rounded-2xl border border-border bg-surface p-3 text-sm">
           <p>
             Mark all {todo} "To do" artists as {label(confirming)}? Their images stay as they are.
           </p>

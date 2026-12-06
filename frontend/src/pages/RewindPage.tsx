@@ -10,7 +10,7 @@ import { playSample, stopAudio, unlockAudio, useAudio } from '../audio'
 import { DatePicker } from '../components/DatePicker'
 import { rewindBackground } from '../rewindPatterns'
 import { Pile } from '../components/Pile'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
 import { formatCount, formatListeningTime } from '../format'
 
 type Rewind = Schemas['RewindOut']
@@ -46,42 +46,48 @@ export function RewindPage() {
     <div className="space-y-4">
       <Card title="Rewind">
         <p className="mb-4 text-sm text-muted">
-          A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen,
-          what you had on repeat, and more, one card at a time.
+          A look back at any stretch of your listening: your top artists, albums, and tracks, new obsessions, when you listen, what you had
+          on repeat, and more, one card at a time.
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
           {options.map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              aria-pressed={range.label === o.label}
-              onClick={() => setRange(o)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
-                range.label === o.label ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-              }`}
-            >
+            <Chip key={o.label} on={range.label === o.label} onClick={() => setRange(o)} size="md">
               {o.label}
-            </button>
+            </Chip>
           ))}
         </div>
         <form
           className="mt-3 flex flex-wrap items-end gap-2 text-sm"
           onSubmit={(e) => {
             e.preventDefault()
-            if (custom.start && custom.end && custom.start <= custom.end) setPlaying({ ...custom, label: `${custom.start} – ${custom.end}` })
+            if (custom.start && custom.end && custom.start <= custom.end)
+              setPlaying({ ...custom, label: `${custom.start} – ${custom.end}` })
           }}
         >
           <div>
             <span id={fromId} className="mb-1 block text-xs text-muted">
               From
             </span>
-            <DatePicker value={custom.start} max={custom.end || today} onChange={(start) => setCustom({ ...custom, start })} labelledBy={fromId} size="sm" />
+            <DatePicker
+              value={custom.start}
+              max={custom.end || today}
+              onChange={(start) => setCustom({ ...custom, start })}
+              labelledBy={fromId}
+              size="sm"
+            />
           </div>
           <div>
             <span id={toId} className="mb-1 block text-xs text-muted">
               To
             </span>
-            <DatePicker value={custom.end} min={custom.start} max={today} onChange={(end) => setCustom({ ...custom, end })} labelledBy={toId} size="sm" />
+            <DatePicker
+              value={custom.end}
+              min={custom.start}
+              max={today}
+              onChange={(end) => setCustom({ ...custom, end })}
+              labelledBy={toId}
+              size="sm"
+            />
           </div>
           <Button type="submit" variant="ghost">
             Play these dates
@@ -116,7 +122,12 @@ function useRewind(range: Range, serverId: number | null) {
 
 const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 16 + i).toLocaleString(undefined, { weekday: 'long' }))
 const WEEKDAYS_SHORT = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 16 + i).toLocaleString(undefined, { weekday: 'short' }))
-const PARTS: Record<string, string> = { night: 'at night', morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening' }
+const PARTS: Record<string, string> = {
+  night: 'at night',
+  morning: 'in the morning',
+  afternoon: 'in the afternoon',
+  evening: 'in the evening',
+}
 const clockTime = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const hourName = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
 
@@ -226,7 +237,13 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
             <span className="max-sm:sr-only">{sound ? 'Music on' : 'Music'}</span>
           </button>
         )}
-        <button ref={closeButton} type="button" onClick={onClose} aria-label="Close Rewind" className="rounded-full p-2 text-2xl leading-none hover:bg-white/15">
+        <button
+          ref={closeButton}
+          type="button"
+          onClick={onClose}
+          aria-label="Close Rewind"
+          className="rounded-full p-2 text-2xl leading-none hover:bg-white/15"
+        >
           ×
         </button>
       </div>
@@ -249,24 +266,39 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
             <Notice tone="error">{errorMessage(rewind.error)}</Notice>
           </div>
         ) : slide ? (
-          <div key={slide.key} className="mx-auto my-auto w-full max-w-xl motion-safe:animate-[rewind-in_500ms_ease-out]" aria-live="polite">
+          <div
+            key={slide.key}
+            className="mx-auto my-auto w-full max-w-xl motion-safe:animate-[rewind-in_500ms_ease-out]"
+            aria-live="polite"
+          >
             {slide.body}
           </div>
         ) : null}
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button type="button" onClick={() => go(-1)} disabled={index === 0} className="rounded-full px-4 py-2 text-sm font-semibold hover:bg-white/15 disabled:opacity-40">
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          disabled={index === 0}
+          className="rounded-full px-4 py-2 text-sm font-semibold hover:bg-white/15 disabled:opacity-40"
+        >
           ← Back
         </button>
-        <span className="text-xs text-white/70 tabular-nums">
-          {slides.length ? `${index + 1} / ${slides.length}` : ''}
-        </span>
+        <span className="text-xs text-white/70 tabular-nums">{slides.length ? `${index + 1} / ${slides.length}` : ''}</span>
         {index < last ? (
-          <button type="button" onClick={() => go(1)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90">
+          <button
+            type="button"
+            onClick={() => go(1)}
+            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90"
+          >
             Next →
           </button>
         ) : (
-          <button type="button" onClick={onClose} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90"
+          >
             Done
           </button>
         )}
@@ -278,7 +310,16 @@ function RewindStory({ range, onClose }: { range: Range; onClose: () => void }) 
 
 function SpeakerIcon({ on, className }: { on: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
       {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 5 6m0-6-5 6" />}
     </svg>
@@ -351,7 +392,10 @@ function Record({ serverId, item, onTop }: { serverId: number | null; item: Item
         )}
         <div className="absolute inset-0" style={{ background: SHEEN }} />
         <div className="absolute inset-0" style={{ background: RING_WEAR }} />
-        <div className="absolute inset-y-0 left-0 w-[3%]" style={{ background: 'linear-gradient(90deg, rgba(255,255,255,0.28), rgba(0,0,0,0.18))' }} />
+        <div
+          className="absolute inset-y-0 left-0 w-[3%]"
+          style={{ background: 'linear-gradient(90deg, rgba(255,255,255,0.28), rgba(0,0,0,0.18))' }}
+        />
       </div>
     </div>
   )
@@ -377,7 +421,8 @@ function Records({ serverId, items, noun }: { serverId: number | null; items: It
       {item && (
         <p className="mt-1 text-center text-sm text-white/85 sm:text-base" aria-live="polite">
           <span className="font-display font-bold text-white">#{top + 1}</span> {item.artist && <>{item.artist} · </>}
-          <span className="font-semibold text-white">{item.name}</span> · {formatCount(item.listens)} {item.listens === 1 ? 'listen' : 'listens'}
+          <span className="font-semibold text-white">{item.name}</span> · {formatCount(item.listens)}{' '}
+          {item.listens === 1 ? 'listen' : 'listens'}
         </p>
       )}
     </div>
@@ -461,7 +506,11 @@ function Big({ value, label }: { value: string; label: string }) {
 }
 
 function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] {
-  const palette = [...new Set([...r.top_albums, ...r.top_tracks, ...r.new_albums, ...r.new_releases].map((i) => i.colour).filter((c): c is string => Boolean(c)))]
+  const palette = [
+    ...new Set(
+      [...r.top_albums, ...r.top_tracks, ...r.new_albums, ...r.new_releases].map((i) => i.colour).filter((c): c is string => Boolean(c)),
+    ),
+  ]
   const colours = palette.length >= 3 ? palette : [...palette, ...FALLBACK]
   const slides: Omit<Slide, 'colour'>[] = []
   if (r.listens === 0) {

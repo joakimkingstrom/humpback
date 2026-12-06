@@ -32,7 +32,16 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
   responses = {
     'GET /api/listens/plex': [],
     'GET /api/listens/imports/listenbrainz': { available: true, username: null, active: null, last: null },
-    'GET /api/listens/listenbrainz': { connected: false, username: null, enabled_at: null, sent: 0, pending: 0, last_submitted_at: null, paused: false, error: null },
+    'GET /api/listens/listenbrainz': {
+      connected: false,
+      username: null,
+      enabled_at: null,
+      sent: 0,
+      pending: 0,
+      last_submitted_at: null,
+      paused: false,
+      error: null,
+    },
     ...responses,
   }
   const fetch = vi.fn(async (input: Request) => {
@@ -46,9 +55,7 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
   vi.stubGlobal('fetch', fetch)
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[path]}>
-        {page}
-      </MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{page}</MemoryRouter>
     </QueryClientProvider>,
   )
   return fetch
@@ -56,20 +63,26 @@ function renderPage(responses: Record<string, unknown>, page: ReactNode = <Liste
 
 describe('ListeningSettingsPage', () => {
   it('tells non-admins to ask for an API key when Last.fm import is not set up', async () => {
-    renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
-    }, <ExportPage part="history" />)
+    renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
+      },
+      <ExportPage part="history" />,
+    )
     expect(await screen.findByText(/Ask an admin to add a Last.fm API key/)).toBeInTheDocument()
     expect(screen.queryByText('Last.fm API key')).not.toBeInTheDocument() // admin-only card
   })
 
   it('shows the last import and offers to fetch new scrobbles', async () => {
-    const fetch = renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': { available: true, username: 'Joakim', active: null, last: finished },
-      'POST /api/listens/lastfm': { ...finished, id: 8, status: 'queued' },
-    }, <ExportPage part="history" />)
+    const fetch = renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': { available: true, username: 'Joakim', active: null, last: finished },
+        'POST /api/listens/lastfm': { ...finished, id: 8, status: 'queued' },
+      },
+      <ExportPage part="history" />,
+    )
     expect(await screen.findByText(/118 new listens/)).toBeInTheDocument()
     expect(screen.getByText(/2 were already here/)).toBeInTheDocument()
     const input = screen.getByLabelText('Last.fm username')
@@ -77,24 +90,25 @@ describe('ListeningSettingsPage', () => {
 
     const button = screen.getByRole('button', { name: 'Import new scrobbles' })
     fireEvent.click(button)
-    await vi.waitFor(() =>
-      expect(fetch.mock.calls.some(([r]) => r.method === 'POST' && r.url.endsWith('/api/listens/lastfm'))).toBe(true),
-    )
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([r]) => r.method === 'POST' && r.url.endsWith('/api/listens/lastfm'))).toBe(true))
 
     fireEvent.change(input, { target: { value: 'x' } })
     expect(within(input.closest('section')!).getByRole('button', { name: 'Import' })).toBeDisabled() // too short
   })
 
   it('shows progress while an import runs', async () => {
-    renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': {
-        available: true,
-        username: 'Joakim',
-        active: { ...finished, status: 'running', finished_at: null, progress: { done: 400, total: 1000 } },
-        last: null,
+    renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': {
+          available: true,
+          username: 'Joakim',
+          active: { ...finished, status: 'running', finished_at: null, progress: { done: 400, total: 1000 } },
+          last: null,
+        },
       },
-    }, <ExportPage part="history" />)
+      <ExportPage part="history" />,
+    )
     expect(await screen.findByText("Importing Joakim's scrobbles…")).toBeInTheDocument()
     expect(screen.getByText('400 / 1,000')).toBeInTheDocument()
     expect(screen.queryByLabelText('Last.fm username')).not.toBeInTheDocument()
@@ -107,8 +121,24 @@ describe('Plays from Plex', () => {
       'GET /api/auth/me': user,
       'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
       'GET /api/listens/plex': [
-        { server_id: 1, server_name: 'Home', via_owner: true, checked_at: '2026-11-18T12:00:00Z', backfilled: false, error: null, listens: 41746 },
-        { server_id: 2, server_name: 'Cabin', via_owner: false, checked_at: '2026-11-18T12:00:00Z', backfilled: true, error: "Plex didn't allow reading play history with this account.", listens: 0 },
+        {
+          server_id: 1,
+          server_name: 'Home',
+          via_owner: true,
+          checked_at: '2026-11-18T12:00:00Z',
+          backfilled: false,
+          error: null,
+          listens: 41746,
+        },
+        {
+          server_id: 2,
+          server_name: 'Cabin',
+          via_owner: false,
+          checked_at: '2026-11-18T12:00:00Z',
+          backfilled: true,
+          error: "Plex didn't allow reading play history with this account.",
+          listens: 0,
+        },
       ],
     })
     expect(await screen.findByText('41,746 plays')).toBeInTheDocument()
@@ -129,11 +159,14 @@ describe('Scrobble to ListenBrainz', () => {
       paused: false,
       error: null,
     }
-    const fetch = renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
-      'PUT /api/listens/listenbrainz': connected,
-    }, <ScrobblingPage />)
+    const fetch = renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
+        'PUT /api/listens/listenbrainz': connected,
+      },
+      <ScrobblingPage />,
+    )
     const input = await screen.findByLabelText('User token')
     fireEvent.change(input, { target: { value: 'abcd-1234-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
@@ -145,20 +178,23 @@ describe('Scrobble to ListenBrainz', () => {
   })
 
   it('asks for a new token when ListenBrainz rejected the old one', async () => {
-    renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
-      'GET /api/listens/listenbrainz': {
-        connected: true,
-        username: 'joakim_lb',
-        enabled_at: '2026-11-18T12:00:00Z',
-        sent: 3,
-        pending: 1,
-        last_submitted_at: null,
-        paused: true,
-        error: 'ListenBrainz rejected the token, so scrobbling is paused. Paste a new token to resume.',
+    renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
+        'GET /api/listens/listenbrainz': {
+          connected: true,
+          username: 'joakim_lb',
+          enabled_at: '2026-11-18T12:00:00Z',
+          sent: 3,
+          pending: 1,
+          last_submitted_at: null,
+          paused: true,
+          error: 'ListenBrainz rejected the token, so scrobbling is paused. Paste a new token to resume.',
+        },
       },
-    }, <ScrobblingPage />)
+      <ScrobblingPage />,
+    )
     expect(await screen.findByText(/scrobbling is paused/)).toBeInTheDocument()
     expect(screen.getByLabelText('New user token')).toBeInTheDocument()
   })
@@ -166,8 +202,24 @@ describe('Scrobble to ListenBrainz', () => {
 
 describe('Send history to ListenBrainz', () => {
   it('shows the last run and sends again', async () => {
-    const lb = { connected: true, username: 'joakim_lb', enabled_at: '2026-11-18T12:00:00Z', sent: 3, pending: 0, last_submitted_at: null, paused: false, error: null }
-    const sendJob = { ...finished, id: 11, source: 'lb_send', username: 'joakim_lb', progress: { total: 900, done: 900 }, stats: { sent: 850, existing: 50, refused: 0 } }
+    const lb = {
+      connected: true,
+      username: 'joakim_lb',
+      enabled_at: '2026-11-18T12:00:00Z',
+      sent: 3,
+      pending: 0,
+      last_submitted_at: null,
+      paused: false,
+      error: null,
+    }
+    const sendJob = {
+      ...finished,
+      id: 11,
+      source: 'lb_send',
+      username: 'joakim_lb',
+      progress: { total: 900, done: 900 },
+      stats: { sent: 850, existing: 50, refused: 0 },
+    }
     const fetch = renderPage(
       {
         'GET /api/auth/me': user,
@@ -187,19 +239,20 @@ describe('Send history to ListenBrainz', () => {
 
 describe('Import from ListenBrainz', () => {
   it('starts an import for a username', async () => {
-    const fetch = renderPage({
-      'GET /api/auth/me': user,
-      'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
-      'POST /api/listens/imports/listenbrainz': { ...finished, id: 9, source: 'listenbrainz', status: 'queued' },
-    }, <ExportPage part="history" />)
+    const fetch = renderPage(
+      {
+        'GET /api/auth/me': user,
+        'GET /api/listens/lastfm': { available: false, username: null, active: null, last: null },
+        'POST /api/listens/imports/listenbrainz': { ...finished, id: 9, source: 'listenbrainz', status: 'queued' },
+      },
+      <ExportPage part="history" />,
+    )
     const input = await screen.findByLabelText('ListenBrainz username')
     fireEvent.change(input, { target: { value: 'joakim_lb' } })
     const card = input.closest('section')!
     fireEvent.click(within(card).getByRole('button', { name: 'Import' }))
     await vi.waitFor(() =>
-      expect(
-        fetch.mock.calls.some(([r]) => r.method === 'POST' && r.url.endsWith('/api/listens/imports/listenbrainz')),
-      ).toBe(true),
+      expect(fetch.mock.calls.some(([r]) => r.method === 'POST' && r.url.endsWith('/api/listens/imports/listenbrainz'))).toBe(true),
     )
   })
 })
@@ -213,12 +266,15 @@ describe('Last.fm on Settings → Scrobbling', () => {
   }
 
   it('lets an admin add the shared secret to the key that’s there', async () => {
-    const fetch = renderPage({
-      ...base,
-      'GET /api/auth/me': admin,
-      'GET /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: false },
-      'PUT /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: true },
-    }, <ScrobblingPage />)
+    const fetch = renderPage(
+      {
+        ...base,
+        'GET /api/auth/me': admin,
+        'GET /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: false },
+        'PUT /api/admin/lastfm': { configured: true, source: 'settings', scrobbling: true },
+      },
+      <ScrobblingPage />,
+    )
     expect(await screen.findByText('Add the shared secret to let people scrobble to Last.fm.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Shared secret'), { target: { value: 'f'.repeat(32) } })
     fireEvent.click(screen.getByRole('button', { name: 'Check and save' }))

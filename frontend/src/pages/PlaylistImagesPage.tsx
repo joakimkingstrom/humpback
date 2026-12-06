@@ -4,9 +4,14 @@ import { useArtPresets, useArtPreview, useEditArtPresets, type ArtPreset, type A
 import { fitText, useSettled } from '../artStyles'
 import { ArtStyleEditor } from '../components/ArtStyleEditor'
 import { Button, Card, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 
-const OTHER_NAMES = ['Chill', 'What 1000mods has been playing lately', 'Tracks about the sea, the sky, and everything in between that we ever loved']
+const OTHER_NAMES = [
+  'Chill',
+  'What 1000mods has been playing lately',
+  'Tracks about the sea, the sky, and everything in between that we ever loved',
+]
 
 /** A preview drawn by the server, `size` px, with what it says about the name under it. */
 function Preview({
@@ -32,7 +37,7 @@ function Preview({
   const preview = useArtPreview(serverId, body)
   return (
     <div className="space-y-1.5">
-      <div className={`relative overflow-hidden rounded-lg bg-surface-2 ${className}`}>
+      <div className={`pop-outline relative overflow-hidden rounded-lg border border-border bg-surface-2 ${className}`}>
         {preview.data && <img src={preview.data.image} alt={`“${title}” as a playlist image`} className="size-full" />}
         {preview.isFetching && (
           <span className="absolute right-1.5 top-1.5">
@@ -69,7 +74,10 @@ function Presets({ serverId }: { serverId: number }) {
   const list = presets.data
   const chosen = list.find((p) => p.id === chosenId) ?? list[0]
   const current = draft && draft.id === chosen.id ? draft : { id: chosen.id, name: chosen.name, style: chosen.style }
-  const changed = draft !== null && draft.id === chosen.id && JSON.stringify(draft) !== JSON.stringify({ id: chosen.id, name: chosen.name, style: chosen.style })
+  const changed =
+    draft !== null &&
+    draft.id === chosen.id &&
+    JSON.stringify(draft) !== JSON.stringify({ id: chosen.id, name: chosen.name, style: chosen.style })
   const pick = (p: ArtPreset) => {
     setChosenId(p.id)
     setDraft(null)
@@ -79,8 +87,8 @@ function Presets({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        The looks people choose from for their playlists’ images in Plex. The default is used for playlists made in one
-        click (the word cloud, covers), and one is used for pre- and post-gig playlists.
+        The looks people choose from for their playlists’ images in Plex. The default is used for playlists made in one click (the word
+        cloud, covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
       {/* The presets across the top (a new one first); the chosen one's settings and its preview below. */}
@@ -143,7 +151,7 @@ function Presets({ serverId }: { serverId: number }) {
                 value={current.name}
                 maxLength={80}
                 onChange={(e) => setDraft({ ...current, name: e.target.value })}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
             <ArtStyleEditor style={current.style} onChange={(style) => setDraft({ ...current, style })} />
@@ -192,10 +200,18 @@ function Presets({ serverId }: { serverId: number }) {
                 value={sample}
                 maxLength={200}
                 onChange={(e) => setSample(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                className={`w-full ${fieldClass}`}
               />
             </label>
-            <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="aspect-square w-full" note />
+            <Preview
+              serverId={serverId}
+              style={current.style}
+              title={sample}
+              seed={seed}
+              size={600}
+              className="aspect-square w-full"
+              note
+            />
             <Button size="sm" onClick={() => setSeed((s) => s + 1)}>
               ↻ New background
             </Button>
@@ -209,7 +225,16 @@ function Presets({ serverId }: { serverId: number }) {
               <p className="text-sm font-medium">Other names</p>
               <div className="grid grid-cols-3 gap-2">
                 {OTHER_NAMES.map((name) => (
-                  <Preview key={name} serverId={serverId} style={current.style} title={name} seed={seed} size={240} className="aspect-square w-full" note />
+                  <Preview
+                    key={name}
+                    serverId={serverId}
+                    style={current.style}
+                    title={name}
+                    seed={seed}
+                    size={240}
+                    className="aspect-square w-full"
+                    note
+                  />
                 ))}
               </div>
             </div>

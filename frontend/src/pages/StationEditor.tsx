@@ -5,13 +5,22 @@ import { errorMessage } from '../api/client'
 import { useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylists, usePlaylistSearch } from '../api/playlists'
-import { createStation, deleteStation, radioKeys, updateStation, useRadioStations, type RadioStationIn, type StationSpec } from '../api/radio'
+import {
+  createStation,
+  deleteStation,
+  radioKeys,
+  updateStation,
+  useRadioStations,
+  type RadioStationIn,
+  type StationSpec,
+} from '../api/radio'
 import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { DIALS, NO_DIALS } from '../dials'
 import { startStation } from '../player/engine'
@@ -114,11 +123,18 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               maxLength={60}
               onChange={(e) => put({ name: e.target.value })}
               aria-label="Name"
-              className="w-full max-w-md rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+              className={`w-full max-w-md ${fieldClass}`}
             />
           </Field>
           <Field title="Picture" about="Its name, in one of the playlist image looks.">
-            <PicturePick serverId={serverId} name={d.name} seed={d.picture} preset={d.picture_preset} colours={d.picture_colours ?? null} onChange={(patch) => put(patch)} />
+            <PicturePick
+              serverId={serverId}
+              name={d.name}
+              seed={d.picture}
+              preset={d.picture_preset}
+              colours={d.picture_colours ?? null}
+              onChange={(patch) => put(patch)}
+            />
           </Field>
           <Field title="Plays from" about="Where it starts; the DJ goes on from there.">
             <Segmented
@@ -134,8 +150,20 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           <Field title="DJ">
             {/* Two groups: Plekstender's own, and the Plex DJs (as Plexamp has them); one DJ. */}
             <div className="flex flex-wrap gap-2">
-              <Segmented label="Plekstender’s DJs" prefix="Plekstender’s" value={d.dj} options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])} onChange={(dj) => put({ dj })} />
-              <Segmented label="Plex DJs" prefix="Plex" value={d.dj} options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])} onChange={(dj) => put({ dj })} />
+              <Segmented
+                label="Plekstender’s DJs"
+                prefix="Plekstender’s"
+                value={d.dj}
+                options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])}
+                onChange={(dj) => put({ dj })}
+              />
+              <Segmented
+                label="Plex DJs"
+                prefix="Plex"
+                value={d.dj}
+                options={PLEX_DJS.map((k) => [k, DJ_NAMES[k].replace(/^DJ /, '')] as [StationSpec['dj'], string])}
+                onChange={(dj) => put({ dj })}
+              />
             </div>
             <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
           </Field>
@@ -169,8 +197,18 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               onChange={(queue) => put({ rules: { ...d.rules, queue } })}
               className="flex-wrap"
             />
-            <Check label="Skipping" about="Next, and jumping ahead in the queue." checked={d.rules.skip} onChange={(skip) => put({ rules: { ...d.rules, skip } })} />
-            <Check label="Going back" about="Previous, and the tracks already played." checked={d.rules.back} onChange={(back) => put({ rules: { ...d.rules, back } })} />
+            <Check
+              label="Skipping"
+              about="Next, and jumping ahead in the queue."
+              checked={d.rules.skip}
+              onChange={(skip) => put({ rules: { ...d.rules, skip } })}
+            />
+            <Check
+              label="Going back"
+              about="Previous, and the tracks already played."
+              checked={d.rules.back}
+              onChange={(back) => put({ rules: { ...d.rules, back } })}
+            />
           </Field>
           {error && <Notice tone="error">{error}</Notice>}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
@@ -199,7 +237,13 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           </div>
         </form>
         <aside className="space-y-3 self-start lg:sticky lg:top-20">
-          <StationArt serverId={serverId} name={d.name || 'A station'} seed={d.picture} preset={d.picture_preset} colours={d.picture_colours ?? null} />
+          <StationArt
+            serverId={serverId}
+            name={d.name || 'A station'}
+            seed={d.picture}
+            preset={d.picture_preset}
+            colours={d.picture_colours ?? null}
+          />
           <ul className="space-y-1.5 text-sm">
             <li>{sourceText(d)}</li>
             <li className="text-muted">{DJ_NAMES[d.dj]}</li>
@@ -244,7 +288,19 @@ function useSettled(name: string): string {
 }
 
 /** The picture as it'll be: its name in its look. */
-function StationArt({ serverId, name: typed, seed, preset, colours }: { serverId: number; name: string; seed: number; preset: number | null; colours: string[] | null }) {
+function StationArt({
+  serverId,
+  name: typed,
+  seed,
+  preset,
+  colours,
+}: {
+  serverId: number
+  name: string
+  seed: number
+  preset: number | null
+  colours: string[] | null
+}) {
   const name = useSettled(typed)
   const look = useLook(serverId, preset)
   const image = useArtPreview(serverId, look ? art(look, name, seed, 600, colours) : null)
@@ -294,8 +350,22 @@ function PicturePick({
           ))}
         </div>
         <Tooltip content="Another picture, in the same look">
-          <Button variant="ghost" size="sm" aria-label="Another picture" onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}>
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Another picture"
+            onClick={() => onChange({ picture: Math.floor(Math.random() * 100_000) })}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
             </svg>
           </Button>
@@ -305,11 +375,20 @@ function PicturePick({
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <span className="mr-1">Its colours</span>
           {shown.slice(0, 3).map((c, i) => (
-            <ColorPicker key={i} label={`The picture's colour ${i + 1}`} value={c} onChange={(hex) => onChange({ picture_colours: shown.map((x, j) => (j === i ? hex : x)) })} />
+            <ColorPicker
+              key={i}
+              label={`The picture's colour ${i + 1}`}
+              value={c}
+              onChange={(hex) => onChange({ picture_colours: shown.map((x, j) => (j === i ? hex : x)) })}
+            />
           ))}
           {colours && (
             <Tooltip content="Back to the look's own colours">
-              <button type="button" onClick={() => onChange({ picture_colours: null })} className="ml-1 text-xs text-accent hover:underline">
+              <button
+                type="button"
+                onClick={() => onChange({ picture_colours: null })}
+                className="ml-1 text-xs text-accent hover:underline"
+              >
                 As the look has them
               </button>
             </Tooltip>
@@ -320,11 +399,34 @@ function PicturePick({
   )
 }
 
-function LookTile({ serverId, look, name, seed, colours, on, onPick }: { serverId: number; look: ArtPreset; name: string; seed: number; colours: string[] | null; on: boolean; onPick: () => void }) {
+function LookTile({
+  serverId,
+  look,
+  name,
+  seed,
+  colours,
+  on,
+  onPick,
+}: {
+  serverId: number
+  look: ArtPreset
+  name: string
+  seed: number
+  colours: string[] | null
+  on: boolean
+  onPick: () => void
+}) {
   const image = useArtPreview(serverId, art(look, name, seed, 240, colours))
   return (
     <Tooltip content={look.name}>
-      <button type="button" role="radio" aria-checked={on} aria-label={look.name} onClick={onPick} className={`size-14 overflow-hidden rounded-lg bg-surface-2 ${on ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={look.name}
+        onClick={onPick}
+        className={`size-14 overflow-hidden rounded-lg bg-surface-2 ${on ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`}
+      >
         {image.data && <img src={image.data.image} alt="" className="size-full object-cover" />}
       </button>
     </Tooltip>
@@ -358,7 +460,21 @@ function Check({ label, about, checked, onChange }: { label: string; about: stri
 type Found = { key: number; label: string; sub?: string | null }
 
 /** A search field with the app's own list of matches under it. */
-function SearchPick({ placeholder, query, onQuery, found, loading, onPick }: { placeholder: string; query: string; onQuery: (q: string) => void; found: Found[]; loading: boolean; onPick: (f: Found) => void }) {
+function SearchPick({
+  placeholder,
+  query,
+  onQuery,
+  found,
+  loading,
+  onPick,
+}: {
+  placeholder: string
+  query: string
+  onQuery: (q: string) => void
+  found: Found[]
+  loading: boolean
+  onPick: (f: Found) => void
+}) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative max-w-md" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}>
@@ -372,10 +488,13 @@ function SearchPick({ placeholder, query, onQuery, found, loading, onPick }: { p
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
-        className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`w-full ${fieldClass}`}
       />
       {open && query.trim().length >= 2 && (
-        <ul role="listbox" className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-2xl">
+        <ul
+          role="listbox"
+          className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-2xl"
+        >
           {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">{loading ? 'Looking…' : 'Nothing found'}</li>}
           {found.map((f) => (
             <li key={f.key}>
@@ -412,7 +531,8 @@ function SourcePick({ serverId, source, onChange }: { serverId: number; source: 
   if (source.kind === 'library' || source.kind === 'rediscover' || source.kind === 'unheard') return null
   if (source.kind === 'playlist') {
     const options = (playlists.data ?? []).map((p) => ({ value: p.id, label: p.name }))
-    if (!options.length) return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>
+    if (!options.length)
+      return <p className="text-xs text-muted">{playlists.isPending ? 'Loading your playlists…' : 'You have no playlists yet.'}</p>
     return (
       <Select
         label="Which playlist"
@@ -475,7 +595,10 @@ function LeaveOut({ serverId, value, onChange }: { serverId: number; value: Left
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {value.map((x) => (
-            <li key={`${x.kind}:${x.key}`} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 py-0.5 pl-2.5 pr-1 text-sm">
+            <li
+              key={`${x.kind}:${x.key}`}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 py-0.5 pl-2.5 pr-1 text-sm"
+            >
               <span className="text-xs text-muted">{OUT_KINDS.find(([k]) => k === x.kind)?.[1].replace(/s$/, '')}</span>
               {x.name}
               <button

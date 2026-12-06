@@ -41,6 +41,12 @@ function choose(next: ThemeChoice) {
   listeners.forEach((listener) => listener())
 }
 
+// (At once, as the app loads, so a page in light doesn't flash dark before React's first effect.)
+if (typeof document !== 'undefined') {
+  const first = chosen()
+  document.documentElement.dataset.theme = first === 'system' ? systemTheme() : first
+}
+
 /** The theme in use, the choice behind it, and a way to change the choice (kept in this
  * browser, and the same everywhere it's used). "System" follows the device's light or dark
  * mode, also as it changes. */
@@ -60,3 +66,7 @@ export function useTheme() {
   }, [theme])
   return [theme, choose, choice] as const
 }
+
+// --- the style: the app's look, beside light or dark (themes/styles.ts) -----------------------
+
+export { useStyle } from './themes/styles'

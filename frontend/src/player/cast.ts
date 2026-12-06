@@ -55,7 +55,14 @@ type Context = {
   endCurrentSession: (stop: boolean) => void
   addEventListener: (type: string, fn: (e: { sessionState: string }) => void) => void
 }
-type Player = { isConnected: boolean; currentTime: number; playerState: string | null; isPaused: boolean; volumeLevel: number; isMuted: boolean }
+type Player = {
+  isConnected: boolean
+  currentTime: number
+  playerState: string | null
+  isPaused: boolean
+  volumeLevel: number
+  isMuted: boolean
+}
 type Controller = {
   addEventListener: (type: string, fn: () => void) => void
   playOrPause: () => void
@@ -106,7 +113,10 @@ let wasPlaying = false
 function setUp(appId: string | null) {
   const fw = cast()!
   const ctx = fw.CastContext.getInstance()
-  ctx.setOptions({ receiverApplicationId: appId ?? chrome()?.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID ?? DEFAULT_RECEIVER, autoJoinPolicy: chrome()?.cast.AutoJoinPolicy.ORIGIN_SCOPED })
+  ctx.setOptions({
+    receiverApplicationId: appId ?? chrome()?.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID ?? DEFAULT_RECEIVER,
+    autoJoinPolicy: chrome()?.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+  })
   set({ available: true, own: appId !== null })
   player = new fw.RemotePlayer()
   controller = new fw.RemotePlayerController(player)
@@ -148,13 +158,19 @@ export function stopCasting() {
 /** Something for Plekstender's receiver (karaoke's lyrics, say); nothing on Google's. */
 export function tellReceiver(message: unknown) {
   if (!state.connected || !state.own) return
-  void cast()?.CastContext.getInstance().getCurrentSession()?.sendMessage(NAMESPACE, message).catch(() => undefined)
+  void cast()
+    ?.CastContext.getInstance()
+    .getCurrentSession()
+    ?.sendMessage(NAMESPACE, message)
+    .catch(() => undefined)
 }
 
 type Media = { url: string; cover: string | null; content_type: string }
 
 function media(server: number, ratingKey: number): Promise<Media> {
-  return unwrap(api.POST('/api/servers/{server_id}/cast/media', { params: { path: { server_id: server } }, body: { rating_key: ratingKey } }))
+  return unwrap(
+    api.POST('/api/servers/{server_id}/cast/media', { params: { path: { server_id: server } }, body: { rating_key: ratingKey } }),
+  )
 }
 
 /** The engine's remote, through the TV. */

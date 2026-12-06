@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
 import { errorMessage } from '../api/client'
 import { Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 /**
  * The music folder (server owners): where Plex's music paths are in the worker container,
@@ -19,17 +20,15 @@ export function FolderSettings({ serverId }: { serverId: number }) {
   const local = form?.local ?? data.local_prefix ?? ''
   const artistJpg = form?.artistJpg ?? data.enabled
   const mapped = Boolean(data.plex_prefix && data.local_prefix)
-  const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 font-mono text-sm'
-  const set = (patch: Partial<{ plex: string; local: string; artistJpg: boolean }>) =>
-    setForm({ plex, local, artistJpg, ...patch })
+  const field = `w-full ${fieldFrame} px-3 py-2 font-mono text-sm`
+  const set = (patch: Partial<{ plex: string; local: string; artistJpg: boolean }>) => setForm({ plex, local, artistJpg, ...patch })
 
   return (
     <Card title="Music folder">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Set <code>MUSIC_MOUNT</code> in <code>.env</code> to your music folder: it's mounted read-write at{' '}
-          <code>/music</code> in the <strong>worker</strong> container (only the worker touches music files). Then say
-          where Plex's paths are there.
+          Set <code>MUSIC_MOUNT</code> in <code>.env</code> to your music folder: it's mounted read-write at <code>/music</code> in the{' '}
+          <strong>worker</strong> container (only the worker touches music files). Then say where Plex's paths are there.
         </p>
         <label className="block">
           <span className="mb-1 block font-medium">Music folder as Plex sees it</span>
@@ -76,8 +75,7 @@ export function FolderSettings({ serverId }: { serverId: number }) {
         {mapped && !data.checking && data.problem && <Notice tone="error">{data.problem}</Notice>}
         {mapped && !data.checking && data.example && (
           <p className={`text-xs ${data.example.problem ? 'text-danger' : 'text-muted'}`}>
-            Check with {data.example.artist}:{' '}
-            {data.example.problem ?? `${data.example.local_folder} ✓`}
+            Check with {data.example.artist}: {data.example.problem ?? `${data.example.local_folder} ✓`}
           </p>
         )}
       </div>

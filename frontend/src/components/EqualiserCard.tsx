@@ -1,5 +1,5 @@
 import { type CSSProperties } from 'react'
-import { BANDS, FLAT, PRESETS, RANGE, boost, presetOf, setEqualiser, useEqualiser } from '../player/equaliser'
+import { BANDS, FLAT, PRESETS, RANGE, boost, presetOf, setEqualiser, useEqualiser, useOutput } from '../player/equaliser'
 import { equaliserWorks } from '../player/engine'
 import { Select } from './Select'
 import { Switch } from './Switch'
@@ -11,7 +11,19 @@ const spoken = (f: number) => (f >= 1000 ? `${f / 1000} kilohertz` : `${f} hertz
 const db = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`
 
 /** One upright slider: up is more. Filled from the middle (0 dB) to the thumb. */
-function Band({ name, label, value, disabled, onChange }: { name: string; label: string; value: number; disabled: boolean; onChange: (value: number) => void }) {
+function Band({
+  name,
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string
+  label: string
+  value: number
+  disabled: boolean
+  onChange: (value: number) => void
+}) {
   const at = ((value + RANGE) / (RANGE * 2)) * 100
   const track = `linear-gradient(to right, var(--color-border) ${Math.min(50, at)}%, var(--color-accent) ${Math.min(50, at)}%, var(--color-accent) ${Math.max(50, at)}%, var(--color-border) ${Math.max(50, at)}%)`
   return (
@@ -43,9 +55,11 @@ function Band({ name, label, value, disabled, onChange }: { name: string; label:
   )
 }
 
-/** The equaliser (Settings → Player): this browser's, see player/equaliser. */
+/** The equaliser (Settings → Player): the output's, where its name is known, otherwise this
+ * browser's; see player/equaliser. */
 export function EqualiserCard() {
   const eq = useEqualiser()
+  const output = useOutput()
   const works = equaliserWorks()
   const off = !works || !eq.on
   const preset = presetOf(eq.gains)
@@ -60,8 +74,17 @@ export function EqualiserCard() {
               Equaliser
             </span>
             <span className="block text-xs text-muted">
-              Shapes the sound for what it comes out of. It&rsquo;s kept in this browser, so the laptop&rsquo;s speakers and the headphones at work can each
-              have their own.
+              {output ? (
+                <>
+                  Shapes the sound for what it comes out of. This is for <span className="font-medium text-text">{output}</span>: each
+                  output keeps its own, so the headphones and the speakers can differ.
+                </>
+              ) : (
+                <>
+                  Shapes the sound for what it comes out of. It&rsquo;s kept in this browser, so the laptop&rsquo;s speakers and the
+                  headphones at work can each have their own.
+                </>
+              )}
             </span>
           </span>
           <span className="shrink-0">
@@ -101,14 +124,23 @@ export function EqualiserCard() {
             <Band name="Preamp" label="Pre" value={eq.preamp} disabled={off} onChange={(preamp) => setEqualiser({ ...eq, preamp })} />
             <span className="mx-1 w-px shrink-0 bg-border sm:mx-2" aria-hidden />
             {BANDS.map((f, i) => (
-              <Band key={f} name={spoken(f)} label={hz(f)} value={eq.gains[i]} disabled={off} onChange={(v) => setEqualiser({ ...eq, gains: eq.gains.map((g, j) => (j === i ? v : g)) })} />
+              <Band
+                key={f}
+                name={spoken(f)}
+                label={hz(f)}
+                value={eq.gains[i]}
+                disabled={off}
+                onChange={(v) => setEqualiser({ ...eq, gains: eq.gains.map((g, j) => (j === i ? v : g)) })}
+              />
             ))}
           </div>
         </div>
         <p className="text-xs text-muted">
           {works ? (
             <>
-              {eq.on && boost(eq) > 0 ? 'Something’s turned up, so a limiter catches the peaks: turn the preamp down to keep clear of it. ' : 'Whatever’s turned up goes through a limiter, so nothing clips. '}
+              {eq.on && boost(eq) > 0
+                ? 'Something’s turned up, so a limiter catches the peaks: turn the preamp down to keep clear of it. '
+                : 'Whatever’s turned up goes through a limiter, so nothing clips. '}
               Casting and AirPlay play without it, and so does Safari.
             </>
           ) : (

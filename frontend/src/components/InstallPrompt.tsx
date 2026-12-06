@@ -38,9 +38,7 @@ export function InstallPrompt() {
       <div className="space-y-4 text-sm">
         <div className="flex items-center gap-3">
           <Mark className="size-10 shrink-0 text-text" />
-          <p className="text-muted">
-            It then opens full screen like an app, straight into rating, without the browser's address bar.
-          </p>
+          <p className="text-muted">It then opens full screen like an app, straight into rating, without the browser's address bar.</p>
         </div>
         {os === 'android' && offer ? (
           <Button
@@ -56,8 +54,7 @@ export function InstallPrompt() {
         {os === 'ios' ? (
           <ol className="space-y-3">
             <Step n={1}>
-              In Safari, tap the <strong>Share</strong> button <ShareIcon /> in the toolbar (at the bottom, or at the top
-              on an iPad).
+              In Safari, tap the <strong>Share</strong> button <ShareIcon /> in the toolbar (at the bottom, or at the top on an iPad).
             </Step>
             <Step n={2}>
               Scroll down and tap <strong>Add to Home Screen</strong>.
@@ -108,8 +105,21 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 function ShareIcon() {
   return (
     <svg viewBox="0 0 16 16" className="inline size-4 align-text-bottom text-accent" aria-label="Share" role="img">
-      <path d="M8 1.5v8M5 4.2 8 1.5l3 2.7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5.5 6.5H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path
+        d="M8 1.5v8M5 4.2 8 1.5l3 2.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5.5 6.5H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }

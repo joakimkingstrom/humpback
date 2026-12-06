@@ -5,10 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiscoverPage } from './DiscoverPage'
 
 const muse = {
-  key: 'muse', name: 'Muse', similar_to: 12, listens: 42,
-  sources: [{ name: 'Radiohead', rating_key: 100 }, { name: 'Placebo', rating_key: 105 }],
+  key: 'muse',
+  name: 'Muse',
+  similar_to: 12,
+  listens: 42,
+  sources: [
+    { name: 'Radiohead', rating_key: 100 },
+    { name: 'Placebo', rating_key: 105 },
+  ],
 }
-const massive = { key: 'massive attack', name: 'Massive Attack', similar_to: 3, listens: 0, sources: [{ name: 'Portishead', rating_key: 101 }] }
+const massive = {
+  key: 'massive attack',
+  name: 'Massive Attack',
+  similar_to: 3,
+  listens: 0,
+  sources: [{ name: 'Portishead', rating_key: 101 }],
+}
 let requests: Request[] = []
 
 beforeEach(() => {
@@ -22,9 +34,26 @@ beforeEach(() => {
         new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
       switch (url.pathname) {
         case '/api/servers':
-          return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: true,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
         case '/api/servers/1/sync':
-          return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+          return json({
+            active: null,
+            last: null,
+            last_sync_at: null,
+            counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
+            incremental_minutes: 30,
+            full_days: 7,
+          })
         case '/api/servers/1/library/discover':
           return url.searchParams.get('hidden') === 'true'
             ? json({ items: [], total: 0, hidden: 1 })
@@ -35,8 +64,22 @@ beforeEach(() => {
           return json({ available: true })
         case '/api/lidarr/artists/lookup':
           return json([
-            { mbid: '9c9f1380-2516-4fc9-a3e6-f9f61941d090', name: 'Muse', disambiguation: 'UK rock band', kind: 'Group', overview: 'English rock band.', in_lidarr: false },
-            { mbid: '11112222-3333-4444-8555-666677778888', name: 'Muse', disambiguation: 'Japanese idol', kind: null, overview: null, in_lidarr: false },
+            {
+              mbid: '9c9f1380-2516-4fc9-a3e6-f9f61941d090',
+              name: 'Muse',
+              disambiguation: 'UK rock band',
+              kind: 'Group',
+              overview: 'English rock band.',
+              in_lidarr: false,
+            },
+            {
+              mbid: '11112222-3333-4444-8555-666677778888',
+              name: 'Muse',
+              disambiguation: 'Japanese idol',
+              kind: null,
+              overview: null,
+              in_lidarr: false,
+            },
           ])
         case '/api/lidarr/artists':
           return json({ id: 1, name: 'Muse' }, 201)
@@ -60,15 +103,37 @@ describe('Discover', () => {
       similar_to: 20 - i,
       listens: 0,
       sources: [{ name: 'Radiohead', rating_key: 100 }],
-      art: i < 10 ? { background: i < 3 ? `/bg${i + 1}` : null, banner: i === 6 ? null : `/banner${i + 1}`, logo: i === 0 ? '/logo1' : null } : null,
+      art:
+        i < 10
+          ? { background: i < 3 ? `/bg${i + 1}` : null, banner: i === 6 ? null : `/banner${i + 1}`, logo: i === 0 ? '/logo1' : null }
+          : null,
     }))
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: Request) => {
         const path = new URL(input.url).pathname
         const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-        if (path === '/api/servers') return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
-        if (path === '/api/servers/1/sync') return json({ active: null, last: null, last_sync_at: null, counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+        if (path === '/api/servers')
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: true,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
+        if (path === '/api/servers/1/sync')
+          return json({
+            active: null,
+            last: null,
+            last_sync_at: null,
+            counts: { artists: 3, albums: 3, tracks: 30, rated_tracks: 0, plays: 0 },
+            incremental_minutes: 30,
+            full_days: 7,
+          })
         if (path === '/api/servers/1/library/discover') return json({ items: many, total: 12, hidden: 0 })
         return json({ available: false })
       }),

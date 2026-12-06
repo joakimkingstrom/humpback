@@ -108,7 +108,17 @@ beforeEach(() => {
       case '/api/auth/me':
         return json({ id: 1, username: 'owner', email: null, thumb_url: null, is_admin: true })
       case '/api/servers':
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       case '/api/live/settings':
         if (request?.method === 'PUT') {
           const body = await request.clone().json()
@@ -156,7 +166,10 @@ beforeEach(() => {
         if (url.searchParams.get('new')) shows.splice(0, shows.length, ...shows.filter((s) => s.is_new))
         return json({
           shows: shows.filter((s) => !venue || s.venue === venue),
-          artists: [{ name: 'Radiohead', shows: 1 }, { name: 'Portishead', shows: 1 }],
+          artists: [
+            { name: 'Radiohead', shows: 1 },
+            { name: 'Portishead', shows: 1 },
+          ],
           venues: [{ name: 'Avicii Arena', city: 'Stockholm', shows: 2 }],
           hidden: [concert, festival].filter((s) => !shown(s)).map((s) => ({ ...s, hidden: true })),
         })
@@ -193,7 +206,11 @@ describe('LivePage', () => {
   it('formats ticket prices', () => {
     expect(formatPrice(0, 0, 'GBP')).toBe('Free')
     expect(formatPrice(null, null, 'GBP')).toBeNull()
-    expect(formatPrice(12, 12, 'GBP')).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'GBP', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(12))
+    expect(formatPrice(12, 12, 'GBP')).toBe(
+      new Intl.NumberFormat(undefined, { style: 'currency', currency: 'GBP', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(
+        12,
+      ),
+    )
     expect(formatPrice(8.5, 12, 'GBP')).toMatch(/8\.50.+12\.00/)
   })
 

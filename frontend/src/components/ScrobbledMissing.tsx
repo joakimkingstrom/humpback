@@ -7,6 +7,7 @@ import { Dialog } from './Dialog'
 import { OutsideArtist } from './QuickMenu'
 import { Tooltip } from './Tooltip'
 import { Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
 type Missing = Schemas['ScrobbledArtistOut']
 
@@ -25,7 +26,8 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   const artists = found.data.slice(0, rows)
-  const icon = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 hover:bg-surface-2 focus-visible:opacity-100 group-hover:opacity-100'
+  const icon =
+    'flex size-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 hover:bg-surface-2 focus-visible:opacity-100 group-hover:opacity-100'
   return (
     <div className="space-y-3">
       {artists.length === 0 ? (
@@ -35,10 +37,28 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
           {artists.map((a, i) => (
             <li key={a.key} className="group flex items-center gap-2 text-sm">
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-              <OutsideArtist serverId={serverId} name={a.name} className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left font-medium hover:bg-surface-2" />
+              <OutsideArtist
+                serverId={serverId}
+                name={a.name}
+                className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left font-medium hover:bg-surface-2"
+              />
               <Tooltip content="They're in your library under another name: link them">
-                <button type="button" aria-label={`Link ${a.name} to an artist in your library`} onClick={() => setLinking(a)} className={`${icon} hover:text-text`}>
-                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <button
+                  type="button"
+                  aria-label={`Link ${a.name} to an artist in your library`}
+                  onClick={() => setLinking(a)}
+                  className={`${icon} hover:text-text`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
                     <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
                   </svg>
                 </button>
@@ -53,7 +73,15 @@ export function ScrobbledMissing({ serverId, rows = 10, folded = true }: { serve
                   onClick={() => choose.mutate({ key: a.key, name: a.name, choice: 'hide' })}
                   className={`${icon} hover:text-danger`}
                 >
-                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    aria-hidden
+                  >
                     <path d="M6 6l12 12M18 6 6 18" />
                   </svg>
                 </button>
@@ -78,8 +106,22 @@ function Chosen() {
   if (!list.length) return null
   return (
     <div className="border-t border-border pt-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 text-xs text-muted hover:text-text">
-        <svg viewBox="0 0 16 16" className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1.5 text-xs text-muted hover:text-text"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <path d="M6 4l4 4-4 4" />
         </svg>
         Hidden and linked ({list.length})
@@ -114,7 +156,12 @@ function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: M
   const choose = useChooseScrobbled()
   const found = search.data?.artists ?? []
   return (
-    <Dialog title={`Link ${artist.name}`} subtitle="Which of your library's artists are they? Their listens will count as that artist's." onClose={onClose} panelClassName="w-full max-w-md">
+    <Dialog
+      title={`Link ${artist.name}`}
+      subtitle="Which of your library's artists are they? Their listens will count as that artist's."
+      onClose={onClose}
+      panelClassName="w-full max-w-md"
+    >
       <div className="space-y-3">
         <input
           autoFocus
@@ -122,7 +169,7 @@ function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: M
           onChange={(e) => setQ(e.target.value)}
           placeholder="Find an artist in your library"
           aria-label="Find an artist in your library"
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
         {q.trim().length >= 2 && search.isPending ? (
           <Spinner small />
@@ -134,7 +181,10 @@ function LinkDialog({ serverId, artist, onClose }: { serverId: number; artist: M
                   type="button"
                   disabled={choose.isPending}
                   onClick={() =>
-                    choose.mutate({ key: artist.key, name: artist.name, choice: 'link', server_id: serverId, rating_key: a.rating_key }, { onSuccess: onClose })
+                    choose.mutate(
+                      { key: artist.key, name: artist.name, choice: 'link', server_id: serverId, rating_key: a.rating_key },
+                      { onSuccess: onClose },
+                    )
                   }
                   className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-2"
                 >

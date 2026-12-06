@@ -27,17 +27,25 @@ export function TvPage() {
     timer.current = window.setTimeout(() => setAwake(false), 2500)
     return () => window.clearTimeout(timer.current)
   }, [])
-  const full = () => void (document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.())?.catch(() => undefined)
+  const full = () =>
+    void (document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.())?.catch(() => undefined)
   const item = state?.item
   const k = state?.karaoke
   return (
-    <div className={`ko ${k?.mode === 'sing' || !k ? 'is-sing' : ''} ${awake ? 'is-awake' : ''}`} style={{ '--size': k?.size ?? 1 } as CSSProperties} onMouseMove={wake} onDoubleClick={full}>
+    <div
+      className={`ko ${k?.mode === 'sing' || !k ? 'is-sing' : ''} ${awake ? 'is-awake' : ''}`}
+      style={{ '--size': k?.size ?? 1 } as CSSProperties}
+      onMouseMove={wake}
+      onDoubleClick={full}
+    >
       {!state || !item || state.serverId === null ? (
         <Waiting connected={Boolean(state)} />
       ) : (
         <Showing state={state} serverId={state.serverId} t={t} />
       )}
-      <div className={`absolute right-5 top-5 flex items-center gap-2 transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+      <div
+        className={`absolute right-5 top-5 flex items-center gap-2 transition-opacity ${awake ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      >
         {/* What it shows: asked of the player's window (karaoke's lines come from there). */}
         {state?.item && (
           <div role="radiogroup" aria-label="Show" className="flex rounded-full bg-white/10 p-1 backdrop-blur">
@@ -61,7 +69,11 @@ export function TvPage() {
             ))}
           </div>
         )}
-        <button type="button" onClick={full} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-[#f1efe9] backdrop-blur">
+        <button
+          type="button"
+          onClick={full}
+          className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-[#f1efe9] backdrop-blur"
+        >
           Full screen
         </button>
       </div>
@@ -102,7 +114,13 @@ function NowPlaying({ state, serverId, t }: { state: TvState; serverId: number; 
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   return (
     <div className="absolute inset-0 flex items-center gap-[6vw] px-[8vw]">
-      {cover && <img src={cover} alt="" className="aspect-square w-[34vw] max-w-[62vh] rounded-[1.4vw] object-cover shadow-[0_3vw_6vw_rgba(0,0,0,.55)]" />}
+      {cover && (
+        <img
+          src={cover}
+          alt=""
+          className="aspect-square w-[34vw] max-w-[62vh] rounded-[1.4vw] object-cover shadow-[0_3vw_6vw_rgba(0,0,0,.55)]"
+        />
+      )}
       <div className="min-w-0 flex-1">
         <small className="text-[1.1vw] font-bold uppercase tracking-[.18em] text-accent">Playing from Plekstender</small>
         <h1 className="font-display mt-[1vw] line-clamp-3 text-[4.6vw] font-extrabold leading-[1.04] tracking-tight">{item.title}</h1>
@@ -129,8 +147,8 @@ function Waiting({ connected }: { connected: boolean }) {
       <Mark className="size-20 text-[#f1efe9]" />
       <p className="font-display text-3xl font-bold">plekstender</p>
       <p className="max-w-md text-[#f1efe9]/65">
-        {connected ? 'Nothing playing yet.' : 'Waiting for the player: keep the window that opened this one open.'} Put this window on the TV, then double-click for full
-        screen.
+        {connected ? 'Nothing playing yet.' : 'Waiting for the player: keep the window that opened this one open.'} Put this window on the
+        TV, then double-click for full screen.
       </p>
     </div>
   )

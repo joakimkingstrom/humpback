@@ -126,7 +126,8 @@ async def start_plex_pin(
     )
     # Back to the address they're on (APP_URL, or another it's opened at: Tailscale).
     back = origins.base_url(request, settings)
-    return PinStartOut(auth_url=plex.auth_url(pin, f"{back}/login/callback"))
+    callback = f"{back}/login/callback" + ("?in=app" if body and body.in_browser else "")
+    return PinStartOut(auth_url=plex.auth_url(pin, callback))
 
 
 @router.post(

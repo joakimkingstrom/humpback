@@ -3,6 +3,7 @@ import { errorMessage, type Schemas } from '../api/client'
 import { useMusicPermissions, useSetMusicPermissions, type MusicPermission } from '../api/requests'
 import { Segmented } from './Segmented'
 import { Avatar, Button, Card, Notice, Spinner } from './ui'
+import { fieldFrame } from './looks'
 
 type Kind = NonNullable<Schemas['Limits']['kinds']>[number]
 type Limits = Schemas['Limits'] & { kinds: Kind[] }
@@ -25,7 +26,17 @@ const ALL_KINDS = KINDS.map(([k]) => k)
 const NO_LIMITS: Limits = { period: 'month', albums: null, tracks: null, gigabytes: null, kinds: ALL_KINDS }
 
 /** A number field that's empty for "no limit". */
-function LimitField({ label, value, onChange, step = 1 }: { label: string; value: number | null | undefined; onChange: (v: number | null) => void; step?: number }) {
+function LimitField({
+  label,
+  value,
+  onChange,
+  step = 1,
+}: {
+  label: string
+  value: number | null | undefined
+  onChange: (v: number | null) => void
+  step?: number
+}) {
   return (
     <label className="block space-y-1">
       <span className="block text-xs font-medium text-muted">{label}</span>
@@ -36,7 +47,7 @@ function LimitField({ label, value, onChange, step = 1 }: { label: string; value
         value={value ?? ''}
         placeholder="No limit"
         onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
-        className="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-sm"
+        className={`w-full ${fieldFrame} px-2.5 py-1.5 text-sm`}
       />
     </label>
   )
@@ -48,7 +59,12 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
   const setLimits = (patch: Partial<Limits>) => onChange({ ...value, limits: { ...limits, ...patch } })
   return (
     <div className="space-y-3">
-      <Segmented label="May" value={value.permission ?? 'request'} options={PERMISSIONS} onChange={(permission) => onChange({ ...value, permission })} />
+      <Segmented
+        label="May"
+        value={value.permission ?? 'request'}
+        options={PERMISSIONS}
+        onChange={(permission) => onChange({ ...value, permission })}
+      />
       <p className="text-xs text-muted">
         {value.permission === 'none'
           ? 'No request or add buttons.'
@@ -84,7 +100,11 @@ function PermissionEditor({ value, onChange }: { value: MusicPermission; onChang
                     type="checkbox"
                     checked={limits.kinds.includes(kind)}
                     onChange={(e) =>
-                      setLimits({ kinds: e.target.checked ? ALL_KINDS.filter((k) => k === kind || limits.kinds.includes(k)) : limits.kinds.filter((k) => k !== kind) })
+                      setLimits({
+                        kinds: e.target.checked
+                          ? ALL_KINDS.filter((k) => k === kind || limits.kinds.includes(k))
+                          : limits.kinds.filter((k) => k !== kind),
+                      })
                     }
                   />
                   {label}
@@ -105,8 +125,18 @@ export function MusicPermissionsCard() {
   const { setDefault, setOwn } = useSetMusicPermissions()
   const [draft, setDraft] = useState<MusicPermission | null>(null)
   const [editing, setEditing] = useState<{ id: number; own: MusicPermission } | null>(null)
-  if (found.isPending) return <Card title="Music requests"><Spinner /></Card>
-  if (found.isError) return <Card title="Music requests"><Notice tone="error">{errorMessage(found.error)}</Notice></Card>
+  if (found.isPending)
+    return (
+      <Card title="Music requests">
+        <Spinner />
+      </Card>
+    )
+  if (found.isError)
+    return (
+      <Card title="Music requests">
+        <Notice tone="error">{errorMessage(found.error)}</Notice>
+      </Card>
+    )
   const { default: fallback, people } = found.data
   const shown = draft ?? fallback
   const error = setDefault.error ?? setOwn.error
@@ -114,15 +144,20 @@ export function MusicPermissionsCard() {
     <Card title="Music requests">
       <div className="space-y-5 text-sm">
         <p className="text-muted">
-          Who may ask for music to be added (Library → Explore → Requests), and who may add it themselves. Admins always add,
-          without limits.
+          Who may ask for music to be added (Library → Explore → Requests), and who may add it themselves. Admins always add, without
+          limits.
         </p>
         <div className="space-y-3">
           <p className="font-medium">Everyone, unless set below</p>
           <PermissionEditor value={shown} onChange={setDraft} />
           {draft && (
             <div className="flex gap-2">
-              <Button variant="primary" size="sm" busy={setDefault.isPending} onClick={() => setDefault.mutate(draft, { onSuccess: () => setDraft(null) })}>
+              <Button
+                variant="primary"
+                size="sm"
+                busy={setDefault.isPending}
+                onClick={() => setDefault.mutate(draft, { onSuccess: () => setDraft(null) })}
+              >
                 Save
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>
@@ -152,7 +187,12 @@ export function MusicPermissionsCard() {
                   <div className="space-y-3 pl-11">
                     <PermissionEditor value={editing.own} onChange={(own) => setEditing({ id: p.id, own })} />
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="primary" size="sm" busy={setOwn.isPending} onClick={() => setOwn.mutate(editing, { onSuccess: () => setEditing(null) })}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        busy={setOwn.isPending}
+                        onClick={() => setOwn.mutate(editing, { onSuccess: () => setEditing(null) })}
+                      >
                         Save
                       </Button>
                       {p.own && (

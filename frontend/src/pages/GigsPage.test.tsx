@@ -15,13 +15,33 @@ vi.mock('../components/GigMap', () => ({
 
 const gigs = [
   {
-    id: 1, date: '2019-10-02', name: null, venue: 'Royal Albert Hall', city: 'London', country: 'GB',
-    latitude: 51.5072, longitude: -0.1276, place_precision: 'city', notes: null, source: 'manual', url: null,
+    id: 1,
+    date: '2019-10-02',
+    name: null,
+    venue: 'Royal Albert Hall',
+    city: 'London',
+    country: 'GB',
+    latitude: 51.5072,
+    longitude: -0.1276,
+    place_precision: 'city',
+    notes: null,
+    source: 'manual',
+    url: null,
     artists: [{ name: 'Portishead', server_id: 1, rating_key: 101 }],
   },
   {
-    id: 2, date: '2017-06-24', name: 'Glastonbury 2017', venue: 'Pyramid Stage', city: 'Pilton', country: 'GB',
-    latitude: null, longitude: null, place_precision: null, notes: 'Paranoid Android!', source: 'manual', url: null,
+    id: 2,
+    date: '2017-06-24',
+    name: 'Glastonbury 2017',
+    venue: 'Pyramid Stage',
+    city: 'Pilton',
+    country: 'GB',
+    latitude: null,
+    longitude: null,
+    place_precision: null,
+    notes: 'Paranoid Android!',
+    source: 'manual',
+    url: null,
     artists: [{ name: 'Radiohead', server_id: 1, rating_key: 100 }],
   },
 ]
@@ -31,7 +51,7 @@ const suggestion = {
   start_time: '19:30', end_date: null, status: 'scheduled', venue: 'The O2', city: 'London', region: null,
   country: 'GB', distance_km: 10, ticket_url: null, seller: null, page_url: null, price_min: null, price_max: null,
   currency: null, artists: [{ name: 'Radiohead', headliner: true, server_id: 1, rating_key: 100 }], performers: [],
-}  // prettier-ignore
+} // prettier-ignore
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request | string) => Promise<Response>>>
 const gigLists = () =>
@@ -50,7 +70,17 @@ beforeEach(() => {
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     switch (url.pathname) {
       case '/api/servers':
-        return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+        return json([
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ])
       case '/api/gigs':
         if (typeof input !== 'string' && input.method === 'POST') return json({ ...gigs[0], id: 3 }, 201)
         return json({
@@ -60,30 +90,65 @@ beforeEach(() => {
             { country: 'GB', city: 'Pilton', venue: 'Pyramid Stage', gigs: 1 },
             { country: 'SE', city: 'Stockholm', venue: 'Annexet', gigs: 1 },
           ],
-        })  // prettier-ignore
+        }) // prettier-ignore
       case '/api/gigs/artists':
         return json(['Portishead', 'Radiohead'])
       case '/api/gigs/suggestions':
         return json([suggestion])
       case '/api/gigs/stats':
         return json({
-          total: 2, artists: 2, venues: 2, first: '2017-06-24', last: '2019-10-02',
-          top_artists: [{ name: 'Radiohead', gigs: 1, server_id: 1, rating_key: 100 }, { name: 'Portishead', gigs: 1, server_id: 1, rating_key: 101 }],
+          total: 2,
+          artists: 2,
+          venues: 2,
+          first: '2017-06-24',
+          last: '2019-10-02',
+          top_artists: [
+            { name: 'Radiohead', gigs: 1, server_id: 1, rating_key: 100 },
+            { name: 'Portishead', gigs: 1, server_id: 1, rating_key: 101 },
+          ],
           top_venues: [{ name: 'Royal Albert Hall', city: 'London', gigs: 1 }],
-          years: [{ year: 2017, gigs: 1 }, { year: 2018, gigs: 0 }, { year: 2019, gigs: 1 }],
+          years: [
+            { year: 2017, gigs: 1 },
+            { year: 2018, gigs: 0 },
+            { year: 2019, gigs: 1 },
+          ],
           months: [0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
         })
       case '/api/gigs/setlistfm/search':
         return json({
-          items: [{ url: 'https://www.setlist.fm/setlist/x-63de4613.html', date: '2017-06-24', artist: 'Radiohead', venue: 'Worthy Farm', city: 'Pilton', country: 'GB', tour: 'Glastonbury 2017', songs: 24 }],
-          total: 1, page: 1,
+          items: [
+            {
+              url: 'https://www.setlist.fm/setlist/x-63de4613.html',
+              date: '2017-06-24',
+              artist: 'Radiohead',
+              venue: 'Worthy Farm',
+              city: 'Pilton',
+              country: 'GB',
+              tour: 'Glastonbury 2017',
+              songs: 24,
+            },
+          ],
+          total: 1,
+          page: 1,
         })
       case '/api/gigs/setlistfm/lookup':
         return json({
-          date: '2017-06-24', name: 'Glastonbury 2017', venue: 'Worthy Farm', city: 'Pilton', country: 'GB',
-          artists: ['Radiohead', 'Support Act'], url: 'https://www.setlist.fm/setlist/x-63de4613.html',
+          date: '2017-06-24',
+          name: 'Glastonbury 2017',
+          venue: 'Worthy Farm',
+          city: 'Pilton',
+          country: 'GB',
+          artists: ['Radiohead', 'Support Act'],
+          url: 'https://www.setlist.fm/setlist/x-63de4613.html',
           setlists: [
-            { artist: 'Radiohead', url: null, songs: [{ name: 'Paranoid Android', cover: null, tape: false }, { name: 'Creep', cover: null, tape: false }] },
+            {
+              artist: 'Radiohead',
+              url: null,
+              songs: [
+                { name: 'Paranoid Android', cover: null, tape: false },
+                { name: 'Creep', cover: null, tape: false },
+              ],
+            },
             { artist: 'Support Act', url: null, songs: [{ name: 'Opener', cover: null, tape: false }] },
           ],
         })
@@ -92,7 +157,15 @@ beforeEach(() => {
       case '/api/gigs/same-venue':
         return json({ gigs: url.searchParams.get('venue') === 'Royal Albert Hall' ? 2 : 0 })
       case '/api/gigs/places':
-        return json([{ name: 'Royal Albert Hall', address: 'Kensington Gore, London, United Kingdom', kind: 'theatre', latitude: 51.5009, longitude: -0.1774 }])
+        return json([
+          {
+            name: 'Royal Albert Hall',
+            address: 'Kensington Gore, London, United Kingdom',
+            kind: 'theatre',
+            latitude: 51.5009,
+            longitude: -0.1774,
+          },
+        ])
       case '/api/gigs/1':
         return json(gigs[0])
       case '/api/gigs/from-live':
@@ -148,7 +221,7 @@ describe('GigsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter by venue' }))
     expect(screen.getAllByRole('option').map((o) => o.textContent?.replace('✓', ''))).toEqual([
       'All venues', 'Annexet · Stockholm', 'Pyramid Stage · Pilton', 'Royal Albert Hall · London',
-    ])  // prettier-ignore
+    ]) // prettier-ignore
     fireEvent.click(screen.getByRole('option', { name: 'Annexet · Stockholm' }))
     await vi.waitFor(() => expect(lastList()).toEqual({ year: '2019', country: 'SE', city: 'Stockholm', venue: 'Annexet' }))
     fireEvent.click(screen.getByRole('button', { name: 'Filter by country' }))
@@ -163,7 +236,7 @@ describe('GigsPage', () => {
     expect(screen.getByText(/Edit a gig to pick its place by hand/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     await vi.waitFor(() => expect(lastList()).toEqual({}))
-    expect(screen.getByRole('region', { name: 'Gig map' })).toHaveAttribute('data-focus', 'null')  // every gig
+    expect(screen.getByRole('region', { name: 'Gig map' })).toHaveAttribute('data-focus', 'null') // every gig
   })
 
   it('shows stats: busiest year, most seen artists and venues, time of year', async () => {
@@ -240,7 +313,11 @@ describe('GigsPage', () => {
     await vi.waitFor(async () => {
       const put = calls('/api/gigs/1', 'PUT')[0]
       expect(put).toBeTruthy()
-      expect(await put.clone().json()).toMatchObject({ place: { latitude: 51.5009, longitude: -0.1774 }, find_place: false, place_others: true })
+      expect(await put.clone().json()).toMatchObject({
+        place: { latitude: 51.5009, longitude: -0.1774 },
+        find_place: false,
+        place_others: true,
+      })
     })
   })
 
@@ -254,7 +331,9 @@ describe('GigsPage', () => {
     expect(Object.fromEntries(asked.searchParams)).toEqual({ venue: 'Royal Albert Hall', city: 'London', country: 'GB', but: '1' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(
-      within(dialog).getByText('You’ve been to 2 other gigs at Royal Albert Hall (London). Change them to The Royal Albert Hall (London) too?'),
+      within(dialog).getByText(
+        'You’ve been to 2 other gigs at Royal Albert Hall (London). Change them to The Royal Albert Hall (London) too?',
+      ),
     ).toBeInTheDocument()
     // Back to the form, then the other way: just this one.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
@@ -295,7 +374,11 @@ describe('GigsPage', () => {
     fireEvent.click(popup.getByRole('button', { name: 'Search' }))
     const results = await screen.findByRole('list', { name: 'Setlists found' })
     const asked = new URL(calls('/api/gigs/setlistfm/search', 'GET')[0].url)
-    expect([asked.searchParams.get('artist'), asked.searchParams.get('year'), asked.searchParams.get('city')]).toEqual(['Radiohead', '2017', null])
+    expect([asked.searchParams.get('artist'), asked.searchParams.get('year'), asked.searchParams.get('city')]).toEqual([
+      'Radiohead',
+      '2017',
+      null,
+    ])
     expect(results).toHaveTextContent('Glastonbury 2017 · Worthy Farm · Pilton · United Kingdom')
     fireEvent.click(screen.getByRole('button', { name: /Radiohead.*24 tracks/ }))
     expect(await screen.findByText(/Filled in from setlist\.fm/)).toBeInTheDocument()

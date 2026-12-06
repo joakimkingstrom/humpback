@@ -6,7 +6,7 @@ import { NotificationBell } from './NotificationBell'
 
 const job = (status: string, progress: object, stats: object = {}) => ({
   id: 7, kind: 'covers', status, progress, stats, error: null, created_at: '2026-11-21T12:00:00Z', finished_at: null, download: null,
-})  // prettier-ignore
+}) // prettier-ignore
 let jobs: unknown[] = []
 let lyrics: unknown = null
 let stops: unknown[] = []
@@ -14,7 +14,9 @@ const fetchMock = vi.fn(async (input: Request | string) => {
   const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost')
   const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
   if (url.pathname === '/api/servers')
-    return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+    return json([
+      { id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] },
+    ])
   if (url.pathname === '/api/servers/1/artwork/jobs') return json(jobs)
   if (url.pathname === '/api/servers/1/files/lyrics/latest') return json(lyrics)
   if (url.pathname === '/api/notifications') return json({ items: [], unread: 0 })
@@ -28,7 +30,9 @@ const fetchMock = vi.fn(async (input: Request | string) => {
 })
 /** Wait until the jobs have been asked for (and the answer handled). */
 const jobsLoaded = async () => {
-  await vi.waitFor(() => expect(fetchMock.mock.calls.some(([i]) => String(typeof i === 'string' ? i : i.url).includes('/artwork/jobs'))).toBe(true))
+  await vi.waitFor(() =>
+    expect(fetchMock.mock.calls.some(([i]) => String(typeof i === 'string' ? i : i.url).includes('/artwork/jobs'))).toBe(true),
+  )
   await new Promise((r) => setTimeout(r, 20))
 }
 
@@ -78,7 +82,7 @@ describe('An artwork job in the bell', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument() // read
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Best album covers applied' }))
     expect(screen.queryByText('Best album covers applied')).not.toBeInTheDocument()
-    expect(screen.getByText('Nothing needs a look. Everything\'s working.')).toBeInTheDocument()
+    expect(screen.getByText("Nothing needs a look. Everything's working.")).toBeInTheDocument()
   })
 
   it('stops or cancels a running job, saying first what cancelling takes back', async () => {
@@ -96,7 +100,9 @@ describe('An artwork job in the bell', () => {
     expect(stops).toEqual([{ cancel: true }])
 
     // Done: it says it was cancelled, and how.
-    jobs = [{ ...job('failed', { done: 3, total: 10 }), stop_requested: 'cancel', error: 'Cancelled: 3 pictures were put back as they were.' }]
+    jobs = [
+      { ...job('failed', { done: 3, total: 10 }), stop_requested: 'cancel', error: 'Cancelled: 3 pictures were put back as they were.' },
+    ]
     await qc.invalidateQueries()
     expect(await screen.findByText('Applying best album covers: cancelled')).toBeInTheDocument()
     expect(screen.getByText('Cancelled: 3 pictures were put back as they were.')).toBeInTheDocument()
@@ -114,7 +120,7 @@ describe('An artwork job in the bell', () => {
 describe('A lyrics lookup in the bell', () => {
   const lookup = (status: string, progress: object, error: string | null = null) => ({
     id: 4, status, progress, stats: {}, error, created_at: '2026-11-25T08:00:00Z', finished_at: null,
-  })  // prettier-ignore
+  }) // prettier-ignore
 
   it('shows how far it has got and what it wrote, then how it ended', async () => {
     lyrics = lookup('running', { done: 400, total: 98840, looked_up: 300, written: 250 })

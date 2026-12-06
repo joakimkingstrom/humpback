@@ -9,13 +9,44 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const release = (id: string, title: string, date: string, trackId: string) => ({
-  id, title, artist: 'Radiohead', date, country: 'GB', format: 'CD', disc: 1, discs: 1, track_count: 12, position: 1, track_id: trackId,
+  id,
+  title,
+  artist: 'Radiohead',
+  date,
+  country: 'GB',
+  format: 'CD',
+  disc: 1,
+  discs: 1,
+  track_count: 12,
+  position: 1,
+  track_id: trackId,
 })
 const demo = {
-  file_id: 5, path: 'extra/demo.mp3', in_plex: false, duration_ms: 284_000, tags: { title: 'A demo' }, status: 'identified', error: null,
-  results: [{ acoustid: 'a1', score: 0.93, recordings: [{ id: 'rec1', title: 'Airbag', artist: 'Radiohead', duration: 284, releases: [release('rel1', 'OK Computer', '1997-05-21', 't1'), release('rel2', 'OKNOTOK', '2017-06-23', 't2')] }] }],
+  file_id: 5,
+  path: 'extra/demo.mp3',
+  in_plex: false,
+  duration_ms: 284_000,
+  tags: { title: 'A demo' },
+  status: 'identified',
+  error: null,
+  results: [
+    {
+      acoustid: 'a1',
+      score: 0.93,
+      recordings: [
+        {
+          id: 'rec1',
+          title: 'Airbag',
+          artist: 'Radiohead',
+          duration: 284,
+          releases: [release('rel1', 'OK Computer', '1997-05-21', 't1'), release('rel2', 'OKNOTOK', '2017-06-23', 't2')],
+        },
+      ],
+    },
+  ],
   suggestion: { file_id: 5, recording_id: 'rec1', track_id: 't1' },
 }
 const unread = { ...demo, file_id: 6, path: 'extra/new.flac', status: 'new', results: [], suggestion: null }
@@ -25,16 +56,43 @@ describe('Unknown files', () => {
     const fetch = vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       if (url.pathname.endsWith('/files/unknown')) {
-        const folders = [{ folder: '', files: 1 }, { folder: 'extra', files: 2 }]
+        const folders = [
+          { folder: '', files: 1 },
+          { folder: 'extra', files: 2 },
+        ]
         const files = url.searchParams.get('folder') === 'extra' ? [demo, unread] : []
         return json({ total: 3, folders, files })
       }
       if (url.pathname.endsWith('/files/identify') && input.method === 'POST')
         return json({ id: 3, status: 'queued', progress: {}, stats: {}, error: null, created_at: '', finished_at: null }, 201)
       if (url.pathname.endsWith('/files/identify'))
-        return json({ configured: true, active: null, last: { id: 2, status: 'succeeded', progress: {}, stats: { identified: 1, no_match: 0, errors: 0 }, error: null, created_at: '', finished_at: null } })
+        return json({
+          configured: true,
+          active: null,
+          last: {
+            id: 2,
+            status: 'succeeded',
+            progress: {},
+            stats: { identified: 1, no_match: 0, errors: 0 },
+            error: null,
+            created_at: '',
+            finished_at: null,
+          },
+        })
       if (url.pathname.endsWith('/identify/preview'))
-        return json({ files: [{ file_id: 5, path: 'extra/demo.mp3', changes: [{ field: 'title', old_value: 'A demo', new_value: 'Airbag' }, { field: 'musicbrainz_trackid', old_value: null, new_value: 'rec1' }] }], changes: 2 })
+        return json({
+          files: [
+            {
+              file_id: 5,
+              path: 'extra/demo.mp3',
+              changes: [
+                { field: 'title', old_value: 'A demo', new_value: 'Airbag' },
+                { field: 'musicbrainz_trackid', old_value: null, new_value: 'rec1' },
+              ],
+            },
+          ],
+          changes: 2,
+        })
       if (url.pathname.endsWith('/identify/apply')) return json({ id: 9, status: 'queued' }, 201)
       return json({ detail: 'Not found' }, 404)
     })
@@ -48,7 +106,11 @@ describe('Unknown files', () => {
     )
     // By folder: a folder's files show when it's clicked.
     const folders = await screen.findByRole('list', { name: 'Folders' })
-    expect(within(folders).getAllByRole('button').map((b) => b.textContent)).toEqual(['The music folder itself1 file', 'extra2 files'])
+    expect(
+      within(folders)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['The music folder itself1 file', 'extra2 files'])
     expect(screen.queryByRole('button', { name: 'Match for demo.mp3' })).not.toBeInTheDocument()
     fireEvent.click(within(folders).getByRole('button', { name: /extra/ }))
     // The suggestion is picked; the other releases (and "just the song") can be.

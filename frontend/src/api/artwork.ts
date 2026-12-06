@@ -14,6 +14,7 @@ export const artworkKeys = {
   all: (serverId: number) => ['servers', serverId, 'artwork'] as const,
   artists: (serverId: number, q: string, status: ArtworkStatus | null, sort: ArtistSort = 'name') =>
     ['servers', serverId, 'artwork', 'artists', { q, status, sort }] as const,
+  artist: (serverId: number, key: number) => ['servers', serverId, 'artwork', 'artist', key] as const,
   candidates: (serverId: number, key: number, source: CandidateSource) =>
     ['servers', serverId, 'artwork', 'candidates', key, source] as const,
   fonts: ['artwork', 'fonts'] as const,
@@ -40,6 +41,17 @@ export function useArtworkArtists(serverId: number, q: string, status: ArtworkSt
       return loaded < last.total ? loaded : undefined
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+/** One artist and their artwork: for changing their picture from their own page. */
+export function useArtworkArtist(serverId: number, key: number) {
+  return useQuery({
+    queryKey: artworkKeys.artist(serverId, key),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/artwork/artists/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
+      ),
   })
 }
 
@@ -138,11 +150,7 @@ export function useBulkArtworkStatus(serverId: number) {
 export function useUploadImage(serverId: number) {
   return useMutation({
     mutationFn: (file: File) =>
-      postRaw<Schemas['UploadOut']>(
-        `/api/servers/${serverId}/artwork/uploads`,
-        file,
-        file.type || 'application/octet-stream',
-      ),
+      postRaw<Schemas['UploadOut']>(`/api/servers/${serverId}/artwork/uploads`, file, file.type || 'application/octet-stream'),
   })
 }
 
@@ -234,9 +242,7 @@ export function useArtworkJobs(serverId: number, enabled = true) {
     queryKey: [...artworkKeys.all(serverId), 'jobs'],
     enabled,
     queryFn: async () => {
-      const jobs = await unwrap(
-        api.GET('/api/servers/{server_id}/artwork/jobs', { params: { path: { server_id: serverId } } }),
-      )
+      const jobs = await unwrap(api.GET('/api/servers/{server_id}/artwork/jobs', { params: { path: { server_id: serverId } } }))
       const previous = qc.getQueryData<ArtworkJob[]>([...artworkKeys.all(serverId), 'jobs'])
       const wasActive = previous?.some((j) => j.status === 'queued' || j.status === 'running')
       if (wasActive && !jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
@@ -246,8 +252,7 @@ export function useArtworkJobs(serverId: number, enabled = true) {
       }
       return jobs
     },
-    refetchInterval: (query) =>
-      query.state.data?.some((j) => j.status === 'queued' || j.status === 'running') ? 2000 : false,
+    refetchInterval: (query) => (query.state.data?.some((j) => j.status === 'queued' || j.status === 'running') ? 2000 : false),
   })
 }
 
@@ -255,9 +260,7 @@ export function useStartFanartJob(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['FanartJobIn']) =>
-      unwrap(
-        api.POST('/api/servers/{server_id}/artwork/jobs/fanart', { params: { path: { server_id: serverId } }, body }),
-      ),
+      unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/fanart', { params: { path: { server_id: serverId } }, body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
   })
 }
@@ -275,8 +278,7 @@ export function useStartTextJob(serverId: number) {
 export function useFolderSettings(serverId: number) {
   return useQuery({
     queryKey: [...artworkKeys.all(serverId), 'folder'],
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/artwork/folder', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/artwork/folder', { params: { path: { server_id: serverId } } })),
     // The worker checks the mapping: look again until it has.
     refetchInterval: (query) => (query.state.data?.checking ? 1500 : false),
   })
@@ -294,16 +296,14 @@ export function useSetFolderSettings(serverId: number) {
 export function useStartExport(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/export', { params: { path: { server_id: serverId } } })),
+    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/artwork/jobs/export', { params: { path: { server_id: serverId } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: [...artworkKeys.all(serverId), 'jobs'] }),
   })
 }
 
 export function useUploadPack(serverId: number) {
   return useMutation({
-    mutationFn: (file: File) =>
-      postRaw<Schemas['ImportPreviewOut']>(`/api/servers/${serverId}/artwork/imports`, file, 'application/zip'),
+    mutationFn: (file: File) => postRaw<Schemas['ImportPreviewOut']>(`/api/servers/${serverId}/artwork/imports`, file, 'application/zip'),
   })
 }
 

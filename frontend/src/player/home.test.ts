@@ -19,6 +19,11 @@ describe('shownWidgets', () => {
     const today = ['todayreleases', 'todaypeople', 'todaynumberones', 'todaymore']
     expect(shownWidgets(['played', 'today', 'added'], [...known, ...today])).toEqual(['played', ...today, 'added'])
     // (One of them added since: not twice.)
-    expect(shownWidgets(['todaymore', 'today'], [...known, ...today])).toEqual(['todaymore', 'todayreleases', 'todaypeople', 'todaynumberones'])
+    expect(shownWidgets(['todaymore', 'today'], [...known, ...today])).toEqual([
+      'todaymore',
+      'todayreleases',
+      'todaypeople',
+      'todaynumberones',
+    ])
   })
 })

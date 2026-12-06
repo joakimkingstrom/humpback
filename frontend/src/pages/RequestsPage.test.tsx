@@ -7,21 +7,38 @@ import { RequestsPage } from './RequestsPage'
 const OK = 'b1392450-e666-3926-a536-22c65f834433'
 const MUSE = '9c9f1380-2516-4fc9-a3e6-f9f61941d090'
 const request = (over: Record<string, unknown>) => ({
-  id: 1, kind: 'album', mbid: OK, title: 'OK Computer', artist: 'Radiohead', release_kind: 'album', tracks: 12, note: null,
-  status: 'waiting', reply: null, direct: false, size_bytes: null, created_at: '2026-11-29T10:00:00Z', decided_at: null,
-  user: null, decided_by: null, ...over,
+  id: 1,
+  kind: 'album',
+  mbid: OK,
+  title: 'OK Computer',
+  artist: 'Radiohead',
+  release_kind: 'album',
+  tracks: 12,
+  note: null,
+  status: 'waiting',
+  reply: null,
+  direct: false,
+  size_bytes: null,
+  created_at: '2026-11-29T10:00:00Z',
+  decided_at: null,
+  user: null,
+  decided_by: null,
+  ...over,
 })
 const fetchMock = vi.fn()
 
 function renderAs({ admin = false, permission = 'request', limits = {}, mine = [] as unknown[], waiting = [] as unknown[] }) {
   fetchMock.mockImplementation(async (input: Request) => {
     const url = new URL(input.url)
-    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (url.pathname === '/api/requests/me')
       return json({
         permission: { permission, limits: { period: 'month', albums: null, tracks: null, gigabytes: null, kinds: ['album'], ...limits } },
         usage: { period: 'month', albums: 1, tracks: 12, gigabytes: 0 },
-        lidarr: true, admin, requests: mine,
+        lidarr: true,
+        admin,
+        requests: mine,
       })
     if (url.pathname === '/api/requests/search')
       return json([
@@ -30,7 +47,15 @@ function renderAs({ admin = false, permission = 'request', limits = {}, mine = [
       ])
     if (url.pathname === '/api/requests' && input.method === 'POST') {
       const body = await input.clone().json()
-      return json(request({ id: 9, ...body, status: permission === 'add' && body.kind === 'album' ? 'approved' : 'waiting', direct: permission === 'add' && body.kind === 'album' }), 201)
+      return json(
+        request({
+          id: 9,
+          ...body,
+          status: permission === 'add' && body.kind === 'album' ? 'approved' : 'waiting',
+          direct: permission === 'add' && body.kind === 'album',
+        }),
+        201,
+      )
     }
     if (url.pathname === '/api/requests') return json(url.searchParams.get('which') === 'waiting' ? waiting : [])
     if (url.pathname.endsWith('/approve')) return json(request({ status: 'approved' }))
@@ -48,7 +73,12 @@ function renderAs({ admin = false, permission = 'request', limits = {}, mine = [
 }
 
 const posted = async (path: string) =>
-  Promise.all(fetchMock.mock.calls.map(([r]) => r as Request).filter((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith(path)).map((r) => r.clone().json()))
+  Promise.all(
+    fetchMock.mock.calls
+      .map(([r]) => r as Request)
+      .filter((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith(path))
+      .map((r) => r.clone().json()),
+  )
 
 afterEach(() => {
   cleanup()
@@ -66,7 +96,9 @@ it('finds music and requests it, with a note', async () => {
   fireEvent.change(screen.getByLabelText(/A note/), { target: { value: 'For the car' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Request' }))
   expect(await screen.findByText(/Requested. An admin will decide/)).toBeInTheDocument()
-  expect(await posted('/api/requests')).toEqual([{ kind: 'album', mbid: OK, title: 'OK Computer', artist: 'Radiohead', release_kind: 'album', note: 'For the car' }])
+  expect(await posted('/api/requests')).toEqual([
+    { kind: 'album', mbid: OK, title: 'OK Computer', artist: 'Radiohead', release_kind: 'album', note: 'For the car' },
+  ])
 })
 
 it('adds albums straight away for someone allowed to, saying what is left', async () => {
@@ -88,7 +120,14 @@ it('lists your requests, and takes back one still waiting', async () => {
 })
 
 it('shows admins what waits, to approve or decline with a reason', async () => {
-  renderAs({ admin: true, permission: 'add', waiting: [request({ user: 'friend', note: 'Please!' }), request({ id: 3, kind: 'artist', mbid: MUSE, title: 'Muse', artist: null, user: 'friend' })] })
+  renderAs({
+    admin: true,
+    permission: 'add',
+    waiting: [
+      request({ user: 'friend', note: 'Please!' }),
+      request({ id: 3, kind: 'artist', mbid: MUSE, title: 'Muse', artist: null, user: 'friend' }),
+    ],
+  })
   const waiting = await screen.findByRole('list', { name: 'Waiting' })
   expect(within(waiting).getByText('“Please!”')).toBeInTheDocument()
   // An artist: which of their albums.

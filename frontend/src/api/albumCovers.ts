@@ -6,9 +6,7 @@ import type { SourceSpec } from './artwork'
 
 export type AlbumCover = Schemas['AlbumCoverOut']
 // The list's filter, as the API defines it (`show`).
-export type CoverFilter = NonNullable<
-  NonNullable<paths['/api/servers/{server_id}/artwork/albums']['get']['parameters']['query']>['show']
->
+export type CoverFilter = NonNullable<NonNullable<paths['/api/servers/{server_id}/artwork/albums']['get']['parameters']['query']>['show']>
 // Low resolution: under this many pixels on the shorter side.
 export type LowPx = 600 | 1000 | 1500
 export type CoverSort = 'name' | 'added' | 'changed' | 'smallest'
@@ -46,7 +44,10 @@ export function useAlbumCovers(serverId: number, show: CoverFilter, q: string, l
     queryFn: ({ pageParam }) =>
       unwrap(
         api.GET('/api/servers/{server_id}/artwork/albums', {
-          params: { path: { server_id: serverId }, query: { show, q: q || undefined, low_px: lowPx, sort: sort ?? undefined, offset: pageParam, limit: 60 } },
+          params: {
+            path: { server_id: serverId },
+            query: { show, q: q || undefined, low_px: lowPx, sort: sort ?? undefined, offset: pageParam, limit: 60 },
+          },
         }),
       ),
     getNextPageParam: (last, pages) => {
@@ -63,8 +64,7 @@ export function useCoverSources(serverId: number) {
   return useQuery({
     queryKey: [...keys.all(serverId), 'sources'],
     staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/artwork/albums/sources', { params: { path: { server_id: serverId } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/artwork/albums/sources', { params: { path: { server_id: serverId } } })),
   })
 }
 

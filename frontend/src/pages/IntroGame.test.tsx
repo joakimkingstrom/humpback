@@ -56,11 +56,40 @@ beforeEach(() => {
     const path = url.pathname
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     if (path === '/api/auth/me')
-      return json({ id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: false, preferences: { accent: null, skip_threshold: 80, phone_start: 'rate', game: { round_seconds: 30, max_guesses: 3, artist_feedback: true, playlist: 'Guess the intro', popularity: 'mixed', ...game } } })
+      return json({
+        id: 1,
+        username: 'joakim',
+        email: null,
+        thumb_url: null,
+        is_admin: false,
+        preferences: {
+          accent: null,
+          skip_threshold: 80,
+          phone_start: 'rate',
+          game: { round_seconds: 30, max_guesses: 3, artist_feedback: true, playlist: 'Guess the intro', popularity: 'mixed', ...game },
+        },
+      })
     if (path === '/api/servers')
-      return json([{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }])
+      return json([
+        {
+          id: 1,
+          machine_identifier: 'm',
+          name: 'Home',
+          is_owner: true,
+          approved: true,
+          connection_kind: 'local',
+          music_section_keys: ['3'],
+        },
+      ])
     if (path === '/api/servers/1/sync')
-      return json({ active: null, last: null, last_sync_at: null, counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 }, incremental_minutes: 30, full_days: 7 })
+      return json({
+        active: null,
+        last: null,
+        last_sync_at: null,
+        counts: { artists: 1, albums: 1, tracks: 2, rated_tracks: 0, plays: 0 },
+        incremental_minutes: 30,
+        full_days: 7,
+      })
     if (path === '/api/servers/1/rate/queue') return json([song(1, 'Airbag'), song(2, 'Paranoid Android')])
     if (path === '/api/servers/1/library/tags') return json([])
     if (path === '/api/servers/1/game/round') {
@@ -157,7 +186,7 @@ describe('Guess the intro', () => {
 })
 
 describe('Guess the intro on an iPhone', () => {
-  it('asks for a tap when the phone won\'t play without one, instead of failing', async () => {
+  it("asks for a tap when the phone won't play without one, instead of failing", async () => {
     let refuse = true
     // (The app keeps one audio element: refuse its first song, as an iPhone would after a slow load.)
     const play = FakeAudio.prototype.play

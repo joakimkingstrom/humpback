@@ -12,6 +12,7 @@ import { ArtistCovers, CoverOf } from '../components/Covers'
 import { SongVersions } from '../components/SongVersions'
 import { VideoCover } from '../components/VideoCover'
 import { AlbumCoverView } from '../components/AlbumCoverView'
+import { ArtistPictureView } from '../components/ArtistPictureView'
 import { AlbumLyricsIcon, SongLyricsIcon } from '../components/LyricsIcon'
 import { useLyricsIcons, usePlayerSettings, useSetPreferences, useTrackPreviews } from '../api/hooks'
 import { PlayButton } from '../components/PlayButton'
@@ -19,7 +20,6 @@ import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef
 import { AlbumFlow, AlbumViewSwitch } from '../components/AlbumFlow'
 import { savedIndex } from '../flowSpots'
 import { ALBUM_VIEWS, ARTIST_VIEWS, PLAY_VIEWS, useStageWide, type AlbumView as AlbumsShownAs, type FlowMode } from '../albumViews'
-import { Zoomable } from '../components/Lightbox'
 import { ListensDialog } from '../components/listens'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
@@ -51,7 +51,8 @@ import { ArtistNfo } from '../components/NfoCards'
 import { TagHistory } from '../components/TagEditor'
 import { TagChips } from '../components/TagChip'
 import { Segmented } from '../components/Segmented'
-import { Card, Notice, Spinner } from '../components/ui'
+import { Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass, pillClass } from '../components/looks'
 import { formatCompact, formatCount, formatDate, formatDuration, formatList, formatRelative } from '../format'
 import { countryFlag, countryName, sungInOtherLanguages } from '../places'
 import { InfoNote } from '../components/InfoNote'
@@ -107,7 +108,7 @@ function ArtistsView({ serverId }: { serverId: number }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search artists"
-        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`mb-3 w-full ${fieldClass}`}
         aria-label="Search artists"
       />
       <TagFilter
@@ -188,7 +189,7 @@ function AlbumsView({ serverId }: { serverId: number }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search albums or artists"
-        className="mb-3 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        className={`mb-3 w-full ${fieldClass}`}
         aria-label="Search albums or artists"
       />
       <TagFilter
@@ -220,17 +221,9 @@ function AlbumsView({ serverId }: { serverId: number }) {
             ([value, label, n]) => {
               const on = type === value
               return (
-                <button
-                  key={value ?? 'all'}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setType(value)}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
-                    on ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-                  }`}
-                >
+                <Chip key={value ?? 'all'} on={on} onClick={() => setType(value)} className="shrink-0">
                   {label} <span className="tabular-nums opacity-75">{formatCount(n)}</span>
-                </button>
+                </Chip>
               )
             },
           )}
@@ -296,15 +289,7 @@ function AlbumFlowView({
   )
 }
 
-function AlbumGrid({
-  serverId,
-  albums,
-  size,
-}: {
-  serverId: number
-  albums: ReturnType<typeof useLibraryAlbums>
-  size: CoverSize
-}) {
+function AlbumGrid({ serverId, albums, size }: { serverId: number; albums: ReturnType<typeof useLibraryAlbums>; size: CoverSize }) {
   const sentinel = useRef<HTMLDivElement>(null)
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = albums
   // Load the next page when the end of the grid scrolls into view.
@@ -339,10 +324,24 @@ function AlbumGrid({
               <Link
                 to={`/library/albums/${al.rating_key}`}
                 className="group block"
-                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+                {...menuProps({
+                  kind: 'album',
+                  serverId,
+                  key: al.rating_key,
+                  title: al.title,
+                  artist: al.artist_title,
+                  artistKey: al.artist_rating_key,
+                  thumb: al.thumb,
+                })}
               >
                 <VideoCover video={al.video}>
-                  <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full transition-opacity group-hover:opacity-85" />
+                  <Artwork
+                    serverId={serverId}
+                    path={al.thumb}
+                    title={al.title}
+                    size={COVER_PIXELS[size]}
+                    className="w-full transition-opacity group-hover:opacity-85"
+                  />
                 </VideoCover>
                 <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
               </Link>
@@ -358,7 +357,10 @@ function AlbumGrid({
                 ) : (
                   al.artist_title
                 )}
-                {[al.year, al.release_type !== 'Album' ? al.release_type : null].filter(Boolean).map((p) => ` · ${p}`).join('')}
+                {[al.year, al.release_type !== 'Album' ? al.release_type : null]
+                  .filter(Boolean)
+                  .map((p) => ` · ${p}`)
+                  .join('')}
               </div>
               <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
             </li>
@@ -417,17 +419,9 @@ function TagFilter({
         {tags.data?.slice(0, 40).map((t) => {
           const on = t.id === selected
           return (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onSelect(on ? null : t.id)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
-                on ? 'border-accent bg-accent text-on-accent' : 'border-border text-muted hover:text-text'
-              } ${kind === 'mood' ? 'italic' : ''}`}
-            >
+            <Chip key={t.id} on={on} onClick={() => onSelect(on ? null : t.id)} className={`shrink-0 ${kind === 'mood' ? 'italic' : ''}`}>
               {t.name}
-            </button>
+            </Chip>
           )
         })}
       </div>
@@ -503,32 +497,39 @@ function ArtistGrid({
           {items.map((a, i) => (
             <Fragment key={a.rating_key}>
               {sort === 'country' && (i === 0 || (items[i - 1].country_code ?? null) !== (a.country_code ?? null)) && (
-                <li className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0" aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}>
+                <li
+                  className="col-span-full mt-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold first:mt-0"
+                  aria-label={a.country_code ? countryName(a.country_code) : 'Country not known'}
+                >
                   <span aria-hidden className="text-lg leading-none">
                     {a.country_code ? countryFlag(a.country_code) : '🌐'}
                   </span>
                   {a.country_code ? countryName(a.country_code) : 'Not known (yet)'}
                 </li>
               )}
-            <li>
-              <Link to={`/library/artists/${a.rating_key}`} className="group block" {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}>
-                <div className="relative">
-                  <Artwork
-                    serverId={serverId}
-                    path={a.thumb}
-                    title={a.title}
-                    size={COVER_PIXELS[size]}
-                    round
-                    className="w-full transition-opacity group-hover:opacity-85"
-                  />
-                  {withGigs.data?.has(a.rating_key) && <GigMarker className="bottom-[6%] right-[6%] size-7" />}
+              <li>
+                <Link
+                  to={`/library/artists/${a.rating_key}`}
+                  className="group block"
+                  {...menuProps({ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb })}
+                >
+                  <div className="relative">
+                    <Artwork
+                      serverId={serverId}
+                      path={a.thumb}
+                      title={a.title}
+                      size={COVER_PIXELS[size]}
+                      round
+                      className="w-full transition-opacity group-hover:opacity-85"
+                    />
+                    {withGigs.data?.has(a.rating_key) && <GigMarker className="bottom-[6%] right-[6%] size-7" />}
+                  </div>
+                  <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
+                </Link>
+                <div className="flex justify-center">
+                  <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
                 </div>
-                <div className="mt-2 truncate text-center text-sm font-medium">{a.title}</div>
-              </Link>
-              <div className="flex justify-center">
-                <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate ${a.title}`} size="size-3.5" />
-              </div>
-            </li>
+              </li>
             </Fragment>
           ))}
         </ul>
@@ -573,69 +574,80 @@ function TrackList({
   })
   return (
     <>
-    {versionsOf && (
-      <SongVersions serverId={serverId} ratingKey={versionsOf.rating_key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />
-    )}
-    <ol className="divide-y divide-border">
-      {tracks.map((t, i) => (
-        <li
-          key={t.rating_key}
-          className="group/row flex items-center gap-3 py-2 text-sm"
-          {...menuProps(songTarget(t))}
-        >
-          <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
-            <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
-              {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
-            </span>
-            <Tooltip content={twoTap ? 'What to do with it' : 'Play from here'} className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex">
-              <button
-                type="button"
-                aria-label={twoTap ? `Choose what to do with ${t.title}` : `Play from ${t.title}`}
-                onClick={(e) =>
-                  twoTap
-                    ? openQuickMenu(songTarget(t), e.currentTarget)
-                    : void startPlaying(serverId, { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key }, t.album_title ?? null)
-                }
-                // (Round, in the accent colour: as the preview button was.)
-                className="flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm transition-transform hover:scale-110"
-              >
-                <svg viewBox="0 0 12 12" className="ml-px size-2.5" aria-hidden>
-                  <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-                </svg>
-              </button>
-            </Tooltip>
-          </span>
-          {/* (Play: the preview is in the song's menu instead.) */}
-          {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <button type="button" onClick={() => setVersionsOf(t)} className="truncate text-left hover:underline" title="Every version of this track">
-                {t.title}
-              </button>
-              {t.seen_live > 0 && <SeenLive times={t.seen_live} />}
-              {lyricsIcons && <SongLyricsIcon kind={t.lyrics} />}
-            </span>
-            {(showAlbum || t.original_title) && (
-              <span className="block truncate text-xs text-muted">
-                {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
+      {versionsOf && (
+        <SongVersions serverId={serverId} ratingKey={versionsOf.rating_key} title={versionsOf.title} onClose={() => setVersionsOf(null)} />
+      )}
+      <ol className="divide-y divide-border">
+        {tracks.map((t, i) => (
+          <li key={t.rating_key} className="group/row flex items-center gap-3 py-2 text-sm" {...menuProps(songTarget(t))}>
+            <span className="relative w-6 shrink-0 text-right text-xs text-muted tabular-nums">
+              <span className={nowKey === t.rating_key ? 'text-accent' : 'md:group-hover/row:invisible'}>
+                {nowKey === t.rating_key ? '♪' : showAlbum ? i + 1 : (t.number ?? '')}
               </span>
-            )}
-            {t.cover_of && <CoverOf serverId={serverId} trackKey={t.rating_key} cover={t.cover_of} />}
-          </span>
-          <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
-            <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
-          </Tooltip>
-          {showListens && (
-            <Tooltip content="Your listens of this track" className="w-10 justify-end">
-              <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
+              <Tooltip
+                content={twoTap ? 'What to do with it' : 'Play from here'}
+                className="absolute inset-y-0 right-0 hidden items-center md:group-hover/row:inline-flex"
+              >
+                <button
+                  type="button"
+                  aria-label={twoTap ? `Choose what to do with ${t.title}` : `Play from ${t.title}`}
+                  onClick={(e) =>
+                    twoTap
+                      ? openQuickMenu(songTarget(t), e.currentTarget)
+                      : void startPlaying(
+                          serverId,
+                          { kind: 'songs', rating_keys: tracks.map((x) => x.rating_key), start_rating_key: t.rating_key },
+                          t.album_title ?? null,
+                        )
+                  }
+                  // (Round, in the accent colour: as the preview button was.)
+                  className="flex size-6 items-center justify-center rounded-full bg-accent text-on-accent shadow-sm transition-transform hover:scale-110"
+                >
+                  <svg viewBox="0 0 12 12" className="ml-px size-2.5" aria-hidden>
+                    <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </span>
+            {/* (Play: the preview is in the song's menu instead.) */}
+            {previews && !play && <PlayButton serverId={serverId} ratingKey={t.rating_key} title={t.title} size="size-7" />}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setVersionsOf(t)}
+                  className="truncate text-left hover:underline"
+                  title="Every version of this track"
+                >
+                  {t.title}
+                </button>
+                {t.seen_live > 0 && <SeenLive times={t.seen_live} />}
+                {lyricsIcons && <SongLyricsIcon kind={t.lyrics} />}
+              </span>
+              {(showAlbum || t.original_title) && (
+                <span className="block truncate text-xs text-muted">
+                  {[t.original_title, showAlbum ? t.album_title : null].filter(Boolean).join(' · ')}
+                </span>
+              )}
+              {t.cover_of && <CoverOf serverId={serverId} trackKey={t.rating_key} cover={t.cover_of} />}
+            </span>
+            <Tooltip content="Last.fm listeners" className="hidden w-14 justify-end sm:inline-flex">
+              <span className="text-xs text-muted tabular-nums">{formatCompact(t.popularity)}</span>
             </Tooltip>
-          )}
-          <RateStars serverId={serverId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
-          <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
-          <MoreButton target={songTarget(t)} className="hidden size-7 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 md:flex" />
-        </li>
-      ))}
-    </ol>
+            {showListens && (
+              <Tooltip content="Your listens of this track" className="w-10 justify-end">
+                <span className="text-xs text-muted tabular-nums">{t.listens ? `${formatCount(t.listens)}×` : ''}</span>
+              </Tooltip>
+            )}
+            <RateStars serverId={serverId} ratingKey={t.rating_key} value={t.user_rating} label={`Rate ${t.title}`} size="size-4" />
+            <span className="w-10 text-right text-xs text-muted tabular-nums">{formatDuration(t.duration_ms)}</span>
+            <MoreButton
+              target={songTarget(t)}
+              className="hidden size-7 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 md:flex"
+            />
+          </li>
+        ))}
+      </ol>
     </>
   )
 }
@@ -653,7 +665,11 @@ function SeenLive({ times }: { times: number }) {
   )
 }
 
-const folded = (name: string) => name.toLowerCase().replace(/^the\s+/, '').trim()
+const folded = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/^the\s+/, '')
+    .trim()
 
 /** The gigs you've been to where this artist played, each with what they played. */
 function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: number; name: string }) {
@@ -692,7 +708,9 @@ function PastGigs({ serverId, artistKey, name }: { serverId: number; artistKey: 
                     onClick={() => setOpen(open === g.id ? null : g.id)}
                     className="mt-1 text-xs text-accent hover:underline"
                   >
-                    {open === g.id ? 'Hide the setlist' : `Setlist (${setlist.songs.length} ${setlist.songs.length === 1 ? 'track' : 'tracks'})`}
+                    {open === g.id
+                      ? 'Hide the setlist'
+                      : `Setlist (${setlist.songs.length} ${setlist.songs.length === 1 ? 'track' : 'tracks'})`}
                   </button>
                   {open === g.id && (
                     <ol className="mt-1 list-decimal space-y-0.5 pl-6 text-xs">
@@ -743,22 +761,12 @@ function BackLink({ to, label }: { to: string; label: string }) {
   )
 }
 
-function YourListens({
-  listens,
-  showSongs,
-  name,
-}: {
-  listens: Schemas['ItemListensOut']
-  showSongs: boolean
-  name: string
-}) {
+function YourListens({ listens, showSongs, name }: { listens: Schemas['ItemListensOut']; showSongs: boolean; name: string }) {
   const [year, setYear] = useState<number | null>(null)
   if (!listens.listens) {
     return (
       <Card title="Your listens">
-        <p className="text-sm text-muted">
-          None yet. Your listening history includes plays from Plex and imported Last.fm scrobbles.
-        </p>
+        <p className="text-sm text-muted">None yet. Your listening history includes plays from Plex and imported Last.fm scrobbles.</p>
       </Card>
     )
   }
@@ -884,26 +892,38 @@ function Releases({
         >
           <ul className={ALBUM_GRIDS[size]}>
             {items.map((al) => (
-                <li key={al.rating_key}>
-                  <Link
-                    to={`/library/albums/${al.rating_key}`}
-                    className="group block"
-                    {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
-                  >
-                    <VideoCover video={al.video}>
-                      <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
-                    </VideoCover>
-                    <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
-                  </Link>
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                    <span className="flex items-center gap-1.5">
-                      {al.year ?? ''}
-                      {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
-                    </span>
-                    <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate ${al.title}`} size="size-3.5" />
-                  </div>
-                </li>
-              ))}
+              <li key={al.rating_key}>
+                <Link
+                  to={`/library/albums/${al.rating_key}`}
+                  className="group block"
+                  {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist, thumb: al.thumb })}
+                >
+                  <VideoCover video={al.video}>
+                    <Artwork
+                      serverId={serverId}
+                      path={al.thumb}
+                      title={al.title}
+                      size={COVER_PIXELS[size]}
+                      className="w-full group-hover:opacity-85"
+                    />
+                  </VideoCover>
+                  <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
+                </Link>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                  <span className="flex items-center gap-1.5">
+                    {al.year ?? ''}
+                    {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
+                  </span>
+                  <RateStars
+                    serverId={serverId}
+                    ratingKey={al.rating_key}
+                    value={al.user_rating}
+                    label={`Rate ${al.title}`}
+                    size="size-3.5"
+                  />
+                </div>
+              </li>
+            ))}
           </ul>
         </Card>
       ))}
@@ -925,10 +945,24 @@ function AppearsOn({ serverId, artistKey, size }: { serverId: number; artistKey:
               <Link
                 to={`/library/albums/${al.rating_key}`}
                 className="group block"
-                {...menuProps({ kind: 'album', serverId, key: al.rating_key, title: al.title, artist: al.artist_title, artistKey: al.artist_rating_key, thumb: al.thumb })}
+                {...menuProps({
+                  kind: 'album',
+                  serverId,
+                  key: al.rating_key,
+                  title: al.title,
+                  artist: al.artist_title,
+                  artistKey: al.artist_rating_key,
+                  thumb: al.thumb,
+                })}
               >
                 <VideoCover video={al.video}>
-                  <Artwork serverId={serverId} path={al.thumb} title={al.title} size={COVER_PIXELS[size]} className="w-full group-hover:opacity-85" />
+                  <Artwork
+                    serverId={serverId}
+                    path={al.thumb}
+                    title={al.title}
+                    size={COVER_PIXELS[size]}
+                    className="w-full group-hover:opacity-85"
+                  />
                 </VideoCover>
                 <div className="mt-2 truncate text-sm font-medium">{al.title}</div>
               </Link>
@@ -1038,7 +1072,7 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
     <div
       ref={setBox}
       {...menu}
-      className={`relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+      className={`pop-card relative -mx-4 mb-6 h-[clamp(12rem,30vw,21rem)] overflow-hidden bg-surface-2 sm:mx-0 sm:rounded-2xl ${chosen !== null ? 'transition-[height] duration-350 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
       style={{ ...menu.style, ...(natural && room.width ? { height: steps[at] } : {}) }}
     >
       <img
@@ -1066,7 +1100,16 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
             }}
             className="flex size-9 items-center justify-center rounded-full bg-black/35 text-white shadow-lg backdrop-blur transition-transform hover:scale-105"
           >
-            <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d={HERO_SIZING[sizing].icon} />
             </svg>
           </button>
@@ -1074,20 +1117,46 @@ function ArtistHero({ serverId, artist: a }: { serverId: number; artist: HeroArt
       )}
       <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
         {logo ? (
-          <img src={`${fanart}/logo`} alt={a.title} onError={() => setLogo(false)} className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]" />
+          <img
+            src={`${fanart}/logo`}
+            alt={a.title}
+            onError={() => setLogo(false)}
+            className="max-h-24 min-w-0 max-w-[60%] object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]"
+          />
         ) : (
-          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">{a.title}</span>
+          <span className="min-w-0 truncate font-display text-4xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,.5)]">
+            {a.title}
+          </span>
         )}
         <div className="flex shrink-0 items-center gap-2">
           <Tooltip content="Shuffle">
-            <button type="button" aria-label={`Shuffle ${a.title}`} onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)} className={`${round} size-11 bg-white/20 text-white backdrop-blur`}>
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <button
+              type="button"
+              aria-label={`Shuffle ${a.title}`}
+              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key, shuffle: true }, a.title)}
+              className={`${round} size-11 bg-white/20 text-white backdrop-blur`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
                 <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
               </svg>
             </button>
           </Tooltip>
           <Tooltip content="Play">
-            <button type="button" aria-label={`Play ${a.title}`} onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key }, a.title)} className={`${round} size-14 bg-accent text-on-accent`}>
+            <button
+              type="button"
+              aria-label={`Play ${a.title}`}
+              onClick={() => void startPlaying(serverId, { kind: 'artist', key: a.rating_key }, a.title)}
+              className={`${round} size-14 bg-accent text-on-accent`}
+            >
               <svg viewBox="0 0 12 12" className="ml-0.5 size-5" aria-hidden>
                 <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
               </svg>
@@ -1140,7 +1209,14 @@ function PageSteps({
         className="fixed top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-full p-2 text-muted/60 transition-colors hover:bg-surface-2 hover:text-text"
       >
         <svg viewBox="0 0 24 24" className="size-8" aria-hidden>
-          <path d={side === 'previous' ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d={side === 'previous' ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </Link>
     ) : null
@@ -1235,9 +1311,9 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
   const header = (
     <div className={`flex flex-col gap-6 sm:flex-row ${play ? '' : 'mb-8'}`}>
       <div className="relative w-40 shrink-0 self-center sm:self-start">
-        <Zoomable image={a.thumb ? { src: imageUrl(serverId, a.thumb, 1000)!, alt: a.title } : null} className="w-full">
+        <ArtistPictureView serverId={serverId} artist={a} className="w-full">
           <Artwork serverId={serverId} path={a.thumb} title={a.title} size={400} round className="w-full" />
-        </Zoomable>
+        </ArtistPictureView>
         {(gigs.data?.length ?? 0) > 0 && <GigMarker className="bottom-[6%] right-[6%] size-9" />}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
@@ -1246,15 +1322,32 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
         <div className={`flex items-start justify-between gap-3 ${play && heroPicture(a) ? 'sr-only' : ''}`}>
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="min-w-0 text-3xl font-bold tracking-tight">{a.title}</h1>
-            {!play && <MoreButton target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }} className="hidden md:flex" />}
+            {!play && (
+              <MoreButton
+                target={{ kind: 'artist', serverId, key: a.rating_key, title: a.title, thumb: a.thumb }}
+                className="hidden md:flex"
+              />
+            )}
           </div>
           {!play && flag}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           {play && flag}
-          <RateStars serverId={serverId} ratingKey={a.rating_key} value={a.user_rating} label={`Rate the artist ${a.title}`} size="size-5" />
-          <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(a.plays)} plays</span></Tooltip>
-          {a.popularity !== null && <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks"><span>Popularity {formatCompact(a.popularity)}</span></Tooltip>}
+          <RateStars
+            serverId={serverId}
+            ratingKey={a.rating_key}
+            value={a.user_rating}
+            label={`Rate the artist ${a.title}`}
+            size="size-5"
+          />
+          <Tooltip content="Plex plays or listens in your history, whichever is higher">
+            <span>{formatCount(a.plays)} plays</span>
+          </Tooltip>
+          {a.popularity !== null && (
+            <Tooltip content="Sum of the Last.fm listeners of the artist's top tracks">
+              <span>Popularity {formatCompact(a.popularity)}</span>
+            </Tooltip>
+          )}
         </div>
         <TagChips tags={a.tags} />
         <Summary text={a.summary} />
@@ -1301,8 +1394,8 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
           action={
             sungInOtherLanguages(a.country) ? (
               <InfoNote label="About similar artists">
-                Similar artists are less reliable for artists from smaller countries. The match is
-                often based on where they’re from, or the language they sing in, rather than how they sound.
+                Similar artists are less reliable for artists from smaller countries. The match is often based on where they’re from, or the
+                language they sing in, rather than how they sound.
               </InfoNote>
             ) : undefined
           }
@@ -1311,14 +1404,22 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
             {a.similar.map((s) =>
               s.rating_key ? (
                 <li key={s.name}>
-                  <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}>
+                  <Link
+                    to={`/library/artists/${s.rating_key}`}
+                    className={`block ${pillClass('accent', 'md')}`}
+                    {...menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name })}
+                  >
                     {s.name}
                   </Link>
                 </li>
               ) : (
                 <li key={s.name}>
                   <Tooltip content="Not in your library">
-                    <OutsideArtist serverId={serverId} name={s.name} className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted hover:text-text" />
+                    <OutsideArtist
+                      serverId={serverId}
+                      name={s.name}
+                      className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted hover:text-text"
+                    />
                   </Tooltip>
                 </li>
               ),
@@ -1375,13 +1476,30 @@ export function AlbumPage() {
 }
 
 /** Play the album (or shuffled), in the player. Desktop only, as the player is. */
-function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { serverId: number; albumKey: number; title: string; artist: string | null; artistKey: number | null; thumb: string | null }) {
+function PlayAlbum({
+  serverId,
+  albumKey,
+  title,
+  artist,
+  artistKey,
+  thumb,
+}: {
+  serverId: number
+  albumKey: number
+  title: string
+  artist: string | null
+  artistKey: number | null
+  thumb: string | null
+}) {
   return (
-    <div className="hidden items-center gap-2 md:flex" {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}>
+    <div
+      className="hidden items-center gap-2 md:flex"
+      {...menuProps({ kind: 'album', serverId, key: albumKey, title, artist, artistKey, thumb })}
+    >
       <button
         type="button"
         onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey }, title)}
-        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+        className="pop-btn inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
       >
         <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
           <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -1393,9 +1511,18 @@ function PlayAlbum({ serverId, albumKey, title, artist, artistKey, thumb }: { se
           type="button"
           aria-label={`Shuffle ${title}`}
           onClick={() => void startPlaying(serverId, { kind: 'album', key: albumKey, shuffle: true }, title)}
-          className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
+          className="pop-outline flex size-9 items-center justify-center rounded-full bg-surface-2 text-text hover:bg-border"
         >
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
           </svg>
         </button>
@@ -1431,32 +1558,47 @@ function AlbumView({ serverId, albumKey }: { serverId: number; albumKey: number 
         </AlbumCoverView>
         <div className="min-w-0 flex-1 space-y-3">
           <h1 className="text-3xl font-bold tracking-tight">{al.title}</h1>
-          <p className="text-sm text-muted">
-            {[al.artist_title, al.year, al.studio].filter(Boolean).join(' · ')}
-          </p>
+          <p className="text-sm text-muted">{[al.artist_title, al.year, al.studio].filter(Boolean).join(' · ')}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-            <RateStars serverId={serverId} ratingKey={al.rating_key} value={al.user_rating} label={`Rate the album ${al.title}`} size="size-5" />
+            <RateStars
+              serverId={serverId}
+              ratingKey={al.rating_key}
+              value={al.user_rating}
+              label={`Rate the album ${al.title}`}
+              size="size-5"
+            />
             {al.critic_rating !== null && <span>Critics {al.critic_rating.toFixed(1)}/10</span>}
-            <Tooltip content="Plex plays or listens in your history, whichever is higher"><span>{formatCount(al.plays)} plays</span></Tooltip>
+            <Tooltip content="Plex plays or listens in your history, whichever is higher">
+              <span>{formatCount(al.plays)} plays</span>
+            </Tooltip>
             {lyricsIcons && <AlbumLyricsIcon lyrics={al.lyrics} />}
           </div>
-          <PlayAlbum serverId={serverId} albumKey={al.rating_key} title={al.title} artist={al.artist_title} artistKey={al.artist_rating_key} thumb={al.thumb} />
+          <PlayAlbum
+            serverId={serverId}
+            albumKey={al.rating_key}
+            title={al.title}
+            artist={al.artist_title}
+            artistKey={al.artist_rating_key}
+            thumb={al.thumb}
+          />
           <TagChips tags={al.tags} />
           <Summary text={al.summary} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
-          {[...discs].sort((a, b) => a - b).map((disc) => (
-            <div key={disc}>
-              {discs.size > 1 && <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Disc {disc}</h3>}
-              <TrackList
-                serverId={serverId}
-                tracks={al.tracks.filter((t) => (t.disc ?? 1) === disc)}
-                showListens={al.your_listens.listens > 0}
-              />
-            </div>
-          ))}
+          {[...discs]
+            .sort((a, b) => a - b)
+            .map((disc) => (
+              <div key={disc}>
+                {discs.size > 1 && <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Disc {disc}</h3>}
+                <TrackList
+                  serverId={serverId}
+                  tracks={al.tracks.filter((t) => (t.disc ?? 1) === disc)}
+                  showListens={al.your_listens.listens > 0}
+                />
+              </div>
+            ))}
         </Card>
         <div className="space-y-6">
           <YourListens listens={al.your_listens} showSongs={false} name={al.title} />
@@ -1494,15 +1636,19 @@ function SoundsLike({ serverId, artistKey }: { serverId: number; artistKey: numb
       title="Sounds like"
       action={
         <InfoNote label="About Sounds like">
-          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are
-          by who listens to them).
+          Artists in your library that sound like this one, by Plex's sonic analysis of their music (the similar artists are by who listens
+          to them).
         </InfoNote>
       }
     >
       <ul className="flex flex-wrap gap-2">
         {found.data.map((s) => (
           <li key={s.rating_key}>
-            <Link to={`/library/artists/${s.rating_key}`} className="block rounded-full bg-accent/15 px-3 py-1 text-sm text-accent hover:bg-accent/25" {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}>
+            <Link
+              to={`/library/artists/${s.rating_key}`}
+              className={`block ${pillClass('accent', 'md')}`}
+              {...(s.rating_key ? menuProps({ kind: 'artist', serverId, key: s.rating_key, title: s.name }) : {})}
+            >
               {s.name}
             </Link>
           </li>

@@ -32,7 +32,17 @@ beforeEach(() => {
       const path = url.pathname
       asked.push(url)
       const body: Record<string, unknown> = {
-        '/api/servers': [{ id: 1, machine_identifier: 'm', name: 'Home', is_owner: true, approved: true, connection_kind: 'local', music_section_keys: ['3'] }],
+        '/api/servers': [
+          {
+            id: 1,
+            machine_identifier: 'm',
+            name: 'Home',
+            is_owner: true,
+            approved: true,
+            connection_kind: 'local',
+            music_section_keys: ['3'],
+          },
+        ],
         '/api/stats/taste': url.searchParams.get('kind') === 'style' ? styles : taste,
       }
       return new Response(JSON.stringify(body[path] ?? { detail: 'Not found' }), {
@@ -56,11 +66,11 @@ it('shows genres and release decades by year, and how old the music was', async 
     </QueryClientProvider>,
   )
   const genres = await screen.findByRole('table', { name: "Share of each year's listens by genre" })
-  expect(within(genres).getAllByRole('row').map((r) => r.textContent)).toEqual([
-    'Genre202420252026',
-    'Rock50%25%0%',
-    'Trip Hop50%75%100%',
-  ])
+  expect(
+    within(genres)
+      .getAllByRole('row')
+      .map((r) => r.textContent),
+  ).toEqual(['Genre202420252026', 'Rock50%25%0%', 'Trip Hop50%75%100%'])
   expect(screen.getByText(/Based on 80% of your listens: the rest/)).toBeInTheDocument()
   expect(screen.getByText(/In 2026, half of what you played came out in/).textContent).toBe(
     'In 2026, half of what you played came out in 2016 or earlier (10 years before).',
@@ -77,6 +87,10 @@ it('shows genres and release decades by year, and how old the music was', async 
   expect(await screen.findByRole('heading', { name: 'Your styles over the years' })).toBeInTheDocument()
   expect(asked.at(-1)!.searchParams.get('kind')).toBe('style')
   const styleTable = await screen.findByRole('table', { name: "Share of each year's listens by style" })
-  expect(within(styleTable).getAllByRole('row').map((r) => r.textContent)).toEqual(['Style202420252026', 'Art Rock100%60%20%'])
+  expect(
+    within(styleTable)
+      .getAllByRole('row')
+      .map((r) => r.textContent),
+  ).toEqual(['Style202420252026', 'Art Rock100%60%20%'])
   expect(screen.getByText(/Your 1 most played styles\. Each listen counts towards its artist's styles/)).toBeInTheDocument()
 })

@@ -60,6 +60,12 @@
 .mt-case.is-cd .mt-tray { --dx: 12px; --strip: 8.5%; background: radial-gradient(circle 157px at calc(50% + var(--dx)) 50%, #0b0b0d 0 97%, rgba(255,255,255,.09) 98.5%, transparent 100%), linear-gradient(90deg, transparent calc(var(--strip) - 1px), rgba(255,255,255,.12) calc(var(--strip) - 1px) var(--strip), rgba(0,0,0,.5) var(--strip) calc(var(--strip) + 1px), transparent calc(var(--strip) + 1px)), repeating-linear-gradient(90deg, #0a0a0c 0 2px, #2e2e33 2px 3px) 0 0 / var(--strip) 100% no-repeat, #121214; }
 .mt-case.is-cd .mt-tray::before { content: ''; position: absolute; left: calc(50% + var(--dx)); top: 50%; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #0b0b0d 0 22%, transparent 23%), repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
 .mt-case.is-cd .mt-discwrap { width: 85%; transform: translateX(var(--dx)); }
+/* (The disc only while the lid is open or moving: under a closed lid there's nothing of it to
+   see, and Safari can draw it over the lid, out of its depth. It's there as soon as the lid
+   starts to open, and goes once the lid has shut.) */
+.mt-case.is-cd .mt-discwrap { transition: visibility 0s 1.2s; }
+.mt-case.is-cd:not(.is-open) .mt-discwrap { visibility: hidden; }
+.mt-case.is-cd.is-open .mt-discwrap { visibility: visible; transition-delay: 0s; }
 .mt-case.is-cd .mt-notch { position: absolute; top: 50%; width: 26px; height: 46px; margin-top: -23px; border-radius: 50%; background: #070708; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .mt-case.is-cd .mt-notch { width: 16px; }
 /* (cut into the tray: the left one from the ribbed strip's edge, the right one from the case's) */
@@ -236,6 +242,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mt-case, .mt-case .mt-lid, .mt-case.is-tape .mt-lid3 { transition-duration: .01s; }
+  .mt-case.is-cd .mt-discwrap { transition-delay: 0s; }
   .mt-case.is-tape.is-out .mt-c3 { animation-duration: .01s; }
   .mt-page .mt-note { animation: none; }
   .mt-below span { animation: none; }

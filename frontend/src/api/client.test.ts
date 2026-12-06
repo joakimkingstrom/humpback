@@ -9,9 +9,7 @@ describe('unwrap', () => {
   })
 
   it('throws ApiError with the server detail', async () => {
-    const err = await unwrap(
-      Promise.resolve({ error: { detail: 'Nope' }, response: response(403) }),
-    ).catch((e: unknown) => e)
+    const err = await unwrap(Promise.resolve({ error: { detail: 'Nope' }, response: response(403) })).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).status).toBe(403)
     expect(errorMessage(err)).toBe('Nope')

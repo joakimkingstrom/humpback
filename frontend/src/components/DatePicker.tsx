@@ -241,7 +241,11 @@ export function DatePicker({
                     key={m}
                     type="button"
                     onClick={() => {
-                      setActive(clamp(new Date(active.getFullYear(), i, Math.min(active.getDate(), new Date(active.getFullYear(), i + 1, 0).getDate()))))
+                      setActive(
+                        clamp(
+                          new Date(active.getFullYear(), i, Math.min(active.getDate(), new Date(active.getFullYear(), i + 1, 0).getDate())),
+                        ),
+                      )
                       setView('days')
                     }}
                     className={`rounded-lg py-2.5 text-sm capitalize ${isCurrent ? 'bg-accent font-semibold text-on-accent' : 'hover:bg-surface-2'}`}

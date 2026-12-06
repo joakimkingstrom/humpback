@@ -4,7 +4,14 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
-const me = { id: 1, username: 'joakim', email: null, thumb_url: null, is_admin: false, preferences: { accent: null, skip_threshold: 80, phone_start: 'rate' } }
+const me = {
+  id: 1,
+  username: 'joakim',
+  email: null,
+  thumb_url: null,
+  is_admin: false,
+  preferences: { accent: null, skip_threshold: 80, phone_start: 'rate' },
+}
 
 function renderAt(path: string) {
   render(
@@ -15,6 +22,7 @@ function renderAt(path: string) {
             <Route path="/" element={<p>Home page</p>} />
             <Route path="/library/rate" element={<p>Rate page</p>} />
             <Route path="/play" element={<p>Play home</p>} />
+            <Route path="/play/*" element={<p>A Play page</p>} />
           </Route>
           <Route path="/login" element={<p>Login page</p>} />
         </Routes>
@@ -36,7 +44,10 @@ afterEach(() => {
 
 describe('Layout', () => {
   it("doesn't sign you out when the server can't be reached", async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    )
     renderAt('/')
     expect(await screen.findByRole('heading', { name: /can't be reached|offline/ })).toBeInTheDocument()
     expect(screen.queryByText('Login page')).not.toBeInTheDocument()
@@ -45,7 +56,12 @@ describe('Layout', () => {
 
   it('opens on Rate on a phone, and on Home elsewhere', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
     phone(true)
     renderAt('/')
     expect(await screen.findByText('Rate page')).toBeInTheDocument()
@@ -57,7 +73,12 @@ describe('Layout', () => {
 
   it('one logo, however often the mode is switched', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
@@ -74,15 +95,33 @@ describe('Layout', () => {
 
   it('Play: its own nav (Library and Mixes menus), search before the way back, no bell', async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Play' })
     // Library and Mixes are menus (their pages under them); a click on one goes to its first page.
-    expect([...nav.querySelectorAll(':scope > a, :scope > div > a')].map((a) => a.textContent)).toEqual(['Home', 'Library', 'Mixes', 'Settings'])
-    expect(within(screen.getByRole('menu', { name: 'Library' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Artists', 'Albums', 'Tracks'])
-    expect(within(screen.getByRole('menu', { name: 'Mixes' })).getAllByRole('menuitem').map((a) => a.textContent)).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
+    expect([...nav.querySelectorAll(':scope > a, :scope > div > a')].map((a) => a.textContent)).toEqual([
+      'Home',
+      'Library',
+      'Mixes',
+      'Settings',
+    ])
+    expect(
+      within(screen.getByRole('menu', { name: 'Library' }))
+        .getAllByRole('menuitem')
+        .map((a) => a.textContent),
+    ).toEqual(['Artists', 'Albums', 'Tracks'])
+    expect(
+      within(screen.getByRole('menu', { name: 'Mixes' }))
+        .getAllByRole('menuitem')
+        .map((a) => a.textContent),
+    ).toEqual(['Radios', 'Playlists', 'Collections', 'Share'])
     expect(within(nav).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/library/artists')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveClass('bg-surface-2') // (the page that's open)
     const search = screen.getByRole('combobox', { name: 'Search the library' })
@@ -91,9 +130,14 @@ describe('Layout', () => {
     expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull()
   })
 
-  it('Play: a finger\'s tap on a menu\'s name opens the menu; a second goes to its first page', async () => {
+  it("Play: a finger's tap on a menu's name opens the menu; a second goes to its first page", async () => {
     const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
-    vi.stubGlobal('fetch', vi.fn(async (input: Request) => (new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json())))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
@@ -120,5 +164,31 @@ describe('Layout', () => {
     fireEvent.click(library)
     expect(menu).toHaveClass('invisible')
     expect(library).not.toHaveAttribute('aria-expanded')
+  })
+
+  it("Play: a click on a menu's page closes it, though the pointer's still on it and the link has focus", async () => {
+    const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
+    phone(false)
+    renderAt('/play')
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    const menu = screen.getByRole('menu', { name: 'Library' })
+    const shown = menu.parentElement!
+    // (Chrome focuses a clicked link, and the menu shows while it has focus or the pointer.)
+    const tracks = within(menu).getByRole('menuitem', { name: 'Tracks' })
+    tracks.focus()
+    fireEvent.click(tracks, { detail: 1 })
+    expect(shown).toHaveClass('invisible')
+    expect(shown.className).not.toContain('group-hover')
+    expect(screen.getByText('A Play page')).toBeInTheDocument()
+    expect(tracks).not.toHaveFocus()
+    // Once the pointer's gone, hovering shows it again.
+    fireEvent.mouseLeave(shown.parentElement!)
+    expect(shown.className).toContain('group-hover/menu:visible')
   })
 })

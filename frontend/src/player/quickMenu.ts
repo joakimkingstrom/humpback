@@ -12,7 +12,15 @@ import { canEditQueue, getPlayerState, moveQueueItem, queueSongs, removeWithUndo
  */
 
 export type MenuTarget =
-  | { kind: 'album'; serverId: number; key: number; title: string; artist?: string | null; artistKey?: number | null; thumb?: string | null }
+  | {
+      kind: 'album'
+      serverId: number
+      key: number
+      title: string
+      artist?: string | null
+      artistKey?: number | null
+      thumb?: string | null
+    }
   | {
       kind: 'song'
       serverId: number
@@ -87,7 +95,12 @@ const playingOn = (serverId: number) => {
  * radio, an artist to play next): the menu then. Playing next or adding with nothing playing
  * plays it.
  */
-export function holdAction(t: MenuTarget, action: HoldAction, go: (to: string) => void, at: { x: number; y: number }): (() => void | Promise<void>) | null {
+export function holdAction(
+  t: MenuTarget,
+  action: HoldAction,
+  go: (to: string) => void,
+  at: { x: number; y: number },
+): (() => void | Promise<void>) | null {
   if (action === 'menu') return () => openQuickMenu(t, at)
   // (Each says what it did, in a note.)
   if (action === 'artist') {
@@ -149,7 +162,8 @@ function ringAt(x: number, y: number, touch: boolean) {
   el.style.left = `${x}px`
   el.style.top = `${touch ? y - 56 : y}px`
   el.style.setProperty('--hold-ms', `${holdMs()}ms`)
-  el.innerHTML = '<svg viewBox="0 0 40 40"><circle class="hold-ring-track" cx="20" cy="20" r="15" /><circle class="hold-ring-fill" cx="20" cy="20" r="15" pathLength="100" /></svg>'
+  el.innerHTML =
+    '<svg viewBox="0 0 40 40"><circle class="hold-ring-track" cx="20" cy="20" r="15" /><circle class="hold-ring-fill" cx="20" cy="20" r="15" pathLength="100" /></svg>'
   document.body.append(el)
   ring = el
 }
@@ -294,7 +308,9 @@ async function radio(serverId: number, key: number, title: string) {
 }
 
 export async function albumSongs(serverId: number, key: number): Promise<number[]> {
-  const album = await unwrap(api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }))
+  const album = await unwrap(
+    api.GET('/api/servers/{server_id}/library/albums/{rating_key}', { params: { path: { server_id: serverId, rating_key: key } } }),
+  )
   return album.tracks.map((t) => t.rating_key)
 }
 
@@ -333,17 +349,20 @@ export function menuItems(
   },
 ): MenuItem[] {
   const items: MenuItem[] = []
-  const add = (id: string, label: string, icon: string, action: () => void | Promise<void>, more = false) => items.push({ id, label, icon, action, more })
+  const add = (id: string, label: string, icon: string, action: () => void | Promise<void>, more = false) =>
+    items.push({ id, label, icon, action, more })
   const addTo = () => ctx.addTo && add('addto', 'Add to a playlist', ICONS.listAdd, ctx.addTo, true)
   const pin = () => {
-    if (ctx.togglePin) add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
+    if (ctx.togglePin)
+      add('pin', ctx.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar', ctx.pinned ? ICONS.unpin : ICONS.pin, ctx.togglePin)
     return items
   }
   if (t.kind === 'outside') {
     const name = encodeURIComponent(t.title)
     if (ctx.lidarr) add('lidarr', 'Add to Lidarr…', ICONS.download, ctx.lidarr)
     else if (ctx.request) add('request', 'Request them', ICONS.request, () => ctx.go(`/library/requests?q=${name}`))
-    const outside = (id: string, label: string, icon: string, url: string) => items.push({ id, label, icon, action: () => void window.open(url, '_blank', 'noopener'), out: true })
+    const outside = (id: string, label: string, icon: string, url: string) =>
+      items.push({ id, label, icon, action: () => void window.open(url, '_blank', 'noopener'), out: true })
     outside('lastfm', 'Open on Last.fm', ICONS.web, `https://www.last.fm/music/${name.replace(/%20/g, '+')}`)
     outside('gigs', 'Find gigs on Songkick', ICONS.ticket, `https://www.songkick.com/search?type=artists&query=${name}`)
     return items
@@ -351,7 +370,8 @@ export function menuItems(
   if (t.kind === 'collection') {
     add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'collection', key: t.key }, t.title))
     add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'collection', key: t.key, shuffle: true }, t.title))
-    if (ctx.path !== `/play/collections/${t.key}`) add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
+    if (ctx.path !== `/play/collections/${t.key}`)
+      add('collection', 'Go to the collection', ICONS.queue, () => ctx.go(`/play/collections/${t.key}`))
     return items
   }
   if (t.kind === 'station') {
@@ -370,7 +390,8 @@ export function menuItems(
       add('play', 'Play', ICONS.play, () => start(t.serverId, { kind: 'playlist', key }, t.title))
       add('shuffle', 'Shuffle', ICONS.shuffle, () => start(t.serverId, { kind: 'playlist', key, shuffle: true }, t.title))
     }
-    if (t.id !== null && ctx.path !== `/library/playlists/${t.id}/songs`) add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
+    if (t.id !== null && ctx.path !== `/library/playlists/${t.id}/songs`)
+      add('playlist', 'Go to the playlist', ICONS.queue, () => ctx.go(`/library/playlists/${t.id}/songs`))
     if (ctx.mix) {
       const mix = ctx.mix
       add('tape', 'Make a mix tape', ICONS.tape, () => mix('tape'))
@@ -387,7 +408,8 @@ export function menuItems(
     }
     add('radio', 'Album radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
     addTo()
-    if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
+    if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
+      add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
     if (ctx.path !== `/library/albums/${t.key}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.key}`))
     if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
     return pin()
@@ -409,7 +431,9 @@ export function menuItems(
     if (ctx.queue) {
       const { playingItem } = ctx.queue
       if (t.queueItem !== playingItem) {
-        add('next', 'Play next', ICONS.next, () => moveQueueItem(t.queueItem!, playingItem).catch((error) => showError(errorMessage(error))))
+        add('next', 'Play next', ICONS.next, () =>
+          moveQueueItem(t.queueItem!, playingItem).catch((error) => showError(errorMessage(error))),
+        )
         add('remove', 'Remove from the queue', ICONS.remove, () => removeWithUndo(t.queueItem!))
       }
     }
@@ -418,12 +442,15 @@ export function menuItems(
     add('queue', 'Add to the queue', ICONS.queue, () => queueSongs(t.serverId, [t.key], 'end'))
   }
   add('radio', 'Track radio', ICONS.radio, () => radio(t.serverId, t.key, t.title))
-  if (ctx.preview) add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
+  if (ctx.preview)
+    add('preview', ctx.previewing ? 'Stop the preview' : 'Play a preview', ctx.previewing ? ICONS.stop : ICONS.note, ctx.preview)
   if (ctx.versions) add('versions', 'Show versions', ICONS.versions, ctx.showVersions)
   if (ctx.cover) add('cover', 'Mark as a cover…', ICONS.cover, ctx.cover)
   addTo()
-  if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`) add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
-  if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`) add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
+  if (t.albumKey && ctx.path !== `/library/albums/${t.albumKey}`)
+    add('album', 'Go to the album', ICONS.album, () => ctx.go(`/library/albums/${t.albumKey}`))
+  if (t.artistKey && ctx.path !== `/library/artists/${t.artistKey}`)
+    add('artist', 'Go to the artist', ICONS.artist, () => ctx.go(`/library/artists/${t.artistKey}`))
   if (ctx.share) add('share', 'Share a link', ICONS.share, ctx.share)
   return items
 }
@@ -437,7 +464,8 @@ const ICONS = {
   shuffle: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
   next: 'M3 6h12M3 12h12M3 18h7M17 13l4 3-4 3z',
   queue: 'M3 6h13M3 12h13M3 18h9M19 14v7M16 18l3 3 3-3',
-  radio: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
+  radio:
+    'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
   versions: 'M8 3h11a2 2 0 0 1 2 2v11M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z',
   cover: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
   album: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',

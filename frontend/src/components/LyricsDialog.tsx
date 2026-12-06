@@ -4,6 +4,7 @@ import { errorMessage, type Schemas } from '../api/client'
 import { bulk, useLyricsPlan, useRefreshFiles, type LyricsDestinations, type LyricsLookupMode } from '../api/files'
 import { formatCount } from '../format'
 import { Dialog } from './Dialog'
+import { statTile } from './looks'
 import { Select } from './Select'
 import { Button, Notice, Spinner } from './ui'
 
@@ -153,8 +154,8 @@ export function LyricsPanel({
         <span>
           Write lyrics as they're found
           <span className="block text-xs text-muted">
-            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already.
-            Tracks looked up before are written too, without asking LRCLIB again.
+            One edit, written 50 tracks at a time while the lookup runs: if it stops, what it found is written already. Tracks looked up
+            before are written too, without asking LRCLIB again.
           </span>
         </span>
       </label>
@@ -172,11 +173,13 @@ export function LyricsPanel({
     </div>
   )
   const writeOff = !canWrite && (
-    <Notice tone="warn">Writing to the files is off. Turn on tag editing on{' '}
+    <Notice tone="warn">
+      Writing to the files is off. Turn on tag editing on{' '}
       <Link to="/settings/files/scan" className="underline">
         Settings → Music files → Folder scan
       </Link>
-      .</Notice>
+      .
+    </Notice>
   )
 
   return (
@@ -227,9 +230,7 @@ export function LyricsPanel({
               {confirmCancel && (
                 <Dialog title="Cancel the lookup?" onClose={() => setConfirmCancel(false)}>
                   <div className="space-y-4 text-sm">
-                    <p>
-                      The lyrics this lookup has found are thrown away: a later lookup asks LRCLIB for them again.
-                    </p>
+                    <p>The lyrics this lookup has found are thrown away: a later lookup asks LRCLIB for them again.</p>
                     {p.applied_set_id && (
                       <label className="flex items-start gap-2">
                         <input
@@ -270,7 +271,7 @@ export function LyricsPanel({
                 ['Not found', p.none + p.untagged + p.errors],
               ] as const
             ).map(([label, n]) => (
-              <div key={label} className="rounded-lg bg-surface-2 px-3 py-2">
+              <div key={label} className={`${statTile} px-3 py-2`}>
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="font-display text-lg font-bold tabular-nums">{formatCount(n)}</dd>
               </div>
@@ -285,8 +286,8 @@ export function LyricsPanel({
 
           {wroteAsFound ? (
             <Notice>
-              {busy ? 'Lyrics are written as they\'re found' : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`}
-              , as one edit. Undo it from the edit history on {history}.
+              {busy ? "Lyrics are written as they're found" : `Written as they were found: ${formatCount(progress?.written ?? 0)} files`},
+              as one edit. Undo it from the edit history on {history}.
             </Notice>
           ) : written ? (
             <Notice>

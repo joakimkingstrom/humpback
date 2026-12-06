@@ -3,8 +3,9 @@ import { errorMessage } from '../api/client'
 import { useImportGigs } from '../api/gigs'
 import { FilePicker } from './controls'
 import { Button, Card, Notice } from './ui'
+import { buttonClass, fieldFrame } from './looks'
 
-const linkButton = 'inline-flex items-center rounded-lg bg-surface-2 px-4 py-2 text-sm font-semibold hover:bg-border'
+const linkButton = buttonClass()
 
 /** Gigs you've been to, in: from setlist.fm, a CSV file or a calendar file. */
 export function GigImportCard() {
@@ -27,7 +28,7 @@ export function GigImportCard() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="As on your setlist.fm profile"
-              className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2"
+              className={`w-full ${fieldFrame} px-3 py-2`}
             />
           </label>
           <Button type="submit" disabled={!username.trim()} busy={importer.isPending && 'setlistfm' in (importer.variables ?? {})}>
@@ -83,8 +84,8 @@ export function GigExportCard() {
           </a>
         </div>
         <p className="text-xs text-muted">
-          No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere,
-          import one of these files there.
+          No gig-tracking service lets apps add gigs for you (setlist.fm can only be read), so to take your gigs elsewhere, import one of
+          these files there.
         </p>
       </div>
     </Card>

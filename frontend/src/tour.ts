@@ -43,4 +43,3 @@ export function placeBubble(b: Box, height: number, vw = innerWidth, vh = innerH
   if (b.left - GAP - width >= EDGE) return { top: y(b.top + b.height / 2 - height / 2), left: b.left - GAP - width, width }
   return { top: y(vh - height - EDGE), left: x(vw / 2 - width / 2), width }
 }
-

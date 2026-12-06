@@ -14,7 +14,10 @@ export const mixKeys = {
 }
 
 export function useMixes(serverId: number) {
-  return useQuery({ queryKey: mixKeys.all(serverId), queryFn: () => unwrap(api.GET('/api/servers/{server_id}/mixes', { params: { path: { server_id: serverId } } })) })
+  return useQuery({
+    queryKey: mixKeys.all(serverId),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/mixes', { params: { path: { server_id: serverId } } })),
+  })
 }
 
 export function useMix(serverId: number, id: number | null) {

@@ -8,15 +8,7 @@ export type LightboxImage = { src: string; alt: string; caption?: string; video?
  * A full-screen view of one image (or a set, with ← / →). Esc, the close button or a click
  * outside the image closes it; focus stays inside while it's open and returns afterwards.
  */
-export function Lightbox({
-  images,
-  index: start = 0,
-  onClose,
-}: {
-  images: LightboxImage[]
-  index?: number
-  onClose: () => void
-}) {
+export function Lightbox({ images, index: start = 0, onClose }: { images: LightboxImage[]; index?: number; onClose: () => void }) {
   const [index, setIndex] = useState(start)
   const close = useRef<HTMLButtonElement>(null)
   // Where focus was before opening (read once, before the close button takes it).
@@ -93,15 +85,7 @@ export function Lightbox({
 }
 
 /** Wraps an image so clicking it opens the lightbox. */
-export function Zoomable({
-  image,
-  children,
-  className = '',
-}: {
-  image: LightboxImage | null
-  children: ReactNode
-  className?: string
-}) {
+export function Zoomable({ image, children, className = '' }: { image: LightboxImage | null; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false)
   if (!image) return <>{children}</>
   return (

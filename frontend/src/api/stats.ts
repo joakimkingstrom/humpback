@@ -42,8 +42,7 @@ export function useSkips(serverId: number | null, range: string, kind: SkipKind)
   return useQuery({
     queryKey: ['listens', 'stats', 'skips', serverId, range, tz, kind],
     enabled: serverId !== null,
-    queryFn: () =>
-      unwrap(api.GET('/api/stats/skips', { params: { query: { server_id: serverId!, range, tz, kind } } })),
+    queryFn: () => unwrap(api.GET('/api/stats/skips', { params: { query: { server_id: serverId!, range, tz, kind } } })),
     placeholderData: keepPreviousData,
   })
 }
@@ -90,8 +89,7 @@ export function useTaste(serverId: number | null, kind: TasteKind = 'genre') {
 export function useRediscover(serverId: number, includeHidden = false) {
   return useQuery({
     queryKey: ['servers', serverId, 'library', 'rediscover', includeHidden],
-    queryFn: () =>
-      unwrap(api.GET('/api/stats/rediscover', { params: { query: { server_id: serverId, include_hidden: includeHidden } } })),
+    queryFn: () => unwrap(api.GET('/api/stats/rediscover', { params: { query: { server_id: serverId, include_hidden: includeHidden } } })),
     placeholderData: keepPreviousData,
   })
 }
@@ -114,9 +112,7 @@ export function useHideSong(serverId: number) {
 
 /** An area of the listens map: the whole world, a continent or a country. */
 export type MapArea =
-  | { level: 'world' }
-  | { level: 'continent'; continent: string }
-  | { level: 'country'; continent: string | null; country: string }
+  { level: 'world' } | { level: 'continent'; continent: string } | { level: 'country'; continent: string | null; country: string }
 
 export function usePlaces(range: string) {
   const tz = localTimeZone()

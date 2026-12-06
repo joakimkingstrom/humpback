@@ -20,7 +20,8 @@ import { useMyRequests } from '../api/requests'
 import { CoverSizeSwitch } from '../components/CoverSizeSwitch'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
-import { Button, Card, Notice, Spinner } from '../components/ui'
+import { Button, Card, Chip, Notice, Spinner } from '../components/ui'
+import { fieldClass } from '../components/looks'
 import { Tooltip } from '../components/Tooltip'
 import { useLibraryServer } from '../components/useLibraryServer'
 import { useCoverSize, type CoverSize } from '../coverSize'
@@ -68,7 +69,10 @@ function Cover({ release }: { release: Release }) {
 
   if (failed) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-2 font-display text-2xl font-bold text-muted" aria-hidden>
+      <div
+        className="pop-art flex aspect-square w-full items-center justify-center rounded-lg bg-surface-2 font-display text-2xl font-bold text-muted"
+        aria-hidden
+      >
         {release.title.slice(0, 1)}
       </div>
     )
@@ -79,7 +83,7 @@ function Cover({ release }: { release: Release }) {
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className="aspect-square w-full rounded-lg bg-surface-2 object-cover"
+      className="pop-art aspect-square w-full rounded-lg bg-surface-2 object-cover"
     />
   )
 }
@@ -128,7 +132,12 @@ function ReleaseCard({ release, serverId, artist }: { release: Release; serverId
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {release.in_library && (
           <Tooltip content="In your library">
-            <span role="img" aria-label="In your library" tabIndex={0} className="inline-flex size-7 items-center justify-center rounded-full bg-ok/15 text-ok">
+            <span
+              role="img"
+              aria-label="In your library"
+              tabIndex={0}
+              className="inline-flex size-7 items-center justify-center rounded-full bg-ok/15 text-ok"
+            >
               <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
                 <circle cx="8" cy="8" r="5.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 <circle cx="8" cy="8" r="1.5" fill="currentColor" />
@@ -137,7 +146,9 @@ function ReleaseCard({ release, serverId, artist }: { release: Release; serverId
           </Tooltip>
         )}
         <LidarrBadge state={state} upcoming={!out} />
-        {tools && !out && (state === 'absent' || state === 'unmonitored') && <LidarrMonitorButton mbid={release.mbid} title={release.title} />}
+        {tools && !out && (state === 'absent' || state === 'unmonitored') && (
+          <LidarrMonitorButton mbid={release.mbid} title={release.title} />
+        )}
         {/* Everyone else asks for it (or adds it, within their limits). */}
         {!tools && !release.in_library && state !== 'downloaded' && state !== 'monitored' && (
           <MusicRequestButton
@@ -222,15 +233,9 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of release">
           {KINDS.map(([kind, label]) => (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={kinds.includes(kind)}
-              onClick={() => toggleKind(kind)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${kinds.includes(kind) ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-text'}`}
-            >
+            <Chip key={kind} on={kinds.includes(kind)} onClick={() => toggleKind(kind)}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-3">
@@ -242,22 +247,22 @@ export function ReleasesPage({ part = 'new' }: { part?: ReleasesPart }) {
         </div>
       </div>
       <CoverSizeContext value={size}>
-      {part !== 'missing' ? (
-        <NewReleases
-          serverId={serverId}
-          part={part}
-          kinds={kinds}
-          includeHidden={includeHidden}
-          settings={settings}
-          onSettings={saveSettings}
-        />
-      ) : (
-        <MissingReleases serverId={serverId} kinds={kinds} includeHidden={includeHidden} />
-      )}
+        {part !== 'missing' ? (
+          <NewReleases
+            serverId={serverId}
+            part={part}
+            kinds={kinds}
+            includeHidden={includeHidden}
+            settings={settings}
+            onSettings={saveSettings}
+          />
+        ) : (
+          <MissingReleases serverId={serverId} kinds={kinds} includeHidden={includeHidden} />
+        )}
       </CoverSizeContext>
       <p className="text-xs text-muted">
-        Releases come from MusicBrainz, by the artist's MusicBrainz ID in Plex. Each artist is looked up in the background:
-        the ones you follow daily, the rest every two weeks.
+        Releases come from MusicBrainz, by the artist's MusicBrainz ID in Plex. Each artist is looked up in the background: the ones you
+        follow daily, the rest every two weeks.
       </p>
     </div>
   )
@@ -307,7 +312,10 @@ function NewReleases({
   const grid = useGrid()
   const [show, setShow] = useOutFilter()
   const lidarrOn = useLidarrStatesOn()
-  const lidarr = useLidarrStates((found.data?.items ?? []).map((r) => r.mbid), lidarrOn)
+  const lidarr = useLidarrStates(
+    (found.data?.items ?? []).map((r) => r.mbid),
+    lidarrOn,
+  )
   const followingControls = <Following settings={settings} onSettings={onSettings} />
   if (found.isPending) return <Spinner />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
@@ -322,8 +330,8 @@ function NewReleases({
       <Card>
         {followingRow}
         <p className="mt-3 text-sm text-muted">
-          You don't follow any artists yet. Rate a few artists, listen for a while, or follow more of them above, and their
-          new releases show up here.
+          You don't follow any artists yet. Rate a few artists, listen for a while, or follow more of them above, and their new releases
+          show up here.
         </p>
       </Card>
     )
@@ -333,8 +341,8 @@ function NewReleases({
       {followingRow}
       {reading && (
         <Notice>
-          Still reading releases from MusicBrainz: {formatCount(read)} of the {formatCount(withMbid)} artists you follow so
-          far (a few hundred an hour). Their new releases show up here as they're read.
+          Still reading releases from MusicBrainz: {formatCount(read)} of the {formatCount(withMbid)} artists you follow so far (a few
+          hundred an hour). Their new releases show up here as they're read.
         </Notice>
       )}
       {part === 'upcoming' && upcoming.length === 0 && (
@@ -358,46 +366,46 @@ function NewReleases({
         </Card>
       )}
       {part === 'new' && (
-      <Card
-        title={`Out in the last ${new_days} days`}
-        action={
-          <Segmented
-            label="Which albums"
-            value={show}
-            onChange={setShow}
-            options={[
-              ['all', 'All'],
-              ['missing', 'Not in your library'],
-            ]}
-          />
-        }
-      >
-        {out.length > 0 && shown.length === 0 ? (
-          <p className="text-sm text-muted">You have everything that's out lately.</p>
-        ) : out.length === 0 ? (
-          <p className="text-sm text-muted">
-            {read === 0
-              ? 'Nothing yet: none of the artists you follow have had their releases read.'
-              : reading
-                ? `Nothing in the last ${new_days} days from the ${formatCount(read)} artists read so far.`
-                : `Nothing in the last ${new_days} days from the ${formatCount(following)} artists you follow.`}
+        <Card
+          title={`Out in the last ${new_days} days`}
+          action={
+            <Segmented
+              label="Which albums"
+              value={show}
+              onChange={setShow}
+              options={[
+                ['all', 'All'],
+                ['missing', 'Not in your library'],
+              ]}
+            />
+          }
+        >
+          {out.length > 0 && shown.length === 0 ? (
+            <p className="text-sm text-muted">You have everything that's out lately.</p>
+          ) : out.length === 0 ? (
+            <p className="text-sm text-muted">
+              {read === 0
+                ? 'Nothing yet: none of the artists you follow have had their releases read.'
+                : reading
+                  ? `Nothing in the last ${new_days} days from the ${formatCount(read)} artists read so far.`
+                  : `Nothing in the last ${new_days} days from the ${formatCount(following)} artists you follow.`}
+            </p>
+          ) : (
+            <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
+              <ul className={grid}>
+                {shown.map((r) => (
+                  <ReleaseCard key={r.mbid} release={r} artist={r.artist} serverId={serverId} />
+                ))}
+              </ul>
+            </LidarrStates>
+          )}
+          <p className="mt-4 text-xs text-muted">
+            Everything the {formatCount(following)} artists you follow have put out (of the kinds chosen above), including what you already
+            have: that's marked "In your library".
+            {following > withMbid &&
+              ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID in Plex, so their releases can't be looked up.`}
           </p>
-        ) : (
-          <LidarrStates value={lidarrOn ? (lidarr.data ?? {}) : null}>
-            <ul className={grid}>
-              {shown.map((r) => (
-                <ReleaseCard key={r.mbid} release={r} artist={r.artist} serverId={serverId} />
-              ))}
-            </ul>
-          </LidarrStates>
-        )}
-        <p className="mt-4 text-xs text-muted">
-          Everything the {formatCount(following)} artists you follow have put out (of the kinds chosen above), including what
-          you already have: that's marked "In your library".
-          {following > withMbid &&
-            ` ${formatCount(following - withMbid)} of them have no MusicBrainz ID in Plex, so their releases can't be looked up.`}
-        </p>
-      </Card>
+        </Card>
       )}
     </>
   )
@@ -439,7 +447,7 @@ function MissingArtistCard({
   const lidarrOn = useLidarrStatesOn()
   const lidarr = useLidarrStates(open ? artist.releases.map((r) => r.mbid) : [], lidarrOn)
   return (
-    <section className="rounded-2xl border border-border bg-surface">
+    <section className="pop-card rounded-2xl border border-border bg-surface">
       {/* A click anywhere on the row opens or closes it (the button stays, for the keyboard;
           the artist's link keeps its own click). */}
       <div
@@ -513,7 +521,7 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
           onChange={(e) => setQ(e.target.value)}
           placeholder="Find an artist"
           aria-label="Find an artist"
-          className="w-full max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full max-w-xs ${fieldClass}`}
         />
         {first && (
           <p className="text-sm text-muted">
@@ -533,8 +541,8 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
       </div>
       {coverage && coverage.checked < coverage.with_mbid && (
         <Notice>
-          Still reading releases from MusicBrainz: {formatCount(coverage.checked)} of {formatCount(coverage.with_mbid)}{' '}
-          artists so far. A few hundred are read an hour.
+          Still reading releases from MusicBrainz: {formatCount(coverage.checked)} of {formatCount(coverage.with_mbid)} artists so far. A
+          few hundred are read an hour.
         </Notice>
       )}
       {found.isPending ? (
@@ -571,9 +579,8 @@ function MissingReleases({ serverId, kinds, includeHidden }: { serverId: number;
       )}
       {coverage && coverage.with_mbid < coverage.artists && (
         <p className="text-xs text-muted">
-          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no
-          MusicBrainz ID in Plex, so their releases can't be looked up. Plex's music agent adds one when it matches an
-          artist.
+          {formatCount(coverage.artists - coverage.with_mbid)} of your {formatCount(coverage.artists)} artists have no MusicBrainz ID in
+          Plex, so their releases can't be looked up. Plex's music agent adds one when it matches an artist.
         </p>
       )}
     </>

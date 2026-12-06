@@ -23,8 +23,8 @@ export function DataThistleCard() {
           <a href="https://api.datathistle.com" target="_blank" rel="noreferrer" className="text-accent underline">
             api.datathistle.com
           </a>
-          , then copy the access token and the refresh token from its “Get Access Token” page. Plekstender renews them
-          before they run out. 1,000 requests a month; listings are looked up when someone opens Gigs → Upcoming.
+          , then copy the access token and the refresh token from its “Get Access Token” page. Plekstender renews them before they run out.
+          1,000 requests a month; listings are looked up when someone opens Gigs → Upcoming.
         </p>
         {status.isPending ? (
           <Spinner small />

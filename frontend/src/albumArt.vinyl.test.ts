@@ -14,7 +14,13 @@ it('presses albums on 12 inches, EPs and demos on 10, and singles on 7', () => {
 })
 
 it('presses special editions on colour vinyl', () => {
-  for (const title of ['OK Computer (Remastered)', 'Dummy 25th Anniversary Edition', 'Kid A: Deluxe', 'Pablo Honey (Expanded)', 'Bleach – Collector’s Edition'])
+  for (const title of [
+    'OK Computer (Remastered)',
+    'Dummy 25th Anniversary Edition',
+    'Kid A: Deluxe',
+    'Pablo Honey (Expanded)',
+    'Bleach – Collector’s Edition',
+  ])
     expect(isSpecialEdition(title), title).toBe(true)
   for (const title of ['OK Computer', 'Dummy', 'Edit', 'The Bends']) expect(isSpecialEdition(title), title).toBe(false)
 })
@@ -48,7 +54,10 @@ it('keeps the label the same real size on every record', () => {
 it('presses about half of the last couple of decades on coloured vinyl, and a few older ones in one colour', () => {
   const share = (year: number | null) => {
     const pressed = Array.from({ length: 4000 }, (_, i) => vinylOf(10_000 + i * 97, 'An Album', year))
-    return { coloured: pressed.filter((p) => p.coloured).length / pressed.length, kinds: new Set(pressed.filter((p) => p.coloured).map((p) => p.kind)) }
+    return {
+      coloured: pressed.filter((p) => p.coloured).length / pressed.length,
+      kinds: new Set(pressed.filter((p) => p.coloured).map((p) => p.kind)),
+    }
   }
   const recent = share(2015)
   expect(recent.coloured).toBeGreaterThan(0.44)

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useGigPlaceSearch, type Gig, type GigPlaceFound, type PlaceSearch } from '../api/gigs'
 import { Button, Notice, Spinner } from './ui'
+import { fieldClass } from './looks'
 
-const field = 'w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm'
+const field = `w-full ${fieldClass}`
 
 export type PlaceChoice = { picked: GigPlaceFound | null; findAgain: boolean }
 
@@ -32,8 +33,7 @@ export function GigPlacePicker({
   const results = useGigPlaceSearch(search)
   // Changing the venue, town or country looks the place up again (unless one is picked).
   const moved =
-    gig !== undefined &&
-    ((gig.venue ?? '') !== venue.trim() || (gig.city ?? '') !== city.trim() || (gig.country ?? '') !== country.trim())
+    gig !== undefined && ((gig.venue ?? '') !== venue.trim() || (gig.city ?? '') !== city.trim() || (gig.country ?? '') !== country.trim())
   const status = choice.picked
     ? `Picked: ${choice.picked.name}${choice.picked.address ? `, ${choice.picked.address}` : ''}.`
     : choice.findAgain
@@ -68,12 +68,20 @@ export function GigPlacePicker({
           </button>
         )}
         {choice.picked && (
-          <button type="button" className="text-muted hover:text-text hover:underline" onClick={() => onChange({ picked: null, findAgain: false })}>
+          <button
+            type="button"
+            className="text-muted hover:text-text hover:underline"
+            onClick={() => onChange({ picked: null, findAgain: false })}
+          >
             Undo
           </button>
         )}
         {offerFindAgain && (
-          <button type="button" className="text-muted hover:text-text hover:underline" onClick={() => onChange({ picked: null, findAgain: true })}>
+          <button
+            type="button"
+            className="text-muted hover:text-text hover:underline"
+            onClick={() => onChange({ picked: null, findAgain: true })}
+          >
             Look it up again
           </button>
         )}

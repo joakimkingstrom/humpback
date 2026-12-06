@@ -1,8 +1,9 @@
-import { fontPreviewUrl, useFonts } from '../api/artwork'
 import type { ArtStyle } from '../api/playlistArt'
 import { BACKGROUNDS, coloursUsed } from '../artStyles'
+import { FontPicker } from './FontPicker'
 import { Segmented } from './Segmented'
 import { ColorPicker } from './controls'
+import { fieldClass } from './looks'
 
 const PATTERNS: [ArtStyle['pattern'], string][] = [
   ['stripes', 'Stripes'],
@@ -51,14 +52,18 @@ function Field({ label, children, hint }: { label: string; children: React.React
 
 /** Everything about a style: background, colours, font, and how the name looks. */
 export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange: (style: ArtStyle) => void }) {
-  const fonts = useFonts()
   const set = (patch: Partial<ArtStyle>) => onChange({ ...style, ...patch })
-  const families = (fonts.data ?? []).flatMap((g) => g.fonts)
   const used = coloursUsed(style)
   return (
     <div className="space-y-5">
       <Field label="Background">
-        <Segmented label="Background" value={style.background} options={BACKGROUNDS} onChange={(background) => set({ background })} className="grid! w-full grid-cols-2 sm:grid-cols-3" />
+        <Segmented
+          label="Background"
+          value={style.background}
+          options={BACKGROUNDS}
+          onChange={(background) => set({ background })}
+          className="grid! w-full grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]"
+        />
         {style.background === 'pattern' && (
           <div className="pt-1">
             <Segmented label="Pattern" value={style.pattern} options={PATTERNS} onChange={(pattern) => set({ pattern })} />
@@ -86,24 +91,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
         </p>
       )}
       <Field label="Font">
-        <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3" role="group" aria-label="Font">
-          {families.map((f) => {
-            const on = style.font === f
-            return (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={on}
-                aria-label={f}
-                title={f}
-                onClick={() => set({ font: f })}
-                className={`flex h-12 items-center justify-center rounded-lg border px-2 ${on ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'}`}
-              >
-                <img src={fontPreviewUrl(f, f)} alt="" loading="lazy" className="font-preview max-h-6 max-w-full object-contain" />
-              </button>
-            )
-          })}
-        </div>
+        <FontPicker value={style.font} onChange={(font) => set({ font })} />
       </Field>
       <div className="flex flex-wrap gap-5">
         <Field label="Text">
@@ -119,8 +107,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
       </div>
       <div className="flex flex-wrap gap-5 text-sm">
         <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={style.shadow} onChange={(e) => set({ shadow: e.target.checked })} />
-          A shadow behind the letters
+          <input type="checkbox" checked={style.shadow} onChange={(e) => set({ shadow: e.target.checked })} />A shadow behind the letters
         </label>
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" checked={style.panel} onChange={(e) => set({ panel: e.target.checked })} />A panel behind the name
@@ -134,7 +121,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
           maxLength={40}
           placeholder="None"
           onChange={(e) => set({ tag: e.target.value })}
-          className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+          className={`w-full ${fieldClass}`}
         />
       </label>
     </div>

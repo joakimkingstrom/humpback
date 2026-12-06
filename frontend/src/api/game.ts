@@ -8,8 +8,7 @@ export type GameStats = Schemas['GameStatsOut']
 
 const gameKeys = {
   stats: ['game', 'stats'] as const,
-  search: (serverId: number, kind: GameMode, q: string, artist: number | null) =>
-    ['game', serverId, 'search', kind, q, artist] as const,
+  search: (serverId: number, kind: GameMode, q: string, artist: number | null) => ['game', serverId, 'search', kind, q, artist] as const,
 }
 
 // Rounds are prepared ahead (the next card's clip is made while this one plays): the same
@@ -75,8 +74,7 @@ export function useGamePlaylists(serverId: number | null) {
   return useQuery({
     queryKey: ['game', serverId, 'playlists'],
     enabled: serverId !== null,
-    queryFn: () =>
-      unwrap(api.GET('/api/servers/{server_id}/game/playlists', { params: { path: { server_id: serverId! } } })),
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/game/playlists', { params: { path: { server_id: serverId! } } })),
     staleTime: 60_000,
   })
 }
@@ -89,8 +87,7 @@ export function useRecordResult() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Schemas['GameResultIn']) => unwrap(api.POST('/api/game/results', { body })),
-    onSuccess: (row) =>
-      qc.setQueryData<GameStats[]>(gameKeys.stats, (old) => [...(old ?? []).filter((s) => s.mode !== row.mode), row]),
+    onSuccess: (row) => qc.setQueryData<GameStats[]>(gameKeys.stats, (old) => [...(old ?? []).filter((s) => s.mode !== row.mode), row]),
   })
 }
 

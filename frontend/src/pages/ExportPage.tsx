@@ -5,11 +5,11 @@ import { useActiveServer } from '../api/library'
 import { GigExportCard, GigImportCard } from '../components/GigTransfer'
 import { LogoPackExport, LogoPackImport } from '../components/LogoPacks'
 import { Card, Spinner } from '../components/ui'
+import { buttonClass } from '../components/looks'
 import { EXPORT_PARTS, type ExportPart } from '../settingsSections'
 import { LastFmImportCard, ListenBrainzImportCard } from './ListeningSettingsPage'
 
-const linkButton =
-  'inline-flex items-center rounded-lg bg-surface-2 px-4 py-2 text-sm font-semibold hover:bg-border'
+const linkButton = buttonClass()
 
 /**
  * Settings → Export & import → one part (listening history, library, gigs, artist logos):
@@ -64,8 +64,8 @@ function LibraryExportCard() {
     <Card title="Library, with your ratings and plays">
       <div className="space-y-3 text-sm">
         <p className="text-muted">
-          Every track with its album and artist, your rating, and play count. The JSON file also has artists and albums
-          with their genres and your ratings.
+          Every track with its album and artist, your rating, and play count. The JSON file also has artists and albums with their genres
+          and your ratings.
         </p>
         {withLibrary.length === 0 ? (
           <p className="text-muted">Connect a server with a music library first.</p>

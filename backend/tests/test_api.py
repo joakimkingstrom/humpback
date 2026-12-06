@@ -52,6 +52,20 @@ async def test_first_user_becomes_admin_and_connects_server(app: FastAPI, plex: 
     assert bad.status_code == 422  # a movie library isn't a music library
 
 
+async def test_signing_in_in_the_browser_for_the_app(app: FastAPI, plex: FakePlex) -> None:
+    """The desktop app signs in in the browser: Plex sends the browser to a page saying to go
+    back to the app, which finishes the sign-in by checking the PIN itself."""
+    await sign_in(app, plex, "owner-token")
+    client = client_for(app)
+    usual = (await client.post("/api/auth/plex/pin", headers=CSRF)).json()["auth_url"]
+    assert "forwardUrl=http%3A%2F%2Ftestserver%2Flogin%2Fcallback&" in usual
+    resp = await client.post("/api/auth/plex/pin", json={"in_browser": True}, headers=CSRF)
+    assert (
+        "forwardUrl=http%3A%2F%2Ftestserver%2Flogin%2Fcallback%3Fin%3Dapp&"
+        in resp.json()["auth_url"]
+    )
+
+
 async def test_servers_mode_admits_only_users_of_approved_servers(
     app: FastAPI, plex: FakePlex
 ) -> None:
@@ -197,6 +211,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "style": None,
+        "themes": [],
         "achievements": True,
         "player": {
             "tap": "one",
@@ -274,6 +290,8 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "style": None,
+        "themes": [],
         "achievements": True,
         "player": {
             "tap": "one",

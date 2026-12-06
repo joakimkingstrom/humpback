@@ -74,11 +74,11 @@ export function AlbumLyricsIcon({ lyrics }: { lyrics: Schemas['AlbumSummary']['l
         : `Lyrics for ${formatCount(some)} of ${formatCount(songs)} tracks`
   return (
     <Tooltip content={label} className="shrink-0">
-      <span
-        className={some === 0 ? 'text-muted opacity-50' : ''}
-        style={some === 0 ? undefined : { color: 'var(--color-lyrics-synced)' }}
-      >
-        <Glyph kind={some === 0 ? 'none' : 'plain'} lit={some === 0 || all ? 3 : Math.min(2, Math.max(1, Math.round((3 * some) / songs)))} />
+      <span className={some === 0 ? 'text-muted opacity-50' : ''} style={some === 0 ? undefined : { color: 'var(--color-lyrics-synced)' }}>
+        <Glyph
+          kind={some === 0 ? 'none' : 'plain'}
+          lit={some === 0 || all ? 3 : Math.min(2, Math.max(1, Math.round((3 * some) / songs)))}
+        />
         <span className="sr-only">{label}</span>
       </span>
     </Tooltip>

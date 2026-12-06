@@ -27,7 +27,8 @@ describe('ScoresPage', () => {
   it('ranks everyone by points, with best streaks and latest games', async () => {
     const fetch = vi.fn(async (input: Request) => {
       const mode = new URL(input.url).searchParams.get('mode')
-      const rows = mode === 'album' ? [row(2, 'friend', false, 54, 2, 54)] : [row(1, 'joakim', true, 163, 7, 48), row(2, 'friend', false, 54, 2, null)]
+      const rows =
+        mode === 'album' ? [row(2, 'friend', false, 54, 2, 54)] : [row(1, 'joakim', true, 163, 7, 48), row(2, 'friend', false, 54, 2, null)]
       return new Response(JSON.stringify(rows), { headers: { 'content-type': 'application/json' } })
     })
     vi.stubGlobal('fetch', fetch)
@@ -40,7 +41,13 @@ describe('ScoresPage', () => {
     )
     const table = await screen.findByRole('table')
     const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+    expect(
+      rows.map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent),
+      ),
+    ).toEqual([
       // (The first letter is the avatar placeholder.)
       ['🥇', 'JjoakimYou', '163', '7', '48 in 4 roundsjust now', '70% of 10'],
       ['🥈', 'Ffriend', '54', '2', '–', '70% of 10'],

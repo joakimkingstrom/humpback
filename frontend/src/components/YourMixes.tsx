@@ -31,7 +31,11 @@ export function YourMixes({ serverId }: { serverId: number }) {
                   className="flex aspect-square flex-col overflow-hidden rounded-xl shadow ring-1 ring-border"
                   style={{ background: paperOf(m.look.paper), color: inkOf(m.look.ink) }}
                 >
-                  {m.picture ? <img src={mixPicture(serverId, m.id)} alt="" className="h-1/2 w-full object-cover" /> : <span className="h-1/2" />}
+                  {m.picture ? (
+                    <img src={mixPicture(serverId, m.id)} alt="" className="h-1/2 w-full object-cover" />
+                  ) : (
+                    <span className="h-1/2" />
+                  )}
                   <span className="flex flex-1 flex-col justify-center px-3 font-[Caveat,cursive] text-2xl leading-tight">{m.title}</span>
                 </span>
                 <span className="mt-1.5 block truncate text-sm font-medium">{m.title}</span>
@@ -46,7 +50,15 @@ export function YourMixes({ serverId }: { serverId: number }) {
                   onClick={() => void remove(m)}
                   className="flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                 >
-                  <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    aria-hidden
+                  >
                     <path d="M6 6l12 12M18 6 6 18" />
                   </svg>
                 </button>

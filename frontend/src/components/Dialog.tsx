@@ -37,9 +37,7 @@ export function Dialog({
       if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current()
       // Keep Tab inside the dialog.
       if (e.key === 'Tab' && panel.current) {
-        const focusable = panel.current.querySelectorAll<HTMLElement>(
-          'button, a[href], input, [tabindex]:not([tabindex="-1"])',
-        )
+        const focusable = panel.current.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex]:not([tabindex="-1"])')
         const first = focusable[0]
         const last = focusable[focusable.length - 1]
         if (e.shiftKey && document.activeElement === first) {

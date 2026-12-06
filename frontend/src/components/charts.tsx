@@ -108,13 +108,24 @@ export function ColumnChart({
               <g key={i}>
                 {p.value > 0 && (
                   <path
+                    className="pop-shape"
                     d={column(x, y(p.value), barW, h)}
                     fill="var(--color-chart)"
                     opacity={hover === null || hover === i ? 1 : 0.45}
                   />
                 )}
                 {onSelect && focused === i && (
-                  <rect x={AXIS_W + i * band + 1} y={TOP} width={band - 2} height={plotH} fill="none" stroke="var(--color-text)" strokeWidth={1.5} rx={3} pointerEvents="none" />
+                  <rect
+                    x={AXIS_W + i * band + 1}
+                    y={TOP}
+                    width={band - 2}
+                    height={plotH}
+                    fill="none"
+                    stroke="var(--color-text)"
+                    strokeWidth={1.5}
+                    rx={3}
+                    pointerEvents="none"
+                  />
                 )}
                 {/* Hit target: the whole band, taller than the bar. */}
                 <rect
@@ -177,16 +188,16 @@ export function ColumnChart({
       {/* In a box: a table ignores .sr-only's 1px width and would widen the page. */}
       <div className="sr-only">
         <table>
-        <caption>{caption}</caption>
-        <tbody>
-          {points.map((p, i) => (
-            <tr key={i}>
-              <th scope="row">{p.label}</th>
-              <td>{unit(p.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <caption>{caption}</caption>
+          <tbody>
+            {points.map((p, i) => (
+              <tr key={i}>
+                <th scope="row">{p.label}</th>
+                <td>{unit(p.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )
@@ -315,27 +326,27 @@ export function Heatmap({
         </span>
       </div>
       <div className="sr-only">
-      <table>
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            {hours.map((h) => (
-              <th key={h} scope="col">{`${h}:00`}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.map((row, d) => (
-            <tr key={d}>
-              <th scope="row">{dayNames[d]}</th>
-              {row.map((value, h) => (
-                <td key={h}>{value}</td>
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              {hours.map((h) => (
+                <th key={h} scope="col">{`${h}:00`}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {grid.map((row, d) => (
+              <tr key={d}>
+                <th scope="row">{dayNames[d]}</th>
+                {row.map((value, h) => (
+                  <td key={h}>{value}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )
@@ -406,10 +417,15 @@ export function Donut({
             <circle cx={c} cy={c} r={(outer + inner) / 2} fill="none" stroke="var(--color-surface-2)" strokeWidth={outer - inner} />
           ) : shown.length === 1 ? (
             <circle cx={c} cy={c} r={(outer + inner) / 2} fill="none" stroke={shown[0].color} strokeWidth={outer - inner} />
-          ) : (
+          ) : null}
+          {/* (A whole ring has no edges of its own: these are its outline where a style draws one.) */}
+          {shown.length <= 1 &&
+            [outer, inner].map((r) => <circle key={r} className="pop-shape" cx={c} cy={c} r={r} fill="none" stroke="none" />)}
+          {shown.length > 1 &&
             paths.map(({ slice, a, b }) => (
               <path
                 key={slice.key}
+                className="pop-shape"
                 d={arc(c, c, outer, inner, a, b)}
                 fill={slice.color}
                 stroke="var(--color-surface)"
@@ -418,20 +434,26 @@ export function Donut({
                 onMouseEnter={() => setHover(slice.key)}
                 onTouchStart={() => setHover(slice.key)}
               />
-            ))
-          )}
+            ))}
         </svg>
         {center && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             {/* (As large as fits the hole: "100,605" is wider than "1,204".) */}
-            <span className="font-display font-bold leading-8 tabular-nums" style={{ fontSize: centreSize(String(center.value), inner * 2) }}>
+            <span
+              className="font-display font-bold leading-8 tabular-nums"
+              style={{ fontSize: centreSize(String(center.value), inner * 2) }}
+            >
               {center.value}
             </span>
             <span className="max-w-20 text-[11px] leading-tight text-muted">{center.label}</span>
           </div>
         )}
       </div>
-      <ul className={`min-w-0 flex-1 space-y-1.5 text-sm ${compact ? 'basis-36' : 'basis-48'}`} aria-hidden onMouseLeave={() => setHover(null)}>
+      <ul
+        className={`min-w-0 flex-1 space-y-1.5 text-sm ${compact ? 'basis-36' : 'basis-48'}`}
+        aria-hidden
+        onMouseLeave={() => setHover(null)}
+      >
         {slices.map((s) => (
           <li
             key={s.key}
@@ -443,7 +465,12 @@ export function Donut({
               <span className="font-medium">{s.label}</span>
               {compact ? (
                 // (A number stays with its unit, and a dot with what's before it: lines break after the dots and commas.)
-                <span className="block text-xs text-muted tabular-nums">{[unit(s.value), s.note].filter(Boolean).join('\u00a0· ').replace(/(?<=\d) | (?=\d)/g, '\u00a0')}</span>
+                <span className="block text-xs text-muted tabular-nums">
+                  {[unit(s.value), s.note]
+                    .filter(Boolean)
+                    .join('\u00a0· ')
+                    .replace(/(?<=\d) | (?=\d)/g, '\u00a0')}
+                </span>
               ) : (
                 s.note && <span className="block truncate text-xs text-muted">{s.note}</span>
               )}
@@ -661,17 +688,17 @@ export function AreaChart({
         </div>
       )}
       <div className="sr-only">
-      <table>
-        <caption>{caption}</caption>
-        <tbody>
-          {points.map((p, i) => (
-            <tr key={i}>
-              <th scope="row">{p.label}</th>
-              <td>{unit(p.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <table>
+          <caption>{caption}</caption>
+          <tbody>
+            {points.map((p, i) => (
+              <tr key={i}>
+                <th scope="row">{p.label}</th>
+                <td>{unit(p.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

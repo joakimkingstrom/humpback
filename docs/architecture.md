@@ -68,7 +68,7 @@ plekstender/                         # repo
 │       ├── gigs/                    # gigs been to: imports, exports, places, stats
 │       └── *.py                     # smaller areas: achievements, notifications, previews, Tidal, ...
 └── frontend/
-    ├── package.json                 # Vite 8, React 19, TypeScript 7, oxlint, vitest
+    ├── package.json                 # Vite 8, React 19, TypeScript 7, oxlint, Prettier, vitest
     └── src/
         ├── api/                     # openapi-fetch client, generated schema.d.ts, query hooks
         ├── auth/                    # Plex sign-in flow

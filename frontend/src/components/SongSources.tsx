@@ -60,7 +60,10 @@ export function SongSources({
                       <span className="truncate">
                         {name}
                         <span className="text-xs text-muted">
-                          {[s.year, s.release_type !== 'Album' ? s.release_type : null].filter(Boolean).map((p) => ` · ${p}`).join('')}
+                          {[s.year, s.release_type !== 'Album' ? s.release_type : null]
+                            .filter(Boolean)
+                            .map((p) => ` · ${p}`)
+                            .join('')}
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-muted tabular-nums">{formatCount(s.songs)}</span>
@@ -76,7 +79,16 @@ export function SongSources({
                     aria-label={`Go to ${name}`}
                     className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
                   >
-                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
                       <path d="M5 12h14" />
                       <path d="M13 6l6 6-6 6" />
                     </svg>

@@ -18,9 +18,7 @@ export function useAppTime(signedIn: boolean) {
     for (const e of events) window.addEventListener(e, used, { passive: true })
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible' || Date.now() - lastUsed > IDLE_AFTER) return
-      void api
-        .POST('/api/app-time', { params: { query: { tz: localTimeZone() } }, body: { seconds: 60 } })
-        .catch(() => undefined) // offline: that minute isn't counted
+      void api.POST('/api/app-time', { params: { query: { tz: localTimeZone() } }, body: { seconds: 60 } }).catch(() => undefined) // offline: that minute isn't counted
     }, MINUTE)
     return () => {
       window.clearInterval(timer)

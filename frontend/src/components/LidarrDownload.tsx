@@ -53,7 +53,13 @@ export function LidarrMonitorButton({ mbid, title }: { mbid: string; title: stri
   return (
     <>
       <Tooltip content="Lidarr downloads it once it's out">
-        <Button variant="ghost" size="xs" busy={add.isPending} onClick={() => add.mutate({ mbid, search: false })} aria-label={`Monitor ${title} in Lidarr`}>
+        <Button
+          variant="ghost"
+          size="xs"
+          busy={add.isPending}
+          onClick={() => add.mutate({ mbid, search: false })}
+          aria-label={`Monitor ${title} in Lidarr`}
+        >
           <LidarrAddIcon />
         </Button>
       </Tooltip>
@@ -75,7 +81,14 @@ export function LidarrAddIcon() {
 export function DownloadIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-      <path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M3 13h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
@@ -84,7 +97,17 @@ export function DownloadIcon() {
  * Downloading an album with Lidarr: let Lidarr find the best release (it searches its
  * indexers and grabs what its profile prefers), or choose one from what they have.
  */
-export function LidarrDownloadDialog({ mbid, title, artist, onClose }: { mbid: string; title: string; artist?: string; onClose: () => void }) {
+export function LidarrDownloadDialog({
+  mbid,
+  title,
+  artist,
+  onClose,
+}: {
+  mbid: string
+  title: string
+  artist?: string
+  onClose: () => void
+}) {
   const add = useAddLidarrAlbum()
   const [mode, setMode] = useState<'search' | 'choose' | null>(null)
   const [albumId, setAlbumId] = useState<number | null>(null)
@@ -111,7 +134,9 @@ export function LidarrDownloadDialog({ mbid, title, artist, onClose }: { mbid: s
         ) : add.isError ? (
           <Notice tone="error">{errorMessage(add.error)}</Notice>
         ) : mode === 'search' ? (
-          <Notice>Added to Lidarr and monitored: it's looking for it now, and downloads the best it finds (or grabs it when it turns up).</Notice>
+          <Notice>
+            Added to Lidarr and monitored: it's looking for it now, and downloads the best it finds (or grabs it when it turns up).
+          </Notice>
         ) : (
           <Releases albumId={albumId} />
         )}
@@ -140,7 +165,8 @@ function Releases({ albumId }: { albumId: number | null }) {
       </p>
     )
   if (releases.isError) return <Notice tone="error">{errorMessage(releases.error)}</Notice>
-  if (releases.data.length === 0) return <Notice>The indexers have nothing for it yet. It's monitored, so Lidarr grabs it when it turns up.</Notice>
+  if (releases.data.length === 0)
+    return <Notice>The indexers have nothing for it yet. It's monitored, so Lidarr grabs it when it turns up.</Notice>
   return (
     <div className="space-y-2">
       {grabbed && <Notice>Sent to your download client; Lidarr imports it when it's done.</Notice>}
