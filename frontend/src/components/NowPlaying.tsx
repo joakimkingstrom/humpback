@@ -1225,7 +1225,7 @@ function Progress({ player }: { player: PlayerState }) {
             key={item?.item_id}
             viewBox="0 0 1000 2"
             preserveAspectRatio="none"
-            className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)]"
+            className="h-full w-full origin-center animate-[np-curve_.5s_cubic-bezier(.2,.8,.2,1)] overflow-visible"
             aria-hidden
           >
             <defs>
@@ -1235,6 +1235,8 @@ function Progress({ player }: { player: PlayerState }) {
             </defs>
             <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
             <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+            {/* (Its edge, where a style draws one: as thick however the curve is stretched.) */}
+            <path d={curve} className="pop-shape" fill="none" stroke="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>
         ) : (
           <div className="pop-track relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">
