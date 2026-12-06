@@ -600,7 +600,7 @@ function Cover({
         {art ? <img src={art} alt="" className="size-full object-cover" /> : <span className="block size-full bg-surface-2" />}
       </button>
       <div
-        className={`${face} ${back ? 'text-white' : 'bg-surface/85 backdrop-blur-xl'} transition-opacity duration-500 ${flip ? '[transform:rotateY(180deg)]' : flipped ? '' : 'pointer-events-none opacity-0'}`}
+        className={`${face} ${back ? 'text-white' : 'bg-surface/85 backdrop-blur-xl'} transition-opacity duration-500 ${flip ? 'pop-back [transform:rotateY(180deg)]' : flipped ? '' : 'pointer-events-none opacity-0'}`}
         style={back ? { background: back } : undefined}
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-song]')) onFlip(false)
