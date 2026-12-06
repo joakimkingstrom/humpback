@@ -235,6 +235,50 @@ it('stops and closes, and comes back paused after a reload', async () => {
   expect(JSON.parse(localStorage.getItem('plekstender-player')!).queueId).toBeUndefined()
 })
 
+it('carries on playing through a reload it was handed over for', async () => {
+  served = queue(songs([300, 301, 302]))
+  let e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  e.next()
+  await flush()
+  e.seek(97)
+  e.handOver()
+  expect(JSON.parse(localStorage.getItem('plekstender-player')!)).toMatchObject({ itemId: 501, position: 97 })
+
+  // The page loads again: the same song, from the same place, playing.
+  vi.resetModules()
+  served = queue(songs([300, 301, 302]), 501)
+  e = await engine()
+  await e.restore()
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ status: 'playing', index: 1, queueId: 77 })
+  expect(playingSrc(e)).toBe(301)
+  expect(e.getPlayerState().position).toBeGreaterThanOrEqual(97)
+  // (Once: a reload after that comes back paused, as usual.)
+  expect(sessionStorage.getItem('plekstender-carry-on')).toBeNull()
+  e.stop()
+})
+
+it('comes back paused when it was paused, or the hand-over is old', async () => {
+  served = queue(songs([300, 301, 302]))
+  let e = await engine()
+  await e.start(5, { kind: 'album', key: 200 })
+  e.pause()
+  e.handOver()
+  vi.resetModules()
+  served = queue(songs([300, 301, 302]))
+  e = await engine()
+  await e.restore()
+  expect(e.getPlayerState().status).toBe('paused')
+
+  sessionStorage.setItem('plekstender-carry-on', JSON.stringify({ at: Date.now() - 60_000, playing: true }))
+  vi.resetModules()
+  e = await engine()
+  await e.restore()
+  expect(e.getPlayerState().status).toBe('paused')
+  e.stop()
+})
+
 it('tries a song again once before skipping it', async () => {
   served = queue(songs([300, 301, 302]))
   const e = await engine()

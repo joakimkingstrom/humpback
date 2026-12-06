@@ -1,7 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from '../api/client'
 import { imageUrl, libraryKeys } from '../api/library'
-import { current, getPlayerState, moar, next, previous, setItemRating, showNote, subscribePlayer, toggle } from './engine'
+import { connectAppNavigation, type AppHistory } from '../appNavigation'
+import { reloadPlay } from '../reload'
+import { current, getPlayerState, handOver, moar, next, previous, setItemRating, showNote, subscribePlayer, toggle } from './engine'
 
 /**
  * The desktop app (clients/desktop): when Play runs in it, the app gives it a bridge,
@@ -13,7 +15,13 @@ import { current, getPlayerState, moar, next, previous, setItemRating, showNote,
  */
 
 type Command =
-  { kind: 'play-pause' } | { kind: 'next' } | { kind: 'previous' } | { kind: 'moar' } | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
+  | { kind: 'play-pause' }
+  | { kind: 'next' }
+  | { kind: 'previous' }
+  | { kind: 'moar' }
+  | { kind: 'rate'; stars: 1 | 2 | 3 | 4 | 5 }
+  /** (2) The app's Reload: done here, keeping the music going. */
+  | { kind: 'reload'; fully: boolean }
 
 export type NowPlayingForApp = {
   key: string
@@ -31,6 +39,12 @@ type NativeBridge = {
   app: string
   nowPlaying(now: NowPlayingForApp | null): void
   onCommand(listener: (command: Command) => void): () => void
+  /** (2) Whether the window can go back and forward, now and as it changes. */
+  onHistory?(listener: (history: AppHistory) => void): () => void
+  /** (2) Tell the app what Play does itself when asked. */
+  handles?(what: 'reload'[]): void
+  /** (2) Whether a two-finger swipe goes back and forward (macOS's setting). */
+  twoFingerSwipe?: boolean
 }
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */
@@ -72,9 +86,16 @@ export function connectNative(qc: QueryClient): () => void {
   tell()
   const stopPlayer = subscribePlayer(tell)
   const stopCommands = native.onCommand((command) => void run(command, qc))
+  // Back and forward as a browser has them (the app's window doesn't), and Reload done here.
+  const stopNavigation = connectAppNavigation(native)
+  if (native.version >= 2) native.handles?.(['reload'])
+  // (Any other whole-page load in the app, the developer tools' say, carries on playing too.)
+  window.addEventListener('pagehide', handOver)
   return () => {
     stopPlayer()
     stopCommands()
+    stopNavigation()
+    window.removeEventListener('pagehide', handOver)
   }
 }
 
@@ -91,6 +112,8 @@ export async function run(command: Command, qc: QueryClient): Promise<void> {
       return moar()
     case 'rate':
       return rateCurrent(command.stars, qc)
+    case 'reload':
+      return reloadPlay(qc, { fully: command.fully === true })
   }
 }
 

@@ -7,7 +7,7 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Command, NativeBridge, NowPlaying } from './bridge'
+import type { Command, History, NativeBridge, NowPlaying } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -18,11 +18,16 @@ const CHANNEL = {
   settingsView: 'plekstender:settings-view',
   settingsChange: 'plekstender:settings-change',
   settingsChanged: 'plekstender:settings-changed',
+  history: 'plekstender:history',
+  historyNow: 'plekstender:history-now',
+  handles: 'plekstender:handles',
 }
-const BRIDGE_VERSION = 1
+const BRIDGE_VERSION = 2
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--plekstender-app='))?.slice('--plekstender-app='.length) ?? '0.0.0'
+// (So does whether two fingers swipe between pages: read as the window opens.)
+const twoFingerSwipe = !process.argv.includes('--plekstender-swipe=0')
 
 if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('plekstenderDesktop', {
@@ -53,6 +58,16 @@ if (location.protocol === 'file:') {
         ipcRenderer.removeListener(CHANNEL.command, handler)
       }
     },
+    onHistory(listener: (history: History) => void) {
+      const handler = (_: unknown, history: History) => listener(history)
+      ipcRenderer.on(CHANNEL.history, handler)
+      void ipcRenderer.invoke(CHANNEL.historyNow).then((history: History | null) => history && listener(history))
+      return () => {
+        ipcRenderer.removeListener(CHANNEL.history, handler)
+      }
+    },
+    handles: (what: 'reload'[]) => ipcRenderer.send(CHANNEL.handles, what),
+    twoFingerSwipe,
   }
   contextBridge.exposeInMainWorld('plekstender', { native })
 }

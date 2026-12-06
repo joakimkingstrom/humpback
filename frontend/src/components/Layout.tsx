@@ -15,7 +15,10 @@ import { setOwnThemes } from '../themes/styles'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
+import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderSearch } from './HeaderSearch'
+import { iconButton } from './looks'
+import { usePageKey } from '../reload'
 import { SPIN_MS, SPIN_SCALE } from '../brand'
 import { Mark } from './Mark'
 import { Avatar, Button, Spinner } from './ui'
@@ -112,12 +115,7 @@ function GoBack() {
   const what = previous.label ? `Back to ${previous.label}` : 'Back to what was playing'
   return (
     <Tooltip content={`${what}, where it was`}>
-      <button
-        type="button"
-        aria-label={what}
-        onClick={() => void goBack()}
-        className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
-      >
+      <button type="button" aria-label={what} onClick={() => void goBack()} className={`shrink-0 ${iconButton}`}>
         <svg
           viewBox="0 0 24 24"
           className="size-5"
@@ -181,6 +179,8 @@ function ModeSwitch({ play }: { play: boolean }) {
 export function Layout() {
   const { data: me, isPending, isError, refetch, isRefetching } = useMe()
   const play = usePlayMode()
+  // (A reload draws the page afresh: see reload.ts.)
+  const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
   const { active } = useActiveServer()
   // The engine follows the fade settings.
@@ -342,6 +342,8 @@ export function Layout() {
       >
         {/* (The whole width in both modes, as in the mockup: the logo at the left, the menus at the right.) */}
         <div className="flex h-14 items-center gap-6 px-4">
+          {/* (In the desktop app: back, forward and reload, as a browser has them.) */}
+          <AppNavButtons />
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
           <NavLink
             to={play ? '/play' : '/'}
@@ -389,7 +391,7 @@ export function Layout() {
                   type="button"
                   aria-label="Sign out"
                   title="Sign out"
-                  className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+                  className={iconButton}
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
                 >
                   <svg
@@ -447,6 +449,7 @@ export function Layout() {
             >
               {/* (A page that's still being fetched: see lazyPages.) */}
               <Suspense
+                key={pageKey}
                 fallback={
                   <div className="flex justify-center py-24">
                     <Spinner large />
@@ -461,6 +464,7 @@ export function Layout() {
           <InfoSide />
         </div>
         <Shortcuts />
+        <SwipeArrow />
         {active && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
