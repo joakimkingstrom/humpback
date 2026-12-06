@@ -4,6 +4,7 @@ import type { Schemas } from '../api/client'
 import { imageUrl, useStartSync, useSyncStatus } from '../api/library'
 import { errorMessage } from '../api/client'
 import { describeSchedule, formatCount, formatRelative } from '../format'
+import { statTile } from './looks'
 import { Button, Notice, Spinner } from './ui'
 
 /** Square artwork from Plex, with a lettered placeholder when there's none (or it fails). */
@@ -160,7 +161,7 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
                 ['Tracks', counts.tracks],
               ] as const)
           ).map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-surface-2 px-2 py-3">
+            <div key={label} className={`${statTile} px-2 py-3`}>
               <dt className="text-xs text-muted">{label}</dt>
               <dd className="font-display text-lg font-bold tabular-nums">{formatCount(value)}</dd>
             </div>
