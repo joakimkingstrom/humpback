@@ -81,6 +81,8 @@ export function themeCss(t: ThemeDefinition): string {
       rule('& .pop-swipe > .pop-row[data-playing]', `box-shadow: inset 0 0 0 ${w}px ${c};`)
     }
     rule('& .pop-cover', `border: ${w + 1}px solid ${c};${shadow ? `\nbox-shadow: ${solid(shadow.o * 2 + 2)};` : ''}`)
+    // (The back of a sleeve that turns over: its shadow turns with it.)
+    if (shadow) rule('& .pop-cover.pop-back', `box-shadow: -${shadow.o * 2 + 2}px ${shadow.o * 2 + 2}px 0 ${shadow.c};`)
     rule('& .pop-round', `border: ${w}px solid currentColor;`)
     rule('& .pop-track', `height: 0.5rem;\nborder: ${w}px solid ${c};\nbackground: transparent;`)
     rule('& .pop-tab', `border: ${w}px solid ${c};\nborder-right: 0;${shadow ? `\nbox-shadow: -${nudge}px ${nudge}px 0 ${shadow.c};` : ''}`)
