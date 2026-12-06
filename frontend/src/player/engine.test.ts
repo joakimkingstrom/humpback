@@ -911,3 +911,29 @@ it("leaves Safari's sound alone, so AirPlay keeps working", async () => {
   expect(e.equaliserWorks()).toBe(false)
   expect(e.equalised()).toBe(false)
 })
+
+it('goes back to what played before something else was started, where it was, and back again', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  expect(e.getPlayerState().previous).toBeNull()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  // (Nothing was playing before the album: nothing to go back to.)
+  expect(e.getPlayerState().previous).toBeNull()
+  e.next()
+  await flush()
+  expect(playingSrc(e)).toBe(301)
+  // A radio, by mistake.
+  served = { ...queue(songs([900, 901], 700)), queue_id: 88 }
+  await e.start(5, { kind: 'station', station: '/library/sections/1/stations/1' }, 'Library Radio')
+  await flush()
+  expect(e.getPlayerState()).toMatchObject({ label: 'Library Radio', radio: true, previous: { label: 'OK Computer' } })
+  // Back: Plex's queue for the album, at the track it was on.
+  served = queue(songs([300, 301, 302]), 501)
+  requests.length = 0
+  await e.goBack()
+  await flush()
+  expect(requests.some((r) => r.method === 'GET' && r.path.endsWith('/queues/77'))).toBe(true)
+  expect(e.getPlayerState()).toMatchObject({ label: 'OK Computer', radio: false, status: 'playing', previous: { label: 'Library Radio' } })
+  expect(playingSrc(e)).toBe(301)
+})

@@ -77,6 +77,8 @@ export type PlayerState = {
   moar: number[]
   /** What's playing was started by autoplay (not by you). */
   autoplayed: boolean
+  /** What played before what's playing was started (its label): `goBack` puts it back. */
+  previous: { label: string | null } | null
 }
 
 export type PlayingStation = { id: number | null; name: string; spec: StationSpec; rules: StationRules; startedAt: number }
@@ -144,6 +146,7 @@ let state: PlayerState = {
   noteAction: null,
   moar: [],
   autoplayed: false,
+  previous: null,
 }
 let source: QueueSource | null = saved.source ?? null
 // A station: the songs it has queued (its history, to go on from) and their items (the ones a
@@ -928,6 +931,7 @@ export function setPlayerOptions(next: PlayerOptions) {
 
 /** Start playing something: songs, an album, a playlist, an artist or a station. */
 export async function start(serverId: number, what: QueueSource, label: string | null = null): Promise<void> {
+  keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   // Plex's radios roam as far as the setting says.
   if (what.kind === 'station') what = { ...what, max_degrees: options.degrees }
@@ -1000,6 +1004,7 @@ export type Resumable = {
  * song and the same place in it; if it's gone, the saved songs, from the one that was playing.
  * A station of Plekstender's goes on from where it was, keeping a few songs ahead again. */
 export async function resumeSession(serverId: number, s: Resumable): Promise<void> {
+  keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = s.station ? null : s.source
   const st = s.station
@@ -1040,6 +1045,39 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
   await playIndex(state.index, { at: s.position })
 }
 
+/** What played before what's playing was started, to go back to (a mistaken tap on a radio,
+ * say): kept in this tab only. */
+let before: (Resumable & { serverId: number }) | null = null
+const KEEP_BEFORE = 50
+
+/** Something new is starting: keep what's loaded now (the queue, the track and the place in it,
+ * a station's history) to go back to. With nothing loaded, the one kept before stays. */
+function keepBefore() {
+  const item = current()
+  if (!item || state.serverId === null || state.queueId === null) return
+  before = {
+    serverId: state.serverId,
+    queueId: state.queueId,
+    itemId: item.item_id,
+    position: Math.floor(state.position),
+    label: state.label,
+    source,
+    songs: state.items.slice(state.index, state.index + KEEP_BEFORE).map((x) => x.rating_key),
+    station: playingStation(),
+  }
+  set({ previous: { label: state.label } })
+}
+
+/** Go back to what played before what's playing was started, where it was. What's playing now
+ * is kept in its place, so going back again returns to it. */
+export async function goBack(): Promise<void> {
+  const b = before
+  if (!b) return
+  before = null
+  set({ previous: null })
+  await resumeSession(b.serverId, b)
+}
+
 // --- stations (Plekstender's own radio) ---------------------------------------------------
 
 /** Start one of Plekstender's stations (or a draft of one): its first few songs, and it keeps
@@ -1048,6 +1086,7 @@ export async function startStation(
   serverId: number,
   station: { id: number | null; name: string; spec: StationSpec; rules: StationRules },
 ): Promise<void> {
+  keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
   source = null
   radioPlayed = []
