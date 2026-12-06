@@ -1081,6 +1081,13 @@ a[target='_blank'][href^='http']:not([data-no-out])::after,
     inset 0 0 0 2px var(--color-text),
     3px 3px 0 var(--color-accent);
 }
+/* (In the sidebar the row sits in a box that clips it while it's swiped: the box has the shadow.) */
+:root[data-style='pop'] .pop-swipe:has(> .pop-row[data-playing]) {
+  box-shadow: 3px 3px 0 var(--color-accent);
+}
+:root[data-style='pop'] .pop-swipe > .pop-row[data-playing] {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
 /* Menus, dialogs, lists that open and tooltips: framed like the cards (their shadows are
    already solid, from the rules above). */
 :root[data-style='pop'] :is([role='menu'], [role='listbox'], [role='dialog'], [role='tooltip']).border {
