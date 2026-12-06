@@ -75,6 +75,11 @@ export function themeCss(t: ThemeDefinition): string {
     rule('& .pop-field:focus', `outline: none;${shadow ? `\nbox-shadow: ${solid(nudge)};` : ''}`)
     rule('& .pop-row:hover, & .pop-row[data-playing]', `background: var(--color-surface);\nbox-shadow: inset 0 0 0 ${w}px ${c};`)
     rule('& .pop-row[data-playing]', `box-shadow: inset 0 0 0 ${w}px ${c}${shadow ? `, ${solid(nudge, COLOUR.accent)}` : ''};`)
+    if (shadow) {
+      // (In the sidebar the row sits in a box that clips it while it's swiped: the box has the shadow.)
+      rule('& .pop-swipe:has(> .pop-row[data-playing])', `box-shadow: ${solid(nudge, COLOUR.accent)};`)
+      rule('& .pop-swipe > .pop-row[data-playing]', `box-shadow: inset 0 0 0 ${w}px ${c};`)
+    }
     rule('& .pop-cover', `border: ${w + 1}px solid ${c};${shadow ? `\nbox-shadow: ${solid(shadow.o * 2 + 2)};` : ''}`)
     rule('& .pop-round', `border: ${w}px solid currentColor;`)
     rule('& .pop-track', `height: 0.5rem;\nborder: ${w}px solid ${c};\nbackground: transparent;`)
