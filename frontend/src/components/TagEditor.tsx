@@ -424,7 +424,7 @@ export function TagHistory({
             const byFile = new Map<string, TagChange[]>()
             for (const c of set.changes) byFile.set(c.path, [...(byFile.get(c.path) ?? []), c])
             return (
-              <li key={set.id} className="rounded-xl border border-border">
+              <li key={set.id} className="pop-outline rounded-xl border border-border">
                 <details>
                   <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <span className="font-medium">{set.description}</span>

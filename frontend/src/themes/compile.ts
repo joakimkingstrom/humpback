@@ -135,6 +135,10 @@ export function themeCss(t: ThemeDefinition): string {
     rule("& input[type='checkbox']:not(:checked)", `border: ${w + 0.5}px solid ${c};\nborder-radius: ${small}px;`)
     rule("& input[type='checkbox']:checked", `border-radius: ${small}px;\nbox-shadow: 0 0 0 ${w}px ${c};`)
     rule('& .pop-art.pop-thin', `outline: ${w}px solid ${c};\noutline-offset: 0;`)
+    // (Tiles to choose from, fonts and colours: framed thin, the chosen one framed twice as
+    // thick, with a little shadow.)
+    rule('& .pop-pick', `border: ${w}px solid ${c};`)
+    rule("& .pop-pick[aria-pressed='true']", `box-shadow: 0 0 0 ${w}px ${c}${shadow ? `, ${solid(nudge)}` : ''};`)
     // (A chart's bars and slices, and a ring's edges.)
     rule('& .pop-shape', `stroke: ${c};\nstroke-width: ${w}px;`)
   }

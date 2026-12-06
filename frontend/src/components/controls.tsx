@@ -64,7 +64,8 @@ export function Stepper({
   const button = 'flex w-8 items-center justify-center text-muted hover:text-text disabled:opacity-30'
   return (
     <span
-      className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'border-border focus-within:border-accent'}`}
+      // (A field's frame, in Pop too; a wrong number keeps its red.)
+      className={`inline-flex h-9 overflow-hidden rounded-lg border bg-surface-2 ${invalid ? 'border-danger' : 'pop-field border-border focus-within:border-accent'}`}
     >
       <button type="button" className={button} onClick={() => step(-1)} disabled={valid && value <= min} aria-label={`Decrease ${label}`}>
         −
@@ -181,9 +182,9 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
           setOpen(!open)
         }}
         // (The colour itself: no code beside it. The field inside gives the code.)
-        className="flex h-9 w-11 items-center justify-center rounded-lg border border-border bg-surface-2 hover:border-muted"
+        className="pop-field flex h-9 w-11 items-center justify-center rounded-lg border border-border bg-surface-2 hover:border-muted"
       >
-        <span className="size-6 rounded border border-border" style={{ background: value }} />
+        <span className="pop-outline size-6 rounded border border-border" style={{ background: value }} />
       </button>
       {open && (
         <div
@@ -204,7 +205,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
                   onChange(hex)
                   setOpen(false)
                 }}
-                className={`aspect-square rounded-md border ${hex === value.toLowerCase() ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : 'border-border'}`}
+                className={`pop-pick aspect-square rounded-md border ${hex === value.toLowerCase() ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : 'border-border'}`}
                 style={{ background: hex }}
               />
             ))}

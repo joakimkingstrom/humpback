@@ -17,7 +17,7 @@ export function FontPicker({ value, onChange, height = 'max-h-56' }: { value: st
             aria-label={f}
             title={f}
             onClick={() => onChange(f)}
-            className={`flex h-12 items-center justify-center rounded-lg border px-2 ${on ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'}`}
+            className={`pop-pick flex h-12 items-center justify-center rounded-lg border px-2 ${on ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'}`}
           >
             <img src={fontPreviewUrl(f, f)} alt="" loading="lazy" className="font-preview max-h-6 max-w-full object-contain" />
           </button>
