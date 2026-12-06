@@ -7,7 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
+import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useTheme } from '../theme'
@@ -100,6 +100,38 @@ function PageLoader() {
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
       <Mark className="pick-spin size-16 text-text" />
     </div>
+  )
+}
+
+/** Back to what played before what's playing was started (a radio tapped by mistake, say),
+ * where it was: shown once there's something to go back to. */
+function GoBack() {
+  const { previous } = usePlayer()
+  if (!previous) return null
+  const what = previous.label ? `Back to ${previous.label}` : 'Back to what was playing'
+  return (
+    <Tooltip content={`${what}, where it was`}>
+      <button
+        type="button"
+        aria-label={what}
+        onClick={() => void goBack()}
+        className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        </svg>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -329,6 +361,7 @@ export function Layout() {
           </nav>
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
+            {play && <GoBack />}
             <HeaderSearch />
             {/* (The demo is Play mode only: Explore needs a library behind it.) */}
             {import.meta.env.MODE !== 'demo' && <ModeSwitch play={play} />}
