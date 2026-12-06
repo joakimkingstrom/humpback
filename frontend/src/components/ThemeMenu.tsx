@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { iconButton } from './looks'
 import { useTheme } from '../theme'
 import { POPOVER_PANEL, POPOVER_ROOT } from './headerPopover'
 import { ThemeOptions } from './ThemeOptions'
@@ -34,7 +35,7 @@ export function ThemeMenu() {
         aria-label="Theme and background"
         title="Theme and background"
         onClick={() => setOpen((o) => !o)}
-        className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+        className={iconButton}
       >
         {/* The same size and stroke as the bell and the sign-out icon beside it. */}
         <svg

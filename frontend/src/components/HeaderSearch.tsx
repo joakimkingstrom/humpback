@@ -4,7 +4,7 @@ import type { Schemas } from '../api/client'
 import { useActiveServer, useLibrarySearch } from '../api/library'
 import { Artwork } from './library'
 import { menuProps, type MenuTarget } from '../player/quickMenu'
-import { fieldFrame } from './looks'
+import { fieldFrame, iconButton } from './looks'
 
 type Hit = Schemas['SearchHit'] & { kind: 'artist' | 'album' | 'song' }
 
@@ -188,13 +188,7 @@ export function HeaderSearch() {
   return (
     <>
       <SearchField className="hidden w-48 md:block lg:w-auto lg:min-w-56 lg:max-w-96 lg:flex-1" />
-      <button
-        type="button"
-        aria-label="Search"
-        title="Search"
-        onClick={() => setPhoneOpen(true)}
-        className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text md:hidden"
-      >
+      <button type="button" aria-label="Search" title="Search" onClick={() => setPhoneOpen(true)} className={`${iconButton} md:hidden`}>
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="6.5" />
           <path d="M16 16l4.5 4.5" />

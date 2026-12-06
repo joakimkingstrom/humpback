@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { iconButton } from './looks'
 import { Link } from 'react-router'
 import { useNotificationActions, useNotifications } from '../api/notifications'
 import { formatRelative } from '../format'
@@ -61,7 +62,7 @@ export function NotificationBell({ isAdmin }: { isAdmin: boolean }) {
         aria-expanded={open}
         aria-controls={panel}
         aria-label={`Notifications${unread ? `: ${unread} new` : ''}${running ? ' (a job is running)' : ''}`}
-        className="relative rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+        className={`relative ${iconButton}`}
       >
         <svg
           viewBox="0 0 24 24"
