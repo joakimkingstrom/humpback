@@ -539,8 +539,7 @@ function CandidateGrid({
                 <img src={c.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
               </div>
               <span className="mt-1 block truncate text-xs text-muted">
-                {c.label}
-                {c.width && c.height ? ` · ${c.width}×${c.height}` : ''}
+                {[c.label, c.width && c.height ? `${c.width}×${c.height}` : null].filter(Boolean).join(' · ')}
               </span>
             </button>
             <ZoomCandidate src={`${c.thumb}&size=600`} label={c.label ?? 'Candidate'} />
