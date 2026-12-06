@@ -1,6 +1,6 @@
-import { fontPreviewUrl, useFonts } from '../api/artwork'
 import type { ArtStyle } from '../api/playlistArt'
 import { BACKGROUNDS, coloursUsed } from '../artStyles'
+import { FontPicker } from './FontPicker'
 import { Segmented } from './Segmented'
 import { ColorPicker } from './controls'
 import { fieldClass } from './looks'
@@ -52,9 +52,7 @@ function Field({ label, children, hint }: { label: string; children: React.React
 
 /** Everything about a style: background, colours, font, and how the name looks. */
 export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange: (style: ArtStyle) => void }) {
-  const fonts = useFonts()
   const set = (patch: Partial<ArtStyle>) => onChange({ ...style, ...patch })
-  const families = (fonts.data ?? []).flatMap((g) => g.fonts)
   const used = coloursUsed(style)
   return (
     <div className="space-y-5">
@@ -93,24 +91,7 @@ export function ArtStyleEditor({ style, onChange }: { style: ArtStyle; onChange:
         </p>
       )}
       <Field label="Font">
-        <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3" role="group" aria-label="Font">
-          {families.map((f) => {
-            const on = style.font === f
-            return (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={on}
-                aria-label={f}
-                title={f}
-                onClick={() => set({ font: f })}
-                className={`flex h-12 items-center justify-center rounded-lg border px-2 ${on ? 'border-accent bg-surface-2' : 'border-border hover:bg-surface-2'}`}
-              >
-                <img src={fontPreviewUrl(f, f)} alt="" loading="lazy" className="font-preview max-h-6 max-w-full object-contain" />
-              </button>
-            )
-          })}
-        </div>
+        <FontPicker value={style.font} onChange={(font) => set({ font })} />
       </Field>
       <div className="flex flex-wrap gap-5">
         <Field label="Text">

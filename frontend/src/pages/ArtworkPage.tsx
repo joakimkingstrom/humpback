@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { imageUrl } from '../api/library'
 import { Lightbox, Zoomable } from '../components/Lightbox'
 import { ColorPicker, FilePicker, Slider } from '../components/controls'
+import { FontPicker } from '../components/FontPicker'
 import { Select } from '../components/Select'
 import { ResultStrip } from '../components/ResultStrip'
 import { Tooltip } from '../components/Tooltip'
@@ -429,7 +430,7 @@ export function ArtistEditor({
       {/* The images found: one row, glued to the bottom of the window, scrolling sideways. */}
       <section
         aria-label="Where from"
-        className="flex h-[17rem] shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3"
+        className={`flex shrink-0 flex-col pop-card rounded-2xl border border-border bg-surface px-3 pt-2 pb-3 ${tab === 'text' ? '' : 'h-[17rem]'}`}
       >
         <div className="pop-tabs mb-3 flex gap-1 overflow-x-auto border-b border-border" role="tablist">
           {TABS.map(([key, label]) => (
@@ -445,7 +446,7 @@ export function ArtistEditor({
             </button>
           ))}
         </div>
-        {/* Upload and Text are forms: they scroll in the row when they don't fit. */}
+        {/* Upload and Text are forms: Upload scrolls in the row when it doesn't fit; the card grows to fit Text. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {tab === 'upload' ? (
             <UploadTab serverId={serverId} onUploaded={(id) => choose({ kind: 'upload', upload_id: id })} />
@@ -580,61 +581,58 @@ function TextTab({ artist, onChange }: { artist: Artist; onChange: (text: Schema
     if (next.text.trim()) onChange(next)
   }
   const field = `w-full ${fieldClass}`
+  // (The settings beside the fonts on a wide window, so the row needn't scroll.)
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="sm:col-span-2">
-        <span className="mb-1 block text-sm font-medium">Text</span>
-        <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
-      </label>
+    <div className="grid gap-x-5 gap-y-3 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <div className="grid content-start gap-3 sm:grid-cols-3">
+        <label className="sm:col-span-3">
+          <span className="mb-1 block text-sm font-medium">Text</span>
+          <input value={spec.text} maxLength={120} onChange={(e) => update({ text: e.target.value })} className={field} />
+        </label>
+        <div>
+          <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">
+            Lines
+          </span>
+          <Select
+            labelledBy={`${ids}-rows`}
+            className="w-full"
+            value={spec.rows ?? 1}
+            onChange={(rows) => update({ rows })}
+            options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
+          />
+        </div>
+        <div>
+          <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">
+            Case
+          </span>
+          <Select
+            labelledBy={`${ids}-case`}
+            className="w-full"
+            value={spec.case ?? 'none'}
+            onChange={(c) => update({ case: c })}
+            options={[
+              { value: 'none' as const, label: 'As written' },
+              { value: 'upper' as const, label: 'UPPER CASE' },
+              { value: 'lower' as const, label: 'lower case' },
+            ]}
+          />
+        </div>
+        <div>
+          <span className="mb-1 block text-sm font-medium">Colour</span>
+          <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
+        </div>
+        <div className="sm:col-span-3">
+          <button type="button" className="text-sm text-accent" onClick={() => update({})}>
+            Preview this text
+          </button>
+          <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
+        </div>
+      </div>
       <div>
         <span id={`${ids}-font`} className="mb-1 block text-sm font-medium">
           Font
         </span>
-        <Select
-          labelledBy={`${ids}-font`}
-          className="w-full"
-          value={font}
-          onChange={(f) => update({ font: f })}
-          options={(fonts.data ?? []).flatMap((g) => g.fonts.map((f) => ({ value: f, label: f, group: g.name })))}
-        />
-      </div>
-      <div>
-        <span id={`${ids}-rows`} className="mb-1 block text-sm font-medium">
-          Lines
-        </span>
-        <Select
-          labelledBy={`${ids}-rows`}
-          className="w-full"
-          value={spec.rows ?? 1}
-          onChange={(rows) => update({ rows })}
-          options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
-        />
-      </div>
-      <div>
-        <span id={`${ids}-case`} className="mb-1 block text-sm font-medium">
-          Case
-        </span>
-        <Select
-          labelledBy={`${ids}-case`}
-          className="w-full"
-          value={spec.case ?? 'none'}
-          onChange={(c) => update({ case: c })}
-          options={[
-            { value: 'none' as const, label: 'As written' },
-            { value: 'upper' as const, label: 'UPPER CASE' },
-            { value: 'lower' as const, label: 'lower case' },
-          ]}
-        />
-      </div>
-      <div>
-        <span className="mb-1 block text-sm font-medium">Colour</span>
-        <ColorPicker label="Text colour" value={spec.color ?? '#ffffff'} onChange={(color) => update({ color })} />
-      </div>
-      <div className="sm:col-span-2">
-        <button type="button" className="text-sm text-accent" onClick={() => update({})}>
-          Preview this text
-        </button>
-        <p className="mt-1 text-xs text-muted">Fonts are downloaded from Google Fonts the first time they're used.</p>
+        <FontPicker value={font} onChange={(f) => update({ font: f })} height="max-h-44" />
       </div>
     </div>
   )
