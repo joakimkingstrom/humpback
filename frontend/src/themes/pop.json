@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "pop",
+  "name": "Pop",
+  "description": "Bold borders, solid shadows and square corners, as plekstender.com has them",
+  "author": "Plekstender",
+  "corners": 4,
+  "pills": "square",
+  "lines": { "width": 2, "colour": "text" },
+  "outlines": { "width": 1, "colour": "text" },
+  "shadows": { "offset": 5, "colour": "text" },
+  "lift": 4,
+  "buttons": "solid",
+  "toggles": "filled",
+  "pictures": 2,
+  "headings": { "weight": 800, "tracking": -0.03 }
+}

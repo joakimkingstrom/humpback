@@ -198,6 +198,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         },
         "theme": None,
         "style": None,
+        "themes": [],
         "achievements": True,
         "player": {
             "tap": "one",
@@ -276,6 +277,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
         },
         "theme": None,
         "style": None,
+        "themes": [],
         "achievements": True,
         "player": {
             "tap": "one",

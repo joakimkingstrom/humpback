@@ -13447,9 +13447,14 @@ export interface components {
             theme?: ("dark" | "light") | null;
             /**
              * Style
-             * @description Soft (the app's own) or Pop (the website's look) on every device, kept with the theme; None: each browser's own choice.
+             * @description The style on every device, kept with the theme: soft (the app's own), pop (the website's look) or the id of one of `themes`; None: each browser's own choice.
              */
-            style?: ("soft" | "pop") | null;
+            style?: string | null;
+            /**
+             * Themes
+             * @description Themes the person uploaded (styles of their own), on the account.
+             */
+            themes?: components["schemas"]["ThemeDefinition"][];
             /**
              * Achievements
              * @description Achievements and their pop-ups.
@@ -16183,6 +16188,176 @@ export interface components {
              * @enum {string}
              */
             case: "none" | "upper" | "lower";
+        };
+        /**
+         * ThemeDefinition
+         * @description A theme: a style beside light and dark. Everything but the names is optional; what's left
+         *     out stays as the app's own look (Soft).
+         */
+        ThemeDefinition: {
+            /**
+             * Format
+             * @description The theme format's version.
+             * @constant
+             */
+            format: 1;
+            /**
+             * Id
+             * @description Short, lower case: what the app knows it by (`neon-nights`).
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Corners
+             * @description Cards' corners, in pixels (the rest follow).
+             */
+            corners?: number | null;
+            /**
+             * Pills
+             * @description Pills (tags, filters): squared off, or round.
+             */
+            pills?: ("square" | "round") | null;
+            lines?: components["schemas"]["ThemeLines"] | null;
+            outlines?: components["schemas"]["ThemeOutlines"] | null;
+            shadows?: components["schemas"]["ThemeShadows"] | null;
+            /**
+             * Lift
+             * @description Hovered tiles move up and to the left, in pixels.
+             */
+            lift?: number | null;
+            /**
+             * Buttons
+             * @description The main buttons (play, MOAR!): framed with a solid shadow they sink into when pressed, or just framed.
+             */
+            buttons?: ("solid" | "outlined") | null;
+            /**
+             * Toggles
+             * @description Segment toggles: one frame, the chosen one filled.
+             */
+            toggles?: "filled" | null;
+            /**
+             * Pictures
+             * @description Outlines round covers and artist pictures, in px.
+             */
+            pictures?: number | null;
+            headings?: components["schemas"]["ThemeHeadings"] | null;
+            colours?: components["schemas"]["ThemePalettes"] | null;
+        };
+        /** ThemeHeadings */
+        ThemeHeadings: {
+            /**
+             * Weight
+             * @description 400 regular to 900 black, in 100s.
+             */
+            weight: number;
+            /**
+             * Tracking
+             * @description Letter spacing, in em.
+             * @default 0
+             */
+            tracking: number;
+        };
+        /**
+         * ThemeLines
+         * @description The frames: under the header, beside the sidebars, above the player bar; round cards,
+         *     menus and dialogs.
+         */
+        ThemeLines: {
+            /**
+             * Width
+             * @description In pixels.
+             */
+            width: number;
+            /**
+             * Colour
+             * @description One of the app's colours.
+             * @default text
+             * @enum {string}
+             */
+            colour: "text" | "muted" | "border" | "accent";
+        };
+        /**
+         * ThemeOutlines
+         * @description The smaller things: fields, dropdowns, pills, toggles, checkboxes, small pictures.
+         */
+        ThemeOutlines: {
+            /**
+             * Width
+             * @description In pixels.
+             */
+            width: number;
+            /**
+             * Colour
+             * @default text
+             * @enum {string}
+             */
+            colour: "text" | "muted" | "border" | "accent";
+        };
+        /**
+         * ThemePalette
+         * @description The app's own colours, in one of light or dark (the accent stays the person's).
+         */
+        ThemePalette: {
+            /**
+             * Bg
+             * @description The page.
+             */
+            bg: string;
+            /**
+             * Surface
+             * @description Cards and panels.
+             */
+            surface: string;
+            /**
+             * Surface 2
+             * @description Fields, and things on cards.
+             */
+            surface_2: string;
+            /**
+             * Border
+             * @description Hairlines.
+             */
+            border: string;
+            /** Text */
+            text: string;
+            /**
+             * Muted
+             * @description Quieter text.
+             */
+            muted: string;
+        };
+        /** ThemePalettes */
+        ThemePalettes: {
+            dark?: components["schemas"]["ThemePalette"] | null;
+            light?: components["schemas"]["ThemePalette"] | null;
+        };
+        /**
+         * ThemeShadows
+         * @description Solid shadows (no blur) on cards and what floats, down and to the right.
+         */
+        ThemeShadows: {
+            /**
+             * Offset
+             * @description How far, in pixels, for a card.
+             */
+            offset: number;
+            /**
+             * Colour
+             * @default text
+             * @enum {string}
+             */
+            colour: "text" | "muted" | "border" | "accent";
         };
         /** TicketmasterKeyIn */
         TicketmasterKeyIn: {

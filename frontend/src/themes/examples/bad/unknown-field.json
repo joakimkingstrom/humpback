@@ -1,0 +1,1 @@
+{ "format": 1, "id": "evil", "name": "Evil", "corners": 4, "css": "body { background: url(https://example.com/steal) }" }

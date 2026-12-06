@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "newsprint",
+  "name": "Newsprint",
+  "description": "Black ink on warm paper, thin rules, no shadows",
+  "author": "Plekstender",
+  "corners": 0,
+  "pills": "square",
+  "lines": { "width": 1, "colour": "text" },
+  "outlines": { "width": 1, "colour": "muted" },
+  "buttons": "outlined",
+  "toggles": "filled",
+  "pictures": 1,
+  "headings": { "weight": 900, "tracking": -0.02 },
+  "colours": {
+    "light": {
+      "bg": "#f4efe4",
+      "surface": "#fbf8f1",
+      "surface_2": "#ebe4d4",
+      "border": "#cfc6b2",
+      "text": "#161512",
+      "muted": "#5d584d"
+    },
+    "dark": {
+      "bg": "#151412",
+      "surface": "#1d1c19",
+      "surface_2": "#272521",
+      "border": "#3a3731",
+      "text": "#efe9dc",
+      "muted": "#a59f91"
+    }
+  }
+}
