@@ -48,3 +48,7 @@ export function pillClass(tone: keyof typeof PILL_TONES = 'filled', size: 'sm' |
 export const fieldFrame = 'pop-field rounded-lg border border-border bg-surface-2'
 /** A text field's look, at the usual size (add its width). */
 export const fieldClass = `${fieldFrame} px-3 py-2 text-sm`
+
+/** A number in a tile on a card (Your listening, the library's counts, lyrics found): tinted,
+ * outlined in Pop. Add its padding. */
+export const statTile = 'pop-outline rounded-xl bg-surface-2/60'

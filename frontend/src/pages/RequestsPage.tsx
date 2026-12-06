@@ -51,7 +51,7 @@ function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'tit
     return (
       <span
         aria-hidden
-        className={`flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}
+        className={`pop-art pop-thin flex size-12 shrink-0 items-center justify-center bg-surface-2 font-display font-bold text-muted ${request.kind === 'artist' ? 'rounded-full' : 'rounded-md'}`}
       >
         {request.title.slice(0, 1)}
       </span>
@@ -62,7 +62,7 @@ function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'tit
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className="size-12 shrink-0 rounded-md bg-surface-2 object-cover"
+      className="pop-art pop-thin size-12 shrink-0 rounded-md bg-surface-2 object-cover"
     />
   )
 }

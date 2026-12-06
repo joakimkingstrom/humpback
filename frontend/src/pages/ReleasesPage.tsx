@@ -70,7 +70,7 @@ function Cover({ release }: { release: Release }) {
   if (failed) {
     return (
       <div
-        className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-2 font-display text-2xl font-bold text-muted"
+        className="pop-art flex aspect-square w-full items-center justify-center rounded-lg bg-surface-2 font-display text-2xl font-bold text-muted"
         aria-hidden
       >
         {release.title.slice(0, 1)}
@@ -83,7 +83,7 @@ function Cover({ release }: { release: Release }) {
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className="aspect-square w-full rounded-lg bg-surface-2 object-cover"
+      className="pop-art aspect-square w-full rounded-lg bg-surface-2 object-cover"
     />
   )
 }

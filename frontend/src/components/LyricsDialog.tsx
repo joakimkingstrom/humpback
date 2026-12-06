@@ -4,6 +4,7 @@ import { errorMessage, type Schemas } from '../api/client'
 import { bulk, useLyricsPlan, useRefreshFiles, type LyricsDestinations, type LyricsLookupMode } from '../api/files'
 import { formatCount } from '../format'
 import { Dialog } from './Dialog'
+import { statTile } from './looks'
 import { Select } from './Select'
 import { Button, Notice, Spinner } from './ui'
 
@@ -270,7 +271,7 @@ export function LyricsPanel({
                 ['Not found', p.none + p.untagged + p.errors],
               ] as const
             ).map(([label, n]) => (
-              <div key={label} className="rounded-lg bg-surface-2 px-3 py-2">
+              <div key={label} className={`${statTile} px-3 py-2`}>
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="font-display text-lg font-bold tabular-nums">{formatCount(n)}</dd>
               </div>

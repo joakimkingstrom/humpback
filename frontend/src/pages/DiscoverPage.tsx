@@ -279,7 +279,10 @@ function BannerRow({ artist, rank, mostPlayed, ...actions }: SuggestionProps) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
       <span className="w-7 shrink-0 text-right text-xs tabular-nums text-muted">{rank}</span>
-      <div className="flex h-14 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 sm:w-72" aria-hidden>
+      <div
+        className="pop-art pop-thin flex h-14 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2 sm:w-72"
+        aria-hidden
+      >
         {artist.art?.banner ? (
           <img src={artist.art.banner} alt="" loading="lazy" className="size-full object-cover" />
         ) : (

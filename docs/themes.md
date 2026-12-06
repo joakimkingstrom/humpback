@@ -118,7 +118,7 @@ of these; the app's tests and the server's both check them.
 - Most controls get theirs from the shared parts, so they all change together: `Button`, `Chip`,
   `Badge`, `Segmented` and `Select` (in `components/`), and, for a link or field made by hand,
   the looks in [frontend/src/components/looks.ts](../frontend/src/components/looks.ts)
-  (`buttonClass`, `fieldClass`, `pillClass`, `roundButton`). A new control uses one of them
+  (`buttonClass`, `fieldClass`, `pillClass`, `roundButton`, `statTile`). A new control uses one of them
   rather than copying its classes.
 - A new built-in theme is a JSON file next to `pop.json`, added to `BUILT_IN` in
   [frontend/src/themes/styles.ts](../frontend/src/themes/styles.ts) and to `BUILT_IN_STYLES` on the server.
