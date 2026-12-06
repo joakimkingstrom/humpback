@@ -22,6 +22,7 @@ function renderAt(path: string) {
             <Route path="/" element={<p>Home page</p>} />
             <Route path="/library/rate" element={<p>Rate page</p>} />
             <Route path="/play" element={<p>Play home</p>} />
+            <Route path="/play/*" element={<p>A Play page</p>} />
           </Route>
           <Route path="/login" element={<p>Login page</p>} />
         </Routes>
@@ -163,5 +164,31 @@ describe('Layout', () => {
     fireEvent.click(library)
     expect(menu).toHaveClass('invisible')
     expect(library).not.toHaveAttribute('aria-expanded')
+  })
+
+  it("Play: a click on a menu's page closes it, though the pointer's still on it and the link has focus", async () => {
+    const json = () => new Response(JSON.stringify(me), { headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Request) =>
+        new URL(input.url).pathname === '/api/servers' ? new Response('[]', { headers: { 'content-type': 'application/json' } }) : json(),
+      ),
+    )
+    phone(false)
+    renderAt('/play')
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    const menu = screen.getByRole('menu', { name: 'Library' })
+    const shown = menu.parentElement!
+    // (Chrome focuses a clicked link, and the menu shows while it has focus or the pointer.)
+    const tracks = within(menu).getByRole('menuitem', { name: 'Tracks' })
+    tracks.focus()
+    fireEvent.click(tracks, { detail: 1 })
+    expect(shown).toHaveClass('invisible')
+    expect(shown.className).not.toContain('group-hover')
+    expect(screen.getByText('A Play page')).toBeInTheDocument()
+    expect(tracks).not.toHaveFocus()
+    // Once the pointer's gone, hovering shows it again.
+    fireEvent.mouseLeave(shown.parentElement!)
+    expect(shown.className).toContain('group-hover/menu:visible')
   })
 })
