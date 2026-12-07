@@ -136,8 +136,10 @@ async def next_songs(
     count: int,
     elapsed_s: int = 0,
     rng: random.Random | None = None,
+    bridge: tuple[int, int] = (0, 5),
 ) -> list[RadioSong]:
-    """The next `count` songs for the station (more when the DJ adds songs to lead the way)."""
+    """The next `count` songs for the station (more when the DJ adds songs to lead the way;
+    `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
     songs = await _pool(db, us, user_id, spec)
     artists_out, tagged = await _left_out(db, us, spec)
@@ -212,7 +214,11 @@ async def next_songs(
         if prev is not None and (spec.dj == "stretch" or (spec.dj == "bridge" and far)):
             path = await sonic_path(client, db, us, prev, pick.rating_key)
             on = [by_key[k] for k in path if k in by_key]
-            n = bridge_length(len(on)) if spec.dj == "bridge" else min(STRETCH_MOST, len(on))
+            n = (
+                bridge_length(len(on), *bridge)
+                if spec.dj == "bridge"
+                else min(STRETCH_MOST, len(on))
+            )
             for song in along(on, n, heard, rng):
                 extra(song)
         take(pick)

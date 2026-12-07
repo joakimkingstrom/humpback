@@ -12939,6 +12939,18 @@ export interface components {
              * @default 0.5
              */
             moar_pick: number;
+            /**
+             * Bridge Min
+             * @description The bridge DJ: the fewest tracks it puts between two of yours that don't sound alike (for those only a little apart). Two that sound close get none.
+             * @default 0
+             */
+            bridge_min: number;
+            /**
+             * Bridge Max
+             * @description The bridge DJ: the most (for those far apart).
+             * @default 5
+             */
+            bridge_max: number;
         };
         /** PlaylistAddIn */
         PlaylistAddIn: {
@@ -13907,6 +13919,12 @@ export interface components {
         RadioNextOut: {
             /** Songs */
             songs: components["schemas"]["RadioSong"][];
+            /**
+             * Close
+             * @description The bridge DJ put nothing in because the two already sound close enough (rather than finding nothing).
+             * @default false
+             */
+            close: boolean;
         };
         /** RadioSong */
         RadioSong: {

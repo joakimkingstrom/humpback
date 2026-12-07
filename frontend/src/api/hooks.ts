@@ -261,6 +261,8 @@ const DEFAULT_PLAYER: PlayerSettings = {
   radio_degrees: 2,
   moar_mode: 'artist',
   moar_pick: 0.5,
+  bridge_min: 0,
+  bridge_max: 5,
   quality: 'original',
   quality_mobile: 'original',
   loudness: false,

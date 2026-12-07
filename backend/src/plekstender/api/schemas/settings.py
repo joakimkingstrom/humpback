@@ -260,6 +260,22 @@ class PlayerSettings(BaseModel):
         description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
         "your ratings together).",
     )
+    bridge_min: int = Field(
+        default=0,
+        ge=0,
+        le=7,
+        description="The bridge DJ: the fewest tracks it puts between two of yours that don't "
+        "sound alike (for those only a little apart). Two that sound close get none.",
+    )
+    bridge_max: int = Field(
+        default=5, ge=1, le=7, description="The bridge DJ: the most (for those far apart)."
+    )
+
+    @model_validator(mode="after")
+    def _bridge_range(self) -> PlayerSettings:
+        if self.bridge_min > self.bridge_max:
+            raise ValueError("The bridge's fewest tracks can't be more than its most")
+        return self
 
 
 SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]

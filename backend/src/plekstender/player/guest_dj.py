@@ -19,8 +19,10 @@ less likely, and hits not overwhelming the rest.
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import and_, func, select
@@ -38,14 +40,15 @@ ERA = 2  # years either side of a track's, for contempo
 FURTHER = slice(12, 40)  # a stretch with nowhere to go: one of these, further down the nearest
 
 
-def bridge_length(path: int) -> int:
-    """How many tracks lead the way, by how many the sonic path between two has."""
+def bridge_length(path: int, low: int = 0, high: int = 5) -> int:
+    """How many tracks lead the way, by how many the sonic path between two has: how far apart
+    they are (1 fairly close ... 5 far), spread over the person's range (`low` to `high`; 0-5
+    by default, one a step), never more than the path has. Tracks that sound close (one of
+    Plex's nearest) aren't bridged at all, whatever the range."""
     if path <= 0:
         return 0
-    for most, n in ((4, 1), (10, 2), (18, 3), (28, 4)):
-        if path <= most:
-            return min(n, path)
-    return min(5, path)
+    far = next((n for most, n in ((4, 1), (10, 2), (18, 3), (28, 4)) if path <= most), 5)
+    return min(math.floor(low + far * (high - low) / 5 + 0.5), path)
 
 
 def evenly(items: Sequence[int], n: int) -> list[int]:
@@ -130,6 +133,15 @@ def _song(t: Track) -> RadioSong:
     return RadioSong(rating_key=t.rating_key, title=t.title, artist=t.original_title, bridge=True)
 
 
+@dataclass
+class DjAnswer:
+    """The DJ's tracks; `close`: the bridge had none to add because the two already sound
+    close enough (not because it found nothing)."""
+
+    songs: list[RadioSong] = field(default_factory=list)
+    close: bool = False
+
+
 # How likely a track by an artist already in the queue is, against another artist's.
 SAME_ARTIST = 0.3
 
@@ -144,12 +156,14 @@ async def guest_songs(
     next_key: int | None,
     avoid: Sequence[int],
     rng: random.Random | None = None,
-) -> list[RadioSong]:
-    """The DJ's tracks to go right after `after` (one of yours that just started)."""
+    bridge: tuple[int, int] = (0, 5),
+) -> DjAnswer:
+    """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
+    the most and fewest the bridge puts in (the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking tracks, not secrets
     known = await _tracks(db, us, user_id, [after])
     if after not in known:
-        return []
+        return DjAnswer([])
     track, year = known[after]
     skip = {*avoid, after, *([next_key] if next_key else [])}
     # (Not the same track again, nor another version of it.)
@@ -173,33 +187,37 @@ async def guest_songs(
     if dj in ("bridge", "stretch"):
         if next_key is None:
             if dj == "bridge":
-                return []
+                return DjAnswer([])
             further = (await nearest(client, after))[FURTHER]
             found = await _tracks(db, us, user_id, further)
             pick = draw(
                 [found[k][0] for k in further if k in found and fresh(found[k][0])], weight, rng
             )
-            return [_song(pick)] if pick else []
+            return DjAnswer([_song(pick)] if pick else [])
         if dj == "bridge" and next_key in await nearest(client, after):
-            return []  # (close enough: no bridge needed)
+            return DjAnswer(close=True)  # (close enough: no bridge needed)
         path = await sonic_path(client, db, us, after, next_key)
         found = await _tracks(db, us, user_id, path)
         on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
         if dj == "bridge":
-            n = bridge_length(len(on))
+            n = bridge_length(len(on), *bridge)
+            if on and n == 0:
+                return DjAnswer(close=True)  # (close enough, by the person's range)
         else:
             n = min(STRETCH_MOST, max(1, len(on) // 2))
-        return [_song(t) for t in along(on, n, weight, rng)]
+        return DjAnswer([_song(t) for t in along(on, n, weight, rng)])
 
     if dj in ("gemini", "freeze"):
         near = await nearest(client, after)
         found = await _tracks(db, us, user_id, near)
         picks = [found[k][0] for k in near if k in found and fresh(found[k][0])]
-        return [_song(t) for t in closest(picks, 1 if dj == "gemini" else FREEZE, weight, rng)]
+        return DjAnswer(
+            [_song(t) for t in closest(picks, 1 if dj == "gemini" else FREEZE, weight, rng)]
+        )
 
     if dj == "groupie":
         if track.artist_rating_key is None:
-            return []
+            return DjAnswer([])
         rows = await db.scalars(
             select(Track).where(
                 _seen(us, user_id), Track.artist_rating_key == track.artist_rating_key
@@ -208,11 +226,11 @@ async def guest_songs(
         pick = draw(
             [t for t in rows if fresh(t)], lambda t: weight(t, popular=True, artist=False), rng
         )
-        return [_song(pick)] if pick else []
+        return DjAnswer([_song(pick)] if pick else [])
 
     # contempo: from the same era, preferably one that sounds like it, else any.
     if year is None:
-        return []
+        return DjAnswer([])
     near = await nearest(client, after)
     found = await _tracks(db, us, user_id, near)
     close = [
@@ -225,7 +243,7 @@ async def guest_songs(
         and found[k][0].artist_rating_key != track.artist_rating_key
     ]
     if close:
-        return [_song(t) for t in closest(close, 1, weight, rng)]
+        return DjAnswer([_song(t) for t in closest(close, 1, weight, rng)])
     rows = await db.scalars(
         select(Track)
         .join(
@@ -241,4 +259,4 @@ async def guest_songs(
         .limit(60)
     )
     pick = draw([t for t in rows if fresh(t)], lambda t: weight(t, popular=True), rng)
-    return [_song(pick)] if pick else []
+    return DjAnswer([_song(pick)] if pick else [])

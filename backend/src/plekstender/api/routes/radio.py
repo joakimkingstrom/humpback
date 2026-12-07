@@ -19,6 +19,7 @@ from plekstender.api.routes.playlist_art import artist_mbid, sample_covers
 from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.schemas import (
     GuestDjIn,
+    PlayerSettings,
     RadioNextIn,
     RadioNextOut,
     RadioStationIn,
@@ -27,7 +28,7 @@ from plekstender.api.schemas import (
     StationSource,
     StationSpec,
 )
-from plekstender.db.models import PlaylistArtPreset, RadioStation, UserServer
+from plekstender.db.models import PlaylistArtPreset, RadioStation, User, UserServer
 from plekstender.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
 from plekstender.player import guest_dj, radio
 from plekstender.playlists import images
@@ -288,7 +289,15 @@ async def next_songs(
     us = await get_user_server(db, user, server_id)
     client = server_client(us, cipher, settings, http)
     songs = await radio.next_songs(
-        db, client, us, user.id, body.station, body.history, body.count, body.elapsed_s
+        db,
+        client,
+        us,
+        user.id,
+        body.station,
+        body.history,
+        body.count,
+        body.elapsed_s,
+        bridge=_bridge(user),
     )
     return RadioNextOut(songs=songs)
 
@@ -307,7 +316,13 @@ async def dj_songs(
     one that just started (none when it has nothing to add there)."""
     us = await get_user_server(db, user, server_id)
     client = server_client(us, cipher, settings, http)
-    songs = await guest_dj.guest_songs(
-        db, client, us, user.id, body.dj, body.after, body.next, body.avoid
+    answer = await guest_dj.guest_songs(
+        db, client, us, user.id, body.dj, body.after, body.next, body.avoid, bridge=_bridge(user)
     )
-    return RadioNextOut(songs=songs)
+    return RadioNextOut(songs=answer.songs, close=answer.close)
+
+
+def _bridge(user: User) -> tuple[int, int]:
+    """The fewest and most tracks the person has the bridge put in (Settings → Player)."""
+    prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
+    return prefs.bridge_min, prefs.bridge_max

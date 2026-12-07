@@ -27,6 +27,12 @@ def test_the_arc_and_the_bridge() -> None:
     assert arc_energy(15 * 60) in (0, 1)
     # A short way between two songs: a song or two; a long way: up to five.
     assert [bridge_length(n) for n in (0, 1, 3, 8, 15, 25, 60)] == [0, 1, 1, 2, 3, 4, 5]
+    # The person's range: spread over it by how far apart (never more than the path has).
+    paths = (1, 3, 8, 15, 25, 60)
+    assert [bridge_length(n, 0, 7) for n in paths] == [1, 1, 3, 4, 6, 7]
+    assert [bridge_length(n, 1, 5) for n in paths] == [1, 2, 3, 3, 4, 5]
+    assert [bridge_length(n, 0, 1) for n in paths] == [0, 0, 0, 1, 1, 1]
+    assert [bridge_length(n, 2, 2) for n in paths] == [1, 2, 2, 2, 2, 2]
     assert evenly([1, 2, 3, 4, 5, 6], 2) == [2, 4]
     assert evenly([1, 2], 5) == [1, 2]
     assert evenly([], 3) == []
