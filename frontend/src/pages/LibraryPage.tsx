@@ -1418,7 +1418,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
                     <OutsideArtist
                       serverId={serverId}
                       name={s.name}
-                      className="block rounded-full bg-surface-2 px-3 py-1 text-sm text-muted hover:text-text"
+                      className={`block ${pillClass('muted', 'md')}`}
                     />
                   </Tooltip>
                 </li>

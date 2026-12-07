@@ -38,12 +38,14 @@ export const iconButton = 'rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:
 
 const PILL_TONES = {
   filled: 'bg-surface-2 hover:bg-border',
+  muted: 'bg-surface-2 text-muted hover:text-text',
   plain: 'border border-border text-muted hover:text-text',
   accent: 'bg-accent/15 text-accent hover:bg-accent/25',
 }
 
-/** A pill that goes somewhere (a similar artist, a country): filled, quieter (plain) or in the
- * accent colour; md for a row of them on their own. */
+/** A pill that goes somewhere (a similar artist, a country): filled, quieter (plain), filled
+ * but faded (muted: an artist not in the library) or in the accent colour; md for a row of
+ * them on their own. */
 export function pillClass(tone: keyof typeof PILL_TONES = 'filled', size: 'sm' | 'md' = 'sm'): string {
   return `pop-outline rounded-full ${size === 'md' ? 'px-3 py-1 text-sm' : 'px-2.5 py-1 text-xs'} ${PILL_TONES[tone]}`
 }
