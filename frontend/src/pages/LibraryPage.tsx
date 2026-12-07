@@ -1415,11 +1415,7 @@ function ArtistView({ serverId, artistKey }: { serverId: number; artistKey: numb
               ) : (
                 <li key={s.name}>
                   <Tooltip content="Not in your library">
-                    <OutsideArtist
-                      serverId={serverId}
-                      name={s.name}
-                      className={`block ${pillClass('muted', 'md')}`}
-                    />
+                    <OutsideArtist serverId={serverId} name={s.name} className={`block ${pillClass('muted', 'md')}`} />
                   </Tooltip>
                 </li>
               ),
