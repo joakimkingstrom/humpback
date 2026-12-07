@@ -696,6 +696,39 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   expect(localStorage.getItem('plekstender-guest-dj')).toBeNull()
 })
 
+it('the bridge with nothing to add because two already sound alike: the queue is told so', async () => {
+  served = queue(songs([300, 301, 302]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  answers.set('/radio/dj', { songs: [], close: true })
+  e.setGuestDj('bridge')
+  await flush()
+  await flush()
+  expect(e.getPlayerState().close).toEqual([{ after: 500, next: 501 }])
+  const items = e.getPlayerState().items
+  expect([...e.closeEnoughBefore(items, e.getPlayerState().close, [])]).toEqual([501])
+  // Another DJ: the bridge's word on it goes.
+  answers.set('/radio/dj', { songs: [] })
+  e.setGuestDj('gemini')
+  await flush()
+  expect(e.getPlayerState().close).toEqual([])
+  e.setGuestDj(null)
+})
+
+it('a "close enough" line: before the second of the two, while the first is still before it', async () => {
+  const { closeEnoughBefore } = await engine()
+  const items = songs([300, 301, 302, 303]) as Parameters<typeof closeEnoughBefore>[0]
+  const close = [{ after: 500, next: 501 }]
+  expect([...closeEnoughBefore(items, close, [])]).toEqual([501])
+  // MOAR! between them: the line still goes before the second.
+  const moar = [items[0], { ...items[3], item_id: 700 }, ...items.slice(1)]
+  expect([...closeEnoughBefore(moar, close, [700])]).toEqual([501])
+  // Moved apart: no line.
+  expect([...closeEnoughBefore([items[0], items[2], items[1]], close, [])]).toEqual([])
+  expect([...closeEnoughBefore(items.slice(1), close, [])]).toEqual([])
+})
+
 it("changing the DJ takes out the last one's tracks still to come; off takes them all out", async () => {
   served = queue(songs([300, 301, 302]))
   const e = await engine()

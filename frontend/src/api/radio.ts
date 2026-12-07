@@ -87,14 +87,15 @@ export function fetchRadioNext(
 export type GuestDj = Schemas['GuestDjIn']['dj']
 
 /** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
- * that just started), on the way to `next` (the next of yours). */
-export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<RadioSong[]> {
+ * that just started), on the way to `next` (the next of yours). `close`: the bridge put none in
+ * because the two already sound close enough (not because it found nothing). */
+export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
   return unwrap(
     api.POST('/api/servers/{server_id}/radio/dj', {
       params: { path: { server_id: serverId } },
       body: { ...body, avoid: body.avoid?.slice(-2000) },
     }),
-  ).then((r) => r.songs)
+  ).then((r) => ({ songs: r.songs, close: r.close ?? false }))
 }
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */
