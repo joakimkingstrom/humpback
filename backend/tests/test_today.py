@@ -77,6 +77,8 @@ def sparql(request: httpx.Request) -> httpx.Response:
         rows = [
             binding(
                 mbid=RADIOHEAD,
+                item="http://www.wikidata.org/entity/Q44190",
+                label="Radiohead",
                 prop="http://www.wikidata.org/prop/P571",
                 date="1985-05-21T00:00:00Z",
             )
@@ -213,6 +215,55 @@ def test_music_events_and_days() -> None:
         "born": dt.date(1968, 10, 7)
     }
     assert json.dumps(today.films_by_day([])) == "{}"
+
+
+FRANZ = "aa7a2827-f74b-473c-bd79-03d065835cf7"
+BAND, PRINCE = "http://www.wikidata.org/entity/Q173180", "http://www.wikidata.org/entity/Q108374"
+P = "http://www.wikidata.org/prop/"
+
+
+def test_one_wikidata_item_an_artist() -> None:
+    """Franz Ferdinand's MusicBrainz ID is also on an 18th-century prince's item, by mistake:
+    the band didn't die in 1805."""
+    rows = [
+        binding(mbid=FRANZ, item=BAND, label="Franz Ferdinand"),
+        binding(
+            mbid=FRANZ,
+            item=PRINCE,
+            label="Joseph Ferdinand Maria of Salern",
+            prop=P + "P569",
+            date="1718-09-24T00:00:00Z",
+        ),
+        binding(
+            mbid=FRANZ,
+            item=PRINCE,
+            label="Joseph Ferdinand Maria of Salern",
+            prop=P + "P570",
+            date="1805-12-07T00:00:00Z",
+        ),
+    ]
+    # The band's own item has no days: none (and MusicBrainz is asked).
+    assert today.wikidata_days(rows, {FRANZ: {"franz ferdinand"}}) == {}
+    # The one named as in the library counts, not the other.
+    dated = [
+        *rows,
+        binding(
+            mbid=FRANZ,
+            item=BAND,
+            label="Franz Ferdinand",
+            prop=P + "P571",
+            date="2002-02-01T00:00:00Z",
+        ),
+    ]
+    assert today.wikidata_days(dated, {FRANZ: {"franz ferdinand"}}) == {
+        FRANZ: {"formed": dt.date(2002, 2, 1)}
+    }
+    # Two items and neither named so: none, rather than a guess.
+    assert today.wikidata_days(dated, {FRANZ: {"someone else"}}) == {}
+    # One item: its days, whatever it's called.
+    assert today.wikidata_days(rows[1:], {FRANZ: {"franz ferdinand"}}) == {
+        FRANZ: {"born": dt.date(1718, 9, 24), "died": dt.date(1805, 12, 7)}
+    }
 
 
 async def test_number_ones_in_your_library(app: FastAPI, plex: FakePlex) -> None:

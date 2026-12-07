@@ -40,6 +40,7 @@ from plekstender.db.models import (
     TodayPage,
     User,
 )
+from plekstender.sync.parse import normalise_artist
 
 log = logging.getLogger(__name__)
 
@@ -548,30 +549,57 @@ async def _chart_page(
 # --- your artists' days -------------------------------------------------------------------
 
 ARTIST_PROPS = {"P569": "born", "P570": "died", "P571": "formed", "P576": "split"}
-ARTISTS_QUERY = """SELECT ?mbid ?prop ?date WHERE {
+# Every item with the MusicBrainz ID, with its name, its days when it has any: an ID is now and
+# then on a second item by mistake (Franz Ferdinand's on an 18th-century prince's).
+ARTISTS_QUERY = """SELECT ?mbid ?item ?label ?prop ?date WHERE {
   VALUES ?mbid { MBIDS }
   ?item wdt:P434 ?mbid .
-  VALUES ?prop { p:P569 p:P570 p:P571 p:P576 }
-  ?item ?prop ?st . ?st wikibase:rank ?rank . ?st ?psv ?v .
-  ?v wikibase:timeValue ?date ; wikibase:timePrecision 11 .
-  FILTER(?rank != wikibase:DeprecatedRank)
-  FILTER(STRSTARTS(STR(?psv), "http://www.wikidata.org/prop/statement/value/"))
+  OPTIONAL { ?item rdfs:label ?label . FILTER(LANG(?label) IN ("en", "mul")) }
+  OPTIONAL {
+    VALUES ?prop { p:P569 p:P570 p:P571 p:P576 }
+    ?item ?prop ?st . ?st wikibase:rank ?rank . ?st ?psv ?v .
+    ?v wikibase:timeValue ?date ; wikibase:timePrecision 11 .
+    FILTER(?rank != wikibase:DeprecatedRank)
+    FILTER(STRSTARTS(STR(?psv), "http://www.wikidata.org/prop/statement/value/"))
+  }
 }"""
 GROUP_TYPES = {"Group", "Orchestra", "Choir"}
 
 
-def wikidata_days(bindings: list[dict[str, Any]]) -> dict[str, dict[str, dt.date]]:
+def _value(b: dict[str, Any], key: str) -> str | None:
+    value = (b.get(key) or {}).get("value")
+    return value if isinstance(value, str) else None
+
+
+def wikidata_days(
+    bindings: list[dict[str, Any]], names: dict[str, set[str]] | None = None
+) -> dict[str, dict[str, dt.date]]:
     """Artists' days from Wikidata, by MBID: {born|died|formed|split: date} (the earliest of
-    each, where there are several)."""
-    out: dict[str, dict[str, dt.date]] = {}
+    each, where there are several). From one item an MBID: the only one with it, or else the
+    one named as the artist is in the library (`names`: MBID to normalised names); with
+    several and none of them that, none (MusicBrainz is asked instead)."""
+    items: dict[str, dict[str, dict[str, dt.date]]] = {}  # MBID: item: days
+    labels: dict[str, set[str]] = {}  # item: its names, normalised
     for b in bindings:
-        kind = ARTIST_PROPS.get(b["prop"]["value"].rsplit("/", 1)[-1])
-        when = _when(b["date"]["value"])
+        mbid, item = _value(b, "mbid"), _value(b, "item")
+        if mbid is None or item is None:
+            continue
+        days = items.setdefault(mbid, {}).setdefault(item, {})
+        if (label := _value(b, "label")) is not None:
+            labels.setdefault(item, set()).add(normalise_artist(label))
+        kind = ARTIST_PROPS.get((_value(b, "prop") or "").rsplit("/", 1)[-1])
+        when = _when(_value(b, "date") or "")
         if kind is None or when is None:
             continue
-        days = out.setdefault(b["mbid"]["value"], {})
         if kind not in days or when < days[kind]:
             days[kind] = when
+    out: dict[str, dict[str, dt.date]] = {}
+    for mbid, found in items.items():
+        if len(found) > 1:
+            named = (names or {}).get(mbid, set())
+            found = {item: d for item, d in found.items() if labels.get(item, set()) & named}
+        if len(found) == 1 and (days := next(iter(found.values()))):
+            out[mbid] = days
     return out
 
 
@@ -610,16 +638,24 @@ async def _artists(
 ) -> int:
     """Your artists' days, for those not looked at lately (Wikidata, then MusicBrainz)."""
     checked = select(ArtistDayCheck.mbid).where(ArtistDayCheck.checked_at > now - ARTISTS_EVERY)
-    rows = await db.scalars(
-        select(Artist.mbid).where(Artist.mbid.is_not(None), Artist.mbid.not_in(checked)).distinct()
+    rows = await db.execute(
+        select(Artist.mbid, Artist.title)
+        .where(Artist.mbid.is_not(None), Artist.mbid.not_in(checked))
+        .distinct()
     )
-    mbids = [m for m in rows if m and musicbrainz.MBID.fullmatch(m)]
+    names: dict[str, set[str]] = {}  # (an artist on two servers may be named two ways)
+    for mbid, title in rows.all():
+        if mbid and musicbrainz.MBID.fullmatch(mbid):
+            names.setdefault(mbid, set()).add(normalise_artist(title))
+    mbids = list(names)
     found = 0
     not_on_wikidata: list[str] = []
     for start in range(0, len(mbids), WIKIDATA_BATCH):
         batch = mbids[start : start + WIKIDATA_BATCH]
         values = " ".join(f'"{m}"' for m in batch)
-        days = wikidata_days(await _sparql(http, headers, ARTISTS_QUERY.replace("MBIDS", values)))
+        days = wikidata_days(
+            await _sparql(http, headers, ARTISTS_QUERY.replace("MBIDS", values)), names
+        )
         for mbid in batch:
             if mbid in days:
                 await _keep_days(db, mbid, days[mbid], "wikidata", now)
