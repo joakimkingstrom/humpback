@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
 import { usePlayerSettings } from '../api/hooks'
@@ -8,6 +8,7 @@ import { sessionKeys } from '../api/sessions'
 import { formatDuration } from '../format'
 import {
   canEditQueue,
+  closeEnoughBefore,
   jumpTo,
   moveQueueItem,
   removeWithUndo,
@@ -48,6 +49,8 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         ? 'The next track shows halfway through this one'
         : null
   const now = player.items[player.index]
+  // Where the bridge DJ found two already close enough (a thin line before the second).
+  const close = closeEnoughBefore(player.items, player.close, player.moar)
   // It opens (and stays, as the tracks go by) with the one playing at the top, under the heading.
   const head = useRef<HTMLDivElement>(null)
   const nowRow = useRef<HTMLLIElement>(null)
@@ -75,15 +78,18 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
         // (A container: wide enough, each track's stars show.)
         <ol className="@container">
           {before.map((x) => (
-            <QueueRow
-              key={x.item_id}
-              serverId={player.serverId!}
-              item={x}
-              faded
-              dj={player.dj.includes(x.item_id)}
-              moar={player.moar.includes(x.item_id)}
-            />
+            <Fragment key={x.item_id}>
+              {close.has(x.item_id) && <CloseEnoughLine faded />}
+              <QueueRow
+                serverId={player.serverId!}
+                item={x}
+                faded
+                dj={player.dj.includes(x.item_id)}
+                moar={player.moar.includes(x.item_id)}
+              />
+            </Fragment>
           ))}
+          {close.has(now.item_id) && <CloseEnoughLine />}
           <QueueRow
             ref={nowRow}
             serverId={player.serverId!}
@@ -92,7 +98,7 @@ export function QueueList({ player, pinned, onSaved }: { player: PlayerState; pi
             dj={player.dj.includes(now.item_id)}
             moar={player.moar.includes(now.item_id)}
           />
-          <Ahead player={player} now={now} after={after} />
+          <Ahead player={player} now={now} after={after} close={close} />
         </ol>
       )}
       {left > 0 && <p className="px-2 pt-2 text-xs text-muted">And {left} more</p>}
@@ -158,7 +164,7 @@ function SaveSession({ serverId, onSaved }: { serverId: number; onSaved: () => v
 
 /** What's next: each can be dragged by its handle to another place (or moved with the arrow
  * keys on it), and swiped right to take it out, when the queue can be changed. */
-function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; after: QueueItem[] }) {
+function Ahead({ player, now, after, close }: { player: PlayerState; now: QueueItem; after: QueueItem[]; close: Set<number> }) {
   const editable = canEditQueue(player)
   // The one being dragged, and where it would go (its place among the rest).
   const [drag, setDrag] = useState<{ id: number; over: number } | null>(null)
@@ -206,25 +212,41 @@ function Ahead({ player, now, after }: { player: PlayerState; now: QueueItem; af
   return (
     <>
       {after.map((x, i) => (
-        <QueueRow
-          key={x.item_id}
-          serverId={player.serverId!}
-          item={x}
-          dj={player.dj.includes(x.item_id)}
-          moar={player.moar.includes(x.item_id)}
-          grip={grip(x, i)}
-          dragging={drag?.id === x.item_id}
-          // (Where the one dragged would go: a line before this row, or after the last.)
-          dropBefore={
-            drag !== null &&
-            drag.id !== x.item_id &&
-            drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)
-          }
-          dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
-          onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
-        />
+        <Fragment key={x.item_id}>
+          {close.has(x.item_id) && <CloseEnoughLine />}
+          <QueueRow
+            serverId={player.serverId!}
+            item={x}
+            dj={player.dj.includes(x.item_id)}
+            moar={player.moar.includes(x.item_id)}
+            grip={grip(x, i)}
+            dragging={drag?.id === x.item_id}
+            // (Where the one dragged would go: a line before this row, or after the last.)
+            dropBefore={
+              drag !== null &&
+              drag.id !== x.item_id &&
+              drag.over === after.filter((y) => y.item_id !== drag.id).findIndex((y) => y.item_id === x.item_id)
+            }
+            dropAfter={drag !== null && i === after.length - 1 && drag.over >= after.length - 1 && drag.id !== x.item_id}
+            onRemove={editable ? () => void removeWithUndo(x.item_id) : undefined}
+          />
+        </Fragment>
       ))}
     </>
+  )
+}
+
+/** Between two tracks the bridge DJ left as they were, because they already sound close enough:
+ * a thin line, so it's seen to have worked rather than to have failed. */
+function CloseEnoughLine({ faded = false }: { faded?: boolean }) {
+  return (
+    <li className={`flex items-center gap-2 px-2 py-0.5 text-[10px] text-muted ${faded ? 'opacity-55' : ''}`}>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <Tooltip content="The bridge DJ put nothing between these two: they already sound alike">
+        <span>Already close enough</span>
+      </Tooltip>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </li>
   )
 }
 

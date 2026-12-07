@@ -75,10 +75,28 @@ export type PlayerState = {
   noteAction: { label: string; run: () => void } | null
   /** The queue items MOAR! added (marked in the queue). */
   moar: number[]
+  /** Where the bridge DJ had nothing to add because two of yours already sound close enough:
+   * a thin line between them in the queue, so it's seen to have worked. */
+  close: CloseEnough[]
   /** What's playing was started by autoplay (not by you). */
   autoplayed: boolean
   /** What played before what's playing was started (its label): `goBack` puts it back. */
   previous: { label: string | null } | null
+}
+
+/** Two queue items the bridge found close enough to need nothing between them. */
+export type CloseEnough = { after: number; next: number }
+
+/** The items a "close enough" line goes before: the `next` of each, while the one before it
+ * (MOAR!'s aside) is still its `after`, so a line whose two have been moved apart goes. */
+export function closeEnoughBefore(items: QueueItem[], close: CloseEnough[], moar: number[]): Set<number> {
+  const out = new Set<number>()
+  for (const { after, next } of close) {
+    const at = items.findIndex((x) => x.item_id === next)
+    const before = items.slice(0, Math.max(at, 0)).filter((x) => !moar.includes(x.item_id))
+    if (at > 0 && before[before.length - 1]?.item_id === after) out.add(next)
+  }
+  return out
 }
 
 export type PlayingStation = { id: number | null; name: string; spec: StationSpec; rules: StationRules; startedAt: number }
@@ -145,6 +163,7 @@ let state: PlayerState = {
   note: null,
   noteAction: null,
   moar: [],
+  close: [],
   autoplayed: false,
   previous: null,
 }
@@ -947,6 +966,7 @@ export async function start(serverId: number, what: QueueSource, label: string |
     radio,
     repeat: radioRepeat(radio),
     dj: [],
+    close: [],
     moar: [],
     autoplayed: autoStarting,
   })
@@ -1020,6 +1040,7 @@ export async function resumeSession(serverId: number, s: Resumable): Promise<voi
     radio,
     repeat: radioRepeat(radio),
     dj: [],
+    close: [],
     moar: [],
     autoplayed: false,
   })
@@ -1101,6 +1122,7 @@ export async function startStation(
     radio: true,
     repeat: radioRepeat(true),
     dj: [],
+    close: [],
     autoplayed: false,
   })
   try {
@@ -1206,13 +1228,15 @@ async function djAfter(item: QueueItem): Promise<void> {
   const at = state.items.findIndex((x) => x.item_id === item.item_id)
   const next = state.items.slice(at + 1).find((x) => !state.dj.includes(x.item_id) && !state.moar.includes(x.item_id))
   try {
-    const songs = await fetchGuestDj(serverId, {
+    const { songs, close } = await fetchGuestDj(serverId, {
       dj,
       after: item.rating_key,
       next: next?.rating_key ?? null,
       avoid: state.items.map((x) => x.rating_key),
     })
-    if (!songs.length || state.queueId !== queueId || state.guestDj !== dj) return
+    if (state.queueId !== queueId || state.guestDj !== dj) return
+    if (close && next) set({ close: [...state.close, { after: item.item_id, next: next.item_id }] })
+    if (!songs.length) return
     const had = new Set(state.items.map((x) => x.item_id))
     const keys = songs.map((x) => x.rating_key)
     const q = await addToQueue(serverId, queueId, keys, item.item_id)
@@ -1240,6 +1264,7 @@ export function setGuestDj(dj: GuestDj | null): Promise<void> {
     // private browsing: just for now
   }
   djDone.clear()
+  if (was !== dj) set({ close: [] }) // (the last DJ's word on it)
   djChange = djChange.then(async () => {
     if (was && was !== dj) await dropDjTracks()
     const item = current()
@@ -1545,6 +1570,7 @@ export function stop() {
     station: null,
     radio: false,
     dj: [],
+    close: [],
     moar: [],
     autoplayed: false,
   })

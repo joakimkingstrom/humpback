@@ -152,7 +152,11 @@ export const PLAYER_SEARCH: Section[] = [
     label: 'Fades and skipping',
     keywords: 'sweet fades crossfade fade length skip next long press hold',
   },
-  { to: '/settings/player/radios', label: 'Radios and MOAR!', keywords: 'radio degrees roam moar deep cuts favourites' },
+  {
+    to: '/settings/player/radios',
+    label: 'Radios and MOAR!',
+    keywords: 'radio degrees roam bridge dj stretch tracks between close enough moar deep cuts favourites',
+  },
   {
     to: '/settings/player/layout',
     label: 'Layout',

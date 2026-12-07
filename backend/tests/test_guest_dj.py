@@ -25,11 +25,14 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/radio/dj"
 
+    close: list[bool] = []
+
     async def dj(name: str, after: int, **more: Any) -> list[int]:
         got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
         assert got.status_code == 200, got.text
         songs = got.json()["songs"]
         assert all(s["bridge"] for s in songs)  # (all put in by the DJ)
+        close.append(got.json()["close"])
         return [s["rating_key"] for s in songs]
 
     plex.library.nearest[300] = [301, 302, 304]
@@ -51,9 +54,23 @@ async def test_a_dj_on_what_plays(app: FastAPI, plex: FakePlex) -> None:
     # The bridge: only when the next is far; stretch: a path to the next, always.
     plex.library.paths[(300, 305)] = [300, 303, 304, 302, 305]
     assert await dj("bridge", 300, next=301) == []  # (301 sounds like it)
+    assert close[-1] is True  # (said, so the queue can show it)
     assert await dj("bridge", 300, next=305) in ([303], [304], [302])
+    assert close[-1] is False
     assert await dj("stretch", 300, next=305) in ([303], [304], [302])
     assert await dj("bridge", 300) == []  # (nothing after it)
+    assert close[-1] is False
+    # The person's range for the bridge: always two here (the path has three).
+    me = (await owner.get("/api/auth/me")).json()["preferences"]
+    two = me | {"player": me["player"] | {"bridge_min": 2, "bridge_max": 2}}
+    assert (await owner.put("/api/auth/me/preferences", json=two, headers=CSRF)).status_code == 200
+    bridged = await dj("bridge", 300, next=305)
+    assert len(bridged) == 2 and bridged == [k for k in [303, 304, 302] if k in bridged]
+    # The fewest can't be more than the most.
+    wrong = me | {"player": me["player"] | {"bridge_min": 6, "bridge_max": 3}}
+    assert (
+        await owner.put("/api/auth/me/preferences", json=wrong, headers=CSRF)
+    ).status_code == 422
     # Not the energy arc (it needs a station), nor a track that isn't there.
     bad = await owner.post(url, json={"dj": "arc", "after": 300}, headers=CSRF)
     assert bad.status_code == 422

@@ -406,6 +406,11 @@ class RadioSong(BaseModel):
 
 class RadioNextOut(BaseModel):
     songs: list[RadioSong]
+    close: bool = Field(
+        default=False,
+        description="The bridge DJ put nothing in because the two already sound close enough "
+        "(rather than finding nothing).",
+    )
 
 
 class MoarIn(BaseModel):
