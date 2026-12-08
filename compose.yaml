@@ -133,9 +133,8 @@ services:
   # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
   # MUSIC_MOUNT, which it only reads. The first run looks through the folder, downloads its
   # models (90 MB, and 500 MB more for the instruments' words) and takes days for a large
-  # library; after that it looks for new music every
-  # hour. It never talks to Plekstender or the database: it writes one file, /sonic/sonic.db,
-  # which the worker reads every hour.
+  # library; after that it looks for new music every hour. It never talks to Plekstender or
+  # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
     image: ${PLEK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/plek-sonic:latest}
     pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}

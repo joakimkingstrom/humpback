@@ -135,15 +135,17 @@ def _watch(args: argparse.Namespace) -> int:
         while True:
             # Files that couldn't be read get another try once a day or so, not every time.
             args.retry_failed = runs > 0 and runs % max(1, round(24 * 60 / args.every)) == 0
-            if not Path(args.folder).is_dir() or not any(Path(args.folder).iterdir()):
-                print(f"{args.folder} is empty or missing: is the music folder mounted?")
-            elif _analyse(args) == 130:
-                return 0
+            # The instruments' words, before the look: a first look can take days, and what's
+            # already analysed can be asked meanwhile. (Nothing to do once they're there.)
             if not args.no_words:
                 try:
                     _words(args)
                 except Exception as exc:
                     print(f"The instruments' words couldn't be worked out ({exc}); next time.")
+            if not Path(args.folder).is_dir() or not any(Path(args.folder).iterdir()):
+                print(f"{args.folder} is empty or missing: is the music folder mounted?")
+            elif _analyse(args) == 130:
+                return 0
             runs += 1
             args.only_news = True  # (after the first look)
             time.sleep(args.every * 60)

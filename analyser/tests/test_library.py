@@ -218,7 +218,7 @@ def test_watching_looks_again_and_says_only_what_is_new(
     # The first look reports; the two after it found nothing new and say nothing.
     assert out.count("Looking through") == 1
     assert out.count("2 analysed") == 1 and "0 analysed" not in out
-    # The instruments' words are worked out after the first look, once, and kept.
+    # The instruments' words are worked out once there's a results file, and kept.
     assert len(asked) == 1 and "a Hammond organ" in asked[0]
     assert out.count(f"Worked out the words for {len(instruments.INSTRUMENTS)} instruments.") == 1
     s = store.Store(db, readonly=True)
