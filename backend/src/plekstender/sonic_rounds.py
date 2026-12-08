@@ -4,7 +4,8 @@ on (with plekstender.sonic_compare's overlap, the three measurements of the gate
 **Which follows better?** A track, then two that could come next: one Plex's analysis picked,
 one ours did, in an order the listener can't tell them by. Both picks are from the same place
 in each one's list of nearest tracks, never by the first track's own artist (anyone's nearest
-are full of those, and they'd say nothing), and never the same track.
+are full of those, and they'd say nothing), and never the same track. The first track is
+drawn with a lean towards ones the listener has played and rated: easier to judge.
 
 **Which is heavier?** Two tracks, and the listener says which is heavier (or that they're
 about the same). The answers teach a dial: a weight for each of the analysis's numbers, so
@@ -37,6 +38,7 @@ from plekstender.db.models import (
     Tag,
     Track,
     TrackAnalysis,
+    UserItemState,
 )
 
 # --- which follows better? -------------------------------------------------------------
@@ -46,6 +48,16 @@ PLACES = 3
 SEEDS_TRIED = 12
 # A genre needs this many answers before it's shown on its own.
 GENRE_LEAST = 10
+
+
+def _known() -> Any:
+    """How much likelier a track is to be the one a round is about, for being one this
+    listener knows: what follows a track well is easier to say of one that's familiar. One
+    never played or rated counts 1; twenty plays and five stars, about 6."""
+    plays = func.greatest(
+        func.coalesce(UserItemState.view_count, 0), func.coalesce(UserItemState.listens, 0)
+    )
+    return 1 + func.ln(1 + plays) + func.coalesce(UserItemState.user_rating, 0) / 5
 
 
 async def _plex_nearest(db: AsyncSession, server_id: int, rating_key: int) -> list[int]:
@@ -127,8 +139,19 @@ async def next_follow(
                     TrackAnalysis.rating_key == PlexSonicTrack.rating_key,
                 ),
             )
+            .outerjoin(
+                UserItemState,
+                and_(
+                    UserItemState.user_id == user_id,
+                    UserItemState.server_id == PlexSonicTrack.server_id,
+                    UserItemState.rating_key == PlexSonicTrack.rating_key,
+                    UserItemState.item_type == "track",
+                ),
+            )
             .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.asked_at.is_not(None))
-            .order_by(PlexSonicTrack.rating_key.in_(had), func.random())
+            # (A draw where each track's chance goes with its weight: the smallest of
+            # -ln(random) / weight.)
+            .order_by(PlexSonicTrack.rating_key.in_(had), -func.ln(1 - func.random()) / _known())
             .limit(SEEDS_TRIED)
         )
     )

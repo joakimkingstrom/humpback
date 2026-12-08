@@ -98,6 +98,40 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
     assert (await post(owner, f"{url}/next", params={"by": "effnet"})).json() is None
 
 
+async def test_rounds_lean_towards_known_tracks(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    """Of two tracks a round could be about, the one played a lot and rated comes up more."""
+    await owner_with_library(app, plex)
+    server_id = await _analysed(plex, tmp_path, {300: [304, 305], 304: [303, 300]})
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 50, user_rating = 10"
+                " WHERE user_id = :u AND rating_key = 304"
+            ),
+            {"u": user_id},
+        )
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 0, user_rating = NULL"
+                " WHERE user_id = :u AND rating_key = 300"
+            ),
+            {"u": user_id},
+        )
+        await db.commit()
+        about: list[int] = []
+        for _ in range(60):
+            found = await sonic_rounds.next_follow(
+                db, get_settings().data_dir, user_id, server_id, "effnet_track"
+            )
+            assert found is not None
+            about.append(found.rating_key)
+    assert {300, 304} == set(about)
+    assert about.count(304) > 40  # (its weight is about 7 to the other's 1)
+
+
 async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     owner, sid = await owner_with_library(app, plex)
     # Plex's first pick by another artist is Secret Song, and so is ours; the second place

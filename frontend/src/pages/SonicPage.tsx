@@ -293,7 +293,8 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
     <Card title="2. Which follows better?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
         A track, then two that could come next: one picked by Plex, one by ours. You aren’t told which is which, or what they are, until
-        you’ve answered. Never by the first track’s own artist. A few hundred answers give a clear result.
+        you’ve answered. Never by the first track’s own artist. Tracks you’ve played and rated come up more often: they’re easier to judge.
+        A few hundred answers give a clear result.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
