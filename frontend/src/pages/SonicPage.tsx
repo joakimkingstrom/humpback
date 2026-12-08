@@ -534,7 +534,7 @@ function Heavier({ serverId }: { serverId: number }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 {(
                   [
-                    ['Where it puts the heaviest', dial.heaviest],
+                    ['The heaviest in the whole library', dial.heaviest],
                     ['…and the softest', dial.softest],
                   ] as const
                 ).map(([title, tracks]) => (

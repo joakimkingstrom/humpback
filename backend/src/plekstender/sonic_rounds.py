@@ -517,10 +517,12 @@ def _rock() -> Any:
     )
 
 
-async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
-    """Analysed tracks drawn at random: (rating key, audio), each audio once. Rock of every
-    kind only; a library with next to none of it gives any track."""
-    for only in (_rock(), None):
+async def _sample(
+    db: AsyncSession, server_id: int, count: int, *, rock: bool = True
+) -> list[tuple[int, str]]:
+    """Analysed tracks drawn at random: (rating key, audio), each audio once. With `rock`,
+    rock of every kind only; a library with next to none of it gives any track."""
+    for only in (_rock(), None) if rock else (None,):
         query = (
             select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
             .where(TrackAnalysis.server_id == server_id)
@@ -589,7 +591,8 @@ async def next_heavier(
 @dataclass
 class HeavierResult:
     dial: Dial
-    # Out of a few thousand tracks drawn at random, the ones the dial puts at each end
+    # Out of a few thousand tracks drawn at random from the whole library (not only the rock
+    # the pairs are of), the ones the dial puts at each end
     # (rating keys, the furthest out first): a look at whether it has the idea.
     heaviest: list[int] = field(default_factory=list)
     softest: list[int] = field(default_factory=list)
@@ -602,7 +605,8 @@ async def heavier_results(
     result = HeavierResult(dial)
     if not dial.taught:
         return result
-    drawn = await _sample(db, server_id, SCORED)
+    # (The whole library, not only the rock it was taught with: what it calls heavy anywhere.)
+    drawn = await _sample(db, server_id, SCORED, rock=False)
     ids = [audio for _, audio in drawn]
     measures, vectors = await _numbers(db, data_dir, server_id, ids)
     scores = await asyncio.to_thread(dial.scores, measures, vectors, ids)

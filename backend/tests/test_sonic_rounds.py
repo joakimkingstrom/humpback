@@ -164,6 +164,12 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert found["a"]["rating_key"] != found["b"]["rating_key"]
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "a"})).status_code == 204
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
+    # The dial's own lists are drawn from the whole library; the pairs from rock only.
+    async with get_sessionmaker()() as db:
+        server_id = await _folder()
+        everything = await sonic_rounds._sample(db, server_id, 10, rock=False)
+        rock = await sonic_rounds._sample(db, server_id, 10)
+    assert 304 in {key for key, _ in everything} and 304 not in {key for key, _ in rock}
     # Rock of every kind only: Portishead's Glory Box (trip hop) is never asked about.
     for _ in range(12):
         pair = (await post(owner, f"{url}/next")).json()
