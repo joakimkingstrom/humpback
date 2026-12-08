@@ -363,3 +363,56 @@ class SonicScan(Base):
     scanned_at: Mapped[dt.datetime]
     artists: Mapped[int] = mapped_column(default=0)
     links: Mapped[int] = mapped_column(default=0)
+
+
+class PlexSonicTrack(Base):
+    """A track as it was when Plex was asked what sounds like it (or named it as an answer):
+    what's needed to find it again without Plex, whose keys mean nothing once it's gone
+    (plekstender.sonic_tracks)."""
+
+    __tablename__ = "plex_sonic_tracks"
+    __table_args__ = (UniqueConstraint("server_id", "rating_key"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    mbid: Mapped[str | None] = mapped_column(String(64))
+    file_path: Mapped[str | None] = mapped_column(Text)
+    artist: Mapped[str | None] = mapped_column(Text)
+    album: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    duration_ms: Mapped[int | None]
+    # When its own neighbours were asked for (never, for a track that's only an answer).
+    asked_at: Mapped[dt.datetime | None]
+
+
+class PlexTrackNeighbour(Base):
+    """A track Plex's sonic analysis says sounds like another: the nearest first (`position`),
+    with Plex's distance when it gives one."""
+
+    __tablename__ = "plex_track_neighbours"
+    __table_args__ = (PrimaryKeyConstraint("track_id", "neighbour_id"),)
+
+    track_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("plex_sonic_tracks.id", ondelete="CASCADE")
+    )
+    neighbour_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("plex_sonic_tracks.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(SmallInteger)
+    distance: Mapped[float | None] = mapped_column(Float)
+
+
+class PlexTrackHarvest(Base):
+    """An artist whose tracks' neighbours have been taken from Plex: how many tracks they had
+    then, how many were asked about, and how many different neighbours came back."""
+
+    __tablename__ = "plex_track_harvests"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "artist_rating_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    artist_rating_key: Mapped[int] = mapped_column(BigInteger)
+    tracks: Mapped[int]
+    asked: Mapped[int]
+    neighbours: Mapped[int]
+    harvested_at: Mapped[dt.datetime]

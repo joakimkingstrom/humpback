@@ -621,11 +621,14 @@ class PlexServerClient:
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items
 
-    async def nearest(self, rating_key: int, limit: int = 30) -> list[dict[str, Any]]:
-        """Sonically similar items (needs Plex Pass sonic analysis; otherwise empty or 404)."""
+    async def nearest(
+        self, rating_key: int, limit: int = 30, max_distance: float = 0.25
+    ) -> list[dict[str, Any]]:
+        """Sonically similar items, the nearest first, none further than `max_distance` (needs
+        Plex Pass sonic analysis; otherwise empty or 404)."""
         data = await self._get(
             f"/library/metadata/{rating_key}/nearest",
-            params={"limit": limit, "maxDistance": 0.25},
+            params={"limit": limit, "maxDistance": max_distance},
         )
         items: list[dict[str, Any]] = data.get("MediaContainer", {}).get("Metadata", [])
         return items

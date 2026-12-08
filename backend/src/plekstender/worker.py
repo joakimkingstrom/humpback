@@ -161,6 +161,35 @@ async def scan_sonic_neighbours(server_id: int) -> None:
     ):
         links = await sonic.scan(db, http, get_settings(), server_id)
     log.info("server %s: %s sonic neighbour links", server_id, links)
+    if links:
+        await enqueue_track_neighbours(server_id)
+
+
+@app.task(queue="maintenance")
+async def harvest_track_neighbours(server_id: int) -> None:
+    """Take Plex's nearest tracks for a sample of each artist's tracks, a few minutes' worth
+    at a time (plekstender.sonic_tracks): queued after each artist scan, and by itself until
+    every artist is done."""
+    from plekstender import sonic_tracks
+
+    async with (
+        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        get_sessionmaker()() as db,
+    ):
+        done, left = await sonic_tracks.harvest(db, http, get_settings(), server_id)
+    if done:
+        log.info("server %s: track neighbours for %s artists, %s to go", server_id, done, left)
+    if done and left:
+        await enqueue_track_neighbours(server_id)
+
+
+async def enqueue_track_neighbours(server_id: int) -> None:
+    try:
+        await harvest_track_neighbours.configure(
+            queueing_lock=f"track-neighbours-{server_id}", lock=f"track-neighbours-{server_id}"
+        ).defer_async(server_id=server_id)
+    except AlreadyEnqueued:
+        pass
 
 
 async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) -> None:
