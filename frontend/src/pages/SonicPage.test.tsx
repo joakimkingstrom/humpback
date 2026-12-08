@@ -206,6 +206,11 @@ it('asks which is heavier, one pair after another', async () => {
   expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
   expect(posted.find((p) => p.path === '/api/servers/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
   expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(2)
+  // Skipping asks for another pair without answering this one.
+  fireEvent.click(within(card).getByRole('button', { name: 'Skip' }))
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(3))
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/9')).toHaveLength(1)
+  expect(within(card).getByText('1 answered now')).toBeInTheDocument()
 })
 
 it('shows the dial once it has enough answers', async () => {

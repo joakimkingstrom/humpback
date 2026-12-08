@@ -441,8 +441,8 @@ function Heavier({ serverId }: { serverId: number }) {
   return (
     <Card title="3. Which is heavier?" action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
-        Two tracks, both rock of some kind; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when it agrees with{' '}
-        {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
+        Two tracks, both rock of some kind; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when
+        it agrees with {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -468,9 +468,15 @@ function Heavier({ serverId }: { serverId: number }) {
               </Button>
             </div>
           ))}
-          <Button variant="ghost" busy={busy} onClick={() => pick('same')}>
-            About the same
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" busy={busy} onClick={() => pick('same')}>
+              About the same
+            </Button>
+            {/* (A new pair: the one left unanswered is dropped, and teaches nothing.) */}
+            <Button variant="ghost" busy={busy} onClick={deal}>
+              Skip
+            </Button>
+          </div>
         </div>
       )}
       <div className="mt-4 space-y-3 border-t border-border pt-3 text-sm">
