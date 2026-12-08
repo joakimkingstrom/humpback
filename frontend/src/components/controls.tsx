@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
+import { heights, rise } from '../player/levels'
 import { Button } from './ui'
 
 /** A range slider whose track is filled up to the thumb. */
@@ -44,18 +45,24 @@ export function Slider({
 }
 
 /** Where a track is and how long it is, with a bar to move about in it. `onSeek` is called
- * once the bar is let go of (not at every step of a drag: each is a new request for sound). */
+ * once the bar is let go of (not at every step of a drag: each is a new request for sound).
+ * With `levels` (the track's loudness along it, dB), its curve rises from the bar as the
+ * player's does: what's played in the accent colour. */
 export function SeekBar({
   label,
   seconds,
   length,
+  levels,
   onSeek,
 }: {
   label: string
   seconds: number
   length: number
+  levels?: number[]
   onSeek: (seconds: number) => void
 }) {
+  const clip = useId()
+  const curve = useMemo(() => rise(heights(levels ?? []), 1000), [levels])
   // While the bar is held: where it's been dragged to.
   const [held, setHeld] = useState<number | null>(null)
   const at = Math.min(held ?? seconds, length)
@@ -66,24 +73,44 @@ export function SeekBar({
     onSeek(held)
   }
   return (
-    <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
-      <span>{clock(at)}</span>
-      <input
-        type="range"
-        aria-label={label}
-        aria-valuetext={`${clock(at)} of ${clock(length)}`}
-        min={0}
-        max={Math.floor(length)}
-        step={1}
-        value={Math.floor(at)}
-        onChange={(e) => setHeld(Number(e.target.value))}
-        onPointerUp={letGo}
-        onKeyUp={letGo}
-        onBlur={letGo}
-        className="min-w-0 flex-1"
-        style={{ ['--fill' as string]: `${length ? (at / length) * 100 : 0}%` }}
-      />
-      <span>{clock(length)}</span>
+    <div className={`flex gap-2 text-xs text-muted tabular-nums ${curve ? 'items-end' : 'items-center'}`}>
+      <span className={curve ? 'pb-0.5' : ''}>{clock(at)}</span>
+      <div className="min-w-0 flex-1">
+        {curve && (
+          // (Its foot sits on the bar's line: the bar is 20px tall, its line in the middle.)
+          <svg
+            viewBox="0 0 1000 1"
+            preserveAspectRatio="none"
+            data-testid="seek-curve"
+            className="pointer-events-none -mb-2.5 block h-6 w-full"
+            aria-hidden
+          >
+            <defs>
+              <clipPath id={clip}>
+                <rect width={length ? (at / length) * 1000 : 0} height={1} />
+              </clipPath>
+            </defs>
+            <path d={curve} className="fill-text/25" />
+            <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+          </svg>
+        )}
+        <input
+          type="range"
+          aria-label={label}
+          aria-valuetext={`${clock(at)} of ${clock(length)}`}
+          min={0}
+          max={Math.floor(length)}
+          step={1}
+          value={Math.floor(at)}
+          onChange={(e) => setHeld(Number(e.target.value))}
+          onPointerUp={letGo}
+          onKeyUp={letGo}
+          onBlur={letGo}
+          className="relative block w-full"
+          style={{ ['--fill' as string]: `${length ? (at / length) * 100 : 0}%` }}
+        />
+      </div>
+      <span className={curve ? 'pb-0.5' : ''}>{clock(length)}</span>
     </div>
   )
 }

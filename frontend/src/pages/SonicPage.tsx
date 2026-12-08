@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useActiveServer } from '../api/library'
-import { streamUrl } from '../api/player'
+import { streamUrl, useLevels } from '../api/player'
 import {
   useAnswerFollow,
   useAnswerHeavier,
@@ -89,12 +89,14 @@ function Listen({ serverId, track, label }: { serverId: number; track: SonicTrac
 /** A bar to move about in a round's track: it plays on from wherever it's let go of. */
 function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
   const at = useAudioPosition(`track:${serverId}:${track.rating_key}`)
+  const levels = useLevels(serverId, track.rating_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
       label={`Position in ${label}`}
       seconds={at ?? middle(track) / 1000}
       length={track.duration_ms / 1000}
+      levels={levels.data}
       onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
     />
   )
