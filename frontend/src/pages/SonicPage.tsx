@@ -148,7 +148,7 @@ function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' 
             title: 'Start over?',
             body:
               test === 'follow'
-                ? 'All your “which follows better?” answers are thrown away, for every set of numbers.'
+                ? 'All your “which sounds more like it?” answers are thrown away, for every set of numbers.'
                 : 'All your “which is heavier?” answers are thrown away, and the dial with them.',
             yes: 'Throw them away',
             danger: true,
@@ -326,11 +326,11 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   const decided = mine ? mine.ours + mine.plex + mine.both : 0
   const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
   return (
-    <Card title="2. Which follows better?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
+    <Card title="2. Which sounds more like it?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
-        A track, then two that could come next: one picked by Plex, one by ours. You aren’t told which is which, or what they are, until
-        you’ve answered. Never by the first track’s own artist. Tracks you’ve played and rated come up more often: they’re easier to judge.
-        A few hundred answers give a clear result.
+        A track, then two that should sound like it: one picked by Plex, one by ours. Judge the likeness, not which track you like more. You
+        aren’t told which is which, or what they are, until you’ve answered. Never by the first track’s own artist. Tracks you’ve played and
+        rated come up more often: they’re easier to judge. A few hundred answers give a clear result.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -348,7 +348,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
           <div className="flex items-center gap-3">
             <Listen serverId={serverId} track={round.track} label={name(round.track)} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted">After</p>
+              <p className="text-xs text-muted">The track</p>
               <p className="truncate font-medium">{name(round.track)}</p>
               <Seek serverId={serverId} track={round.track} label={name(round.track)} />
             </div>
@@ -372,10 +372,10 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
           {ours === null ? (
             <div className="flex flex-wrap gap-2 pt-1">
               <Button busy={answer.isPending} onClick={() => pick('first')}>
-                The first follows better
+                The first sounds more like it
               </Button>
               <Button busy={answer.isPending} onClick={() => pick('second')}>
-                The second follows better
+                The second sounds more like it
               </Button>
               <Button busy={answer.isPending} onClick={() => pick('both')}>
                 Equally good

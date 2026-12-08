@@ -144,7 +144,7 @@ it('says how to start the analyser when there are no results', async () => {
   status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
-  expect(screen.queryByText('2. Which follows better?')).not.toBeInTheDocument()
+  expect(screen.queryByText('2. Which sounds more like it?')).not.toBeInTheDocument()
 })
 
 it('says why the results could not be matched', async () => {
@@ -166,7 +166,7 @@ it('shows how much is analysed, and the overlap when asked', async () => {
 
 it('keeps the two picks nameless until the round is answered', async () => {
   show()
-  const card = (await screen.findByText('2. Which follows better?')).closest('section')!
+  const card = (await screen.findByText('2. Which sounds more like it?')).closest('section')!
   // The answers so far.
   expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
   expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
@@ -187,7 +187,7 @@ it('keeps the two picks nameless until the round is answered', async () => {
   expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:305', expect.objectContaining({ start_ms: 60_000 }), undefined)
   // A pick can be flagged as an odd one, while it's still nameless.
   fireEvent.click(within(card).getByRole('button', { name: 'Flag the first track as an odd pick' }))
-  fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
+  fireEvent.click(within(card).getByRole('button', { name: 'The first sounds more like it' }))
   // Answered: what they were, and whose pick each was.
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
   expect(within(card).getByText('Secret Band · Secret Song')).toBeInTheDocument()
@@ -201,7 +201,7 @@ it('keeps the two picks nameless until the round is answered', async () => {
 
 it('starts a listening test over, once sure', async () => {
   show()
-  const card = (await screen.findByText('2. Which follows better?')).closest('section')!
+  const card = (await screen.findByText('2. Which sounds more like it?')).closest('section')!
   fireEvent.click(await within(card).findByRole('button', { name: 'Start over' }))
   expect(deleted).toEqual([])
   fireEvent.click(await screen.findByRole('button', { name: 'Throw them away' }))

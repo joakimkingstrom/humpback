@@ -33,7 +33,7 @@ export function useFollowResults(serverId: number | undefined, enabled: boolean)
   })
 }
 
-/** A new "which follows better?" round (null: nothing to ask about). */
+/** A new "which sounds more like it?" round (in the code: a follow round) (null: nothing to ask about). */
 export function useNextFollow(serverId: number) {
   return useMutation({
     mutationFn: (by: SonicKind) =>
