@@ -271,7 +271,11 @@ async def follow_results(
 
 # --- which is heavier? -----------------------------------------------------------------
 
-# The analysis's measurements the dial may lean on (analyser/FORMAT.md). (Frequencies and
+# The dials, each taught by its own rounds: soft to heavy ("which is heavier?", asked of rock
+# of every kind) and calm to energetic ("which is more energetic?", asked of everything).
+DIALS = ("heavy", "energy")
+
+# The analysis's measurements a dial may lean on (analyser/FORMAT.md). (Frequencies and
 # rates are taken as logarithms: an octave is the same step anywhere.)
 MEASURES = (
     "aggressive",
@@ -410,7 +414,8 @@ def _agreement(kernel: Any, wanted: Any, hold: float, groups: list[list[int]]) -
 
 @dataclass
 class Dial:
-    """The soft-to-heavy dial as taught so far: `score(track)` is higher the heavier."""
+    """A dial as taught so far: `scores(tracks)` are higher the heavier (or the more
+    energetic)."""
 
     answers: int = 0  # all of them
     decided: int = 0  # ...that named one track
@@ -467,25 +472,29 @@ def teach(
     return dial
 
 
-async def _taught(db: AsyncSession, data_dir: Path, user_id: int, server_id: int) -> Dial:
-    pairs = [
-        (a, b, choice or "same")
-        for a, b, choice in await db.execute(
-            select(SonicHeavierRound.a_audio, SonicHeavierRound.b_audio, SonicHeavierRound.choice)
-            .where(
-                SonicHeavierRound.user_id == user_id,
-                SonicHeavierRound.server_id == server_id,
-                SonicHeavierRound.choice.is_not(None),
-            )
-            .order_by(SonicHeavierRound.id)
+async def taught(
+    db: AsyncSession, data_dir: Path, user_id: int | None, server_id: int, dial: str = "heavy"
+) -> Dial:
+    """A dial as this listener's answers have taught it (no listener: everyone's answers on
+    the server)."""
+    query = (
+        select(SonicHeavierRound.a_audio, SonicHeavierRound.b_audio, SonicHeavierRound.choice)
+        .where(
+            SonicHeavierRound.server_id == server_id,
+            SonicHeavierRound.dial == dial,
+            SonicHeavierRound.choice.is_not(None),
         )
-    ]
+        .order_by(SonicHeavierRound.id)
+    )
+    if user_id is not None:
+        query = query.where(SonicHeavierRound.user_id == user_id)
+    pairs = [(a, b, choice or "same") for a, b, choice in await db.execute(query)]
     ids = sorted({a for a, _, _ in pairs} | {b for _, b, _ in pairs})
-    measures, vectors = await _numbers(db, data_dir, server_id, ids)
+    measures, vectors = await numbers(db, data_dir, server_id, ids)
     return await asyncio.to_thread(teach, pairs, measures, vectors)
 
 
-async def _numbers(
+async def numbers(
     db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
 ) -> tuple[dict[str, list[float]], dict[str, dict[str, Any]]]:
     measures: dict[str, list[float]] = {}
@@ -569,29 +578,32 @@ async def next_heavier(
     user_id: int,
     server_id: int,
     rng: random.Random | None = None,
+    *,
+    dial: str = "heavy",
 ) -> SonicHeavierRound | None:
-    """A new pair for this listener (any left unanswered is dropped): drawn at random, and,
-    once the dial has something to go by, every other time the pair it's least sure of out
-    of a handful. None with fewer than two analysed tracks."""
+    """A new pair for this listener and dial (any left unanswered is dropped): drawn at
+    random, and, once the dial has something to go by, every other time the pair it's least
+    sure of out of a handful. None with fewer than two analysed tracks."""
     rng = rng or random.Random()  # noqa: S311 (a game's draw)
     await db.execute(
         delete(SonicHeavierRound).where(
             SonicHeavierRound.user_id == user_id,
             SonicHeavierRound.server_id == server_id,
+            SonicHeavierRound.dial == dial,
             SonicHeavierRound.choice.is_(None),
         )
     )
-    drawn = await _sample(db, server_id, CANDIDATES * 2)
+    drawn = await _sample(db, server_id, CANDIDATES * 2, rock=dial == "heavy")
     if len(drawn) < 2:
         await db.commit()
         return None
     pairs = list(zip(drawn[::2], drawn[1::2], strict=False))
     chosen = pairs[0]
-    dial = await _taught(db, data_dir, user_id, server_id)
-    if dial.taught and dial.answers % 2:
+    known = await taught(db, data_dir, user_id, server_id, dial)
+    if known.taught and known.answers % 2:
         ids = [audio for _, audio in drawn]
-        measures, vectors = await _numbers(db, data_dir, server_id, ids)
-        scores = dict(zip(ids, dial.scores(measures, vectors, ids), strict=True))
+        measures, vectors = await numbers(db, data_dir, server_id, ids)
+        scores = dict(zip(ids, known.scores(measures, vectors, ids), strict=True))
         chosen = min(pairs, key=lambda pair: abs(scores[pair[0][1]] - scores[pair[1][1]]))
     (a_key, a_audio), (b_key, b_audio) = chosen if rng.random() < 0.5 else chosen[::-1]
     found = SonicHeavierRound(
@@ -601,6 +613,7 @@ async def next_heavier(
         b_key=b_key,
         a_audio=a_audio,
         b_audio=b_audio,
+        dial=dial,
     )
     db.add(found)
     await db.commit()
@@ -618,16 +631,16 @@ class HeavierResult:
 
 
 async def heavier_results(
-    db: AsyncSession, data_dir: Path, user_id: int, server_id: int
+    db: AsyncSession, data_dir: Path, user_id: int, server_id: int, dial_name: str = "heavy"
 ) -> HeavierResult:
-    dial = await _taught(db, data_dir, user_id, server_id)
+    dial = await taught(db, data_dir, user_id, server_id, dial_name)
     result = HeavierResult(dial)
     if not dial.taught:
         return result
     # (The whole library, not only the rock it was taught with: what it calls heavy anywhere.)
     drawn = await _sample(db, server_id, SCORED, rock=False)
     ids = [audio for _, audio in drawn]
-    measures, vectors = await _numbers(db, data_dir, server_id, ids)
+    measures, vectors = await numbers(db, data_dir, server_id, ids)
     scores = await asyncio.to_thread(dial.scores, measures, vectors, ids)
     order = np.argsort(scores)
     result.softest = [drawn[i][0] for i in order[:SHOWN]]

@@ -394,6 +394,10 @@ class TrackSoundOut(BaseModel):
     # Measurements by name (analyser/FORMAT.md): numbers, or text for the key.
     measures: dict[str, float | str]
     styles: list[TrackStyleOut]
+    # Its place on the dials, -1 (the softest, the calmest) to 1; none until the dial is
+    # taught well enough.
+    heavy: float | None
+    energy: float | None
 
 
 class SoundsLikeOut(BaseModel):
@@ -513,9 +517,16 @@ class SonicDialSetOut(BaseModel):
     agreement: float
 
 
-class SonicHeavierResultOut(BaseModel):
-    """The soft-to-heavy dial, as your "which is heavier?" answers have taught it so far."""
+SonicDialName = Literal["heavy", "energy"]
 
+
+class SonicHeavierResultOut(BaseModel):
+    """A dial (soft to heavy, or calm to energetic), as your answers have taught it so far."""
+
+    dial: SonicDialName
+    # The library's tracks that have their place on the dial (worked out hourly from
+    # everyone's answers, once the dial is good enough); 0 when it isn't in use.
+    placed: int
     answers: int
     decided: int  # ...that named one track ("about the same" teaches too, but can't be scored)
     needed: int  # answers naming a track before the dial says anything
