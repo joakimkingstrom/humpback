@@ -118,6 +118,17 @@ jobs:
           VERSION: ${{ steps.build.outputs.version }}
         run: docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
 
+      # The analyser's image too, when this build has one (builds from before it don't).
+      - name: Tag the analyser's image `stable`
+        if: steps.notes.outputs.released != 'true'
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/plek-sonic
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
+          fi
+
       # The API's description, attached to the release: the website's API reference is drawn
       # from the latest release's (plekstender-website fetches it as it builds).
       - name: The API at that commit

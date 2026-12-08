@@ -1,0 +1,232 @@
+"""A folder analysed end to end (with the models stood in for), and what's read back."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from plek_sonic import cli, search, store
+from plek_sonic.analyse import analyse_folder, music_files
+
+from .conftest import FakeAnalyser, tone, write_flac
+
+
+def run(music: Path, db: Path, analyser: FakeAnalyser, **kwargs: object):  # type: ignore[no-untyped-def]
+    s = store.Store(db)
+    try:
+        return analyse_folder(music, s, analyser=analyser, **kwargs)  # type: ignore[arg-type]
+    finally:
+        s.close()
+
+
+def test_only_music_outside_hidden_folders_is_found(music: Path) -> None:
+    assert [p.name for p in music_files(music)] == ["01 A.flac", "02 E.wav", "03 broken.mp3"]
+
+
+def test_a_folder_is_analysed_once(music: Path, tmp_path: Path, analyser: FakeAnalyser) -> None:
+    db = tmp_path / "out" / "sonic.db"
+    first = run(music, db, analyser)
+    assert (first.found, first.analysed, first.failed, first.known) == (3, 2, 1, 0)
+
+    again = run(music, db, analyser)
+    assert (again.analysed, again.failed, again.known) == (0, 0, 3)
+    retried = run(music, db, analyser, retry_failed=True)
+    assert (retried.analysed, retried.failed, retried.known) == (0, 1, 2)
+
+    s = store.Store(db, readonly=True)
+    assert s.counts() == {"tracks": 2, "files": 2, "failures": 1}
+    flac = s.audio_id_of(str(music / "Artist" / "Album" / "01 A.flac"))
+    assert flac and flac.startswith("flac-md5:")
+    m = s.measures(flac)
+    assert m["aggressive"] == 0.25
+    # A 440 Hz tone of peak 0.1: 0.7 LU under a 1 kHz one, by the K-weighting.
+    assert m["loudness_lufs"] == pytest.approx(-20.7, abs=0.2)
+    assert m["key"] == "A"
+    assert len(s.styles(flac)) == 10
+    assert s.styles(flac)[0][0] == "Genre---Style 399"
+    ids, windows = s.vectors("clap_windows")
+    assert len(ids) == 2 and windows[0].shape == (1, 512)
+    assert s.vectors("effnet")[1][0].shape == (1, 1280)
+
+
+def test_the_file_can_be_read_with_nothing_but_sqlite(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser
+) -> None:
+    """FORMAT.md's promise: the examples there, as another program would run them."""
+    db = tmp_path / "sonic.db"
+    run(music, db, analyser)
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() == ("1",)
+    rows = con.execute(
+        "SELECT f.path, m.value FROM files f JOIN measures m USING (audio_id) "
+        "WHERE m.name = 'loudness_lufs' ORDER BY f.path"
+    ).fetchall()
+    assert [Path(p).name for p, _ in rows] == ["01 A.flac", "02 E.wav"]
+    mbid = con.execute(
+        "SELECT recording_mbid FROM tracks WHERE recording_mbid IS NOT NULL"
+    ).fetchall()
+    assert mbid == [("2d23539c-cf0a-4727-8b6c-8d6dff572c58",)]
+    dims, count, data = con.execute(
+        "SELECT dims, rows, data FROM vectors WHERE kind = 'effnet'"
+    ).fetchone()
+    vector = np.frombuffer(data, dtype="<f2").reshape(count, dims)
+    assert vector.shape == (1, 1280)
+
+
+def test_moved_retagged_and_removed_files(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser
+) -> None:
+    db = tmp_path / "sonic.db"
+    run(music, db, analyser)
+    album = music / "Artist" / "Album"
+
+    # Renamed, and retagged (same sound written again with another title): no new analysis.
+    (album / "01 A.flac").rename(album / "01 Renamed.flac")
+    write_flac(album / "04 A again.flac", tone(440, 12, 44100), title="A, retagged")
+    p = run(music, db, analyser)
+    assert (p.analysed, p.moved, p.removed) == (0, 2, 1)
+
+    # A changed file is analysed again; a removed one is forgotten, its analysis kept until pruned.
+    write_flac(album / "01 Renamed.flac", tone(523, 12, 44100))
+    (album / "02 E.wav").unlink()
+    p = run(music, db, analyser)
+    assert (p.analysed, p.removed) == (1, 1)
+    s = store.Store(db)
+    assert s.counts()["tracks"] == 3
+    assert s.prune() == 1
+    s.commit()
+    assert s.counts() == {"tracks": 2, "files": 2, "failures": 1}
+
+
+def test_an_older_analysis_is_done_again(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "sonic.db"
+    run(music, db, analyser)
+    monkeypatch.setattr(store, "ANALYSIS_VERSION", store.ANALYSIS_VERSION + 1)
+    p = run(music, db, analyser)
+    assert (p.analysed, p.known) == (2, 1)
+
+
+def test_a_newer_file_is_refused(tmp_path: Path) -> None:
+    db = tmp_path / "sonic.db"
+    store.Store(db).close()
+    con = sqlite3.connect(db)
+    con.execute("UPDATE meta SET value = '99' WHERE key = 'format'")
+    con.commit()
+    with pytest.raises(RuntimeError, match="newer"):
+        store.Store(db)
+
+
+def test_limit_and_progress(music: Path, tmp_path: Path, analyser: FakeAnalyser) -> None:
+    seen: list[str] = []
+    p = run(
+        music, tmp_path / "sonic.db", analyser, limit=1, report=lambda _p, what: seen.append(what)
+    )
+    assert p.analysed + p.failed == 1 and len(seen) == 1
+
+
+def test_similar_and_ask(music: Path, tmp_path: Path, analyser: FakeAnalyser) -> None:
+    album = music / "Artist" / "Album"
+    write_flac(album / "05 quiet.flac", tone(440, 12, 44100, 0.01))
+    db = tmp_path / "sonic.db"
+    run(music, db, analyser)
+    s = store.Store(db, readonly=True)
+    a = s.audio_id_of(str(album / "01 A.flac"))
+    assert a
+    near = search.similar(s, a)
+    assert len(near) == 2 and near[0][1] >= near[1][1]
+    assert search.similar(s, "nothing") == []
+
+    class Words:
+        def embed(self, phrases: list[str]) -> np.ndarray:
+            # "loud" points along the first number, which the stand-in ties to the level.
+            out = np.zeros((len(phrases), 512), np.float32)
+            for i, phrase in enumerate(phrases):
+                out[i, 0 if phrase == "loud" else 1 + i] = 1
+            return out
+
+    found = search.ask(s, Words(), "loud")  # type: ignore[arg-type]
+    quiet = s.audio_id_of(str(album / "05 quiet.flac"))
+    assert found[-1][0] == quiet and found[0][1] > found[-1][1]
+
+
+def test_the_command(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = music / ".sonic" / "sonic.db"
+    run(music, db, analyser)
+    track = str(music / "Artist" / "Album" / "01 A.flac")
+
+    assert cli.main(["--db", str(db), "stats"]) == 0
+    assert "tracks     2" in capsys.readouterr().out
+    assert cli.main(["--db", str(db), "show", track]) == 0
+    shown = capsys.readouterr().out
+    assert "flac-md5:" in shown and "loudness_lufs" in shown and "Style 399" in shown
+    assert cli.main(["--db", str(db), "similar", track]) == 0
+    assert "02 E.wav" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        cli.main(["--db", str(db), "show", "nowhere.flac"])
+    with pytest.raises(SystemExit):
+        cli.main(["stats"])
+
+    # The default place for the file is inside the music folder, which isn't itself scanned.
+    assert cli.main(["analyse", str(music), "--quiet", "--limit", "0"]) == 0
+    assert "3 already known" in capsys.readouterr().out
+    assert not any(".sonic" in str(p) for p in music_files(music))
+
+
+def test_watching_looks_again_and_says_only_what_is_new(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """As it runs as a service: a first look, then more, until it's told to stop."""
+    db = tmp_path / "sonic.db"
+    monkeypatch.setattr(
+        cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
+    )
+    naps: list[float] = []
+
+    def nap(seconds: float) -> None:
+        naps.append(seconds)
+        if len(naps) == 3:
+            raise KeyboardInterrupt  # (what a stop turns into)
+
+    monkeypatch.setattr(cli.time, "sleep", nap)
+    assert cli.main(["--db", str(db), "watch", str(music), "--every", "30", "--quiet"]) == 0
+    assert naps == [1800, 1800, 1800]
+    out = capsys.readouterr().out
+    # The first look reports; the two after it found nothing new and say nothing.
+    assert out.count("Looking through") == 1
+    assert out.count("2 analysed") == 1 and "0 analysed" not in out
+
+    # No music there (the folder isn't mounted): it says so, and keeps waiting.
+    monkeypatch.setattr(cli.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt))
+    assert cli.main(["--db", str(db), "watch", str(tmp_path / "nowhere")]) == 0
+    assert "is the music folder mounted?" in capsys.readouterr().out
+
+
+@pytest.mark.models
+def test_the_real_models_on_a_made_up_sound(tmp_path: Path) -> None:
+    """Only with PLEK_SONIC_TEST_MODELS=1: downloads about 90 MB the first time."""
+    if not os.environ.get("PLEK_SONIC_TEST_MODELS"):
+        pytest.skip("set PLEK_SONIC_TEST_MODELS=1 to run")
+    music = tmp_path / "music"
+    music.mkdir()
+    write_flac(music / "a.flac", tone(440, 25, 44100))
+    shutil.copy(music / "a.flac", music / "b.flac")
+    s = store.Store(tmp_path / "sonic.db")
+    p = analyse_folder(music, s, jobs=1)
+    assert (p.analysed, p.failed) == (2, 0)
+    assert s.counts() == {"tracks": 1, "files": 2, "failures": 0}  # the same audio twice
+    (audio_id,) = s.paths()
+    assert 0 <= float(s.measures(audio_id)["relaxed"]) <= 1  # type: ignore[arg-type]
+    assert s.vectors("clap_windows")[1][0].shape == (3, 512)

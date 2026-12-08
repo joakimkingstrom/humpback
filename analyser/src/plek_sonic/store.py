@@ -1,0 +1,303 @@
+"""The results file: one SQLite database, laid out for anything to read (see FORMAT.md).
+
+Records belong to the audio (`audio_id`), not to a file: a file that's renamed, moved or
+retagged is recognised again, and two copies of the same audio share one record.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from plek_sonic.mel import Floats
+
+FORMAT = 1
+# Raised whenever the numbers an analysis gives would change (a model, a measurement): tracks
+# analysed with an older one are analysed again.
+ANALYSIS_VERSION = 1
+
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tracks (
+    audio_id TEXT PRIMARY KEY,
+    duration_s REAL NOT NULL,
+    sample_rate INTEGER NOT NULL,
+    channels INTEGER NOT NULL,
+    codec TEXT NOT NULL,
+    truncated INTEGER NOT NULL DEFAULT 0,
+    recording_mbid TEXT,
+    track_mbid TEXT,
+    release_mbid TEXT,
+    acoustid TEXT,
+    analysis_version INTEGER NOT NULL,
+    analysed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tracks_recording ON tracks (recording_mbid);
+CREATE TABLE IF NOT EXISTS files (
+    path TEXT PRIMARY KEY,
+    size INTEGER NOT NULL,
+    mtime REAL NOT NULL,
+    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS files_audio ON files (audio_id);
+CREATE TABLE IF NOT EXISTS measures (
+    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    value REAL,
+    text TEXT,
+    PRIMARY KEY (audio_id, name)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS measures_name ON measures (name, value);
+CREATE TABLE IF NOT EXISTS styles (
+    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE,
+    style TEXT NOT NULL,
+    score REAL NOT NULL,
+    PRIMARY KEY (audio_id, style)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS vectors (
+    audio_id TEXT NOT NULL REFERENCES tracks (audio_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    model TEXT NOT NULL,
+    dims INTEGER NOT NULL,
+    rows INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (audio_id, kind)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS failures (
+    path TEXT PRIMARY KEY,
+    size INTEGER NOT NULL,
+    mtime REAL NOT NULL,
+    error TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+"""
+
+
+@dataclass
+class Analysis:
+    """Everything known about one track's audio, as it goes into the file."""
+
+    audio_id: str
+    duration_s: float
+    sample_rate: int
+    channels: int
+    codec: str
+    truncated: bool = False
+    recording_mbid: str | None = None
+    track_mbid: str | None = None
+    release_mbid: str | None = None
+    acoustid: str | None = None
+    measures: dict[str, float | str] = field(default_factory=dict)
+    styles: list[tuple[str, float]] = field(default_factory=list)
+    # kind → (model, array): one row per track, or one per ten-second window.
+    vectors: dict[str, tuple[str, Floats]] = field(default_factory=dict)
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+
+
+def pack(array: Floats) -> bytes:
+    """Vectors are stored as little-endian 16-bit floats, row after row."""
+    return np.ascontiguousarray(array, dtype="<f2").tobytes()
+
+
+def unpack(data: bytes, dims: int) -> Floats:
+    return np.frombuffer(data, dtype="<f2").reshape(-1, dims).astype(np.float32)
+
+
+class Store:
+    def __init__(self, path: Path, *, readonly: bool = False):
+        self.path = path
+        if readonly:
+            self.db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.db = sqlite3.connect(path)
+            self.db.executescript(_SCHEMA)
+            self.db.execute(
+                "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'plek-sonic')",
+                (str(FORMAT),),
+            )
+            self.db.commit()
+        self.db.execute("PRAGMA foreign_keys = ON")
+        found = self.db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
+        if found is None or int(found[0]) > FORMAT:
+            raise RuntimeError(f"{path}: made by a newer plek-sonic (format {found and found[0]})")
+
+    def close(self) -> None:
+        self.db.close()
+
+    # --- what's already known -------------------------------------------------------
+
+    def known_files(self) -> dict[str, tuple[int, float]]:
+        """path → (size, mtime) of every file whose audio has a current analysis."""
+        rows = self.db.execute(
+            "SELECT f.path, f.size, f.mtime FROM files f JOIN tracks t USING (audio_id) "
+            "WHERE t.analysis_version = ?",
+            (ANALYSIS_VERSION,),
+        )
+        return {path: (size, mtime) for path, size, mtime in rows}
+
+    def failed_files(self) -> dict[str, tuple[int, float]]:
+        return {
+            path: (size, mtime)
+            for path, size, mtime in self.db.execute("SELECT path, size, mtime FROM failures")
+        }
+
+    def is_current(self, audio_id: str) -> bool:
+        return (
+            self.db.execute(
+                "SELECT 1 FROM tracks WHERE audio_id = ? AND analysis_version = ?",
+                (audio_id, ANALYSIS_VERSION),
+            ).fetchone()
+            is not None
+        )
+
+    # --- writing --------------------------------------------------------------------
+
+    def link(self, path: str, size: int, mtime: float, audio_id: str) -> None:
+        """This file holds that (already analysed) audio."""
+        self.db.execute(
+            "INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)", (path, size, mtime, audio_id)
+        )
+        self.db.execute("DELETE FROM failures WHERE path = ?", (path,))
+
+    def fail(self, path: str, size: int, mtime: float, error: str) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO failures VALUES (?, ?, ?, ?, ?)",
+            (path, size, mtime, error[:500], _now()),
+        )
+
+    def save(self, a: Analysis) -> None:
+        db = self.db
+        db.execute(
+            "INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (audio_id) DO UPDATE SET duration_s = excluded.duration_s, "
+            "sample_rate = excluded.sample_rate, channels = excluded.channels, "
+            "codec = excluded.codec, truncated = excluded.truncated, "
+            "recording_mbid = excluded.recording_mbid, track_mbid = excluded.track_mbid, "
+            "release_mbid = excluded.release_mbid, acoustid = excluded.acoustid, "
+            "analysis_version = excluded.analysis_version, analysed_at = excluded.analysed_at",
+            (
+                a.audio_id,
+                a.duration_s,
+                a.sample_rate,
+                a.channels,
+                a.codec,
+                int(a.truncated),
+                a.recording_mbid,
+                a.track_mbid,
+                a.release_mbid,
+                a.acoustid,
+                ANALYSIS_VERSION,
+                _now(),
+            ),
+        )
+        for table in ("measures", "styles", "vectors"):
+            db.execute(f"DELETE FROM {table} WHERE audio_id = ?", (a.audio_id,))  # noqa: S608
+        db.executemany(
+            "INSERT INTO measures VALUES (?, ?, ?, ?)",
+            [
+                (
+                    a.audio_id,
+                    name,
+                    None if isinstance(v, str) else float(v),
+                    v if isinstance(v, str) else None,
+                )
+                for name, v in a.measures.items()
+            ],
+        )
+        db.executemany(
+            "INSERT INTO styles VALUES (?, ?, ?)", [(a.audio_id, s, v) for s, v in a.styles]
+        )
+        db.executemany(
+            "INSERT INTO vectors VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    a.audio_id,
+                    kind,
+                    model,
+                    array.shape[-1],
+                    int(np.atleast_2d(array).shape[0]),
+                    pack(array),
+                )
+                for kind, (model, array) in a.vectors.items()
+            ],
+        )
+
+    def forget_missing(self, seen: set[str], under: str) -> int:
+        """Drop the files under a folder that are no longer there. Their analysis stays (the
+        audio may turn up again elsewhere) unless `prune` is run."""
+        gone = [
+            (path,)
+            for (path,) in self.db.execute("SELECT path FROM files")
+            if path.startswith(under) and path not in seen
+        ]
+        self.db.executemany("DELETE FROM files WHERE path = ?", gone)
+        return len(gone)
+
+    def prune(self) -> int:
+        """Drop the analysis of audio that no file holds any more."""
+        cursor = self.db.execute(
+            "DELETE FROM tracks WHERE audio_id NOT IN (SELECT audio_id FROM files)"
+        )
+        return cursor.rowcount
+
+    def commit(self) -> None:
+        self.db.commit()
+
+    # --- reading --------------------------------------------------------------------
+
+    def audio_id_of(self, path_or_id: str) -> str | None:
+        row = self.db.execute(
+            "SELECT audio_id FROM files WHERE path = ? UNION ALL "
+            "SELECT audio_id FROM tracks WHERE audio_id = ? LIMIT 1",
+            (path_or_id, path_or_id),
+        ).fetchone()
+        return row[0] if row else None
+
+    def paths(self) -> dict[str, str]:
+        """audio_id → one of its files."""
+        return dict(self.db.execute("SELECT audio_id, min(path) FROM files GROUP BY audio_id"))
+
+    def measures(self, audio_id: str) -> dict[str, float | str]:
+        rows = self.db.execute(
+            "SELECT name, value, text FROM measures WHERE audio_id = ? ORDER BY name", (audio_id,)
+        )
+        return {name: text if value is None else value for name, value, text in rows}
+
+    def styles(self, audio_id: str) -> list[tuple[str, float]]:
+        return list(
+            self.db.execute(
+                "SELECT style, score FROM styles WHERE audio_id = ? ORDER BY score DESC",
+                (audio_id,),
+            )
+        )
+
+    def vectors(self, kind: str) -> tuple[list[str], list[Floats]]:
+        """Every track's vectors of one kind: the ids, and for each its (rows, dims) array."""
+        ids, arrays = [], []
+        for audio_id, dims, data in self.db.execute(
+            "SELECT v.audio_id, v.dims, v.data FROM vectors v JOIN tracks t USING (audio_id) "
+            "WHERE v.kind = ? AND t.analysis_version = ?",
+            (kind, ANALYSIS_VERSION),
+        ):
+            ids.append(audio_id)
+            arrays.append(unpack(data, dims))
+        return ids, arrays
+
+    def counts(self) -> dict[str, int]:
+        def one(sql: str) -> int:
+            return int(self.db.execute(sql).fetchone()[0])
+
+        return {
+            "tracks": one("SELECT count(*) FROM tracks"),
+            "files": one("SELECT count(*) FROM files"),
+            "failures": one("SELECT count(*) FROM failures"),
+        }
