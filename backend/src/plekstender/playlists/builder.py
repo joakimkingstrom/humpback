@@ -7,9 +7,10 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender.db.models.library import TrackAnalysis
 from plekstender.history.insights import forgotten_keys, long_unheard_keys
 from plekstender.playlists.definition import Definition, Dials, NewAlbums
 from plekstender.playlists.energy import energies, song_energy
@@ -175,6 +176,8 @@ class Song:
     pct: float = 0.0
     # -1 very calm ... 1 fast and loud; None when nothing says (only worked out for the dial).
     energy: float | None = None
+    # -1 very soft ... 1 very heavy; None for a song without a place (as above).
+    heavy: float | None = None
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -256,11 +259,9 @@ async def matching_songs(
         for r in rows.all()
         if _passes(r, d)
     ]
-    if d.dials.energy and d.order == "random":
-        await add_energy(db, server_id, songs)
-        if abs(d.dials.energy) == 2:  # the far ends: not songs clearly the other way
-            way = 1 if d.dials.energy > 0 else -1
-            songs = [s for s in songs if s.energy is None or s.energy * way > -FAR_END]
+    if (d.dials.energy or d.dials.heavy) and d.order == "random":
+        await add_sound(db, server_id, songs)
+        songs = [s for s in songs if not other_way(s, d.dials)]
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
         songs.sort(key=lambda s: (place.get(s.rating_key, len(place)), -s.popularity))
@@ -269,18 +270,51 @@ async def matching_songs(
     return songs
 
 
-async def add_energy(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
-    keys = [k for s in songs for k in (s.rating_key, s.album_key, s.artist_key) if k is not None]
-    found = await energies(db, server_id, keys)
+async def add_sound(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
+    """Give the songs their energy and how heavy they are. Both are a song's place among the
+    library's, from our own analysis of its sound (plekstender.sonic_dials), where it has
+    one. Energy without a place comes from Plex's words for the song, its album and its
+    artist, as it always did; heavy has nothing else to go on."""
+    placed: dict[int, tuple[float | None, float | None]] = {}
+    keys = [s.rating_key for s in songs]
+    for start in range(0, len(keys), 20_000):
+        rows = await db.execute(
+            select(TrackAnalysis.rating_key, TrackAnalysis.energy, TrackAnalysis.heavy).where(
+                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
+                or_(TrackAnalysis.energy.is_not(None), TrackAnalysis.heavy.is_not(None)),
+            )
+        )
+        placed.update({key: (energy, heavy) for key, energy, heavy in rows.all()})
+    rest = [s for s in songs if placed.get(s.rating_key, (None, None))[0] is None]
+    words = await energies(
+        db,
+        server_id,
+        [k for s in rest for k in (s.rating_key, s.album_key, s.artist_key) if k is not None],
+    )
     for s in songs:
-        s.energy = song_energy(
-            found.get(s.rating_key),
-            found.get(s.album_key) if s.album_key is not None else None,
-            found.get(s.artist_key) if s.artist_key is not None else None,
+        energy, s.heavy = placed.get(s.rating_key, (None, None))
+        s.energy = (
+            energy
+            if energy is not None
+            else song_energy(
+                words.get(s.rating_key),
+                words.get(s.album_key) if s.album_key is not None else None,
+                words.get(s.artist_key) if s.artist_key is not None else None,
+            )
         )
 
 
-# A song "clearly the other way" for the far ends of the energy dial.
+def other_way(song: Song, dials: Dials) -> bool:
+    """Whether a far end of the energy or the heavy dial leaves the song out: it's clearly
+    the other way."""
+    for turned, value in ((dials.energy, song.energy), (dials.heavy, song.heavy)):
+        if abs(turned) == 2 and value is not None and value * (1 if turned > 0 else -1) <= -FAR_END:
+            return True
+    return False
+
+
+# A song "clearly the other way" for the far ends of the energy and the heavy dial.
 FAR_END = 0.15
 # How strongly a dial leans: at 2, a song at one end is e^(2 * 2 * LEAN) (about 25 times)
 # likelier than one at the other.
@@ -292,8 +326,7 @@ def weights(songs: list[Song], dials: Dials) -> list[float]:
 
     Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
     songs (the hits or the deep cuts) and half among all of them; rating from your stars
-    (unrated in the middle); energy from its moods, styles and genres (unknown in the
-    middle)."""
+    (unrated in the middle); energy and heavy from its sound (unknown in the middle)."""
     if not dials.any():
         return [1.0] * len(songs)
     overall: dict[int, float] = {}
@@ -310,6 +343,8 @@ def weights(songs: list[Song], dials: Dials) -> list[float]:
             lean += dials.rating * ((s.rating - 5) / 5 if s.rating is not None else 0.0)
         if dials.energy:
             lean += dials.energy * (s.energy or 0.0)
+        if dials.heavy:
+            lean += dials.heavy * (s.heavy or 0.0)
         out.append(math.exp(LEAN * lean))
     return out
 

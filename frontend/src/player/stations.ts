@@ -82,6 +82,7 @@ export function stationLine(st: RadioStation): string {
     st.dials.popularity < 0 ? 'deep cuts' : st.dials.popularity > 0 ? 'the hits' : '',
     (st.dials.rating ?? 0) > 0 ? 'favourites' : '',
     (st.dials.energy ?? 0) < 0 ? 'calm' : (st.dials.energy ?? 0) > 0 ? 'lively' : '',
+    (st.dials.heavy ?? 0) < 0 ? 'soft' : (st.dials.heavy ?? 0) > 0 ? 'heavy' : '',
   ].filter(Boolean)
   return [DJ_NAMES[st.dj], !st.rules.skip ? 'no skips' : '', ...lean].filter(Boolean).join(' · ')
 }

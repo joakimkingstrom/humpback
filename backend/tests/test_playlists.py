@@ -20,6 +20,7 @@ from plekstender.db.models import (
     Playlist,
     SongCover,
     Tag,
+    TrackAnalysis,
     User,
     UserServer,
 )
@@ -381,6 +382,38 @@ async def test_whole_library_and_the_energy_dial(app: FastAPI, plex: FakePlex) -
     assert other <= await dialled(-2) and not radiohead & await dialled(-2)
     # Not at the far end: everything, just likelier one way.
     assert await dialled(1) == set(keys(everything))
+
+
+async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex) -> None:
+    """A track with a place on a dial (from our own analysis) is picked by it, whatever the
+    words say; the heavy dial has only the places to go on."""
+    owner, sid = await owner_with_library(app, plex)
+    everything = set(keys(await preview(owner, sid, whole_library=True, order="popular")))
+    radiohead = keys(await preview(owner, sid, artists=[100], order="popular"))
+    quiet, rest = radiohead[0], set(radiohead[1:])
+
+    async with get_sessionmaker()() as db:
+        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        loud = Tag(server_id=plex_id, kind="mood", name="Aggressive")
+        db.add(loud)
+        await db.flush()
+        db.add(ItemTag(server_id=plex_id, rating_key=100, tag_id=loud.id))
+        # One of the "aggressive" artist's tracks is in fact among the calmest and softest.
+        db.add(
+            TrackAnalysis(
+                server_id=plex_id, rating_key=quiet, audio_id="a", energy=-0.9, heavy=-0.8
+            )
+        )
+        await db.commit()
+
+    async def dialled(**dials: int) -> set[int]:
+        return set(keys(await preview(owner, sid, whole_library=True, dials=dials)))
+
+    assert quiet in await dialled(energy=-2) and not rest & await dialled(energy=-2)
+    assert quiet not in await dialled(energy=2) and rest <= await dialled(energy=2)
+    # Heavy: only the placed track can be clearly the other way.
+    assert await dialled(heavy=2) == everything - {quiet}
+    assert await dialled(heavy=-2) == everything == await dialled(heavy=1)
 
 
 async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
