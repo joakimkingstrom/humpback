@@ -5697,6 +5697,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic/follow/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow Next
+         * @description A new "which follows better?" round (one left unanswered is dropped); nothing when no
+         *     track has both Plex's nearest tracks and ours.
+         */
+        post: operations["follow_next_api_servers__server_id__sonic_follow_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/follow/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow Answer
+         * @description Answer a round, and learn which of the two was ours.
+         */
+        post: operations["follow_answer_api_servers__server_id__sonic_follow__round_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow Results
+         * @description Your "which follows better?" answers so far, overall and by the first track's genre.
+         */
+        get: operations["follow_results_api_servers__server_id__sonic_follow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/heavier/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heavier Next
+         * @description A new "which is heavier?" pair (one left unanswered is dropped); nothing with fewer
+         *     than two analysed tracks.
+         */
+        post: operations["heavier_next_api_servers__server_id__sonic_heavier_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/heavier/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Heavier Answer */
+        post: operations["heavier_answer_api_servers__server_id__sonic_heavier__round_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/heavier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heavier Results
+         * @description The soft-to-heavy dial as your answers have taught it: how often it agrees with answers
+         *     it wasn't taught with, and the tracks it puts at each end.
+         */
+        get: operations["heavier_results_api_servers__server_id__sonic_heavier_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -15677,6 +15797,70 @@ export interface components {
             /** Genres */
             genres: components["schemas"]["SonicGenreOut"][];
         };
+        /** SonicDialSetOut */
+        SonicDialSetOut: {
+            /** Name */
+            name: string;
+            /** Agreement */
+            agreement: number;
+        };
+        /** SonicFollowAnswerOut */
+        SonicFollowAnswerOut: {
+            /**
+             * Ours
+             * @enum {string}
+             */
+            ours: "first" | "second";
+        };
+        /** SonicFollowGenreOut */
+        SonicFollowGenreOut: {
+            /** Genre */
+            genre: string;
+            /** Ours */
+            ours: number;
+            /** Plex */
+            plex: number;
+            /** Neither */
+            neither: number;
+        };
+        /** SonicFollowPickIn */
+        SonicFollowPickIn: {
+            /**
+             * Pick
+             * @enum {string}
+             */
+            pick: "first" | "second" | "neither";
+        };
+        /**
+         * SonicFollowResultOut
+         * @description Your "which follows better?" answers for one of our sets of numbers.
+         */
+        SonicFollowResultOut: {
+            /** By */
+            by: string;
+            /** Ours */
+            ours: number;
+            /** Plex */
+            plex: number;
+            /** Neither */
+            neither: number;
+            /** Genres */
+            genres: components["schemas"]["SonicFollowGenreOut"][];
+        };
+        /**
+         * SonicFollowRoundOut
+         * @description A "which follows better?" round: a track and two that could come next, one picked by
+         *     Plex's analysis and one by ours. Which is which is only told with the answer.
+         */
+        SonicFollowRoundOut: {
+            /** Id */
+            id: number;
+            /** By */
+            by: string;
+            track: components["schemas"]["SonicRoundTrackOut"];
+            first: components["schemas"]["SonicRoundTrackOut"];
+            second: components["schemas"]["SonicRoundTrackOut"];
+        };
         /** SonicGenreOut */
         SonicGenreOut: {
             /** Genre */
@@ -15685,6 +15869,54 @@ export interface components {
             tracks: number;
             /** Overlap */
             overlap: number;
+        };
+        /** SonicHeavierPickIn */
+        SonicHeavierPickIn: {
+            /**
+             * Pick
+             * @enum {string}
+             */
+            pick: "a" | "b" | "same";
+        };
+        /**
+         * SonicHeavierResultOut
+         * @description The soft-to-heavy dial, as your "which is heavier?" answers have taught it so far.
+         */
+        SonicHeavierResultOut: {
+            /** Answers */
+            answers: number;
+            /** Decided */
+            decided: number;
+            /** Needed */
+            needed: number;
+            /** Sets */
+            sets: components["schemas"]["SonicDialSetOut"][];
+            /** Best */
+            best: string | null;
+            /** Heaviest */
+            heaviest: components["schemas"]["SonicRoundTrackOut"][];
+            /** Softest */
+            softest: components["schemas"]["SonicRoundTrackOut"][];
+        };
+        /** SonicHeavierRoundOut */
+        SonicHeavierRoundOut: {
+            /** Id */
+            id: number;
+            a: components["schemas"]["SonicRoundTrackOut"];
+            b: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /** SonicRoundTrackOut */
+        SonicRoundTrackOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
         };
         /**
          * SonicStatusOut
@@ -27379,6 +27611,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SonicCompareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_next_api_servers__server_id__sonic_follow_next_post: {
+        parameters: {
+            query?: {
+                by?: "effnet_track" | "effnet" | "clap";
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicFollowRoundOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_answer_api_servers__server_id__sonic_follow__round_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicFollowPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicFollowAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_results_api_servers__server_id__sonic_follow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicFollowResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heavier_next_api_servers__server_id__sonic_heavier_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicHeavierRoundOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heavier_answer_api_servers__server_id__sonic_heavier__round_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicHeavierPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heavier_results_api_servers__server_id__sonic_heavier_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicHeavierResultOut"];
                 };
             };
             /** @description Validation Error */

@@ -176,6 +176,25 @@ def nearest(data_dir: Path, kind: str, audio_id: str, count: int) -> list[tuple[
     return [(ids[i], float(scores[i])) for i in top]
 
 
+def vectors(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, Any]:
+    """These tracks' numbers of one kind, each scaled to length 1; a track that has none is
+    left out."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return {}
+    try:
+        _ids, index, matrix = _load(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return {}
+    out: dict[str, Any] = {}
+    for audio_id in audio_ids:
+        row = index.get(audio_id)
+        if row is not None:
+            numbers = np.asarray(matrix[row], dtype=np.float32)
+            out[audio_id] = numbers / max(float(np.linalg.norm(numbers)), 1e-9)
+    return out
+
+
 # --- what's known about each track: the database -----------------------------------------
 
 

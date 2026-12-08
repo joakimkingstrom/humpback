@@ -454,3 +454,43 @@ class PlexTrackHarvest(Base):
     asked: Mapped[int]
     neighbours: Mapped[int]
     harvested_at: Mapped[dt.datetime]
+
+
+class SonicFollowRound(Base):
+    """A "which follows better?" round (plekstender.sonic_rounds): a track and two that could
+    come next, one that Plex's analysis picked and one that ours did, shown in an order the
+    listener can't tell them by. Unanswered until `choice` is set."""
+
+    __tablename__ = "sonic_follow_rounds"
+    __table_args__ = (Index("ix_sonic_follow_rounds_user", "user_id", "server_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(32))  # which of our sets of numbers picked
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    plex_key: Mapped[int] = mapped_column(BigInteger)
+    ours_key: Mapped[int] = mapped_column(BigInteger)
+    plex_first: Mapped[bool]
+    genres: Mapped[list[Any]] = mapped_column(JSONB, default=list)  # the first track's artist's
+    choice: Mapped[str | None] = mapped_column(String(16))  # plex | ours | neither
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
+class SonicHeavierRound(Base):
+    """A "which is heavier?" round: two tracks, and which one the listener called heavier.
+    The answers teach the soft-to-heavy dial, so they're kept by the audio itself as well,
+    which outlives Plex's keys."""
+
+    __tablename__ = "sonic_heavier_rounds"
+    __table_args__ = (Index("ix_sonic_heavier_rounds_user", "user_id", "server_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    a_key: Mapped[int] = mapped_column(BigInteger)
+    b_key: Mapped[int] = mapped_column(BigInteger)
+    a_audio: Mapped[str] = mapped_column(Text)
+    b_audio: Mapped[str] = mapped_column(Text)
+    choice: Mapped[str | None] = mapped_column(String(16))  # a | b | same
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
