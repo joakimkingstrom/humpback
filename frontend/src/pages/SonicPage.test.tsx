@@ -108,6 +108,8 @@ beforeEach(() => {
           return json(dial)
         case '/api/servers/1/sonic/heavier/next':
           return json({ id: 9, a: track(300, 'Radiohead', 'Paranoid Android'), b: track(304, 'Portishead', 'Glory Box') })
+        case '/api/servers/1/player/tracks/305/levels':
+          return json({ levels: [-30, -12, -8, -20] })
         case '/api/servers/1/sonic/heavier/9':
           return json(null, 204)
       }
@@ -170,7 +172,9 @@ it('keeps the two picks nameless until the round is answered', async () => {
   expect(within(card).getByText('The first')).toBeInTheDocument()
   expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Equally good' })).toBeInTheDocument()
-  // Each has a bar to move about in it: let go of, the track plays on from there.
+  // Each has a bar to move about in it, with the track's curve where Plex has one: let go
+  // of, the track plays on from there.
+  await waitFor(() => expect(within(card).getAllByTestId('seek-curve')).toHaveLength(1))
   const bar = within(card).getByRole('slider', { name: 'Position in the second track' })
   expect(bar).toHaveValue('96') // (where its clip starts: 40% in)
   fireEvent.change(bar, { target: { value: '60' } })
