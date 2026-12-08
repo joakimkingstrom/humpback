@@ -164,6 +164,10 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert found["a"]["rating_key"] != found["b"]["rating_key"]
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "a"})).status_code == 204
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
+    # Rock of every kind only: Portishead's Glory Box (trip hop) is never asked about.
+    for _ in range(12):
+        pair = (await post(owner, f"{url}/next")).json()
+        assert 304 not in (pair["a"]["rating_key"], pair["b"]["rating_key"])
     found = (await post(owner, f"{url}/next")).json()
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "same"})).status_code == 204
     await post(owner, f"{url}/next")  # (left unanswered: not counted)

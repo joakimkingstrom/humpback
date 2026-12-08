@@ -441,7 +441,7 @@ function Heavier({ serverId }: { serverId: number }) {
   return (
     <Card title="3. Which is heavier?" action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
-        Two tracks; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when it agrees with{' '}
+        Two tracks, both rock of some kind; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when it agrees with{' '}
         {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}

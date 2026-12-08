@@ -7,11 +7,11 @@ in each one's list of nearest tracks, never by the first track's own artist (any
 are full of those, and they'd say nothing), and never the same track. The first track is
 drawn with a lean towards ones the listener has played and rated: easier to judge.
 
-**Which is heavier?** Two tracks, and the listener says which is heavier (or that they're
-about the same). The answers teach a dial: a weight for each of the analysis's numbers, so
-that any track gets a place between soft and heavy. How good the dial is, is how often it
-agrees with answers it wasn't taught with. Several sets of numbers are tried, and the best is
-the dial."""
+**Which is heavier?** Two tracks, both rock of some kind, and the listener says which is
+heavier (or that they're about the same). The answers teach a dial: a weight for each of the
+analysis's numbers, so that any track gets a place between soft and heavy. How good the dial
+is, is how often it agrees with answers it wasn't taught with. Several sets of numbers are
+tried, and the best is the dial."""
 
 from __future__ import annotations
 
@@ -487,16 +487,59 @@ async def _numbers(
     return measures, await asyncio.to_thread(read)
 
 
-async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
-    """Analysed tracks drawn at random: (rating key, audio), each audio once."""
-    rows = await db.execute(
-        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
-        .where(TrackAnalysis.server_id == server_id)
-        .group_by(TrackAnalysis.audio_id)
-        .order_by(func.random())
-        .limit(count)
+# The dial is for rock of every kind, soft to heavy. An artist's genres run wide (a pop
+# artist has "Rock" among forty), so an artist counts when at least one in ROCK_SHARE of its
+# genres has one of these words in it. ("Pop Rock" doesn't count: it's on most pop artists.)
+ROCK = (
+    r"\m(rock|krautrock|metal|punk|grunge|hardcore|emo|screamo|shoegaze|metalcore|deathcore"
+    r"|grindcore|djent|heavy psych)\M"
+)
+NOT_ROCK = ("pop rock",)
+ROCK_SHARE = 4
+
+
+def _rock() -> Any:
+    """Whether a track's artist plays some kind of rock, by the artist's genres."""
+    genres = (
+        select(func.count())
+        .select_from(ItemTag)
+        .join(Tag, Tag.id == ItemTag.tag_id)
+        .where(
+            ItemTag.server_id == Track.server_id,
+            ItemTag.rating_key == Track.artist_rating_key,
+            Tag.kind == "genre",
+        )
     )
-    return [(key, audio) for key, audio in rows]
+    rock = genres.where(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
+    return and_(
+        rock.scalar_subquery() > 0,
+        rock.scalar_subquery() * ROCK_SHARE >= genres.scalar_subquery(),
+    )
+
+
+async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
+    """Analysed tracks drawn at random: (rating key, audio), each audio once. Rock of every
+    kind only; a library with next to none of it gives any track."""
+    for only in (_rock(), None):
+        query = (
+            select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+            .where(TrackAnalysis.server_id == server_id)
+            .group_by(TrackAnalysis.audio_id)
+            .order_by(func.random())
+            .limit(count)
+        )
+        if only is not None:
+            query = query.join(
+                Track,
+                and_(
+                    Track.server_id == TrackAnalysis.server_id,
+                    Track.rating_key == TrackAnalysis.rating_key,
+                ),
+            ).where(only)
+        found = [(key, audio) for key, audio in await db.execute(query)]
+        if len(found) >= 2:
+            return found
+    return found
 
 
 async def next_heavier(
