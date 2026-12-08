@@ -61,7 +61,9 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
     assert answer.status_code == 404
 
     ours = "first" if again["first"]["title"] == "Secret Song" else "second"
-    answer = await post(owner, f"{url}/{again['id']}", json={"pick": ours})
+    theirs = "second" if ours == "first" else "first"
+    # (Plex's pick flagged as an odd one, though it's ours that's answered with.)
+    answer = await post(owner, f"{url}/{again['id']}", json={"pick": ours, "odd": [theirs]})
     assert answer.json() == {"ours": ours}
     assert (await post(owner, f"{url}/{again['id']}", json={"pick": ours})).status_code == 409
 
@@ -81,6 +83,10 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
         1,
     )
     assert result["genres"] == []  # (too few answers for a genre of its own)
+    assert (result["ours_odd"], result["plex_odd"]) == (0, 1)
+    (odd,) = result["odd"]
+    assert (odd["whose"], odd["track"]["title"]) == ("plex", "Paranoid Android")
+    assert odd["pick"]["title"] != "Secret Song"
     async with get_sessionmaker()() as db:
         user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
         server_id = await _folder()

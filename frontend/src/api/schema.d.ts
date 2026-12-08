@@ -15843,6 +15843,11 @@ export interface components {
              * @enum {string}
              */
             pick: "first" | "second" | "both" | "neither";
+            /**
+             * Odd
+             * @default []
+             */
+            odd: ("first" | "second")[];
         };
         /**
          * SonicFollowResultOut
@@ -15861,6 +15866,12 @@ export interface components {
             neither: number;
             /** Genres */
             genres: components["schemas"]["SonicFollowGenreOut"][];
+            /** Ours Odd */
+            ours_odd: number;
+            /** Plex Odd */
+            plex_odd: number;
+            /** Odd */
+            odd: components["schemas"]["SonicOddPickOut"][];
         };
         /**
          * SonicFollowRoundOut
@@ -15919,6 +15930,19 @@ export interface components {
             id: number;
             a: components["schemas"]["SonicRoundTrackOut"];
             b: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /**
+         * SonicOddPickOut
+         * @description A pick flagged as an odd one: whose it was, and after which track.
+         */
+        SonicOddPickOut: {
+            /**
+             * Whose
+             * @enum {string}
+             */
+            whose: "ours" | "plex";
+            track: components["schemas"]["SonicRoundTrackOut"];
+            pick: components["schemas"]["SonicRoundTrackOut"];
         };
         /**
          * SonicPairOut

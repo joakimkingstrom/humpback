@@ -48,6 +48,8 @@ PLACES = 3
 SEEDS_TRIED = 12
 # A genre needs this many answers before it's shown on its own.
 GENRE_LEAST = 10
+# The latest picks flagged as odd that are listed.
+ODD_SHOWN = 30
 
 
 def _known() -> Any:
@@ -224,6 +226,11 @@ class FollowResult:
     overall: Tally = field(default_factory=Tally)
     # (genre, tally), the genres with the most answers first.
     genres: list[tuple[str, Tally]] = field(default_factory=list)
+    # Picks the listener flagged as odd: how many of each side's, and the latest of them as
+    # (whose: "ours" or "plex", the first track, the pick), the newest first.
+    ours_odd: int = 0
+    plex_odd: int = 0
+    odd: list[tuple[str, int, int]] = field(default_factory=list)
 
 
 async def follow_results(
@@ -232,16 +239,28 @@ async def follow_results(
     """This listener's answers so far, for each of our sets of numbers they were asked about."""
     by_kind: dict[str, FollowResult] = {}
     genres: dict[str, dict[str, Tally]] = defaultdict(lambda: defaultdict(Tally))
-    for kind, choice, names in await db.execute(
-        select(SonicFollowRound.kind, SonicFollowRound.choice, SonicFollowRound.genres).where(
+    for found in await db.scalars(
+        select(SonicFollowRound)
+        .where(
             SonicFollowRound.user_id == user_id,
             SonicFollowRound.server_id == server_id,
             SonicFollowRound.choice.is_not(None),
         )
+        .order_by(SonicFollowRound.id.desc())
     ):
-        by_kind.setdefault(kind, FollowResult(kind)).overall.add(choice)
-        for name in names:
-            genres[kind][name].add(choice)
+        kind = found.kind
+        result = by_kind.setdefault(kind, FollowResult(kind))
+        result.overall.add(found.choice or "")
+        for name in found.genres:
+            genres[kind][name].add(found.choice or "")
+        result.ours_odd += found.ours_odd
+        result.plex_odd += found.plex_odd
+        for whose, flagged, pick in (
+            ("ours", found.ours_odd, found.ours_key),
+            ("plex", found.plex_odd, found.plex_key),
+        ):
+            if flagged and len(result.odd) < ODD_SHOWN:
+                result.odd.append((whose, found.rating_key, pick))
     for kind, result in by_kind.items():
         result.genres = sorted(
             ((g, t) for g, t in genres[kind].items() if t.answers >= genre_least),

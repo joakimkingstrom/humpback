@@ -25,6 +25,7 @@ from plekstender.api.schemas import (
     SonicHeavierPickIn,
     SonicHeavierResultOut,
     SonicHeavierRoundOut,
+    SonicOddPickOut,
     SonicPairOut,
     SonicRoundTrackOut,
     SonicStatusOut,
@@ -271,6 +272,8 @@ async def follow_answer(
         found.choice = body.pick
     else:
         found.choice = "plex" if body.pick == plex else "ours"
+    found.plex_odd = plex in body.odd
+    found.ours_odd = ("second" if found.plex_first else "first") in body.odd
     await db.commit()
     return SonicFollowAnswerOut(ours="second" if found.plex_first else "first")
 
@@ -279,6 +282,9 @@ async def follow_answer(
 async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[SonicFollowResultOut]:
     """Your "which follows better?" answers so far, overall and by the first track's genre."""
     us = await _owner(db, user, server_id)
+    results = await sonic_rounds.follow_results(db, user.id, us.server_id)
+    keys = sorted({key for result in results for _, *both in result.odd for key in both})
+    tracks = {t.rating_key: t for t in await _tracks(db, us.server_id, keys)}
     return [
         SonicFollowResultOut(
             by=result.kind,
@@ -292,8 +298,15 @@ async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[Sonic
                 )
                 for g, t in result.genres
             ],
+            ours_odd=result.ours_odd,
+            plex_odd=result.plex_odd,
+            odd=[
+                SonicOddPickOut(whose=whose, track=tracks[first], pick=tracks[pick])
+                for whose, first, pick in result.odd
+                if first in tracks and pick in tracks
+            ],
         )
-        for result in await sonic_rounds.follow_results(db, user.id, us.server_id)
+        for result in results
     ]
 
 

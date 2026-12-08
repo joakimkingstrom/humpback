@@ -457,6 +457,8 @@ class SonicFollowRoundOut(BaseModel):
 class SonicFollowPickIn(BaseModel):
     # "both": equally good; "neither": neither follows well, or can't say.
     pick: Literal["first", "second", "both", "neither"]
+    # The picks flagged as odd ones, whatever the answer.
+    odd: list[Literal["first", "second"]] = []
 
 
 class SonicFollowAnswerOut(BaseModel):
@@ -471,6 +473,14 @@ class SonicFollowGenreOut(BaseModel):
     neither: int
 
 
+class SonicOddPickOut(BaseModel):
+    """A pick flagged as an odd one: whose it was, and after which track."""
+
+    whose: Literal["ours", "plex"]
+    track: SonicRoundTrackOut
+    pick: SonicRoundTrackOut
+
+
 class SonicFollowResultOut(BaseModel):
     """Your "which follows better?" answers for one of our sets of numbers."""
 
@@ -480,6 +490,10 @@ class SonicFollowResultOut(BaseModel):
     both: int
     neither: int
     genres: list[SonicFollowGenreOut]
+    # Picks flagged as odd: how many of each side's, and the latest of them.
+    ours_odd: int
+    plex_odd: int
+    odd: list[SonicOddPickOut]
 
 
 class SonicHeavierRoundOut(BaseModel):
