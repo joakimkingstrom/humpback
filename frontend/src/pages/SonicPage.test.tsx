@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { playClip } from '../audio'
 import { SonicPage } from './SonicPage'
 
 vi.mock('../audio', () => ({
   playClip: vi.fn(async () => undefined),
   stopAudio: vi.fn(),
+  seekAudio: vi.fn(),
+  useAudioPosition: () => null,
   unlockAudio: vi.fn(),
   useAudio: () => ({ key: null, status: 'idle', error: null }),
   playTrack: vi.fn(),
@@ -154,6 +157,12 @@ it('keeps the two picks nameless until the round is answered', async () => {
   expect(within(card).getByText('The first')).toBeInTheDocument()
   expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Equally good' })).toBeInTheDocument()
+  // Each has a bar to move about in it: let go of, the track plays on from there.
+  const bar = within(card).getByRole('slider', { name: 'Position in the second track' })
+  expect(bar).toHaveValue('96') // (where its clip starts: 40% in)
+  fireEvent.change(bar, { target: { value: '60' } })
+  fireEvent.pointerUp(bar)
+  expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:305', expect.objectContaining({ start_ms: 60_000 }), undefined)
   fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
   // Answered: what they were, and whose pick each was.
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()

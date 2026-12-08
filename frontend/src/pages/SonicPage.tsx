@@ -16,7 +16,8 @@ import {
   type SonicKind,
   type SonicTrack,
 } from '../api/sonic'
-import { playClip, stopAudio } from '../audio'
+import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
+import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
 import { Segmented } from '../components/Segmented'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
@@ -54,18 +55,43 @@ function name(track: SonicTrack): string {
   return track.artist ? `${track.artist} · ${track.title}` : track.title
 }
 
-/** Play a stretch from the middle of a track, where it's most itself (not its intro). */
-function playMiddle(serverId: number, track: SonicTrack) {
-  const start = track.duration_ms ? Math.max(0, Math.min(track.duration_ms * 0.4, track.duration_ms - CLIP_SECONDS * 1000)) : 30_000
+/** Where a track's clip starts: in its middle, where it's most itself (not its intro). */
+function middle(track: SonicTrack): number {
+  return track.duration_ms ? Math.max(0, Math.min(track.duration_ms * 0.4, track.duration_ms - CLIP_SECONDS * 1000)) : 30_000
+}
+
+/** Play a track from `startMs`: for `seconds`, or until it's stopped. */
+function playFrom(serverId: number, track: SonicTrack, startMs: number, seconds?: number) {
   void playClip(
     `track:${serverId}:${track.rating_key}`,
-    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(start), quiet_intro: false },
-    CLIP_SECONDS,
+    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(startMs), quiet_intro: false },
+    seconds,
   ).catch(() => undefined)
 }
 
 function Listen({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
-  return <PlayButton serverId={serverId} ratingKey={track.rating_key} title={label} onPlay={() => playMiddle(serverId, track)} />
+  return (
+    <PlayButton
+      serverId={serverId}
+      ratingKey={track.rating_key}
+      title={label}
+      onPlay={() => playFrom(serverId, track, middle(track), CLIP_SECONDS)}
+    />
+  )
+}
+
+/** A bar to move about in a round's track: it plays on from wherever it's let go of. */
+function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
+  const at = useAudioPosition(`track:${serverId}:${track.rating_key}`)
+  if (!track.duration_ms) return null
+  return (
+    <SeekBar
+      label={`Position in ${label}`}
+      seconds={at ?? middle(track) / 1000}
+      length={track.duration_ms / 1000}
+      onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
+    />
+  )
 }
 
 function percent(share: number): string {
@@ -226,9 +252,10 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <Listen serverId={serverId} track={round.track} label={name(round.track)} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-muted">After</p>
               <p className="truncate font-medium">{name(round.track)}</p>
+              <Seek serverId={serverId} track={round.track} label={name(round.track)} />
             </div>
           </div>
           {(['first', 'second'] as const).map((which) => (
@@ -236,6 +263,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               <Listen serverId={serverId} track={round[which]} label={`the ${which} track`} />
               <div className="min-w-0 flex-1">
                 <p className="truncate">{ours === null ? (which === 'first' ? 'The first' : 'The second') : name(round[which])}</p>
+                <Seek serverId={serverId} track={round[which]} label={`the ${which} track`} />
               </div>
               {who(which) && <Badge tone={ours === which ? 'accent' : 'muted'}>{who(which)}</Badge>}
             </div>
@@ -365,6 +393,7 @@ function Heavier({ serverId }: { serverId: number }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{name(round[which])}</p>
                 {round[which].album && <p className="truncate text-xs text-muted">{round[which].album}</p>}
+                <Seek serverId={serverId} track={round[which]} label={name(round[which])} />
               </div>
               <Button busy={busy} onClick={() => pick(which)}>
                 Heavier
