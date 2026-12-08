@@ -65,12 +65,17 @@ beforeEach(() => {
         case '/api/servers/1/sonic/compare':
           return json({
             by: 'effnet_track',
-            depth: 20,
+            depth: 5,
             tracks: 400,
             overlap: 0.31,
             plex_same_artist: 0.4,
             ours_same_artist: 0.2,
             genres: [{ genre: 'Doom Metal', tracks: 40, overlap: 0.52 }],
+            pairs: [
+              { one: 'plex', other: 'effnet_track', overlap: 0.31 },
+              { one: 'plex', other: 'clap', overlap: 0.22 },
+              { one: 'effnet_track', other: 'clap', overlap: 0.47 },
+            ],
           })
         case '/api/servers/1/sonic/follow':
           return json([
@@ -142,8 +147,10 @@ it('shows how much is analysed, and the overlap when asked', async () => {
   expect(await screen.findByText('250 of 1,000')).toBeInTheDocument()
   expect(screen.getByText(/2 files couldn’t be read/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Work it out' }))
-  expect(await screen.findByText('31%')).toBeInTheDocument()
+  expect((await screen.findAllByText('31%'))[0]).toBeInTheDocument() // (the headline; also its row among the pairs)
   expect(screen.getByText('Doom Metal')).toBeInTheDocument()
+  // Every two of them.
+  expect(within(screen.getByText('EffNet, by track and CLAP').closest('tr')!).getByText('47%')).toBeInTheDocument()
 })
 
 it('keeps the two picks nameless until the round is answered', async () => {

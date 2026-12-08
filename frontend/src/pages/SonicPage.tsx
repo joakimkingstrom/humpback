@@ -35,6 +35,10 @@ const KIND_TIPS: Record<SonicKind, string> = {
   effnet: 'Discogs-EffNet’s general numbers, which its styles are read from.',
   clap: 'CLAP’s numbers: the model that matches sound to descriptions in words.',
 }
+/** One of those compared, by name: Plex, or one of our sets of numbers. */
+function source(name: string): string {
+  return name === 'plex' ? 'Plex' : (KINDS.find(([kind]) => kind === name)?.[1] ?? name)
+}
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to Plex’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
@@ -158,8 +162,9 @@ function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
   return (
     <Card title="1. How much they agree">
       <p className="mb-3 text-sm text-muted">
-        For tracks whose nearest tracks were taken from Plex: of Plex’s 20 nearest, the share that’s among our 20 nearest too. A low number
-        means different, not worse; the listening below says which is better.
+        For tracks whose nearest tracks were taken from Plex: of Plex’s 5 nearest, the share that’s among our 5 nearest too, and the same
+        between every two of them. Only analysed tracks count, and a track of which Plex knows fewer than 5 is left out. A low number means
+        different, not worse; the listening below says which is better.
       </p>
       {!asked ? (
         <Button onClick={() => setAsked(true)}>Work it out</Button>
@@ -178,6 +183,26 @@ function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
           <p className="text-muted">
             By the track’s own artist: {percent(found.plex_same_artist)} of Plex’s nearest, {percent(found.ours_same_artist)} of ours.
           </p>
+          {found.pairs.length > 1 && (
+            <table className="w-full max-w-md text-left tabular-nums">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="py-1 font-medium">Between</th>
+                  <th className="py-1 text-right font-medium">Agree</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {found.pairs.map((p) => (
+                  <tr key={`${p.one}-${p.other}`}>
+                    <td className="py-1">
+                      {source(p.one)} and {source(p.other)}
+                    </td>
+                    <td className="py-1 text-right">{percent(p.overlap)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {found.genres.length > 0 && (
             <table className="w-full max-w-md text-left tabular-nums">
               <thead className="text-xs text-muted">

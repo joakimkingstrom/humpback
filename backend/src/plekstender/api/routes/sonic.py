@@ -25,6 +25,7 @@ from plekstender.api.schemas import (
     SonicHeavierPickIn,
     SonicHeavierResultOut,
     SonicHeavierRoundOut,
+    SonicPairOut,
     SonicRoundTrackOut,
     SonicStatusOut,
     SoundsLikeOut,
@@ -160,11 +161,11 @@ async def compare_with_plex(
     user: UserDep,
     settings: SettingsDep,
     by: Kind = "effnet_track",
-    depth: Annotated[int, Query(ge=1, le=40)] = 20,
+    depth: Annotated[int, Query(ge=1, le=40)] = 5,
     sample: Annotated[int, Query(ge=1, le=5000)] = 500,
 ) -> SonicCompareOut:
-    """How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
-    and by genre: for the server's owner."""
+    """How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+    overall and by genre, and how much every two of them agree: for the server's owner."""
     us = await get_user_server(db, user, server_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
@@ -179,6 +180,7 @@ async def compare_with_plex(
         plex_same_artist=found.plex_same_artist,
         ours_same_artist=found.ours_same_artist,
         genres=[SonicGenreOut(genre=g, tracks=n, overlap=o) for g, n, o in found.genres],
+        pairs=[SonicPairOut(one=a, other=b, overlap=o) for a, b, o in found.pairs],
     )
 
 

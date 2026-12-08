@@ -5685,8 +5685,8 @@ export interface paths {
         };
         /**
          * Compare With Plex
-         * @description How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
-         *     and by genre: for the server's owner.
+         * @description How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+         *     overall and by genre, and how much every two of them agree: for the server's owner.
          */
         get: operations["compare_with_plex_api_servers__server_id__sonic_compare_get"];
         put?: never;
@@ -15796,6 +15796,8 @@ export interface components {
             ours_same_artist: number;
             /** Genres */
             genres: components["schemas"]["SonicGenreOut"][];
+            /** Pairs */
+            pairs: components["schemas"]["SonicPairOut"][];
         };
         /** SonicDialSetOut */
         SonicDialSetOut: {
@@ -15908,6 +15910,18 @@ export interface components {
             id: number;
             a: components["schemas"]["SonicRoundTrackOut"];
             b: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /**
+         * SonicPairOut
+         * @description How much two of them agree: "plex", or one of our sets of numbers.
+         */
+        SonicPairOut: {
+            /** One */
+            one: string;
+            /** Other */
+            other: string;
+            /** Overlap */
+            overlap: number;
         };
         /** SonicRoundTrackOut */
         SonicRoundTrackOut: {

@@ -411,6 +411,14 @@ class SonicGenreOut(BaseModel):
     overlap: float
 
 
+class SonicPairOut(BaseModel):
+    """How much two of them agree: "plex", or one of our sets of numbers."""
+
+    one: str
+    other: str
+    overlap: float
+
+
 class SonicCompareOut(BaseModel):
     """Our analysis against Plex's, for tracks whose nearest were taken from Plex."""
 
@@ -423,6 +431,8 @@ class SonicCompareOut(BaseModel):
     plex_same_artist: float
     ours_same_artist: float
     genres: list[SonicGenreOut]
+    # Every two of Plex's and our sets of numbers: the share of their nearest in common.
+    pairs: list[SonicPairOut]
 
 
 class SonicRoundTrackOut(BaseModel):

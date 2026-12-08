@@ -1,9 +1,12 @@
 """Our sonic analysis measured against Plex's: for tracks whose nearest tracks were taken from
-Plex (plekstender.sonic_tracks), how many of Plex's nearest are also ours, overall and for
-each genre. The first of the three measurements that decide whether ours is good enough.
+Plex (plekstender.sonic_tracks), how many of Plex's few nearest are also ours, overall and for
+each genre; and the same between every two of them, Plex's and each of our sets of numbers.
+The first of the three measurements that decide whether ours is good enough.
 
-Only tracks both know are compared: Plex's list is cut down to analysed tracks, and ours is
-searched among the server's analysed tracks. On a big library a sample of the tracks is used."""
+Only tracks all of them know are compared: Plex's list is cut down to analysed tracks, and
+ours are searched among the server's analysed tracks. Each names the same number of tracks:
+a track of which Plex knows fewer analysed ones than that is left out. On a big library a
+sample of the tracks is used."""
 
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ import asyncio
 import random
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +43,9 @@ class Comparison:
     ours_same_artist: float = 0.0
     # (genre, tracks, overlap), the genres with the most tracks first.
     genres: list[tuple[str, int, float]] = field(default_factory=list)
+    # (one, the other, the share of their nearest they have in common): "plex" and each of
+    # our sets of numbers, every two of them.
+    pairs: list[tuple[str, str, float]] = field(default_factory=list)
 
 
 def _ours(
@@ -86,7 +93,7 @@ async def compare(
     server_id: int,
     kind: str,
     *,
-    depth: int = 20,
+    depth: int = 5,
     sample: int = 500,
     genre_least: int = 20,
 ) -> Comparison:
@@ -137,9 +144,13 @@ async def compare(
     key_of: dict[str, int] = {}
     for key, audio_id in sorted(analysed.items(), reverse=True):
         key_of[audio_id] = key  # (the lowest key of each audio)
-    ours_by_audio = await asyncio.to_thread(
-        _ours, data_dir, kind, sorted(key_of), [analysed[key] for _, key in asked], depth
-    )
+    asked_audio = [analysed[key] for _, key in asked]
+    by_kind: dict[str, dict[str, list[str]]] = {}
+    for one in dict.fromkeys((kind, *sonic_file.KINDS)):
+        found = await asyncio.to_thread(_ours, data_dir, one, sorted(key_of), asked_audio, depth)
+        if found:
+            by_kind[one] = found
+    ours_by_audio = by_kind.get(kind, {})
 
     genres: dict[int, list[str]] = defaultdict(list)
     wanted_artists = {artists.get(key) for _, key in asked} - {None}
@@ -158,19 +169,25 @@ async def compare(
     same_plex: list[float] = []
     same_ours: list[float] = []
     by_genre: dict[str, list[float]] = defaultdict(list)
+    shared: dict[tuple[str, str], list[float]] = defaultdict(list)
     for _, key in asked:
         theirs = plex.get(key)
         ours = ours_by_audio.get(analysed[key])
-        if not theirs or not ours:
+        # (Each names as many as the other: fewer than that from Plex, and it's left out.)
+        if not theirs or not ours or len(theirs) != len(ours):
             continue
-        ours_audio = set(ours[: len(theirs)])
+        ours_audio = set(ours)
         overlap = sum(analysed[k] in ours_audio for k in theirs) / len(theirs)
         overlaps.append(overlap)
+        named = {"plex": {analysed[k] for k in theirs}}
+        for one, lists in by_kind.items():
+            if len(lists.get(analysed[key], [])) == len(theirs):
+                named[one] = set(lists[analysed[key]])
+        for a, b in combinations(named, 2):
+            shared[a, b].append(len(named[a] & named[b]) / len(theirs))
         by = artists.get(key)
         same_plex.append(sum(artists.get(k) == by for k in theirs) / len(theirs))
-        same_ours.append(
-            sum(artists.get(key_of[a]) == by for a in ours[: len(theirs)]) / len(theirs)
-        )
+        same_ours.append(sum(artists.get(key_of[a]) == by for a in ours) / len(theirs))
         for genre in genres.get(by or -1, []):
             by_genre[genre].append(overlap)
     if not overlaps:
@@ -192,4 +209,5 @@ async def compare(
             ),
             key=lambda item: (-item[1], item[0]),
         ),
+        pairs=[(a, b, mean(values)) for (a, b), values in shared.items()],
     )
