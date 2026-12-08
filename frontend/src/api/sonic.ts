@@ -45,11 +45,11 @@ export function useNextFollow(serverId: number) {
 export function useAnswerFollow(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, pick }: { id: number; pick: Schemas['SonicFollowPickIn']['pick'] }) =>
+    mutationFn: ({ id, pick, odd }: { id: number; pick: Schemas['SonicFollowPickIn']['pick']; odd: ('first' | 'second')[] }) =>
       unwrap(
         api.POST('/api/servers/{server_id}/sonic/follow/{round_id}', {
           params: { path: { server_id: serverId, round_id: id } },
-          body: { pick },
+          body: { pick, odd },
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, 'follow'] }),

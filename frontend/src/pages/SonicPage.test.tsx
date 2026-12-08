@@ -92,6 +92,9 @@ beforeEach(() => {
               both: 2,
               neither: 1,
               genres: [{ genre: 'Rock', ours: 6, plex: 2, both: 2, neither: 1 }],
+              ours_odd: 0,
+              plex_odd: 1,
+              odd: [{ whose: 'plex', track: track(300, 'Radiohead', 'Lucky'), pick: track(310, 'ABBA', 'Waterloo') }],
             },
           ])
         case '/api/servers/1/sonic/follow/next':
@@ -167,6 +170,8 @@ it('keeps the two picks nameless until the round is answered', async () => {
   // The answers so far.
   expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
   expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
+  expect(within(card).getByText('Odd picks: ours 0 · Plex’s 1')).toBeInTheDocument()
+  expect(within(card).getByText(/ABBA · Waterloo after Radiohead · Lucky/)).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
   expect(await within(card).findByText('Radiohead · Paranoid Android')).toBeInTheDocument()
   expect(within(card).getByText('The first')).toBeInTheDocument()
@@ -180,6 +185,8 @@ it('keeps the two picks nameless until the round is answered', async () => {
   fireEvent.change(bar, { target: { value: '60' } })
   fireEvent.pointerUp(bar)
   expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:305', expect.objectContaining({ start_ms: 60_000 }), undefined)
+  // A pick can be flagged as an odd one, while it's still nameless.
+  fireEvent.click(within(card).getByRole('button', { name: 'Flag the first track as an odd pick' }))
   fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
   // Answered: what they were, and whose pick each was.
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
@@ -188,7 +195,7 @@ it('keeps the two picks nameless until the round is answered', async () => {
   const row = (text: string) => within(within(card).getByText(text).parentElement!.parentElement!)
   expect(row('Secret Band · Secret Song').getByText('Ours')).toBeInTheDocument()
   expect(row('Portishead · Glory Box').getByText('Plex’s')).toBeInTheDocument()
-  expect(posted.find((p) => p.path === '/api/servers/1/sonic/follow/7')?.body).toEqual({ pick: 'first' })
+  expect(posted.find((p) => p.path === '/api/servers/1/sonic/follow/7')?.body).toEqual({ pick: 'first', odd: ['first'] })
   expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument()
 })
 

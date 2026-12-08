@@ -474,6 +474,9 @@ class SonicFollowRound(Base):
     plex_first: Mapped[bool]
     genres: Mapped[list[Any]] = mapped_column(JSONB, default=list)  # the first track's artist's
     choice: Mapped[str | None] = mapped_column(String(16))  # plex | ours | both | neither
+    # Flagged by the listener as an odd pick, whatever they answered.
+    plex_odd: Mapped[bool] = mapped_column(default=False, server_default="false")
+    ours_odd: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

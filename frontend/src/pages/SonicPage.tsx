@@ -21,7 +21,9 @@ import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
 import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
 import { useConfirm } from '../components/Confirm'
+import { iconButton } from '../components/looks'
 import { Segmented } from '../components/Segmented'
+import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
@@ -99,6 +101,35 @@ function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack;
       levels={levels.data}
       onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
     />
+  )
+}
+
+/** Flag one of a round's picks as an odd one (whatever the answer): until it's answered. */
+function OddFlag({ on, label, locked, onChange }: { on: boolean; label: string; locked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Tooltip content={on ? 'Flagged as an odd pick' : 'Flag as an odd pick'}>
+      <button
+        type="button"
+        aria-label={`Flag ${label} as an odd pick`}
+        aria-pressed={on}
+        disabled={locked}
+        onClick={() => onChange(!on)}
+        className={`${iconButton} ${on ? 'text-accent! disabled:opacity-100!' : ''}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill={on ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M5 22V4M5 4h13l-3 4.5 3 4.5H5" />
+        </svg>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -272,9 +303,12 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   const [nothing, setNothing] = useState(false)
   // Once answered: which of the two was ours.
   const [ours, setOurs] = useState<'first' | 'second' | null>(null)
+  // The picks flagged as odd ones, sent with the answer.
+  const [odd, setOdd] = useState<('first' | 'second')[]>([])
   const deal = () => {
     stopAudio()
     setOurs(null)
+    setOdd([])
     next.mutate(by, {
       onSuccess: (found) => {
         setRound(found ?? null)
@@ -285,7 +319,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   const pick = (which: 'first' | 'second' | 'both' | 'neither') => {
     if (!round) return
     stopAudio()
-    answer.mutate({ id: round.id, pick: which }, { onSuccess: (found) => setOurs(found.ours) })
+    answer.mutate({ id: round.id, pick: which, odd }, { onSuccess: (found) => setOurs(found.ours) })
   }
   const mine = results.data?.find((r) => r.by === by)
   // Neither says nothing about ours against Plex's; a tie that's good does.
@@ -326,6 +360,12 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
                 <p className="truncate">{ours === null ? (which === 'first' ? 'The first' : 'The second') : name(round[which])}</p>
                 <Seek serverId={serverId} track={round[which]} label={`the ${which} track`} />
               </div>
+              <OddFlag
+                on={odd.includes(which)}
+                label={`the ${which} track`}
+                locked={ours !== null}
+                onChange={(on) => setOdd(on ? [...odd, which] : odd.filter((o) => o !== which))}
+              />
               {who(which) && <Badge tone={ours === which ? 'accent' : 'muted'}>{who(which)}</Badge>}
             </div>
           ))}
@@ -365,6 +405,20 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               </span>
             )}
           </p>
+          {mine.ours_odd + mine.plex_odd > 0 && (
+            <div>
+              <p className="tabular-nums">
+                Odd picks: ours {formatCount(mine.ours_odd)} · Plex’s {formatCount(mine.plex_odd)}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-muted">
+                {mine.odd.map((o, i) => (
+                  <li key={i} className="truncate">
+                    <span className="text-text">{o.whose === 'ours' ? 'Ours' : 'Plex’s'}:</span> {name(o.pick)} after {name(o.track)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <StartOver
             serverId={serverId}
             test="follow"
