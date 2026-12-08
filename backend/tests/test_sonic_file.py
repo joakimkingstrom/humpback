@@ -195,3 +195,36 @@ async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Pat
     assert [n["rating_key"] for n in near] == [304, 301, 303]
     assert (await friend.get(f"{url}/tracks/305")).status_code == 404
     assert (await friend.get(f"{url}/tracks/305/sounds-like")).status_code == 404
+
+
+async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """Of Plex's nearest tracks, how many are ours too."""
+    import httpx
+
+    from plekstender import sonic, sonic_compare, sonic_tracks
+
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _folder()
+    url = f"/api/servers/{sid}/sonic/compare"
+    assert (await owner.get(url)).json()["tracks"] == 0  # nothing to compare yet
+
+    path = tmp_path / "sonic.db"
+    results_file(path, SOUNDS)
+    assert await _read(path) == {server_id: 4}
+    # Plex: Paranoid Android's nearest is Glory Box (ours too), then a track that isn't
+    # analysed (left out); Glory Box's nearest is Lucky (ours says Paranoid Android).
+    plex.library.nearest = {101: [102], 300: [304, 302], 304: [303]}
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        await sonic.scan(db, http, get_settings(), server_id)
+        await sonic_tracks.harvest(db, http, get_settings(), server_id)
+        found = await sonic_compare.compare(
+            db, get_settings().data_dir, server_id, "effnet_track", depth=1, genre_least=1
+        )
+    assert (found.tracks, found.overlap) == (2, 0.5)
+    # (Neither names a track by the same artist here.)
+    assert (found.plex_same_artist, found.ours_same_artist) == (0, 0)
+    assert ("Trip Hop", 1, 0.0) in found.genres and ("Rock", 1, 1.0) in found.genres
+
+    out = (await owner.get(url, params={"depth": 1})).json()
+    assert (out["by"], out["tracks"], out["overlap"]) == ("effnet_track", 2, 0.5)
+    assert (await owner.get(url, params={"by": "effnet"})).json()["tracks"] == 0

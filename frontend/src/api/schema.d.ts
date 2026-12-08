@@ -5676,6 +5676,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare With Plex
+         * @description How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
+         *     and by genre: for the server's owner.
+         */
+        get: operations["compare_with_plex_api_servers__server_id__sonic_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -15635,6 +15656,35 @@ export interface components {
              * @description Oldest release first.
              */
             versions: components["schemas"]["SongVersion"][];
+        };
+        /**
+         * SonicCompareOut
+         * @description Our analysis against Plex's, for tracks whose nearest were taken from Plex.
+         */
+        SonicCompareOut: {
+            /** By */
+            by: string;
+            /** Depth */
+            depth: number;
+            /** Tracks */
+            tracks: number;
+            /** Overlap */
+            overlap: number;
+            /** Plex Same Artist */
+            plex_same_artist: number;
+            /** Ours Same Artist */
+            ours_same_artist: number;
+            /** Genres */
+            genres: components["schemas"]["SonicGenreOut"][];
+        };
+        /** SonicGenreOut */
+        SonicGenreOut: {
+            /** Genre */
+            genre: string;
+            /** Tracks */
+            tracks: number;
+            /** Overlap */
+            overlap: number;
         };
         /**
          * SonicStatusOut
@@ -27294,6 +27344,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoundsLikeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_with_plex_api_servers__server_id__sonic_compare_get: {
+        parameters: {
+            query?: {
+                by?: "effnet_track" | "effnet" | "clap";
+                depth?: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicCompareOut"];
                 };
             };
             /** @description Validation Error */

@@ -405,6 +405,26 @@ class SoundsLikeOut(BaseModel):
     score: float  # 1: the same sound, 0: nothing alike
 
 
+class SonicGenreOut(BaseModel):
+    genre: str
+    tracks: int
+    overlap: float
+
+
+class SonicCompareOut(BaseModel):
+    """Our analysis against Plex's, for tracks whose nearest were taken from Plex."""
+
+    by: str
+    depth: int
+    tracks: int  # tracks compared (a sample, on a big library)
+    # Of Plex's nearest tracks, the share that's among ours too (0-1), on average.
+    overlap: float
+    # How much of each one's nearest is by the track's own artist.
+    plex_same_artist: float
+    ours_same_artist: float
+    genres: list[SonicGenreOut]
+
+
 class HeardSoFarOut(BaseModel):
     """How much of the library's songs you've heard (each song once, whatever its versions)."""
 

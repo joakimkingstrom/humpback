@@ -8,10 +8,17 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, select
 
-from plekstender import sonic_file
+from plekstender import sonic_compare, sonic_file
 from plekstender.api.deps import DbDep, SettingsDep, UserDep
 from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import SonicStatusOut, SoundsLikeOut, TrackSoundOut, TrackStyleOut
+from plekstender.api.schemas import (
+    SonicCompareOut,
+    SonicGenreOut,
+    SonicStatusOut,
+    SoundsLikeOut,
+    TrackSoundOut,
+    TrackStyleOut,
+)
 from plekstender.db.models import Album, Artist, SonicImport, Track, TrackAnalysis
 from plekstender.library.queries import visible
 
@@ -122,3 +129,32 @@ async def sounds_like(
     ]
     out.sort(key=lambda item: -item.score)
     return out[:limit]
+
+
+@router.get("/compare", response_model=SonicCompareOut)
+async def compare_with_plex(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    by: Kind = "effnet_track",
+    depth: Annotated[int, Query(ge=1, le=40)] = 20,
+    sample: Annotated[int, Query(ge=1, le=5000)] = 500,
+) -> SonicCompareOut:
+    """How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
+    and by genre: for the server's owner."""
+    us = await get_user_server(db, user, server_id)
+    if not us.is_owner:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
+    found = await sonic_compare.compare(
+        db, settings.data_dir, us.server_id, by, depth=depth, sample=sample
+    )
+    return SonicCompareOut(
+        by=by,
+        depth=depth,
+        tracks=found.tracks,
+        overlap=found.overlap,
+        plex_same_artist=found.plex_same_artist,
+        ours_same_artist=found.ours_same_artist,
+        genres=[SonicGenreOut(genre=g, tracks=n, overlap=o) for g, n, o in found.genres],
+    )
