@@ -21,9 +21,11 @@ const song = (key: number, title: string) => ({
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let playlists: unknown[] = []
 let taught: string[] = []
+let analysed = false
 
 beforeEach(() => {
   taught = []
+  analysed = false
   playlists = []
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
@@ -52,7 +54,7 @@ beforeEach(() => {
         full_days: 7,
       })
     if (path === '/api/servers/1/library/tags') return json([])
-    if (path === '/api/servers/1/sonic') return json({ available: true, dials: taught })
+    if (path === '/api/servers/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught })
     if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
     if (path === '/api/servers/1/playlists/preview') {
@@ -291,12 +293,13 @@ describe('Playlists', () => {
             title_words: [],
             all_covers: false,
             whole_library: false,
+            sound: null,
             dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
             rules: { min_rating: null, include_unrated: true, top_percent: null, op: 'AND', tags: [], covers: 'any', lyrics: 'any' },
             limit: 100,
             order: 'random',
           },
-          display: { genres: [], tags: [] },
+          display: { genres: [], tags: [], not_artists: [] },
           // The server's default preset, unless another is chosen.
           art: { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
         },
@@ -380,6 +383,28 @@ describe('Playlists', () => {
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
+  })
+
+  it('also takes what sounds like the chosen artists, once the library is analysed', async () => {
+    analysed = true
+    renderAt('/playlists/new')
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search artists and tracks' }), { target: { value: 'rad' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Radiohead' }))
+    const box = await screen.findByRole('region', { name: 'Sounds like them' })
+    fireEvent.click(within(box).getByRole('switch', { name: 'Also what sounds like them' }))
+    fireEvent.click(within(box).getByRole('button', { name: 'Further' }))
+    // But not like Portishead (Radiohead itself isn't offered).
+    fireEvent.change(within(box).getByRole('searchbox'), { target: { value: 'rad' } })
+    expect(await within(box).findByText('Nothing found')).toBeInTheDocument()
+    await vi.waitFor(async () =>
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+        artists: [100],
+        sound: { astray: 3, not_artists: [] },
+      }),
+    )
+    // Off again: just the artists.
+    fireEvent.click(within(box).getByRole('switch', { name: 'Also what sounds like them' }))
+    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ sound: null }))
   })
 
   it('has a Heaviness dial once the tracks have their places on it', async () => {

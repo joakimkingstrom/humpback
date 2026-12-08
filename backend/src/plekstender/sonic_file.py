@@ -135,7 +135,11 @@ def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
     pointer.write_text(json.dumps({"stamp": stamp, "name": name, "kinds": kinds}))
     pointer.replace(folder / "current.json")
     for old in folder.iterdir():  # (a reader that has one open keeps it until it's done)
-        if old.suffix in {".npy", ".json"} and old.name != "current.json" and name not in old.name:
+        if (
+            old.suffix in {".npy", ".json", ".npz"}
+            and old.name != "current.json"
+            and name not in old.name
+        ):
             old.unlink(missing_ok=True)
     return kinds
 
@@ -192,6 +196,120 @@ def vectors(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, Any]:
         if row is not None:
             numbers = np.asarray(matrix[row], dtype=np.float32)
             out[audio_id] = numbers / max(float(np.linalg.norm(numbers)), 1e-9)
+    return out
+
+
+# How many of a track's nearest count towards how close it sits to the tracks around it.
+AROUND = 5
+
+
+def _centred(block: Any, mean: Any) -> Any:
+    """Rows with the library's mean taken away, each scaled to length 1. (As they are, the
+    numbers are bunched together: any two tracks come out 0.93 to 0.98 alike. Without what
+    they all share, like and unlike stand apart.)"""
+    rows = np.asarray(block, dtype=np.float32) - mean
+    rows /= np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)
+    return rows
+
+
+def _around(matrix: Any, mean: Any) -> Any:
+    """For each track, how alike its AROUND nearest tracks are to it, on average."""
+    rows = _centred(matrix, mean)
+    out = np.zeros(len(rows), dtype=np.float32)
+    count = min(AROUND, len(rows) - 1)
+    if count <= 0:
+        return out
+    for start in range(0, len(rows), 256):
+        alike = rows[start : start + 256] @ rows.T
+        alike[np.arange(len(alike)), np.arange(start, start + len(alike))] = -2  # not itself
+        out[start : start + 256] = np.partition(alike, -count, axis=1)[:, -count:].mean(axis=1)
+    return out
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _surroundings(folder: str, name: str, kind: str) -> tuple[Any, Any]:
+    """The mean of a kind's numbers, and how close each track sits to the tracks around it:
+    worked out once for each copy of the numbers (it compares every track with every other,
+    minutes for a big library) and kept beside them."""
+    path = Path(folder) / f"{kind}-{name}.npz"
+    try:
+        with np.load(path) as kept:
+            return kept["mean"], kept["around"]
+    except OSError, ValueError, KeyError:
+        pass
+    _ids, _index, matrix = _load(folder, name, kind)
+    mean = np.zeros(matrix.shape[1], dtype=np.float64)
+    for start in range(0, len(matrix), 20_000):
+        mean += np.asarray(matrix[start : start + 20_000], dtype=np.float64).sum(axis=0)
+    mean = (mean / max(len(matrix), 1)).astype(np.float32)
+    around = _around(matrix, mean)
+    try:
+        new = path.with_suffix(".new.npz")
+        np.savez(new, mean=mean, around=around)
+        new.replace(path)
+    except OSError:
+        pass  # (worked out again next time)
+    return mean, around
+
+
+def surroundings(data_dir: Path, kind: str) -> bool:
+    """Make sure a kind's surroundings are worked out (the worker does, after copying the
+    numbers, so nobody waits for them). False when the kind isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return False
+    try:
+        _surroundings(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return False
+    return True
+
+
+def near_these(
+    data_dir: Path, kind: str, these: list[str], not_these: list[str], at_least: float
+) -> list[str]:
+    """The tracks that sit about as close to `these` tracks as to the tracks around them.
+
+    A track's closeness to a set is how alike its AROUND nearest of the set are, as a share
+    of how alike its AROUND nearest of all tracks are: 1 when its nearest tracks are all in
+    the set, less the further outside it sits. Returned: the tracks at `at_least` or more,
+    that aren't closer still to `not_these`. (`these` and `not_these` themselves aren't
+    listed.)"""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return []
+    try:
+        folder = str(_folder(data_dir))
+        ids, index, matrix = _load(folder, current["name"], kind)
+        mean, around = _surroundings(folder, current["name"], kind)
+    except OSError, ValueError:
+        return []
+    if len(around) != len(ids):
+        return []
+
+    def rows(audio_ids: list[str]) -> Any:
+        found = sorted({index[a] for a in audio_ids if a in index})
+        return found, (_centred(matrix[found], mean) if found else None)
+
+    inside, wanted = rows(these)
+    outside, unwanted = rows(not_these)
+    if wanted is None:
+        return []
+
+    def closeness(block: Any, to: Any) -> Any:
+        count = min(AROUND, len(to))
+        alike = block @ to.T
+        return np.partition(alike, -count, axis=1)[:, -count:].mean(axis=1)
+
+    skip = set(inside) | set(outside)
+    out: list[str] = []
+    for start in range(0, len(ids), 4000):
+        block = _centred(matrix[start : start + 4000], mean)
+        ours = closeness(block, wanted)
+        keep = ours >= at_least * np.maximum(around[start : start + len(block)], 1e-6)
+        if unwanted is not None:
+            keep &= ours > closeness(block, unwanted)
+        out.extend(ids[start + i] for i in np.flatnonzero(keep) if start + i not in skip)
     return out
 
 

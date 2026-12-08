@@ -70,6 +70,25 @@ class Dials(BaseModel):
         return bool(self.popularity or self.rating or self.energy or self.heavy)
 
 
+class Sound(BaseModel):
+    """A sound of your own: also the tracks that sound like the chosen artists' (by our own
+    analysis; nothing until the library has been analysed)."""
+
+    astray: int = Field(
+        default=1,
+        ge=0,
+        le=4,
+        description="How far from the chosen artists' sound it may go: 0 right among their "
+        "tracks ... 4 a long way out.",
+    )
+    not_artists: list[int] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Artists it mustn't sound like: tracks nearer to theirs than to the "
+        "chosen artists' are left out.",
+    )
+
+
 TitleWord = Annotated[str, StringConstraints(min_length=2, max_length=40, pattern=r"^[^\s%_\\]+$")]
 
 
@@ -105,6 +124,11 @@ class Definition(BaseModel):
         description="Also every cover song in the library (found by Cover songs, again at each "
         "refresh; the rules still apply).",
     )
+    sound: Sound | None = Field(
+        default=None,
+        description="Also every track that sounds like the chosen artists' (`artists`; found "
+        "again at each refresh, and the rules still apply).",
+    )
     whole_library: bool = Field(
         default=False,
         description="Every song in the library, like Plex's Library Radio (best with the dials "
@@ -135,4 +159,6 @@ class Definition(BaseModel):
                 "choose at least one artist or track, a word, your forgotten favourites, new "
                 "albums, every cover, or the whole library"
             )
+        if self.sound and not self.artists:
+            raise ValueError("choose the artists it should sound like")
         return self

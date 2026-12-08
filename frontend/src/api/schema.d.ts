@@ -9501,6 +9501,8 @@ export interface components {
              * @default false
              */
             all_covers: boolean;
+            /** @description Also every track that sounds like the chosen artists' (`artists`; found again at each refresh, and the rules still apply). */
+            sound?: components["schemas"]["Sound"] | null;
             /**
              * Whole Library
              * @description Every song in the library, like Plex's Library Radio (best with the dials and a size; the rules still apply).
@@ -16019,6 +16021,24 @@ export interface components {
              * @default []
              */
             dials: ("heavy" | "energy")[];
+        };
+        /**
+         * Sound
+         * @description A sound of your own: also the tracks that sound like the chosen artists' (by our own
+         *     analysis; nothing until the library has been analysed).
+         */
+        Sound: {
+            /**
+             * Astray
+             * @description How far from the chosen artists' sound it may go: 0 right among their tracks ... 4 a long way out.
+             * @default 1
+             */
+            astray: number;
+            /**
+             * Not Artists
+             * @description Artists it mustn't sound like: tracks nearer to theirs than to the chosen artists' are left out.
+             */
+            not_artists?: number[];
         };
         /** SoundsLikeOut */
         SoundsLikeOut: {
