@@ -145,6 +145,10 @@ def fetch(files: tuple[File, ...], folder: Path, *, say: bool = True) -> None:
         partial.rename(target)
 
 
+# Nothing about what's analysed leaves the machine: ONNX Runtime's own usage reports are off.
+ort.disable_telemetry_events()
+
+
 def _session(path: Path, threads: int) -> ort.InferenceSession:
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads

@@ -58,3 +58,17 @@ jobs:
           older-than: 7 days
           validate: true
           dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+
+      # The analyser's image, the same way.
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          token: ${{ github.token }}
+          package: plek-sonic
+          exclude-tags: ${{ steps.keep.outputs.tags }}
+          keep-n-tagged: 30
+          delete-untagged: true
+          delete-ghost-images: true
+          delete-partial-images: true
+          older-than: 7 days
+          validate: true
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}

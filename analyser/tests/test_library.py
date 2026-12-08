@@ -181,6 +181,39 @@ def test_the_command(
     assert not any(".sonic" in str(p) for p in music_files(music))
 
 
+def test_watching_looks_again_and_says_only_what_is_new(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """As it runs as a service: a first look, then more, until it's told to stop."""
+    db = tmp_path / "sonic.db"
+    monkeypatch.setattr(
+        cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
+    )
+    naps: list[float] = []
+
+    def nap(seconds: float) -> None:
+        naps.append(seconds)
+        if len(naps) == 3:
+            raise KeyboardInterrupt  # (what a stop turns into)
+
+    monkeypatch.setattr(cli.time, "sleep", nap)
+    assert cli.main(["--db", str(db), "watch", str(music), "--every", "30", "--quiet"]) == 0
+    assert naps == [1800, 1800, 1800]
+    out = capsys.readouterr().out
+    # The first look reports; the two after it found nothing new and say nothing.
+    assert out.count("Looking through") == 1
+    assert out.count("2 analysed") == 1 and "0 analysed" not in out
+
+    # No music there (the folder isn't mounted): it says so, and keeps waiting.
+    monkeypatch.setattr(cli.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt))
+    assert cli.main(["--db", str(db), "watch", str(tmp_path / "nowhere")]) == 0
+    assert "is the music folder mounted?" in capsys.readouterr().out
+
+
 @pytest.mark.models
 def test_the_real_models_on_a_made_up_sound(tmp_path: Path) -> None:
     """Only with PLEK_SONIC_TEST_MODELS=1: downloads about 90 MB the first time."""

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -35,12 +37,18 @@ def _time(seconds: float) -> str:
     return f"{hours}h{m:02}m" if hours else f"{m}m{s:02}s"
 
 
+def _jobs(args: argparse.Namespace) -> int:
+    """How many tracks at once: as asked, else PLEK_SONIC_JOBS, else half the cores."""
+    asked = args.jobs or int(os.environ.get("PLEK_SONIC_JOBS") or 0)
+    return asked if asked > 0 else max(1, (os.cpu_count() or 2) // 2)
+
+
 def _analyse(args: argparse.Namespace) -> int:
     folder = Path(args.folder).resolve()
     if not folder.is_dir():
         sys.exit(f"{folder} isn't a folder.")
     store = Store(_db(args, folder))
-    jobs = args.jobs or max(1, (os.cpu_count() or 2) // 2)
+    jobs = _jobs(args)
 
     def report(p: Progress, what: str) -> None:
         done = p.analysed + p.failed
@@ -48,7 +56,8 @@ def _analyse(args: argparse.Namespace) -> int:
         if not args.quiet:
             print(f"[{done}/{p.todo}, about {_time(left)} left] {what}", flush=True)
 
-    print(f"Looking through {folder}…", flush=True)
+    if not getattr(args, "only_news", False):
+        print(f"Looking through {folder}…", flush=True)
     p = analyse_folder(
         folder,
         store,
@@ -59,12 +68,38 @@ def _analyse(args: argparse.Namespace) -> int:
         report=report,
     )
     store.close()
+    if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
+        return 0  # (watching: a look that found nothing new says nothing)
     print(
         f"{'Stopped' if p.stopped else 'Done'} in {_time(p.seconds)}: {p.found} files, "
         f"{p.analysed} analysed, {p.known} already known, {p.moved} moved or retagged, "
         f"{p.failed} couldn't be read, {p.removed} no longer there."
     )
     return 130 if p.stopped else 0
+
+
+def _stop(_signal: int, _frame: object) -> None:
+    raise KeyboardInterrupt
+
+
+def _watch(args: argparse.Namespace) -> int:
+    """Analyse the folder, then again every so often, for what's new: how it runs as a
+    service. Stops cleanly when told to (what's been analysed is kept)."""
+    signal.signal(signal.SIGTERM, _stop)
+    args.limit, args.retry_failed, args.only_news, runs = None, False, False, 0
+    try:
+        while True:
+            # Files that couldn't be read get another try once a day or so, not every time.
+            args.retry_failed = runs > 0 and runs % max(1, round(24 * 60 / args.every)) == 0
+            if not Path(args.folder).is_dir() or not any(Path(args.folder).iterdir()):
+                print(f"{args.folder} is empty or missing: is the music folder mounted?")
+            elif _analyse(args) == 130:
+                return 0
+            runs += 1
+            args.only_news = True  # (after the first look)
+            time.sleep(args.every * 60)
+    except KeyboardInterrupt:
+        return 0
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -135,6 +170,13 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--retry-failed", action="store_true", help="try unreadable files again")
     c.add_argument("--quiet", action="store_true", help="only the summary")
     c.set_defaults(run=_analyse)
+
+    c = commands.add_parser("watch", help="analyse a music folder, and again whenever it's due")
+    c.add_argument("folder")
+    c.add_argument("--jobs", type=int, help="tracks at once (default: half the cores)")
+    c.add_argument("--every", type=float, default=60, help="minutes between looks (default: 60)")
+    c.add_argument("--quiet", action="store_true", help="only the summaries")
+    c.set_defaults(run=_watch)
 
     c = commands.add_parser("show", help="what's known about a track")
     c.add_argument("track", help="a file, or an audio id")

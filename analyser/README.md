@@ -42,6 +42,22 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
 - **One track per core** (`--jobs`, half the cores by default), at low priority.
 - **Tracks over 30 minutes** are analysed on their first 30.
 
+### As a service
+
+`plek-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
+minutes) for what's new, saying something only when it found something. Files it couldn't
+read are tried again about once a day. That's what its container image runs:
+
+```sh
+docker run -d --read-only --tmpfs /tmp \
+  -v /mnt/music:/music:ro -v sonic:/sonic -v sonic-models:/models \
+  ghcr.io/joakimkingstrom/plek-sonic
+```
+
+The results are in `/sonic/sonic.db`, the downloaded models in `/models`;
+`PLEK_SONIC_JOBS` sets how many tracks it does at once. Plekstender's `compose.yaml` has
+it as the optional `sonic` service (`docker compose --profile sonic up -d`).
+
 ### How long it takes
 
 About 5 seconds of one core for a four-minute track. On a four-core Apple M2, 32 tracks

@@ -126,6 +126,34 @@ services:
       retries: 3
       start_period: 90s
 
+  # Optional: sonic analysis of the music folder (plek-sonic, in analyser/), in a container of
+  # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
+  # MUSIC_MOUNT, which it only reads. The first run downloads its models (250 MB) and takes
+  # days for a large library; after that it looks for new music every hour. It never talks to
+  # Plekstender or the database: it writes one file, /sonic/sonic.db, which the worker can read.
+  sonic:
+    image: ${PLEK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/plek-sonic:latest}
+    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    profiles: ["sonic"]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      # Tracks analysed at once (a core each): half the machine's cores unless set.
+      PLEK_SONIC_JOBS: ${SONIC_JOBS:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ${MUSIC_MOUNT:-no-music}:/music:ro
+      - sonic:/sonic
+      - sonic-models:/models
+    networks:
+      - default
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   # Optional image search for artist logos: `docker compose --profile search up -d`, or
   # COMPOSE_PROFILES=search in .env (with any other profiles, comma-separated).
   # Not published on any port; only Plekstender can reach it.
@@ -256,4 +284,7 @@ volumes:
   tailscale-config:
   # Stands in for the music folder when MUSIC_MOUNT isn't set (see the worker).
   no-music:
+  # The sonic analysis (the `sonic` profile): its results, and its downloaded models.
+  sonic:
+  sonic-models:
   letsencrypt:
