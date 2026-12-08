@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import and_, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import sonic_compare, sonic_file, sonic_rounds
@@ -25,6 +25,7 @@ from plekstender.api.schemas import (
     SonicHeavierPickIn,
     SonicHeavierResultOut,
     SonicHeavierRoundOut,
+    SonicPairOut,
     SonicRoundTrackOut,
     SonicStatusOut,
     SoundsLikeOut,
@@ -160,11 +161,11 @@ async def compare_with_plex(
     user: UserDep,
     settings: SettingsDep,
     by: Kind = "effnet_track",
-    depth: Annotated[int, Query(ge=1, le=40)] = 20,
+    depth: Annotated[int, Query(ge=1, le=40)] = 5,
     sample: Annotated[int, Query(ge=1, le=5000)] = 500,
 ) -> SonicCompareOut:
-    """How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
-    and by genre: for the server's owner."""
+    """How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+    overall and by genre, and how much every two of them agree: for the server's owner."""
     us = await get_user_server(db, user, server_id)
     if not us.is_owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
@@ -179,6 +180,7 @@ async def compare_with_plex(
         plex_same_artist=found.plex_same_artist,
         ours_same_artist=found.ours_same_artist,
         genres=[SonicGenreOut(genre=g, tracks=n, overlap=o) for g, n, o in found.genres],
+        pairs=[SonicPairOut(one=a, other=b, overlap=o) for a, b, o in found.pairs],
     )
 
 
@@ -265,7 +267,10 @@ async def follow_answer(
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
     plex = "first" if found.plex_first else "second"
-    found.choice = "neither" if body.pick == "neither" else "plex" if body.pick == plex else "ours"
+    if body.pick in ("both", "neither"):
+        found.choice = body.pick
+    else:
+        found.choice = "plex" if body.pick == plex else "ours"
     await db.commit()
     return SonicFollowAnswerOut(ours="second" if found.plex_first else "first")
 
@@ -279,14 +284,30 @@ async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[Sonic
             by=result.kind,
             ours=result.overall.ours,
             plex=result.overall.plex,
+            both=result.overall.both,
             neither=result.overall.neither,
             genres=[
-                SonicFollowGenreOut(genre=g, ours=t.ours, plex=t.plex, neither=t.neither)
+                SonicFollowGenreOut(
+                    genre=g, ours=t.ours, plex=t.plex, both=t.both, neither=t.neither
+                )
                 for g, t in result.genres
             ],
         )
         for result in await sonic_rounds.follow_results(db, user.id, us.server_id)
     ]
+
+
+@router.delete("/follow", status_code=status.HTTP_204_NO_CONTENT)
+async def follow_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
+    """Throw away your "which follows better?" answers (say, ones given while trying it out
+    before much was analysed)."""
+    us = await _owner(db, user, server_id)
+    await db.execute(
+        delete(SonicFollowRound).where(
+            SonicFollowRound.user_id == user.id, SonicFollowRound.server_id == us.server_id
+        )
+    )
+    await db.commit()
 
 
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
@@ -317,6 +338,18 @@ async def heavier_answer(
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
     found.choice = body.pick
+    await db.commit()
+
+
+@router.delete("/heavier", status_code=status.HTTP_204_NO_CONTENT)
+async def heavier_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
+    """Throw away your "which is heavier?" answers, and with them what the dial was taught."""
+    us = await _owner(db, user, server_id)
+    await db.execute(
+        delete(SonicHeavierRound).where(
+            SonicHeavierRound.user_id == user.id, SonicHeavierRound.server_id == us.server_id
+        )
+    )
     await db.commit()
 
 

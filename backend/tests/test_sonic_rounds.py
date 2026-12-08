@@ -66,15 +66,16 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
     assert (await post(owner, f"{url}/{again['id']}", json={"pick": ours})).status_code == 409
 
     theirs = "second" if ours == "first" else "first"
-    for pick in (theirs, "neither"):
+    for pick in (theirs, "both", "neither"):
         found = (await post(owner, f"{url}/next")).json()
         ours = "first" if found["first"]["title"] == "Secret Song" else "second"
         theirs = "second" if ours == "first" else "first"
-        pick = pick if pick == "neither" else theirs
+        pick = pick if pick in ("both", "neither") else theirs
         assert (await post(owner, f"{url}/{found['id']}", json={"pick": pick})).status_code == 200
     (result,) = (await owner.get(url)).json()
-    assert (result["by"], result["ours"], result["plex"], result["neither"]) == (
+    assert (result["by"], result["ours"], result["plex"], result["both"], result["neither"]) == (
         "effnet_track",
+        1,
         1,
         1,
         1,
@@ -84,13 +85,51 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
         user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
         server_id = await _folder()
         (result,) = await sonic_rounds.follow_results(db, user_id, server_id, genre_least=1)
-    assert [(g, t.ours, t.plex, t.neither) for g, t in result.genres] == [
-        ("Alternative", 1, 1, 1),
-        ("Rock", 1, 1, 1),
+    assert [(g, t.ours, t.plex, t.both, t.neither) for g, t in result.genres] == [
+        ("Alternative", 1, 1, 1, 1),
+        ("Rock", 1, 1, 1, 1),
     ]
+
+    # Starting over: the answers are gone.
+    assert (await owner.delete(url, headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json() == []
 
     # A set of numbers the analysis doesn't have: nothing to ask.
     assert (await post(owner, f"{url}/next", params={"by": "effnet"})).json() is None
+
+
+async def test_rounds_lean_towards_known_tracks(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    """Of two tracks a round could be about, the one played a lot and rated comes up more."""
+    await owner_with_library(app, plex)
+    server_id = await _analysed(plex, tmp_path, {300: [304, 305], 304: [303, 300]})
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 50, user_rating = 10"
+                " WHERE user_id = :u AND rating_key = 304"
+            ),
+            {"u": user_id},
+        )
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET view_count = 0, user_rating = NULL"
+                " WHERE user_id = :u AND rating_key = 300"
+            ),
+            {"u": user_id},
+        )
+        await db.commit()
+        about: list[int] = []
+        for _ in range(60):
+            found = await sonic_rounds.next_follow(
+                db, get_settings().data_dir, user_id, server_id, "effnet_track"
+            )
+            assert found is not None
+            about.append(found.rating_key)
+    assert {300, 304} == set(about)
+    assert about.count(304) > 40  # (its weight is about 7 to the other's 1)
 
 
 async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -111,6 +150,8 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await friend.get(f"{url}/follow")).status_code == 403
     assert (await post(friend, f"{url}/heavier/next")).status_code == 403
     assert (await friend.get(f"{url}/heavier")).status_code == 403
+    assert (await friend.delete(f"{url}/follow", headers=CSRF)).status_code == 403
+    assert (await friend.delete(f"{url}/heavier", headers=CSRF)).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -123,6 +164,10 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert found["a"]["rating_key"] != found["b"]["rating_key"]
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "a"})).status_code == 204
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
+    # Rock of every kind only: Portishead's Glory Box (trip hop) is never asked about.
+    for _ in range(12):
+        pair = (await post(owner, f"{url}/next")).json()
+        assert 304 not in (pair["a"]["rating_key"], pair["b"]["rating_key"])
     found = (await post(owner, f"{url}/next")).json()
     assert (await post(owner, f"{url}/{found['id']}", json={"pick": "same"})).status_code == 204
     await post(owner, f"{url}/next")  # (left unanswered: not counted)
@@ -131,6 +176,10 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert (result["answers"], result["decided"], result["needed"]) == (2, 1, sonic_rounds.LEAST)
     # Too few answers for a dial.
     assert (result["sets"], result["best"], result["heaviest"]) == ([], None, [])
+
+    # Starting over: the answers are gone.
+    assert (await owner.delete(url, headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json()["answers"] == 0
 
 
 def test_the_dial_learns_from_answers() -> None:

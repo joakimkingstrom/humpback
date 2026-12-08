@@ -224,6 +224,16 @@ async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     # (Neither names a track by the same artist here.)
     assert (found.plex_same_artist, found.ours_same_artist) == (0, 0)
     assert ("Trip Hop", 1, 0.0) in found.genres and ("Rock", 1, 1.0) in found.genres
+    # Every two of them (CLAP's numbers are the same as EffNet's here).
+    assert sorted(found.pairs) == [
+        ("effnet_track", "clap", 1.0),
+        ("plex", "clap", 0.5),
+        ("plex", "effnet_track", 0.5),
+    ]
+    # Two each: Plex knows only one analysed track for either, so there's nothing to compare.
+    async with get_sessionmaker()() as db:
+        few = await sonic_compare.compare(db, get_settings().data_dir, server_id, "clap", depth=2)
+    assert few.tracks == 0
 
     out = (await owner.get(url, params={"depth": 1})).json()
     assert (out["by"], out["tracks"], out["overlap"]) == ("effnet_track", 2, 0.5)

@@ -473,7 +473,7 @@ class SonicFollowRound(Base):
     ours_key: Mapped[int] = mapped_column(BigInteger)
     plex_first: Mapped[bool]
     genres: Mapped[list[Any]] = mapped_column(JSONB, default=list)  # the first track's artist's
-    choice: Mapped[str | None] = mapped_column(String(16))  # plex | ours | neither
+    choice: Mapped[str | None] = mapped_column(String(16))  # plex | ours | both | neither
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 

@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { playClip } from '../audio'
 import { SonicPage } from './SonicPage'
 
 vi.mock('../audio', () => ({
   playClip: vi.fn(async () => undefined),
   stopAudio: vi.fn(),
+  seekAudio: vi.fn(),
+  useAudioPosition: () => null,
   unlockAudio: vi.fn(),
   useAudio: () => ({ key: null, status: 'idle', error: null }),
   playTrack: vi.fn(),
@@ -23,11 +26,13 @@ const track = (rating_key: number, artist: string, title: string) => ({
 let owner = true
 let status: Record<string, unknown>
 let posted: { path: string; body: unknown }[]
+let deleted: string[]
 let dial: Record<string, unknown>
 
 beforeEach(() => {
   owner = true
   posted = []
+  deleted = []
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
   vi.stubGlobal(
@@ -44,6 +49,10 @@ beforeEach(() => {
             .json()
             .catch(() => null),
         })
+      if (input.method === 'DELETE') {
+        deleted.push(url.pathname)
+        return json(null, 204)
+      }
       switch (url.pathname) {
         case '/api/servers':
           return json([
@@ -62,15 +71,29 @@ beforeEach(() => {
         case '/api/servers/1/sonic/compare':
           return json({
             by: 'effnet_track',
-            depth: 20,
+            depth: 5,
             tracks: 400,
             overlap: 0.31,
             plex_same_artist: 0.4,
             ours_same_artist: 0.2,
             genres: [{ genre: 'Doom Metal', tracks: 40, overlap: 0.52 }],
+            pairs: [
+              { one: 'plex', other: 'effnet_track', overlap: 0.31 },
+              { one: 'plex', other: 'clap', overlap: 0.22 },
+              { one: 'effnet_track', other: 'clap', overlap: 0.47 },
+            ],
           })
         case '/api/servers/1/sonic/follow':
-          return json([{ by: 'effnet_track', ours: 6, plex: 2, neither: 1, genres: [{ genre: 'Rock', ours: 6, plex: 2, neither: 1 }] }])
+          return json([
+            {
+              by: 'effnet_track',
+              ours: 6,
+              plex: 2,
+              both: 2,
+              neither: 1,
+              genres: [{ genre: 'Rock', ours: 6, plex: 2, both: 2, neither: 1 }],
+            },
+          ])
         case '/api/servers/1/sonic/follow/next':
           return json({
             id: 7,
@@ -130,8 +153,10 @@ it('shows how much is analysed, and the overlap when asked', async () => {
   expect(await screen.findByText('250 of 1,000')).toBeInTheDocument()
   expect(screen.getByText(/2 files couldn’t be read/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Work it out' }))
-  expect(await screen.findByText('31%')).toBeInTheDocument()
+  expect((await screen.findAllByText('31%'))[0]).toBeInTheDocument() // (the headline; also its row among the pairs)
   expect(screen.getByText('Doom Metal')).toBeInTheDocument()
+  // Every two of them.
+  expect(within(screen.getByText('EffNet, by track and CLAP').closest('tr')!).getByText('47%')).toBeInTheDocument()
 })
 
 it('keeps the two picks nameless until the round is answered', async () => {
@@ -139,11 +164,18 @@ it('keeps the two picks nameless until the round is answered', async () => {
   const card = (await screen.findByText('2. Which follows better?')).closest('section')!
   // The answers so far.
   expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
-  expect(within(card).getByText(/ours in 75% of those with a winner/)).toBeInTheDocument()
+  expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
   expect(await within(card).findByText('Radiohead · Paranoid Android')).toBeInTheDocument()
   expect(within(card).getByText('The first')).toBeInTheDocument()
   expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Equally good' })).toBeInTheDocument()
+  // Each has a bar to move about in it: let go of, the track plays on from there.
+  const bar = within(card).getByRole('slider', { name: 'Position in the second track' })
+  expect(bar).toHaveValue('96') // (where its clip starts: 40% in)
+  fireEvent.change(bar, { target: { value: '60' } })
+  fireEvent.pointerUp(bar)
+  expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:305', expect.objectContaining({ start_ms: 60_000 }), undefined)
   fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
   // Answered: what they were, and whose pick each was.
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
@@ -156,6 +188,15 @@ it('keeps the two picks nameless until the round is answered', async () => {
   expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument()
 })
 
+it('starts a listening test over, once sure', async () => {
+  show()
+  const card = (await screen.findByText('2. Which follows better?')).closest('section')!
+  fireEvent.click(await within(card).findByRole('button', { name: 'Start over' }))
+  expect(deleted).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: 'Throw them away' }))
+  await waitFor(() => expect(deleted).toEqual(['/api/servers/1/sonic/follow']))
+})
+
 it('asks which is heavier, one pair after another', async () => {
   show()
   const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
@@ -165,6 +206,11 @@ it('asks which is heavier, one pair after another', async () => {
   expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
   expect(posted.find((p) => p.path === '/api/servers/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
   expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(2)
+  // Skipping asks for another pair without answering this one.
+  fireEvent.click(within(card).getByRole('button', { name: 'Skip' }))
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(3))
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/9')).toHaveLength(1)
+  expect(within(card).getByText('1 answered now')).toBeInTheDocument()
 })
 
 it('shows the dial once it has enough answers', async () => {

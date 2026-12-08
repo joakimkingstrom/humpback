@@ -56,6 +56,15 @@ export function useAnswerFollow(serverId: number) {
   })
 }
 
+/** Throw away the answers to one of the listening tests, to start it over. */
+export function useStartOver(serverId: number, test: 'follow' | 'heavier') {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE(`/api/servers/{server_id}/sonic/${test}`, { params: { path: { server_id: serverId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, test] }),
+  })
+}
+
 export function useHeavierResults(serverId: number | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['sonic', serverId, 'heavier'],

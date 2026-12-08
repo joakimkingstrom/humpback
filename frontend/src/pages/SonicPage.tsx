@@ -11,13 +11,16 @@ import {
   useNextHeavier,
   useSonicCompare,
   useSonicStatus,
+  useStartOver,
   type FollowRound,
   type HeavierRound,
   type SonicKind,
   type SonicTrack,
 } from '../api/sonic'
-import { playClip, stopAudio } from '../audio'
+import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
+import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
+import { useConfirm } from '../components/Confirm'
 import { Segmented } from '../components/Segmented'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative, formatShare } from '../format'
@@ -33,6 +36,10 @@ const KIND_TIPS: Record<SonicKind, string> = {
   effnet_track: 'Discogs-EffNet’s numbers trained to tell one track from another.',
   effnet: 'Discogs-EffNet’s general numbers, which its styles are read from.',
   clap: 'CLAP’s numbers: the model that matches sound to descriptions in words.',
+}
+/** One of those compared, by name: Plex, or one of our sets of numbers. */
+function source(name: string): string {
+  return name === 'plex' ? 'Plex' : (KINDS.find(([kind]) => kind === name)?.[1] ?? name)
 }
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to Plex’s tracks.',
@@ -54,18 +61,74 @@ function name(track: SonicTrack): string {
   return track.artist ? `${track.artist} · ${track.title}` : track.title
 }
 
-/** Play a stretch from the middle of a track, where it's most itself (not its intro). */
-function playMiddle(serverId: number, track: SonicTrack) {
-  const start = track.duration_ms ? Math.max(0, Math.min(track.duration_ms * 0.4, track.duration_ms - CLIP_SECONDS * 1000)) : 30_000
+/** Where a track's clip starts: in its middle, where it's most itself (not its intro). */
+function middle(track: SonicTrack): number {
+  return track.duration_ms ? Math.max(0, Math.min(track.duration_ms * 0.4, track.duration_ms - CLIP_SECONDS * 1000)) : 30_000
+}
+
+/** Play a track from `startMs`: for `seconds`, or until it's stopped. */
+function playFrom(serverId: number, track: SonicTrack, startMs: number, seconds?: number) {
   void playClip(
     `track:${serverId}:${track.rating_key}`,
-    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(start), quiet_intro: false },
-    CLIP_SECONDS,
+    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(startMs), quiet_intro: false },
+    seconds,
   ).catch(() => undefined)
 }
 
 function Listen({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
-  return <PlayButton serverId={serverId} ratingKey={track.rating_key} title={label} onPlay={() => playMiddle(serverId, track)} />
+  return (
+    <PlayButton
+      serverId={serverId}
+      ratingKey={track.rating_key}
+      title={label}
+      onPlay={() => playFrom(serverId, track, middle(track), CLIP_SECONDS)}
+    />
+  )
+}
+
+/** A bar to move about in a round's track: it plays on from wherever it's let go of. */
+function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
+  const at = useAudioPosition(`track:${serverId}:${track.rating_key}`)
+  if (!track.duration_ms) return null
+  return (
+    <SeekBar
+      label={`Position in ${label}`}
+      seconds={at ?? middle(track) / 1000}
+      length={track.duration_ms / 1000}
+      onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
+    />
+  )
+}
+
+/** Throw away one listening test's answers: for trying it out before much is analysed. */
+function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' | 'heavier'; then: () => void }) {
+  const startOver = useStartOver(serverId, test)
+  const [ask, dialog] = useConfirm()
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        busy={startOver.isPending}
+        onClick={() =>
+          ask({
+            title: 'Start over?',
+            body:
+              test === 'follow'
+                ? 'All your “which follows better?” answers are thrown away, for every set of numbers.'
+                : 'All your “which is heavier?” answers are thrown away, and the dial with them.',
+            yes: 'Throw them away',
+            danger: true,
+            then: () => startOver.mutate(undefined, { onSuccess: then }),
+          })
+        }
+      >
+        Start over
+      </Button>
+      {startOver.isError && <Notice tone="error">{errorMessage(startOver.error)}</Notice>}
+      {dialog}
+    </>
+  )
 }
 
 function percent(share: number): string {
@@ -132,8 +195,9 @@ function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
   return (
     <Card title="1. How much they agree">
       <p className="mb-3 text-sm text-muted">
-        For tracks whose nearest tracks were taken from Plex: of Plex’s 20 nearest, the share that’s among our 20 nearest too. A low number
-        means different, not worse; the listening below says which is better.
+        For tracks whose nearest tracks were taken from Plex: of Plex’s 5 nearest, the share that’s among our 5 nearest too, and the same
+        between every two of them. Only analysed tracks count, and a track of which Plex knows fewer than 5 is left out. A low number means
+        different, not worse; the listening below says which is better.
       </p>
       {!asked ? (
         <Button onClick={() => setAsked(true)}>Work it out</Button>
@@ -152,6 +216,26 @@ function Overlap({ serverId, by }: { serverId: number; by: SonicKind }) {
           <p className="text-muted">
             By the track’s own artist: {percent(found.plex_same_artist)} of Plex’s nearest, {percent(found.ours_same_artist)} of ours.
           </p>
+          {found.pairs.length > 1 && (
+            <table className="w-full max-w-md text-left tabular-nums">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="py-1 font-medium">Between</th>
+                  <th className="py-1 text-right font-medium">Agree</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {found.pairs.map((p) => (
+                  <tr key={`${p.one}-${p.other}`}>
+                    <td className="py-1">
+                      {source(p.one)} and {source(p.other)}
+                    </td>
+                    <td className="py-1 text-right">{percent(p.overlap)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {found.genres.length > 0 && (
             <table className="w-full max-w-md text-left tabular-nums">
               <thead className="text-xs text-muted">
@@ -196,19 +280,21 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
       },
     })
   }
-  const pick = (which: 'first' | 'second' | 'neither') => {
+  const pick = (which: 'first' | 'second' | 'both' | 'neither') => {
     if (!round) return
     stopAudio()
     answer.mutate({ id: round.id, pick: which }, { onSuccess: (found) => setOurs(found.ours) })
   }
   const mine = results.data?.find((r) => r.by === by)
-  const decided = mine ? mine.ours + mine.plex : 0
+  // Neither says nothing about ours against Plex's; a tie that's good does.
+  const decided = mine ? mine.ours + mine.plex + mine.both : 0
   const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
   return (
     <Card title="2. Which follows better?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
         A track, then two that could come next: one picked by Plex, one by ours. You aren’t told which is which, or what they are, until
-        you’ve answered. Never by the first track’s own artist. A few hundred answers give a clear result.
+        you’ve answered. Never by the first track’s own artist. Tracks you’ve played and rated come up more often: they’re easier to judge.
+        A few hundred answers give a clear result.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -225,9 +311,10 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <Listen serverId={serverId} track={round.track} label={name(round.track)} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-muted">After</p>
               <p className="truncate font-medium">{name(round.track)}</p>
+              <Seek serverId={serverId} track={round.track} label={name(round.track)} />
             </div>
           </div>
           {(['first', 'second'] as const).map((which) => (
@@ -235,6 +322,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               <Listen serverId={serverId} track={round[which]} label={`the ${which} track`} />
               <div className="min-w-0 flex-1">
                 <p className="truncate">{ours === null ? (which === 'first' ? 'The first' : 'The second') : name(round[which])}</p>
+                <Seek serverId={serverId} track={round[which]} label={`the ${which} track`} />
               </div>
               {who(which) && <Badge tone={ours === which ? 'accent' : 'muted'}>{who(which)}</Badge>}
             </div>
@@ -246,6 +334,9 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               </Button>
               <Button busy={answer.isPending} onClick={() => pick('second')}>
                 The second follows better
+              </Button>
+              <Button busy={answer.isPending} onClick={() => pick('both')}>
+                Equally good
               </Button>
               <Button variant="ghost" busy={answer.isPending} onClick={() => pick('neither')}>
                 Neither, or can’t say
@@ -263,9 +354,24 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
           <p>
             <span className="font-semibold tabular-nums">Ours {formatCount(mine.ours)}</span> ·{' '}
             <span className="tabular-nums">Plex’s {formatCount(mine.plex)}</span> ·{' '}
+            <span className="tabular-nums">equally good {formatCount(mine.both)}</span> ·{' '}
             <span className="tabular-nums text-muted">neither {formatCount(mine.neither)}</span>
-            {decided > 0 && <span className="text-muted"> · ours in {percent(mine.ours / decided)} of those with a winner</span>}
+            {decided > 0 && (
+              <span className="text-muted">
+                {' '}
+                · ours as good or better in {percent((mine.ours + mine.both) / decided)}, leaving out neither
+              </span>
+            )}
           </p>
+          <StartOver
+            serverId={serverId}
+            test="follow"
+            then={() => {
+              stopAudio()
+              setRound(null)
+              setOurs(null)
+            }}
+          />
           {mine.genres.length > 0 && (
             <table className="w-full max-w-md text-left tabular-nums">
               <thead className="text-xs text-muted">
@@ -273,6 +379,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
                   <th className="py-1 font-medium">Genre</th>
                   <th className="py-1 text-right font-medium">Ours</th>
                   <th className="py-1 text-right font-medium">Plex’s</th>
+                  <th className="py-1 text-right font-medium">Equally good</th>
                   <th className="py-1 text-right font-medium">Neither</th>
                 </tr>
               </thead>
@@ -282,6 +389,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
                     <td className="py-1">{g.genre}</td>
                     <td className="py-1 text-right">{formatCount(g.ours)}</td>
                     <td className="py-1 text-right">{formatCount(g.plex)}</td>
+                    <td className="py-1 text-right">{formatCount(g.both)}</td>
                     <td className="py-1 text-right text-muted">{formatCount(g.neither)}</td>
                   </tr>
                 ))}
@@ -333,8 +441,8 @@ function Heavier({ serverId }: { serverId: number }) {
   return (
     <Card title="3. Which is heavier?" action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}>
       <p className="mb-3 text-sm text-muted">
-        Two tracks; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when it agrees with{' '}
-        {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
+        Two tracks, both rock of some kind; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when
+        it agrees with {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -353,18 +461,34 @@ function Heavier({ serverId }: { serverId: number }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{name(round[which])}</p>
                 {round[which].album && <p className="truncate text-xs text-muted">{round[which].album}</p>}
+                <Seek serverId={serverId} track={round[which]} label={name(round[which])} />
               </div>
               <Button busy={busy} onClick={() => pick(which)}>
                 Heavier
               </Button>
             </div>
           ))}
-          <Button variant="ghost" busy={busy} onClick={() => pick('same')}>
-            About the same
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" busy={busy} onClick={() => pick('same')}>
+              About the same
+            </Button>
+            {/* (A new pair: the one left unanswered is dropped, and teaches nothing.) */}
+            <Button variant="ghost" busy={busy} onClick={deal}>
+              Skip
+            </Button>
+          </div>
         </div>
       )}
       <div className="mt-4 space-y-3 border-t border-border pt-3 text-sm">
+        <StartOver
+          serverId={serverId}
+          test="heavier"
+          then={() => {
+            stopAudio()
+            setRound(null)
+            setAnswered(0)
+          }}
+        />
         {!shown ? (
           <Button size="sm" onClick={() => setShown(true)}>
             Show the dial so far

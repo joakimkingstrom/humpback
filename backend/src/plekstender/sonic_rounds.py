@@ -4,13 +4,14 @@ on (with plekstender.sonic_compare's overlap, the three measurements of the gate
 **Which follows better?** A track, then two that could come next: one Plex's analysis picked,
 one ours did, in an order the listener can't tell them by. Both picks are from the same place
 in each one's list of nearest tracks, never by the first track's own artist (anyone's nearest
-are full of those, and they'd say nothing), and never the same track.
+are full of those, and they'd say nothing), and never the same track. The first track is
+drawn with a lean towards ones the listener has played and rated: easier to judge.
 
-**Which is heavier?** Two tracks, and the listener says which is heavier (or that they're
-about the same). The answers teach a dial: a weight for each of the analysis's numbers, so
-that any track gets a place between soft and heavy. How good the dial is, is how often it
-agrees with answers it wasn't taught with. Several sets of numbers are tried, and the best is
-the dial."""
+**Which is heavier?** Two tracks, both rock of some kind, and the listener says which is
+heavier (or that they're about the same). The answers teach a dial: a weight for each of the
+analysis's numbers, so that any track gets a place between soft and heavy. How good the dial
+is, is how often it agrees with answers it wasn't taught with. Several sets of numbers are
+tried, and the best is the dial."""
 
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from plekstender.db.models import (
     Tag,
     Track,
     TrackAnalysis,
+    UserItemState,
 )
 
 # --- which follows better? -------------------------------------------------------------
@@ -46,6 +48,16 @@ PLACES = 3
 SEEDS_TRIED = 12
 # A genre needs this many answers before it's shown on its own.
 GENRE_LEAST = 10
+
+
+def _known() -> Any:
+    """How much likelier a track is to be the one a round is about, for being one this
+    listener knows: what follows a track well is easier to say of one that's familiar. One
+    never played or rated counts 1; twenty plays and five stars, about 6."""
+    plays = func.greatest(
+        func.coalesce(UserItemState.view_count, 0), func.coalesce(UserItemState.listens, 0)
+    )
+    return 1 + func.ln(1 + plays) + func.coalesce(UserItemState.user_rating, 0) / 5
 
 
 async def _plex_nearest(db: AsyncSession, server_id: int, rating_key: int) -> list[int]:
@@ -127,8 +139,19 @@ async def next_follow(
                     TrackAnalysis.rating_key == PlexSonicTrack.rating_key,
                 ),
             )
+            .outerjoin(
+                UserItemState,
+                and_(
+                    UserItemState.user_id == user_id,
+                    UserItemState.server_id == PlexSonicTrack.server_id,
+                    UserItemState.rating_key == PlexSonicTrack.rating_key,
+                    UserItemState.item_type == "track",
+                ),
+            )
             .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.asked_at.is_not(None))
-            .order_by(PlexSonicTrack.rating_key.in_(had), func.random())
+            # (A draw where each track's chance goes with its weight: the smallest of
+            # -ln(random) / weight.)
+            .order_by(PlexSonicTrack.rating_key.in_(had), -func.ln(1 - func.random()) / _known())
             .limit(SEEDS_TRIED)
         )
     )
@@ -184,6 +207,7 @@ async def next_follow(
 class Tally:
     ours: int = 0
     plex: int = 0
+    both: int = 0  # equally good
     neither: int = 0
 
     def add(self, choice: str) -> None:
@@ -191,7 +215,7 @@ class Tally:
 
     @property
     def answers(self) -> int:
-        return self.ours + self.plex + self.neither
+        return self.ours + self.plex + self.both + self.neither
 
 
 @dataclass
@@ -463,16 +487,59 @@ async def _numbers(
     return measures, await asyncio.to_thread(read)
 
 
-async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
-    """Analysed tracks drawn at random: (rating key, audio), each audio once."""
-    rows = await db.execute(
-        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
-        .where(TrackAnalysis.server_id == server_id)
-        .group_by(TrackAnalysis.audio_id)
-        .order_by(func.random())
-        .limit(count)
+# The dial is for rock of every kind, soft to heavy. An artist's genres run wide (a pop
+# artist has "Rock" among forty), so an artist counts when at least one in ROCK_SHARE of its
+# genres has one of these words in it. ("Pop Rock" doesn't count: it's on most pop artists.)
+ROCK = (
+    r"\m(rock|krautrock|metal|punk|grunge|hardcore|emo|screamo|shoegaze|metalcore|deathcore"
+    r"|grindcore|djent|heavy psych)\M"
+)
+NOT_ROCK = ("pop rock",)
+ROCK_SHARE = 4
+
+
+def _rock() -> Any:
+    """Whether a track's artist plays some kind of rock, by the artist's genres."""
+    genres = (
+        select(func.count())
+        .select_from(ItemTag)
+        .join(Tag, Tag.id == ItemTag.tag_id)
+        .where(
+            ItemTag.server_id == Track.server_id,
+            ItemTag.rating_key == Track.artist_rating_key,
+            Tag.kind == "genre",
+        )
     )
-    return [(key, audio) for key, audio in rows]
+    rock = genres.where(Tag.name.op("~*")(ROCK), func.lower(Tag.name).not_in(NOT_ROCK))
+    return and_(
+        rock.scalar_subquery() > 0,
+        rock.scalar_subquery() * ROCK_SHARE >= genres.scalar_subquery(),
+    )
+
+
+async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
+    """Analysed tracks drawn at random: (rating key, audio), each audio once. Rock of every
+    kind only; a library with next to none of it gives any track."""
+    for only in (_rock(), None):
+        query = (
+            select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+            .where(TrackAnalysis.server_id == server_id)
+            .group_by(TrackAnalysis.audio_id)
+            .order_by(func.random())
+            .limit(count)
+        )
+        if only is not None:
+            query = query.join(
+                Track,
+                and_(
+                    Track.server_id == TrackAnalysis.server_id,
+                    Track.rating_key == TrackAnalysis.rating_key,
+                ),
+            ).where(only)
+        found = [(key, audio) for key, audio in await db.execute(query)]
+        if len(found) >= 2:
+            return found
+    return found
 
 
 async def next_heavier(

@@ -13,6 +13,8 @@ let audio: HTMLAudioElement | null = null
 let state: State = { key: null, status: 'idle', error: null }
 let stopAt: number | null = null
 const listeners = new Set<() => void>()
+// Told as the sound moves on (several times a second): only what shows a position listens.
+const moved = new Set<() => void>()
 
 function set(next: Partial<State>) {
   state = { ...state, ...next }
@@ -29,7 +31,9 @@ function element(): HTMLAudioElement {
     })
     audio.addEventListener('timeupdate', () => {
       if (stopAt !== null && audio && audio.currentTime >= stopAt) audio.pause()
+      moved.forEach((l) => l())
     })
+    audio.addEventListener('seeked', () => moved.forEach((l) => l()))
   }
   return audio
 }
@@ -165,6 +169,31 @@ export function sampleKey(serverId: number, mode: GameMode, ratingKey: number) {
 export function stopAudio() {
   audio?.pause()
   if (state.key !== null || state.status !== 'idle') set({ key: null, status: 'idle' })
+}
+
+/** Move what's playing to `seconds` into its file. It then plays on until stopped: whoever
+ * moves about in a clip has taken over from its timed stop. */
+export function seekAudio(seconds: number) {
+  if (!audio || state.key === null) return
+  stopAt = null
+  audio.currentTime = Math.max(0, seconds)
+}
+
+/** How far into its file `key` is, in whole seconds; null while it isn't the one playing. */
+export function useAudioPosition(key: string): number | null {
+  const at = () => (state.key === key && state.status === 'playing' && audio ? Math.floor(audio.currentTime) : null)
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      moved.add(l)
+      return () => {
+        listeners.delete(l)
+        moved.delete(l)
+      }
+    },
+    at,
+    at,
+  )
 }
 
 export function useAudio(): State {

@@ -5685,8 +5685,8 @@ export interface paths {
         };
         /**
          * Compare With Plex
-         * @description How many of Plex's nearest tracks are also ours (plekstender.sonic_compare), overall
-         *     and by genre: for the server's owner.
+         * @description How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+         *     overall and by genre, and how much every two of them agree: for the server's owner.
          */
         get: operations["compare_with_plex_api_servers__server_id__sonic_compare_get"];
         put?: never;
@@ -5752,7 +5752,12 @@ export interface paths {
         get: operations["follow_results_api_servers__server_id__sonic_follow_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Follow Start Over
+         * @description Throw away your "which follows better?" answers (say, ones given while trying it out
+         *     before much was analysed).
+         */
+        delete: operations["follow_start_over_api_servers__server_id__sonic_follow_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5811,7 +5816,11 @@ export interface paths {
         get: operations["heavier_results_api_servers__server_id__sonic_heavier_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Heavier Start Over
+         * @description Throw away your "which is heavier?" answers, and with them what the dial was taught.
+         */
+        delete: operations["heavier_start_over_api_servers__server_id__sonic_heavier_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15796,6 +15805,8 @@ export interface components {
             ours_same_artist: number;
             /** Genres */
             genres: components["schemas"]["SonicGenreOut"][];
+            /** Pairs */
+            pairs: components["schemas"]["SonicPairOut"][];
         };
         /** SonicDialSetOut */
         SonicDialSetOut: {
@@ -15820,6 +15831,8 @@ export interface components {
             ours: number;
             /** Plex */
             plex: number;
+            /** Both */
+            both: number;
             /** Neither */
             neither: number;
         };
@@ -15829,7 +15842,7 @@ export interface components {
              * Pick
              * @enum {string}
              */
-            pick: "first" | "second" | "neither";
+            pick: "first" | "second" | "both" | "neither";
         };
         /**
          * SonicFollowResultOut
@@ -15842,6 +15855,8 @@ export interface components {
             ours: number;
             /** Plex */
             plex: number;
+            /** Both */
+            both: number;
             /** Neither */
             neither: number;
             /** Genres */
@@ -15904,6 +15919,18 @@ export interface components {
             id: number;
             a: components["schemas"]["SonicRoundTrackOut"];
             b: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /**
+         * SonicPairOut
+         * @description How much two of them agree: "plex", or one of our sets of numbers.
+         */
+        SonicPairOut: {
+            /** One */
+            one: string;
+            /** Other */
+            other: string;
+            /** Overlap */
+            overlap: number;
         };
         /** SonicRoundTrackOut */
         SonicRoundTrackOut: {
@@ -27724,6 +27751,35 @@ export interface operations {
             };
         };
     };
+    follow_start_over_api_servers__server_id__sonic_follow_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     heavier_next_api_servers__server_id__sonic_heavier_next_post: {
         parameters: {
             query?: never;
@@ -27808,6 +27864,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SonicHeavierResultOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heavier_start_over_api_servers__server_id__sonic_heavier_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -43,6 +43,51 @@ export function Slider({
   )
 }
 
+/** Where a track is and how long it is, with a bar to move about in it. `onSeek` is called
+ * once the bar is let go of (not at every step of a drag: each is a new request for sound). */
+export function SeekBar({
+  label,
+  seconds,
+  length,
+  onSeek,
+}: {
+  label: string
+  seconds: number
+  length: number
+  onSeek: (seconds: number) => void
+}) {
+  // While the bar is held: where it's been dragged to.
+  const [held, setHeld] = useState<number | null>(null)
+  const at = Math.min(held ?? seconds, length)
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+  const letGo = () => {
+    if (held === null) return
+    setHeld(null)
+    onSeek(held)
+  }
+  return (
+    <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
+      <span>{clock(at)}</span>
+      <input
+        type="range"
+        aria-label={label}
+        aria-valuetext={`${clock(at)} of ${clock(length)}`}
+        min={0}
+        max={Math.floor(length)}
+        step={1}
+        value={Math.floor(at)}
+        onChange={(e) => setHeld(Number(e.target.value))}
+        onPointerUp={letGo}
+        onKeyUp={letGo}
+        onBlur={letGo}
+        className="min-w-0 flex-1"
+        style={{ ['--fill' as string]: `${length ? (at / length) * 100 : 0}%` }}
+      />
+      <span>{clock(length)}</span>
+    </div>
+  )
+}
+
 /** A whole-number field with − / + buttons instead of the browser's spinners. */
 export function Stepper({
   value,
