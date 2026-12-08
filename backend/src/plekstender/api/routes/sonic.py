@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_compare, sonic_file, sonic_rounds
+from plekstender import sonic_compare, sonic_file, sonic_instruments, sonic_rounds
 from plekstender.api.deps import DbDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
@@ -26,6 +26,8 @@ from plekstender.api.schemas import (
     SonicHeavierPickIn,
     SonicHeavierResultOut,
     SonicHeavierRoundOut,
+    SonicInstrumentOut,
+    SonicInstrumentTrackOut,
     SonicOddPickOut,
     SonicPairOut,
     SonicRoundTrackOut,
@@ -407,3 +409,35 @@ async def heavier_results(
         heaviest=await _tracks(db, us.server_id, result.heaviest),
         softest=await _tracks(db, us.server_id, result.softest),
     )
+
+
+# --- instruments -------------------------------------------------------------------------
+
+
+@router.get("/instruments", response_model=list[SonicInstrumentOut])
+async def instruments(server_id: int, db: DbDep, user: UserDep) -> list[SonicInstrumentOut]:
+    """The instruments the analysis listens for, and how many tracks it hears each in."""
+    us = await _owner(db, user, server_id)
+    return [
+        SonicInstrumentOut(name=name, tracks=tracks)
+        for name, tracks in await sonic_instruments.instruments(db, us.server_id)
+    ]
+
+
+@router.get("/instruments/{name}", response_model=list[SonicInstrumentTrackOut])
+async def instrument_tracks(
+    server_id: int,
+    name: str,
+    db: DbDep,
+    user: UserDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 40,
+) -> list[SonicInstrumentTrackOut]:
+    """The tracks the analysis hears the most of an instrument in, for checking by ear."""
+    us = await _owner(db, user, server_id)
+    found = await sonic_instruments.tracks(db, us.server_id, name, limit)
+    known = {t.rating_key: t for t in await _tracks(db, us.server_id, [k for k, _, _ in found])}
+    return [
+        SonicInstrumentTrackOut(track=known[key], share=share, along=along)
+        for key, share, along in found
+        if key in known
+    ]

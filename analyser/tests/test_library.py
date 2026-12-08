@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from plek_sonic import cli, search, store
+from plek_sonic import cli, instruments, search, store
 from plek_sonic.analyse import analyse_folder, music_files
 
 from .conftest import FakeAnalyser, tone, write_flac
@@ -193,6 +193,17 @@ def test_watching_looks_again_and_says_only_what_is_new(
     monkeypatch.setattr(
         cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
     )
+    asked: list[list[str]] = []
+
+    class Words:
+        def __init__(self, _folder: Path | None = None) -> None:
+            pass
+
+        def embed(self, phrases: list[str]) -> np.ndarray:
+            asked.append(phrases)
+            return np.eye(len(phrases), 512, dtype=np.float32)
+
+    monkeypatch.setattr(cli.models, "Words", Words)
     naps: list[float] = []
 
     def nap(seconds: float) -> None:
@@ -207,10 +218,26 @@ def test_watching_looks_again_and_says_only_what_is_new(
     # The first look reports; the two after it found nothing new and say nothing.
     assert out.count("Looking through") == 1
     assert out.count("2 analysed") == 1 and "0 analysed" not in out
+    # The instruments' words are worked out once there's a results file, and kept.
+    assert len(asked) == 1 and "a Hammond organ" in asked[0]
+    assert out.count(f"Worked out the words for {len(instruments.INSTRUMENTS)} instruments.") == 1
+    s = store.Store(db, readonly=True)
+    phrase, model, numbers = s.words("instrument")["Hammond organ"]
+    assert (phrase, model, numbers.shape) == ("a Hammond organ", "clap-htsat-unfused-q8", (512,))
+    assert numbers[asked[0].index("a Hammond organ")] == 1 and numbers.sum() == 1
+    s.close()
+    # A phrase that changes is worked out again; an instrument off the list is taken out.
+    monkeypatch.setitem(instruments.INSTRUMENTS, "Piano", "a grand piano")
+    monkeypatch.delitem(instruments.INSTRUMENTS, "Banjo")
+    assert cli.main(["--db", str(db), "words"]) == 0
+    assert asked[-1] == ["a grand piano"]
+    s = store.Store(db, readonly=True)
+    assert "Banjo" not in s.words("instrument") and len(s.words("instrument")) == 20
+    s.close()
 
     # No music there (the folder isn't mounted): it says so, and keeps waiting.
     monkeypatch.setattr(cli.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt))
-    assert cli.main(["--db", str(db), "watch", str(tmp_path / "nowhere")]) == 0
+    assert cli.main(["--db", str(db), "watch", str(tmp_path / "nowhere"), "--no-words"]) == 0
     assert "is the music folder mounted?" in capsys.readouterr().out
 
 

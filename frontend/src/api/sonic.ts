@@ -121,3 +121,21 @@ export function useSoundCurves(serverId: number | null | undefined, ratingKey: n
     retry: false,
   }).data
 }
+
+/** The instruments the analysis listens for, and how many tracks it hears each in. */
+export function useInstruments(serverId: number) {
+  return useQuery({
+    queryKey: ['sonic', serverId, 'instruments'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/sonic/instruments', { params: { path: { server_id: serverId } } })),
+  })
+}
+
+/** The tracks the analysis hears the most of an instrument in. */
+export function useInstrumentTracks(serverId: number, name: string | null) {
+  return useQuery({
+    queryKey: ['sonic', serverId, 'instruments', name],
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/sonic/instruments/{name}', { params: { path: { server_id: serverId, name: name! } } })),
+    enabled: name !== null,
+  })
+}

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from plek_sonic import __version__, models
+from plek_sonic import __version__, instruments, models
 from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from plek_sonic.search import ask, similar
 from plek_sonic.store import Store
@@ -108,6 +108,20 @@ def _analyse(args: argparse.Namespace) -> int:
     return 130 if p.stopped else 0
 
 
+def _words(args: argparse.Namespace) -> int:
+    """Work out the instruments' words (see plek_sonic.instruments), if any lack them."""
+    if not _db(args).exists():
+        return 0  # (nothing analysed yet: nothing to ask)
+    store = Store(_db(args))
+    try:
+        done = instruments.learn(store, lambda: models.Words(_models(args)))
+    finally:
+        store.close()
+    if done:
+        print(f"Worked out the words for {done} instruments.")
+    return 0
+
+
 def _stop(_signal: int, _frame: object) -> None:
     raise KeyboardInterrupt
 
@@ -121,6 +135,13 @@ def _watch(args: argparse.Namespace) -> int:
         while True:
             # Files that couldn't be read get another try once a day or so, not every time.
             args.retry_failed = runs > 0 and runs % max(1, round(24 * 60 / args.every)) == 0
+            # The instruments' words, before the look: a first look can take days, and what's
+            # already analysed can be asked meanwhile. (Nothing to do once they're there.)
+            if not args.no_words:
+                try:
+                    _words(args)
+                except Exception as exc:
+                    print(f"The instruments' words couldn't be worked out ({exc}); next time.")
             if not Path(args.folder).is_dir() or not any(Path(args.folder).iterdir()):
                 print(f"{args.folder} is empty or missing: is the music folder mounted?")
             elif _analyse(args) == 130:
@@ -205,6 +226,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("folder")
     c.add_argument("--jobs", type=int, help="tracks at once (default: half the cores)")
     c.add_argument("--every", type=float, default=60, help="minutes between looks (default: 60)")
+    c.add_argument(
+        "--no-words",
+        action="store_true",
+        help="don't work out the instruments' words (saves a 500 MB download, once)",
+    )
     c.add_argument("--quiet", action="store_true", help="only the summaries")
     c.set_defaults(run=_watch)
 
@@ -229,6 +255,11 @@ def main(argv: list[str] | None = None) -> int:
     c = commands.add_parser("models", help="download the models now")
     c.add_argument("--words", action="store_true", help="also the one for `ask` (500 MB)")
     c.set_defaults(run=_fetch)
+
+    c = commands.add_parser(
+        "words", help="work out the instruments' words now (a 500 MB download, once)"
+    )
+    c.set_defaults(run=_words)
 
     c = commands.add_parser("stats", help="how much is in the results file")
     c.set_defaults(run=_stats)

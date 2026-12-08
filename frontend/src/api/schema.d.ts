@@ -5827,6 +5827,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instruments
+         * @description The instruments the analysis listens for, and how many tracks it hears each in.
+         */
+        get: operations["instruments_api_servers__server_id__sonic_instruments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/instruments/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instrument Tracks
+         * @description The tracks the analysis hears the most of an instrument in, for checking by ear.
+         */
+        get: operations["instrument_tracks_api_servers__server_id__sonic_instruments__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -15952,6 +15992,21 @@ export interface components {
             id: number;
             a: components["schemas"]["SonicRoundTrackOut"];
             b: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /** SonicInstrumentOut */
+        SonicInstrumentOut: {
+            /** Name */
+            name: string;
+            /** Tracks */
+            tracks: number;
+        };
+        /** SonicInstrumentTrackOut */
+        SonicInstrumentTrackOut: {
+            track: components["schemas"]["SonicRoundTrackOut"];
+            /** Share */
+            share: number;
+            /** Along */
+            along: string;
         };
         /**
          * SonicOddPickOut
@@ -27979,6 +28034,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instruments_api_servers__server_id__sonic_instruments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicInstrumentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instrument_tracks_api_servers__server_id__sonic_instruments__name__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicInstrumentTrackOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

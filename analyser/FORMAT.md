@@ -84,6 +84,15 @@ A measure that couldn't be worked out (silence, a very short track) is simply ab
 
 Only compare vectors whose `model` is the same.
 
+### `words`: what the windows can be asked
+
+`name`, `kind`, `phrase`, `model`, `dims`, `data`: a phrase's text embedding from CLAP's text
+half (`dims` little-endian 16-bit floats, length 1), to compare with `clap_windows` of the same
+`model`. `kind` is `instrument` for the built-in list ("Hammond organ" → "a Hammond organ"),
+worked out by `plek-sonic watch` after analysing (or `plek-sonic words`); `--no-words` leaves
+them out. A phrase alone says little: compare a window with all the phrases of a kind, and
+each with how windows usually score for it.
+
 ### `failures`
 Files that couldn't be read (`path`, `size`, `mtime`, `error`, `at`), so they aren't tried
 again until they change.

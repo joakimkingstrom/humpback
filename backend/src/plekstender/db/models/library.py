@@ -493,6 +493,25 @@ class SonicFollowRound(Base):
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
+class TrackInstrument(Base):
+    """An instrument heard in a track (plekstender.sonic_instruments): in what share of it,
+    how clearly at its clearest, and where. Kept by the audio, as the analysis is; only
+    tracks where it's heard at all have a row."""
+
+    __tablename__ = "track_instruments"
+    __table_args__ = (
+        PrimaryKeyConstraint("server_id", "audio_id", "name"),
+        Index("ix_track_instruments_name", "server_id", "name", "share"),
+    )
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    audio_id: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)  # as the analyser names it: "Hammond organ"
+    share: Mapped[float] = mapped_column(Float)  # of the track's ten-second stretches, 0-1
+    peak: Mapped[float] = mapped_column(Float)  # how far above the usual, at its clearest
+    along: Mapped[str] = mapped_column(Text)  # a digit (0-9) for every ten seconds
+
+
 class SonicHeavierRound(Base):
     """A round that teaches a dial: two tracks, and which one the listener called heavier
     (the soft-to-heavy dial) or more energetic (calm to energetic). The answers are kept by
