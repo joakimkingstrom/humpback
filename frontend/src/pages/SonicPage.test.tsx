@@ -1,0 +1,195 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SonicPage } from './SonicPage'
+
+vi.mock('../audio', () => ({
+  playClip: vi.fn(async () => undefined),
+  stopAudio: vi.fn(),
+  unlockAudio: vi.fn(),
+  useAudio: () => ({ key: null, status: 'idle', error: null }),
+  playTrack: vi.fn(),
+  playSample: vi.fn(),
+  sampleKey: () => '',
+}))
+
+const track = (rating_key: number, artist: string, title: string) => ({
+  rating_key,
+  artist,
+  title,
+  album: 'An album',
+  duration_ms: 240_000,
+})
+let owner = true
+let status: Record<string, unknown>
+let posted: { path: string; body: unknown }[]
+let dial: Record<string, unknown>
+
+beforeEach(() => {
+  owner = true
+  posted = []
+  status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
+  dial = { answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url, 'http://localhost')
+      const json = (body: unknown, code = 200) =>
+        new Response(code === 204 ? null : JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json' } })
+      if (input.method === 'POST')
+        posted.push({
+          path: url.pathname + url.search,
+          body: await input
+            .clone()
+            .json()
+            .catch(() => null),
+        })
+      switch (url.pathname) {
+        case '/api/servers':
+          return json([
+            {
+              id: 1,
+              machine_identifier: 'm',
+              name: 'Home',
+              is_owner: owner,
+              approved: true,
+              connection_kind: 'local',
+              music_section_keys: ['3'],
+            },
+          ])
+        case '/api/servers/1/sonic':
+          return json(status)
+        case '/api/servers/1/sonic/compare':
+          return json({
+            by: 'effnet_track',
+            depth: 20,
+            tracks: 400,
+            overlap: 0.31,
+            plex_same_artist: 0.4,
+            ours_same_artist: 0.2,
+            genres: [{ genre: 'Doom Metal', tracks: 40, overlap: 0.52 }],
+          })
+        case '/api/servers/1/sonic/follow':
+          return json([{ by: 'effnet_track', ours: 6, plex: 2, neither: 1, genres: [{ genre: 'Rock', ours: 6, plex: 2, neither: 1 }] }])
+        case '/api/servers/1/sonic/follow/next':
+          return json({
+            id: 7,
+            by: 'effnet_track',
+            track: track(300, 'Radiohead', 'Paranoid Android'),
+            first: track(304, 'Portishead', 'Glory Box'),
+            second: track(305, 'Secret Band', 'Secret Song'),
+          })
+        case '/api/servers/1/sonic/follow/7':
+          return json({ ours: 'second' })
+        case '/api/servers/1/sonic/heavier':
+          return json(dial)
+        case '/api/servers/1/sonic/heavier/next':
+          return json({ id: 9, a: track(300, 'Radiohead', 'Paranoid Android'), b: track(304, 'Portishead', 'Glory Box') })
+        case '/api/servers/1/sonic/heavier/9':
+          return json(null, 204)
+      }
+      return json({ detail: 'Not found' }, 404)
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function show() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SonicPage />
+    </QueryClientProvider>,
+  )
+}
+
+it('is for the owner', async () => {
+  owner = false
+  show()
+  expect(await screen.findByText('This is for the server’s owner.')).toBeInTheDocument()
+})
+
+it('says how to start the analyser when there are no results', async () => {
+  status = { available: false, tracks: 0, matched: 0, in_file: 0, unreadable: 0, problem: null }
+  show()
+  expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
+  expect(screen.queryByText('2. Which follows better?')).not.toBeInTheDocument()
+})
+
+it('says why the results could not be matched', async () => {
+  status = { ...status, available: false, problem: 'no-folder' }
+  show()
+  expect(await screen.findByText(/The music folder isn’t set up/)).toBeInTheDocument()
+})
+
+it('shows how much is analysed, and the overlap when asked', async () => {
+  show()
+  expect(await screen.findByText('250 of 1,000')).toBeInTheDocument()
+  expect(screen.getByText(/2 files couldn’t be read/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Work it out' }))
+  expect(await screen.findByText('31%')).toBeInTheDocument()
+  expect(screen.getByText('Doom Metal')).toBeInTheDocument()
+})
+
+it('keeps the two picks nameless until the round is answered', async () => {
+  show()
+  const card = (await screen.findByText('2. Which follows better?')).closest('section')!
+  // The answers so far.
+  expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
+  expect(within(card).getByText(/ours in 75% of those with a winner/)).toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Radiohead · Paranoid Android')).toBeInTheDocument()
+  expect(within(card).getByText('The first')).toBeInTheDocument()
+  expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
+  // Answered: what they were, and whose pick each was.
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  expect(within(card).getByText('Secret Band · Secret Song')).toBeInTheDocument()
+  // (The second was ours; the words are also the results table's headings.)
+  const row = (text: string) => within(within(card).getByText(text).parentElement!.parentElement!)
+  expect(row('Secret Band · Secret Song').getByText('Ours')).toBeInTheDocument()
+  expect(row('Portishead · Glory Box').getByText('Plex’s')).toBeInTheDocument()
+  expect(posted.find((p) => p.path === '/api/servers/1/sonic/follow/7')?.body).toEqual({ pick: 'first' })
+  expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument()
+})
+
+it('asks which is heavier, one pair after another', async () => {
+  show()
+  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  fireEvent.click(within(card).getAllByRole('button', { name: 'Heavier' })[1])
+  expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
+  expect(posted.find((p) => p.path === '/api/servers/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(2)
+})
+
+it('shows the dial once it has enough answers', async () => {
+  show()
+  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Show the dial so far' }))
+  expect(await within(card).findByText(/2 of the 20 answers/)).toBeInTheDocument()
+  cleanup()
+  dial = {
+    answers: 120,
+    decided: 100,
+    needed: 20,
+    sets: [
+      { name: 'measures', agreement: 0.84 },
+      { name: 'clap', agreement: 0.71 },
+    ],
+    best: 'measures',
+    heaviest: [track(1, 'Sleep', 'Dragonaut')],
+    softest: [track(2, 'Enya', 'Watermark')],
+  }
+  show()
+  const again = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  fireEvent.click(within(again).getByRole('button', { name: 'Show the dial so far' }))
+  expect(await within(again).findByText('Good enough')).toBeInTheDocument()
+  expect(within(again).getAllByText('84%')).toHaveLength(2)
+  expect(within(again).getByText('Sleep · Dragonaut')).toBeInTheDocument()
+  expect(within(again).getByText('Enya · Watermark')).toBeInTheDocument()
+})

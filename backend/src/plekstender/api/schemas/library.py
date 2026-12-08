@@ -425,6 +425,80 @@ class SonicCompareOut(BaseModel):
     genres: list[SonicGenreOut]
 
 
+class SonicRoundTrackOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    duration_ms: int | None
+
+
+class SonicFollowRoundOut(BaseModel):
+    """A "which follows better?" round: a track and two that could come next, one picked by
+    Plex's analysis and one by ours. Which is which is only told with the answer."""
+
+    id: int
+    by: str
+    track: SonicRoundTrackOut
+    first: SonicRoundTrackOut
+    second: SonicRoundTrackOut
+
+
+class SonicFollowPickIn(BaseModel):
+    pick: Literal["first", "second", "neither"]
+
+
+class SonicFollowAnswerOut(BaseModel):
+    ours: Literal["first", "second"]
+
+
+class SonicFollowGenreOut(BaseModel):
+    genre: str
+    ours: int
+    plex: int
+    neither: int
+
+
+class SonicFollowResultOut(BaseModel):
+    """Your "which follows better?" answers for one of our sets of numbers."""
+
+    by: str
+    ours: int
+    plex: int
+    neither: int
+    genres: list[SonicFollowGenreOut]
+
+
+class SonicHeavierRoundOut(BaseModel):
+    id: int
+    a: SonicRoundTrackOut
+    b: SonicRoundTrackOut
+
+
+class SonicHeavierPickIn(BaseModel):
+    pick: Literal["a", "b", "same"]
+
+
+class SonicDialSetOut(BaseModel):
+    # measures (loudness, bass, tempo, moods…), clap, effnet, or all of them together.
+    name: str
+    # How often a dial made from these agrees with answers it wasn't taught with (0-1).
+    agreement: float
+
+
+class SonicHeavierResultOut(BaseModel):
+    """The soft-to-heavy dial, as your "which is heavier?" answers have taught it so far."""
+
+    answers: int
+    decided: int  # ...that named one track ("about the same" teaches too, but can't be scored)
+    needed: int  # answers naming a track before the dial says anything
+    sets: list[SonicDialSetOut]
+    best: str | None
+    # From a few thousand tracks drawn at random, the ones the dial puts at each end.
+    heaviest: list[SonicRoundTrackOut]
+    softest: list[SonicRoundTrackOut]
+
+
 class HeardSoFarOut(BaseModel):
     """How much of the library's songs you've heard (each song once, whatever its versions)."""
 

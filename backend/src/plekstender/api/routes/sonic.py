@@ -7,19 +7,41 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_compare, sonic_file
+from plekstender import sonic_compare, sonic_file, sonic_rounds
 from plekstender.api.deps import DbDep, SettingsDep, UserDep
+from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
     SonicCompareOut,
+    SonicDialSetOut,
+    SonicFollowAnswerOut,
+    SonicFollowGenreOut,
+    SonicFollowPickIn,
+    SonicFollowResultOut,
+    SonicFollowRoundOut,
     SonicGenreOut,
+    SonicHeavierPickIn,
+    SonicHeavierResultOut,
+    SonicHeavierRoundOut,
+    SonicRoundTrackOut,
     SonicStatusOut,
     SoundsLikeOut,
     TrackSoundOut,
     TrackStyleOut,
 )
-from plekstender.db.models import Album, Artist, SonicImport, Track, TrackAnalysis
+from plekstender.db.models import (
+    Album,
+    Artist,
+    SonicFollowRound,
+    SonicHeavierRound,
+    SonicImport,
+    Track,
+    TrackAnalysis,
+    User,
+    UserServer,
+)
 from plekstender.library.queries import visible
 
 router = APIRouter(prefix="/api/servers/{server_id}/sonic", tags=["sonic"])
@@ -157,4 +179,162 @@ async def compare_with_plex(
         plex_same_artist=found.plex_same_artist,
         ours_same_artist=found.ours_same_artist,
         genres=[SonicGenreOut(genre=g, tracks=n, overlap=o) for g, n, o in found.genres],
+    )
+
+
+# --- the listening tests (plekstender.sonic_rounds): for the server's owner ---------------
+
+
+async def _owner(db: AsyncSession, user: User, server_id: int) -> UserServer:
+    us = await get_user_server(db, user, server_id)
+    if not us.is_owner:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the server's owner")
+    return us
+
+
+async def _tracks(db: AsyncSession, server_id: int, keys: list[int]) -> list[SonicRoundTrackOut]:
+    """These tracks, in the order asked for (one that's gone from the library is left out)."""
+    rows = await db.execute(
+        select(
+            Track.rating_key,
+            Track.title,
+            Track.original_title,
+            Artist.title,
+            Album.title,
+            Track.duration_ms,
+        )
+        .outerjoin(
+            Album,
+            and_(Album.server_id == Track.server_id, Album.rating_key == Track.album_rating_key),
+        )
+        .outerjoin(
+            Artist,
+            and_(Artist.server_id == Track.server_id, Artist.rating_key == Track.artist_rating_key),
+        )
+        .where(Track.server_id == server_id, Track.rating_key.in_(keys))
+    )
+    found = {
+        key: SonicRoundTrackOut(
+            rating_key=key,
+            title=title,
+            artist=track_artist or artist,
+            album=album,
+            duration_ms=duration,
+        )
+        for key, title, track_artist, artist, album, duration in rows
+    }
+    return [found[key] for key in keys if key in found]
+
+
+ROUNDS = rate_limit("sonic-rounds", limit=120, window=60)
+
+
+@router.post("/follow/next", response_model=SonicFollowRoundOut | None, dependencies=[ROUNDS])
+async def follow_next(
+    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, by: Kind = "effnet_track"
+) -> SonicFollowRoundOut | None:
+    """A new "which follows better?" round (one left unanswered is dropped); nothing when no
+    track has both Plex's nearest tracks and ours."""
+    us = await _owner(db, user, server_id)
+    for _ in range(3):  # (a track of the round may have left the library since)
+        found = await sonic_rounds.next_follow(db, settings.data_dir, user.id, us.server_id, by)
+        if found is None:
+            return None
+        picks = (
+            [found.plex_key, found.ours_key]
+            if found.plex_first
+            else [found.ours_key, found.plex_key]
+        )
+        tracks = await _tracks(db, us.server_id, [found.rating_key, *picks])
+        if len(tracks) == 3:
+            return SonicFollowRoundOut(
+                id=found.id, by=found.kind, track=tracks[0], first=tracks[1], second=tracks[2]
+            )
+    return None
+
+
+@router.post("/follow/{round_id}", response_model=SonicFollowAnswerOut)
+async def follow_answer(
+    server_id: int, round_id: int, body: SonicFollowPickIn, db: DbDep, user: UserDep
+) -> SonicFollowAnswerOut:
+    """Answer a round, and learn which of the two was ours."""
+    us = await _owner(db, user, server_id)
+    found = await db.get(SonicFollowRound, round_id)
+    if found is None or (found.user_id, found.server_id) != (user.id, us.server_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
+    if found.choice is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
+    plex = "first" if found.plex_first else "second"
+    found.choice = "neither" if body.pick == "neither" else "plex" if body.pick == plex else "ours"
+    await db.commit()
+    return SonicFollowAnswerOut(ours="second" if found.plex_first else "first")
+
+
+@router.get("/follow", response_model=list[SonicFollowResultOut])
+async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[SonicFollowResultOut]:
+    """Your "which follows better?" answers so far, overall and by the first track's genre."""
+    us = await _owner(db, user, server_id)
+    return [
+        SonicFollowResultOut(
+            by=result.kind,
+            ours=result.overall.ours,
+            plex=result.overall.plex,
+            neither=result.overall.neither,
+            genres=[
+                SonicFollowGenreOut(genre=g, ours=t.ours, plex=t.plex, neither=t.neither)
+                for g, t in result.genres
+            ],
+        )
+        for result in await sonic_rounds.follow_results(db, user.id, us.server_id)
+    ]
+
+
+@router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
+async def heavier_next(
+    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+) -> SonicHeavierRoundOut | None:
+    """A new "which is heavier?" pair (one left unanswered is dropped); nothing with fewer
+    than two analysed tracks."""
+    us = await _owner(db, user, server_id)
+    for _ in range(3):
+        found = await sonic_rounds.next_heavier(db, settings.data_dir, user.id, us.server_id)
+        if found is None:
+            return None
+        tracks = await _tracks(db, us.server_id, [found.a_key, found.b_key])
+        if len(tracks) == 2:
+            return SonicHeavierRoundOut(id=found.id, a=tracks[0], b=tracks[1])
+    return None
+
+
+@router.post("/heavier/{round_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def heavier_answer(
+    server_id: int, round_id: int, body: SonicHeavierPickIn, db: DbDep, user: UserDep
+) -> None:
+    us = await _owner(db, user, server_id)
+    found = await db.get(SonicHeavierRound, round_id)
+    if found is None or (found.user_id, found.server_id) != (user.id, us.server_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
+    if found.choice is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
+    found.choice = body.pick
+    await db.commit()
+
+
+@router.get("/heavier", response_model=SonicHeavierResultOut)
+async def heavier_results(
+    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+) -> SonicHeavierResultOut:
+    """The soft-to-heavy dial as your answers have taught it: how often it agrees with answers
+    it wasn't taught with, and the tracks it puts at each end."""
+    us = await _owner(db, user, server_id)
+    result = await sonic_rounds.heavier_results(db, settings.data_dir, user.id, us.server_id)
+    dial = result.dial
+    return SonicHeavierResultOut(
+        answers=dial.answers,
+        decided=dial.decided,
+        needed=sonic_rounds.LEAST,
+        sets=[SonicDialSetOut(name=name, agreement=agreement) for name, agreement in dial.sets],
+        best=dial.best,
+        heaviest=await _tracks(db, us.server_id, result.heaviest),
+        softest=await _tracks(db, us.server_id, result.softest),
     )

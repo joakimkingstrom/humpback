@@ -1,0 +1,545 @@
+"""The two listening tests that decide whether our own sonic analysis is good enough to build
+on (with plekstender.sonic_compare's overlap, the three measurements of the gate).
+
+**Which follows better?** A track, then two that could come next: one Plex's analysis picked,
+one ours did, in an order the listener can't tell them by. Both picks are from the same place
+in each one's list of nearest tracks, never by the first track's own artist (anyone's nearest
+are full of those, and they'd say nothing), and never the same track.
+
+**Which is heavier?** Two tracks, and the listener says which is heavier (or that they're
+about the same). The answers teach a dial: a weight for each of the analysis's numbers, so
+that any track gets a place between soft and heavy. How good the dial is, is how often it
+agrees with answers it wasn't taught with. Several sets of numbers are tried, and the best is
+the dial."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import random
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sqlalchemy import and_, delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from plekstender import sonic_file
+from plekstender.db.models import (
+    ItemTag,
+    PlexSonicTrack,
+    PlexTrackNeighbour,
+    SonicFollowRound,
+    SonicHeavierRound,
+    Tag,
+    Track,
+    TrackAnalysis,
+)
+
+# --- which follows better? -------------------------------------------------------------
+
+# The picks are each list's nth nearest, n drawn from the first few.
+PLACES = 3
+SEEDS_TRIED = 12
+# A genre needs this many answers before it's shown on its own.
+GENRE_LEAST = 10
+
+
+async def _plex_nearest(db: AsyncSession, server_id: int, rating_key: int) -> list[int]:
+    other = aliased(PlexSonicTrack)
+    rows = await db.scalars(
+        select(other.rating_key)
+        .select_from(PlexSonicTrack)
+        .join(PlexTrackNeighbour, PlexTrackNeighbour.track_id == PlexSonicTrack.id)
+        .join(other, other.id == PlexTrackNeighbour.neighbour_id)
+        .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.rating_key == rating_key)
+        .order_by(PlexTrackNeighbour.position)
+    )
+    return list(rows)
+
+
+async def _genres(db: AsyncSession, server_id: int, artist_key: int | None) -> list[str]:
+    if artist_key is None:
+        return []
+    rows = await db.scalars(
+        select(Tag.name)
+        .join(ItemTag, ItemTag.tag_id == Tag.id)
+        .where(
+            ItemTag.server_id == server_id,
+            ItemTag.rating_key == artist_key,
+            Tag.kind == "genre",
+        )
+        .order_by(Tag.name)
+    )
+    return list(rows)
+
+
+def _fair(
+    keys: list[int], about: dict[int, tuple[int | None, str]], artist: int | None, audio: str
+) -> list[int]:
+    """The tracks of a list that can be a pick: analysed (so the other side could have named
+    it too), by someone other than the first track's artist, and each recording once."""
+    seen = {audio}
+    out = []
+    for key in keys:
+        found = about.get(key)
+        if found is None or found[0] == artist or found[1] in seen:
+            continue
+        seen.add(found[1])
+        out.append(key)
+    return out
+
+
+async def next_follow(
+    db: AsyncSession,
+    data_dir: Path,
+    user_id: int,
+    server_id: int,
+    kind: str,
+    rng: random.Random | None = None,
+) -> SonicFollowRound | None:
+    """A new round for this listener (any they left unanswered is dropped); None when there's
+    nothing to ask about: no track has both Plex's nearest and ours, differing."""
+    rng = rng or random.Random()  # noqa: S311 (a game's draw)
+    await db.execute(
+        delete(SonicFollowRound).where(
+            SonicFollowRound.user_id == user_id,
+            SonicFollowRound.server_id == server_id,
+            SonicFollowRound.choice.is_(None),
+        )
+    )
+    # Tracks Plex was asked about that are analysed too; those this listener hasn't had first.
+    had = (
+        select(SonicFollowRound.rating_key)
+        .where(SonicFollowRound.user_id == user_id, SonicFollowRound.server_id == server_id)
+        .scalar_subquery()
+    )
+    seeds = list(
+        await db.scalars(
+            select(PlexSonicTrack.rating_key)
+            .join(
+                TrackAnalysis,
+                and_(
+                    TrackAnalysis.server_id == PlexSonicTrack.server_id,
+                    TrackAnalysis.rating_key == PlexSonicTrack.rating_key,
+                ),
+            )
+            .where(PlexSonicTrack.server_id == server_id, PlexSonicTrack.asked_at.is_not(None))
+            .order_by(PlexSonicTrack.rating_key.in_(had), func.random())
+            .limit(SEEDS_TRIED)
+        )
+    )
+    for seed in seeds:
+        theirs = await _plex_nearest(db, server_id, seed)
+        ours = [
+            key for key, _ in await sonic_file.sounds_like(db, data_dir, server_id, seed, kind, 60)
+        ]
+        about = {
+            key: (artist, audio)
+            for key, artist, audio in await db.execute(
+                select(Track.rating_key, Track.artist_rating_key, TrackAnalysis.audio_id)
+                .join(
+                    TrackAnalysis,
+                    and_(
+                        TrackAnalysis.server_id == Track.server_id,
+                        TrackAnalysis.rating_key == Track.rating_key,
+                    ),
+                )
+                .where(Track.server_id == server_id, Track.rating_key.in_([seed, *theirs, *ours]))
+            )
+        }
+        if seed not in about:
+            continue
+        artist, audio = about[seed]
+
+        theirs = _fair(theirs, about, artist, audio)
+        ours = _fair(ours, about, artist, audio)
+        start = rng.randrange(PLACES)
+        for place in [*range(start, PLACES), *range(start)]:
+            if place >= len(theirs) or place >= len(ours):
+                continue
+            if about[theirs[place]][1] == about[ours[place]][1]:
+                continue  # (they agree here: nothing to choose between)
+            found = SonicFollowRound(
+                user_id=user_id,
+                server_id=server_id,
+                kind=kind,
+                rating_key=seed,
+                plex_key=theirs[place],
+                ours_key=ours[place],
+                plex_first=rng.random() < 0.5,
+                genres=await _genres(db, server_id, artist),
+            )
+            db.add(found)
+            await db.commit()
+            return found
+    await db.commit()
+    return None
+
+
+@dataclass
+class Tally:
+    ours: int = 0
+    plex: int = 0
+    neither: int = 0
+
+    def add(self, choice: str) -> None:
+        setattr(self, choice, getattr(self, choice) + 1)
+
+    @property
+    def answers(self) -> int:
+        return self.ours + self.plex + self.neither
+
+
+@dataclass
+class FollowResult:
+    kind: str
+    overall: Tally = field(default_factory=Tally)
+    # (genre, tally), the genres with the most answers first.
+    genres: list[tuple[str, Tally]] = field(default_factory=list)
+
+
+async def follow_results(
+    db: AsyncSession, user_id: int, server_id: int, *, genre_least: int = GENRE_LEAST
+) -> list[FollowResult]:
+    """This listener's answers so far, for each of our sets of numbers they were asked about."""
+    by_kind: dict[str, FollowResult] = {}
+    genres: dict[str, dict[str, Tally]] = defaultdict(lambda: defaultdict(Tally))
+    for kind, choice, names in await db.execute(
+        select(SonicFollowRound.kind, SonicFollowRound.choice, SonicFollowRound.genres).where(
+            SonicFollowRound.user_id == user_id,
+            SonicFollowRound.server_id == server_id,
+            SonicFollowRound.choice.is_not(None),
+        )
+    ):
+        by_kind.setdefault(kind, FollowResult(kind)).overall.add(choice)
+        for name in names:
+            genres[kind][name].add(choice)
+    for kind, result in by_kind.items():
+        result.genres = sorted(
+            ((g, t) for g, t in genres[kind].items() if t.answers >= genre_least),
+            key=lambda item: (-item[1].answers, item[0]),
+        )
+    return [by_kind[kind] for kind in sonic_file.KINDS if kind in by_kind]
+
+
+# --- which is heavier? -----------------------------------------------------------------
+
+# The analysis's measurements the dial may lean on (analyser/FORMAT.md). (Frequencies and
+# rates are taken as logarithms: an octave is the same step anywhere.)
+MEASURES = (
+    "aggressive",
+    "relaxed",
+    "happy",
+    "sad",
+    "party",
+    "danceable",
+    "acoustic",
+    "electronic",
+    "bright",
+    "voice",
+    "loudness_lufs",
+    "loudness_range_lu",
+    "crest_db",
+    "sub_bass_share",
+    "bass_share",
+    "flatness",
+    "stereo_width",
+    "centroid_hz",
+    "tempo_bpm",
+    "onsets_per_s",
+)
+LOGS = {"centroid_hz", "tempo_bpm", "onsets_per_s"}
+# The sets of numbers tried, and what each is made of.
+SETS: dict[str, tuple[str, ...]] = {
+    "measures": ("measures",),
+    "clap": ("clap",),
+    "effnet": ("effnet_track",),
+    "all": ("measures", "clap", "effnet_track"),
+}
+# How strongly the weights are held back from fitting the answers too closely; the best of
+# these is used.
+HOLDS = (0.03, 0.3, 3.0)
+FOLDS = 5
+# Answers (other than "the same") before the dial says anything, and before rounds start
+# asking where it's least sure.
+LEAST = 20
+CANDIDATES = 60
+SHOWN = 8
+SCORED = 3000
+
+
+def _measures(found: dict[str, Any]) -> list[float]:
+    out = []
+    for name in MEASURES:
+        value = found.get(name)
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            out.append(math.nan)
+        else:
+            out.append(math.log(max(float(value), 1e-3)) if name in LOGS else float(value))
+    return out
+
+
+@dataclass
+class Shape:
+    """How a set's numbers are put on one scale: the measurements' middles and spreads (taken
+    from the tracks the answers are about), and which kinds follow."""
+
+    parts: tuple[str, ...]
+    middle: Any = None
+    spread: Any = None
+
+
+def _features(
+    shape: Shape,
+    measures: dict[str, list[float]],
+    vectors: dict[str, dict[str, Any]],
+    ids: list[str],
+) -> Any:
+    """One row a track. A measurement a track lacks counts as the middle; a kind of numbers
+    it lacks, as nothing. Each part weighs about the same whatever its size."""
+    blocks = []
+    for part in shape.parts:
+        if part == "measures":
+            block = np.array([measures.get(a, [math.nan] * len(MEASURES)) for a in ids], np.float64)
+            if shape.middle is None:
+                have = np.maximum((~np.isnan(block)).sum(axis=0), 1)
+                shape.middle = np.nansum(block, axis=0) / have
+                apart = np.nansum((block - shape.middle) ** 2, axis=0) / have
+                shape.spread = np.maximum(np.sqrt(apart), 1e-6)
+            block = np.nan_to_num((block - shape.middle) / shape.spread) / math.sqrt(len(MEASURES))
+        else:
+            have = vectors.get(part, {})
+            dims = next((len(v) for v in have.values()), 1)
+            block = np.array([have.get(a, np.zeros(dims)) for a in ids], np.float64)
+        blocks.append(block)
+    return np.hstack(blocks)
+
+
+def _fit(kernel: Any, wanted: Any, hold: float) -> Any:
+    """Ridge regression, by pairs: how much each taught answer counts."""
+    return np.linalg.solve(kernel + hold * np.eye(len(wanted)), wanted)
+
+
+def _groups(first: Any, second: Any) -> list[list[int]]:
+    """The answers in groups that share no track with each other (usually one answer each:
+    pairs are drawn from the whole library)."""
+    parent = list(range(int(max(first.max(), second.max())) + 1))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in zip(first, second, strict=True):
+        parent[root(int(a))] = root(int(b))
+    groups: dict[int, list[int]] = defaultdict(list)
+    for n, a in enumerate(first):
+        groups[root(int(a))].append(n)
+    return list(groups.values())
+
+
+def _agreement(kernel: Any, wanted: Any, hold: float, groups: list[list[int]]) -> float:
+    """Of the answers that named one track, the share the dial gets right when it's taught
+    without them, a fifth at a time. An answer is never held back from another about the
+    same track: the dial could then go by the track instead of its sound. (So answers that
+    are all about the same few tracks can't be scored: 0.)"""
+    folds: list[list[int]] = [[] for _ in range(FOLDS)]
+    for group in sorted(groups, key=len, reverse=True):
+        min(folds, key=len).extend(group)
+    right = asked = 0
+    for fold in folds:
+        test = np.array(fold, dtype=np.int64)
+        train = np.array([i for other in folds if other is not fold for i in other], np.int64)
+        if not len(test) or not len(train):
+            continue
+        weights = _fit(kernel[np.ix_(train, train)], wanted[train], hold)
+        said = kernel[np.ix_(test, train)] @ weights
+        decided = wanted[test] != 0
+        right += int(np.sum(np.sign(said[decided]) == wanted[test][decided]))
+        asked += int(np.sum(decided))
+    return right / asked if asked else 0.0
+
+
+@dataclass
+class Dial:
+    """The soft-to-heavy dial as taught so far: `score(track)` is higher the heavier."""
+
+    answers: int = 0  # all of them
+    decided: int = 0  # ...that named one track
+    # (set, agreement 0-1 with held-back answers), in SETS' order.
+    sets: list[tuple[str, float]] = field(default_factory=list)
+    best: str | None = None
+    shape: Shape | None = None
+    weights: Any = None
+
+    @property
+    def taught(self) -> bool:
+        return self.weights is not None
+
+    def scores(
+        self, measures: dict[str, list[float]], vectors: dict[str, dict[str, Any]], ids: list[str]
+    ) -> Any:
+        assert self.shape is not None
+        return _features(self.shape, measures, vectors, ids) @ self.weights
+
+
+def teach(
+    pairs: list[tuple[str, str, str]],
+    measures: dict[str, list[float]],
+    vectors: dict[str, dict[str, Any]],
+) -> Dial:
+    """The dial from these answers: (one track, the other, which was heavier: a, b or same),
+    with the tracks' measurements and numbers."""
+    wanted = np.array([{"a": 1.0, "b": -1.0}.get(choice, 0.0) for _, _, choice in pairs])
+    dial = Dial(answers=len(pairs), decided=int(np.sum(wanted != 0)))
+    if dial.decided < LEAST:
+        return dial
+    ids = sorted({a for a, _, _ in pairs} | {b for _, b, _ in pairs})
+    place = {a: i for i, a in enumerate(ids)}
+    first = np.array([place[a] for a, _, _ in pairs])
+    second = np.array([place[b] for _, b, _ in pairs])
+    groups = _groups(first, second)
+    random.Random(0).shuffle(groups)  # noqa: S311 (the same fifths each time)
+    best: tuple[float, Shape, Any] | None = None
+    for name, parts in SETS.items():
+        if any(part != "measures" and not vectors.get(part) for part in parts):
+            continue  # (the analysis has no such numbers)
+        shape = Shape(parts)
+        tracks = _features(shape, measures, vectors, ids)
+        apart = tracks[first] - tracks[second]
+        kernel = apart @ apart.T
+        tried = [(_agreement(kernel, wanted, hold, groups), hold) for hold in HOLDS]
+        agreement, hold = max(tried)
+        dial.sets.append((name, round(agreement, 4)))
+        if best is None or agreement > best[0]:
+            best = (agreement, shape, apart.T @ _fit(kernel, wanted, hold))
+            dial.best = name
+    if best is not None:
+        _, dial.shape, dial.weights = best
+    return dial
+
+
+async def _taught(db: AsyncSession, data_dir: Path, user_id: int, server_id: int) -> Dial:
+    pairs = [
+        (a, b, choice or "same")
+        for a, b, choice in await db.execute(
+            select(SonicHeavierRound.a_audio, SonicHeavierRound.b_audio, SonicHeavierRound.choice)
+            .where(
+                SonicHeavierRound.user_id == user_id,
+                SonicHeavierRound.server_id == server_id,
+                SonicHeavierRound.choice.is_not(None),
+            )
+            .order_by(SonicHeavierRound.id)
+        )
+    ]
+    ids = sorted({a for a, _, _ in pairs} | {b for _, b, _ in pairs})
+    measures, vectors = await _numbers(db, data_dir, server_id, ids)
+    return await asyncio.to_thread(teach, pairs, measures, vectors)
+
+
+async def _numbers(
+    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
+) -> tuple[dict[str, list[float]], dict[str, dict[str, Any]]]:
+    measures: dict[str, list[float]] = {}
+    for start in range(0, len(audio_ids), 5000):
+        for audio_id, found in await db.execute(
+            select(TrackAnalysis.audio_id, TrackAnalysis.measures).where(
+                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.audio_id.in_(audio_ids[start : start + 5000]),
+            )
+        ):
+            measures[audio_id] = _measures(found)
+
+    def read() -> dict[str, dict[str, Any]]:
+        return {
+            kind: sonic_file.vectors(data_dir, kind, audio_ids) for kind in ("clap", "effnet_track")
+        }
+
+    return measures, await asyncio.to_thread(read)
+
+
+async def _sample(db: AsyncSession, server_id: int, count: int) -> list[tuple[int, str]]:
+    """Analysed tracks drawn at random: (rating key, audio), each audio once."""
+    rows = await db.execute(
+        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+        .where(TrackAnalysis.server_id == server_id)
+        .group_by(TrackAnalysis.audio_id)
+        .order_by(func.random())
+        .limit(count)
+    )
+    return [(key, audio) for key, audio in rows]
+
+
+async def next_heavier(
+    db: AsyncSession,
+    data_dir: Path,
+    user_id: int,
+    server_id: int,
+    rng: random.Random | None = None,
+) -> SonicHeavierRound | None:
+    """A new pair for this listener (any left unanswered is dropped): drawn at random, and,
+    once the dial has something to go by, every other time the pair it's least sure of out
+    of a handful. None with fewer than two analysed tracks."""
+    rng = rng or random.Random()  # noqa: S311 (a game's draw)
+    await db.execute(
+        delete(SonicHeavierRound).where(
+            SonicHeavierRound.user_id == user_id,
+            SonicHeavierRound.server_id == server_id,
+            SonicHeavierRound.choice.is_(None),
+        )
+    )
+    drawn = await _sample(db, server_id, CANDIDATES * 2)
+    if len(drawn) < 2:
+        await db.commit()
+        return None
+    pairs = list(zip(drawn[::2], drawn[1::2], strict=False))
+    chosen = pairs[0]
+    dial = await _taught(db, data_dir, user_id, server_id)
+    if dial.taught and dial.answers % 2:
+        ids = [audio for _, audio in drawn]
+        measures, vectors = await _numbers(db, data_dir, server_id, ids)
+        scores = dict(zip(ids, dial.scores(measures, vectors, ids), strict=True))
+        chosen = min(pairs, key=lambda pair: abs(scores[pair[0][1]] - scores[pair[1][1]]))
+    (a_key, a_audio), (b_key, b_audio) = chosen if rng.random() < 0.5 else chosen[::-1]
+    found = SonicHeavierRound(
+        user_id=user_id,
+        server_id=server_id,
+        a_key=a_key,
+        b_key=b_key,
+        a_audio=a_audio,
+        b_audio=b_audio,
+    )
+    db.add(found)
+    await db.commit()
+    return found
+
+
+@dataclass
+class HeavierResult:
+    dial: Dial
+    # Out of a few thousand tracks drawn at random, the ones the dial puts at each end
+    # (rating keys, the furthest out first): a look at whether it has the idea.
+    heaviest: list[int] = field(default_factory=list)
+    softest: list[int] = field(default_factory=list)
+
+
+async def heavier_results(
+    db: AsyncSession, data_dir: Path, user_id: int, server_id: int
+) -> HeavierResult:
+    dial = await _taught(db, data_dir, user_id, server_id)
+    result = HeavierResult(dial)
+    if not dial.taught:
+        return result
+    drawn = await _sample(db, server_id, SCORED)
+    ids = [audio for _, audio in drawn]
+    measures, vectors = await _numbers(db, data_dir, server_id, ids)
+    scores = await asyncio.to_thread(dial.scores, measures, vectors, ids)
+    order = np.argsort(scores)
+    result.softest = [drawn[i][0] for i in order[:SHOWN]]
+    result.heaviest = [drawn[i][0] for i in order[::-1][:SHOWN]]
+    return result

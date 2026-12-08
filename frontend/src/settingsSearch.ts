@@ -106,6 +106,15 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
           keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule',
         },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
+        ...(owner
+          ? [
+              {
+                to: '/settings/sonic',
+                label: 'Sonic analysis',
+                keywords: 'plek-sonic analyser sounds like Plex compare which follows better heavier dial test',
+              },
+            ]
+          : []),
         {
           to: '/settings/fonts',
           label: 'Text logo fonts',

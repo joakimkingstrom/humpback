@@ -1,0 +1,186 @@
+"""The listening tests for our own sonic analysis: "which follows better?" (Plex's pick
+against ours, blind) and "which is heavier?" (which teaches the soft-to-heavy dial)."""
+
+from __future__ import annotations
+
+import itertools
+import random
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from plekstender import sonic, sonic_file, sonic_rounds, sonic_tracks
+from plekstender.config import get_settings
+from plekstender.db import get_sessionmaker
+from tests.fakes import CSRF, FakePlex
+from tests.test_sonic_file import SOUNDS, _folder, results_file
+from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
+
+
+async def post(client: httpx.AsyncClient, url: str, **more: Any) -> httpx.Response:
+    return await client.post(url, headers=CSRF, **more)
+
+
+async def _analysed(plex: FakePlex, tmp_path: Path, nearest: dict[int, list[int]]) -> int:
+    """The library analysed (Secret Song sounding just like Paranoid Android), and Plex
+    asked for these tracks' nearest."""
+    server_id = await _folder()
+    path = tmp_path / "sonic.db"
+    results_file(path, SOUNDS | {305: [1, 0, 0, 0]})
+    plex.library.nearest = {101: [102], **nearest}
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        assert await sonic_file.read(db, path, get_settings().data_dir) == {server_id: 5}
+        await sonic.scan(db, http, get_settings(), server_id)
+        await sonic_tracks.harvest(db, http, get_settings(), server_id)
+    return server_id
+
+
+async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/sonic/follow"
+    assert (await post(owner, f"{url}/next")).json() is None  # nothing analysed yet
+    assert (await owner.get(url)).json() == []
+
+    # Plex: after Paranoid Android come Karma Police (the same artist: no pick) and Glory
+    # Box. Ours: Secret Song, then Glory Box.
+    await _analysed(plex, tmp_path, {300: [301, 304]})
+    found = (await post(owner, f"{url}/next")).json()
+    assert (found["by"], found["track"]["title"]) == ("effnet_track", "Paranoid Android")
+    assert found["track"]["artist"] == "Radiohead"
+    assert {found["first"]["title"], found["second"]["title"]} == {"Glory Box", "Secret Song"}
+    ours = "first" if found["first"]["title"] == "Secret Song" else "second"
+
+    # Asking again drops the round that wasn't answered.
+    again = (await post(owner, f"{url}/next")).json()
+    assert again["id"] != found["id"]
+    answer = await post(owner, f"{url}/{found['id']}", json={"pick": "first"})
+    assert answer.status_code == 404
+
+    ours = "first" if again["first"]["title"] == "Secret Song" else "second"
+    answer = await post(owner, f"{url}/{again['id']}", json={"pick": ours})
+    assert answer.json() == {"ours": ours}
+    assert (await post(owner, f"{url}/{again['id']}", json={"pick": ours})).status_code == 409
+
+    theirs = "second" if ours == "first" else "first"
+    for pick in (theirs, "neither"):
+        found = (await post(owner, f"{url}/next")).json()
+        ours = "first" if found["first"]["title"] == "Secret Song" else "second"
+        theirs = "second" if ours == "first" else "first"
+        pick = pick if pick == "neither" else theirs
+        assert (await post(owner, f"{url}/{found['id']}", json={"pick": pick})).status_code == 200
+    (result,) = (await owner.get(url)).json()
+    assert (result["by"], result["ours"], result["plex"], result["neither"]) == (
+        "effnet_track",
+        1,
+        1,
+        1,
+    )
+    assert result["genres"] == []  # (too few answers for a genre of its own)
+    async with get_sessionmaker()() as db:
+        user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
+        server_id = await _folder()
+        (result,) = await sonic_rounds.follow_results(db, user_id, server_id, genre_least=1)
+    assert [(g, t.ours, t.plex, t.neither) for g, t in result.genres] == [
+        ("Alternative", 1, 1, 1),
+        ("Rock", 1, 1, 1),
+    ]
+
+    # A set of numbers the analysis doesn't have: nothing to ask.
+    assert (await post(owner, f"{url}/next", params={"by": "effnet"})).json() is None
+
+
+async def test_no_round_when_they_agree(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    # Plex's first pick by another artist is Secret Song, and so is ours; the second place
+    # has Glory Box for ours and nothing for Plex.
+    await _analysed(plex, tmp_path, {300: [305]})
+    assert (await post(owner, f"/api/servers/{sid}/sonic/follow/next")).json() is None
+
+
+async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    sid = await connect(friend)
+    await run_queued_syncs()
+    url = f"/api/servers/{sid}/sonic"
+    assert (await post(friend, f"{url}/follow/next")).status_code == 403
+    assert (await friend.get(f"{url}/follow")).status_code == 403
+    assert (await post(friend, f"{url}/heavier/next")).status_code == 403
+    assert (await friend.get(f"{url}/heavier")).status_code == 403
+
+
+async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/sonic/heavier"
+    assert (await post(owner, f"{url}/next")).json() is None  # nothing analysed yet
+    await _analysed(plex, tmp_path, {})
+
+    found = (await post(owner, f"{url}/next")).json()
+    assert found["a"]["rating_key"] != found["b"]["rating_key"]
+    assert (await post(owner, f"{url}/{found['id']}", json={"pick": "a"})).status_code == 204
+    assert (await post(owner, f"{url}/{found['id']}", json={"pick": "b"})).status_code == 409
+    found = (await post(owner, f"{url}/next")).json()
+    assert (await post(owner, f"{url}/{found['id']}", json={"pick": "same"})).status_code == 204
+    await post(owner, f"{url}/next")  # (left unanswered: not counted)
+
+    result = (await owner.get(url)).json()
+    assert (result["answers"], result["decided"], result["needed"]) == (2, 1, sonic_rounds.LEAST)
+    # Too few answers for a dial.
+    assert (result["sets"], result["best"], result["heaviest"]) == ([], None, [])
+
+
+def test_the_dial_learns_from_answers() -> None:
+    """Tracks whose heaviness shows in some of their numbers, and a listener who answers by
+    it: the dial agrees with answers it wasn't taught with, and puts new tracks in order."""
+    rng = np.random.default_rng(0)
+    draw = random.Random(0)  # noqa: S311
+    heavy = {f"t{i}": float(rng.uniform(0, 1)) for i in range(340)}
+    measures = {}
+    vectors: dict[str, dict[str, np.ndarray]] = {"clap": {}, "effnet_track": {}}
+    direction = rng.normal(size=32)
+    for audio, how in heavy.items():
+        found = {name: float(rng.uniform(0, 1)) for name in sonic_rounds.MEASURES}
+        found |= {"aggressive": how + rng.normal(0, 0.1), "relaxed": 1 - how}
+        found |= {"centroid_hz": 1000 + 3000 * how, "tempo_bpm": float(rng.uniform(60, 180))}
+        del found["voice"]  # (a measurement the analysis couldn't make)
+        measures[audio] = sonic_rounds._measures(found)
+        clap = rng.normal(size=32) + 3 * how * direction
+        vectors["clap"][audio] = clap / np.linalg.norm(clap)
+        noise = rng.normal(size=32)  # (these numbers know nothing of heaviness)
+        vectors["effnet_track"][audio] = noise / np.linalg.norm(noise)
+    # (Each pair has tracks of its own, as pairs drawn from a big library do.)
+    known = [a for a in heavy if int(a[1:]) < 300]
+    draw.shuffle(known)
+    pairs = []
+    for a, b in zip(known[::2], known[1::2], strict=True):
+        gap = heavy[a] - heavy[b]
+        pairs.append((a, b, "same" if abs(gap) < 0.05 else "a" if gap > 0 else "b"))
+
+    few = sonic_rounds.teach(pairs[:10], measures, vectors)
+    assert (few.answers, few.taught, few.sets) == (10, False, [])
+
+    dial = sonic_rounds.teach(pairs, measures, vectors)
+    assert dial.answers == 150 and dial.decided < 150
+    agreement = dict(dial.sets)
+    assert list(agreement) == ["measures", "clap", "effnet", "all"]
+    assert agreement["measures"] > 0.85 and agreement["clap"] > 0.8
+    assert agreement["effnet"] < 0.65  # (noise: about a coin's toss)
+    assert dial.best in {"measures", "all", "clap"}
+
+    # Tracks it was never asked about fall into place.
+    new = [a for a in heavy if int(a[1:]) >= 300]
+    scores = dial.scores(measures, vectors, new)
+    assert np.corrcoef(scores, [heavy[a] for a in new])[0, 1] > 0.85
+
+    # Answers about the same few tracks over and over can't be held back from each other
+    # (the dial would know the tracks, not the sound), so nothing is claimed.
+    few_tracks = [(a, b, "a" if heavy[a] > heavy[b] else "b") for a, b in itertools.pairwise(known)]
+    assert dict(sonic_rounds.teach(few_tracks, measures, vectors).sets)["measures"] == 0
+
+    # Without one kind of numbers, the sets that need it are left out.
+    without = sonic_rounds.teach(pairs, measures, {"clap": vectors["clap"]})
+    assert [name for name, _ in without.sets] == ["measures", "clap"]
