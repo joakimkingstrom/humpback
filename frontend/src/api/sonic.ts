@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
+import { usePlayerSettings } from './hooks'
 
 export type SonicKind = 'effnet_track' | 'effnet' | 'clap'
 export type SonicTrack = Schemas['SonicRoundTrackOut']
@@ -101,4 +102,22 @@ export function useAnswerHeavier(serverId: number) {
         }),
       ),
   })
+}
+
+/** A track's dials along it, for the sound curve (beta): only asked for when the person has
+ * turned the curve on; nothing for a track that hasn't been analysed. */
+export function useSoundCurves(serverId: number | null | undefined, ratingKey: number | undefined) {
+  const on = usePlayerSettings().sound_curve
+  return useQuery({
+    queryKey: ['sonic', serverId, 'curves', ratingKey],
+    queryFn: async () => {
+      const found = await api.GET('/api/servers/{server_id}/sonic/tracks/{rating_key}', {
+        params: { path: { server_id: serverId!, rating_key: ratingKey! } },
+      })
+      return found.data?.curves ?? {}
+    },
+    enabled: on && ratingKey !== undefined && serverId !== null && serverId !== undefined,
+    staleTime: 60 * 60_000,
+    retry: false,
+  }).data
 }

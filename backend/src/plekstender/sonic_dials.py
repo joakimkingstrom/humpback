@@ -21,7 +21,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_rounds
+from plekstender import sonic_file, sonic_rounds
 from plekstender.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
 
 # A dial is used once it agrees with this share of the answers it wasn't taught with. (The
@@ -122,3 +122,108 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
         found.dials = state
         await db.commit()
     return done
+
+
+# --- the dials along a track -------------------------------------------------------------
+
+# A stretch's place on a dial is written as one digit, 0 (the softest, the calmest) to 9.
+STEPS = 10
+# What counts as 0 and as 9: these shares of all the library's stretches lie beyond them.
+ENDS = (5, 95)
+
+
+def _digits(scores: Any, low: float, high: float) -> str:
+    places = (scores - low) / max(high - low, 1e-9) * STEPS
+    return "".join(str(int(p)) for p in np.clip(places, 0, STEPS - 1))
+
+
+async def draw(db: AsyncSession, data_dir: Path, sonic_db: Path, server_id: int) -> dict[str, int]:
+    """Work out each dial along every analysed track, a digit for every ten seconds of it
+    (`track_analyses.curves`: {"heavy": "0013468…", "energy": …}), for the player's progress
+    bar. Only CLAP's numbers are kept for every ten seconds, so a dial is drawn only when
+    CLAP's numbers alone agree well enough with the answers; otherwise its curves are taken
+    away. Done again when there are new answers or newly analysed tracks. Returns the tracks
+    drawn, by dial."""
+    found = await db.get(SonicImport, server_id)
+    if found is None:
+        return {}
+    tracks = (
+        await db.scalar(
+            select(func.count(TrackAnalysis.audio_id.distinct())).where(
+                TrackAnalysis.server_id == server_id
+            )
+        )
+        or 0
+    )
+    done: dict[str, int] = {}
+    state = dict(found.dials or {})
+    for dial in sonic_rounds.DIALS:
+        answers = await _answers(db, server_id, dial)
+        before = (state.get(dial) or {}).get("curve") or {}
+        if (before.get("answers"), before.get("tracks")) == (answers, tracks):
+            continue
+        known = await sonic_rounds.taught(db, data_dir, None, server_id, dial)
+        drawn = 0
+        if known.clap is not None and known.clap[0] >= GOOD_ENOUGH:
+            drawn = await _draw(db, sonic_db, server_id, dial, known.clap[1])
+        else:
+            await db.execute(
+                text(
+                    "UPDATE track_analyses SET curves = curves - :dial"
+                    " WHERE server_id = :server_id AND curves ? :dial"
+                ),
+                {"server_id": server_id, "dial": dial},
+            )
+        state[dial] = {
+            **(state.get(dial) or {}),
+            "curve": {"answers": answers, "tracks": tracks, "drawn": drawn},
+        }
+        done[dial] = drawn
+    if done:
+        found.dials = state
+        await db.commit()
+    return done
+
+
+async def _draw(db: AsyncSession, sonic_db: Path, server_id: int, dial: str, weights: Any) -> int:
+    ours = set(
+        await db.scalars(
+            select(TrackAnalysis.audio_id).where(TrackAnalysis.server_id == server_id).distinct()
+        )
+    )
+    weights = np.asarray(weights, dtype=np.float32)
+    scores: dict[str, Any] = {}
+    after = ""
+    while True:
+        try:
+            batch = await asyncio.to_thread(sonic_file.windows, sonic_db, after, 500)
+        except sonic_file.Unreadable:
+            return 0
+        if not batch:
+            break
+        after = batch[-1][0]
+        for audio_id, stretches in batch:
+            if audio_id in ours and stretches.shape[1] == len(weights):
+                scores[audio_id] = stretches @ weights
+    if not scores:
+        return 0
+    low, high = np.percentile(np.concatenate(list(scores.values())), ENDS)
+    ids = sorted(scores)
+    for start in range(0, len(ids), CHUNK):
+        chunk = ids[start : start + CHUNK]
+        await db.execute(
+            text(
+                "UPDATE track_analyses t SET curves ="
+                " coalesce(t.curves, '{}'::jsonb)"
+                " || jsonb_build_object(CAST(:dial AS text), v.curve)"
+                " FROM unnest(CAST(:ids AS text[]), CAST(:curves AS text[])) AS v(audio_id, curve)"
+                " WHERE t.server_id = :server_id AND t.audio_id = v.audio_id"
+            ),
+            {
+                "server_id": server_id,
+                "dial": dial,
+                "ids": chunk,
+                "curves": [_digits(scores[a], float(low), float(high)) for a in chunk],
+            },
+        )
+    return len(ids)

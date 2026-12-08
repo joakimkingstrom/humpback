@@ -94,6 +94,7 @@ async def track_sound(server_id: int, rating_key: int, db: DbDep, user: UserDep)
         styles=[TrackStyleOut(style=style, score=score) for style, score in found.styles],
         heavy=found.heavy,
         energy=found.energy,
+        curves={d: c for d, c in (found.curves or {}).items() if d in sonic_rounds.DIALS and c},
     )
 
 

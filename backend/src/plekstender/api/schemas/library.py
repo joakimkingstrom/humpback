@@ -400,6 +400,9 @@ class TrackSoundOut(BaseModel):
     # taught well enough.
     heavy: float | None
     energy: float | None
+    # Each dial along the track: a digit, 0 (the softest, the calmest) to 9, for every ten
+    # seconds of it. Only the dials that can be read that finely.
+    curves: dict[Literal["heavy", "energy"], str] = {}
 
 
 class SoundsLikeOut(BaseModel):

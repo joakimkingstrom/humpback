@@ -424,6 +424,9 @@ class Dial:
     best: str | None = None
     shape: Shape | None = None
     weights: Any = None
+    # The dial by CLAP's numbers alone (its agreement, and a weight for each of its numbers):
+    # those are kept for every ten seconds of a track, so this one can be read along it.
+    clap: tuple[float, Any] | None = None
 
     @property
     def taught(self) -> bool:
@@ -464,6 +467,8 @@ def teach(
         tried = [(_agreement(kernel, wanted, hold, groups), hold) for hold in HOLDS]
         agreement, hold = max(tried)
         dial.sets.append((name, round(agreement, 4)))
+        if name == "clap":
+            dial.clap = (agreement, apart.T @ _fit(kernel, wanted, hold))
         if best is None or agreement > best[0]:
             best = (agreement, shape, apart.T @ _fit(kernel, wanted, hold))
             dial.best = name

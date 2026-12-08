@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import itertools
 import random
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -254,6 +255,52 @@ async def test_tracks_get_their_place_on_a_dial(
             await db.scalar(text("SELECT count(*) FROM track_analyses WHERE heavy IS NOT NULL"))
             == 0
         )
+
+
+async def test_the_dials_are_drawn_along_each_track(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When CLAP's numbers alone are good enough for a dial, every analysed track gets the
+    dial along it, a digit for every ten seconds; when they aren't, it's taken away."""
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _analysed(plex, tmp_path, {})
+    path = tmp_path / "sonic.db"
+    # (The results file has three stretches a track, all zeros: give two tracks some shape.)
+    file = sqlite3.connect(path)
+    for key, stretches in (
+        (300, [[0, 0, 0, 0], [5, 0, 0, 0], [10, 0, 0, 0]]),
+        (304, [[2, 0, 0, 0]] * 3),
+    ):
+        file.execute(
+            "UPDATE vectors SET data = ? WHERE kind = 'clap_windows' AND audio_id = ?",
+            (np.asarray(stretches, dtype="<f2").tobytes(), f"flac-md5:{key:032x}"),
+        )
+    file.commit()
+    file.close()
+    good = sonic_rounds.Dial(answers=40, decided=40, clap=(0.9, np.array([1.0, 0, 0, 0])))
+
+    async def taught(*args: Any) -> sonic_rounds.Dial:
+        return good if args[-1] == "energy" else sonic_rounds.Dial()
+
+    monkeypatch.setattr(sonic_rounds, "taught", taught)
+    data_dir = get_settings().data_dir
+    async with get_sessionmaker()() as db:
+        assert await sonic_dials.draw(db, data_dir, path, server_id) == {"heavy": 0, "energy": 5}
+        assert await sonic_dials.draw(db, data_dir, path, server_id) == {}  # (nothing new)
+    url = f"/api/servers/{sid}/sonic"
+    curves = (await owner.get(f"{url}/tracks/300")).json()["curves"]
+    assert set(curves) == {"energy"}
+    assert len(curves["energy"]) == 3 and curves["energy"][0] == "0" and curves["energy"][2] == "9"
+    flat = (await owner.get(f"{url}/tracks/304")).json()["curves"]["energy"]
+    assert len(set(flat)) == 1 and "0" < flat[0] < "9"
+
+    # A new answer, and CLAP no longer good enough: the curves go.
+    found = (await post(owner, f"{url}/heavier/next", params={"dial": "energy"})).json()
+    await post(owner, f"{url}/heavier/{found['id']}", json={"pick": "a"})
+    good.clap = (0.6, good.clap[1])  # type: ignore[index]
+    async with get_sessionmaker()() as db:
+        assert await sonic_dials.draw(db, data_dir, path, server_id) == {"energy": 0}
+    assert (await owner.get(f"{url}/tracks/300")).json()["curves"] == {}
 
 
 def test_places_by_rank() -> None:

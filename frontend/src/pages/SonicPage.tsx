@@ -11,6 +11,7 @@ import {
   useNextHeavier,
   useSonicCompare,
   useSonicStatus,
+  useSoundCurves,
   useStartOver,
   type FollowRound,
   type HeavierRound,
@@ -118,6 +119,7 @@ function Listen({ serverId, track, label }: { serverId: number; track: SonicTrac
 function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
   const at = useAudioPosition(`track:${serverId}:${track.rating_key}`)
   const levels = useLevels(serverId, track.rating_key)
+  const sound = useSoundCurves(serverId, track.rating_key)
   if (!track.duration_ms) return null
   return (
     <SeekBar
@@ -125,6 +127,7 @@ function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack;
       seconds={at ?? middle(track) / 1000}
       length={track.duration_ms / 1000}
       levels={levels.data}
+      sound={sound}
       onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
     />
   )

@@ -215,6 +215,12 @@ class PlayerSettings(BaseModel):
         description="Plex's radios: how far they roam from where they started (degrees of "
         "separation: 1 close by ... 6 far and wide).",
     )
+    sound_curve: bool = Field(
+        default=False,
+        description="Beta. The progress curve also shows how the track sounds along it, from "
+        "our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: "
+        "the loudness curve alone. Only for tracks that have been analysed.",
+    )
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",

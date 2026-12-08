@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
 import { heights, rise } from '../player/levels'
+import { soundBars, type SoundCurves } from '../player/soundCurve'
+import { SoundBars } from './SoundBars'
 import { Button } from './ui'
 
 /** A range slider whose track is filled up to the thumb. */
@@ -47,22 +49,26 @@ export function Slider({
 /** Where a track is and how long it is, with a bar to move about in it. `onSeek` is called
  * once the bar is let go of (not at every step of a drag: each is a new request for sound).
  * With `levels` (the track's loudness along it, dB), its curve rises from the bar as the
- * player's does: what's played in the accent colour. */
+ * player's does: what's played in the accent colour. With `sound` too (the track's dials
+ * along it), the curve is the sound curve's bars. */
 export function SeekBar({
   label,
   seconds,
   length,
   levels,
+  sound,
   onSeek,
 }: {
   label: string
   seconds: number
   length: number
   levels?: number[]
+  sound?: SoundCurves
   onSeek: (seconds: number) => void
 }) {
   const clip = useId()
   const curve = useMemo(() => rise(heights(levels ?? []), 1000), [levels])
+  const bars = useMemo(() => soundBars(levels ?? [], sound), [levels, sound])
   // While the bar is held: where it's been dragged to.
   const [held, setHeld] = useState<number | null>(null)
   const at = Math.min(held ?? seconds, length)
@@ -90,8 +96,14 @@ export function SeekBar({
                 <rect width={length ? (at / length) * 1000 : 0} height={1} />
               </clipPath>
             </defs>
-            <path d={curve} className="fill-text/25" />
-            <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+            {bars.length > 0 ? (
+              <SoundBars bars={bars} done={length ? at / length : 0} />
+            ) : (
+              <>
+                <path d={curve} className="fill-text/25" />
+                <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+              </>
+            )}
           </svg>
         )}
         <input

@@ -13092,6 +13092,12 @@ export interface components {
              */
             radio_degrees: number;
             /**
+             * Sound Curve
+             * @description Beta. The progress curve also shows how the track sounds along it, from our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: the loudness curve alone. Only for tracks that have been analysed.
+             * @default false
+             */
+            sound_curve: boolean;
+            /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.
              * @default artist
@@ -17320,6 +17326,13 @@ export interface components {
             heavy: number | null;
             /** Energy */
             energy: number | null;
+            /**
+             * Curves
+             * @default {}
+             */
+            curves: {
+                [key: string]: string;
+            };
         };
         /** TrackStyleOut */
         TrackStyleOut: {

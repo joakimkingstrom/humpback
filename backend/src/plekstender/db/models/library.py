@@ -385,6 +385,9 @@ class TrackAnalysis(Base):
     # (plekstender.sonic_dials); none until the dial has been taught well enough.
     heavy: Mapped[float | None] = mapped_column(Float)
     energy: Mapped[float | None] = mapped_column(Float)
+    # Each dial along the track, a digit (0-9) for every ten seconds of it
+    # (plekstender.sonic_dials.draw): {"heavy": "0013468", "energy": "1124577"}.
+    curves: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class SonicImport(Base):
