@@ -559,7 +559,11 @@ class FakeLibrary:
         key = int(request.url.path.split("/")[3])
         if key not in self.nearest:
             return httpx.Response(404)
-        found = [self.items[k] for k in self.nearest[key]]
+        # (The nearest first, each with its distance, as Plex gives them.)
+        found = [
+            self.items[k] | {"distance": round(0.05 * (i + 1), 2)}
+            for i, k in enumerate(self.nearest[key])
+        ]
         return httpx.Response(200, json={"MediaContainer": {"Metadata": found}})
 
     def path_request(self, request: httpx.Request) -> httpx.Response:
