@@ -365,6 +365,44 @@ class SonicScan(Base):
     links: Mapped[int] = mapped_column(default=0)
 
 
+class TrackAnalysis(Base):
+    """What plek-sonic (analyser/) worked out about a track's sound, copied from its results
+    file by the worker (plekstender.sonic_file): which audio the track is, its measurements
+    and its likeliest styles. The numbers for comparing tracks stay out of the database."""
+
+    __tablename__ = "track_analyses"
+    __table_args__ = (PrimaryKeyConstraint("server_id", "rating_key"),)
+
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    audio_id: Mapped[str] = mapped_column(Text, index=True)
+    # {"loudness_lufs": -9.3, "key": "A minor", "aggressive": 0.71, ...}
+    measures: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # [["Rock---Doom Metal", 0.62], ...], the likeliest first.
+    styles: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+
+
+class SonicImport(Base):
+    """The worker's last look at plek-sonic's results file for a server: how much of the
+    library it covers, or why it couldn't be read."""
+
+    __tablename__ = "sonic_imports"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    imported_at: Mapped[dt.datetime]
+    # The file's own date when it was read: nothing is read again until it changes.
+    file_changed: Mapped[float | None]
+    # The newest analysis in the file: when it goes up, every track's numbers are read again.
+    analysis_version: Mapped[int] = mapped_column(default=0)
+    in_file: Mapped[int] = mapped_column(default=0)  # tracks analysed, whoever's they are
+    unreadable: Mapped[int] = mapped_column(default=0)  # files the analyser couldn't read
+    tracks: Mapped[int] = mapped_column(default=0)  # the library's tracks
+    matched: Mapped[int] = mapped_column(default=0)  # ...of which analysed
+    problem: Mapped[str | None] = mapped_column(Text)
+
+
 class PlexSonicTrack(Base):
     """A track as it was when Plex was asked what sounds like it (or named it as an answer):
     what's needed to find it again without Plex, whose keys mean nothing once it's gone

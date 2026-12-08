@@ -1,0 +1,230 @@
+"""Our own sonic analysis, read from plek-sonic's results file: matched to Plex's tracks by
+where the files are, and asked what sounds like what."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from plekstender import sonic_file
+from plekstender.config import get_settings
+from plekstender.db import get_sessionmaker
+from tests.fakes import FakePlex
+from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
+
+# The file's layout, as analyser/FORMAT.md has it.
+SCHEMA = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE tracks (audio_id TEXT PRIMARY KEY, duration_s REAL NOT NULL,
+    sample_rate INTEGER NOT NULL, channels INTEGER NOT NULL, codec TEXT NOT NULL,
+    truncated INTEGER NOT NULL DEFAULT 0, recording_mbid TEXT, track_mbid TEXT,
+    release_mbid TEXT, acoustid TEXT, analysis_version INTEGER NOT NULL,
+    analysed_at TEXT NOT NULL);
+CREATE TABLE files (path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime REAL NOT NULL,
+    audio_id TEXT NOT NULL);
+CREATE TABLE measures (audio_id TEXT NOT NULL, name TEXT NOT NULL, value REAL, text TEXT,
+    PRIMARY KEY (audio_id, name));
+CREATE TABLE styles (audio_id TEXT NOT NULL, style TEXT NOT NULL, score REAL NOT NULL,
+    PRIMARY KEY (audio_id, style));
+CREATE TABLE vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL,
+    dims INTEGER NOT NULL, rows INTEGER NOT NULL, data BLOB NOT NULL,
+    PRIMARY KEY (audio_id, kind));
+CREATE TABLE failures (path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime REAL NOT NULL,
+    error TEXT NOT NULL, at TEXT NOT NULL);
+INSERT INTO meta VALUES ('format', '1'), ('made_by', 'plek-sonic');
+"""
+
+# Each track's numbers: Paranoid Android and Glory Box point the same way, Lucky another.
+SOUNDS = {300: [1, 0, 0, 0], 301: [0.6, 0.8, 0, 0], 303: [0, 0, 1, 0], 304: [0.9, 0.1, 0, 0]}
+
+
+def results_file(path: Path, sounds: dict[int, list[float]], *, version: int = 1) -> None:
+    """A results file with these tracks (by Plex's key), as if analysed in /music."""
+    path.unlink(missing_ok=True)
+    db = sqlite3.connect(path)
+    db.executescript(SCHEMA)
+    for key, numbers in sounds.items():
+        audio = f"flac-md5:{key:032x}"
+        db.execute(
+            "INSERT INTO tracks (audio_id, duration_s, sample_rate, channels, codec,"
+            " analysis_version, analysed_at) VALUES (?, 240, 44100, 2, 'flac', ?, '')",
+            (audio, version),
+        )
+        db.execute("INSERT INTO files VALUES (?, 1, 1, ?)", (f"/music/{key}.flac", audio))
+        db.execute("INSERT INTO measures VALUES (?, 'loudness_lufs', ?, NULL)", (audio, -9.5))
+        db.execute("INSERT INTO measures VALUES (?, 'key', NULL, 'A minor')", (audio,))
+        db.execute("INSERT INTO measures VALUES (?, 'aggressive', ?, NULL)", (audio, version / 10))
+        for i in range(7):
+            db.execute("INSERT INTO styles VALUES (?, ?, ?)", (audio, f"Rock---Style {i}", i / 10))
+        for kind in ("effnet_track", "clap"):
+            data = np.asarray(numbers, dtype="<f2").tobytes()
+            db.execute("INSERT INTO vectors VALUES (?, ?, 'm', 4, 1, ?)", (audio, kind, data))
+        # (Every ten seconds' numbers are there too, and aren't for comparing tracks.)
+        db.execute(
+            "INSERT INTO vectors VALUES (?, 'clap_windows', 'm', 4, 3, ?)",
+            (audio, np.zeros((3, 4), dtype="<f2").tobytes()),
+        )
+    db.execute("INSERT INTO failures VALUES ('/music/broken.mp3', 1, 1, 'no audio', '')")
+    db.commit()
+    db.close()
+
+
+async def _folder(prefix: str | None = "/m") -> int:
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text("UPDATE plex_servers SET plex_path_prefix = :p, local_path_prefix = '/music'"),
+            {"p": prefix},
+        )
+        await db.commit()
+        server_id = await db.scalar(text("SELECT id FROM plex_servers LIMIT 1"))
+    assert isinstance(server_id, int)
+    return server_id
+
+
+async def _read(path: Path) -> dict[int, int]:
+    async with get_sessionmaker()() as db:
+        return await sonic_file.read(db, path, get_settings().data_dir)
+
+
+async def test_the_file_is_matched_to_the_library(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    path = tmp_path / "sonic.db"
+    url = f"/api/servers/{sid}/sonic"
+
+    # No results file: nothing happens, and the status says there's nothing.
+    assert await _read(path) == {}
+    assert (await owner.get(url)).json()["available"] is False
+
+    # A file, but the music folder isn't set up: it says why.
+    results_file(path, SOUNDS)
+    assert await _read(path) == {}
+    status = (await owner.get(url)).json()
+    assert (status["available"], status["problem"]) == (False, "no-folder")
+
+    server_id = await _folder()
+    assert await _read(path) == {server_id: 4}
+    status = (await owner.get(url)).json()
+    assert status["available"] is True
+    assert (status["tracks"], status["matched"], status["in_file"], status["unreadable"]) == (
+        6,
+        4,
+        4,
+        1,
+    )
+
+    sound = (await owner.get(f"{url}/tracks/300")).json()
+    assert sound["audio_id"] == f"flac-md5:{300:032x}"
+    assert sound["measures"] == {"loudness_lufs": -9.5, "key": "A minor", "aggressive": 0.1}
+    # The likeliest styles, the best first.
+    assert [s["style"] for s in sound["styles"]] == [f"Rock---Style {i}" for i in (6, 5, 4, 3, 2)]
+    assert (await owner.get(f"{url}/tracks/302")).status_code == 404  # not analysed
+
+    # Nearest first: Glory Box, then Karma Police; Lucky has nothing in common.
+    near = (await owner.get(f"{url}/tracks/300/sounds-like")).json()
+    assert [(n["rating_key"], n["title"]) for n in near] == [
+        (304, "Glory Box"),
+        (301, "Karma Police"),
+        (303, "Lucky"),
+    ]
+    assert near[0]["artist"] == "Portishead" and near[0]["album"] == "Dummy"
+    assert near[0]["score"] > 0.99 and near[2]["score"] == 0
+    assert len((await owner.get(f"{url}/tracks/300/sounds-like", params={"limit": 1})).json()) == 1
+    by_clap = (await owner.get(f"{url}/tracks/300/sounds-like", params={"by": "clap"})).json()
+    assert [n["rating_key"] for n in by_clap] == [304, 301, 303]
+    # A set of numbers the file doesn't have, a track that isn't analysed: nothing.
+    assert (await owner.get(f"{url}/tracks/300/sounds-like", params={"by": "effnet"})).json() == []
+    assert (await owner.get(f"{url}/tracks/302/sounds-like")).json() == []
+    assert (await owner.get(f"{url}/tracks/999/sounds-like")).status_code == 404
+
+
+async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _folder()
+    path = tmp_path / "sonic.db"
+    url = f"/api/servers/{sid}/sonic"
+    results_file(path, SOUNDS)
+    assert await _read(path) == {server_id: 4}
+    assert await _read(path) == {server_id: 4}  # (again, with nothing changed)
+
+    # Lucky's file is gone, Karma Police's remaster is analysed, and everything was analysed
+    # again by a newer version: the numbers are read again.
+    sounds = {k: v for k, v in SOUNDS.items() if k != 303} | {302: [0, 0, 0, 1]}
+    results_file(path, sounds, version=2)
+    os.utime(path, (2_000_000_000, 2_000_000_000))
+    assert await _read(path) == {server_id: 4}
+    assert (await owner.get(f"{url}/tracks/303")).status_code == 404
+    assert (await owner.get(f"{url}/tracks/300")).json()["measures"]["aggressive"] == 0.2
+    near = (await owner.get(f"{url}/tracks/300/sounds-like")).json()
+    assert [n["rating_key"] for n in near] == [304, 301, 302]
+    # The old numbers' files are cleared away.
+    kept = sorted(p.name for p in (get_settings().data_dir / "sonic").iterdir())
+    assert len(kept) == 5 and "current.json" in kept
+
+    # A file from a newer plek-sonic than this can read: left alone, and the status says so.
+    db = sqlite3.connect(path)
+    db.execute("UPDATE meta SET value = '99' WHERE key = 'format'")
+    db.commit()
+    db.close()
+    assert await _read(path) == {}
+    assert (await owner.get(url)).json()["problem"] == "newer-format"
+
+
+async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """Someone the library is shared with doesn't get tracks Plex hides from them."""
+    owner, owner_sid = await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    friend_sid = await connect(friend)
+    await run_queued_syncs()
+    server_id = await _folder()
+    path = tmp_path / "sonic.db"
+    # Secret Song (hidden from the friend) sounds exactly like Paranoid Android.
+    results_file(path, SOUNDS | {305: [1, 0, 0, 0]})
+    assert await _read(path) == {server_id: 5}
+
+    near = (await owner.get(f"/api/servers/{owner_sid}/sonic/tracks/300/sounds-like")).json()
+    assert near[0]["rating_key"] == 305
+    url = f"/api/servers/{friend_sid}/sonic"
+    near = (await friend.get(f"{url}/tracks/300/sounds-like")).json()
+    assert [n["rating_key"] for n in near] == [304, 301, 303]
+    assert (await friend.get(f"{url}/tracks/305")).status_code == 404
+    assert (await friend.get(f"{url}/tracks/305/sounds-like")).status_code == 404
+
+
+async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """Of Plex's nearest tracks, how many are ours too."""
+    import httpx
+
+    from plekstender import sonic, sonic_compare, sonic_tracks
+
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _folder()
+    url = f"/api/servers/{sid}/sonic/compare"
+    assert (await owner.get(url)).json()["tracks"] == 0  # nothing to compare yet
+
+    path = tmp_path / "sonic.db"
+    results_file(path, SOUNDS)
+    assert await _read(path) == {server_id: 4}
+    # Plex: Paranoid Android's nearest is Glory Box (ours too), then a track that isn't
+    # analysed (left out); Glory Box's nearest is Lucky (ours says Paranoid Android).
+    plex.library.nearest = {101: [102], 300: [304, 302], 304: [303]}
+    async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
+        await sonic.scan(db, http, get_settings(), server_id)
+        await sonic_tracks.harvest(db, http, get_settings(), server_id)
+        found = await sonic_compare.compare(
+            db, get_settings().data_dir, server_id, "effnet_track", depth=1, genre_least=1
+        )
+    assert (found.tracks, found.overlap) == (2, 0.5)
+    # (Neither names a track by the same artist here.)
+    assert (found.plex_same_artist, found.ours_same_artist) == (0, 0)
+    assert ("Trip Hop", 1, 0.0) in found.genres and ("Rock", 1, 1.0) in found.genres
+
+    out = (await owner.get(url, params={"depth": 1})).json()
+    assert (out["by"], out["tracks"], out["overlap"]) == ("effnet_track", 2, 0.5)
+    assert (await owner.get(url, params={"by": "effnet"})).json()["tracks"] == 0

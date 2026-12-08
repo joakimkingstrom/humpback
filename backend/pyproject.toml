@@ -12,6 +12,7 @@ dependencies = [
     "imageio-ffmpeg==0.8.2",
     "maxminddb>=3.3.0",
     "mutagen==1.48.1",
+    "numpy>=2.4",
     "pillow>=13.0.0",
     "procrastinate>=3.11.0,<4",
     "psycopg[binary,pool]>=3.3.9",

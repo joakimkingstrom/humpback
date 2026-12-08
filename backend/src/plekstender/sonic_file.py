@@ -1,0 +1,366 @@
+"""Plekstender's own sonic analysis, read from plek-sonic's results file (analyser/; in compose,
+the optional `sonic` service writes it and the worker mounts it read-only).
+
+The worker looks at the file every hour. For each server with its music folder set up, the
+file's tracks are matched to Plex's by where the files are, and what's known about each
+(measurements, styles) is copied into the database. The numbers used to compare tracks are
+big, so they go into plain numpy files under DATA_DIR/sonic instead, which the web app reads
+straight from disk: at a hundred thousand tracks, comparing one against all takes a moment.
+
+The results file is only ever read, a little at a time, so the analyser can keep writing."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import functools
+import json
+import logging
+import math
+import sqlite3
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from plekstender.artwork.folders import map_path
+from plekstender.db.models import PlexServer, SonicImport, Track, TrackAnalysis
+
+log = logging.getLogger(__name__)
+
+# The sets of numbers kept for comparing tracks (see analyser/FORMAT.md), the default first.
+KINDS = ("effnet_track", "effnet", "clap")
+STYLES_KEPT = 5
+CHUNK = 500
+# The results file's layout this can read (its `meta.format`).
+FORMAT = 1
+
+
+class Unreadable(Exception):
+    """The results file can't be used (the reason is for the status)."""
+
+
+def _open(path: Path) -> sqlite3.Connection:
+    try:
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=30)
+        found = db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    if found is None or int(found[0]) > FORMAT:
+        db.close()
+        raise Unreadable("newer-format")
+    return db
+
+
+def changed(path: Path) -> float | None:
+    """When the results file last changed; None when there isn't one."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _norm(path: str) -> str:
+    # (Plex and the file system don't always spell accented letters the same way.)
+    return unicodedata.normalize("NFC", path)
+
+
+# --- the numbers for comparing tracks: DATA_DIR/sonic ----------------------------------
+
+
+def _folder(data_dir: Path) -> Path:
+    return data_dir / "sonic"
+
+
+def _current(data_dir: Path) -> dict[str, Any] | None:
+    try:
+        found = json.loads((_folder(data_dir) / "current.json").read_text())
+    except OSError, ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
+    """Copy each kind's numbers out of the results file, one row a track, unless it's been
+    done since the file last changed. Returns how many tracks each kind has."""
+    stamp = changed(path)
+    current = _current(data_dir)
+    if stamp is None:
+        return {}
+    if current and current.get("stamp") == stamp:
+        return dict(current["kinds"])
+    folder = _folder(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{int(stamp * 1000)}"
+    kinds: dict[str, int] = {}
+    db = _open(path)
+    try:
+        for kind in KINDS:
+            # (Each statement on its own: the file is never held for long.)
+            count, dims = db.execute(
+                "SELECT count(*), max(dims) FROM vectors WHERE kind = ? AND rows = 1", (kind,)
+            ).fetchone()
+            if not count:
+                continue
+            matrix = np.lib.format.open_memmap(
+                folder / f"{kind}-{name}.npy", mode="w+", dtype="<f2", shape=(count, dims)
+            )
+            ids: list[str] = []
+            after = ""
+            while len(ids) < count:
+                rows = db.execute(
+                    "SELECT audio_id, data FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?"
+                    " AND audio_id > ? ORDER BY audio_id LIMIT ?",
+                    (kind, dims, after, min(2000, count - len(ids))),
+                ).fetchall()
+                if not rows:
+                    break
+                for audio_id, data in rows:
+                    matrix[len(ids)] = np.frombuffer(data, dtype="<f2")
+                    ids.append(audio_id)
+                after = rows[-1][0]
+            matrix.flush()
+            del matrix
+            (folder / f"{kind}-{name}.json").write_text(json.dumps(ids))
+            kinds[kind] = len(ids)
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    pointer = folder / "current.json.new"
+    pointer.write_text(json.dumps({"stamp": stamp, "name": name, "kinds": kinds}))
+    pointer.replace(folder / "current.json")
+    for old in folder.iterdir():  # (a reader that has one open keeps it until it's done)
+        if old.suffix in {".npy", ".json"} and old.name != "current.json" and name not in old.name:
+            old.unlink(missing_ok=True)
+    return kinds
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _load(folder: str, name: str, kind: str) -> tuple[list[str], dict[str, int], Any]:
+    ids: list[str] = json.loads((Path(folder) / f"{kind}-{name}.json").read_text())
+    matrix = np.load(Path(folder) / f"{kind}-{name}.npy", mmap_mode="r")
+    return ids, {audio_id: i for i, audio_id in enumerate(ids)}, matrix
+
+
+def nearest(data_dir: Path, kind: str, audio_id: str, count: int) -> list[tuple[str, float]]:
+    """The tracks whose numbers are most like this one's (1: the same, 0: nothing alike), the
+    nearest first, without the track itself. Nothing when the track or the kind isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return []
+    try:
+        ids, index, matrix = _load(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return []
+    row = index.get(audio_id)
+    if row is None:
+        return []
+    query = np.asarray(matrix[row], dtype=np.float32)
+    query /= max(float(np.linalg.norm(query)), 1e-9)
+    scores = np.empty(len(ids), dtype=np.float32)
+    for start in range(0, len(ids), 20_000):
+        block = np.asarray(matrix[start : start + 20_000], dtype=np.float32)
+        lengths = np.maximum(np.linalg.norm(block, axis=1), 1e-9)
+        scores[start : start + len(block)] = (block @ query) / lengths
+    scores[row] = -2
+    count = min(count, len(ids) - 1)
+    if count <= 0:
+        return []
+    top = np.argpartition(-scores, count - 1)[:count]
+    top = top[np.argsort(-scores[top])]
+    return [(ids[i], float(scores[i])) for i in top]
+
+
+# --- what's known about each track: the database -----------------------------------------
+
+
+def _read_files(path: Path) -> tuple[dict[str, str], int, int, int]:
+    """Every analysed file's audio id by its path, how many tracks and unreadable files the
+    results file has, and its newest analysis."""
+    db = _open(path)
+    try:
+        files = {
+            _norm(p): audio_id for p, audio_id in db.execute("SELECT path, audio_id FROM files")
+        }
+        tracks, version = db.execute(
+            "SELECT count(*), coalesce(max(analysis_version), 0) FROM tracks"
+        ).fetchone()
+        (failures,) = db.execute("SELECT count(*) FROM failures").fetchone()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return files, tracks, failures, version
+
+
+def _read_tracks(path: Path, audio_ids: list[str]) -> dict[str, tuple[dict[str, Any], list[Any]]]:
+    """These tracks' measurements and likeliest styles."""
+    marks = ",".join("?" * len(audio_ids))
+    out: dict[str, tuple[dict[str, Any], list[Any]]] = {a: ({}, []) for a in audio_ids}
+    db = _open(path)
+    try:
+        for audio_id, name, value, text in db.execute(
+            f"SELECT audio_id, name, value, text FROM measures WHERE audio_id IN ({marks})",  # noqa: S608
+            audio_ids,
+        ):
+            if text is not None:
+                out[audio_id][0][name] = text
+            elif value is not None and math.isfinite(value):
+                out[audio_id][0][name] = round(value, 4)
+        for audio_id, style, score in db.execute(
+            f"SELECT audio_id, style, score FROM styles WHERE audio_id IN ({marks})"  # noqa: S608
+            " ORDER BY score DESC",
+            audio_ids,
+        ):
+            if len(out[audio_id][1]) < STYLES_KEPT:
+                out[audio_id][1].append([style, round(score, 4)])
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return out
+
+
+async def _note(db: AsyncSession, server_id: int, **values: Any) -> None:
+    values["imported_at"] = dt.datetime.now(dt.UTC)
+    await db.execute(
+        insert(SonicImport)
+        .values(server_id=server_id, **values)
+        .on_conflict_do_update(index_elements=[SonicImport.server_id], set_=values)
+    )
+    await db.commit()
+
+
+async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int | None:
+    """Match the results file's tracks to a server's and copy what's new. Returns how many of
+    the server's tracks are analysed; None when there was nothing to go by (and the status
+    says why)."""
+    if not server.plex_path_prefix or not server.local_path_prefix:
+        await _note(db, server.id, problem="no-folder")
+        return None
+    try:
+        files, in_file, unreadable, version = await asyncio.to_thread(_read_files, path)
+    except Unreadable as exc:
+        await _note(db, server.id, problem=str(exc))
+        return None
+    before = await db.get(SonicImport, server.id)
+    again = before is None or before.analysis_version != version
+
+    wanted: dict[int, str] = {}
+    tracks = 0
+    for key, file_path in await db.execute(
+        select(Track.rating_key, Track.file_path).where(Track.server_id == server.id)
+    ):
+        tracks += 1
+        local = (
+            map_path(file_path, server.plex_path_prefix, server.local_path_prefix)
+            if file_path
+            else None
+        )
+        if local is not None and (audio_id := files.get(_norm(str(local)))):
+            wanted[key] = audio_id
+    have = dict(
+        (
+            await db.execute(
+                select(TrackAnalysis.rating_key, TrackAnalysis.audio_id).where(
+                    TrackAnalysis.server_id == server.id
+                )
+            )
+        ).all()
+    )
+    gone = [key for key in have if key not in wanted]
+    for i in range(0, len(gone), 5000):
+        await db.execute(
+            delete(TrackAnalysis).where(
+                TrackAnalysis.server_id == server.id,
+                TrackAnalysis.rating_key.in_(gone[i : i + 5000]),
+            )
+        )
+    new = [key for key, audio_id in wanted.items() if again or have.get(key) != audio_id]
+    for i in range(0, len(new), CHUNK):
+        keys = new[i : i + CHUNK]
+        try:
+            known = await asyncio.to_thread(_read_tracks, path, sorted({wanted[k] for k in keys}))
+        except Unreadable as exc:
+            await db.commit()
+            await _note(db, server.id, problem=str(exc))
+            return None
+        rows = [
+            {
+                "server_id": server.id,
+                "rating_key": key,
+                "audio_id": wanted[key],
+                "measures": known[wanted[key]][0],
+                "styles": known[wanted[key]][1],
+            }
+            for key in keys
+        ]
+        statement = insert(TrackAnalysis).values(rows)
+        await db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[TrackAnalysis.server_id, TrackAnalysis.rating_key],
+                set_={
+                    name: statement.excluded[name] for name in ("audio_id", "measures", "styles")
+                },
+            )
+        )
+        await db.commit()
+    await _note(
+        db,
+        server.id,
+        problem=None,
+        file_changed=changed(path),
+        analysis_version=version,
+        in_file=in_file,
+        unreadable=unreadable,
+        tracks=tracks,
+        matched=len(wanted),
+    )
+    return len(wanted)
+
+
+async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
+    """The worker's hourly look: the comparing numbers out to DATA_DIR, then each server's
+    tracks. Returns how many tracks each server has analysed. Nothing without a results file."""
+    if changed(path) is None:
+        return {}
+    try:
+        await asyncio.to_thread(export_vectors, path, data_dir)
+    except Unreadable:
+        log.warning("sonic: %s can't be read", path)
+    done: dict[int, int] = {}
+    for server in list(await db.scalars(select(PlexServer).order_by(PlexServer.id))):
+        matched = await import_server(db, path, server)
+        if matched is not None:
+            done[server.id] = matched
+    return done
+
+
+async def sounds_like(
+    db: AsyncSession, data_dir: Path, server_id: int, rating_key: int, kind: str, count: int
+) -> list[tuple[int, float]]:
+    """A server's tracks that sound most like one of them, by our own analysis: (rating key,
+    how alike), the nearest first. Other copies of the same audio aren't listed."""
+    audio_id = await db.scalar(
+        select(TrackAnalysis.audio_id).where(
+            TrackAnalysis.server_id == server_id, TrackAnalysis.rating_key == rating_key
+        )
+    )
+    if audio_id is None:
+        return []
+    # (More than asked for: some of the nearest may be other servers' tracks.)
+    found = await asyncio.to_thread(nearest, data_dir, kind, audio_id, count * 3 + 20)
+    scores = dict(found)
+    rows = await db.execute(
+        select(func.min(TrackAnalysis.rating_key), TrackAnalysis.audio_id)
+        .where(TrackAnalysis.server_id == server_id, TrackAnalysis.audio_id.in_(scores))
+        .group_by(TrackAnalysis.audio_id)
+    )
+    out = [(key, scores[other]) for key, other in rows]
+    out.sort(key=lambda item: -item[1])
+    return out[:count]
