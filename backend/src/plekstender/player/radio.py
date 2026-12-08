@@ -16,6 +16,9 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
   like each), contempo (one from the same era after each) or groupie (another by the same
   artist after each).
 
+Whatever the DJ, a pick whose key fits the last track's, or whose tempo is about the same,
+is likelier (plekstender.player.mixing: from our own analysis, for the tracks that have it).
+
 What's picked is spread out (plekstender.player.variety): what was heard lately is less
 likely, and of the tracks that sound like one, any of the closest few, not always the closest.
 
@@ -42,6 +45,7 @@ from plekstender.player.guest_dj import (
     nearest,
     sonic_path,
 )
+from plekstender.player.mixing import Mix, follows, mixes
 from plekstender.player.variety import along, closest, heard_lately
 from plekstender.playlists.builder import Song, add_sound, matching_songs, weights
 from plekstender.playlists.definition import Definition, Dials
@@ -54,7 +58,7 @@ SONG_S = 240  # a song's length, roughly, for the energy arc
 ARC_UP_S = 30 * 60
 ARC_DOWN_S = 15 * 60
 
-_pools: dict[tuple[Any, ...], tuple[float, list[Song]]] = {}
+_pools: dict[tuple[Any, ...], tuple[float, list[Song], dict[int, Mix]]] = {}
 
 
 def arc_energy(elapsed_s: float) -> int:
@@ -65,14 +69,17 @@ def arc_energy(elapsed_s: float) -> int:
     return max(-2, min(2, round(level)))
 
 
-async def _pool(db: AsyncSession, us: UserServer, user_id: int, spec: StationSpec) -> list[Song]:
-    """The source's songs (with their energy), kept a few minutes."""
+async def _pool(
+    db: AsyncSession, us: UserServer, user_id: int, spec: StationSpec
+) -> tuple[list[Song], dict[int, Mix]]:
+    """The source's songs (with their energy), and the key and tempo of those that have been
+    analysed, kept a few minutes."""
     src = spec.source
     whole = src.kind in ("library", "artist", "album", "song")
     key = (user_id, us.id, "library" if whole else src.kind, None if whole else src.ref)
     hit = _pools.get(key)
     if hit and time.monotonic() - hit[0] < POOL_TTL:
-        return hit[1]
+        return hit[1], hit[2]
     if whole:
         d = Definition(whole_library=True)
     elif src.kind == "rediscover":
@@ -84,16 +91,17 @@ async def _pool(db: AsyncSession, us: UserServer, user_id: int, spec: StationSpe
             select(Playlist).where(Playlist.id == src.ref, Playlist.user_server_id == us.id)
         )
         if playlist is None:
-            return []
+            return [], {}
         d = Definition.model_validate(playlist.definition)
     songs = await matching_songs(
         db, user_id=user_id, server_id=us.server_id, sections=us.music_section_keys, d=d
     )
     await add_sound(db, us.server_id, songs)
-    _pools[key] = (time.monotonic(), songs)
+    found = await mixes(db, us.server_id, [s.rating_key for s in songs])
+    _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
-    return songs
+    return songs, found
 
 
 async def _left_out(
@@ -115,12 +123,20 @@ async def _left_out(
 
 
 def _choose(
-    songs: list[Song], dials: Dials, rng: random.Random, lately: dict[int, float] | None = None
+    songs: list[Song],
+    dials: Dials,
+    rng: random.Random,
+    lately: dict[int, float] | None = None,
+    after: Mix | None = None,
+    mix: dict[int, Mix] | None = None,
 ) -> Song | None:
-    """One of them, as the dials lean, what was heard lately less likely."""
+    """One of them, as the dials lean, what was heard lately less likely, and what follows
+    `after` well by key and tempo likelier."""
     if not songs:
         return None
     lean = weights(songs, dials)
+    if after is not None and mix:
+        lean = [w * follows(after, mix.get(s.rating_key)) for w, s in zip(lean, songs, strict=True)]
     if lately:
         lean = [w * lately.get(s.rating_key, 1.0) for w, s in zip(lean, songs, strict=True)]
     return rng.choices(songs, weights=lean, k=1)[0]
@@ -141,7 +157,7 @@ async def next_songs(
     """The next `count` songs for the station (more when the DJ adds songs to lead the way;
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
-    songs = await _pool(db, us, user_id, spec)
+    songs, mix = await _pool(db, us, user_id, spec)
     artists_out, tagged = await _left_out(db, us, spec)
     allowed = [
         s
@@ -192,6 +208,7 @@ async def next_songs(
             dials = dials.model_copy(update={"energy": arc_energy(at)})
         recent = {by_key[k].artist_key for k in played[-ARTIST_GAP:] if k in by_key}
         prev = played[-1] if played else None
+        last = mix.get(prev) if prev is not None else None
         pick: Song | None = None
         near_keys: list[int] = []
         if prev is None:
@@ -202,12 +219,12 @@ async def next_songs(
             near_keys = await nearest(client, prev)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
-                pick = _choose(near, dials, rng, lately)
+                pick = _choose(near, dials, rng, lately, last, mix)
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
             ]
-            pick = _choose(pool, dials, rng, lately)
+            pick = _choose(pool, dials, rng, lately, last, mix)
         if pick is None:
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
@@ -234,7 +251,7 @@ async def next_songs(
                 extra(song)
         elif spec.dj == "groupie":
             same = [s for s in allowed if s.artist_key == pick.artist_key and fresh(s, set())]
-            extra(_choose(same, dials, rng, lately))
+            extra(_choose(same, dials, rng, lately, mix.get(pick.rating_key), mix))
         elif spec.dj == "contempo" and years.get(pick.album_key) is not None:
             year = years[pick.album_key]
             era = [
@@ -244,7 +261,7 @@ async def next_songs(
                 and abs((years.get(s.album_key) or -99) - year) <= ERA
                 and fresh(s, set())
             ]
-            extra(_choose(era, dials, rng, lately))
+            extra(_choose(era, dials, rng, lately, mix.get(pick.rating_key), mix))
     return out
 
 
