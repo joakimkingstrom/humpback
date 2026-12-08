@@ -34,7 +34,7 @@ beforeEach(() => {
   posted = []
   deleted = []
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
-  dial = { answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
+  dial = { dial: 'heavy', placed: 0, answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -216,12 +216,23 @@ it('asks which is heavier, one pair after another', async () => {
   fireEvent.click(within(card).getAllByRole('button', { name: 'Heavier' })[1])
   expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
   expect(posted.find((p) => p.path === '/api/servers/1/sonic/heavier/9')?.body).toEqual({ pick: 'b' })
-  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(2)
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(2)
   // Skipping asks for another pair without answering this one.
   fireEvent.click(within(card).getByRole('button', { name: 'Skip' }))
-  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next')).toHaveLength(3))
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(3))
   expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/9')).toHaveLength(1)
   expect(within(card).getByText('1 answered now')).toBeInTheDocument()
+})
+
+it('asks which is more energetic, for the other dial', async () => {
+  show()
+  const card = (await screen.findByText('4. Which is more energetic?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
+  expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()
+  fireEvent.click(within(card).getAllByRole('button', { name: 'More energetic' })[0])
+  expect(await within(card).findByText('1 answered now')).toBeInTheDocument()
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=energy')).toHaveLength(2)
+  expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(0)
 })
 
 it('shows the dial once it has enough answers', async () => {
@@ -231,6 +242,8 @@ it('shows the dial once it has enough answers', async () => {
   expect(await within(card).findByText(/2 of the 20 answers/)).toBeInTheDocument()
   cleanup()
   dial = {
+    dial: 'heavy',
+    placed: 9000,
     answers: 120,
     decided: 100,
     needed: 20,
@@ -247,6 +260,7 @@ it('shows the dial once it has enough answers', async () => {
   fireEvent.click(within(again).getByRole('button', { name: 'Show the dial so far' }))
   expect(await within(again).findByText('Good enough')).toBeInTheDocument()
   expect(within(again).getAllByText('84%')).toHaveLength(2)
+  expect(within(again).getByText(/In use: 9,000 tracks have their place on it/)).toBeInTheDocument()
   expect(within(again).getByText('Sleep · Dragonaut')).toBeInTheDocument()
   expect(within(again).getByText('Enya · Watermark')).toBeInTheDocument()
 })

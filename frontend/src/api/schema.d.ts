@@ -5774,8 +5774,8 @@ export interface paths {
         put?: never;
         /**
          * Heavier Next
-         * @description A new "which is heavier?" pair (one left unanswered is dropped); nothing with fewer
-         *     than two analysed tracks.
+         * @description A new pair for a dial: "which is heavier?", or "which is more energetic?" (one left
+         *     unanswered is dropped); nothing with fewer than two analysed tracks.
          */
         post: operations["heavier_next_api_servers__server_id__sonic_heavier_next_post"];
         delete?: never;
@@ -5810,15 +5810,16 @@ export interface paths {
         };
         /**
          * Heavier Results
-         * @description The soft-to-heavy dial as your answers have taught it: how often it agrees with answers
-         *     it wasn't taught with, and the tracks it puts at each end.
+         * @description A dial as your answers have taught it: how often it agrees with answers it wasn't
+         *     taught with, the tracks it puts at each end, and whether the library's tracks have their
+         *     places on it yet.
          */
         get: operations["heavier_results_api_servers__server_id__sonic_heavier_get"];
         put?: never;
         post?: never;
         /**
          * Heavier Start Over
-         * @description Throw away your "which is heavier?" answers, and with them what the dial was taught.
+         * @description Throw away your answers for a dial, and with them what it was taught.
          */
         delete: operations["heavier_start_over_api_servers__server_id__sonic_heavier_delete"];
         options?: never;
@@ -15906,9 +15907,16 @@ export interface components {
         };
         /**
          * SonicHeavierResultOut
-         * @description The soft-to-heavy dial, as your "which is heavier?" answers have taught it so far.
+         * @description A dial (soft to heavy, or calm to energetic), as your answers have taught it so far.
          */
         SonicHeavierResultOut: {
+            /**
+             * Dial
+             * @enum {string}
+             */
+            dial: "heavy" | "energy";
+            /** Placed */
+            placed: number;
             /** Answers */
             answers: number;
             /** Decided */
@@ -17277,6 +17285,10 @@ export interface components {
             };
             /** Styles */
             styles: components["schemas"]["TrackStyleOut"][];
+            /** Heavy */
+            heavy: number | null;
+            /** Energy */
+            energy: number | null;
         };
         /** TrackStyleOut */
         TrackStyleOut: {
@@ -27806,7 +27818,9 @@ export interface operations {
     };
     heavier_next_api_servers__server_id__sonic_heavier_next_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dial?: "heavy" | "energy";
+            };
             header?: never;
             path: {
                 server_id: number;
@@ -27871,7 +27885,9 @@ export interface operations {
     };
     heavier_results_api_servers__server_id__sonic_heavier_get: {
         parameters: {
-            query?: never;
+            query?: {
+                dial?: "heavy" | "energy";
+            };
             header?: never;
             path: {
                 server_id: number;
@@ -27902,7 +27918,9 @@ export interface operations {
     };
     heavier_start_over_api_servers__server_id__sonic_heavier_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                dial?: "heavy" | "energy";
+            };
             header?: never;
             path: {
                 server_id: number;

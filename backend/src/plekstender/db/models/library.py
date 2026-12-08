@@ -24,6 +24,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -380,6 +381,10 @@ class TrackAnalysis(Base):
     measures: Mapped[dict[str, Any]] = mapped_column(default=dict)
     # [["Rock---Doom Metal", 0.62], ...], the likeliest first.
     styles: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    # Its place on each dial, from -1 (the softest, the calmest of the library's tracks) to 1
+    # (plekstender.sonic_dials); none until the dial has been taught well enough.
+    heavy: Mapped[float | None] = mapped_column(Float)
+    energy: Mapped[float | None] = mapped_column(Float)
 
 
 class SonicImport(Base):
@@ -401,6 +406,11 @@ class SonicImport(Base):
     tracks: Mapped[int] = mapped_column(default=0)  # the library's tracks
     matched: Mapped[int] = mapped_column(default=0)  # ...of which analysed
     problem: Mapped[str | None] = mapped_column(Text)
+    # How each dial stood when the tracks' places were last worked out
+    # (plekstender.sonic_dials): {"heavy": {"answers": 240, "tracks": 9000, ...}}.
+    dials: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
 
 
 class PlexSonicTrack(Base):
@@ -481,9 +491,9 @@ class SonicFollowRound(Base):
 
 
 class SonicHeavierRound(Base):
-    """A "which is heavier?" round: two tracks, and which one the listener called heavier.
-    The answers teach the soft-to-heavy dial, so they're kept by the audio itself as well,
-    which outlives Plex's keys."""
+    """A round that teaches a dial: two tracks, and which one the listener called heavier
+    (the soft-to-heavy dial) or more energetic (calm to energetic). The answers are kept by
+    the audio itself as well, which outlives Plex's keys."""
 
     __tablename__ = "sonic_heavier_rounds"
     __table_args__ = (Index("ix_sonic_heavier_rounds_user", "user_id", "server_id"),)
@@ -496,4 +506,5 @@ class SonicHeavierRound(Base):
     a_audio: Mapped[str] = mapped_column(Text)
     b_audio: Mapped[str] = mapped_column(Text)
     choice: Mapped[str | None] = mapped_column(String(16))  # a | b | same
+    dial: Mapped[str] = mapped_column(String(16), default="heavy", server_default="heavy")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

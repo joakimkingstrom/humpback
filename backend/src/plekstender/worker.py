@@ -231,14 +231,22 @@ async def schedule_sonic_scans(timestamp: int) -> None:
 @app.task(queue="maintenance", queueing_lock="sonic-file", lock="sonic-file")
 async def read_sonic_file(timestamp: int | None = None) -> None:
     """Every hour: what plek-sonic has analysed since, matched to each server's tracks
-    (plekstender.sonic_file). Nothing without its results file."""
-    from plekstender import sonic_file
+    (plekstender.sonic_file), and the tracks' places on the dials where there are new answers
+    or tracks (plekstender.sonic_dials). Nothing without its results file."""
+    from sqlalchemy import select
+
+    from plekstender import sonic_dials, sonic_file
+    from plekstender.db.models import SonicImport
 
     settings = get_settings()
     async with get_sessionmaker()() as db:
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
-    for server_id, matched in done.items():
-        log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
+        for server_id, matched in done.items():
+            log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
+        for server_id in list(await db.scalars(select(SonicImport.server_id))):
+            placed = await sonic_dials.place(db, settings.data_dir, server_id)
+            for dial, tracks in placed.items():
+                log.info("server %s: %s tracks placed on the %s dial", server_id, tracks, dial)
 
 
 @app.task(queue="maintenance", lock="new-music")

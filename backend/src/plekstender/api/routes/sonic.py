@@ -15,6 +15,7 @@ from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
     SonicCompareOut,
+    SonicDialName,
     SonicDialSetOut,
     SonicFollowAnswerOut,
     SonicFollowGenreOut,
@@ -90,6 +91,8 @@ async def track_sound(server_id: int, rating_key: int, db: DbDep, user: UserDep)
         audio_id=found.audio_id,
         measures=found.measures,
         styles=[TrackStyleOut(style=style, score=score) for style, score in found.styles],
+        heavy=found.heavy,
+        energy=found.energy,
     )
 
 
@@ -325,13 +328,19 @@ async def follow_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
 
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
 async def heavier_next(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    dial: SonicDialName = "heavy",
 ) -> SonicHeavierRoundOut | None:
-    """A new "which is heavier?" pair (one left unanswered is dropped); nothing with fewer
-    than two analysed tracks."""
+    """A new pair for a dial: "which is heavier?", or "which is more energetic?" (one left
+    unanswered is dropped); nothing with fewer than two analysed tracks."""
     us = await _owner(db, user, server_id)
     for _ in range(3):
-        found = await sonic_rounds.next_heavier(db, settings.data_dir, user.id, us.server_id)
+        found = await sonic_rounds.next_heavier(
+            db, settings.data_dir, user.id, us.server_id, dial=dial
+        )
         if found is None:
             return None
         tracks = await _tracks(db, us.server_id, [found.a_key, found.b_key])
@@ -355,12 +364,16 @@ async def heavier_answer(
 
 
 @router.delete("/heavier", status_code=status.HTTP_204_NO_CONTENT)
-async def heavier_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
-    """Throw away your "which is heavier?" answers, and with them what the dial was taught."""
+async def heavier_start_over(
+    server_id: int, db: DbDep, user: UserDep, dial: SonicDialName = "heavy"
+) -> None:
+    """Throw away your answers for a dial, and with them what it was taught."""
     us = await _owner(db, user, server_id)
     await db.execute(
         delete(SonicHeavierRound).where(
-            SonicHeavierRound.user_id == user.id, SonicHeavierRound.server_id == us.server_id
+            SonicHeavierRound.user_id == user.id,
+            SonicHeavierRound.server_id == us.server_id,
+            SonicHeavierRound.dial == dial,
         )
     )
     await db.commit()
@@ -368,19 +381,27 @@ async def heavier_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
 
 @router.get("/heavier", response_model=SonicHeavierResultOut)
 async def heavier_results(
-    server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    dial: SonicDialName = "heavy",
 ) -> SonicHeavierResultOut:
-    """The soft-to-heavy dial as your answers have taught it: how often it agrees with answers
-    it wasn't taught with, and the tracks it puts at each end."""
+    """A dial as your answers have taught it: how often it agrees with answers it wasn't
+    taught with, the tracks it puts at each end, and whether the library's tracks have their
+    places on it yet."""
     us = await _owner(db, user, server_id)
-    result = await sonic_rounds.heavier_results(db, settings.data_dir, user.id, us.server_id)
-    dial = result.dial
+    result = await sonic_rounds.heavier_results(db, settings.data_dir, user.id, us.server_id, dial)
+    state = await db.get(SonicImport, us.server_id)
+    known = result.dial
     return SonicHeavierResultOut(
-        answers=dial.answers,
-        decided=dial.decided,
+        dial=dial,
+        placed=int(((state.dials if state else {}) or {}).get(dial, {}).get("placed", 0)),
+        answers=known.answers,
+        decided=known.decided,
         needed=sonic_rounds.LEAST,
-        sets=[SonicDialSetOut(name=name, agreement=agreement) for name, agreement in dial.sets],
-        best=dial.best,
+        sets=[SonicDialSetOut(name=name, agreement=agreement) for name, agreement in known.sets],
+        best=known.best,
         heaviest=await _tracks(db, us.server_id, result.heaviest),
         softest=await _tracks(db, us.server_id, result.softest),
     )

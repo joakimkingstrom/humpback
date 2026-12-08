@@ -14,6 +14,7 @@ import {
   useStartOver,
   type FollowRound,
   type HeavierRound,
+  type SonicDial,
   type SonicKind,
   type SonicTrack,
 } from '../api/sonic'
@@ -54,6 +55,31 @@ const SETS: Record<string, string> = {
   clap: 'CLAP',
   effnet: 'EffNet, by track',
   all: 'All of them together',
+}
+/** The dials taught by rounds, in words. */
+const DIALS: Record<
+  SonicDial,
+  { number: number; question: string; about: string; name: string; more: string; top: string; bottom: string }
+> = {
+  heavy: {
+    number: 3,
+    question: 'Which is heavier?',
+    about: 'Two tracks, both rock of some kind; say which is heavier.',
+    name: 'soft-to-heavy',
+    more: 'Heavier',
+    top: 'The heaviest in the whole library',
+    bottom: '…and the softest',
+  },
+  energy: {
+    number: 4,
+    question: 'Which is more energetic?',
+    about:
+      'Two tracks of any kind; say which has more energy: faster, busier, more driven. A slow track can be heavy without being energetic.',
+    name: 'calm-to-energetic',
+    more: 'More energetic',
+    top: 'The most energetic in the whole library',
+    bottom: '…and the calmest',
+  },
 }
 const CLIP_SECONDS = 20
 /** What the gate asks of the dial: this share of held-back answers agreed with. */
@@ -134,7 +160,7 @@ function OddFlag({ on, label, locked, onChange }: { on: boolean; label: string; 
 }
 
 /** Throw away one listening test's answers: for trying it out before much is analysed. */
-function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' | 'heavier'; then: () => void }) {
+function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' | SonicDial; then: () => void }) {
   const startOver = useStartOver(serverId, test)
   const [ask, dialog] = useConfirm()
   return (
@@ -149,7 +175,7 @@ function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' 
             body:
               test === 'follow'
                 ? 'All your “which sounds more like it?” answers are thrown away, for every set of numbers.'
-                : 'All your “which is heavier?” answers are thrown away, and the dial with them.',
+                : `All your “${DIALS[test].question.toLowerCase()}” answers are thrown away, and the dial with them.`,
             yes: 'Throw them away',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
@@ -214,7 +240,8 @@ export function SonicPage() {
           </div>
           <Overlap serverId={active.id} by={by} />
           <Follow key={`follow-${by}`} serverId={active.id} by={by} />
-          <Heavier serverId={active.id} />
+          <Heavier serverId={active.id} dial="heavy" />
+          <Heavier serverId={active.id} dial="energy" />
         </>
       )}
     </div>
@@ -458,16 +485,17 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   )
 }
 
-function Heavier({ serverId }: { serverId: number }) {
+function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial }) {
+  const words = DIALS[which]
   const qc = useQueryClient()
-  const next = useNextHeavier(serverId)
+  const next = useNextHeavier(serverId, which)
   const answer = useAnswerHeavier(serverId)
   const [round, setRound] = useState<HeavierRound | null>(null)
   const [nothing, setNothing] = useState(false)
   const [answered, setAnswered] = useState(0)
   // The dial is worked out when asked for (and again every ten answers): it takes a moment.
   const [shown, setShown] = useState(false)
-  const results = useHeavierResults(serverId, shown)
+  const results = useHeavierResults(serverId, which, shown)
   const deal = () => {
     stopAudio()
     next.mutate(undefined, {
@@ -477,15 +505,15 @@ function Heavier({ serverId }: { serverId: number }) {
       },
     })
   }
-  const pick = (which: 'a' | 'b' | 'same') => {
+  const pick = (chosen: 'a' | 'b' | 'same') => {
     if (!round) return
     answer.mutate(
-      { id: round.id, pick: which },
+      { id: round.id, pick: chosen },
       {
         onSuccess: () => {
           const count = answered + 1
           setAnswered(count)
-          if (shown && count % 10 === 0) void qc.invalidateQueries({ queryKey: ['sonic', serverId, 'heavier'] })
+          if (shown && count % 10 === 0) void qc.invalidateQueries({ queryKey: ['sonic', serverId, 'heavier', which] })
           deal()
         },
       },
@@ -495,10 +523,13 @@ function Heavier({ serverId }: { serverId: number }) {
   const best = dial?.sets.find((s) => s.name === dial.best)
   const busy = answer.isPending || next.isPending
   return (
-    <Card title="3. Which is heavier?" action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}>
+    <Card
+      title={`${words.number}. ${words.question}`}
+      action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}
+    >
       <p className="mb-3 text-sm text-muted">
-        Two tracks, both rock of some kind; say which is heavier. Your answers teach a soft-to-heavy dial, and the dial is good enough when
-        it agrees with {percent(DIAL_TARGET)} of the answers it wasn’t taught with. A few hundred answers should do.
+        {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
+        answers it wasn’t taught with. A few hundred answers should do.
       </p>
       {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
       {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
@@ -511,16 +542,16 @@ function Heavier({ serverId }: { serverId: number }) {
         )
       ) : (
         <div className="space-y-3">
-          {(['a', 'b'] as const).map((which) => (
-            <div key={which} className="flex items-center gap-3">
-              <Listen serverId={serverId} track={round[which]} label={name(round[which])} />
+          {(['a', 'b'] as const).map((side) => (
+            <div key={side} className="flex items-center gap-3">
+              <Listen serverId={serverId} track={round[side]} label={name(round[side])} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{name(round[which])}</p>
-                {round[which].album && <p className="truncate text-xs text-muted">{round[which].album}</p>}
-                <Seek serverId={serverId} track={round[which]} label={name(round[which])} />
+                <p className="truncate font-medium">{name(round[side])}</p>
+                {round[side].album && <p className="truncate text-xs text-muted">{round[side].album}</p>}
+                <Seek serverId={serverId} track={round[side]} label={name(round[side])} />
               </div>
-              <Button busy={busy} onClick={() => pick(which)}>
-                Heavier
+              <Button busy={busy} onClick={() => pick(side)}>
+                {words.more}
               </Button>
             </div>
           ))}
@@ -538,7 +569,7 @@ function Heavier({ serverId }: { serverId: number }) {
       <div className="mt-4 space-y-3 border-t border-border pt-3 text-sm">
         <StartOver
           serverId={serverId}
-          test="heavier"
+          test={which}
           then={() => {
             stopAudio()
             setRound(null)
@@ -571,6 +602,11 @@ function Heavier({ serverId }: { serverId: number }) {
                   {best.agreement >= DIAL_TARGET ? 'Good enough' : `Needs ${percent(DIAL_TARGET)}`}
                 </Badge>
               </p>
+              <p className="text-muted">
+                {dial.placed > 0
+                  ? `In use: ${formatCount(dial.placed)} tracks have their place on it, worked out again every hour.`
+                  : 'Not in use yet: the library’s tracks get their places on it within the hour, once it agrees with 75%.'}
+              </p>
               <table className="w-full max-w-md text-left tabular-nums">
                 <thead className="text-xs text-muted">
                   <tr>
@@ -590,8 +626,8 @@ function Heavier({ serverId }: { serverId: number }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 {(
                   [
-                    ['The heaviest in the whole library', dial.heaviest],
-                    ['…and the softest', dial.softest],
+                    [words.top, dial.heaviest],
+                    [words.bottom, dial.softest],
                   ] as const
                 ).map(([title, tracks]) => (
                   <div key={title} className="min-w-0">

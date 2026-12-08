@@ -10,10 +10,11 @@ from typing import Any
 
 import httpx
 import numpy as np
+import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import sonic, sonic_file, sonic_rounds, sonic_tracks
+from plekstender import sonic, sonic_dials, sonic_file, sonic_rounds, sonic_tracks
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
@@ -189,9 +190,79 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     # Too few answers for a dial.
     assert (result["sets"], result["best"], result["heaviest"]) == ([], None, [])
 
-    # Starting over: the answers are gone.
+    # The other dial, calm to energetic, has rounds of its own, asked of any kind of music.
+    energy = {"dial": "energy"}
+    asked = set()
+    for _ in range(12):
+        pair = (await post(owner, f"{url}/next", params=energy)).json()
+        asked |= {pair["a"]["rating_key"], pair["b"]["rating_key"]}
+    assert 304 in asked
+    assert (await post(owner, f"{url}/{pair['id']}", json={"pick": "b"})).status_code == 204
+    result = (await owner.get(url, params=energy)).json()
+    assert (result["dial"], result["answers"], result["placed"]) == ("energy", 1, 0)
+    assert (await owner.get(url)).json()["answers"] == 2
+
+    # Starting over: that dial's answers are gone, the other's kept.
     assert (await owner.delete(url, headers=CSRF)).status_code == 204
     assert (await owner.get(url)).json()["answers"] == 0
+    assert (await owner.get(url, params=energy)).json()["answers"] == 1
+
+
+async def test_tracks_get_their_place_on_a_dial(
+    app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once a dial is good enough, every analysed track has a place on it from -1 to 1 by
+    rank; a dial that isn't has none."""
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _analysed(plex, tmp_path, {})
+
+    class Taught(sonic_rounds.Dial):
+        def scores(self, measures: Any, vectors: Any, ids: list[str]) -> Any:
+            return np.array([float(int(a.split(":")[1], 16)) for a in ids])  # (by Plex's key)
+
+    good = Taught(answers=40, decided=40, sets=[("measures", 0.9)], best="measures", weights=1)
+
+    async def taught(*args: Any) -> sonic_rounds.Dial:
+        return good if args[-1] == "heavy" else sonic_rounds.Dial()
+
+    monkeypatch.setattr(sonic_rounds, "taught", taught)
+    data_dir = get_settings().data_dir
+    async with get_sessionmaker()() as db:
+        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 5, "energy": 0}
+        places = dict(
+            (
+                await db.execute(
+                    text("SELECT rating_key, heavy FROM track_analyses WHERE energy IS NULL")
+                )
+            ).all()
+        )
+        assert places == {300: -1.0, 301: -0.5, 303: 0.0, 304: 0.5, 305: 1.0}
+        # Nothing new: nothing's worked out again.
+        assert await sonic_dials.place(db, data_dir, server_id) == {}
+    url = f"/api/servers/{sid}/sonic"
+    assert (await owner.get(f"{url}/heavier")).json()["placed"] == 5
+    assert (await owner.get(f"{url}/tracks/304")).json()["heavy"] == 0.5
+
+    # A new answer, and the dial no longer good enough: the places are taken away.
+    found = (await post(owner, f"{url}/heavier/next")).json()
+    await post(owner, f"{url}/heavier/{found['id']}", json={"pick": "a"})
+    good.sets = [("measures", 0.6)]
+    async with get_sessionmaker()() as db:
+        assert await sonic_dials.place(db, data_dir, server_id) == {"heavy": 0}
+        assert (
+            await db.scalar(text("SELECT count(*) FROM track_analyses WHERE heavy IS NOT NULL"))
+            == 0
+        )
+
+
+def test_places_by_rank() -> None:
+    assert list(sonic_dials._places(np.array([5.0, -3.0, 5.0, 0.0, 9.0]))) == [
+        0.25,
+        -1.0,
+        0.25,
+        -0.5,
+        1.0,
+    ]
 
 
 def test_the_dial_learns_from_answers() -> None:

@@ -56,27 +56,38 @@ export function useAnswerFollow(serverId: number) {
   })
 }
 
-/** Throw away the answers to one of the listening tests, to start it over. */
-export function useStartOver(serverId: number, test: 'follow' | 'heavier') {
+/** A dial taught by rounds: soft to heavy, or calm to energetic. */
+export type SonicDial = Schemas['SonicHeavierResultOut']['dial']
+
+/** Throw away the answers to one of the listening tests (the likeness rounds, or a dial's),
+ * to start it over. */
+export function useStartOver(serverId: number, test: 'follow' | SonicDial) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => unwrap(api.DELETE(`/api/servers/{server_id}/sonic/${test}`, { params: { path: { server_id: serverId } } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, test] }),
+    mutationFn: () =>
+      test === 'follow'
+        ? unwrap(api.DELETE('/api/servers/{server_id}/sonic/follow', { params: { path: { server_id: serverId } } }))
+        : unwrap(
+            api.DELETE('/api/servers/{server_id}/sonic/heavier', { params: { path: { server_id: serverId }, query: { dial: test } } }),
+          ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, test === 'follow' ? 'follow' : 'heavier'] }),
   })
 }
 
-export function useHeavierResults(serverId: number | undefined, enabled: boolean) {
+export function useHeavierResults(serverId: number | undefined, dial: SonicDial, enabled: boolean) {
   return useQuery({
-    queryKey: ['sonic', serverId, 'heavier'],
-    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/sonic/heavier', { params: { path: { server_id: serverId! } } })),
+    queryKey: ['sonic', serverId, 'heavier', dial],
+    queryFn: () =>
+      unwrap(api.GET('/api/servers/{server_id}/sonic/heavier', { params: { path: { server_id: serverId! }, query: { dial } } })),
     enabled: enabled && serverId !== undefined,
   })
 }
 
-/** A new "which is heavier?" pair (null: fewer than two analysed tracks). */
-export function useNextHeavier(serverId: number) {
+/** A new pair for a dial (null: fewer than two analysed tracks). */
+export function useNextHeavier(serverId: number, dial: SonicDial) {
   return useMutation({
-    mutationFn: () => unwrap(api.POST('/api/servers/{server_id}/sonic/heavier/next', { params: { path: { server_id: serverId } } })),
+    mutationFn: () =>
+      unwrap(api.POST('/api/servers/{server_id}/sonic/heavier/next', { params: { path: { server_id: serverId }, query: { dial } } })),
   })
 }
 
