@@ -35,6 +35,9 @@ import { DjDials, type DialValues } from '../components/DjDials'
 import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
+import { useSonicStatus } from '../api/sonic'
+import { SearchPick } from '../components/SearchPick'
+import { Switch } from '../components/Switch'
 import { Segmented, Toggles } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
@@ -887,6 +890,8 @@ type Draft = {
   allCovers: boolean
   /** Every song in the library, like Library Radio (best with the dials). */
   wholeLibrary: boolean
+  /** Also the tracks that sound like the chosen artists' (found again at each refresh). */
+  sound: Sound | null
   /** Which way a shuffled pick leans. */
   dials: DialValues
   minRating: number | null
@@ -905,10 +910,12 @@ type Draft = {
 }
 
 type RuleTag = { id: number; name: string; kind: string }
+type NamedArtist = { key: number; name: string }
+type Sound = { astray: number; notArtists: NamedArtist[] }
 
 function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
   const d = p?.definition as Definition | undefined
-  const display = (p?.display ?? {}) as { genres?: string[]; tags?: RuleTag[] }
+  const display = (p?.display ?? {}) as { genres?: string[]; tags?: RuleTag[]; not_artists?: NamedArtist[] }
   const ruleTags = d?.rules?.tags ?? []
   return {
     name: p?.name ?? '',
@@ -922,6 +929,13 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     newAlbums: d?.new_albums ? { days: d.new_albums.days ?? 30, per_album: d.new_albums.per_album ?? 3 } : null,
     allCovers: d?.all_covers ?? false,
     wholeLibrary: d?.whole_library ?? false,
+    sound: d?.sound
+      ? {
+          astray: d.sound.astray ?? 1,
+          // (Names come from the display copy, as the tags' do.)
+          notArtists: (d.sound.not_artists ?? []).map((key) => display.not_artists?.find((a) => a.key === key) ?? { key, name: `#${key}` }),
+        }
+      : null,
     dials: { ...NO_DIALS, ...d?.dials },
     minRating: d?.rules?.min_rating ?? null,
     includeUnrated: d?.rules?.include_unrated ?? true,
@@ -962,6 +976,10 @@ function definitionOf(draft: Draft): Definition | null {
     title_words: draft.titleWords,
     all_covers: draft.allCovers,
     whole_library: draft.wholeLibrary,
+    sound:
+      draft.sound && draft.artists.length > 0
+        ? { astray: draft.sound.astray, not_artists: draft.sound.notArtists.map((a) => a.key) }
+        : null,
     dials: draft.dials,
     rules: {
       min_rating: draft.minRating,
@@ -1011,7 +1029,7 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
         description: draft.description.trim() || null,
         schedule: draft.schedule,
         definition: def,
-        display: { genres: draft.genres, tags: draft.tags },
+        display: { genres: draft.genres, tags: draft.tags, not_artists: draft.sound?.notArtists ?? [] },
         art: draft.art,
       },
       { onSuccess: () => navigate('/library/playlists') },
@@ -1415,6 +1433,7 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
             ))}
           </ul>
           {draft.genres.length > 0 && <p className="mt-1.5 text-xs text-muted">Started from {draft.genres.join(', ')}.</p>}
+          <SoundsLike serverId={serverId} draft={draft} set={set} />
         </div>
       )}
       {draft.tracks.length > 0 && (
@@ -1437,6 +1456,86 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
         </div>
       )}
     </div>
+  )
+}
+
+const ASTRAY: [string, string][] = [
+  ['0', 'Closest'],
+  ['1', 'Close'],
+  ['2', 'Some way'],
+  ['3', 'Further'],
+  ['4', 'Furthest'],
+]
+
+/** A sound of your own: also the tracks that sound like the chosen artists', by Plekstender's
+ * own analysis (so only once there is one), how far astray it may go, and the artists it
+ * mustn't sound like. */
+function SoundsLike({ serverId, draft, set }: { serverId: number; draft: Draft; set: (patch: Partial<Draft>) => void }) {
+  const analysed = useSonicStatus(serverId).data?.available ?? false
+  const [q, setQ] = useState('')
+  const search = usePlaylistSearch(serverId, draft.sound ? q.trim() : '')
+  const sound = draft.sound
+  if (!analysed && !sound) return null
+  const taken = new Set([...draft.artists.map((a) => a.rating_key), ...(sound?.notArtists ?? []).map((a) => a.key)])
+  return (
+    <section aria-label="Sounds like them" className="mt-3 space-y-2.5 rounded-xl border border-border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h4 id="sounds-like" className="text-sm font-medium">
+            Also what sounds like them
+          </h4>
+          <p className="text-xs text-muted">
+            Tracks by anyone that sound like these artists’ tracks, found again at each refresh. Best with about ten artists.
+          </p>
+        </div>
+        <Switch on={sound !== null} onChange={(on) => set({ sound: on ? { astray: 1, notArtists: [] } : null })} labelledBy="sounds-like" />
+      </div>
+      {sound && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm">How far astray</span>
+            <Segmented
+              label="How far astray"
+              size="sm"
+              value={String(sound.astray)}
+              options={ASTRAY}
+              onChange={(v) => set({ sound: { ...sound, astray: Number(v) } })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm">
+              But not like <span className="text-xs text-muted">(tracks nearer to these artists’ are left out)</span>
+            </p>
+            {sound.notArtists.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {sound.notArtists.map((a) => (
+                  <Chip
+                    key={a.key}
+                    label={`Remove ${a.name}`}
+                    onRemove={() => set({ sound: { ...sound, notArtists: sound.notArtists.filter((x) => x.key !== a.key) } })}
+                  >
+                    {a.name}
+                  </Chip>
+                ))}
+              </ul>
+            )}
+            <SearchPick
+              placeholder="Add an artist it mustn’t sound like…"
+              query={q}
+              onQuery={setQ}
+              found={(search.data?.artists ?? [])
+                .filter((a) => !taken.has(a.rating_key))
+                .map((a) => ({ key: a.rating_key, label: a.title }))}
+              loading={search.isFetching}
+              onPick={(f) => {
+                set({ sound: { ...sound, notArtists: [...sound.notArtists, { key: f.key, name: f.label }] } })
+                setQ('')
+              }}
+            />
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 

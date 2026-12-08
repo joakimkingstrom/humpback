@@ -10,6 +10,8 @@ from typing import Any
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import sonic_region
+from plekstender.config import get_settings
 from plekstender.db.models.library import TrackAnalysis
 from plekstender.history.insights import forgotten_keys, long_unheard_keys
 from plekstender.playlists.definition import Definition, Dials, NewAlbums
@@ -227,6 +229,18 @@ async def matching_songs(
         await new_album_keys(db, user_id, server_id, sections, d.new_albums) if d.new_albums else []
     )
     covers = await cover_keys(db, user_id, server_id, sections) if d.all_covers else []
+    if d.sound and d.artists:
+        found = [
+            *found,
+            *await sonic_region.tracks(
+                db,
+                get_settings().data_dir,
+                server_id,
+                d.artists,
+                d.sound.not_artists,
+                d.sound.astray,
+            ),
+        ]
     rows = await db.execute(
         text(_SONGS),
         {

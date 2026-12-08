@@ -233,9 +233,11 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     """Every hour: what plek-sonic has analysed since, matched to each server's tracks
     (plekstender.sonic_file), and the tracks' places on the dials where there are new answers
     or tracks (plekstender.sonic_dials). Nothing without its results file."""
+    import asyncio
+
     from sqlalchemy import select
 
-    from plekstender import sonic_dials, sonic_file
+    from plekstender import sonic_dials, sonic_file, sonic_region
     from plekstender.db.models import SonicImport
 
     settings = get_settings()
@@ -247,6 +249,8 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
             placed = await sonic_dials.place(db, settings.data_dir, server_id)
             for dial, tracks in placed.items():
                 log.info("server %s: %s tracks placed on the %s dial", server_id, tracks, dial)
+    # (For "sounds like these artists": worked out here so nobody waits for it.)
+    await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 
 
 @app.task(queue="maintenance", lock="new-music")
