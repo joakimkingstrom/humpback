@@ -131,10 +131,10 @@ services:
 
   # Optional: sonic analysis of the music folder (plek-sonic, in analyser/), in a container of
   # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
-  # MUSIC_MOUNT, which it only reads. The first run downloads its models (250 MB) and takes
-  # days for a large library; after that it looks for new music every hour. It never talks to
-  # Plekstender or the database: it writes one file, /sonic/sonic.db, which the worker reads
-  # every hour.
+  # MUSIC_MOUNT, which it only reads. The first run looks through the folder, downloads its
+  # models (90 MB) and takes days for a large library; after that it looks for new music every
+  # hour. It never talks to Plekstender or the database: it writes one file, /sonic/sonic.db,
+  # which the worker reads every hour.
   sonic:
     image: ${PLEK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/plek-sonic:latest}
     pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
@@ -142,7 +142,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-UTC}
-      # Tracks analysed at once (a core each): half the machine's cores unless set.
+      # Tracks analysed at once (a core and about a gigabyte of memory each): half the
+      # machine's cores unless set, or fewer when memory is short.
       PLEK_SONIC_JOBS: ${SONIC_JOBS:-}
     read_only: true
     tmpfs:

@@ -198,9 +198,14 @@ class Analyser:
         styles, embeddings, tracks = [], [], []
         for start in range(0, count, 64):
             batch = patches[start : start + 64]
-            activations, embedding = self._effnet.run(None, {"melspectrogram": batch})
-            styles.append(activations)
-            embeddings.append(embedding)
+            # (Sixteen at a time: a quarter of the memory of all 64 at once, for a twentieth
+            # more time.)
+            for few in range(0, len(batch), 16):
+                activations, embedding = self._effnet.run(
+                    None, {"melspectrogram": batch[few : few + 16]}
+                )
+                styles.append(activations)
+                embeddings.append(embedding)
             # The track network takes exactly 64 patches: fill up by repeating, and drop them.
             full = np.resize(batch, (64, PATCH, mel.EFFNET_BANDS)) if len(batch) < 64 else batch
             tracks.append(self._track.run(None, {"melspectrogram": full})[0][: len(batch)])

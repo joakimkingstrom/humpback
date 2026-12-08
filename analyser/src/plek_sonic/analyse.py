@@ -3,6 +3,9 @@
 The models run in worker processes, one track per core (more cores on one track hardly
 help). Only this process writes to the results file, so it's safe on a network share, where
 SQLite can't have several writers.
+
+A worker takes about a gigabyte while it works on a long track. Should the machine run out of
+memory and kill one, the work carries on with one worker fewer.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ import signal
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from multiprocessing import get_context
 from pathlib import Path
@@ -22,6 +26,10 @@ from plek_sonic import audio, measure, mel, models
 from plek_sonic.store import Analysis, Store
 
 TOP_STYLES = 10
+# A worker is replaced after this many tracks, so memory it no longer needs goes back.
+TRACKS_PER_WORKER = 200
+# Workers dying this many times with nothing analysed in between: give up (and say so).
+DEATHS_IN_A_ROW = 3
 
 _analyser: models.Analyser | None = None
 
@@ -95,6 +103,12 @@ def music_files(folder: Path) -> Iterator[Path]:
                 yield Path(root) / name
 
 
+class WorkersKeepDying(Exception):
+    """Workers were killed again and again with nothing analysed in between (the track one
+    of them had is the message): there isn't the memory for even one, or a file crashes the
+    decoder."""
+
+
 @dataclass
 class Progress:
     found: int = 0
@@ -104,6 +118,8 @@ class Progress:
     failed: int = 0
     removed: int = 0
     seconds: float = 0.0
+    # ...of which analysing (not looking through the folder): what "time left" goes by.
+    working: float = 0.0
     stopped: bool = False
 
     @property
@@ -145,10 +161,6 @@ def analyse_folder(
             progress.known += 1
         elif failed.get(key) == (stat.st_size, stat.st_mtime):
             progress.known += 1
-        elif (quick := audio.quick_id(path)) and store.is_current(quick):
-            # The same audio under a new name, or with new tags: nothing to analyse.
-            store.link(key, stat.st_size, stat.st_mtime, quick)
-            progress.moved += 1
         else:
             todo.append((path, stat.st_size, stat.st_mtime))
     progress.removed = store.forget_missing(seen, str(folder).rstrip("/") + "/")
@@ -158,6 +170,8 @@ def analyse_folder(
     if not todo:
         progress.seconds = time.monotonic() - started
         return progress
+
+    working = time.monotonic()
 
     def record(item: tuple[Path, int, float], result: Analysis | str) -> None:
         path, size, mtime = item
@@ -169,37 +183,83 @@ def analyse_folder(
             store.link(str(path), size, mtime, result.audio_id)
             progress.analysed += 1
         progress.seconds = time.monotonic() - started
+        progress.working = time.monotonic() - working
         if report:
             report(progress, f"{path.name}: {result}" if isinstance(result, str) else path.name)
+
+    def moved(item: tuple[Path, int, float]) -> bool:
+        """Audio that's already analysed, under a new name or with new tags: nothing to do.
+        (Looked at only now, a file at a time: it means opening the file, and on a first
+        run that's every file there is.)"""
+        path, size, mtime = item
+        quick = audio.quick_id(path)
+        if not quick or not store.is_current(quick):
+            return False
+        store.link(str(path), size, mtime, quick)
+        progress.moved += 1
+        return True
 
     if analyser is not None:
         global _analyser
         _analyser = analyser
         for item in todo:
-            record(item, _work(str(item[0])))
+            if not moved(item):
+                record(item, _work(str(item[0])))
             store.commit()
         progress.seconds = time.monotonic() - started
         return progress
 
     models.fetch(models.ANALYSIS_FILES, models.models_dir(models_folder))
-    pool = ProcessPoolExecutor(
-        max_workers=jobs,
-        mp_context=get_context("spawn"),
-        initializer=_start_worker,
-        initargs=(str(models_folder) if models_folder else None,),
-    )
+
+    def workers(count: int) -> ProcessPoolExecutor:
+        return ProcessPoolExecutor(
+            max_workers=count,
+            mp_context=get_context("spawn"),
+            initializer=_start_worker,
+            initargs=(str(models_folder) if models_folder else None,),
+            max_tasks_per_child=TRACKS_PER_WORKER,
+        )
+
+    pool = workers(jobs)
     waiting = iter(todo)
+    again: list[tuple[Path, int, float]] = []  # in a worker's hands when one died
     running: dict[Future[Analysis | str], tuple[Path, int, float]] = {}
     last_commit = time.monotonic()
+    deaths = 0
     try:
         while True:
-            while len(running) < jobs * 2 and (queued := next(waiting, None)):
-                running[pool.submit(_work, str(queued[0]))] = queued
+            while len(running) < jobs * 2:
+                queued = again.pop() if again else next(waiting, None)
+                if queued is None:
+                    break
+                if not moved(queued):
+                    running[pool.submit(_work, str(queued[0]))] = queued
             if not running:
                 break
             done, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in done:
-                record(running.pop(future), future.result())
+            try:
+                for future in done:
+                    result = future.result()
+                    record(running.pop(future), result)
+                    deaths = 0
+            except BrokenProcessPool:
+                # A worker was killed, most likely for want of memory. Every track the
+                # workers had goes back in the queue, and the work goes on with one fewer.
+                deaths += 1
+                store.commit()
+                pool.shutdown(wait=False, cancel_futures=True)
+                if deaths >= DEATHS_IN_A_ROW:
+                    raise WorkersKeepDying(str(next(iter(running.values()))[0])) from None
+                again.extend(running.values())
+                running.clear()
+                jobs = max(1, jobs - 1)
+                if report:
+                    report(
+                        progress,
+                        "A worker was stopped from outside (is the machine out of memory?): "
+                        f"carrying on with {jobs} at a time",
+                    )
+                pool = workers(jobs)
             if time.monotonic() - last_commit > 5:
                 store.commit()
                 last_commit = time.monotonic()

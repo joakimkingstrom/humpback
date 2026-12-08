@@ -39,7 +39,10 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
   record.
 - **Run it again whenever you like.** Only new and changed files are analysed. It can be
   stopped at any moment and carries on from where it was.
-- **One track per core** (`--jobs`, half the cores by default), at low priority.
+- **One track per core** (`--jobs`, half the cores by default), at low priority. Each takes
+  about a gigabyte of memory while it's on a long track, so fewer run at once when there
+  isn't that much to spare, and should the machine run out anyway and stop one, the rest
+  carry on.
 - **Tracks over 30 minutes** are analysed on their first 30.
 
 ### As a service

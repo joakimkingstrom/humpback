@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from plek_sonic import __version__, models
-from plek_sonic.analyse import Progress, analyse_folder
+from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from plek_sonic.search import ask, similar
 from plek_sonic.store import Store
 
@@ -37,10 +37,30 @@ def _time(seconds: float) -> str:
     return f"{hours}h{m:02}m" if hours else f"{m}m{s:02}s"
 
 
+# What a worker may take while it's on a long track, with room to spare.
+WORKER_MEMORY = 1536 * 1024 * 1024
+
+
+def _free_memory() -> int | None:
+    """The memory programs can still have, in bytes (Linux; elsewhere it isn't known)."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _jobs(args: argparse.Namespace) -> int:
-    """How many tracks at once: as asked, else PLEK_SONIC_JOBS, else half the cores."""
+    """How many tracks at once: as asked, else PLEK_SONIC_JOBS, else half the cores, or
+    fewer when there isn't the memory for that many."""
     asked = args.jobs or int(os.environ.get("PLEK_SONIC_JOBS") or 0)
-    return asked if asked > 0 else max(1, (os.cpu_count() or 2) // 2)
+    if asked > 0:
+        return asked
+    jobs = max(1, (os.cpu_count() or 2) // 2)
+    free = _free_memory()
+    return jobs if free is None else max(1, min(jobs, free // WORKER_MEMORY))
 
 
 def _analyse(args: argparse.Namespace) -> int:
@@ -52,22 +72,32 @@ def _analyse(args: argparse.Namespace) -> int:
 
     def report(p: Progress, what: str) -> None:
         done = p.analysed + p.failed
-        left = (p.todo - done) * p.seconds / done if done else 0
+        left = (p.todo - done) * p.working / done if done else 0
         if not args.quiet:
             print(f"[{done}/{p.todo}, about {_time(left)} left] {what}", flush=True)
 
     if not getattr(args, "only_news", False):
         print(f"Looking through {folder}…", flush=True)
-    p = analyse_folder(
-        folder,
-        store,
-        jobs=jobs,
-        models_folder=_models(args),
-        limit=args.limit,
-        retry_failed=args.retry_failed,
-        report=report,
-    )
-    store.close()
+    try:
+        p = analyse_folder(
+            folder,
+            store,
+            jobs=jobs,
+            models_folder=_models(args),
+            limit=args.limit,
+            retry_failed=args.retry_failed,
+            report=report,
+        )
+    except WorkersKeepDying as stuck:
+        # (What's analysed is kept. As a service, the next look tries again.)
+        print(
+            "Stopped: the workers keep being stopped from outside, the last while on "
+            f"{stuck}. Is there memory to spare (about 1.5 GB for each track at once)?",
+            flush=True,
+        )
+        return 1
+    finally:
+        store.close()
     if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
         return 0  # (watching: a look that found nothing new says nothing)
     print(
