@@ -66,15 +66,16 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
     assert (await post(owner, f"{url}/{again['id']}", json={"pick": ours})).status_code == 409
 
     theirs = "second" if ours == "first" else "first"
-    for pick in (theirs, "neither"):
+    for pick in (theirs, "both", "neither"):
         found = (await post(owner, f"{url}/next")).json()
         ours = "first" if found["first"]["title"] == "Secret Song" else "second"
         theirs = "second" if ours == "first" else "first"
-        pick = pick if pick == "neither" else theirs
+        pick = pick if pick in ("both", "neither") else theirs
         assert (await post(owner, f"{url}/{found['id']}", json={"pick": pick})).status_code == 200
     (result,) = (await owner.get(url)).json()
-    assert (result["by"], result["ours"], result["plex"], result["neither"]) == (
+    assert (result["by"], result["ours"], result["plex"], result["both"], result["neither"]) == (
         "effnet_track",
+        1,
         1,
         1,
         1,
@@ -84,9 +85,9 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
         user_id = await db.scalar(text("SELECT id FROM users ORDER BY id LIMIT 1"))
         server_id = await _folder()
         (result,) = await sonic_rounds.follow_results(db, user_id, server_id, genre_least=1)
-    assert [(g, t.ours, t.plex, t.neither) for g, t in result.genres] == [
-        ("Alternative", 1, 1, 1),
-        ("Rock", 1, 1, 1),
+    assert [(g, t.ours, t.plex, t.both, t.neither) for g, t in result.genres] == [
+        ("Alternative", 1, 1, 1, 1),
+        ("Rock", 1, 1, 1, 1),
     ]
 
     # A set of numbers the analysis doesn't have: nothing to ask.

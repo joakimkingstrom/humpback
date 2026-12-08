@@ -184,6 +184,7 @@ async def next_follow(
 class Tally:
     ours: int = 0
     plex: int = 0
+    both: int = 0  # equally good
     neither: int = 0
 
     def add(self, choice: str) -> None:
@@ -191,7 +192,7 @@ class Tally:
 
     @property
     def answers(self) -> int:
-        return self.ours + self.plex + self.neither
+        return self.ours + self.plex + self.both + self.neither
 
 
 @dataclass

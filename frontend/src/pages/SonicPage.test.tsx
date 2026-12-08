@@ -70,7 +70,16 @@ beforeEach(() => {
             genres: [{ genre: 'Doom Metal', tracks: 40, overlap: 0.52 }],
           })
         case '/api/servers/1/sonic/follow':
-          return json([{ by: 'effnet_track', ours: 6, plex: 2, neither: 1, genres: [{ genre: 'Rock', ours: 6, plex: 2, neither: 1 }] }])
+          return json([
+            {
+              by: 'effnet_track',
+              ours: 6,
+              plex: 2,
+              both: 2,
+              neither: 1,
+              genres: [{ genre: 'Rock', ours: 6, plex: 2, both: 2, neither: 1 }],
+            },
+          ])
         case '/api/servers/1/sonic/follow/next':
           return json({
             id: 7,
@@ -139,11 +148,12 @@ it('keeps the two picks nameless until the round is answered', async () => {
   const card = (await screen.findByText('2. Which follows better?')).closest('section')!
   // The answers so far.
   expect(await within(card).findByText('Ours 6')).toBeInTheDocument()
-  expect(within(card).getByText(/ours in 75% of those with a winner/)).toBeInTheDocument()
+  expect(within(card).getByText(/ours as good or better in 80%, leaving out neither/)).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Start' }))
   expect(await within(card).findByText('Radiohead · Paranoid Android')).toBeInTheDocument()
   expect(within(card).getByText('The first')).toBeInTheDocument()
   expect(within(card).queryByText('Portishead · Glory Box')).not.toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Equally good' })).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'The first follows better' }))
   // Answered: what they were, and whose pick each was.
   expect(await within(card).findByText('Portishead · Glory Box')).toBeInTheDocument()

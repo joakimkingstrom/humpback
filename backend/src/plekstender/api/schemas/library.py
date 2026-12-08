@@ -445,7 +445,8 @@ class SonicFollowRoundOut(BaseModel):
 
 
 class SonicFollowPickIn(BaseModel):
-    pick: Literal["first", "second", "neither"]
+    # "both": equally good; "neither": neither follows well, or can't say.
+    pick: Literal["first", "second", "both", "neither"]
 
 
 class SonicFollowAnswerOut(BaseModel):
@@ -456,6 +457,7 @@ class SonicFollowGenreOut(BaseModel):
     genre: str
     ours: int
     plex: int
+    both: int
     neither: int
 
 
@@ -465,6 +467,7 @@ class SonicFollowResultOut(BaseModel):
     by: str
     ours: int
     plex: int
+    both: int
     neither: int
     genres: list[SonicFollowGenreOut]
 

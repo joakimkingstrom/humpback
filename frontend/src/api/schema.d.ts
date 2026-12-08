@@ -15820,6 +15820,8 @@ export interface components {
             ours: number;
             /** Plex */
             plex: number;
+            /** Both */
+            both: number;
             /** Neither */
             neither: number;
         };
@@ -15829,7 +15831,7 @@ export interface components {
              * Pick
              * @enum {string}
              */
-            pick: "first" | "second" | "neither";
+            pick: "first" | "second" | "both" | "neither";
         };
         /**
          * SonicFollowResultOut
@@ -15842,6 +15844,8 @@ export interface components {
             ours: number;
             /** Plex */
             plex: number;
+            /** Both */
+            both: number;
             /** Neither */
             neither: number;
             /** Genres */

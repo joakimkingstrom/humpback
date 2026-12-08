@@ -265,7 +265,10 @@ async def follow_answer(
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
     plex = "first" if found.plex_first else "second"
-    found.choice = "neither" if body.pick == "neither" else "plex" if body.pick == plex else "ours"
+    if body.pick in ("both", "neither"):
+        found.choice = body.pick
+    else:
+        found.choice = "plex" if body.pick == plex else "ours"
     await db.commit()
     return SonicFollowAnswerOut(ours="second" if found.plex_first else "first")
 
@@ -279,9 +282,12 @@ async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[Sonic
             by=result.kind,
             ours=result.overall.ours,
             plex=result.overall.plex,
+            both=result.overall.both,
             neither=result.overall.neither,
             genres=[
-                SonicFollowGenreOut(genre=g, ours=t.ours, plex=t.plex, neither=t.neither)
+                SonicFollowGenreOut(
+                    genre=g, ours=t.ours, plex=t.plex, both=t.both, neither=t.neither
+                )
                 for g, t in result.genres
             ],
         )

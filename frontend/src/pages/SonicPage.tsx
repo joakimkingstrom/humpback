@@ -196,13 +196,14 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
       },
     })
   }
-  const pick = (which: 'first' | 'second' | 'neither') => {
+  const pick = (which: 'first' | 'second' | 'both' | 'neither') => {
     if (!round) return
     stopAudio()
     answer.mutate({ id: round.id, pick: which }, { onSuccess: (found) => setOurs(found.ours) })
   }
   const mine = results.data?.find((r) => r.by === by)
-  const decided = mine ? mine.ours + mine.plex : 0
+  // Neither says nothing about ours against Plex's; a tie that's good does.
+  const decided = mine ? mine.ours + mine.plex + mine.both : 0
   const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
   return (
     <Card title="2. Which follows better?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
@@ -247,6 +248,9 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               <Button busy={answer.isPending} onClick={() => pick('second')}>
                 The second follows better
               </Button>
+              <Button busy={answer.isPending} onClick={() => pick('both')}>
+                Equally good
+              </Button>
               <Button variant="ghost" busy={answer.isPending} onClick={() => pick('neither')}>
                 Neither, or can’t say
               </Button>
@@ -263,8 +267,14 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
           <p>
             <span className="font-semibold tabular-nums">Ours {formatCount(mine.ours)}</span> ·{' '}
             <span className="tabular-nums">Plex’s {formatCount(mine.plex)}</span> ·{' '}
+            <span className="tabular-nums">equally good {formatCount(mine.both)}</span> ·{' '}
             <span className="tabular-nums text-muted">neither {formatCount(mine.neither)}</span>
-            {decided > 0 && <span className="text-muted"> · ours in {percent(mine.ours / decided)} of those with a winner</span>}
+            {decided > 0 && (
+              <span className="text-muted">
+                {' '}
+                · ours as good or better in {percent((mine.ours + mine.both) / decided)}, leaving out neither
+              </span>
+            )}
           </p>
           {mine.genres.length > 0 && (
             <table className="w-full max-w-md text-left tabular-nums">
@@ -273,6 +283,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
                   <th className="py-1 font-medium">Genre</th>
                   <th className="py-1 text-right font-medium">Ours</th>
                   <th className="py-1 text-right font-medium">Plex’s</th>
+                  <th className="py-1 text-right font-medium">Equally good</th>
                   <th className="py-1 text-right font-medium">Neither</th>
                 </tr>
               </thead>
@@ -282,6 +293,7 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
                     <td className="py-1">{g.genre}</td>
                     <td className="py-1 text-right">{formatCount(g.ours)}</td>
                     <td className="py-1 text-right">{formatCount(g.plex)}</td>
+                    <td className="py-1 text-right">{formatCount(g.both)}</td>
                     <td className="py-1 text-right text-muted">{formatCount(g.neither)}</td>
                   </tr>
                 ))}
