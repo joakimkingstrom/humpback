@@ -22,7 +22,7 @@ import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { DIALS, NO_DIALS } from '../dials'
+import { dialGrid, NO_DIALS, useDials } from '../dials'
 import { startStation } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
 
@@ -78,6 +78,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
+  const { dials } = useDials(serverId, d.dials)
   const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
 
   const save = async () => {
@@ -171,13 +172,13 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             <LeaveOut serverId={serverId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
           </Field>
           <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
-            <div className="grid gap-4 sm:grid-cols-3">
-              {DIALS.map((x) => (
+            <div className={dialGrid(dials.length)}>
+              {dials.map((x) => (
                 <Dial
                   key={x.name}
                   label={x.label}
                   positions={x.positions}
-                  value={d.dials[x.name]}
+                  value={d.dials[x.name] ?? 0}
                   disabled={d.dj === 'arc' && x.name === 'energy'}
                   onChange={(v) => put({ dials: { ...d.dials, [x.name]: v } })}
                 />

@@ -30,10 +30,11 @@ def test_words_say_how_calm_or_loud() -> None:
 
 
 def song(key: int, popularity: int = 0, rating: float | None = None, pct: float = 0.0,
-         energy: float | None = None) -> Song:  # fmt: skip
+         energy: float | None = None, heavy: float | None = None) -> Song:  # fmt: skip
     return Song(
         rating_key=key, title=f"Song {key}", artist_key=1, artist="A", album=None, thumb=None,
         duration_ms=None, popularity=popularity, rating=rating, pct=pct, energy=energy,
+        heavy=heavy,
     )  # fmt: skip
 
 
@@ -48,6 +49,10 @@ def test_dials_weigh_songs() -> None:
     assert calm[1] > calm[2] > calm[0]
     # The far end against the other end: about 25 times likelier.
     assert 20 < calm[1] / calm[0] < 30
+    # Heavy leans the same way, by its own place (none: in the middle).
+    songs = [song(1, heavy=1.0), song(2, heavy=-1.0), song(3)]
+    heavy = weights(songs, Dials(heavy=2))
+    assert heavy[0] > heavy[2] > heavy[1] and 20 < heavy[0] / heavy[1] < 30
 
 
 def test_a_dialled_pick_leans_but_still_mixes() -> None:

@@ -66,6 +66,7 @@ async def sonic_status(server_id: int, db: DbDep, user: UserDep) -> SonicStatusO
         in_file=found.in_file,
         unreadable=found.unreadable,
         problem=found.problem,
+        dials=[d for d in sonic_rounds.DIALS if ((found.dials or {}).get(d) or {}).get("placed")],
     )
 
 

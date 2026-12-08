@@ -20,8 +20,10 @@ const song = (key: number, title: string) => ({
 
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let playlists: unknown[] = []
+let taught: string[] = []
 
 beforeEach(() => {
+  taught = []
   playlists = []
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
@@ -50,6 +52,7 @@ beforeEach(() => {
         full_days: 7,
       })
     if (path === '/api/servers/1/library/tags') return json([])
+    if (path === '/api/servers/1/sonic') return json({ available: true, dials: taught })
     if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
     if (path === '/api/servers/1/playlists/preview') {
@@ -288,7 +291,7 @@ describe('Playlists', () => {
             title_words: [],
             all_covers: false,
             whole_library: false,
-            dials: { popularity: 0, rating: 0, energy: 0 },
+            dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
             rules: { min_rating: null, include_unrated: true, top_percent: null, op: 'AND', tags: [], covers: 'any', lyrics: 'any' },
             limit: 100,
             order: 'random',
@@ -379,6 +382,21 @@ describe('Playlists', () => {
     expect(saved).toMatchObject({ name: 'Covers', definition: { artists: [], all_covers: true } })
   })
 
+  it('has a Heaviness dial once the tracks have their places on it', async () => {
+    taught = ['heavy', 'energy']
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
+    const dials = screen.getByRole('region', { name: 'DJ dials' })
+    fireEvent.change(await within(dials).findByRole('slider', { name: 'Heaviness' }), { target: { value: '2' } })
+    expect(within(dials).getByText('Heavy as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    expect(within(dials).getByText(/Energy goes by how each track sounds/)).toBeInTheDocument()
+    await vi.waitFor(async () =>
+      expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
+        dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },
+      }),
+    )
+  })
+
   it('mixes the whole library, leaning the way the DJ dials say', async () => {
     renderAt('/playlists/new')
     fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
@@ -387,10 +405,13 @@ describe('Playlists', () => {
     fireEvent.change(within(dials).getByRole('slider', { name: 'Energy' }), { target: { value: '2' } })
     fireEvent.change(within(dials).getByRole('slider', { name: 'Popularity' }), { target: { value: '-1' } })
     expect(within(dials).getByText('Loud as hell', { selector: '.text-accent' })).toBeInTheDocument()
+    // Nothing's been taught: no Heaviness dial, and Energy goes by Plex's words.
+    expect(within(dials).queryByRole('slider', { name: 'Heaviness' })).toBeNull()
+    expect(within(dials).getByText(/Energy comes from the moods, styles and genres/)).toBeInTheDocument()
     await vi.waitFor(async () =>
       expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({
         whole_library: true,
-        dials: { energy: 2, popularity: -1, rating: 0 },
+        dials: { energy: 2, popularity: -1, rating: 0, heavy: 0 },
       }),
     )
     // Only a shuffled pick leans.

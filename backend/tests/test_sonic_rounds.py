@@ -241,6 +241,7 @@ async def test_tracks_get_their_place_on_a_dial(
         assert await sonic_dials.place(db, data_dir, server_id) == {}
     url = f"/api/servers/{sid}/sonic"
     assert (await owner.get(f"{url}/heavier")).json()["placed"] == 5
+    assert (await owner.get(url)).json()["dials"] == ["heavy"]  # the dial's in use
     assert (await owner.get(f"{url}/tracks/304")).json()["heavy"] == 0.5
 
     # A new answer, and the dial no longer good enough: the places are taken away.

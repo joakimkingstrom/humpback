@@ -380,6 +380,8 @@ class SonicStatusOut(BaseModel):
     # Why nothing could be read: no-folder (the music folder isn't set up), unreadable,
     # newer-format (the file is from a newer plek-sonic).
     problem: str | None = None
+    # The dials the tracks have their places on (taught well enough to be in use).
+    dials: list[Literal["heavy", "energy"]] = []
 
 
 class TrackStyleOut(BaseModel):

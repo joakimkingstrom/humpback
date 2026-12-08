@@ -43,7 +43,7 @@ from plekstender.player.guest_dj import (
     sonic_path,
 )
 from plekstender.player.variety import along, closest, heard_lately
-from plekstender.playlists.builder import Song, add_energy, matching_songs, weights
+from plekstender.playlists.builder import Song, add_sound, matching_songs, weights
 from plekstender.playlists.definition import Definition, Dials
 from plekstender.plex.server import PlexServerClient
 
@@ -89,7 +89,7 @@ async def _pool(db: AsyncSession, us: UserServer, user_id: int, spec: StationSpe
     songs = await matching_songs(
         db, user_id=user_id, server_id=us.server_id, sections=us.music_section_keys, d=d
     )
-    await add_energy(db, us.server_id, songs)
+    await add_sound(db, us.server_id, songs)
     _pools[key] = (time.monotonic(), songs)
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
@@ -189,7 +189,7 @@ async def next_songs(
         dials = spec.dials
         if spec.dj == "arc":
             at = elapsed_s + len(out) * SONG_S
-            dials = Dials(popularity=dials.popularity, rating=dials.rating, energy=arc_energy(at))
+            dials = dials.model_copy(update={"energy": arc_energy(at)})
         recent = {by_key[k].artist_key for k in played[-ARTIST_GAP:] if k in by_key}
         prev = played[-1] if played else None
         pick: Song | None = None

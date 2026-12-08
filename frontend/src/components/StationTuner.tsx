@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
-import { DIALS } from '../dials'
+import { sameDials, useDials } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
 import { Dial } from './DjDials'
@@ -146,13 +146,13 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
   // Turned: the station follows once the dial stops moving.
   useEffect(() => {
     const now = st.spec.dials
-    if (dials.energy === now.energy && dials.popularity === now.popularity && dials.rating === now.rating) return
+    if (sameDials(dials, now)) return
     const t = setTimeout(() => void tuneStation(dials), 500)
     return () => clearTimeout(t)
   }, [dials, st.spec.dials])
 
-  const changed =
-    saved && (saved.dials.energy !== dials.energy || saved.dials.popularity !== dials.popularity || saved.dials.rating !== dials.rating)
+  const changed = saved && !sameDials(saved.dials, dials)
+  const shown = useDials(serverId, dials).dials
   return createPortal(
     <div
       ref={box}
@@ -165,12 +165,12 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
         <h4 className="font-semibold">{st.name}</h4>
         <p className="text-xs text-muted">DJ: {DJ_NAMES[st.spec.dj]}. Turn a dial and the tracks ahead change (the next one stays).</p>
       </div>
-      {DIALS.map((x) => (
+      {shown.map((x) => (
         <Dial
           key={x.name}
           label={x.label}
           positions={x.positions}
-          value={dials[x.name]}
+          value={dials[x.name] ?? 0}
           disabled={st.spec.dj === 'arc' && x.name === 'energy'}
           onChange={(v) => setDials({ ...dials, [x.name]: v })}
         />

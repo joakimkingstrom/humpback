@@ -1625,7 +1625,13 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           ]}
         />
       </RuleRow>
-      <DjDials value={draft.dials} onChange={(dials) => set({ dials })} shuffled={draft.order === 'random'} limited={draft.limit > 0} />
+      <DjDials
+        serverId={serverId}
+        value={draft.dials}
+        onChange={(dials) => set({ dials })}
+        shuffled={draft.order === 'random'}
+        limited={draft.limit > 0}
+      />
       <p className="text-xs text-muted">
         Tracks released more than once (remasters, compilations) count once. Chosen tracks are always kept.
       </p>

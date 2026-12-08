@@ -48,18 +48,26 @@ Dial = Annotated[int, Field(ge=-2, le=2)]
 class Dials(BaseModel):
     """How a shuffled pick leans, like a DJ: each from -2 to 2 (0 = no lean). They change how
     likely each song is to be picked, so the far ends still mix in a few others, except the
-    far ends of energy, which leave out songs clearly the other way."""
+    far ends of energy and of heavy, which leave out songs clearly the other way."""
 
     popularity: Dial = Field(default=0, description="-2 deep cuts ... 2 the hits.")
     rating: Dial = Field(default=0, description="-2 your lower-rated ... 2 your favourites.")
     energy: Dial = Field(
         default=0,
-        description="-2 very calm ... 2 fast and loud (from the moods, styles and genres of "
-        "the song, its album and its artist).",
+        description="-2 very calm ... 2 fast and loud (by the song's place among the library's, "
+        "from our own analysis of its sound once that has been taught; until then, and for "
+        "songs not analysed yet, from the moods, styles and genres of the song, its album and "
+        "its artist).",
+    )
+    heavy: Dial = Field(
+        default=0,
+        description="-2 very soft ... 2 very heavy (by the song's place among the library's, "
+        "from our own analysis of its sound; songs without one sit in the middle, so it does "
+        "nothing until the analysis has been taught).",
     )
 
     def any(self) -> bool:
-        return bool(self.popularity or self.rating or self.energy)
+        return bool(self.popularity or self.rating or self.energy or self.heavy)
 
 
 TitleWord = Annotated[str, StringConstraints(min_length=2, max_length=40, pattern=r"^[^\s%_\\]+$")]

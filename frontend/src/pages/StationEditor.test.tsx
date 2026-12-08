@@ -27,7 +27,7 @@ const station = {
   source: { kind: 'library' },
   dj: 'bridge',
   left_out: [],
-  dials: { energy: 0, popularity: 0, rating: 0 },
+  dials: { energy: 0, popularity: 0, rating: 0, heavy: 0 },
   rules: { queue: 'shown', skip: true, back: true },
   ready_made: null,
 }

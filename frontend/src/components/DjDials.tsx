@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { DIALS, NO_DIALS, type DialValues } from '../dials'
+import { dialGrid, NO_DIALS, sameDials, useDials, type DialValues } from '../dials'
 
 export type { DialValues }
 
@@ -48,21 +48,25 @@ export function Dial({
 }
 
 /** The DJ dials: which way a shuffled pick leans. They only change how likely songs are, so
- * a few others still mix in (except at the far ends of energy). */
+ * a few others still mix in (except at the far ends of energy and heaviness). */
 export function DjDials({
+  serverId,
   value,
   onChange,
   shuffled,
   limited,
 }: {
+  serverId: number
   value: DialValues
   onChange: (value: DialValues) => void
   /** Only a shuffled pick leans. */
   shuffled: boolean
-  /** Without a size, every matching song is in, so only energy's far ends change anything. */
+  /** Without a size, every matching song is in, so only the far ends of energy and heaviness change anything. */
   limited: boolean
 }) {
-  const any = value.energy !== 0 || value.popularity !== 0 || value.rating !== 0
+  const any = !sameDials(value, NO_DIALS)
+  const { dials, bySound } = useDials(serverId, value)
+  const heavy = dials.some((d) => d.name === 'heavy')
   return (
     <section aria-label="DJ dials" className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -73,8 +77,8 @@ export function DjDials({
           </button>
         )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {DIALS.map((d) => (
+      <div className={dialGrid(dials.length)}>
+        {dials.map((d) => (
           <Dial
             key={d.name}
             label={d.label}
@@ -89,8 +93,14 @@ export function DjDials({
         {!shuffled
           ? 'The dials lean a shuffled pick: choose Shuffle to use them.'
           : !limited && any
-            ? 'With every matching track in, only the far ends of Energy change anything: choose a size to let the dials pick.'
-            : 'They lean the pick rather than filter it, so a few others still mix in. Energy comes from the moods, styles and genres Plex has for each track, its album and its artist; at its far ends, tracks clearly the other way are left out.'}
+            ? `With every matching track in, only the far ends of ${heavy ? 'Energy and Heaviness change' : 'Energy changes'} anything: choose a size to let the dials pick.`
+            : `They lean the pick rather than filter it, so a few others still mix in. ${
+                bySound
+                  ? 'Energy goes by how each track sounds, from Plekstender’s own analysis (for tracks not analysed yet, by the moods, styles and genres Plex has for them)'
+                  : 'Energy comes from the moods, styles and genres Plex has for each track, its album and its artist'
+              }${heavy ? '; Heaviness goes by how each track sounds, and does nothing for a track not analysed yet' : ''}. At ${
+                heavy ? 'their' : 'its'
+              } far ends, tracks clearly the other way are left out.`}
       </p>
     </section>
   )
