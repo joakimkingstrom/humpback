@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import and_, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import sonic_compare, sonic_file, sonic_rounds
@@ -297,6 +297,19 @@ async def follow_results(server_id: int, db: DbDep, user: UserDep) -> list[Sonic
     ]
 
 
+@router.delete("/follow", status_code=status.HTTP_204_NO_CONTENT)
+async def follow_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
+    """Throw away your "which follows better?" answers (say, ones given while trying it out
+    before much was analysed)."""
+    us = await _owner(db, user, server_id)
+    await db.execute(
+        delete(SonicFollowRound).where(
+            SonicFollowRound.user_id == user.id, SonicFollowRound.server_id == us.server_id
+        )
+    )
+    await db.commit()
+
+
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
 async def heavier_next(
     server_id: int, db: DbDep, user: UserDep, settings: SettingsDep
@@ -325,6 +338,18 @@ async def heavier_answer(
     if found.choice is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
     found.choice = body.pick
+    await db.commit()
+
+
+@router.delete("/heavier", status_code=status.HTTP_204_NO_CONTENT)
+async def heavier_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
+    """Throw away your "which is heavier?" answers, and with them what the dial was taught."""
+    us = await _owner(db, user, server_id)
+    await db.execute(
+        delete(SonicHeavierRound).where(
+            SonicHeavierRound.user_id == user.id, SonicHeavierRound.server_id == us.server_id
+        )
+    )
     await db.commit()
 
 

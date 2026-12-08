@@ -90,6 +90,10 @@ async def test_which_follows_better(app: FastAPI, plex: FakePlex, tmp_path: Path
         ("Rock", 1, 1, 1, 1),
     ]
 
+    # Starting over: the answers are gone.
+    assert (await owner.delete(url, headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json() == []
+
     # A set of numbers the analysis doesn't have: nothing to ask.
     assert (await post(owner, f"{url}/next", params={"by": "effnet"})).json() is None
 
@@ -112,6 +116,8 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await friend.get(f"{url}/follow")).status_code == 403
     assert (await post(friend, f"{url}/heavier/next")).status_code == 403
     assert (await friend.get(f"{url}/heavier")).status_code == 403
+    assert (await friend.delete(f"{url}/follow", headers=CSRF)).status_code == 403
+    assert (await friend.delete(f"{url}/heavier", headers=CSRF)).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -132,6 +138,10 @@ async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) ->
     assert (result["answers"], result["decided"], result["needed"]) == (2, 1, sonic_rounds.LEAST)
     # Too few answers for a dial.
     assert (result["sets"], result["best"], result["heaviest"]) == ([], None, [])
+
+    # Starting over: the answers are gone.
+    assert (await owner.delete(url, headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json()["answers"] == 0
 
 
 def test_the_dial_learns_from_answers() -> None:

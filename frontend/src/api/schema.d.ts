@@ -5752,7 +5752,12 @@ export interface paths {
         get: operations["follow_results_api_servers__server_id__sonic_follow_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Follow Start Over
+         * @description Throw away your "which follows better?" answers (say, ones given while trying it out
+         *     before much was analysed).
+         */
+        delete: operations["follow_start_over_api_servers__server_id__sonic_follow_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5811,7 +5816,11 @@ export interface paths {
         get: operations["heavier_results_api_servers__server_id__sonic_heavier_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Heavier Start Over
+         * @description Throw away your "which is heavier?" answers, and with them what the dial was taught.
+         */
+        delete: operations["heavier_start_over_api_servers__server_id__sonic_heavier_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -27742,6 +27751,35 @@ export interface operations {
             };
         };
     };
+    follow_start_over_api_servers__server_id__sonic_follow_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     heavier_next_api_servers__server_id__sonic_heavier_next_post: {
         parameters: {
             query?: never;
@@ -27826,6 +27864,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SonicHeavierResultOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heavier_start_over_api_servers__server_id__sonic_heavier_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

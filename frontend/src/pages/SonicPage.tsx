@@ -11,6 +11,7 @@ import {
   useNextHeavier,
   useSonicCompare,
   useSonicStatus,
+  useStartOver,
   type FollowRound,
   type HeavierRound,
   type SonicKind,
@@ -19,6 +20,7 @@ import {
 import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
 import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
+import { useConfirm } from '../components/Confirm'
 import { Segmented } from '../components/Segmented'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative, formatShare } from '../format'
@@ -95,6 +97,37 @@ function Seek({ serverId, track, label }: { serverId: number; track: SonicTrack;
       length={track.duration_ms / 1000}
       onSeek={(seconds) => (at === null ? playFrom(serverId, track, seconds * 1000) : seekAudio(seconds))}
     />
+  )
+}
+
+/** Throw away one listening test's answers: for trying it out before much is analysed. */
+function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' | 'heavier'; then: () => void }) {
+  const startOver = useStartOver(serverId, test)
+  const [ask, dialog] = useConfirm()
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        busy={startOver.isPending}
+        onClick={() =>
+          ask({
+            title: 'Start over?',
+            body:
+              test === 'follow'
+                ? 'All your “which follows better?” answers are thrown away, for every set of numbers.'
+                : 'All your “which is heavier?” answers are thrown away, and the dial with them.',
+            yes: 'Throw them away',
+            danger: true,
+            then: () => startOver.mutate(undefined, { onSuccess: then }),
+          })
+        }
+      >
+        Start over
+      </Button>
+      {startOver.isError && <Notice tone="error">{errorMessage(startOver.error)}</Notice>}
+      {dialog}
+    </>
   )
 }
 
@@ -329,6 +362,15 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
               </span>
             )}
           </p>
+          <StartOver
+            serverId={serverId}
+            test="follow"
+            then={() => {
+              stopAudio()
+              setRound(null)
+              setOurs(null)
+            }}
+          />
           {mine.genres.length > 0 && (
             <table className="w-full max-w-md text-left tabular-nums">
               <thead className="text-xs text-muted">
@@ -431,6 +473,15 @@ function Heavier({ serverId }: { serverId: number }) {
         </div>
       )}
       <div className="mt-4 space-y-3 border-t border-border pt-3 text-sm">
+        <StartOver
+          serverId={serverId}
+          test="heavier"
+          then={() => {
+            stopAudio()
+            setRound(null)
+            setAnswered(0)
+          }}
+        />
         {!shown ? (
           <Button size="sm" onClick={() => setShown(true)}>
             Show the dial so far

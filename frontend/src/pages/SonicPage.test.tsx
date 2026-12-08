@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { playClip } from '../audio'
 import { SonicPage } from './SonicPage'
@@ -26,11 +26,13 @@ const track = (rating_key: number, artist: string, title: string) => ({
 let owner = true
 let status: Record<string, unknown>
 let posted: { path: string; body: unknown }[]
+let deleted: string[]
 let dial: Record<string, unknown>
 
 beforeEach(() => {
   owner = true
   posted = []
+  deleted = []
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
   vi.stubGlobal(
@@ -47,6 +49,10 @@ beforeEach(() => {
             .json()
             .catch(() => null),
         })
+      if (input.method === 'DELETE') {
+        deleted.push(url.pathname)
+        return json(null, 204)
+      }
       switch (url.pathname) {
         case '/api/servers':
           return json([
@@ -180,6 +186,15 @@ it('keeps the two picks nameless until the round is answered', async () => {
   expect(row('Portishead · Glory Box').getByText('Plex’s')).toBeInTheDocument()
   expect(posted.find((p) => p.path === '/api/servers/1/sonic/follow/7')?.body).toEqual({ pick: 'first' })
   expect(within(card).getByRole('button', { name: 'Next' })).toBeInTheDocument()
+})
+
+it('starts a listening test over, once sure', async () => {
+  show()
+  const card = (await screen.findByText('2. Which follows better?')).closest('section')!
+  fireEvent.click(await within(card).findByRole('button', { name: 'Start over' }))
+  expect(deleted).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: 'Throw them away' }))
+  await waitFor(() => expect(deleted).toEqual(['/api/servers/1/sonic/follow']))
 })
 
 it('asks which is heavier, one pair after another', async () => {
