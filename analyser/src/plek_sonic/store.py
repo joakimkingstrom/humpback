@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS vectors (
     data BLOB NOT NULL,
     PRIMARY KEY (audio_id, kind)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS words (
+    name TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    phrase TEXT NOT NULL,
+    model TEXT NOT NULL,
+    dims INTEGER NOT NULL,
+    data BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS failures (
     path TEXT PRIMARY KEY,
     size INTEGER NOT NULL,
@@ -291,6 +299,26 @@ class Store:
             ids.append(audio_id)
             arrays.append(unpack(data, dims))
         return ids, arrays
+
+    # --- words: what the windows can be asked ------------------------------------------
+
+    def words(self, kind: str) -> dict[str, tuple[str, str, Floats]]:
+        """name → (phrase, model, its numbers) for every word of a kind."""
+        rows = self.db.execute(
+            "SELECT name, phrase, model, dims, data FROM words WHERE kind = ?", (kind,)
+        )
+        return {
+            name: (phrase, model, unpack(data, dims)[0]) for name, phrase, model, dims, data in rows
+        }
+
+    def put_word(self, name: str, kind: str, phrase: str, model: str, numbers: Floats) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO words VALUES (?, ?, ?, ?, ?, ?)",
+            (name, kind, phrase, model, len(numbers), pack(numbers)),
+        )
+
+    def drop_word(self, name: str) -> None:
+        self.db.execute("DELETE FROM words WHERE name = ?", (name,))
 
     def counts(self) -> dict[str, int]:
         def one(sql: str) -> int:

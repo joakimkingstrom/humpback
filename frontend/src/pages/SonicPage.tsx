@@ -7,6 +7,8 @@ import {
   useAnswerHeavier,
   useFollowResults,
   useHeavierResults,
+  useInstruments,
+  useInstrumentTracks,
   useNextFollow,
   useNextHeavier,
   useSonicCompare,
@@ -25,6 +27,7 @@ import { PlayButton } from '../components/PlayButton'
 import { useConfirm } from '../components/Confirm'
 import { iconButton } from '../components/looks'
 import { Segmented } from '../components/Segmented'
+import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative, formatShare } from '../format'
@@ -245,6 +248,7 @@ export function SonicPage() {
           <Follow key={`follow-${by}`} serverId={active.id} by={by} />
           <Heavier serverId={active.id} dial="heavy" />
           <Heavier serverId={active.id} dial="energy" />
+          <Instruments serverId={active.id} />
         </>
       )}
     </div>
@@ -651,6 +655,78 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
           )
         )}
       </div>
+    </Card>
+  )
+}
+
+/** Where an instrument is heard along a track: a mark for every ten seconds, stronger the
+ * clearer it is there. */
+function Along({ along, label }: { along: string; label: string }) {
+  return (
+    <span role="img" aria-label={label} className="flex h-3 min-w-24 flex-1 gap-px overflow-hidden rounded-sm">
+      {[...along].map((digit, i) => (
+        <span key={i} className="flex-1 bg-accent" style={{ opacity: 0.12 + (Number(digit) / 9) * 0.88 }} />
+      ))}
+    </span>
+  )
+}
+
+/** Which instruments the analysis hears, and in which tracks: its own guess from words, to be
+ * checked by ear before anything is built on it. */
+function Instruments({ serverId }: { serverId: number }) {
+  const found = useInstruments(serverId)
+  const [picked, setPicked] = useState<string | null>(null)
+  const instruments = found.data ?? []
+  const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
+  const tracks = useInstrumentTracks(serverId, chosen)
+  return (
+    <Card title="5. Which instruments does it hear?">
+      <p className="mb-3 text-sm text-muted">
+        The analysis’s own guess at where each instrument plays, from words alone (nobody has told it what’s right yet). Listen to what it
+        finds: each track plays from where it hears the instrument most clearly. It’s worked out every hour, once the analyser has fetched
+        its words (a 500 MB download, once).
+      </p>
+      {found.isPending ? (
+        <Spinner />
+      ) : instruments.length === 0 || chosen === null ? (
+        <p className="text-sm text-muted">
+          Nothing yet: the analyser hasn’t worked out the instruments’ words, or the worker hasn’t read them.
+        </p>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <Select
+            label="Instrument"
+            value={chosen}
+            options={instruments.map((i) => ({ value: i.name, label: `${i.name} · ${formatCount(i.tracks)} tracks` }))}
+            onChange={setPicked}
+          />
+          {tracks.isPending ? (
+            <Spinner />
+          ) : (tracks.data ?? []).length === 0 ? (
+            <p className="text-muted">It doesn’t hear this one in a fifth or more of any track.</p>
+          ) : (
+            <ul className="space-y-1">
+              {(tracks.data ?? []).map((t) => {
+                // From its clearest stretch (each is ten seconds).
+                const clearest = Math.max(0, [...t.along].indexOf([...t.along].sort().at(-1) ?? '0'))
+                return (
+                  <li key={t.track.rating_key} className="flex items-center gap-2">
+                    <PlayButton
+                      serverId={serverId}
+                      ratingKey={t.track.rating_key}
+                      title={name(t.track)}
+                      onPlay={() => playFrom(serverId, t.track, clearest * 10_000, CLIP_SECONDS)}
+                    />
+                    <span className="min-w-0 flex-[2] truncate">{name(t.track)}</span>
+                    <Along along={t.along} label={`Where it’s heard in ${name(t.track)}`} />
+                    <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">{percent(t.share)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
     </Card>
   )
 }

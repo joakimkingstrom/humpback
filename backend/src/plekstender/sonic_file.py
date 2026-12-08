@@ -220,6 +220,26 @@ def windows(path: Path, after: str, count: int) -> list[tuple[str, Any]]:
     ]
 
 
+def words(path: Path, kind: str) -> list[tuple[str, Any]]:
+    """The words of a kind the analyser has worked out (plek-sonic's `words` table): (name,
+    its numbers, of length 1), by name. None from an analyser that doesn't know them yet."""
+    db = _open(path)
+    try:
+        rows = db.execute(
+            "SELECT name, dims, data FROM words WHERE kind = ? ORDER BY name", (kind,)
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+    out = []
+    for name, dims, data in rows:
+        if len(data) == 2 * dims:
+            numbers = np.frombuffer(data, dtype="<f2").astype(np.float32)
+            out.append((name, numbers / max(float(np.linalg.norm(numbers)), 1e-9)))
+    return out
+
+
 # How many of a track's nearest count towards how close it sits to the tracks around it.
 AROUND = 5
 

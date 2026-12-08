@@ -452,6 +452,18 @@ class SonicRoundTrackOut(BaseModel):
     duration_ms: int | None
 
 
+class SonicInstrumentOut(BaseModel):
+    name: str  # as the analyser names it: "Hammond organ"
+    tracks: int  # the library's tracks it's heard in (a fifth of the track or more)
+
+
+class SonicInstrumentTrackOut(BaseModel):
+    track: SonicRoundTrackOut
+    share: float  # of the track's ten-second stretches, 0-1
+    # Where: a digit for every ten seconds, 0 (not there) to 9 (as clear as it gets).
+    along: str
+
+
 class SonicFollowRoundOut(BaseModel):
     """A "which follows better?" round: a track and two that could come next, one picked by
     Plex's analysis and one by ours. Which is which is only told with the answer."""

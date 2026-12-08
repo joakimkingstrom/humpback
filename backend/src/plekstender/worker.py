@@ -237,7 +237,7 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
 
     from sqlalchemy import select
 
-    from plekstender import sonic_dials, sonic_file, sonic_region
+    from plekstender import sonic_dials, sonic_file, sonic_instruments, sonic_region
     from plekstender.db.models import SonicImport
 
     settings = get_settings()
@@ -252,6 +252,9 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
             drawn = await sonic_dials.draw(db, settings.data_dir, settings.sonic_db, server_id)
             for dial, tracks in drawn.items():
                 log.info("server %s: the %s dial drawn along %s tracks", server_id, dial, tracks)
+            heard = await sonic_instruments.hear(db, settings.sonic_db, server_id)
+            if heard is not None:
+                log.info("server %s: instruments heard in tracks %s times", server_id, heard)
     # (For "sounds like these artists": worked out here so nobody waits for it.)
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 

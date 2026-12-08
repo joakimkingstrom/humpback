@@ -113,6 +113,15 @@ beforeEach(() => {
           return json({ id: 9, a: track(300, 'Radiohead', 'Paranoid Android'), b: track(304, 'Portishead', 'Glory Box') })
         case '/api/servers/1/player/tracks/305/levels':
           return json({ levels: [-30, -12, -8, -20] })
+        case '/api/servers/1/sonic/instruments':
+          return json([
+            { name: 'Flute', tracks: 3 },
+            { name: 'Hammond organ', tracks: 12 },
+          ])
+        case '/api/servers/1/sonic/instruments/Hammond%20organ':
+          return json([{ track: track(300, 'Deep Purple', 'Lazy'), share: 0.6, along: '0029940' }])
+        case '/api/servers/1/sonic/instruments/Flute':
+          return json([])
         case '/api/servers/1/sonic/heavier/9':
           return json(null, 204)
       }
@@ -263,4 +272,15 @@ it('shows the dial once it has enough answers', async () => {
   expect(within(again).getByText(/In use: 9,000 tracks have their place on it/)).toBeInTheDocument()
   expect(within(again).getByText('Sleep · Dragonaut')).toBeInTheDocument()
   expect(within(again).getByText('Enya · Watermark')).toBeInTheDocument()
+})
+
+it('lists the tracks it hears an instrument in, each playing from where it’s clearest', async () => {
+  show()
+  const card = (await screen.findByText('5. Which instruments does it hear?')).closest('section')!
+  // The Hammond first: the one this is for.
+  expect(await within(card).findByText('Deep Purple · Lazy')).toBeInTheDocument()
+  expect(within(card).getByText('60%')).toBeInTheDocument()
+  expect(within(card).getByRole('img', { name: 'Where it’s heard in Deep Purple · Lazy' }).children).toHaveLength(7)
+  fireEvent.click(within(card).getByRole('button', { name: /Deep Purple · Lazy/ }))
+  expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:300', expect.objectContaining({ start_ms: 30_000 }), expect.anything())
 })
