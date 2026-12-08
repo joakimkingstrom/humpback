@@ -205,12 +205,10 @@ def bounds(mono: Floats) -> dict[str, float]:
     whole = len(mono) // block
     if whole < 4:
         return {}
-    level = 10.0 * np.log10(
-        np.maximum(
-            (mono[: whole * block].reshape(whole, block).astype(np.float64) ** 2).mean(axis=1),
-            1e-12,
-        )
-    )
+    # (Summed block by block: squaring the whole track at once takes hundreds of megabytes.)
+    blocks = mono[: whole * block].reshape(whole, block)
+    power = np.einsum("ij,ij->i", blocks, blocks, dtype=np.float64) / block
+    level = 10.0 * np.log10(np.maximum(power, 1e-12))
     sounding = np.nonzero(level > -60.0)[0]
     if not len(sounding):
         return {}
