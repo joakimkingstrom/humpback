@@ -117,7 +117,7 @@ services:
     # read from /sonic.
     volumes:
       - data:/data
-      - ${MUSIC_MOUNT:-no-music}:/music
+      - ${MUSIC_MOUNT:-no-music}:/music:ro
       - sonic:/sonic:ro
     depends_on:
       db-init:
