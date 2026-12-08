@@ -25,6 +25,9 @@ import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openKaraoke, type KaraokeMode } from '../player/karaoke'
 import { heights, outline } from '../player/levels'
+import { soundBars } from '../player/soundCurve'
+import { useSoundCurves } from '../api/sonic'
+import { SoundBars } from './SoundBars'
 import { closeNowPlaying, setPanel, useNowPlayingView } from '../player/nowPlaying'
 import { useWidth } from '../player/sidePanels'
 import { nowPlayingLayout, useWindowSize } from '../player/nowPlayingLayout'
@@ -1169,6 +1172,9 @@ function Progress({ player }: { player: PlayerState }) {
   // Where the pointer is along it (a line there).
   const [hover, setHover] = useState<number | null>(null)
   const curve = useMemo(() => outline(heights(levels.data ?? []), 1000), [levels.data])
+  // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
+  const sound = useSoundCurves(player.serverId, item?.rating_key)
+  const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   const done = length ? Math.min(1, shown / length) : 0
   const at = (x: number) => {
     const r = line.current!.getBoundingClientRect()
@@ -1233,10 +1239,16 @@ function Progress({ player }: { player: PlayerState }) {
                 <rect width={done * 1000} height={2} />
               </clipPath>
             </defs>
-            <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
-            <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
-            {/* (Its edge, where a style draws one: as thick however the curve is stretched.) */}
-            <path d={curve} className="pop-shape" fill="none" stroke="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            {bars.length > 0 ? (
+              <SoundBars bars={bars} done={done} mirrored />
+            ) : (
+              <>
+                <path d={curve} className="fill-text/20 transition-[fill] group-hover:fill-text/30" />
+                <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+                {/* (Its edge, where a style draws one: as thick however the curve is stretched.) */}
+                <path d={curve} className="pop-shape" fill="none" stroke="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              </>
+            )}
           </svg>
         ) : (
           <div className="pop-track relative h-1 w-full rounded-full bg-text/15 transition-[height] group-hover:h-1.5">

@@ -249,6 +249,9 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
             placed = await sonic_dials.place(db, settings.data_dir, server_id)
             for dial, tracks in placed.items():
                 log.info("server %s: %s tracks placed on the %s dial", server_id, tracks, dial)
+            drawn = await sonic_dials.draw(db, settings.data_dir, settings.sonic_db, server_id)
+            for dial, tracks in drawn.items():
+                log.info("server %s: the %s dial drawn along %s tracks", server_id, dial, tracks)
     # (For "sounds like these artists": worked out here so nobody waits for it.)
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
 

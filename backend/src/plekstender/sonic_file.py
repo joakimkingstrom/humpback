@@ -199,6 +199,27 @@ def vectors(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, Any]:
     return out
 
 
+def windows(path: Path, after: str, count: int) -> list[tuple[str, Any]]:
+    """CLAP's numbers for every ten seconds of the next `count` tracks after this audio id
+    (in the ids' order), straight from the results file: (audio id, one row a stretch)."""
+    db = _open(path)
+    try:
+        rows = db.execute(
+            "SELECT audio_id, dims, rows, data FROM vectors WHERE kind = 'clap_windows'"
+            " AND audio_id > ? ORDER BY audio_id LIMIT ?",
+            (after, count),
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise Unreadable("unreadable") from exc
+    finally:
+        db.close()
+    return [
+        (audio_id, np.frombuffer(data, dtype="<f2").reshape(stretches, dims).astype(np.float32))
+        for audio_id, dims, stretches, data in rows
+        if len(data) == 2 * dims * stretches
+    ]
+
+
 # How many of a track's nearest count towards how close it sits to the tracks around it.
 AROUND = 5
 

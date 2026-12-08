@@ -695,6 +695,11 @@ function Layout() {
               onChange={(track_list) => put({ track_list })}
             />,
           )}
+          {row(
+            'Sound curve (beta)',
+            'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Plekstender has analysed, and only once the dials have been taught; otherwise the loudness curve as it is.',
+            <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
+          )}
         </div>
       </Card>
       <Card title="The mini player">
