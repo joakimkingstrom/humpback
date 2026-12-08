@@ -367,6 +367,44 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class SonicStatusOut(BaseModel):
+    """How much of the library Plekstender's own sonic analysis (plek-sonic) covers."""
+
+    # The worker has found a results file and read it for this server.
+    available: bool
+    imported_at: dt.datetime | None = None
+    tracks: int = 0  # the library's tracks
+    matched: int = 0  # ...of which analysed
+    in_file: int = 0  # tracks in the results file, whoever's they are
+    unreadable: int = 0  # files the analyser couldn't read
+    # Why nothing could be read: no-folder (the music folder isn't set up), unreadable,
+    # newer-format (the file is from a newer plek-sonic).
+    problem: str | None = None
+
+
+class TrackStyleOut(BaseModel):
+    style: str  # as Discogs names it: "Rock---Doom Metal"
+    score: float
+
+
+class TrackSoundOut(BaseModel):
+    """What the analysis worked out about one track."""
+
+    audio_id: str
+    # Measurements by name (analyser/FORMAT.md): numbers, or text for the key.
+    measures: dict[str, float | str]
+    styles: list[TrackStyleOut]
+
+
+class SoundsLikeOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    album: str | None
+    thumb: str | None
+    score: float  # 1: the same sound, 0: nothing alike
+
+
 class HeardSoFarOut(BaseModel):
     """How much of the library's songs you've heard (each song once, whatever its versions)."""
 

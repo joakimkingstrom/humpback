@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     searxng_url: str | None = None
     # Writable directory for downloaded fonts, uploads and exports.
     data_dir: Path = Path("data")
+    # plek-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
+    # worker mounts read-only). Nothing is read when it isn't there.
+    sonic_db: Path = Path("/sonic/sonic.db")
     # ffmpeg for song previews; by default the one bundled with the imageio-ffmpeg package.
     ffmpeg_path: str | None = None
     # Identifying music files by sound: Chromaprint's fpcalc (in the Docker image) and an

@@ -224,6 +224,23 @@ async def schedule_sonic_scans(timestamp: int) -> None:
     await enqueue_sonic_scans(servers)
 
 
+# --- our own sonic analysis (plek-sonic's results file) ----------------------------------
+
+
+@app.periodic(cron="37 * * * *", periodic_id="sonic-file")
+@app.task(queue="maintenance", queueing_lock="sonic-file", lock="sonic-file")
+async def read_sonic_file(timestamp: int | None = None) -> None:
+    """Every hour: what plek-sonic has analysed since, matched to each server's tracks
+    (plekstender.sonic_file). Nothing without its results file."""
+    from plekstender import sonic_file
+
+    settings = get_settings()
+    async with get_sessionmaker()() as db:
+        done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
+    for server_id, matched in done.items():
+        log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
+
+
 @app.task(queue="maintenance", lock="new-music")
 async def act_on_new_music(server_id: int) -> None:
     """After a sync: the owner's automatic actions for artists and albums new in Plex (see

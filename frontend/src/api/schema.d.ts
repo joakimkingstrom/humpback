@@ -5620,6 +5620,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sonic Status */
+        get: operations["sonic_status_api_servers__server_id__sonic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/tracks/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Sound */
+        get: operations["track_sound_api_servers__server_id__sonic_tracks__rating_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/tracks/{rating_key}/sounds-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sounds Like
+         * @description The library's tracks that sound most like this one, by our own analysis, the nearest
+         *     first; none when the track isn't analysed. `by` picks which of the analysis's sets of
+         *     numbers to compare with.
+         */
+        get: operations["sounds_like_api_servers__server_id__sonic_tracks__rating_key__sounds_like_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -15581,6 +15637,53 @@ export interface components {
             versions: components["schemas"]["SongVersion"][];
         };
         /**
+         * SonicStatusOut
+         * @description How much of the library Plekstender's own sonic analysis (plek-sonic) covers.
+         */
+        SonicStatusOut: {
+            /** Available */
+            available: boolean;
+            /** Imported At */
+            imported_at?: string | null;
+            /**
+             * Tracks
+             * @default 0
+             */
+            tracks: number;
+            /**
+             * Matched
+             * @default 0
+             */
+            matched: number;
+            /**
+             * In File
+             * @default 0
+             */
+            in_file: number;
+            /**
+             * Unreadable
+             * @default 0
+             */
+            unreadable: number;
+            /** Problem */
+            problem?: string | null;
+        };
+        /** SoundsLikeOut */
+        SoundsLikeOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Album */
+            album: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Score */
+            score: number;
+        };
+        /**
          * SourceSong
          * @description A song on the album, as the album has it.
          */
@@ -16827,6 +16930,27 @@ export interface components {
             versions: number;
             /** @description A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked up when an admin turned cover songs on); None: not known as one. */
             cover_of?: components["schemas"]["TrackCover"] | null;
+        };
+        /**
+         * TrackSoundOut
+         * @description What the analysis worked out about one track.
+         */
+        TrackSoundOut: {
+            /** Audio Id */
+            audio_id: string;
+            /** Measures */
+            measures: {
+                [key: string]: number | string;
+            };
+            /** Styles */
+            styles: components["schemas"]["TrackStyleOut"][];
+        };
+        /** TrackStyleOut */
+        TrackStyleOut: {
+            /** Style */
+            style: string;
+            /** Score */
+            score: number;
         };
         /** TracklistTrack */
         TracklistTrack: {
@@ -27072,6 +27196,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sonic_status_api_servers__server_id__sonic_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_sound_api_servers__server_id__sonic_tracks__rating_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackSoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sounds_like_api_servers__server_id__sonic_tracks__rating_key__sounds_like_get: {
+        parameters: {
+            query?: {
+                by?: "effnet_track" | "effnet" | "clap";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundsLikeOut"][];
                 };
             };
             /** @description Validation Error */
