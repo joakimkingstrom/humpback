@@ -1,0 +1,89 @@
+# The results file
+
+One SQLite database (format **1**). Read it with anything that reads SQLite; plek-sonic only
+ever adds to this layout within a format number, so a reader can ignore tables, measures and
+vector kinds it doesn't know.
+
+```sql
+-- Every track's loudness, by file
+SELECT f.path, m.value FROM files f JOIN measures m USING (audio_id) WHERE m.name = 'loudness_lufs';
+-- The calmest tracks
+SELECT f.path FROM files f JOIN measures m USING (audio_id) WHERE m.name = 'relaxed' ORDER BY m.value DESC LIMIT 20;
+-- What's known about a MusicBrainz recording
+SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE recording_mbid = '…';
+```
+
+## Tables
+
+### `meta`
+`key`, `value`. `format` is this layout's number; `made_by` is `plek-sonic`.
+
+### `tracks`: one row per piece of audio
+
+| Column | |
+|---|---|
+| `audio_id` | The audio's identity (below). The key everything else hangs on. |
+| `duration_s`, `sample_rate`, `channels`, `codec` | Of the file it was analysed from. |
+| `truncated` | 1 when the track is over 30 minutes and only the first 30 were analysed. |
+| `recording_mbid`, `track_mbid`, `release_mbid`, `acoustid` | From the file's tags, when it has them. |
+| `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; plek-sonic analyses older ones again. |
+| `analysed_at` | UTC, ISO 8601. |
+
+**`audio_id`** doesn't change when a file is renamed, moved or retagged:
+
+- `flac-md5:<32 hex>`: for FLAC, the MD5 of the decoded audio that the file carries in its own
+  header. The same for any FLAC of the same audio, however it's compressed.
+- `packets-sha256:<64 hex>`: for everything else (and FLACs whose encoder left the MD5 out),
+  the SHA-256 of the compressed audio packets, in order, without the tags or the container.
+
+### `files`: where the audio is
+`path` (absolute, as plek-sonic saw it), `size`, `mtime`, `audio_id`. Several files can hold
+the same audio. Paths are only a way back to the files: on another machine, match by
+`audio_id` or the MusicBrainz IDs instead.
+
+### `measures`: one row per value
+`audio_id`, `name`, and either `value` (a number) or `text`.
+
+| Name | |
+|---|---|
+| `aggressive`, `relaxed`, `happy`, `sad`, `party`, `danceable`, `acoustic`, `electronic`, `bright` | 0–1, from Essentia's classifiers on Discogs-EffNet. |
+| `voice` | 0–1: near 1 is sung, near 0 instrumental. |
+| `loudness_lufs` | Integrated loudness (ITU-R BS.1770, gated). |
+| `loudness_range_lu` | Loudness range (EBU Tech 3342): small for music squashed flat. |
+| `peak_dbfs`, `crest_db` | Sample peak, and peak over RMS. |
+| `clipped_share` | Share of samples at full scale. |
+| `stereo_correlation` | 1 mono, 0 unrelated channels, negative out of phase. |
+| `stereo_width` | Side energy over mid plus side: 0 mono, about 0.5 unrelated channels. |
+| `sub_bass_share`, `bass_share` | Share of the energy at 20–60 Hz (felt) and 60–250 Hz (heard). |
+| `centroid_hz` | The spectrum's centre of mass. |
+| `flatness` | 0–1, median spectral flatness at 300 Hz–8 kHz: high for noise and distortion. |
+| `cutoff_hz` | The highest frequency still within 65 dB of the 1–4 kHz level. Around 16–20 kHz in a file from a lossy source. |
+| `key` (text), `mode` (text: `major`/`minor`), `key_strength` | Krumhansl–Kessler profiles; strength is the fit, up to 1. |
+| `tempo_bpm`, `tempo_strength` | From the autocorrelation of onsets. May be half or double. |
+| `onsets_per_s` | How busy the music is. |
+| `start_s`, `end_s` | Where the sound rises above and last falls below -60 dBFS. |
+| `fade_out_s` | From the last moment at the track's usual level to `end_s`: under a second for a cold ending. |
+
+A measure that couldn't be worked out (silence, a very short track) is simply absent.
+
+### `styles`: the ten likeliest styles
+`audio_id`, `style` (Discogs's `Genre---Style`, e.g. `Rock---Doom Metal`), `score` (0–1).
+
+### `vectors`: numbers for comparing
+
+`audio_id`, `kind`, `model`, `dims`, `rows`, `data`. `data` is `rows × dims` little-endian
+16-bit floats, row after row (`numpy.frombuffer(data, '<f2').reshape(rows, dims)`).
+
+| Kind | Dims | Rows | |
+|---|---|---|---|
+| `effnet_track` | 512 | 1 | For "sounds alike": compare with cosine similarity. |
+| `effnet` | 1280 | 1 | What kind of music it is; what the classifiers read. |
+| `styles` | 400 | 1 | All 400 style scores, in the order of the model's label file. |
+| `clap` | 512 | 1 | CLAP for the whole track (the windows' mean, length 1). |
+| `clap_windows` | 512 | one per 10 s | CLAP for each ten seconds, each of length 1. Compare with a phrase's text embedding from the same CLAP model (`laion/clap-htsat-unfused`) to ask what's in each part of the track. |
+
+Only compare vectors whose `model` is the same.
+
+### `failures`
+Files that couldn't be read (`path`, `size`, `mtime`, `error`, `at`), so they aren't tried
+again until they change.

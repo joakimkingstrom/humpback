@@ -63,6 +63,24 @@ jobs:
           APP_URL: http://localhost:8080
           DATABASE_URL: postgresql://plekstender:plekstender@localhost:5432/plekstender_test
 
+  # plek-sonic, the sonic analyser: a program of its own (its own dependencies and Python), so
+  # a job of its own. Its tests make their own sounds: no music and no models are downloaded.
+  analyser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: analyser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
