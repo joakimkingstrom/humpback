@@ -5868,6 +5868,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic/instruments/{name}/rounds/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hear Next
+         * @description Ten seconds of a track to say whether the instrument is heard in (one left unanswered
+         *     is dropped); nothing when there's nothing left to ask about.
+         */
+        post: operations["hear_next_api_servers__server_id__sonic_instruments__name__rounds_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/instruments/{name}/rounds/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hear Answer
+         * @description Whether you heard it there; the answer says what the analysis had made of it.
+         */
+        post: operations["hear_answer_api_servers__server_id__sonic_instruments__name__rounds__round_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/instruments/{name}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hear Results
+         * @description How often the analysis and you agree about an instrument, so far.
+         */
+        get: operations["hear_results_api_servers__server_id__sonic_instruments__name__rounds_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Hear Start Over
+         * @description Throw away your answers for an instrument.
+         */
+        delete: operations["hear_start_over_api_servers__server_id__sonic_instruments__name__rounds_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -16001,6 +16066,43 @@ export interface components {
             tracks: number;
             /** Overlap */
             overlap: number;
+        };
+        /** SonicHearAnswerIn */
+        SonicHearAnswerIn: {
+            /** Heard */
+            heard: boolean;
+        };
+        /** SonicHearAnswerOut */
+        SonicHearAnswerOut: {
+            /** Said */
+            said: boolean;
+        };
+        /**
+         * SonicHearResultOut
+         * @description Your answers for an instrument, against what the analysis said of each stretch.
+         */
+        SonicHearResultOut: {
+            /** Said Yes */
+            said_yes: number;
+            /** Right Yes */
+            right_yes: number;
+            /** Said No */
+            said_no: number;
+            /** Missed */
+            missed: number;
+        };
+        /**
+         * SonicHearRoundOut
+         * @description Is it there? Ten seconds of a track, to say whether an instrument is heard in.
+         */
+        SonicHearRoundOut: {
+            /** Id */
+            id: number;
+            track: components["schemas"]["SonicRoundTrackOut"];
+            /** Start Ms */
+            start_ms: number;
+            /** Seconds */
+            seconds: number;
         };
         /** SonicHeavierPickIn */
         SonicHeavierPickIn: {
@@ -28174,6 +28276,137 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SonicInstrumentTrackOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hear_next_api_servers__server_id__sonic_instruments__name__rounds_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicHearRoundOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hear_answer_api_servers__server_id__sonic_instruments__name__rounds__round_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                name: string;
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicHearAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicHearAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hear_results_api_servers__server_id__sonic_instruments__name__rounds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicHearResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hear_start_over_api_servers__server_id__sonic_instruments__name__rounds_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

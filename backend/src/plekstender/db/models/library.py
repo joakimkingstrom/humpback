@@ -512,6 +512,27 @@ class TrackInstrument(Base):
     along: Mapped[str] = mapped_column(Text)  # a digit (0-9) for every ten seconds
 
 
+class SonicHearRound(Base):
+    """A round that checks what the analysis hears: ten seconds of a track, an instrument,
+    and whether the listener heard it there (plekstender.sonic_hear). Kept by the audio and
+    the stretch, which outlive Plex's keys, with what the analysis said of that stretch at
+    the time."""
+
+    __tablename__ = "sonic_hear_rounds"
+    __table_args__ = (Index("ix_sonic_hear_rounds_user", "user_id", "server_id", "name"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)  # the instrument, as the analyser names it
+    rating_key: Mapped[int] = mapped_column(BigInteger)
+    audio_id: Mapped[str] = mapped_column(Text)
+    at: Mapped[int]  # which ten seconds of the track, from 0
+    guess: Mapped[int] = mapped_column(SmallInteger)  # how clearly it heard it there, 0-9
+    heard: Mapped[bool | None] = mapped_column()  # the listener's answer
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+
+
 class SonicHeavierRound(Base):
     """A round that teaches a dial: two tracks, and which one the listener called heavier
     (the soft-to-heavy dial) or more energetic (calm to energetic). The answers are kept by
