@@ -574,10 +574,45 @@ class SonicDialSetOut(BaseModel):
 SonicDialName = Literal["heavy", "energy"]
 
 
-class SonicHeavierResultOut(BaseModel):
-    """A dial (soft to heavy, or calm to energetic), as your answers have taught it so far."""
+class SonicOwnDialIn(BaseModel):
+    """A dial of your own: what its two ends are called, and (optionally) a few artists that
+    stand for each end, to start it off from."""
 
-    dial: SonicDialName
+    low: str = Field(min_length=1, max_length=40, description='The low end: "Dark".')
+    high: str = Field(min_length=1, max_length=40, description='The high end: "Bright".')
+    low_artists: list[int] = Field(default_factory=list, max_length=10)
+    high_artists: list[int] = Field(default_factory=list, max_length=10)
+
+
+class SonicDialArtistOut(BaseModel):
+    rating_key: int
+    title: str
+
+
+class SonicOwnDialOut(BaseModel):
+    slug: str = Field(description="What the rounds and the rules know it by.")
+    low: str
+    high: str
+    low_artists: list[SonicDialArtistOut]
+    high_artists: list[SonicDialArtistOut]
+    examples: int = Field(description="Tracks it started from, both ends together.")
+    answers: int = Field(description="Everyone's answers when its places were last worked out.")
+    placed: int = Field(description="Tracks with a place on it; 0 when it isn't in use.")
+    agreement: float | None = Field(
+        description="How often it agrees with answers it wasn't taught with (0-1); none while "
+        "it's a first guess."
+    )
+    guess: bool = Field(description="From its examples alone so far: not yet checked by answers.")
+
+
+class SonicHeavierResultOut(BaseModel):
+    """A dial (soft to heavy, calm to energetic, or one of the server's own), as your answers
+    have taught it so far."""
+
+    dial: str
+    # Taught from its examples alone so far (one of the server's own dials): the lists below
+    # are a first guess, with nothing yet to say how good it is.
+    guess: bool = False
     # The library's tracks that have their place on the dial (worked out hourly from
     # everyone's answers, once the dial is good enough); 0 when it isn't in use.
     placed: int

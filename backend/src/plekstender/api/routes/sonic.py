@@ -3,19 +3,26 @@ a library is analysed, what's known about a track, and the tracks that sound mos
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_compare, sonic_file, sonic_hear, sonic_instruments, sonic_rounds
+from plekstender import (
+    sonic_compare,
+    sonic_file,
+    sonic_hear,
+    sonic_instruments,
+    sonic_own,
+    sonic_rounds,
+)
 from plekstender.api.deps import DbDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
     SonicCompareOut,
-    SonicDialName,
+    SonicDialArtistOut,
     SonicDialSetOut,
     SonicFollowAnswerOut,
     SonicFollowGenreOut,
@@ -33,6 +40,8 @@ from plekstender.api.schemas import (
     SonicInstrumentOut,
     SonicInstrumentTrackOut,
     SonicOddPickOut,
+    SonicOwnDialIn,
+    SonicOwnDialOut,
     SonicPairOut,
     SonicRoundTrackOut,
     SonicStatusOut,
@@ -48,6 +57,7 @@ from plekstender.db.models import (
     SonicHearRound,
     SonicHeavierRound,
     SonicImport,
+    SonicOwnDial,
     Track,
     TrackAnalysis,
     User,
@@ -342,17 +352,103 @@ async def follow_start_over(server_id: int, db: DbDep, user: UserDep) -> None:
     await db.commit()
 
 
+async def _dial(db: AsyncSession, server_id: int, name: str) -> SonicOwnDial | None:
+    """One of the server's own dials by its slug (none for the two everyone has). 404 when
+    there's no such dial."""
+    if name in sonic_rounds.DIALS:
+        return None
+    own = await sonic_own.find(db, server_id, name)
+    if own is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")
+    return own
+
+
+async def _own_out(db: AsyncSession, server_id: int, dials: list[SonicOwnDial]) -> list[Any]:
+    keys = {int(k) for d in dials for k in [*d.low_artists, *d.high_artists]}
+    names: dict[int, str] = {}
+    if keys:
+        rows = await db.execute(
+            select(Artist.rating_key, Artist.title).where(
+                Artist.server_id == server_id, Artist.rating_key.in_(keys)
+            )
+        )
+        names = {key: title for key, title in rows}
+
+    def artists(found: list[Any]) -> list[SonicDialArtistOut]:
+        return [
+            SonicDialArtistOut(rating_key=int(k), title=names[int(k)])
+            for k in found
+            if int(k) in names
+        ]
+
+    return [
+        SonicOwnDialOut(
+            slug=d.slug,
+            low=d.low,
+            high=d.high,
+            low_artists=artists(d.low_artists),
+            high_artists=artists(d.high_artists),
+            examples=len(d.low_examples) + len(d.high_examples),
+            answers=int((d.state or {}).get("answers", 0)),
+            placed=int((d.state or {}).get("placed", 0)),
+            agreement=None
+            if (d.state or {}).get("guess", True) or not (d.state or {}).get("set")
+            else float((d.state or {}).get("agreement", 0.0)),
+            guess=bool(d.low_examples) and bool((d.state or {"guess": True}).get("guess")),
+        )
+        for d in dials
+    ]
+
+
+@router.get("/dials", response_model=list[SonicOwnDialOut])
+async def own_dials(server_id: int, db: DbDep, user: UserDep) -> list[Any]:
+    """The server's own dials: the ones its owner made up, beside soft-to-heavy and
+    calm-to-energetic."""
+    us = await _owner(db, user, server_id)
+    return await _own_out(db, us.server_id, await sonic_own.dials(db, us.server_id))
+
+
+@router.post("/dials", response_model=SonicOwnDialOut, status_code=status.HTTP_201_CREATED)
+async def make_own_dial(server_id: int, body: SonicOwnDialIn, db: DbDep, user: UserDep) -> Any:
+    """Make a dial: two ends with names, and optionally a few artists that stand for each
+    end. With artists at both ends it has a first guess at once (see it with the dial's
+    results); rounds then teach it. Its places are worked out within the hour."""
+    us = await _owner(db, user, server_id)
+    low, high = body.low.strip(), body.high.strip()
+    if not low or not high or low.lower() == high.lower():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The two ends need two names")
+    try:
+        made = await sonic_own.create(
+            db, us.server_id, user.id, low, high, body.low_artists, body.high_artists
+        )
+    except sonic_own.TooMany:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"A server has at most {sonic_own.MOST} dials of its own"
+        ) from None
+    return (await _own_out(db, us.server_id, [made]))[0]
+
+
+@router.delete("/dials/{slug}", status_code=status.HTTP_204_NO_CONTENT)
+async def drop_own_dial(server_id: int, slug: str, db: DbDep, user: UserDep) -> None:
+    """Take a dial away, with everyone's answers for it and the tracks' places on it."""
+    us = await _owner(db, user, server_id)
+    if not await sonic_own.remove(db, us.server_id, slug):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such dial")
+
+
 @router.post("/heavier/next", response_model=SonicHeavierRoundOut | None, dependencies=[ROUNDS])
 async def heavier_next(
     server_id: int,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
-    dial: SonicDialName = "heavy",
+    dial: str = "heavy",
 ) -> SonicHeavierRoundOut | None:
-    """A new pair for a dial: "which is heavier?", or "which is more energetic?" (one left
-    unanswered is dropped); nothing with fewer than two analysed tracks."""
+    """A new pair for a dial: "which is heavier?", or "which is more energetic?", or more of
+    what one of the server's own dials is about (one left unanswered is dropped); nothing
+    with fewer than two analysed tracks."""
     us = await _owner(db, user, server_id)
+    await _dial(db, us.server_id, dial)
     for _ in range(3):
         found = await sonic_rounds.next_heavier(
             db, settings.data_dir, user.id, us.server_id, dial=dial
@@ -380,11 +476,10 @@ async def heavier_answer(
 
 
 @router.delete("/heavier", status_code=status.HTTP_204_NO_CONTENT)
-async def heavier_start_over(
-    server_id: int, db: DbDep, user: UserDep, dial: SonicDialName = "heavy"
-) -> None:
+async def heavier_start_over(server_id: int, db: DbDep, user: UserDep, dial: str = "heavy") -> None:
     """Throw away your answers for a dial, and with them what it was taught."""
     us = await _owner(db, user, server_id)
+    await _dial(db, us.server_id, dial)
     await db.execute(
         delete(SonicHeavierRound).where(
             SonicHeavierRound.user_id == user.id,
@@ -401,18 +496,21 @@ async def heavier_results(
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
-    dial: SonicDialName = "heavy",
+    dial: str = "heavy",
 ) -> SonicHeavierResultOut:
     """A dial as your answers have taught it: how often it agrees with answers it wasn't
     taught with, the tracks it puts at each end, and whether the library's tracks have their
     places on it yet."""
     us = await _owner(db, user, server_id)
+    own = await _dial(db, us.server_id, dial)
     result = await sonic_rounds.heavier_results(db, settings.data_dir, user.id, us.server_id, dial)
     state = await db.get(SonicImport, us.server_id)
     known = result.dial
+    stood = own.state if own else ((state.dials if state else {}) or {}).get(dial, {})
     return SonicHeavierResultOut(
         dial=dial,
-        placed=int(((state.dials if state else {}) or {}).get(dial, {}).get("placed", 0)),
+        guess=known.guess,
+        placed=int((stood or {}).get("placed", 0)),
         answers=known.answers,
         decided=known.decided,
         needed=sonic_rounds.LEAST,

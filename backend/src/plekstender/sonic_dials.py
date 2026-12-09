@@ -21,7 +21,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file, sonic_rounds
+from plekstender import sonic_file, sonic_own, sonic_rounds
 from plekstender.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
 
 # A dial is used once it agrees with this share of the answers it wasn't taught with. (The
@@ -89,12 +89,7 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
             )
             placed = 0
         else:
-            scores = []
-            for start in range(0, len(audio_ids), CHUNK):
-                ids = audio_ids[start : start + CHUNK]
-                measures, vectors = await sonic_rounds.numbers(db, data_dir, server_id, ids)
-                scores.append(await asyncio.to_thread(known.scores, measures, vectors, ids))
-            places = _places(np.concatenate(scores))
+            places = await _all(db, data_dir, server_id, audio_ids, known)
             for start in range(0, len(audio_ids), CHUNK):
                 await db.execute(
                     text(
@@ -120,7 +115,74 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
         done[dial] = placed
     if done:
         found.dials = state
+    done |= await _place_own(db, data_dir, server_id, audio_ids)
+    if done:
         await db.commit()
+    return done
+
+
+async def _all(
+    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str], known: Any
+) -> Any:
+    """Every one of these tracks' place on a taught dial."""
+    scores = []
+    for start in range(0, len(audio_ids), CHUNK):
+        ids = audio_ids[start : start + CHUNK]
+        measures, vectors = await sonic_rounds.numbers(db, data_dir, server_id, ids)
+        scores.append(await asyncio.to_thread(known.scores, measures, vectors, ids))
+    return _places(np.concatenate(scores))
+
+
+async def _place_own(
+    db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
+) -> dict[str, int]:
+    """The same for the server's own dials (plekstender.sonic_own), into
+    `track_analyses.own`. One made from examples is used as a first guess until it has
+    answers enough to be scored; from then on it has to be good enough, as the others."""
+    done: dict[str, int] = {}
+    for own in await sonic_own.dials(db, server_id):
+        answers = await _answers(db, server_id, own.slug)
+        before = own.state or {}
+        if (before.get("answers"), before.get("tracks")) == (answers, len(audio_ids)):
+            continue
+        known = await sonic_rounds.taught(db, data_dir, None, server_id, own.slug)
+        agreement = dict(known.sets).get(known.best or "", 0.0)
+        use = known.taught and len(audio_ids) >= 2 and (known.guess or agreement >= GOOD_ENOUGH)
+        if not use:
+            await db.execute(
+                text(
+                    "UPDATE track_analyses SET own = own - CAST(:slug AS text)"
+                    " WHERE server_id = :server_id AND own ? CAST(:slug AS text)"
+                ),
+                {"server_id": server_id, "slug": own.slug},
+            )
+        else:
+            places = await _all(db, data_dir, server_id, audio_ids, known)
+            for start in range(0, len(audio_ids), CHUNK):
+                await db.execute(
+                    text(
+                        "UPDATE track_analyses t SET own = coalesce(t.own, '{}'::jsonb)"
+                        " || jsonb_build_object(CAST(:slug AS text), v.place)"
+                        " FROM unnest(CAST(:ids AS text[]), CAST(:places AS float8[]))"
+                        " AS v(audio_id, place)"
+                        " WHERE t.server_id = :server_id AND t.audio_id = v.audio_id"
+                    ),
+                    {
+                        "server_id": server_id,
+                        "slug": own.slug,
+                        "ids": audio_ids[start : start + CHUNK],
+                        "places": [round(float(p), 4) for p in places[start : start + CHUNK]],
+                    },
+                )
+        own.state = {
+            "answers": answers,
+            "tracks": len(audio_ids),
+            "placed": len(audio_ids) if use else 0,
+            "agreement": agreement,
+            "set": known.best,
+            "guess": known.guess,
+        }
+        done[own.slug] = len(audio_ids) if use else 0
     return done
 
 

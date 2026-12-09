@@ -58,8 +58,36 @@ export function useAnswerFollow(serverId: number) {
   })
 }
 
-/** A dial taught by rounds: soft to heavy, or calm to energetic. */
-export type SonicDial = Schemas['SonicHeavierResultOut']['dial']
+/** A dial taught by rounds: soft to heavy or calm to energetic (which everyone has), or one
+ * of the server's own by its slug. */
+export type SonicDial = string
+export type OwnDial = Schemas['SonicOwnDialOut']
+
+/** The dials the server's owner has made up. */
+export function useOwnDials(serverId: number) {
+  return useQuery({
+    queryKey: ['sonic', serverId, 'dials'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/sonic/dials', { params: { path: { server_id: serverId } } })),
+  })
+}
+
+export function useMakeOwnDial(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['SonicOwnDialIn']) =>
+      unwrap(api.POST('/api/servers/{server_id}/sonic/dials', { params: { path: { server_id: serverId } }, body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, 'dials'] }),
+  })
+}
+
+export function useDropOwnDial(serverId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (slug: string) =>
+      unwrap(api.DELETE('/api/servers/{server_id}/sonic/dials/{slug}', { params: { path: { server_id: serverId, slug } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, 'dials'] }),
+  })
+}
 
 /** Throw away the answers to one of the listening tests (the likeness rounds, or a dial's),
  * to start it over. */

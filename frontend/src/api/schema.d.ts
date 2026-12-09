@@ -5763,6 +5763,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/sonic/dials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Dials
+         * @description The server's own dials: the ones its owner made up, beside soft-to-heavy and
+         *     calm-to-energetic.
+         */
+        get: operations["own_dials_api_servers__server_id__sonic_dials_get"];
+        put?: never;
+        /**
+         * Make Own Dial
+         * @description Make a dial: two ends with names, and optionally a few artists that stand for each
+         *     end. With artists at both ends it has a first guess at once (see it with the dial's
+         *     results); rounds then teach it. Its places are worked out within the hour.
+         */
+        post: operations["make_own_dial_api_servers__server_id__sonic_dials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/sonic/dials/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop Own Dial
+         * @description Take a dial away, with everyone's answers for it and the tracks' places on it.
+         */
+        delete: operations["drop_own_dial_api_servers__server_id__sonic_dials__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/sonic/heavier/next": {
         parameters: {
             query?: never;
@@ -5774,8 +5821,9 @@ export interface paths {
         put?: never;
         /**
          * Heavier Next
-         * @description A new pair for a dial: "which is heavier?", or "which is more energetic?" (one left
-         *     unanswered is dropped); nothing with fewer than two analysed tracks.
+         * @description A new pair for a dial: "which is heavier?", or "which is more energetic?", or more of
+         *     what one of the server's own dials is about (one left unanswered is dropped); nothing
+         *     with fewer than two analysed tracks.
          */
         post: operations["heavier_next_api_servers__server_id__sonic_heavier_next_post"];
         delete?: never;
@@ -16032,6 +16080,13 @@ export interface components {
             /** Pairs */
             pairs: components["schemas"]["SonicPairOut"][];
         };
+        /** SonicDialArtistOut */
+        SonicDialArtistOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+        };
         /** SonicDialSetOut */
         SonicDialSetOut: {
             /** Name */
@@ -16167,14 +16222,17 @@ export interface components {
         };
         /**
          * SonicHeavierResultOut
-         * @description A dial (soft to heavy, or calm to energetic), as your answers have taught it so far.
+         * @description A dial (soft to heavy, calm to energetic, or one of the server's own), as your answers
+         *     have taught it so far.
          */
         SonicHeavierResultOut: {
+            /** Dial */
+            dial: string;
             /**
-             * Dial
-             * @enum {string}
+             * Guess
+             * @default false
              */
-            dial: "heavy" | "energy";
+            guess: boolean;
             /** Placed */
             placed: number;
             /** Answers */
@@ -16226,6 +16284,68 @@ export interface components {
             whose: "ours" | "plex";
             track: components["schemas"]["SonicRoundTrackOut"];
             pick: components["schemas"]["SonicRoundTrackOut"];
+        };
+        /**
+         * SonicOwnDialIn
+         * @description A dial of your own: what its two ends are called, and (optionally) a few artists that
+         *     stand for each end, to start it off from.
+         */
+        SonicOwnDialIn: {
+            /**
+             * Low
+             * @description The low end: "Dark".
+             */
+            low: string;
+            /**
+             * High
+             * @description The high end: "Bright".
+             */
+            high: string;
+            /** Low Artists */
+            low_artists?: number[];
+            /** High Artists */
+            high_artists?: number[];
+        };
+        /** SonicOwnDialOut */
+        SonicOwnDialOut: {
+            /**
+             * Slug
+             * @description What the rounds and the rules know it by.
+             */
+            slug: string;
+            /** Low */
+            low: string;
+            /** High */
+            high: string;
+            /** Low Artists */
+            low_artists: components["schemas"]["SonicDialArtistOut"][];
+            /** High Artists */
+            high_artists: components["schemas"]["SonicDialArtistOut"][];
+            /**
+             * Examples
+             * @description Tracks it started from, both ends together.
+             */
+            examples: number;
+            /**
+             * Answers
+             * @description Everyone's answers when its places were last worked out.
+             */
+            answers: number;
+            /**
+             * Placed
+             * @description Tracks with a place on it; 0 when it isn't in use.
+             */
+            placed: number;
+            /**
+             * Agreement
+             * @description How often it agrees with answers it wasn't taught with (0-1); none while it's a first guess.
+             */
+            agreement: number | null;
+            /**
+             * Guess
+             * @description From its examples alone so far: not yet checked by answers.
+             */
+            guess: boolean;
         };
         /**
          * SonicPairOut
@@ -28166,10 +28286,106 @@ export interface operations {
             };
         };
     };
+    own_dials_api_servers__server_id__sonic_dials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicOwnDialOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_own_dial_api_servers__server_id__sonic_dials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicOwnDialIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicOwnDialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_own_dial_api_servers__server_id__sonic_dials__slug__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     heavier_next_api_servers__server_id__sonic_heavier_next_post: {
         parameters: {
             query?: {
-                dial?: "heavy" | "energy";
+                dial?: string;
             };
             header?: never;
             path: {
@@ -28236,7 +28452,7 @@ export interface operations {
     heavier_results_api_servers__server_id__sonic_heavier_get: {
         parameters: {
             query?: {
-                dial?: "heavy" | "energy";
+                dial?: string;
             };
             header?: never;
             path: {
@@ -28269,7 +28485,7 @@ export interface operations {
     heavier_start_over_api_servers__server_id__sonic_heavier_delete: {
         parameters: {
             query?: {
-                dial?: "heavy" | "energy";
+                dial?: string;
             };
             header?: never;
             path: {
