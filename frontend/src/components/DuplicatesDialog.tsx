@@ -15,6 +15,16 @@ function megabytes(bytes: number) {
   return `${(bytes / 1_000_000).toFixed(1)} MB`
 }
 
+type SoundNote = NonNullable<Schemas['DupeFileOut']['notes']>[number]
+
+/** What's wrong with a copy by its sound (Plekstender's own analysis), in words. */
+function soundNote(note: SoundNote, cutoffHz: number | null | undefined): string {
+  if (note === 'lossy_source')
+    return `Nothing above ${cutoffHz ? (cutoffHz / 1000).toFixed(1) : '20'} kHz: may have been made from a lossy file`
+  if (note === 'less_dynamic') return 'Less dynamic than another copy (squashed louder)'
+  return 'Clipped'
+}
+
 /** Per group: the file to keep, or null to leave the group alone. Confirmed groups start
  * with the suggested copy; ones not checked by sound are left alone unless picked. */
 function defaults(groups: Group[]): (number | null)[] {
@@ -218,11 +228,14 @@ function Results({
                           f.album,
                           f.rating_key !== null ? 'in Plex' : 'not in Plex',
                           f.sidecars.length > 0 && `with ${f.sidecars.length === 1 ? 'a lyrics file' : 'lyrics files'}`,
-                          f.keep && 'suggested',
+                          f.keep && (g.by_sound ? 'suggested, by how they sound' : 'suggested'),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
+                      {(f.notes ?? []).length > 0 && (
+                        <span className="block text-xs text-warn">{(f.notes ?? []).map((n) => soundNote(n, f.cutoff_hz)).join(' · ')}</span>
+                      )}
                     </span>
                   </label>
                 ))}

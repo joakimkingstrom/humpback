@@ -13,11 +13,11 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from mutagen.easyid3 import EasyID3
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileFingerprint, MediaFile
+from plekstender.db.models import FileFingerprint, MediaFile, PlexServer, TrackAnalysis
 from plekstender.tags import duplicates as dupes
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, music, tag_flac  # noqa: F401
@@ -66,6 +66,35 @@ def test_candidates_and_the_copy_to_keep() -> None:
     assert dupes.best([a, b]).id == 2  # lossless
     assert dupes.best([c, d]).id == 3  # higher bitrate
     assert dupes.kbps(a) == 160
+
+
+def test_the_copy_to_keep_by_its_sound() -> None:
+    flac = media(1, "a/Song.flac", "flac", 30_000_000)
+    mp3 = media(2, "b/Song.mp3", "mp3", 8_000_000)
+    real = dupes.Sound(cutoff_hz=22_000, crest_db=14.0, clipped_share=0.0)
+    lossy = dupes.Sound(cutoff_hz=20_200, crest_db=13.6, clipped_share=0.0001)
+    from_mp3 = dupes.Sound(cutoff_hz=16_100, crest_db=13.8, clipped_share=0.0)
+    # A real FLAC beats its MP3, as it did; a FLAC made from a worse MP3 doesn't.
+    assert dupes.best([flac, mp3], {1: real, 2: lossy}).id == 1
+    assert dupes.best([flac, mp3], {1: from_mp3, 2: lossy}).id == 2
+    assert dupes.notes(flac, from_mp3, [from_mp3, lossy]) == ["lossy_source"]
+    assert dupes.notes(mp3, lossy, [from_mp3, lossy]) == []
+    # An old recording with nothing up high in either: the FLAC still wins (and says so).
+    old = dupes.Sound(cutoff_hz=15_000, crest_db=16.0, clipped_share=0.0)
+    assert dupes.best([flac, mp3], {1: old, 2: old}).id == 1
+    # Not every copy measured: by the files alone.
+    assert dupes.best([flac, mp3], {1: from_mp3}).id == 1
+    assert dupes.notes(mp3, None, [from_mp3]) == []
+
+    # Two lossless copies: the one that wasn't squashed louder, however big the other is;
+    # equally dynamic, the one that isn't clipped; equal in both, the bigger file.
+    hires = media(3, "c/Song (Remaster).flac", "flac", 90_000_000)
+    squashed = dupes.Sound(cutoff_hz=22_000, crest_db=9.5, clipped_share=0.004)
+    assert dupes.best([flac, hires], {1: real, 3: squashed}).id == 1
+    assert dupes.notes(hires, squashed, [real, squashed]) == ["less_dynamic", "clipped"]
+    clipped = dupes.Sound(cutoff_hz=22_000, crest_db=13.0, clipped_share=0.004)
+    assert dupes.best([flac, hires], {1: real, 3: clipped}).id == 1
+    assert dupes.best([flac, hires], {1: real, 3: real}).id == 3
 
 
 def test_moves_keep_a_copy() -> None:
@@ -142,6 +171,13 @@ async def test_finding_and_removing_duplicates(
     scan = (await owner.post(f"{base}/scans", headers=CSRF)).json()
     await scan_music_files.func(scan_id=scan["id"])
 
+    # Our own analysis has measured the FLAC (Plex's track 300), and found nothing up high.
+    async with get_sessionmaker()() as db:
+        server_id = await db.scalar(select(PlexServer.id))
+        measures = {"cutoff_hz": 16_100.4, "crest_db": 12.0, "clipped_share": 0.0}
+        db.add(TrackAnalysis(server_id=server_id, rating_key=300, audio_id="x", measures=measures))
+        await db.commit()
+
     job = (await owner.post(f"{base}/duplicates", headers=CSRF)).json()
     await find_duplicates.func(job_id=job["id"])
     found = (await owner.get(f"{base}/duplicates/latest")).json()
@@ -152,6 +188,12 @@ async def test_finding_and_removing_duplicates(
     assert [(f["path"], f["keep"], f["sidecars"]) for f in group["files"]] == [
         ("300.flac", True, []),  # lossless, and Plex's
         ("copy/Paranoid Android.mp3", False, ["copy/Paranoid Android.lrc"]),
+    ]
+    # (Not every copy measured: chosen by the files alone. What's known is still said.)
+    assert not group["by_sound"]
+    assert [(f["cutoff_hz"], f["notes"]) for f in group["files"]] == [
+        (16_100, ["lossy_source"]),
+        (None, []),
     ]
     mp3 = group["files"][1]["file_id"]
 
