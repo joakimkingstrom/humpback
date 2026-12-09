@@ -14542,6 +14542,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**
@@ -14582,6 +14589,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**
@@ -16819,6 +16833,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**

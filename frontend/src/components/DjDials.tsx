@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
-import { useSonicStatus } from '../api/sonic'
-import { dialGrid, NO_DIALS, sameDials, useDials, type DialValues } from '../dials'
+import { dialGrid, NO_DIALS, sameDials, useDials, useOwnDials, type DialValues } from '../dials'
 
 export type { DialValues }
 
@@ -48,12 +47,6 @@ export function Dial({
   )
 }
 
-/** One of the server's own dials' five positions, from its two ends' names. */
-function ownPositions(low: string, high: string): string[] {
-  const [l, h] = [low.toLowerCase(), high.toLowerCase()]
-  return [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`]
-}
-
 /** The DJ dials: which way a shuffled pick leans. They only change how likely songs are, so
  * a few others still mix in (except at the far ends of energy and heaviness). */
 export function DjDials({
@@ -77,7 +70,7 @@ export function DjDials({
   /** Without a size, every matching song is in, so only the far ends of energy and heaviness change anything. */
   limited: boolean
 }) {
-  const theirs = useSonicStatus(serverId).data?.own_dials ?? []
+  const theirs = useOwnDials(serverId)
   const made = own && onOwnChange ? theirs : []
   const any = !sameDials(value, NO_DIALS) || made.some((d) => own?.[d.slug])
   const { dials, bySound } = useDials(serverId, value)
@@ -113,8 +106,8 @@ export function DjDials({
         {made.map((d) => (
           <Dial
             key={d.slug}
-            label={`${d.low} to ${d.high.toLowerCase()}`}
-            positions={ownPositions(d.low, d.high)}
+            label={d.label}
+            positions={d.positions}
             value={own?.[d.slug] ?? 0}
             disabled={!shuffled}
             onChange={(v) => onOwnChange?.({ ...own, [d.slug]: v })}

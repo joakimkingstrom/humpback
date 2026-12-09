@@ -12,8 +12,10 @@ import pytest
 from fastapi import FastAPI
 
 from plekstender.player.guest_dj import evenly
-from plekstender.player.radio import arc_energy, bridge_length
+from plekstender.player.radio import _choose, arc_energy, bridge_length
 from plekstender.playlists import images
+from plekstender.playlists.builder import Song
+from plekstender.playlists.definition import Dials
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
 from tests.test_sync import owner_with_library
@@ -73,6 +75,45 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     assert (await owner.put(f"{url}/999999", json=body, headers=CSRF)).status_code == 404
 
 
+def test_a_station_leans_by_the_servers_own_dials() -> None:
+    """A dial made on the Sonic page, turned on a station: tracks at that end are likelier,
+    one without a place sits in the middle, and a dial at 0 (or gone) does nothing."""
+    import random
+
+    def song(key: int, own: dict[str, float]) -> Song:
+        return Song(
+            rating_key=key,
+            title=str(key),
+            artist_key=key,
+            artist=None,
+            album=None,
+            thumb=None,
+            duration_ms=None,
+            popularity=0,
+            rating=None,
+            own=own,
+        )
+
+    songs = [song(1, {"sunny": 1.0}), song(2, {"sunny": -1.0}), song(3, {})]
+
+    def picked(own: dict[str, int]) -> dict[int, int]:
+        rng = random.Random(7)  # noqa: S311
+        got = {1: 0, 2: 0, 3: 0}
+        for _ in range(600):
+            pick = _choose(songs, Dials(), rng, own=own)
+            assert pick is not None
+            got[pick.rating_key] += 1
+        return got
+
+    sunny = picked({"sunny": 2})
+    assert sunny[1] > sunny[3] > sunny[2]
+    gloomy = picked({"sunny": -2})
+    assert gloomy[2] > gloomy[3] > gloomy[1]
+    for nothing in ({}, {"sunny": 0}, {"gone": 2}):
+        even = picked(nothing)
+        assert min(even.values()) > 150
+
+
 @pytest.mark.db
 async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
@@ -95,6 +136,13 @@ async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
     left = await owner.post(url, json={"station": calm, "count": 5}, headers=CSRF)
     artists = {s["artist"] for s in left.json()["songs"]}
     assert artists and "Radiohead" not in artists
+
+    # The server's own dials go along (one that isn't there does nothing), up to eight.
+    own = {**library, "own_dials": {"sunny": 2}}
+    leant = await owner.post(url, json={"station": own, "count": 3}, headers=CSRF)
+    assert leant.status_code == 200 and len(leant.json()["songs"]) == 3
+    many = {**library, "own_dials": {f"d{i}": 1 for i in range(9)}}
+    assert (await owner.post(url, json={"station": many}, headers=CSRF)).status_code == 422
 
 
 @pytest.mark.db

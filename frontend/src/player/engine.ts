@@ -1191,7 +1191,7 @@ function topUp(force = false): Promise<void> {
 let tuning: Promise<void> = Promise.resolve()
 /** Turn the playing station's dials: the songs it picked further ahead go (the next one stays,
  * already on its way; so do MOAR!'s and yours), and new ones come, leaning the new way. */
-export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'instrument'>>): Promise<void> {
+export function tuneStation(turned: Partial<Pick<StationSpec, 'dials' | 'own_dials' | 'instrument'>>): Promise<void> {
   const st = state.station
   if (!st) return Promise.resolve()
   set({ station: { ...st, spec: { ...st.spec, ...turned } } })

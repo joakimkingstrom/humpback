@@ -32,5 +32,27 @@ export function useDials(serverId: number | undefined, value: Partial<DialValues
   }
 }
 
+export type OwnDialInfo = { slug: string; label: string; positions: string[] }
+
+/** The server's own dials (made on the Sonic page) that are in use, as dials to turn: each
+ * from its two ends' names. */
+export function useOwnDials(serverId: number | undefined): OwnDialInfo[] {
+  const made = useSonicStatus(serverId).data?.own_dials ?? []
+  return made.map((d) => {
+    const [l, h] = [d.low.toLowerCase(), d.high.toLowerCase()]
+    return { slug: d.slug, label: `${d.low} to ${h}`, positions: [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`] }
+  })
+}
+
+/** Whether the server's own dials are turned the same way (one at 0 is one not turned). */
+export function sameOwnDials(a: Record<string, number> | undefined, b: Record<string, number> | undefined): boolean {
+  const slugs = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])
+  return [...slugs].every((slug) => (a?.[slug] ?? 0) === (b?.[slug] ?? 0))
+}
+
+/** Only those that are turned (what's saved and sent). */
+export const turnedOwnDials = (own: Record<string, number> | undefined) =>
+  Object.fromEntries(Object.entries(own ?? {}).filter(([, turn]) => turn))
+
 /** The grid the dials sit in, by how many there are. */
 export const dialGrid = (count: number) => (count > 3 ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3')
