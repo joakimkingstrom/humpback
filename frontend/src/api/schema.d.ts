@@ -6609,6 +6609,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/files/sound-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sound Quality
+         * @description Albums that don't sound as good as their format says, by our own analysis: lossless
+         *     ones that may have been made from lossy files, and clipped ones. Nothing changes.
+         */
+        get: operations["sound_quality_api_servers__server_id__files_sound_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/me": {
         parameters: {
             query?: never;
@@ -8000,6 +8021,32 @@ export interface components {
             title: string;
             /** Year */
             year: number | null;
+        };
+        /** AlbumSoundOut */
+        AlbumSoundOut: {
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /** Artist */
+            artist: string | null;
+            /** Year */
+            year: number | null;
+            /**
+             * Tracks
+             * @description How many of its tracks have been measured.
+             */
+            tracks: number;
+            /**
+             * Cutoff Hz
+             * @description The highest any of its tracks reaches.
+             */
+            cutoff_hz: number;
+            /**
+             * Clipped Share
+             * @description How much of it is clipped, on average (0-1).
+             */
+            clipped_share: number;
         };
         /** AlbumSummary */
         AlbumSummary: {
@@ -16253,6 +16300,27 @@ export interface components {
              * @description Artists it mustn't sound like: tracks nearer to theirs than to the chosen artists' are left out.
              */
             not_artists?: number[];
+        };
+        /**
+         * SoundQualityOut
+         * @description Albums that don't sound as good as their format says, by our own analysis.
+         */
+        SoundQualityOut: {
+            /**
+             * Tracks
+             * @description Tracks measured so far, of the whole library.
+             */
+            tracks: number;
+            /**
+             * Lossy
+             * @description Lossless albums that may have been made from lossy files: no track reaches past where lossy files stop, and all stop at about the same height. The lowest reaching first.
+             */
+            lossy: components["schemas"]["AlbumSoundOut"][];
+            /**
+             * Clipped
+             * @description Albums mastered so loud that the peaks are cut off, the most clipped first.
+             */
+            clipped: components["schemas"]["AlbumSoundOut"][];
         };
         /** SoundsLikeOut */
         SoundsLikeOut: {
@@ -29886,6 +29954,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sound_quality_api_servers__server_id__files_sound_quality_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundQualityOut"];
+                };
             };
             /** @description Validation Error */
             422: {
