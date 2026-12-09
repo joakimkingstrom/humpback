@@ -11,12 +11,13 @@ the file comes from the media service (plekstender.media), the one container tha
 music folder, in byte ranges as Plex gives its files. So playing, converting and previews
 read it as they read a file from Plex.
 
-And it has the play queues (plekstender.own_queues), answered in the shape Plex answers in.
+And it has the play queues (plekstender.own_queues) and each person's playlists
+(plekstender.own_playlists), answered in the shape Plex answers in.
 What the player tells it (the timeline) is where plays are counted (plekstender.own_plays).
 A rating needs nothing sent anywhere: Plekstender's own record of it is the rating.
 
-Everything else Plex would be asked (playlists on the server, its stations and mixes, what
-sounds alike) answers as a server that doesn't have it, which every caller already
+Everything else Plex would be asked (its stations and mixes, collections, what sounds
+alike) answers as a server that doesn't have it, which every caller already
 copes with: it's what a Plex server that's away looks like."""
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from typing import Any
 import httpx
 from PIL import Image
 
-from plekstender import media, own_plays, own_queues
+from plekstender import media, own_playlists, own_plays, own_queues
 from plekstender.config import Settings
 from plekstender.db import get_sessionmaker
 from plekstender.history.duplicates import mark_duplicates
@@ -41,6 +42,7 @@ from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
 FULL = 1000  # from this size up, a picture is given as large as it's kept
+POSTER = re.compile(r"^/playlists/(\d+)/composite(?:/\d+)?$")
 PART = re.compile(r"^/own/part/\d+(/.+)$")
 
 
@@ -68,6 +70,10 @@ class OwnClient(PlexServerClient):
     def _picture(self, path: str, size: int) -> Path:
         found = PICTURE.match(path)
         file = cover_path(self._settings.data_dir, found[1], size) if found else None
+        poster = POSTER.match(path)
+        if poster:  # a playlist's image
+            file = own_playlists.poster_path(self._settings.data_dir, int(poster[1]))
+            file = file if file.is_file() else None
         if file is None:
             raise PlexError("No such picture", 404)
         return file
@@ -79,7 +85,7 @@ class OwnClient(PlexServerClient):
         isn't a page of full-size pictures."""
         file = self._picture(path, size)
         data = await asyncio.to_thread(file.read_bytes)
-        if THUMB_PX < size < FULL:
+        if THUMB_PX < size < FULL or (size < FULL and POSTER.match(path)):
             data = await asyncio.to_thread(prepare, data, size)
         return data, "image/jpeg"
 
@@ -190,6 +196,53 @@ class OwnClient(PlexServerClient):
 
         await enqueue_listenbrainz([self._user_id])
         await enqueue_listen_counts([self._user_id])
+
+    # --- playlists (plekstender.own_playlists) ------------------------------------------------
+
+    async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
+        async with get_sessionmaker()() as db:
+            key = await own_playlists.create(db, self._server_id, self._user_id, title, rating_keys)
+            await db.commit()
+            return key
+
+    async def add_to_playlist(self, key: int, machine_id: str, rating_keys: list[int]) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.add(db, self._server_id, self._user_id, key, rating_keys)
+            await db.commit()
+
+    async def audio_playlists(self) -> list[dict[str, Any]]:
+        async with get_sessionmaker()() as db:
+            return await own_playlists.listed(db, self._server_id, self._user_id)
+
+    async def playlist_rating_keys(self, key: int) -> list[int]:
+        async with get_sessionmaker()() as db:
+            return await own_playlists.track_keys(db, self._server_id, self._user_id, key)
+
+    async def clear_playlist(self, key: int) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.clear(db, self._server_id, self._user_id, key)
+            await db.commit()
+
+    async def rename_playlist(self, key: int, title: str, summary: str | None) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.rename(db, self._server_id, self._user_id, key, title, summary)
+            await db.commit()
+
+    async def delete_playlist(self, key: int) -> None:
+        async with get_sessionmaker()() as db:
+            await own_playlists.delete(
+                db, self._server_id, self._user_id, key, self._settings.data_dir
+            )
+            await db.commit()
+
+    async def upload_poster(self, rating_key: int, image: bytes) -> None:
+        """A playlist's image (nothing else here takes one this way)."""
+        async with get_sessionmaker()() as db:
+            await own_playlists.pictured(db, self._server_id, self._user_id, rating_key)
+            file = own_playlists.poster_path(self._settings.data_dir, rating_key)
+            await asyncio.to_thread(file.parent.mkdir, parents=True, exist_ok=True)
+            await asyncio.to_thread(file.write_bytes, image)
+            await db.commit()
 
     # --- ratings ----------------------------------------------------------------------------
 
