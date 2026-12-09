@@ -5523,6 +5523,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Library
+         * @description The library of Plekstender's own, if one has been set up: its folder, how much it
+         *     holds, and how its last scan went.
+         */
+        get: operations["the_library_api_own_library_get"];
+        /**
+         * Set Up
+         * @description Set the library up (or point it at another folder), and scan it: the worker reads the
+         *     files' tags and builds the library from them.
+         */
+        put: operations["set_up_api_own_library_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/own-library/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan
+         * @description Scan the folder again: new and changed files are read, and the library follows.
+         */
+        post: operations["scan_api_own_library_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -13119,6 +13165,53 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /** OwnLibraryIn */
+        OwnLibraryIn: {
+            /**
+             * Folder
+             * @description The music folder, as the worker sees it.
+             */
+            folder: string;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * OwnLibraryOut
+         * @description A library of Plekstender's own (from the music folder's files, by their tags).
+         */
+        OwnLibraryOut: {
+            /**
+             * Folder
+             * @description None: not set up.
+             */
+            folder?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Artists
+             * @default 0
+             */
+            artists: number;
+            /**
+             * Albums
+             * @default 0
+             */
+            albums: number;
+            /**
+             * Tracks
+             * @default 0
+             */
+            tracks: number;
+            /**
+             * Scan Status
+             * @description queued|running|succeeded|failed
+             */
+            scan_status?: string | null;
+            /** Scan Error */
+            scan_error?: string | null;
+            /** Scanned At */
+            scanned_at?: string | null;
         };
         /** OwnPermissionIn */
         OwnPermissionIn: {
@@ -28007,6 +28100,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    the_library_api_own_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    set_up_api_own_library_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnLibraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_api_own_library_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
                 };
             };
         };

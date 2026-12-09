@@ -80,6 +80,21 @@ class _LibraryItem:
     last_seen_at: Mapped[dt.datetime]
 
 
+class OwnItem(Base):
+    """An item's key in a library of Plekstender's own (plekstender.own_library): given once,
+    by what the item is (`identity`: a MusicBrainz id, or its names), never by where its file
+    is, and kept when the item goes, so what hangs on the key survives renaming, moving and
+    coming back. One run of numbers for artists, albums and tracks, as Plex's keys are."""
+
+    __tablename__ = "own_items"
+    __table_args__ = (UniqueConstraint("server_id", "kind", "identity"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # artist | album | track
+    identity: Mapped[str] = mapped_column(Text)
+
+
 class Artist(_LibraryItem, Base):
     __tablename__ = "artists"
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
