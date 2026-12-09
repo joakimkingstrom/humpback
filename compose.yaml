@@ -1,27 +1,8 @@
 name: plekstender
 
-# Shared settings for the services that run the Plekstender image.
-x-plekstender: &plekstender
-  # The published image: `latest` unless PLEKSTENDER_IMAGE in .env names another (see
-  # .env.example). Updated by `docker compose pull`, or on every `up` with
-  # PLEKSTENDER_PULL_POLICY=always.
-  image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
-  pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
-  restart: unless-stopped
-  env_file: .env
-  environment:
-    POSTGRES_HOST: db
-    TZ: ${TZ:-UTC}
-  read_only: true
-  tmpfs:
-    - /tmp
-  volumes:
-    # Downloaded fonts, uploads, artwork exports.
-    - data:/data
-  cap_drop:
-    - ALL
-  security_opt:
-    - no-new-privileges:true
+# The three services that run the Plekstender image (db-init, frontend, worker) use the
+# published one: `latest` unless PLEKSTENDER_IMAGE in .env names another (see .env.example).
+# It's updated by `docker compose pull`, or on every `up` with PLEKSTENDER_PULL_POLICY=always.
 
 services:
   db:
@@ -57,9 +38,23 @@ services:
 
   # Applies database migrations, then exits. The app services wait for it.
   db-init:
-    <<: *plekstender
-    command: ["plekstender", "migrate"]
+    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
+    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
     restart: "no"
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      TZ: ${TZ:-UTC}
+    command: ["plekstender", "migrate"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - data:/data
     networks:
       - db
     depends_on:
@@ -68,8 +63,21 @@ services:
 
   # Web app: serves the API under /api and the frontend for everything else.
   frontend:
-    <<: *plekstender
+    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
+    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      TZ: ${TZ:-UTC}
     command: ["plekstender", "web"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Published on every interface by default; behind a reverse proxy on this host, set
     # PLEKSTENDER_LISTEN=127.0.0.1:8080 so only the proxy can reach it.
     ports:
@@ -77,7 +85,7 @@ services:
     networks:
       - db
       - default
-    # Its own list replaces the shared one: the data volume again, and what it shares with
+    # The data volume (downloaded fonts, uploads, artwork exports), and what it shares with
     # Tailscale's container (the `tailscale` profile; empty and unused without it): Tailscale's
     # socket (read only: how it is) and the folder of its serve config (written here).
     volumes:
@@ -102,13 +110,25 @@ services:
 
   # Background jobs (library sync, bulk artwork, playlist refreshes...).
   worker:
-    <<: *plekstender
+    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
+    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      TZ: ${TZ:-UTC}
     command: ["plekstender", "worker"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     networks:
       - db
       - default
-    # A service's own `volumes:` replaces the shared list (it isn't added to it), so the
-    # data volume is listed again: without it /data is read-only in the worker.
+    # The data volume, as in the web app.
     # The music folder is mounted read-write at /music, in the worker only (the web app never
     # touches music files): set MUSIC_MOUNT in .env, then set the folder up in Settings ->
     # Music files. Without MUSIC_MOUNT, /music is an empty volume and the music file features
