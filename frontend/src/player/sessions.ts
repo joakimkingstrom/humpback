@@ -57,6 +57,7 @@ function stationOf(st: SavedSession['station']): StationSnapshot | null {
       dj: st.spec.dj ?? 'bridge',
       left_out: st.spec.left_out ?? [],
       dials: { ...NO_DIALS, ...st.spec.dials },
+      instrument: st.spec.instrument ?? null,
     },
     rules: { queue: st.rules.queue ?? 'shown', skip: st.rules.skip ?? true, back: st.rules.back ?? true },
     played: st.played ?? [],

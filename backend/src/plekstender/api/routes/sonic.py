@@ -416,8 +416,9 @@ async def heavier_results(
 
 @router.get("/instruments", response_model=list[SonicInstrumentOut])
 async def instruments(server_id: int, db: DbDep, user: UserDep) -> list[SonicInstrumentOut]:
-    """The instruments the analysis listens for, and how many tracks it hears each in."""
-    us = await _owner(db, user, server_id)
+    """The instruments the analysis listens for, and how many tracks it hears each in (for
+    anyone on the server: the instrument rule in playlists and instrument radios)."""
+    us = await get_user_server(db, user, server_id)
     return [
         SonicInstrumentOut(name=name, tracks=tracks)
         for name, tracks in await sonic_instruments.instruments(db, us.server_id)

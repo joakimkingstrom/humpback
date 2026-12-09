@@ -623,7 +623,7 @@ it("turns a station's dials: the songs it picked further ahead are replaced", as
   await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
   await flush()
   answers.set('/radio/next', { songs: [radioSong(310), radioSong(311)] })
-  await e.tuneStation({ popularity: 2, rating: 0, energy: 0, heavy: 0 })
+  await e.tuneStation({ dials: { popularity: 2, rating: 0, energy: 0, heavy: 0 } })
   // The next song stays; the two after it go.
   const removed = requests.filter((r) => r.method === 'DELETE').map((r) => r.path.split('/').at(-1))
   expect(removed).toEqual(['502', '503'])

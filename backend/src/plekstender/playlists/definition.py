@@ -7,6 +7,22 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 
+class Instrument(BaseModel):
+    """An instrument a track must have (by our own analysis: where it hears the instrument,
+    stretch by stretch; see plekstender.sonic_instruments)."""
+
+    name: Annotated[str, StringConstraints(min_length=1, max_length=40)] = Field(
+        description="One of the instruments the analysis listens for."
+    )
+    much: int = Field(
+        default=1,
+        ge=0,
+        le=4,
+        description="How much of the track it must be heard in: 0 a touch (a tenth of it) "
+        "... 4 all through.",
+    )
+
+
 class Rules(BaseModel):
     """Which of the chosen artists' songs make it in."""
 
@@ -32,6 +48,11 @@ class Rules(BaseModel):
         default="any",
         description="Only songs whose files have lyrics: any, synced (word-synced too), or "
         "word-synced (always applies).",
+    )
+    instrument: Instrument | None = Field(
+        default=None,
+        description="Only songs the analysis hears this instrument in (always applies; a "
+        "song not analysed yet is left out).",
     )
 
 

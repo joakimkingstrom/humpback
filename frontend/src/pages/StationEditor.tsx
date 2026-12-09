@@ -16,6 +16,7 @@ import {
 } from '../api/radio'
 import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
+import { InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
 import { Segmented } from '../components/Segmented'
 import { SearchPick, type Found } from '../components/SearchPick'
 import { Select } from '../components/Select'
@@ -44,6 +45,7 @@ const BLANK: RadioStationIn = {
   dj: 'bridge',
   left_out: [],
   dials: NO_DIALS,
+  instrument: null,
   rules: { queue: 'shown', skip: true, back: true },
 }
 
@@ -73,6 +75,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
     dj: start.dj,
     left_out: start.left_out,
     dials: start.dials,
+    instrument: instrumentOf(start.instrument),
     rules: start.rules,
   }))
   const [busy, setBusy] = useState(false)
@@ -80,6 +83,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
   const [deleting, setDeleting] = useState(false)
   const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
   const { dials } = useDials(serverId, d.dials)
+  const instruments = useHasInstruments(serverId, instrumentOf(d.instrument))
   const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
 
   const save = async () => {
@@ -169,6 +173,16 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             </div>
             <p className="text-xs text-muted">{DJ_ABOUT[d.dj]}</p>
           </Field>
+          {instruments && (
+            <Field
+              title="Instrument"
+              about="Only tracks Plekstender’s own analysis hears it in (a guess, better for some instruments than others); those with more of it come up more."
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <InstrumentPick serverId={serverId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
+              </div>
+            </Field>
+          )}
           <Field title="Leave out" about="It never plays these.">
             <LeaveOut serverId={serverId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
           </Field>
@@ -249,6 +263,11 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           <ul className="space-y-1.5 text-sm">
             <li>{sourceText(d)}</li>
             <li className="text-muted">{DJ_NAMES[d.dj]}</li>
+            {d.instrument && (
+              <li className="text-muted">
+                Only with {d.instrument.name} ({muchText(d.instrument.much ?? 1).toLowerCase()} or more)
+              </li>
+            )}
             {d.left_out.length > 0 && <li className="text-muted">Leaves out {d.left_out.map((x) => x.name).join(', ')}</li>}
             {rulesText(d.rules) && <li className="text-muted">{rulesText(d.rules)}</li>}
           </ul>

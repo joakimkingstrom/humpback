@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from plekstender.api.schemas.library import CoverOf
-from plekstender.playlists.definition import Dials
+from plekstender.playlists.definition import Dials, Instrument
 
 
 class PreviewOut(BaseModel):
@@ -348,6 +348,11 @@ class StationSpec(BaseModel):
     )
     left_out: list[LeftOut] = Field(default_factory=list, max_length=100)
     dials: Dials = Field(default_factory=Dials)
+    instrument: Instrument | None = Field(
+        default=None,
+        description="An instrument radio: only tracks the analysis hears this instrument in "
+        "(how much of each is a dial of its own; tracks with more of it are likelier).",
+    )
 
 
 class RadioStationIn(StationSpec):

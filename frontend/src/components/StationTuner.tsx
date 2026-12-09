@@ -6,6 +6,7 @@ import { sameDials, useDials } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
 import { Dial } from './DjDials'
+import { HowMuch, instrumentOf } from './InstrumentPick'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 
@@ -140,18 +141,19 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
   const qc = useQueryClient()
   const saved = useRadioStations(serverId).data?.find((s) => s.id === st.id)
   const [dials, setDials] = useState<Dials>(st.spec.dials)
+  const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
   const [saving, setSaving] = useState(false)
   const box = usePopover(anchor, onClose)
 
   // Turned: the station follows once the dial stops moving.
   useEffect(() => {
-    const now = st.spec.dials
-    if (sameDials(dials, now)) return
-    const t = setTimeout(() => void tuneStation(dials), 500)
+    if (sameDials(dials, st.spec.dials) && (st.spec.instrument?.much ?? 1) === (instrument?.much ?? 1)) return
+    const t = setTimeout(() => void tuneStation({ dials, instrument }), 500)
     return () => clearTimeout(t)
-  }, [dials, st.spec.dials])
+  }, [dials, instrument, st.spec.dials, st.spec.instrument])
 
-  const changed = saved && !sameDials(saved.dials, dials)
+  const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
+  const changed = saved && !(sameDials(saved.dials, dials) && sameMuch)
   const shown = useDials(serverId, dials).dials
   return createPortal(
     <div
@@ -176,10 +178,23 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
         />
       ))}
       {st.spec.dj === 'arc' && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
+      {instrument && (
+        <div className="space-y-1">
+          <p className="text-sm font-medium">How much {instrument.name}</p>
+          <HowMuch value={instrument} onChange={setInstrument} />
+        </div>
+      )}
       {saved && (
         <div className="flex items-center justify-end gap-2">
           {changed && (
-            <Button variant="ghost" size="sm" onClick={() => setDials(saved.dials)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDials(saved.dials)
+                setInstrument(instrumentOf(saved.instrument))
+              }}
+            >
               Back to the station's
             </Button>
           )}
@@ -190,7 +205,7 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
             onClick={async () => {
               setSaving(true)
               try {
-                await updateStation(serverId, saved.id, { ...saved, dials })
+                await updateStation(serverId, saved.id, { ...saved, dials, instrument })
                 await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
               } finally {
                 setSaving(false)

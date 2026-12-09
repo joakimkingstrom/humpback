@@ -39,6 +39,7 @@ import { useSonicStatus } from '../api/sonic'
 import { SearchPick } from '../components/SearchPick'
 import { Switch } from '../components/Switch'
 import { Segmented, Toggles } from '../components/Segmented'
+import { InstrumentPick, instrumentOf, useHasInstruments, type Instrument } from '../components/InstrumentPick'
 import { Select } from '../components/Select'
 import { StarRating } from '../components/StarRating'
 import { Tooltip } from '../components/Tooltip'
@@ -905,6 +906,8 @@ type Draft = {
   tags: RuleTag[]
   covers: CoversRule
   lyrics: LyricsRule
+  /** Only tracks the analysis hears this instrument in. */
+  instrument: Instrument | null
   /** Its image in Plex. */
   art: PlaylistArt
 }
@@ -948,6 +951,7 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
     tags: ruleTags.map((id) => display.tags?.find((t) => t.id === id) ?? { id, name: `#${id}`, kind: 'genre' }),
     covers: d?.rules?.covers ?? 'any',
     lyrics: d?.rules?.lyrics ?? 'any',
+    instrument: instrumentOf(d?.rules?.instrument),
     // A new playlist: the server's default preset.
     art: p?.art ?? { kind: 'preset', gigs: false, seed: 0, name_on_upload: true },
   }
@@ -989,6 +993,7 @@ function definitionOf(draft: Draft): Definition | null {
       tags: draft.tags.map((t) => t.id),
       covers: draft.covers,
       lyrics: draft.lyrics,
+      instrument: draft.instrument,
     },
     limit: draft.limit || null,
     order: draft.order,
@@ -1654,6 +1659,7 @@ function RuleRow({ label, children }: { label: string; children: ReactNode }) {
 
 function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Draft>) => void; serverId: number }) {
   const both = draft.minRating !== null && draft.topPercent > 0
+  const instruments = useHasInstruments(serverId, draft.instrument)
   return (
     <div className="space-y-4 text-sm">
       <TagRule serverId={serverId} tags={draft.tags} onChange={(tags) => set({ tags })} />
@@ -1689,6 +1695,17 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         <Select label="Lyrics" value={draft.lyrics} onChange={(lyrics) => set({ lyrics })} options={LYRICS} />
         {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the tracks’ files (or next to them).</span>}
       </RuleRow>
+      {instruments && (
+        <RuleRow label="Instrument">
+          <InstrumentPick serverId={serverId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
+          {draft.instrument && (
+            <span className="text-xs text-muted">
+              Where Plekstender’s own analysis hears it: a guess, better for some instruments than others. Tracks not analysed yet are left
+              out.
+            </span>
+          )}
+        </RuleRow>
+      )}
       {both && (
         <RuleRow label="Combine">
           <Segmented

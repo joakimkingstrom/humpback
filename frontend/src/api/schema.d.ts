@@ -5836,7 +5836,8 @@ export interface paths {
         };
         /**
          * Instruments
-         * @description The instruments the analysis listens for, and how many tracks it hears each in.
+         * @description The instruments the analysis listens for, and how many tracks it hears each in (for
+         *     anyone on the server: the instrument rule in playlists and instrument radios).
          */
         get: operations["instruments_api_servers__server_id__sonic_instruments_get"];
         put?: never;
@@ -10808,6 +10809,24 @@ export interface components {
             last: components["schemas"]["ListenImportOut"] | null;
         };
         /**
+         * Instrument
+         * @description An instrument a track must have (by our own analysis: where it hears the instrument,
+         *     stretch by stretch; see plekstender.sonic_instruments).
+         */
+        Instrument: {
+            /**
+             * Name
+             * @description One of the instruments the analysis listens for.
+             */
+            name: string;
+            /**
+             * Much
+             * @description How much of the track it must be heard in: 0 a touch (a tenth of it) ... 4 all through.
+             * @default 1
+             */
+            much: number;
+        };
+        /**
          * ItemListensOut
          * @description The user's own listening history for an artist or album (from Plekstender's
          *     history, incl. imported Last.fm scrobbles; not Plex's play count).
@@ -14215,6 +14234,8 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
+            instrument?: components["schemas"]["Instrument"] | null;
             /** Name */
             name: string;
             /**
@@ -14248,6 +14269,8 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
+            instrument?: components["schemas"]["Instrument"] | null;
             /** Name */
             name: string;
             /**
@@ -14971,6 +14994,8 @@ export interface components {
              * @enum {string}
              */
             lyrics: "any" | "with" | "synced" | "word";
+            /** @description Only songs the analysis hears this instrument in (always applies; a song not analysed yet is left out). */
+            instrument?: components["schemas"]["Instrument"] | null;
         };
         /**
          * SameTitleSong
@@ -16250,6 +16275,8 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
+            instrument?: components["schemas"]["Instrument"] | null;
         };
         /** StatsActivityOut */
         StatsActivityOut: {
