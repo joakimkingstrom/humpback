@@ -27,6 +27,9 @@ FOUND = "sonic_analyser_found"
 LEVELS = ("quick", "good", "thorough")
 SETTINGS_FILE = "settings.json"
 FIRST_FILE = "first.txt"
+# The analyser's own: how long a track takes at each level on this machine (it times a few
+# of the folder's tracks once; analyser/README.md).
+BENCHMARK_FILE = "benchmark.json"
 MOST_FIRST = 200_000
 
 
@@ -50,7 +53,7 @@ async def choose(db: AsyncSession, **choices: Any) -> None:
 
 async def found(db: AsyncSession) -> dict[str, Any]:
     """The worker's last look: `at`, `levels` (tracks at each), `problem` (read-only: the
-    folder couldn't be written to)."""
+    folder couldn't be written to), `benchmark` (the analyser's timings, once it has them)."""
     return await _get(db, FOUND) or {}
 
 
@@ -127,6 +130,22 @@ def _levels(path: Path) -> dict[str, int]:
         return {}
 
 
+def _benchmark(folder: Path) -> dict[str, Any] | None:
+    """The analyser's timings, when it has made them and they're as expected."""
+    try:
+        found = json.loads((folder / BENCHMARK_FILE).read_text())
+        seconds = {level: float(found["seconds"][level]) for level in LEVELS}
+        return {
+            "at": str(found["at"]),
+            "tracks": int(found["tracks"]),
+            "files": int(found["files"]),
+            "jobs": int(found["jobs"]),
+            "seconds": seconds,
+        }
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+
+
 def _write(folder: Path, settings: dict[str, Any] | None, paths: list[str]) -> None:
     if settings is not None:
         _replace(folder / SETTINGS_FILE, json.dumps(settings))
@@ -151,6 +170,7 @@ async def write(db: AsyncSession, sonic_db: Path) -> dict[str, Any] | None:
         "at": dt.datetime.now(dt.UTC).isoformat(),
         "levels": await asyncio.to_thread(_levels, sonic_db),
         "first": len(paths),
+        "benchmark": await asyncio.to_thread(_benchmark, folder),
         "problem": problem,
     }
     await _put(db, FOUND, note)

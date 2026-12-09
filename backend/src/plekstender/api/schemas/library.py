@@ -593,6 +593,18 @@ class SonicAnalyserIn(BaseModel):
     jobs: int | None = Field(default=None, ge=1, le=64)
 
 
+class SonicBenchmarkOut(BaseModel):
+    """How long the analyser takes here: it timed a few of the library's own tracks."""
+
+    at: dt.datetime
+    tracks: int = Field(description="How many tracks it timed.")
+    files: int = Field(description="The music files in the folder.")
+    jobs: int = Field(description="Tracks it does at once, as it was set up then.")
+    seconds: dict[str, float] = Field(
+        description="Seconds for one track on one core, at each level (quick, good, thorough)."
+    )
+
+
 class SonicAnalyserOut(SonicAnalyserIn):
     """...and what the worker last found beside the analyser's results (every hour, and when
     the choices change)."""
@@ -602,6 +614,7 @@ class SonicAnalyserOut(SonicAnalyserIn):
         default_factory=dict, description="Tracks analysed at each level (quick, good, thorough)."
     )
     first: int = Field(default=0, description="Files on the list of what to analyse first.")
+    benchmark: SonicBenchmarkOut | None = None
     problem: str | None = Field(
         default=None,
         description="read-only: the worker can't write to the analyser's folder, so the "

@@ -100,6 +100,12 @@ tracks in hand and looks again, so a new level doesn't wait for a first pass tha
 days. (Plekstender writes both from Settings → Sonic analysis: the choices made there, and
 the most played tracks.)
 
+How long each level takes on your machine: `plek-sonic benchmark FOLDER` analyses twenty of
+the folder's tracks (spread through it) at each level, keeps nothing, and says the seconds a
+track and what that comes to for the whole folder. The same is written beside the results as
+`benchmark.json`. As a service it does this once, before its first look (a few minutes;
+`--no-benchmark` to skip it), and Plekstender shows the times where the level is chosen.
+
 Plekstender's `compose.yaml` has the analyser as the optional `sonic` service
 (`docker compose --profile sonic up -d`).
 

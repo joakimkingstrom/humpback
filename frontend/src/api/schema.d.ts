@@ -16130,11 +16130,45 @@ export interface components {
              * @default 0
              */
             first: number;
+            benchmark?: components["schemas"]["SonicBenchmarkOut"] | null;
             /**
              * Problem
              * @description read-only: the worker can't write to the analyser's folder, so the choices don't reach it.
              */
             problem?: string | null;
+        };
+        /**
+         * SonicBenchmarkOut
+         * @description How long the analyser takes here: it timed a few of the library's own tracks.
+         */
+        SonicBenchmarkOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Tracks
+             * @description How many tracks it timed.
+             */
+            tracks: number;
+            /**
+             * Files
+             * @description The music files in the folder.
+             */
+            files: number;
+            /**
+             * Jobs
+             * @description Tracks it does at once, as it was set up then.
+             */
+            jobs: number;
+            /**
+             * Seconds
+             * @description Seconds for one track on one core, at each level (quick, good, thorough).
+             */
+            seconds: {
+                [key: string]: number;
+            };
         };
         /**
          * SonicCompareOut
