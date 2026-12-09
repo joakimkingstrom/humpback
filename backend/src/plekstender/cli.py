@@ -1,4 +1,4 @@
-"""Command-line entry point: `plekstender web|worker|migrate|healthcheck|openapi`."""
+"""Command-line entry point: `plekstender web|worker|media|migrate|healthcheck|openapi`."""
 
 from __future__ import annotations
 
@@ -57,6 +57,20 @@ def cmd_worker(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_media(_: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run(
+        "plekstender.media:create_app",
+        factory=True,
+        host="0.0.0.0",  # noqa: S104 - container entry point (its network has only the web app)
+        port=get_settings().media_port,
+        log_config=None,
+        server_header=False,
+    )
+    return 0
+
+
 def cmd_migrate(_: argparse.Namespace) -> int:
     from plekstender.migrate import migrate
 
@@ -66,8 +80,11 @@ def cmd_migrate(_: argparse.Namespace) -> int:
 
 def cmd_healthcheck(args: argparse.Namespace) -> int:
     settings = get_settings()
-    if args.target == "web":
-        url = f"http://127.0.0.1:{settings.port}/api/health"
+    if args.target in ("web", "media"):
+        port, path = settings.port, "/api/health"
+        if args.target == "media":
+            port, path = settings.media_port, "/health"
+        url = f"http://127.0.0.1:{port}{path}"
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
                 return 0 if resp.status == 200 else 1
@@ -100,9 +117,12 @@ def main(argv: list[str] | None = None) -> None:
     worker = sub.add_parser("worker", help="Run the background job worker")
     worker.add_argument("--concurrency", type=int, default=4)
     worker.set_defaults(func=cmd_worker)
+    sub.add_parser(
+        "media", help="Run the media service (music files, for the web app)"
+    ).set_defaults(func=cmd_media)
     sub.add_parser("migrate", help="Apply database migrations").set_defaults(func=cmd_migrate)
     hc = sub.add_parser("healthcheck", help="Exit 0 if the given service is healthy")
-    hc.add_argument("target", choices=["web", "worker"])
+    hc.add_argument("target", choices=["web", "worker", "media"])
     hc.set_defaults(func=cmd_healthcheck)
     sub.add_parser("openapi", help="Print the OpenAPI schema").set_defaults(func=cmd_openapi)
 

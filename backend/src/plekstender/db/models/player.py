@@ -122,3 +122,26 @@ class MoarAdded(Base):
     server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
     rating_key: Mapped[int] = mapped_column(BigInteger)
     added_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class OwnQueue(Base):
+    """A play queue of a library of Plekstender's own (plekstender.own_queues): what Plex keeps
+    for its libraries. One person's, on any of their players."""
+
+    __tablename__ = "own_queues"
+    __table_args__ = (Index("ix_own_queues_user", "user_id", "used_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Goes up with every change, as Plex's does.
+    version: Mapped[int] = mapped_column(default=1)
+    selected_item_id: Mapped[int | None] = mapped_column(BigInteger)
+    shuffled: Mapped[bool] = mapped_column(default=False)
+    # The next item's id: ids only grow, so a track put in twice is two items.
+    next_item_id: Mapped[int] = mapped_column(BigInteger, default=1)
+    # [[item id, track], ...] in the order they play.
+    items: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    # While shuffled: the item ids in the order they were in before, to put it back.
+    unshuffled: Mapped[list[Any] | None] = mapped_column(JSONB)
+    used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)

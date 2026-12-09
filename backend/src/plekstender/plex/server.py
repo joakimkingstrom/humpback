@@ -695,7 +695,7 @@ def client_for(
     if us.connection_kind == "own":
         from plekstender.own_client import OwnClient
 
-        return OwnClient(settings, http)
+        return OwnClient(settings, http, us.server_id, us.user_id)
     token = (cipher or token_cipher(settings)).decrypt(
         us.access_token_enc, purpose="user_server.access_token"
     )

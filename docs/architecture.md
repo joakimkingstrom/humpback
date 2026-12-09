@@ -23,12 +23,13 @@ browser ──► frontend  (FastAPI: /api + built React SPA)            │
 | `db-init` | app image | Runs `alembic upgrade head`, then exits. Others depend on `service_completed_successfully`. |
 | `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`PLEKSTENDER_LISTEN`). |
 | `worker` | app image | Procrastinate worker (Postgres-backed queue, supports periodic tasks; no Redis needed). |
+| `media` | app image | The music folder's files, for the web app to play from a library of Plekstender's own (`plekstender media`). The music folder read-only, no database, and a network of its own; answers only requests the web app signed. |
 | `searxng` | `searxng/searxng` | Profile `search`. No published port, internal network only. |
 | `traefik` | `traefik:v3` | Profile `traefik`. For people without an existing reverse proxy; its one route is an inline config (no Docker socket). Labels on `frontend` are for a Traefik you already run. |
 
-One Docker image is built from the repo (multi-stage: Node builds the SPA → Python runtime image copies `dist/`). `frontend`, `worker` and `db-init` differ only in `command`.
+One Docker image is built from the repo (multi-stage: Node builds the SPA → Python runtime image copies `dist/`). `frontend`, `worker`, `media` and `db-init` differ only in `command`.
 
-Networks: `db` (`internal: true`, no internet: db, db-init, frontend, worker) and `default` (frontend, worker, searxng, traefik).
+Networks: `db` (`internal: true`, no internet: db, db-init, frontend, worker), `media` (`internal: true`: frontend, media) and `default` (frontend, worker, searxng, traefik).
 
 Container hardening (as in other stacks): non-root user, `read_only: true` + `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, healthchecks on every long-running service.
 
@@ -47,7 +48,7 @@ plekstender/                         # repo
 │   ├── scripts/spikes/              # probes run against a real Plex server while building
 │   ├── tests/
 │   └── src/plekstender/
-│       ├── cli.py                   # plekstender web | worker | migrate | healthcheck | openapi
+│       ├── cli.py                   # plekstender web | worker | media | migrate | healthcheck | openapi
 │       ├── config.py                # pydantic-settings
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions

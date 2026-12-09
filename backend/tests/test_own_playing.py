@@ -1,0 +1,257 @@
+"""Playing a library of Plekstender's own: the files from the media service, passed on by the
+web app, and play queues kept here instead of by Plex."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import select
+
+from plekstender import media
+from plekstender.config import get_settings
+from plekstender.db import get_sessionmaker
+from plekstender.db.models import PlexServer, Track, TrackAnalysis
+from tests.fakes import CSRF, FakePlex
+from tests.test_own_library import URL, _scanned, folder  # noqa: F401 - a fixture
+from tests.test_sync import owner_with_library, sign_in
+
+PLAYER = "player-0001"
+HEAD = {**CSRF, "X-Plekstender-Player": PLAYER}
+
+
+def _service(root: Path) -> httpx.AsyncClient:
+    """The media service with `root` as its music folder."""
+    app = media.create_app(get_settings().model_copy(update={"media_root": root}))
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://media:8081")
+
+
+async def test_the_media_service_gives_only_what_was_signed(tmp_path: Path) -> None:
+    root = tmp_path / "music"
+    root.mkdir()
+    (root / "a.flac").write_bytes(b"0123456789")
+    (tmp_path / "secret.txt").write_text("not music")
+    settings = get_settings()
+    async with _service(root) as service:
+        url = media.signed_url(settings, str(root / "a.flac"))
+        whole = await service.get(url)
+        assert (whole.status_code, whole.content) == (200, b"0123456789")
+        part = await service.get(url, headers={"Range": "bytes=2-5"})
+        assert (part.status_code, part.content) == (206, b"2345")
+        assert part.headers["content-range"] == "bytes 2-5/10"
+
+        # Another file with this one's signature, no signature, and one that has run out.
+        other = url.replace("a.flac", "b.flac")
+        assert (await service.get(other)).status_code == 403
+        assert (
+            await service.get("/file", params={"path": str(root / "a.flac")})
+        ).status_code == 403
+        late = int(time.time()) - 5
+        old = {
+            "path": str(root / "a.flac"),
+            "expires": late,
+            "sig": media._signature(settings, str(root / "a.flac"), late),
+        }
+        assert (await service.get("/file", params=old)).status_code == 403
+
+        # Signed, but not in the music folder (or a way out of it), or not there at all.
+        for path in (
+            str(tmp_path / "secret.txt"),
+            f"{root}/../secret.txt",
+            str(root),
+            str(root / "gone.flac"),
+        ):
+            assert (await service.get(media.signed_url(settings, path))).status_code == 404
+        assert (await service.get("/health")).status_code == 200
+
+
+async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.AsyncClient, int, int]:
+    """An own library read from `root`, and the media service answering for its files: the
+    owner, their connection to it (what the routes go by) and the library itself."""
+    owner, _ = await owner_with_library(app, plex)
+    put = await owner.put(URL, json={"folder": str(root)}, headers=CSRF)
+    assert put.status_code == 200, put.text
+    assert (await _scanned(owner))["scan_status"] == "succeeded"
+    mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    async with get_sessionmaker()() as db:
+        sid = await db.scalar(select(PlexServer.id).where(PlexServer.kind == "own"))
+    assert sid is not None
+
+    async def forward(request: httpx.Request) -> httpx.Response:
+        async with _service(root) as service:
+            got = await service.get(str(request.url), headers=dict(request.headers))
+        return httpx.Response(got.status_code, headers=dict(got.headers), content=got.content)
+
+    plex.router.get(url__startswith="http://media:8081/file").mock(side_effect=forward)
+    return owner, mine, sid
+
+
+async def _keys(sid: int) -> dict[str, int]:
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(select(Track.title, Track.rating_key).where(Track.server_id == sid))
+        return {title: key for title, key in rows}
+
+
+@pytest.mark.db
+async def test_a_track_plays_from_the_media_service(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    file = folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac"
+    stream = f"/api/servers/{mine}/player/tracks/{keys['Karma Police']}/stream"
+
+    whole = await owner.get(stream, params={"player": PLAYER})
+    assert whole.status_code == 200, whole.text
+    assert whole.content == file.read_bytes()
+    assert whole.headers["content-type"] == "audio/flac"
+    part = await owner.get(stream, params={"player": PLAYER}, headers={"Range": "bytes=0-99"})
+    assert (part.status_code, part.content) == (206, file.read_bytes()[:100])
+    assert part.headers["content-range"] == f"bytes 0-99/{file.stat().st_size}"
+
+    # Converted for a lower quality: ffmpeg reads it from the media service too.
+    lower = await owner.get(stream, params={"player": PLAYER, "t": "aac128"})
+    assert lower.status_code == 200, lower.text
+    assert lower.headers["content-type"] == "audio/mp4" and lower.content[4:8] == b"ftyp"
+
+    # A file that's gone since the scan.
+    file.unlink()
+    assert (await owner.get(stream, params={"player": PLAYER})).status_code == 502
+
+
+def _titles(queue: dict[str, Any]) -> list[str]:
+    return [i["title"] for i in queue["items"]]
+
+
+@pytest.mark.db
+async def test_play_queues_are_kept_here(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/servers/{mine}/player"
+    async with get_sessionmaker()() as db:
+        album = await db.scalar(
+            select(Track.album_rating_key).where(Track.rating_key == keys["Karma Police"])
+        )
+        for title, lufs in (("Paranoid Android", -8.0), ("Karma Police", -12.0)):
+            db.add(
+                TrackAnalysis(
+                    server_id=sid,
+                    rating_key=keys[title],
+                    audio_id=title,
+                    measures={"loudness_lufs": lufs},
+                )
+            )
+        await db.commit()
+
+    # An album, from its second track: in the album's order, each track described.
+    made = await owner.post(
+        f"{base}/queues",
+        json={"kind": "album", "key": album, "start_rating_key": keys["Karma Police"]},
+        headers=HEAD,
+    )
+    assert made.status_code == 200, made.text
+    queue = made.json()
+    assert _titles(queue) == ["Paranoid Android", "Karma Police"]
+    assert queue["total"] == 2 and queue["shuffled"] is False
+    first, second = queue["items"]
+    assert queue["selected_item_id"] == second["item_id"]
+    assert (first["artist"], first["album"], first["year"]) == ("Radiohead", "OK Computer", 1997)
+    assert (first["codec"], first["container"], first["sampling_rate"]) == ("flac", "flac", 44100)
+    assert first["bit_depth"] == 16 and first["bitrate"] > 0
+    # Levels from the analysis: each track to -18 LUFS, and the album's for both.
+    assert (first["loudness"], first["gain"], second["gain"]) == (-8.0, -10.0, -6.0)
+    assert first["album_gain"] == second["album_gain"] and -10.0 < first["album_gain"] < -6.0
+    qid = queue["queue_id"]
+
+    # Tracks put in after one, in the order given; and one at the end.
+    added = await owner.post(
+        f"{base}/queues/{qid}/items",
+        json={
+            "rating_keys": [keys["Glory Box"], keys["Mysterons"]],
+            "after_item_id": first["item_id"],
+        },
+        headers=HEAD,
+    )
+    assert added.status_code == 200, added.text
+    last = await owner.post(
+        f"{base}/queues/{qid}/items", json={"rating_keys": [keys["A demo"]]}, headers=HEAD
+    )
+    assert last.status_code == 200, last.text
+    read = (await owner.get(f"{base}/queues/{qid}", headers=HEAD)).json()
+    assert _titles(read) == ["Paranoid Android", "Glory Box", "Mysterons", "Karma Police", "A demo"]
+    assert read["total"] == 5 and read["version"] > queue["version"]
+    ids = {i["title"]: i["item_id"] for i in read["items"]}
+
+    # Moved to the start, and taken out.
+    moved = await owner.post(
+        f"{base}/queues/{qid}/items/{ids['A demo']}/move",
+        json={"after_item_id": None},
+        headers=HEAD,
+    )
+    assert _titles(moved.json())[0] == "A demo"
+    gone = await owner.delete(f"{base}/queues/{qid}/items/{ids['Mysterons']}", headers=HEAD)
+    assert gone.status_code == 204
+    order = ["A demo", "Paranoid Android", "Glory Box", "Karma Police"]
+    assert _titles((await owner.get(f"{base}/queues/{qid}", headers=HEAD)).json()) == order
+
+    # The player says where it is: a shuffle leaves that track and those before it alone, and
+    # turning it off puts the queue back as it was.
+    told = await owner.post(
+        f"{base}/timeline",
+        json={
+            "queue_id": qid,
+            "item_id": ids["Paranoid Android"],
+            "rating_key": keys["Paranoid Android"],
+            "state": "playing",
+            "time_ms": 1000,
+            "duration_ms": 60000,
+        },
+        headers=HEAD,
+    )
+    assert told.status_code == 204, told.text
+    shuffled = (
+        await owner.post(f"{base}/queues/{qid}/shuffle", json={"shuffle": True}, headers=HEAD)
+    ).json()
+    assert shuffled["shuffled"] is True
+    assert shuffled["selected_item_id"] == ids["Paranoid Android"]
+    assert _titles(shuffled)[:2] == order[:2] and sorted(_titles(shuffled)) == sorted(order)
+    back = (
+        await owner.post(f"{base}/queues/{qid}/shuffle", json={"shuffle": False}, headers=HEAD)
+    ).json()
+    assert (_titles(back), back["shuffled"]) == (order, False)
+
+    # A queue shuffled from the start plays the track asked for first; what Plex alone has (a
+    # station) isn't here.
+    mixed = await owner.post(
+        f"{base}/queues",
+        json={
+            "kind": "songs",
+            "rating_keys": list(keys.values()),
+            "shuffle": True,
+            "start_rating_key": keys["Glory Box"],
+        },
+        headers=HEAD,
+    )
+    assert _titles(mixed.json())[0] == "Glory Box" and mixed.json()["total"] == len(keys)
+    station = await owner.post(
+        f"{base}/queues",
+        json={"kind": "station", "station": "/library/sections/1/stations/1"},
+        headers=HEAD,
+    )
+    assert station.status_code == 404
+
+    # A queue is its owner's: someone else's player doesn't get it.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    other = await friend.get(f"/api/servers/{theirs}/player/queues/{qid}", headers=HEAD)
+    assert other.status_code == 404

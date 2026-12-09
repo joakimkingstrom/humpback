@@ -2,9 +2,20 @@
 (plekstender.own_library): the code that asks "the server" for something gets it from
 Plekstender itself where it has it, and a plain "not there" where it doesn't (yet).
 
-So far it has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
+It has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
 found in the files (embedded, or cover.jpg and artist.jpg beside them) and kept under
-DATA_DIR. Everything else Plex would be asked (playing, rating, playlists on the server,
+DATA_DIR.
+
+It has the files: a track's `part_key` is `/own/part/<when the file changed>/<its path>`, and
+the file comes from the media service (plekstender.media), the one container that has the
+music folder, in byte ranges as Plex gives its files. So playing, converting and previews
+read it as they read a file from Plex.
+
+And it has the play queues (plekstender.own_queues), answered in the shape Plex answers in.
+What the player tells it (the timeline) only says which item is playing so far: counting
+plays is still to come.
+
+Everything else Plex would be asked (rating, playlists on the server, its stations and mixes,
 what sounds alike) answers as a server that doesn't have it, which every caller already
 copes with: it's what a Plex server that's away looks like."""
 
@@ -19,7 +30,9 @@ from typing import Any
 import httpx
 from PIL import Image
 
+from plekstender import media, own_queues
 from plekstender.config import Settings
+from plekstender.db import get_sessionmaker
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
@@ -27,15 +40,26 @@ from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
 FULL = 1000  # from this size up, a picture is given as large as it's kept
+PART = re.compile(r"^/own/part/\d+(/.+)$")
 
 
 def thumb(sha1: str) -> str:
     return f"/own/{sha1}"
 
 
+def part_key(file_path: str, mtime: float) -> str:
+    """A track's file, as its `part_key`: the file's path as the media service sees it, and
+    when it last changed (so what's kept of it, a converted copy, is made again when it does)."""
+    return f"/own/part/{int(mtime)}/{file_path.lstrip('/')}"
+
+
 class OwnClient(PlexServerClient):
-    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+    def __init__(
+        self, settings: Settings, http: httpx.AsyncClient, server_id: int = 0, user_id: int = 0
+    ) -> None:
         super().__init__(settings, http, "", "")
+        self._server_id = server_id
+        self._user_id = user_id
 
     async def _request(self, path: str, **_: Any) -> httpx.Response:
         raise PlexError("This library isn't on a Plex server", 404)
@@ -68,3 +92,84 @@ class OwnClient(PlexServerClient):
                 return picture.size
         except Exception as exc:  # Pillow raises many kinds for broken images
             raise PlexError("not an image Plekstender can read") from exc
+
+    # --- the files ------------------------------------------------------------------------
+
+    def stream_part(
+        self, part_key: str, *, byte_range: str | None = None, player: str | None = None
+    ) -> Any:
+        """The track's file from the media service, as a streaming response (an async context
+        manager), whole or the bytes `byte_range` (a Range header) asks for."""
+        found = PART.match(part_key)
+        if not found or ".." in part_key:
+            raise PlexError("not a music file's path")
+        headers = {"Accept-Encoding": "identity"}
+        if byte_range:
+            headers["Range"] = byte_range
+        return self._http.stream(
+            "GET",
+            media.signed_url(self._settings, found[1]),
+            headers=headers,
+            timeout=httpx.Timeout(60.0, connect=10.0),
+            follow_redirects=False,
+        )
+
+    # --- play queues (plekstender.own_queues) -----------------------------------------------
+
+    async def create_play_queue(
+        self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            made = await own_queues.create(
+                db, self._server_id, self._user_id, uri, shuffle=shuffle, start_key=start_key
+            )
+            await db.commit()
+            return made
+
+    async def play_queue(
+        self, queue_id: int, *, center: int | None = None, window: int = 30, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            return await own_queues.read(
+                db, self._server_id, self._user_id, queue_id, center=center, window=window
+            )
+
+    async def play_queue_add(
+        self, queue_id: int, uri: str, *, after: int | None = None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.add(
+                db, self._server_id, self._user_id, queue_id, uri, after=after
+            )
+            await db.commit()
+            return out
+
+    async def play_queue_move(
+        self, queue_id: int, item_id: int, *, after: int | None, player: str
+    ) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.move(
+                db, self._server_id, self._user_id, queue_id, item_id, after=after
+            )
+            await db.commit()
+            return out
+
+    async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
+        async with get_sessionmaker()() as db:
+            out = await own_queues.shuffle(db, self._server_id, self._user_id, queue_id, on)
+            await db.commit()
+            return out
+
+    async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
+        async with get_sessionmaker()() as db:
+            await own_queues.remove(db, self._server_id, self._user_id, queue_id, item_id)
+            await db.commit()
+
+    async def timeline(self, params: dict[str, Any], *, player: str) -> None:
+        """What the player is doing. So far only which item is playing is taken from it."""
+        queue_id, item_id = params.get("playQueueID"), params.get("playQueueItemID")
+        if not isinstance(queue_id, int) or not isinstance(item_id, int):
+            return
+        async with get_sessionmaker()() as db:
+            await own_queues.select_item(db, self._server_id, self._user_id, queue_id, item_id)
+            await db.commit()

@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     searxng_url: str | None = None
     # Writable directory for downloaded fonts, uploads and exports.
     data_dir: Path = Path("data")
+    # The media service (`plekstender media`, compose's `media`): where the web app asks it for
+    # the music files of a library of Plekstender's own, the port it listens on, and the folder
+    # it hands files from (its mount of the music folder).
+    media_url: str = "http://media:8081"
+    media_port: int = 8081
+    media_root: Path = Path("/music")
     # plek-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
     # worker mounts read-only). Nothing is read when it isn't there.
     sonic_db: Path = Path("/sonic/sonic.db")

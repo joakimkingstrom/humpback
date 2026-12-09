@@ -209,6 +209,7 @@ def _read(root: Path, item: Found, data_dir: Path) -> dict[str, Any]:
         return {
             "format": None,
             "duration_ms": None,
+            "audio": None,
             "tags": {},
             "has_cover": False,
             "cover": None,
@@ -527,6 +528,7 @@ async def _scan(db: AsyncSession, scan: FileScan, server: PlexServer, root: Path
                 "mtime": f.mtime,
                 "format": info["format"],
                 "duration_ms": info["duration_ms"],
+                "audio": info["audio"],
                 "tags": info["tags"],
                 "has_cover": info["has_cover"],
                 "cover": info["cover"],
