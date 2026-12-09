@@ -67,6 +67,9 @@ class Decoded:
     codec: str
     truncated: bool
     tags: dict[str, str] = field(default_factory=dict)
+    # Only a stretch from the middle was read (`decode(middle=…)`): the sound and the
+    # measurements are of that stretch, the duration and the identity of the whole file.
+    excerpt: bool = False
 
     def tag(self, names: tuple[str, ...]) -> str | None:
         for name in names:
@@ -122,8 +125,26 @@ def quick_id(path: Path) -> str | None:
     return f"flac-md5:{md5}" if md5 else None
 
 
-def decode(path: Path) -> Decoded:
-    """Read one file. Raises Unreadable when there's nothing to analyse."""
+# A file must be this much longer than the stretch asked for, for only the stretch to be read.
+EXCERPT_MARGIN_S = 30.0
+
+
+def decode(path: Path, middle: float | None = None) -> Decoded:
+    """Read one file. Raises Unreadable when there's nothing to analyse.
+
+    With `middle`, only that many seconds from the middle of the track are decoded, when the
+    file says how long it is and is a good deal longer than that (else all of it, as without).
+    The identity is still of the whole file: a FLAC carries it in its header, and for the rest
+    every packet is read (which costs little) though only the stretch's are decoded."""
+    if middle:
+        try:
+            return _decode(path, middle)
+        except Unreadable:
+            pass  # (odd timestamps, a damaged middle: read it the plain way)
+    return _decode(path, None)
+
+
+def _decode(path: Path, middle: float | None) -> Decoded:
     try:
         container = av.open(str(path))
     except (av.error.FFmpegError, OSError, ValueError) as e:
@@ -149,6 +170,11 @@ def decode(path: Path) -> Decoded:
         parts16: list[Floats] = []
         seconds = 0.0
         truncated = False
+        length = float(stream.duration * stream.time_base) if stream.duration else 0.0
+        md5 = flac_md5(path)
+        stretch: tuple[float, float] | None = None
+        if middle and length > middle + EXCERPT_MARGIN_S:
+            stretch = ((length - middle) / 2, (length + middle) / 2)
 
         def front(frame: av.AudioFrame) -> Floats:
             """The frame as (samples, 2): mono doubled, surround's front left and right."""
@@ -167,11 +193,22 @@ def decode(path: Path) -> Decoded:
                 parts16.append(front(out).mean(axis=1))
 
         try:
+            if stretch and md5:
+                # (The identity is in the header: go straight to the stretch.)
+                container.seek(int(stretch[0] / stream.time_base), stream=stream)
             for packet in container.demux(stream):
-                if packet.size:
+                if packet.size and not (stretch and md5):
                     digest.update(bytes(packet))
                 if truncated:
                     continue  # still hashing the rest: the identity is of the whole file
+                if stretch and packet.pts is not None:
+                    at = float(packet.pts * packet.time_base)
+                    if at >= stretch[1]:
+                        if md5:
+                            break
+                        continue
+                    if at < stretch[0]:
+                        continue
                 for frame in packet.decode():
                     take(cast(av.AudioFrame, frame))
                 if seconds >= MAX_SECONDS:
@@ -181,11 +218,11 @@ def decode(path: Path) -> Decoded:
             if seconds < 1.0:
                 raise Unreadable(str(e)) from e
             # A damaged ending: analyse what could be read.
-        length = float(stream.duration * stream.time_base) if stream.duration else 0.0
 
     if not parts48 or seconds < 1.0:
         raise Unreadable("less than a second of audio")
-    md5 = flac_md5(path)
+    if stretch and not seconds <= middle * 1.5:  # type: ignore[operator]
+        raise Unreadable("the stretch couldn't be found")  # (no timestamps: read it all)
     return Decoded(
         audio_id=f"flac-md5:{md5}" if md5 else f"packets-sha256:{digest.hexdigest()}",
         mono16=np.concatenate(parts16),
@@ -197,4 +234,5 @@ def decode(path: Path) -> Decoded:
         codec=str(context.name),
         truncated=truncated,
         tags=tags,
+        excerpt=stretch is not None,
     )

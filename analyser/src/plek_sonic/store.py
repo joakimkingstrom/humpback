@@ -20,6 +20,15 @@ FORMAT = 1
 # analysed with an older one are analysed again.
 ANALYSIS_VERSION = 1
 
+# How much of a track an analysis heard (see plek_sonic.analyse): each level gives everything
+# the one before it does, so a track analysed at one needn't be done again for a lower one.
+LEVELS = ("quick", "good", "thorough")
+
+
+def at_least(level: str) -> tuple[str, ...]:
+    """The levels that are as good as this one, or better."""
+    return LEVELS[LEVELS.index(level) :]
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -35,7 +44,8 @@ CREATE TABLE IF NOT EXISTS tracks (
     release_mbid TEXT,
     acoustid TEXT,
     analysis_version INTEGER NOT NULL,
-    analysed_at TEXT NOT NULL
+    analysed_at TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'thorough'
 );
 CREATE INDEX IF NOT EXISTS tracks_recording ON tracks (recording_mbid);
 CREATE TABLE IF NOT EXISTS files (
@@ -104,6 +114,7 @@ class Analysis:
     styles: list[tuple[str, float]] = field(default_factory=list)
     # kind → (model, array): one row per track, or one per ten-second window.
     vectors: dict[str, tuple[str, Floats]] = field(default_factory=dict)
+    level: str = "thorough"
 
 
 def _now() -> str:
@@ -128,6 +139,11 @@ class Store:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.db = sqlite3.connect(path)
             self.db.executescript(_SCHEMA)
+            # (A file from before there were levels: all of it was analysed thoroughly.)
+            if "level" not in {row[1] for row in self.db.execute("PRAGMA table_info(tracks)")}:
+                self.db.execute(
+                    "ALTER TABLE tracks ADD COLUMN level TEXT NOT NULL DEFAULT 'thorough'"
+                )
             self.db.execute(
                 "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'plek-sonic')",
                 (str(FORMAT),),
@@ -143,14 +159,16 @@ class Store:
 
     # --- what's already known -------------------------------------------------------
 
-    def known_files(self) -> dict[str, tuple[int, float]]:
-        """path → (size, mtime) of every file whose audio has a current analysis."""
+    def known_files(self, level: str = "quick") -> dict[str, tuple[int, float]]:
+        """path → (size, mtime) of every file whose audio has a current analysis, at this
+        level or a better one."""
+        good = at_least(level)
         rows = self.db.execute(
-            "SELECT f.path, f.size, f.mtime FROM files f JOIN tracks t USING (audio_id) "
+            "SELECT f.path, f.size, f.mtime, t.level FROM files f JOIN tracks t USING (audio_id) "
             "WHERE t.analysis_version = ?",
             (ANALYSIS_VERSION,),
         )
-        return {path: (size, mtime) for path, size, mtime in rows}
+        return {path: (size, mtime) for path, size, mtime, at in rows if at in good}
 
     def failed_files(self) -> dict[str, tuple[int, float]]:
         return {
@@ -158,14 +176,12 @@ class Store:
             for path, size, mtime in self.db.execute("SELECT path, size, mtime FROM failures")
         }
 
-    def is_current(self, audio_id: str) -> bool:
-        return (
-            self.db.execute(
-                "SELECT 1 FROM tracks WHERE audio_id = ? AND analysis_version = ?",
-                (audio_id, ANALYSIS_VERSION),
-            ).fetchone()
-            is not None
-        )
+    def is_current(self, audio_id: str, level: str = "quick") -> bool:
+        found = self.db.execute(
+            "SELECT level FROM tracks WHERE audio_id = ? AND analysis_version = ?",
+            (audio_id, ANALYSIS_VERSION),
+        ).fetchone()
+        return found is not None and found[0] in at_least(level)
 
     # --- writing --------------------------------------------------------------------
 
@@ -185,13 +201,14 @@ class Store:
     def save(self, a: Analysis) -> None:
         db = self.db
         db.execute(
-            "INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO tracks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (audio_id) DO UPDATE SET duration_s = excluded.duration_s, "
             "sample_rate = excluded.sample_rate, channels = excluded.channels, "
             "codec = excluded.codec, truncated = excluded.truncated, "
             "recording_mbid = excluded.recording_mbid, track_mbid = excluded.track_mbid, "
             "release_mbid = excluded.release_mbid, acoustid = excluded.acoustid, "
-            "analysis_version = excluded.analysis_version, analysed_at = excluded.analysed_at",
+            "analysis_version = excluded.analysis_version, analysed_at = excluded.analysed_at, "
+            "level = excluded.level",
             (
                 a.audio_id,
                 a.duration_s,
@@ -205,6 +222,7 @@ class Store:
                 a.acoustid,
                 ANALYSIS_VERSION,
                 _now(),
+                a.level,
             ),
         )
         for table in ("measures", "styles", "vectors"):
@@ -329,3 +347,10 @@ class Store:
             "files": one("SELECT count(*) FROM files"),
             "failures": one("SELECT count(*) FROM failures"),
         }
+
+    def levels(self) -> dict[str, int]:
+        """How many tracks are analysed at each level (a file from before there were levels:
+        all thorough)."""
+        if "level" not in {row[1] for row in self.db.execute("PRAGMA table_info(tracks)")}:
+            return {"thorough": self.counts()["tracks"]}
+        return dict(self.db.execute("SELECT level, count(*) FROM tracks GROUP BY level"))

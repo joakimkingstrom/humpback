@@ -74,8 +74,8 @@ class FakeAnalyser:
             values={"aggressive": 0.25},
         )
 
-    def clap(self, mono48: Floats) -> Floats:
-        windows = max(1, len(mono48) // 480000)
+    def clap(self, mono48: Floats, every: int = 1) -> Floats:
+        windows = len(range(0, max(1, len(mono48) // 480000), every))
         out = np.ones((windows, 512), np.float32)
         out[:, 0] = float(np.abs(mono48).mean()) * 100
         return out / np.linalg.norm(out, axis=1, keepdims=True)

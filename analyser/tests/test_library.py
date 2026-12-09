@@ -258,3 +258,140 @@ def test_the_real_models_on_a_made_up_sound(tmp_path: Path) -> None:
     (audio_id,) = s.paths()
     assert 0 <= float(s.measures(audio_id)["relaxed"]) <= 1  # type: ignore[arg-type]
     assert s.vectors("clap_windows")[1][0].shape == (3, 512)
+
+
+def _levels(db: Path) -> dict[str, int]:
+    s = store.Store(db, readonly=True)
+    try:
+        return s.levels()
+    finally:
+        s.close()
+
+
+def test_levels_go_up_and_never_down(music: Path, tmp_path: Path, analyser: FakeAnalyser) -> None:
+    db = tmp_path / "sonic.db"
+    first = run(music, db, analyser, level="quick")
+    assert (first.analysed, first.failed) == (2, 1) and _levels(db) == {"quick": 2}
+    s = store.Store(db, readonly=True)
+    # Quick: the numbers for comparing tracks, and nothing for each ten seconds.
+    assert len(s.vectors("clap")[0]) == 2 and s.vectors("clap_windows")[0] == []
+    s.close()
+    assert run(music, db, analyser, level="quick").analysed == 0
+
+    # A better level is asked for: done again. A lower one afterwards: nothing to do.
+    better = run(music, db, analyser, level="good")
+    assert (better.analysed, better.known) == (2, 1) and _levels(db) == {"good": 2}
+    assert run(music, db, analyser, level="quick").analysed == 0
+    assert run(music, db, analyser, level="good").analysed == 0
+    assert run(music, db, analyser).analysed == 2 and _levels(db) == {"thorough": 2}
+    assert run(music, db, analyser, level="good").analysed == 0
+    with pytest.raises(ValueError, match="no such level"):
+        from plek_sonic.analyse import analyse_file
+
+        analyse_file(music / "Artist" / "Album" / "01 A.flac", analyser, "sloppy")  # type: ignore[arg-type]
+
+
+def test_good_keeps_a_row_for_every_ten_seconds(tmp_path: Path, analyser: FakeAnalyser) -> None:
+    from plek_sonic.analyse import analyse_file
+
+    write_flac(tmp_path / "long.flac", tone(440, 47, 44100))
+    thorough = analyse_file(tmp_path / "long.flac", analyser)  # type: ignore[arg-type]
+    good = analyse_file(tmp_path / "long.flac", analyser, "good")  # type: ignore[arg-type]
+    quick = analyse_file(tmp_path / "long.flac", analyser, "quick")  # type: ignore[arg-type]
+    assert thorough.vectors["clap_windows"][1].shape == good.vectors["clap_windows"][1].shape
+    assert "clap_windows" not in quick.vectors
+    assert "start_s" in good.measures and (good.level, quick.level) == ("good", "quick")
+
+
+def test_the_middle_of_a_long_track_at_the_quick_level(
+    tmp_path: Path, analyser: FakeAnalyser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from plek_sonic import analyse, audio
+
+    monkeypatch.setattr(analyse, "QUICK_SECONDS", 4.0)
+    monkeypatch.setattr(audio, "EXCERPT_MARGIN_S", 2.0)
+    write_flac(tmp_path / "long.flac", tone(440, 20, 44100))
+    quick = analyse.analyse_file(tmp_path / "long.flac", analyser, "quick")  # type: ignore[arg-type]
+    # The whole track's length; where it starts and ends isn't known from the middle of it.
+    assert quick.duration_s == pytest.approx(20.0, abs=0.2)
+    assert "loudness_lufs" in quick.measures and "start_s" not in quick.measures
+
+
+def test_a_file_from_before_levels_is_all_thorough(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser
+) -> None:
+    db = tmp_path / "sonic.db"
+    run(music, db, analyser)
+    con = sqlite3.connect(db)
+    con.execute("ALTER TABLE tracks DROP COLUMN level")
+    con.commit()
+    con.close()
+    assert _levels(db) == {"thorough": 2}  # (read as it is)
+    assert run(music, db, analyser).analysed == 0  # (opened for writing: the column is added)
+    assert _levels(db) == {"thorough": 2}
+
+
+def test_quick_first_and_the_settings_file(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    db = tmp_path / "out" / "sonic.db"
+    jobs: list[int] = []
+
+    def stand_in(*a: object, **k: object):  # type: ignore[no-untyped-def]
+        jobs.append(k["jobs"])  # type: ignore[arg-type]
+        return analyse_folder(*a, **k | {"analyser": analyser})  # type: ignore[arg-type]
+
+    monkeypatch.setattr(cli, "analyse_folder", stand_in)
+    monkeypatch.setenv("PLEK_SONIC_JOBS", "2")
+    # Everything quickly, then thoroughly, in one go.
+    assert cli.main(["--db", str(db), "analyse", str(music), "--quiet", "--quick-first"]) == 0
+    out = capsys.readouterr().out
+    assert out.index("2 analysed (quick)") < out.index("2 analysed (thorough)")
+    assert _levels(db) == {"thorough": 2} and jobs == [2, 2]
+    assert cli.main(["--db", str(db), "stats"]) == 0
+    assert "thorough 2" in capsys.readouterr().out
+
+    # The settings file beside the results says otherwise, and is read at every look; the
+    # command line still has the last word.
+    (db.parent / "settings.json").write_text('{"jobs": 3, "level": "good", "quick_first": false}')
+    write_flac(music / "Artist" / "Album" / "06 New.flac", tone(550, 12, 44100))
+    assert cli.main(["--db", str(db), "analyse", str(music), "--quiet"]) == 0
+    assert "1 analysed (good)" in capsys.readouterr().out and jobs[-1] == 3
+    assert cli.main(["--db", str(db), "analyse", str(music), "--quiet", "--jobs", "1"]) == 0
+    assert jobs[-1] == 1
+    (db.parent / "settings.json").write_text("not json")
+    assert cli.main(["--db", str(db), "analyse", str(music), "--quiet"]) == 0
+    assert jobs[-1] == 2  # (unreadable: as if it weren't there)
+
+
+def test_watching_does_the_better_level_a_round_at_a_time(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    db = tmp_path / "sonic.db"
+    monkeypatch.setattr(
+        cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
+    )
+    monkeypatch.setattr(cli, "ROUND", 1)
+    naps: list[float] = []
+
+    def nap(seconds: float) -> None:
+        naps.append(seconds)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", nap)
+    argv = ["--db", str(db), "watch", str(music), "--no-words", "--quiet", "--quick-first"]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    # Both at the quick level first; then one a round, looking for new music in between,
+    # and no rest until there's nothing left to do.
+    assert out.count("2 analysed (quick)") == 1 and out.count("1 analysed (thorough)") == 2
+    assert "1 still to do at this level" in out and len(naps) == 1
+    assert _levels(db) == {"thorough": 2}

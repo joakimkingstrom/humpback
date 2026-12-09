@@ -1,5 +1,20 @@
 """Analysing a folder of music: find what's new, analyse it on several cores, write it down.
 
+Three levels, for how much of each track is heard (`level`):
+
+- quick: about a minute and a half from the middle of the track, and CLAP on every other ten
+  seconds of that. Enough for what the track sounds like as a whole (the numbers for
+  comparing, the styles, the moods), in about two fifths of the time. The measurements are of
+  that stretch, so loudness and the rest are close rather than exact; where the sound starts
+  and ends isn't known, and nothing is kept for each ten seconds.
+- good: the whole track, and CLAP on every other ten seconds (the ten seconds between take
+  their neighbour's numbers). Everything, with half the detail along the track, in about
+  four fifths of the time.
+- thorough: everything, every ten seconds.
+
+A track analysed at one level is done again when a better one is asked for, never for a
+lower one.
+
 The models run in worker processes, one track per core (more cores on one track hardly
 help). Only this process writes to the results file, so it's safe on a network share, where
 SQLite can't have several writers.
@@ -23,9 +38,11 @@ from pathlib import Path
 import numpy as np
 
 from plek_sonic import audio, measure, mel, models
-from plek_sonic.store import Analysis, Store
+from plek_sonic.store import LEVELS, Analysis, Store
 
 TOP_STYLES = 10
+# The quick level's stretch from the middle of the track.
+QUICK_SECONDS = 90.0
 # A worker is replaced after this many tracks, so memory it no longer needs goes back.
 TRACKS_PER_WORKER = 200
 # Workers dying this many times with nothing analysed in between: give up (and say so).
@@ -34,22 +51,38 @@ DEATHS_IN_A_ROW = 3
 _analyser: models.Analyser | None = None
 
 
-def analyse_file(path: Path, analyser: models.Analyser) -> Analysis:
-    """Everything about one file. Raises audio.Unreadable."""
-    decoded = audio.decode(path)
+def analyse_file(path: Path, analyser: models.Analyser, level: str = "thorough") -> Analysis:
+    """Everything about one file, at a level (see the module's notes). Raises
+    audio.Unreadable."""
+    if level not in LEVELS:
+        raise ValueError(f"no such level: {level}")
+    decoded = audio.decode(path, middle=QUICK_SECONDS if level == "quick" else None)
     frames = mel.effnet_mel(decoded.mono16)
     effnet = analyser.effnet(frames)
-    windows = analyser.clap(decoded.mono48)
-    overall = windows.mean(axis=0)
+    heard = analyser.clap(decoded.mono48, 1 if level == "thorough" else 2)
+    overall = heard.mean(axis=0)
 
     measures: dict[str, float | str] = {
         **effnet.values,
         **decoded.stats.results(),
         **measure.spectrum_measures(decoded.mono48, decoded.sample_rate),
         **measure.key(decoded.mono16),
-        **measure.bounds(decoded.mono48),
+        # (Where the sound starts and ends can't be told from a stretch of the middle.)
+        **({} if decoded.excerpt else measure.bounds(decoded.mono48)),
         **measure.rhythm(frames),
     }
+    vectors = {
+        "effnet": (models.EFFNET, effnet.embedding),
+        "effnet_track": (models.EFFNET_TRACK, effnet.track_embedding),
+        "styles": (models.EFFNET, effnet.styles),
+        "clap": (models.CLAP, overall / np.linalg.norm(overall)),
+    }
+    if level == "thorough":
+        vectors["clap_windows"] = (models.CLAP, heard)
+    elif level == "good":
+        # One row for every ten seconds, as always: those not heard repeat the one before.
+        count = len(models.clap_starts(len(decoded.mono48)))
+        vectors["clap_windows"] = (models.CLAP, np.repeat(heard, 2, axis=0)[:count])
     top = np.argsort(effnet.styles)[::-1][:TOP_STYLES]
     return Analysis(
         audio_id=decoded.audio_id,
@@ -64,13 +97,8 @@ def analyse_file(path: Path, analyser: models.Analyser) -> Analysis:
         acoustid=decoded.acoustid,
         measures=measures,
         styles=[(analyser.style_names[i], float(effnet.styles[i])) for i in top],
-        vectors={
-            "effnet": (models.EFFNET, effnet.embedding),
-            "effnet_track": (models.EFFNET_TRACK, effnet.track_embedding),
-            "styles": (models.EFFNET, effnet.styles),
-            "clap": (models.CLAP, overall / np.linalg.norm(overall)),
-            "clap_windows": (models.CLAP, windows),
-        },
+        vectors=vectors,
+        level=level,
     )
 
 
@@ -84,10 +112,10 @@ def _start_worker(folder: str | None) -> None:
     _analyser = models.Analyser(Path(folder) if folder else None, download=False)
 
 
-def _work(path: str) -> Analysis | str:
+def _work(path: str, level: str = "thorough") -> Analysis | str:
     assert _analyser is not None
     try:
-        return analyse_file(Path(path), _analyser)
+        return analyse_file(Path(path), _analyser, level)
     except audio.Unreadable as e:
         return f"unreadable: {e}"
     except Exception as e:
@@ -137,15 +165,16 @@ def analyse_folder(
     retry_failed: bool = False,
     report: Callable[[Progress, str], None] | None = None,
     analyser: models.Analyser | None = None,
+    level: str = "thorough",
 ) -> Progress:
-    """Analyse what's new or changed under `folder`. Safe to stop and run again: each track
-    is written as it's done.
+    """Analyse what's new or changed under `folder`, and what was analysed at a lower level
+    than `level`. Safe to stop and run again: each track is written as it's done.
 
     Given an `analyser`, the work is done here, one track at a time, instead of in worker
     processes (for a caller that already has the models loaded, and for the tests)."""
     progress = Progress()
     started = time.monotonic()
-    known = store.known_files()
+    known = store.known_files(level)
     failed = {} if retry_failed else store.failed_files()
     seen: set[str] = set()
     todo: list[tuple[Path, int, float]] = []
@@ -193,7 +222,7 @@ def analyse_folder(
         run that's every file there is.)"""
         path, size, mtime = item
         quick = audio.quick_id(path)
-        if not quick or not store.is_current(quick):
+        if not quick or not store.is_current(quick, level):
             return False
         store.link(str(path), size, mtime, quick)
         progress.moved += 1
@@ -204,7 +233,7 @@ def analyse_folder(
         _analyser = analyser
         for item in todo:
             if not moved(item):
-                record(item, _work(str(item[0])))
+                record(item, _work(str(item[0]), level))
             store.commit()
         progress.seconds = time.monotonic() - started
         return progress
@@ -233,7 +262,7 @@ def analyse_folder(
                 if queued is None:
                     break
                 if not moved(queued):
-                    running[pool.submit(_work, str(queued[0]))] = queued
+                    running[pool.submit(_work, str(queued[0]), level)] = queued
             if not running:
                 break
             done, _ = wait(running, return_when=FIRST_COMPLETED)

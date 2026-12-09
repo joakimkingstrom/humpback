@@ -165,6 +165,15 @@ class EffnetResult:
     values: dict[str, float]  # the classifiers: 0–1 each
 
 
+def clap_starts(samples: int) -> list[int]:
+    """Where each ten-second window of a track this long (at 48 kHz) starts."""
+    size = mel.CLAP_WINDOW
+    starts = list(range(0, max(1, samples - size + 1), size))
+    if samples - (starts[-1] + size) >= size // 2:
+        starts.append(starts[-1] + size)
+    return starts
+
+
 class Analyser:
     """The models, loaded once (about a second), then run on track after track."""
 
@@ -221,13 +230,12 @@ class Analyser:
             values=values,
         )
 
-    def clap(self, mono48: Floats) -> Floats:
+    def clap(self, mono48: Floats, every: int = 1) -> Floats:
         """CLAP's numbers for every ten seconds of the track: (windows, 512), each of length
-        one. An ending of five seconds or more counts as a window of its own."""
+        one. An ending of five seconds or more counts as a window of its own. With `every`
+        2, only every other ten seconds is heard (the first, the third…): half the work."""
         size = mel.CLAP_WINDOW
-        starts = list(range(0, max(1, len(mono48) - size + 1), size))
-        if len(mono48) - (starts[-1] + size) >= size // 2:
-            starts.append(starts[-1] + size)
+        starts = clap_starts(len(mono48))[::every]
         out = []
         for i in range(0, len(starts), 8):
             features = np.stack([mel.clap_mel(mono48[s : s + size]) for s in starts[i : i + 8]])

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import signal
 import sys
@@ -14,7 +15,7 @@ import numpy as np
 from plek_sonic import __version__, instruments, models
 from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from plek_sonic.search import ask, similar
-from plek_sonic.store import Store
+from plek_sonic.store import LEVELS, Store
 
 
 def _db(args: argparse.Namespace, folder: Path | None = None) -> Path:
@@ -52,10 +53,35 @@ def _free_memory() -> int | None:
     return None
 
 
+# Beside the results file: what whoever runs the analyser as a service wants of it, read at
+# every look, so it can be changed while it runs (by hand, or by a program such as
+# Plekstender). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
+SETTINGS_FILE = "settings.json"
+# With "quick first", this many tracks are done at the better level between looks for new
+# music, so a new album never waits for the whole library's second round.
+ROUND = 500
+
+
+def _settings(args: argparse.Namespace) -> dict[str, object]:
+    """The settings file's choices (nothing when there's none, or it can't be read)."""
+    try:
+        folder = Path(args.folder).resolve() if getattr(args, "folder", None) else None
+        found = json.loads((_db(args, folder).parent / SETTINGS_FILE).read_text())
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 def _jobs(args: argparse.Namespace) -> int:
-    """How many tracks at once: as asked, else PLEK_SONIC_JOBS, else half the cores, or
-    fewer when there isn't the memory for that many."""
-    asked = args.jobs or int(os.environ.get("PLEK_SONIC_JOBS") or 0)
+    """How many tracks at once: as asked on the command line, else the settings file's, else
+    PLEK_SONIC_JOBS, else half the cores, or fewer when there isn't the memory for that
+    many."""
+    chosen = _settings(args).get("jobs")
+    asked = (
+        args.jobs
+        or (chosen if isinstance(chosen, int) and not isinstance(chosen, bool) else 0)
+        or int(os.environ.get("PLEK_SONIC_JOBS") or 0)
+    )
     if asked > 0:
         return asked
     jobs = max(1, (os.cpu_count() or 2) // 2)
@@ -63,12 +89,45 @@ def _jobs(args: argparse.Namespace) -> int:
     return jobs if free is None else max(1, min(jobs, free // WORKER_MEMORY))
 
 
+def _level(args: argparse.Namespace) -> str:
+    """The level to analyse at: as asked on the command line, else the settings file's, else
+    PLEK_SONIC_LEVEL, else thorough."""
+    for asked in (args.level, _settings(args).get("level"), os.environ.get("PLEK_SONIC_LEVEL")):
+        if asked in LEVELS:
+            return str(asked)
+    return "thorough"
+
+
+def _quick_first(args: argparse.Namespace) -> bool:
+    """Whether everything gets the quick level before anything gets a better one."""
+    chosen = _settings(args).get("quick_first")
+    if args.quick_first or chosen is True:
+        return True
+    env = (os.environ.get("PLEK_SONIC_QUICK_FIRST") or "").lower() in ("1", "true", "yes")
+    return env and chosen is not False
+
+
 def _analyse(args: argparse.Namespace) -> int:
+    """Analyse the folder at the level asked for. With "quick first" and a better level
+    asked for: everything new at the quick level, then the better one."""
+    level = _level(args)
+    if _quick_first(args) and level != "quick":
+        code = _analyse_at(args, "quick", None)
+        if code != 0:
+            return code
+        # (Watching: a round of the better level at a time. Its `more` says to look again
+        # straight away.)
+        return _analyse_at(args, level, ROUND if getattr(args, "rounds", False) else None)
+    return _analyse_at(args, level, None)
+
+
+def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     folder = Path(args.folder).resolve()
     if not folder.is_dir():
         sys.exit(f"{folder} isn't a folder.")
     store = Store(_db(args, folder))
     jobs = _jobs(args)
+    limit = args.limit if most is None else most
 
     def report(p: Progress, what: str) -> None:
         done = p.analysed + p.failed
@@ -84,9 +143,10 @@ def _analyse(args: argparse.Namespace) -> int:
             store,
             jobs=jobs,
             models_folder=_models(args),
-            limit=args.limit,
+            limit=limit,
             retry_failed=args.retry_failed,
             report=report,
+            level=level,
         )
     except WorkersKeepDying as stuck:
         # (What's analysed is kept. As a service, the next look tries again.)
@@ -100,10 +160,13 @@ def _analyse(args: argparse.Namespace) -> int:
         store.close()
     if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
         return 0  # (watching: a look that found nothing new says nothing)
+    left = max(0, p.todo - p.analysed - p.failed) if most is not None else 0
+    args.more = left > 0
     print(
         f"{'Stopped' if p.stopped else 'Done'} in {_time(p.seconds)}: {p.found} files, "
-        f"{p.analysed} analysed, {p.known} already known, {p.moved} moved or retagged, "
-        f"{p.failed} couldn't be read, {p.removed} no longer there."
+        f"{p.analysed} analysed ({level}), {p.known} already known, {p.moved} moved or "
+        f"retagged, {p.failed} couldn't be read, {p.removed} no longer there"
+        + (f", {left} still to do at this level." if left else ".")
     )
     return 130 if p.stopped else 0
 
@@ -131,6 +194,7 @@ def _watch(args: argparse.Namespace) -> int:
     service. Stops cleanly when told to (what's been analysed is kept)."""
     signal.signal(signal.SIGTERM, _stop)
     args.limit, args.retry_failed, args.only_news, runs = None, False, False, 0
+    args.rounds, args.more = True, False
     try:
         while True:
             # Files that couldn't be read get another try once a day or so, not every time.
@@ -148,6 +212,9 @@ def _watch(args: argparse.Namespace) -> int:
                 return 0
             runs += 1
             args.only_news = True  # (after the first look)
+            if args.more:
+                args.more = False
+                continue  # (more to do at the better level: look for new music, and go on)
             time.sleep(args.every * 60)
     except KeyboardInterrupt:
         return 0
@@ -200,6 +267,9 @@ def _stats(args: argparse.Namespace) -> int:
     store = Store(_db(args), readonly=True)
     for name, count in store.counts().items():
         print(f"{name:10} {count}")
+    for level in LEVELS:
+        if count := store.levels().get(level, 0):
+            print(f"  {level:8} {count}")
     return 0
 
 
@@ -219,6 +289,18 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--jobs", type=int, help="tracks at once (default: half the cores)")
     c.add_argument("--limit", type=int, help="stop after this many tracks")
     c.add_argument("--retry-failed", action="store_true", help="try unreadable files again")
+    c.add_argument(
+        "--level",
+        choices=LEVELS,
+        help="how much of each track is heard: quick (a stretch from the middle: about two "
+        "fifths of the time), good (all of it, less detail along the track: about four "
+        "fifths) or thorough (everything; the default)",
+    )
+    c.add_argument(
+        "--quick-first",
+        action="store_true",
+        help="everything at the quick level first, then at the level asked for",
+    )
     c.add_argument("--quiet", action="store_true", help="only the summary")
     c.set_defaults(run=_analyse)
 
@@ -226,6 +308,18 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("folder")
     c.add_argument("--jobs", type=int, help="tracks at once (default: half the cores)")
     c.add_argument("--every", type=float, default=60, help="minutes between looks (default: 60)")
+    c.add_argument(
+        "--level",
+        choices=LEVELS,
+        help="how much of each track is heard: quick (a stretch from the middle: about two "
+        "fifths of the time), good (all of it, less detail along the track: about four "
+        "fifths) or thorough (everything; the default)",
+    )
+    c.add_argument(
+        "--quick-first",
+        action="store_true",
+        help="everything at the quick level first, then at the level asked for",
+    )
     c.add_argument(
         "--no-words",
         action="store_true",
