@@ -44,7 +44,7 @@ TEXT_FIELDS = (
 )  # fmt: skip
 LIST_FIELDS = ("genre",)
 # Bumped when more fields are read: the next scan re-reads every file once.
-READER = 7
+READER = 8
 # The reader version that started describing embedded covers.
 COVERS_READER = 4
 # The fields each reader version added: a file read by an older reader may have them without
@@ -56,6 +56,7 @@ ADDED = {
     5: frozenset({"label", "catalognumber", "barcode"}),  # and MP4 composers
     6: frozenset(),  # the kind of lyrics in the tags (not a tag field)
     7: frozenset({"originalartist"}),  # whose song a cover is
+    8: frozenset(),  # how the sound is stored (not a tag field)
 }
 # The reader version that started noting the kind of lyrics in the tags.
 LYRICS_READER = 6
@@ -113,8 +114,43 @@ def _has_cover(path: Path, audio: Any) -> bool:
     return False
 
 
+# What a file's sound is stored as, by the kind of file mutagen says it is (MP4 says itself).
+CODECS = {
+    "flac": "flac", "mp3": "mp3", "easymp3": "mp3", "oggvorbis": "vorbis", "oggopus": "opus",
+    "oggflac": "flac", "wave": "pcm", "aiff": "pcm", "wavpack": "wavpack",
+    "monkeysaudio": "ape", "dsf": "dsd", "dsdiff": "dsd", "asf": "wma", "aac": "aac",
+    "trueaudio": "tta", "musepack": "musepack",
+}  # fmt: skip
+
+
+def _whole(value: Any) -> int | None:
+    return int(value) if isinstance(value, int | float) and value > 0 else None
+
+
+def sound(audio: Any) -> dict[str, Any]:
+    """How a file's sound is stored, as far as the file says: {"codec", "sample_rate",
+    "bits", "bitrate" (kbps), "channels"}. What the player goes by: whether the browser can
+    play it, and whether it's more than the quality the person chose."""
+    info = audio.info
+    kind = type(audio).__name__.lower()
+    codec = CODECS.get(kind)
+    if kind in ("mp4", "easymp4"):
+        named = str(getattr(info, "codec", "") or "").lower()
+        codec = "alac" if named.startswith("alac") else "aac" if named.startswith("mp4a") else None
+    bitrate = _whole(getattr(info, "bitrate", None))
+    found = {
+        "codec": codec,
+        "sample_rate": _whole(getattr(info, "sample_rate", None)),
+        "bits": _whole(getattr(info, "bits_per_sample", None)),
+        "bitrate": round(bitrate / 1000) if bitrate else None,
+        "channels": _whole(getattr(info, "channels", None)),
+    }
+    return {k: v for k, v in found.items() if v is not None}
+
+
 def read_file(path: Path) -> dict[str, Any]:
-    """Format, duration, normalised tags and whether there's an embedded cover."""
+    """Format, duration, how the sound is stored, normalised tags and whether there's an
+    embedded cover."""
     try:
         audio = open_easy(path)
     except Exception as exc:  # mutagen raises many kinds for broken files
@@ -156,6 +192,7 @@ def read_file(path: Path) -> dict[str, Any]:
     return {
         "format": path.suffix.lower().lstrip(".")[:16] or None,
         "duration_ms": round(length * 1000) if length else None,
+        "audio": sound(audio),
         "tags": tags,
         "has_cover": _has_cover(path, audio),
     }

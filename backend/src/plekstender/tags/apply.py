@@ -276,6 +276,7 @@ async def _reread(media: MediaFile, path: Path) -> None:
         media.error = str(exc)
         return
     media.tags = info["tags"]
+    media.audio = info["audio"]
     media.has_cover = info["has_cover"]
     media.cover = (
         await asyncio.to_thread(cover_of, path, get_settings().data_dir)

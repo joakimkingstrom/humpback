@@ -45,6 +45,9 @@ class MediaFile(Base):
     mtime: Mapped[float]
     format: Mapped[str | None] = mapped_column(String(16))
     duration_ms: Mapped[int | None]
+    # How the sound is stored, as the file says: {"codec": "flac", "sample_rate": 96000,
+    # "bits": 24, "bitrate": 2890 (kbps), "channels": 2} (see tags/read.py).
+    audio: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Normalised tags: {"title": "...", "artist": "...", "genre": ["..."], ...}.
     tags: Mapped[dict[str, Any]] = mapped_column(default=dict)
     has_cover: Mapped[bool] = mapped_column(default=False)

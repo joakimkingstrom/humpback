@@ -54,7 +54,7 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
-from plekstender.own_client import CONNECTION, thumb
+from plekstender.own_client import CONNECTION, part_key, thumb
 from plekstender.sync.parse import core_title, normalise_artist, normalise_title
 from plekstender.sync.runner import upsert_items
 from plekstender.tags import pictures as kept
@@ -269,6 +269,7 @@ def read(
                 "title_core": core_title(name),
                 "artist_key": normalise_artist(track_artist),
                 "file_path": str(Path(root) / path),
+                "part_key": part_key(str(Path(root) / path), mtime),
                 "file_size": size,
                 "thumb": thumb(own_cover) if own_cover else None,
             },

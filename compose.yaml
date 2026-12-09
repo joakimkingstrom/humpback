@@ -85,6 +85,7 @@ services:
     networks:
       - db
       - default
+      - media
     # The data volume (downloaded fonts, uploads, artwork exports), and what it shares with
     # Tailscale's container (the `tailscale` profile; empty and unused without it): Tailscale's
     # socket (read only: how it is) and the folder of its serve config (written here).
@@ -129,10 +130,10 @@ services:
       - db
       - default
     # The data volume, as in the web app.
-    # The music folder is mounted read-write at /music, in the worker only (the web app never
-    # touches music files): set MUSIC_MOUNT in .env, then set the folder up in Settings ->
-    # Music files. Without MUSIC_MOUNT, /music is an empty volume and the music file features
-    # say so.
+    # The music folder is mounted read-write at /music, here and (read-only) in the media
+    # service (the web app never touches music files): set MUSIC_MOUNT in .env, then set the
+    # folder up in Settings -> Music files. Without MUSIC_MOUNT, /music is an empty volume and
+    # the music file features say so.
     # The sonic analysis's results (the `sonic` profile writes them; empty without it) are
     # read from /sonic, and what's asked of the analyser (Settings -> Sonic analysis: the
     # level, the most played first) is written beside them, so it's mounted read-write.
@@ -149,6 +150,38 @@ services:
       timeout: 10s
       retries: 3
       start_period: 90s
+
+  # The music folder's files, for the web app to play (a library of Plekstender's own): the
+  # web app has no music folder, and asks here for each file. Shut in on purpose: the music
+  # folder read-only, no database, and a network of its own with only the web app on it (no
+  # way out to the internet). It only answers requests the web app signed, so of .env it's
+  # given APP_SECRET_KEY alone: not the database's password or any service's key.
+  media:
+    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
+    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    restart: unless-stopped
+    environment:
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TZ: ${TZ:-UTC}
+    command: ["plekstender", "media"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - media
+    volumes:
+      - ${MUSIC_MOUNT:-no-music}:/music:ro
+    healthcheck:
+      test: ["CMD", "plekstender", "healthcheck", "media"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   # Optional: sonic analysis of the music folder (plek-sonic, in analyser/), in a container of
   # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
@@ -303,6 +336,9 @@ configs:
 networks:
   # Database traffic only; no internet access.
   db:
+    internal: true
+  # The web app and the media service only; no internet access.
+  media:
     internal: true
   default:
 
