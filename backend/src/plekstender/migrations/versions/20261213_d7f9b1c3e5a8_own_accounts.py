@@ -4,7 +4,7 @@ Accounts of Plekstender's own: a password to sign in with instead of plex.tv (so
 account's fields can be empty), and invite links.
 
 Revision ID: d7f9b1c3e5a8
-Revises: b3d5f7a9c1e4
+Revises: c5e7a9b1d3f6
 Create Date: 2026-12-13 12:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d7f9b1c3e5a8"
-down_revision: str | None = "b3d5f7a9c1e4"
+down_revision: str | None = "c5e7a9b1d3f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
