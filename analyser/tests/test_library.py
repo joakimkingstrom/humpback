@@ -303,18 +303,28 @@ def test_good_keeps_a_row_for_every_ten_seconds(tmp_path: Path, analyser: FakeAn
     assert "start_s" in good.measures and (good.level, quick.level) == ("good", "quick")
 
 
-def test_the_middle_of_a_long_track_at_the_quick_level(
+def test_the_loudest_part_of_a_long_track_at_the_quick_level(
     tmp_path: Path, analyser: FakeAnalyser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from plek_sonic import analyse, audio
 
     monkeypatch.setattr(analyse, "QUICK_SECONDS", 4.0)
     monkeypatch.setattr(audio, "EXCERPT_MARGIN_S", 2.0)
-    write_flac(tmp_path / "long.flac", tone(440, 20, 44100))
+    sound = np.concatenate(
+        [np.zeros(44100, dtype=np.float32), tone(440, 15, 44100, 0.01), tone(440, 4, 44100)]
+    )
+    write_flac(tmp_path / "long.flac", sound)
     quick = analyse.analyse_file(tmp_path / "long.flac", analyser, "quick")  # type: ignore[arg-type]
-    # The whole track's length; where it starts and ends isn't known from the middle of it.
+    whole = analyse.analyse_file(tmp_path / "long.flac", analyser, "good")  # type: ignore[arg-type]
+    # The whole track's length, and where its sound starts and ends, as at any level.
     assert quick.duration_s == pytest.approx(20.0, abs=0.2)
-    assert "loudness_lufs" in quick.measures and "start_s" not in quick.measures
+    for name in ("start_s", "end_s", "fade_out_s"):
+        assert quick.measures[name] == pytest.approx(whole.measures[name], abs=0.1)
+    assert quick.measures["start_s"] == pytest.approx(1.0, abs=0.1)
+    # The whole track's loudness, near enough (its quiet passages don't count, as ever).
+    assert quick.measures["loudness_lufs"] == pytest.approx(
+        whole.measures["loudness_lufs"], abs=0.5
+    )
 
 
 def test_a_file_from_before_levels_is_all_thorough(

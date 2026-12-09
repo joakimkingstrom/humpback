@@ -2,11 +2,11 @@
 
 Three levels, for how much of each track is heard (`level`):
 
-- quick: about a minute and a half from the middle of the track, and CLAP on every other ten
-  seconds of that. Enough for what the track sounds like as a whole (the numbers for
-  comparing, the styles, the moods), in about two fifths of the time. The measurements are of
-  that stretch, so loudness and the rest are close rather than exact; where the sound starts
-  and ends isn't known, and nothing is kept for each ten seconds.
+- quick: the whole track is skimmed for where its sound starts and ends and for its loudest
+  half a minute, and only that half-minute goes through the models. Enough for a first idea
+  of what the track sounds like (the numbers for comparing, the styles, the moods), in about
+  a quarter of the time. The loudness is worked back to the whole track's; the other
+  measurements are of the loudest part alone, and nothing is kept for each ten seconds.
 - good: the whole track, and CLAP on every other ten seconds (the ten seconds between take
   their neighbour's numbers). Everything, with half the detail along the track, in about
   four fifths of the time.
@@ -41,8 +41,8 @@ from plek_sonic import audio, measure, mel, models
 from plek_sonic.store import LEVELS, Analysis, Store
 
 TOP_STYLES = 10
-# The quick level's stretch from the middle of the track.
-QUICK_SECONDS = 90.0
+# The quick level's stretch: the loudest this long.
+QUICK_SECONDS = 30.0
 # A worker is replaced after this many tracks, so memory it no longer needs goes back.
 TRACKS_PER_WORKER = 200
 # Workers dying this many times with nothing analysed in between: give up (and say so).
@@ -56,10 +56,10 @@ def analyse_file(path: Path, analyser: models.Analyser, level: str = "thorough")
     audio.Unreadable."""
     if level not in LEVELS:
         raise ValueError(f"no such level: {level}")
-    decoded = audio.decode(path, middle=QUICK_SECONDS if level == "quick" else None)
+    decoded = audio.decode(path, loudest=QUICK_SECONDS if level == "quick" else None)
     frames = mel.effnet_mel(decoded.mono16)
     effnet = analyser.effnet(frames)
-    heard = analyser.clap(decoded.mono48, 1 if level == "thorough" else 2)
+    heard = analyser.clap(decoded.mono48, 2 if level == "good" else 1)
     overall = heard.mean(axis=0)
 
     measures: dict[str, float | str] = {
@@ -67,10 +67,12 @@ def analyse_file(path: Path, analyser: models.Analyser, level: str = "thorough")
         **decoded.stats.results(),
         **measure.spectrum_measures(decoded.mono48, decoded.sample_rate),
         **measure.key(decoded.mono16),
-        # (Where the sound starts and ends can't be told from a stretch of the middle.)
-        **({} if decoded.excerpt else measure.bounds(decoded.mono48)),
+        **(decoded.bounds if decoded.excerpt else measure.bounds(decoded.mono48)),
         **measure.rhythm(frames),
     }
+    if decoded.excerpt and "loudness_lufs" in measures:
+        # (The loudest part's loudness, less what the whole track is quieter by.)
+        measures["loudness_lufs"] = float(measures["loudness_lufs"]) - decoded.quieter_db
     vectors = {
         "effnet": (models.EFFNET, effnet.embedding),
         "effnet_track": (models.EFFNET_TRACK, effnet.track_embedding),

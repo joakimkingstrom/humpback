@@ -103,26 +103,37 @@ def test_long_files_are_cut_short_but_identified_whole(
     assert long.audio_id != other.audio_id  # they differ only after the cut
 
 
-def test_only_the_middle_is_read_when_asked(
+def test_only_the_loudest_part_is_kept_when_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The quick level's way of reading: a stretch from the middle, identified whole."""
+    """The quick level's way of reading: the whole file skimmed for where its sound starts
+    and ends and for its loudest stretch, and only that stretch kept."""
     monkeypatch.setattr(audio, "EXCERPT_MARGIN_S", 2.0)
-    # Quiet, then loud in the middle, then quiet: the stretch is the loud part.
+    # A second of silence, quiet, loud for four seconds, quiet again, two seconds of silence.
     sound = np.concatenate(
-        [tone(440, 8, 44100, 0.01), tone(440, 4, 44100), tone(440, 8, 44100, 0.01)]
+        [
+            np.zeros(44100, dtype=np.float32),
+            tone(440, 3, 44100, 0.01),
+            tone(440, 4, 44100),
+            tone(440, 10, 44100, 0.01),
+            np.zeros(2 * 44100, dtype=np.float32),
+        ]
     )
     write_flac(tmp_path / "long.flac", sound)
     write_wav(tmp_path / "long.wav", sound)
     for name in ("long.flac", "long.wav"):
         whole = audio.decode(tmp_path / name)
-        middle = audio.decode(tmp_path / name, middle=4)
-        assert middle.excerpt and not whole.excerpt
-        assert len(middle.mono48) == pytest.approx(4 * 48000, rel=0.15)
-        assert len(middle.mono16) == pytest.approx(4 * 16000, rel=0.15)
-        assert float(np.abs(middle.mono48).max()) == pytest.approx(0.1, rel=0.05)
-        assert float(np.abs(middle.mono48).mean()) > 3 * float(np.abs(whole.mono48).mean())
-        assert middle.duration_s == pytest.approx(20.0, abs=0.2)
-        assert middle.audio_id == whole.audio_id
+        loud = audio.decode(tmp_path / name, loudest=4)
+        assert loud.excerpt and not whole.excerpt
+        assert len(loud.mono48) == pytest.approx(4 * 48000, rel=0.15)
+        assert len(loud.mono16) == pytest.approx(4 * 16000, rel=0.15)
+        assert float(np.abs(loud.mono48).max()) == pytest.approx(0.1, rel=0.05)
+        assert float(np.abs(loud.mono48).mean()) > 3 * float(np.abs(whole.mono48).mean())
+        assert loud.duration_s == pytest.approx(20.0, abs=0.2)
+        assert loud.audio_id == whole.audio_id
+        # From the skim: the silence at each end, and how much quieter the whole is.
+        assert loud.bounds["start_s"] == pytest.approx(1.0, abs=0.1)
+        assert loud.bounds["end_s"] == pytest.approx(18.0, abs=0.1)
+        assert loud.quieter_db == pytest.approx(0.0, abs=0.5)  # (the quiet doesn't count)
     # A file not much longer than the stretch is read whole.
-    assert not audio.decode(tmp_path / "long.wav", middle=19).excerpt
+    assert not audio.decode(tmp_path / "long.wav", loudest=19).excerpt

@@ -292,9 +292,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument(
         "--level",
         choices=LEVELS,
-        help="how much of each track is heard: quick (a stretch from the middle: about two "
-        "fifths of the time), good (all of it, less detail along the track: about four "
-        "fifths) or thorough (everything; the default)",
+        help="how much of each track is heard: quick (its start and end, and its loudest "
+        "half-minute: about a quarter of the time), good (all of it, less detail along "
+        "the track: about four fifths) or thorough (everything; the default)",
     )
     c.add_argument(
         "--quick-first",
@@ -311,9 +311,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument(
         "--level",
         choices=LEVELS,
-        help="how much of each track is heard: quick (a stretch from the middle: about two "
-        "fifths of the time), good (all of it, less detail along the track: about four "
-        "fifths) or thorough (everything; the default)",
+        help="how much of each track is heard: quick (its start and end, and its loudest "
+        "half-minute: about a quarter of the time), good (all of it, less detail along "
+        "the track: about four fifths) or thorough (everything; the default)",
     )
     c.add_argument(
         "--quick-first",

@@ -28,7 +28,7 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 | `recording_mbid`, `track_mbid`, `release_mbid`, `acoustid` | From the file's tags, when it has them. |
 | `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; plek-sonic analyses older ones again. |
 | `analysed_at` | UTC, ISO 8601. |
-| `level` | How much of the track was heard: `quick` (about 90 seconds from the middle), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
+| `level` | How much of the track was heard: `quick` (the whole track skimmed for its start, end and loudness; its loudest half-minute for the rest), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
 
 **`audio_id`** doesn't change when a file is renamed, moved or retagged:
 

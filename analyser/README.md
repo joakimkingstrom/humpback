@@ -51,20 +51,22 @@ How much of each track is heard is yours to choose (`--level`):
 
 | Level | What's heard | What you get | Time |
 |---|---|---|---|
-| `quick` | About 90 seconds from the middle of the track | What the track sounds like as a whole: the numbers for comparing, styles, moods. Loudness, key and the rest from that stretch, so close rather than exact | About two fifths |
+| `quick` | The whole track is skimmed; its loudest half-minute goes through the models | Where the sound starts and ends, the loudness, and a first idea of what the track sounds like: the numbers for comparing, styles, moods. Key, tempo and the rest from that half-minute alone | About a quarter |
 | `good` | The whole track, with every other ten seconds described | Everything, with half the detail along the track | About four fifths |
 | `thorough` (the default) | Everything | Everything, every ten seconds | 1 |
 
-Measured on 59 tracks averaging just under four minutes: against `thorough`, a track's
-"sounds alike" numbers at `good` are the same to three decimals, and at `quick` 0.998 alike
-(0.96 at worst), with three in four of a track's five nearest neighbours the same. Tempo and
-key are where `quick` is weakest: the key came out the same for three tracks in four.
+Measured on 59 tracks averaging just under four minutes. Against `thorough`, a track's
+"sounds alike" numbers at `good` are the same to three decimals. At `quick` they're 0.99
+alike (0.93 at worst), with three in five of a track's five nearest neighbours the same:
+a first idea, not the last word. Starts, ends and fades come out the same as at any level,
+and the loudness within a third of a dB. The key is where `quick` is weakest: it came out
+the same for two tracks in three.
 
 Numbers from different levels can be compared, so a library can be partly one and partly
 another. A track is analysed again when a better level is asked for, never for a lower one.
 
 `--quick-first` does everything at `quick` before anything at the level asked for: the whole
-library is usable in under half the time, and gets better behind your back. As a service the
+library is usable in a quarter of the time, and gets better behind your back. As a service the
 better level is done 500 tracks at a time, with a look for new music (at `quick`) in between,
 so a new album never waits for the second round to finish.
 
