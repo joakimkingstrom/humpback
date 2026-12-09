@@ -52,6 +52,6 @@ describe('updates', () => {
   it('says what’s happening in the menu', () => {
     expect(updateLabel({ kind: 'idle' })).toBeNull()
     expect(updateLabel({ kind: 'ready', version: '0.2.0' })).toBe('Restart to update to 0.2.0')
-    expect(updateLabel({ kind: 'download', version: '0.2.0', page: 'x' })).toBe('Download Plekstender 0.2.0…')
+    expect(updateLabel({ kind: 'download', version: '0.2.0', page: 'x' })).toBe('Download Humpback 0.2.0…')
   })
 })

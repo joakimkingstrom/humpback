@@ -1,5 +1,5 @@
 /**
- * Plekstender for desktop: a window showing Play from your own server (so the app and the
+ * Humpback for desktop: a window showing Play from your own server (so the app and the
  * server are always the same version), plus what a browser can't do: shortcuts that work when
  * the app isn't in front, notifications, the tray, and music that keeps playing when the
  * window's closed.
@@ -24,6 +24,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
@@ -42,6 +43,19 @@ const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
 const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+/** From when the app was called Plekstender: its settings (the server's address, the
+ * shortcuts) come along the first time this one opens. */
+function carryOverSettings() {
+  const old = join(app.getPath('appData'), 'Plekstender', 'settings.json')
+  try {
+    if (!existsSync(settingsFile()) && existsSync(old)) {
+      mkdirSync(app.getPath('userData'), { recursive: true })
+      copyFileSync(old, settingsFile())
+    }
+  } catch {
+    // Not there to read, or nowhere to write: the app asks for the address again.
+  }
+}
 
 let settings: Settings
 let win: BrowserWindow | null = null
@@ -70,11 +84,12 @@ let release: Release | null = null
 if (!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', show)
 
-app.setName('Plekstender')
+app.setName('Humpback')
 // (The server can tell the app from a browser, should it need to.)
-app.userAgentFallback = `${app.userAgentFallback} PlekstenderDesktop/${app.getVersion()}`
+app.userAgentFallback = `${app.userAgentFallback} HumpbackDesktop/${app.getVersion()}`
 
 void app.whenReady().then(() => {
+  carryOverSettings()
   settings = loadSettings(settingsFile())
   guardPermissions()
   createWindow()
@@ -106,7 +121,7 @@ function createWindow() {
     ...bounds,
     minWidth: 900,
     minHeight: 600,
-    title: 'Plekstender',
+    title: 'Humpback',
     backgroundColor: '#1c1d21',
     show: false,
     autoHideMenuBar: true,
@@ -119,7 +134,7 @@ function createWindow() {
       spellcheck: false,
       // (Play resumes where it was, and the next track starts by itself, with no click first.)
       autoplayPolicy: 'no-user-gesture-required',
-      additionalArguments: [`--plekstender-app=${app.getVersion()}`, `--plekstender-swipe=${swipesWithTwoFingers() ? 1 : 0}`],
+      additionalArguments: [`--humpback-app=${app.getVersion()}`, `--humpback-swipe=${swipesWithTwoFingers() ? 1 : 0}`],
     },
   })
   if (settings.bounds.maximised) win.maximize()
@@ -384,13 +399,13 @@ function menuItem(line: Line): MenuItemConstructorOptions {
     case 'update':
       return { label: line.label, enabled: update.kind !== 'downloading', click: onUpdate }
     case 'show':
-      return { label: 'Show Plekstender', click: show }
+      return { label: 'Show Humpback', click: show }
     case 'settings':
       return { label: 'Settings…', click: openSettings }
     case 'change-server':
       return { label: 'Change server…', click: changeServer }
     case 'quit':
-      return { label: 'Quit Plekstender', click: quit }
+      return { label: 'Quit Humpback', click: quit }
   }
 }
 
@@ -427,7 +442,7 @@ function setAppMenu() {
     ...(MAC
       ? [
           {
-            label: 'Plekstender',
+            label: 'Humpback',
             submenu: [
               { role: 'about' },
               { type: 'separator' },
@@ -439,14 +454,14 @@ function setAppMenu() {
               { role: 'hideOthers' },
               { role: 'unhide' },
               { type: 'separator' },
-              { label: 'Quit Plekstender', accelerator: 'Command+Q', click: quit },
+              { label: 'Quit Humpback', accelerator: 'Command+Q', click: quit },
             ],
           } satisfies MenuItemConstructorOptions,
         ]
       : [
           {
             label: 'File',
-            submenu: [...settingsMenu, { type: 'separator' }, { label: 'Quit Plekstender', accelerator: 'Control+Q', click: quit }],
+            submenu: [...settingsMenu, { type: 'separator' }, { label: 'Quit Humpback', accelerator: 'Control+Q', click: quit }],
           } satisfies MenuItemConstructorOptions,
         ]),
     { role: 'editMenu' },
@@ -484,7 +499,7 @@ function startUpdates() {
     setUpdate({ kind: 'ready', version: info.version })
     if (Notification.isSupported()) {
       const note = new Notification({
-        title: `Plekstender ${info.version} is ready`,
+        title: `Humpback ${info.version} is ready`,
         body: 'It’s installed when you quit, or now from the menu: Restart to update.',
         silent: true,
       })
@@ -509,12 +524,12 @@ async function lookForUpdate(asked: boolean) {
   } catch {
     return say('Couldn’t look for updates', 'GitHub didn’t answer. The app looks again later by itself.')
   }
-  if (!found) return say(`Plekstender ${app.getVersion()} is the newest`)
+  if (!found) return say(`Humpback ${app.getVersion()} is the newest`)
   release = found
   // (Run from its source, it can't install anything: the release's page.)
   if (!app.isPackaged) return cannotUpdate()
   setUpdate({ kind: 'downloading', version: found.version })
-  say(`Plekstender ${found.version} is out`, 'It’s downloading, and is installed when you quit.')
+  say(`Humpback ${found.version} is out`, 'It’s downloading, and is installed when you quit.')
   try {
     autoUpdater.setFeedURL({ provider: 'generic', url: feedFor(found.tag) })
     await autoUpdater.checkForUpdates()
@@ -569,7 +584,7 @@ function openSettings() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
-      additionalArguments: [`--plekstender-app=${app.getVersion()}`],
+      additionalArguments: [`--humpback-app=${app.getVersion()}`],
     },
   })
   settingsWin.once('ready-to-show', () => settingsWin?.show())

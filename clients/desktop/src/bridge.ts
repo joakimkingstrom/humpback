@@ -1,6 +1,6 @@
 /**
  * The bridge between the desktop app and Play, as your server serves it: what Play can tell the
- * app (`window.plekstender.native`), and what the app asks Play to do. Play looks for it and,
+ * app (`window.humpback.native`), and what the app asks Play to do. Play looks for it and,
  * in a plain browser, where there's none, does what it always has.
  *
  * Versioned: a change that an older Play wouldn't understand gets a new version, and Play
@@ -63,14 +63,14 @@ export type NativeBridge = {
 
 /** The channels between the preload and the app's main process. */
 export const CHANNEL = {
-  nowPlaying: 'plekstender:now-playing',
-  command: 'plekstender:command',
-  connect: 'plekstender:connect',
-  connectInfo: 'plekstender:connect-info',
-  settingsView: 'plekstender:settings-view',
-  settingsChange: 'plekstender:settings-change',
-  settingsChanged: 'plekstender:settings-changed',
-  history: 'plekstender:history',
-  historyNow: 'plekstender:history-now',
-  handles: 'plekstender:handles',
+  nowPlaying: 'humpback:now-playing',
+  command: 'humpback:command',
+  connect: 'humpback:connect',
+  connectInfo: 'humpback:connect-info',
+  settingsView: 'humpback:settings-view',
+  settingsChange: 'humpback:settings-change',
+  settingsChanged: 'humpback:settings-changed',
+  history: 'humpback:history',
+  historyNow: 'humpback:history-now',
+  handles: 'humpback:handles',
 } as const

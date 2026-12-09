@@ -39,7 +39,7 @@ describe('notifications', () => {
     expect(step(track('3', true))).toBeNull()
   })
   it('title the tray with what’s playing', () => {
-    expect(titleFor(null)).toBe('Plekstender')
+    expect(titleFor(null)).toBe('Humpback')
     expect(titleFor(track('1', true))).toBe('Track 1 · Satin Tube')
   })
   it('take only what makes sense from the page', () => {

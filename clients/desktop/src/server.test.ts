@@ -8,7 +8,7 @@ describe('serverAddress', () => {
     expect(serverAddress('192.168.1.5:8080')).toBe('http://192.168.1.5:8080')
     expect(serverAddress('localhost:5173')).toBe('http://localhost:5173')
     expect(serverAddress('nas:8080')).toBe('http://nas:8080')
-    expect(serverAddress('plek.local')).toBe('http://plek.local')
+    expect(serverAddress('humpback.local')).toBe('http://humpback.local')
     expect(serverAddress('http://music.example.com')).toBe('http://music.example.com')
   })
   it('says what’s wrong with what isn’t an address', () => {
@@ -20,7 +20,7 @@ describe('serverAddress', () => {
 
 describe('checkServer', () => {
   const answer = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status })
-  it('knows a Plekstender server by its health (its version), even with its database down', async () => {
+  it('knows a Humpback server by its health (its version), even with its database down', async () => {
     await expect(checkServer('https://m.example', answer(200, { status: 'ok', version: '0.2.1320' }))).resolves.toEqual({
       version: '0.2.1320',
     })
@@ -32,10 +32,10 @@ describe('checkServer', () => {
     await expect(checkServer('https://m.example', async () => Promise.reject(new Error('ENOTFOUND')))).rejects.toThrow(
       'Nothing answered at https://m.example',
     )
-    await expect(checkServer('https://m.example', answer(200, { hello: 'world' }))).rejects.toThrow('isn’t a Plekstender server')
-    await expect(checkServer('https://m.example', answer(404, { version: '1' }))).rejects.toThrow('isn’t a Plekstender server')
+    await expect(checkServer('https://m.example', answer(200, { hello: 'world' }))).rejects.toThrow('isn’t a Humpback server')
+    await expect(checkServer('https://m.example', answer(404, { version: '1' }))).rejects.toThrow('isn’t a Humpback server')
     await expect(checkServer('https://m.example', async () => new Response('<html>', { status: 200 }))).rejects.toThrow(
-      'isn’t a Plekstender server',
+      'isn’t a Humpback server',
     )
   })
 })

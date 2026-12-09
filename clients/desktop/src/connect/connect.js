@@ -1,6 +1,6 @@
 // The connect screen's script: a plain page script (the page can't load modules), as it is.
-// `window.plekstenderDesktop` is the preload's: connect(address) and info().
-const desktop = window.plekstenderDesktop
+// `window.humpbackDesktop` is the preload's: connect(address) and info().
+const desktop = window.humpbackDesktop
 const el = (id) => document.getElementById(id)
 
 void desktop.info().then(({ server, problem, app }) => {
@@ -9,7 +9,7 @@ void desktop.info().then(({ server, problem, app }) => {
     el('problem').textContent = problem
     el('problem').hidden = false
   }
-  el('version').textContent = `Plekstender for desktop ${app}`
+  el('version').textContent = `Humpback for desktop ${app}`
 })
 
 el('form').addEventListener('submit', (e) => {

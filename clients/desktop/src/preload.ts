@@ -1,6 +1,6 @@
 /**
  * The only code that runs inside the app's window. On your server's pages it gives Play the
- * bridge (`window.plekstender.native`); on the app's own pages (the connect screen, the settings
+ * bridge (`window.humpback.native`); on the app's own pages (the connect screen, the settings
  * window), the calls they need.
  *
  * Sandboxed: it can load nothing but Electron's own parts, so the channels' names are written
@@ -11,26 +11,26 @@ import type { Command, History, NativeBridge, NowPlaying } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
-  nowPlaying: 'plekstender:now-playing',
-  command: 'plekstender:command',
-  connect: 'plekstender:connect',
-  connectInfo: 'plekstender:connect-info',
-  settingsView: 'plekstender:settings-view',
-  settingsChange: 'plekstender:settings-change',
-  settingsChanged: 'plekstender:settings-changed',
-  history: 'plekstender:history',
-  historyNow: 'plekstender:history-now',
-  handles: 'plekstender:handles',
+  nowPlaying: 'humpback:now-playing',
+  command: 'humpback:command',
+  connect: 'humpback:connect',
+  connectInfo: 'humpback:connect-info',
+  settingsView: 'humpback:settings-view',
+  settingsChange: 'humpback:settings-change',
+  settingsChanged: 'humpback:settings-changed',
+  history: 'humpback:history',
+  historyNow: 'humpback:history-now',
+  handles: 'humpback:handles',
 }
 const BRIDGE_VERSION = 2
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
-const app = process.argv.find((a) => a.startsWith('--plekstender-app='))?.slice('--plekstender-app='.length) ?? '0.0.0'
+const app = process.argv.find((a) => a.startsWith('--humpback-app='))?.slice('--humpback-app='.length) ?? '0.0.0'
 // (So does whether two fingers swipe between pages: read as the window opens.)
-const twoFingerSwipe = !process.argv.includes('--plekstender-swipe=0')
+const twoFingerSwipe = !process.argv.includes('--humpback-swipe=0')
 
 if (location.protocol === 'file:') {
-  contextBridge.exposeInMainWorld('plekstenderDesktop', {
+  contextBridge.exposeInMainWorld('humpbackDesktop', {
     /** Connect to the server at this address; resolves with an error message, or null once
      * the app is on its way there. */
     connect: (address: string): Promise<string | null> => ipcRenderer.invoke(CHANNEL.connect, address),
@@ -69,5 +69,5 @@ if (location.protocol === 'file:') {
     handles: (what: 'reload'[]) => ipcRenderer.send(CHANNEL.handles, what),
     twoFingerSwipe,
   }
-  contextBridge.exposeInMainWorld('plekstender', { native })
+  contextBridge.exposeInMainWorld('humpback', { native })
 }

@@ -4,11 +4,11 @@
 # Signing: when CI has the certificates in its secrets (see the README), electron-builder signs
 # with them, and notarises for macOS; without them, the builds are unsigned (macOS and Windows
 # then warn the first time they're opened).
-appId: com.plekstender.desktop
-productName: Plekstender
+appId: com.humpback.desktop
+productName: Humpback
 # The About window's line under the version (macOS shows it as the copyright).
 copyright: Free and open source, under the MIT licence
-artifactName: Plekstender-${version}-${os}-${arch}.${ext}
+artifactName: Humpback-${version}-${os}-${arch}.${ext}
 directories:
   output: release
   buildResources: build
@@ -40,7 +40,7 @@ mac:
   hardenedRuntime: true
   # (Media keys and the like need no entitlements; the defaults let Electron run hardened.)
 dmg:
-  artifactName: Plekstender-${version}-mac.${ext}
+  artifactName: Humpback-${version}-mac.${ext}
 
 win:
   target:
@@ -49,11 +49,11 @@ win:
 nsis:
   oneClick: true
   perMachine: false
-  artifactName: Plekstender-${version}-windows-setup.${ext}
+  artifactName: Humpback-${version}-windows-setup.${ext}
 
 linux:
   category: AudioVideo;Audio;Player
-  synopsis: Your Plex music, played by Plekstender
+  synopsis: Your Plex music, played by Humpback
   target:
     - target: AppImage
       arch: [x64, arm64]

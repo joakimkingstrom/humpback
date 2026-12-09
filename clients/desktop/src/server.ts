@@ -1,6 +1,6 @@
 /**
  * Your server: the address as typed made into one the app can use, and a check that a
- * Plekstender server answers there.
+ * Humpback server answers there.
  */
 
 /** "music.example.com" → "https://music.example.com"; "192.168.1.5:8080" → "http://…" (a
@@ -35,9 +35,9 @@ export async function checkServer(origin: string, get: (url: string) => Promise<
   }
   const body: unknown = await response.json().catch(() => null)
   const version = body && typeof body === 'object' && 'version' in body ? (body as { version: unknown }).version : null
-  // (503: its database is down, but it is Plekstender: Play says what's wrong.)
+  // (503: its database is down, but it is Humpback: Play says what's wrong.)
   if (typeof version !== 'string' || (!response.ok && response.status !== 503))
-    throw new Error(`Something answered at ${origin}, but it isn’t a Plekstender server.`)
+    throw new Error(`Something answered at ${origin}, but it isn’t a Humpback server.`)
   return { version }
 }
 

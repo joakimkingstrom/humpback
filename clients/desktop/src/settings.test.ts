@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULTS, loadSettings, onScreen, saveSettings } from './settings'
 
 describe('settings', () => {
-  const file = () => join(mkdtempSync(join(tmpdir(), 'plek-')), 'settings.json')
+  const file = () => join(mkdtempSync(join(tmpdir(), 'humpback-')), 'settings.json')
   it('start as the defaults, and come back as saved', () => {
     const f = file()
     expect(loadSettings(f)).toEqual(DEFAULTS)

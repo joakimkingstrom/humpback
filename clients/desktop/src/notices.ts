@@ -31,7 +31,7 @@ export function noticeStep(state: NoticeState, now: NowPlaying | null, on: Setti
 
 /** The window's title and the tray's tooltip: "Title · Artist", or the app's name. */
 export function titleFor(now: NowPlaying | null): string {
-  if (!now) return 'Plekstender'
+  if (!now) return 'Humpback'
   return [now.title, now.artist].filter(Boolean).join(' · ')
 }
 

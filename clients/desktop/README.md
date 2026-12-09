@@ -1,4 +1,4 @@
-# Plekstender for desktop
+# Humpback for desktop
 
 Your server's Play in an app of its own, for macOS, Windows and Linux. The app adds what a browser tab can't:
 
@@ -21,7 +21,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 ## How it fits together
 
 - `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
-- `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.plekstender.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
+- `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.humpback.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
@@ -33,11 +33,11 @@ The window only loads your server. Other links open in your browser, and so does
 
 Kept in `settings.json` in the app's data folder:
 
-| System  | Folder                                      |
-| ------- | ------------------------------------------- |
-| macOS   | `~/Library/Application Support/Plekstender` |
-| Windows | `%APPDATA%\Plekstender`                     |
-| Linux   | `~/.config/Plekstender`                     |
+| System  | Folder                                   |
+| ------- | ---------------------------------------- |
+| macOS   | `~/Library/Application Support/Humpback` |
+| Windows | `%APPDATA%\Humpback`                     |
+| Linux   | `~/.config/Humpback`                     |
 
 They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, the shortcuts, the notifications, keeping playing and updates. Each change counts at once.
 
@@ -70,7 +70,7 @@ On a Mac with signing certificates in the keychain, `npm run dist` tries to sign
 The app looks for a new version shortly after it starts, then every six hours. It finds its newest release itself, from GitHub's list of the repository's releases. electron-updater's own GitHub lookup only reads the latest release, which is always the server's. The new version downloads in the background and is installed when the app quits. The tray and the menu offer **Restart to update** once it's ready.
 
 - **Update by itself** in the settings turns the looking off; **Check for updates…** (in the menu, and in the settings) looks now.
-- A copy that can't update itself shows **Download Plekstender …** instead, linking to the release's page. That's an unsigned Mac app (macOS only installs signed updates), or a run from source.
+- A copy that can't update itself shows **Download Humpback …** instead, linking to the release's page. That's an unsigned Mac app (macOS only installs signed updates), or a run from source.
 - Each release carries what the app updates from: `latest.yml` (Windows), `latest-mac.yml`, `latest-linux.yml` and `latest-linux-arm64.yml`, and the blockmaps that let it fetch only what changed.
 
 ### Signing

@@ -64,10 +64,10 @@ export function updateLabel(state: UpdateState): string | null {
     case 'idle':
       return null
     case 'downloading':
-      return `Downloading Plekstender ${state.version}…`
+      return `Downloading Humpback ${state.version}…`
     case 'ready':
       return `Restart to update to ${state.version}`
     case 'download':
-      return `Download Plekstender ${state.version}…`
+      return `Download Humpback ${state.version}…`
   }
 }

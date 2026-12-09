@@ -1,7 +1,7 @@
 // The settings window's script: a plain page script (the page can't load modules), as it is.
-// `window.plekstenderDesktop.settings` is the preload's: view(), change(change) and onView(listener).
+// `window.humpbackDesktop.settings` is the preload's: view(), change(change) and onView(listener).
 // The app keeps the settings: each change goes to it, and it sends the window what's what.
-const settings = window.plekstenderDesktop.settings
+const settings = window.humpbackDesktop.settings
 const el = (id) => document.getElementById(id)
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -66,7 +66,7 @@ function render(view) {
       s.dataset.setting === 'track' || s.dataset.setting === 'paused' ? view.notifications[s.dataset.setting] : view[s.dataset.setting]
     s.setAttribute('aria-checked', String(on))
   }
-  el('version').textContent = `Plekstender for desktop ${view.version}`
+  el('version').textContent = `Humpback for desktop ${view.version}`
   el('update').hidden = !view.update
   el('update').textContent = view.update ?? ''
   el('update').disabled = Boolean(view.update?.startsWith('Downloading'))
