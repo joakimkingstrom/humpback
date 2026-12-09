@@ -6657,6 +6657,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sonic/analyser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analyser Settings
+         * @description How much of each track the analyser hears, whether everything gets the quick level
+         *     first, and how many tracks it does at once; with how many tracks are at each level.
+         */
+        get: operations["analyser_settings_api_sonic_analyser_get"];
+        /**
+         * Choose Analyser Settings
+         * @description Choose them: the worker writes them beside the analyser's results, where it looks
+         *     before each round.
+         */
+        put: operations["choose_analyser_settings_api_sonic_analyser_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/files/sound-quality": {
         parameters: {
             query?: never;
@@ -16057,6 +16083,51 @@ export interface components {
              * @description Oldest release first.
              */
             versions: components["schemas"]["SongVersion"][];
+        };
+        /**
+         * SonicAnalyserIn
+         * @description What's asked of the analyser. None: not chosen here (it goes by how it was started).
+         */
+        SonicAnalyserIn: {
+            /** Level */
+            level?: ("quick" | "good" | "thorough") | null;
+            /** Quick First */
+            quick_first?: boolean | null;
+            /** Jobs */
+            jobs?: number | null;
+        };
+        /**
+         * SonicAnalyserOut
+         * @description ...and what the worker last found beside the analyser's results (every hour, and when
+         *     the choices change).
+         */
+        SonicAnalyserOut: {
+            /** Level */
+            level?: ("quick" | "good" | "thorough") | null;
+            /** Quick First */
+            quick_first?: boolean | null;
+            /** Jobs */
+            jobs?: number | null;
+            /** Looked At */
+            looked_at?: string | null;
+            /**
+             * Levels
+             * @description Tracks analysed at each level (quick, good, thorough).
+             */
+            levels?: {
+                [key: string]: number;
+            };
+            /**
+             * First
+             * @description Files on the list of what to analyse first.
+             * @default 0
+             */
+            first: number;
+            /**
+             * Problem
+             * @description read-only: the worker can't write to the analyser's folder, so the choices don't reach it.
+             */
+            problem?: string | null;
         };
         /**
          * SonicCompareOut
@@ -30176,6 +30247,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyser_settings_api_sonic_analyser_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicAnalyserOut"];
+                };
+            };
+        };
+    };
+    choose_analyser_settings_api_sonic_analyser_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SonicAnalyserIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonicAnalyserOut"];
+                };
             };
             /** @description Validation Error */
             422: {

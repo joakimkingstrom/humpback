@@ -30,6 +30,9 @@ let deleted: string[]
 let dial: Record<string, unknown>
 let hearAnswers = 0
 let own: Record<string, unknown>[]
+let admin = false
+let analyser: Record<string, unknown>
+let put: unknown[]
 
 beforeEach(() => {
   owner = true
@@ -37,6 +40,17 @@ beforeEach(() => {
   hearAnswers = 0
   deleted = []
   own = []
+  admin = false
+  put = []
+  analyser = {
+    level: null,
+    quick_first: null,
+    jobs: null,
+    looked_at: '2026-12-09T10:00:00Z',
+    levels: { quick: 1200, thorough: 250 },
+    first: 900,
+    problem: null,
+  }
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { dial: 'heavy', placed: 0, answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
   vi.stubGlobal(
@@ -72,6 +86,14 @@ beforeEach(() => {
           ])
         case '/api/servers/1/sonic':
           return json(status)
+        case '/api/auth/me':
+          return json({ id: 1, is_admin: admin, preferences: {} })
+        case '/api/sonic/analyser':
+          if (input.method === 'PUT') {
+            analyser = { ...analyser, ...((await input.clone().json()) as object) }
+            put.push(analyser)
+          }
+          return json(analyser)
         case '/api/servers/1/sonic/compare':
           return json({
             by: 'effnet_track',
@@ -188,6 +210,30 @@ it('says how to start the analyser when there are no results', async () => {
   show()
   expect(await screen.findByText('docker compose --profile sonic up -d')).toBeInTheDocument()
   expect(screen.queryByText('2. Which sounds more like it?')).not.toBeInTheDocument()
+})
+
+it('lets an admin choose what the analyser does, and says how many tracks are at each level', async () => {
+  admin = true
+  show()
+  const card = (await screen.findByText('The analyser')).closest('section, div')!.parentElement!
+  expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
+  expect(screen.getByText(/900 tracks are on its list/)).toBeInTheDocument()
+  expect(screen.getByText('Not chosen here yet: it goes by how it was started.')).toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('button', { name: 'Quick' }))
+  await waitFor(() => expect(put.at(-1)).toMatchObject({ level: 'quick', quick_first: null, jobs: null }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Quick first' }))
+  await waitFor(() => expect(put.at(-1)).toMatchObject({ level: 'quick', quick_first: true }))
+})
+
+it('keeps the analyser’s choices to admins, and says when they can’t reach it', async () => {
+  show()
+  expect(await screen.findByText('The analysis')).toBeInTheDocument()
+  expect(screen.queryByText('The analyser')).not.toBeInTheDocument()
+  cleanup()
+  admin = true
+  analyser = { ...analyser, problem: 'read-only' }
+  show()
+  expect(await screen.findByText(/The worker can’t write to the analyser’s folder/)).toBeInTheDocument()
 })
 
 it('says why the results could not be matched', async () => {

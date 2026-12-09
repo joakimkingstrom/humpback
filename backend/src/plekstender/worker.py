@@ -237,11 +237,19 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
 
     from sqlalchemy import select
 
-    from plekstender import sonic_dials, sonic_file, sonic_instruments, sonic_region
+    from plekstender import (
+        sonic_dials,
+        sonic_file,
+        sonic_instruments,
+        sonic_region,
+        sonic_settings,
+    )
     from plekstender.db.models import SonicImport
 
     settings = get_settings()
     async with get_sessionmaker()() as db:
+        # (What's most played changes too: the analyser's list of what to do first is kept up.)
+        await sonic_settings.write(db, settings.sonic_db)
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
         for server_id, matched in done.items():
             log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
@@ -257,6 +265,25 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
                 log.info("server %s: instruments heard in tracks %s times", server_id, heard)
     # (For "sounds like these artists": worked out here so nobody waits for it.)
     await asyncio.to_thread(sonic_file.surroundings, settings.data_dir, sonic_region.KIND)
+
+
+@app.task(queue="maintenance", queueing_lock="sonic-settings", lock="sonic-settings")
+async def write_sonic_settings() -> None:
+    """What's asked of the analyser, written beside its results file where it looks
+    (plekstender.sonic_settings): when it's changed in Settings."""
+    from plekstender import sonic_settings
+
+    async with get_sessionmaker()() as db:
+        note = await sonic_settings.write(db, get_settings().sonic_db)
+    if note and note["problem"]:
+        log.warning("the analyser's folder can't be written to: its settings stay as they were")
+
+
+async def enqueue_sonic_settings() -> None:
+    try:
+        await write_sonic_settings.defer_async()
+    except AlreadyEnqueued:
+        pass
 
 
 @app.task(queue="maintenance", lock="new-music")

@@ -114,11 +114,12 @@ services:
     # Music files. Without MUSIC_MOUNT, /music is an empty volume and the music file features
     # say so.
     # The sonic analysis's results (the `sonic` profile writes them; empty without it) are
-    # read from /sonic.
+    # read from /sonic, and what's asked of the analyser (Settings -> Sonic analysis: the
+    # level, the most played first) is written beside them, so it's mounted read-write.
     volumes:
       - data:/data
       - ${MUSIC_MOUNT:-no-music}:/music:ro
-      - sonic:/sonic:ro
+      - sonic:/sonic
     depends_on:
       db-init:
         condition: service_completed_successfully

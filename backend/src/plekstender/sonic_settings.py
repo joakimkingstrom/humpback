@@ -1,0 +1,158 @@
+"""What's asked of the analyser (plek-sonic), chosen in Settings and written beside its
+results file, where it looks every time it goes round: `settings.json` (the level, quick
+first, how many tracks at once) and `first.txt` (the files to do before the rest: the most
+played tracks, then the rest of the most played artists'). Only the worker has that folder,
+so the choices are kept in the database and the worker writes them: when they change, and
+every hour (the most played change too). What it found there (how many tracks are at each
+level, whether the folder could be written to) is kept for Settings to show."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import os
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from plekstender.artwork.folders import map_path
+from plekstender.db.instance import _get, _put
+
+SETTING = "sonic_analyser"
+FOUND = "sonic_analyser_found"
+LEVELS = ("quick", "good", "thorough")
+SETTINGS_FILE = "settings.json"
+FIRST_FILE = "first.txt"
+MOST_FIRST = 200_000
+
+
+async def chosen(db: AsyncSession) -> dict[str, Any]:
+    """The choices made in Settings; each one None until it's made (the analyser then goes
+    by how it was started)."""
+    kept = await _get(db, SETTING) or {}
+    level = kept.get("level")
+    jobs = kept.get("jobs")
+    quick_first = kept.get("quick_first")
+    return {
+        "level": level if level in LEVELS else None,
+        "quick_first": quick_first if isinstance(quick_first, bool) else None,
+        "jobs": jobs if isinstance(jobs, int) and not isinstance(jobs, bool) and jobs > 0 else None,
+    }
+
+
+async def choose(db: AsyncSession, **choices: Any) -> None:
+    await _put(db, SETTING, choices)
+
+
+async def found(db: AsyncSession) -> dict[str, Any]:
+    """The worker's last look: `at`, `levels` (tracks at each), `problem` (read-only: the
+    folder couldn't be written to)."""
+    return await _get(db, FOUND) or {}
+
+
+async def first(db: AsyncSession) -> list[str]:
+    """The files to analyse before the rest, as the analyser sees them: the tracks anyone has
+    played, the most played first, then the other tracks by the artists played, the most
+    played artist's first. (Plays are Plex's counts or the listens, scrobbles included,
+    whichever is more.)"""
+    rows = await db.execute(
+        text(
+            """
+            SELECT server_id, file_path FROM (
+                SELECT t.server_id, t.file_path, t.rating_key, COALESCE(p.plays, 0) AS plays,
+                       SUM(COALESCE(p.plays, 0))
+                           OVER (PARTITION BY t.server_id, t.artist_rating_key) AS artist_plays
+                FROM tracks t
+                LEFT JOIN (
+                    SELECT server_id, rating_key, SUM(GREATEST(listens, view_count)) AS plays
+                    FROM user_item_state WHERE item_type = 'track'
+                    GROUP BY server_id, rating_key
+                ) p ON p.server_id = t.server_id AND p.rating_key = t.rating_key
+                WHERE t.file_path IS NOT NULL
+            ) played
+            WHERE artist_plays > 0
+            ORDER BY plays DESC, artist_plays DESC, rating_key
+            LIMIT :most
+            """
+        ),
+        {"most": MOST_FIRST},
+    )
+    prefixes = {
+        server_id: (plex, local)
+        for server_id, plex, local in await db.execute(
+            text("SELECT id, plex_path_prefix, local_path_prefix FROM plex_servers")
+        )
+        if plex and local
+    }
+    out: list[str] = []
+    for server_id, file_path in rows:
+        if server_id in prefixes:
+            local = map_path(file_path, *prefixes[server_id])
+            if local is not None:
+                out.append(str(local))
+    return out
+
+
+def _replace(path: Path, body: str) -> None:
+    """(All at once: the analyser may be reading. Only when it differs: the analyser starts
+    its look again when one of these changes.)"""
+    try:
+        if path.read_text() == body:
+            return
+    except OSError:
+        pass
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(body)
+    os.replace(partial, path)
+
+
+def _levels(path: Path) -> dict[str, int]:
+    """How many tracks the results file has at each level (a file from before there were
+    levels: all thorough; no file: none)."""
+    if not path.is_file():
+        return {}
+    try:
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            if "level" not in {row[1] for row in db.execute("PRAGMA table_info(tracks)")}:
+                return {"thorough": db.execute("SELECT count(*) FROM tracks").fetchone()[0]}
+            return dict(db.execute("SELECT level, count(*) FROM tracks GROUP BY level"))
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return {}
+
+
+def _write(folder: Path, settings: dict[str, Any] | None, paths: list[str]) -> None:
+    if settings is not None:
+        _replace(folder / SETTINGS_FILE, json.dumps(settings))
+    _replace(folder / FIRST_FILE, "".join(f"{p}\n" for p in paths if "\n" not in p))
+
+
+async def write(db: AsyncSession, sonic_db: Path) -> dict[str, Any] | None:
+    """Write the choices and the most played beside the results file, and note what's there.
+    None when there's no such folder (the analyser isn't set up)."""
+    folder = sonic_db.parent
+    if not folder.is_dir():
+        return None
+    picked = {k: v for k, v in (await chosen(db)).items() if v is not None}
+    paths = await first(db)
+    problem = None
+    try:
+        # (Nothing chosen yet: how the analyser was started stands, so no settings file.)
+        await asyncio.to_thread(_write, folder, picked or None, paths)
+    except OSError:
+        problem = "read-only"
+    note = {
+        "at": dt.datetime.now(dt.UTC).isoformat(),
+        "levels": await asyncio.to_thread(_levels, sonic_db),
+        "first": len(paths),
+        "problem": problem,
+    }
+    await _put(db, FOUND, note)
+    await db.commit()
+    return note

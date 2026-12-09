@@ -232,6 +232,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         app.include_router(module.router)
     app.include_router(discover.art_router)
+    app.include_router(sonic.analyser)
     app.include_router(duplicates.quality_router)
     app.include_router(music_requests.router)
     app.include_router(music_requests.admin_router)

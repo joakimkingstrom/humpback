@@ -62,6 +62,24 @@ export function useAnswerFollow(serverId: number) {
  * of the server's own by its slug. */
 export type SonicDial = string
 export type OwnDial = Schemas['SonicOwnDialOut']
+export type AnalyserSettings = Schemas['SonicAnalyserOut']
+
+/** What's asked of the analyser, and how many tracks are at each level (admins). */
+export function useAnalyser(enabled: boolean) {
+  return useQuery({
+    queryKey: ['sonic', 'analyser'],
+    queryFn: () => unwrap(api.GET('/api/sonic/analyser')),
+    enabled,
+  })
+}
+
+export function useChooseAnalyser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['SonicAnalyserIn']) => unwrap(api.PUT('/api/sonic/analyser', { body })),
+    onSuccess: (data) => qc.setQueryData(['sonic', 'analyser'], data),
+  })
+}
 
 /** The dials the server's owner has made up. */
 export function useOwnDials(serverId: number) {

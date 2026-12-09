@@ -574,6 +574,30 @@ class SonicDialSetOut(BaseModel):
 SonicDialName = Literal["heavy", "energy"]
 
 
+class SonicAnalyserIn(BaseModel):
+    """What's asked of the analyser. None: not chosen here (it goes by how it was started)."""
+
+    level: Literal["quick", "good", "thorough"] | None = None
+    quick_first: bool | None = None
+    jobs: int | None = Field(default=None, ge=1, le=64)
+
+
+class SonicAnalyserOut(SonicAnalyserIn):
+    """...and what the worker last found beside the analyser's results (every hour, and when
+    the choices change)."""
+
+    looked_at: dt.datetime | None = None
+    levels: dict[str, int] = Field(
+        default_factory=dict, description="Tracks analysed at each level (quick, good, thorough)."
+    )
+    first: int = Field(default=0, description="Files on the list of what to analyse first.")
+    problem: str | None = Field(
+        default=None,
+        description="read-only: the worker can't write to the analyser's folder, so the "
+        "choices don't reach it.",
+    )
+
+
 class SonicOwnDialIn(BaseModel):
     """A dial of your own: what its two ends are called, and (optionally) a few artists that
     stand for each end, to start it off from."""
