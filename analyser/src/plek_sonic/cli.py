@@ -57,6 +57,9 @@ def _free_memory() -> int | None:
 # every look, so it can be changed while it runs (by hand, or by a program such as
 # Plekstender). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
 SETTINGS_FILE = "settings.json"
+# Beside it, optionally: the files to analyse before the rest, a path a line, the most wanted
+# first (Plekstender writes the most played there). Read at every look.
+FIRST_FILE = "first.txt"
 # With "quick first", this many tracks are done at the better level between looks for new
 # music, so a new album never waits for the whole library's second round.
 ROUND = 500
@@ -70,6 +73,14 @@ def _settings(args: argparse.Namespace) -> dict[str, object]:
     except (OSError, ValueError):
         return {}
     return found if isinstance(found, dict) else {}
+
+
+def _first(args: argparse.Namespace, folder: Path) -> list[str]:
+    try:
+        lines = (_db(args, folder).parent / FIRST_FILE).read_text().splitlines()
+    except (OSError, ValueError):
+        return []
+    return [line for line in lines if line.strip()]
 
 
 def _jobs(args: argparse.Namespace) -> int:
@@ -147,6 +158,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
             retry_failed=args.retry_failed,
             report=report,
             level=level,
+            first=_first(args, folder),
         )
     except WorkersKeepDying as stuck:
         # (What's analysed is kept. As a service, the next look tries again.)

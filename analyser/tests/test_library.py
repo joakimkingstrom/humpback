@@ -327,6 +327,33 @@ def test_the_loudest_part_of_a_long_track_at_the_quick_level(
     )
 
 
+def test_what_is_wanted_first_is_analysed_first(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A `first.txt` beside the results: those files before the rest, in its order."""
+    db = tmp_path / "out" / "sonic.db"
+    monkeypatch.setattr(
+        cli, "analyse_folder", lambda *a, **k: analyse_folder(*a, **k | {"analyser": analyser})
+    )
+    wav = music / "Artist" / "Album" / "02 E.wav"
+    db.parent.mkdir()
+    (db.parent / "first.txt").write_text(f"/music/gone.flac\n{wav}\n\n")
+    argv = ["--db", str(db), "analyse", str(music), "--quiet", "--limit", "1"]
+    assert cli.main(argv) == 0
+    s = store.Store(db, readonly=True)
+    assert s.audio_id_of(str(wav)) and not s.audio_id_of(str(music / "Artist/Album/01 A.flac"))
+    s.close()
+    # Without the list: as the folder has them.
+    (db.parent / "first.txt").unlink()
+    assert cli.main(argv) == 0
+    s = store.Store(db, readonly=True)
+    assert s.audio_id_of(str(music / "Artist/Album/01 A.flac"))
+    s.close()
+
+
 def test_a_file_from_before_levels_is_all_thorough(
     music: Path, tmp_path: Path, analyser: FakeAnalyser
 ) -> None:

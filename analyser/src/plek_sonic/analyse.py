@@ -168,9 +168,13 @@ def analyse_folder(
     report: Callable[[Progress, str], None] | None = None,
     analyser: models.Analyser | None = None,
     level: str = "thorough",
+    first: list[str] | None = None,
 ) -> Progress:
     """Analyse what's new or changed under `folder`, and what was analysed at a lower level
     than `level`. Safe to stop and run again: each track is written as it's done.
+
+    `first`: files to do before the rest, the most wanted first (the most played, say); the
+    rest follow in the folder's order.
 
     Given an `analyser`, the work is done here, one track at a time, instead of in worker
     processes (for a caller that already has the models loaded, and for the tests)."""
@@ -196,6 +200,9 @@ def analyse_folder(
             todo.append((path, stat.st_size, stat.st_mtime))
     progress.removed = store.forget_missing(seen, str(folder).rstrip("/") + "/")
     store.commit()
+    if first:
+        place = {path: i for i, path in reversed(list(enumerate(first)))}
+        todo.sort(key=lambda item: place.get(str(item[0]), len(place)))  # (the rest as found)
     if limit is not None:
         todo = todo[:limit]
     if not todo:

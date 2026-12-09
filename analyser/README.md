@@ -89,8 +89,14 @@ The results are in `/sonic/sonic.db`, the downloaded models in `/models`;
 A `settings.json` beside the results file is read at every look, and has the last word over
 those (the command line has it over both), so the service can be changed while it runs, by
 hand or by another program: `{"jobs": 4, "level": "thorough", "quick_first": true}`, each
-one optional. Plekstender's `compose.yaml` has
-it as the optional `sonic` service (`docker compose --profile sonic up -d`).
+one optional.
+
+A `first.txt` beside it, if there is one, lists the files to analyse before the rest: a path
+a line, as the analyser sees them, the most wanted first (the most played, say). Files not
+on the list follow in the folder's order. It's read at every look too.
+
+Plekstender's `compose.yaml` has the analyser as the optional `sonic` service
+(`docker compose --profile sonic up -d`).
 
 ### How long it takes
 
