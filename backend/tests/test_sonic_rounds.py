@@ -15,7 +15,14 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import sonic, sonic_dials, sonic_file, sonic_rounds, sonic_tracks
+from plekstender import (
+    sonic,
+    sonic_dials,
+    sonic_file,
+    sonic_own,
+    sonic_rounds,
+    sonic_tracks,
+)
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
@@ -160,6 +167,8 @@ async def test_only_the_owner(app: FastAPI, plex: FakePlex, tmp_path: Path) -> N
     assert (await friend.get(f"{url}/heavier")).status_code == 403
     assert (await friend.delete(f"{url}/follow", headers=CSRF)).status_code == 403
     assert (await friend.delete(f"{url}/heavier", headers=CSRF)).status_code == 403
+    assert (await friend.get(f"{url}/dials")).status_code == 403
+    assert (await post(friend, f"{url}/dials", json={"low": "a", "high": "b"})).status_code == 403
 
 
 async def test_which_is_heavier(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
@@ -361,6 +370,89 @@ def test_the_dial_learns_from_answers() -> None:
     few_tracks = [(a, b, "a" if heavy[a] > heavy[b] else "b") for a, b in itertools.pairwise(known)]
     assert dict(sonic_rounds.teach(few_tracks, measures, vectors).sets)["measures"] == 0
 
+    # A dial's examples: the heaviest few against the softest few, as answers nobody gave.
+    # A first guess from those alone, with nothing said of how good it is.
+    by = sorted(known, key=heavy.__getitem__)
+    given = [(high, low, "a") for high in by[-8:] for low in by[:8]]
+    guess = sonic_rounds.teach([], measures, vectors, given)
+    assert (guess.taught, guess.guess, guess.answers, guess.sets) == (True, True, 0, [])
+    assert np.corrcoef(guess.scores(measures, vectors, new), [heavy[a] for a in new])[0, 1] > 0.6
+    # With answers enough it's scored by them alone, the examples still teaching it.
+    both = sonic_rounds.teach(pairs, measures, vectors, given)
+    assert (both.guess, both.answers) == (False, 150) and dict(both.sets)["measures"] > 0.85
+
     # Without one kind of numbers, the sets that need it are left out.
     without = sonic_rounds.teach(pairs, measures, {"clap": vectors["clap"]})
     assert [name for name, _ in without.sets] == ["measures", "clap"]
+
+
+async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """The owner makes a dial up: two ends with names, and artists that stand for each. It
+    has a first guess at once, rounds of its own, and every track gets its place on it."""
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _analysed(plex, tmp_path, {})
+    url = f"/api/servers/{sid}/sonic"
+    assert (await owner.get(f"{url}/dials")).json() == []
+    same = {"low": "Dark", "high": " dark "}
+    assert (await post(owner, f"{url}/dials", json=same)).status_code == 422
+
+    # Portishead for dark, Radiohead for bright (an artist nobody has stands for nothing).
+    body = {"low": "Dark", "high": "Bright", "low_artists": [101, 999], "high_artists": [100]}
+    made = (await post(owner, f"{url}/dials", json=body)).json()
+    slug = made["slug"]
+    assert (made["low"], made["high"], made["examples"]) == ("Dark", "Bright", 4)
+    assert made["low_artists"] == [{"rating_key": 101, "title": "Portishead"}]
+    assert (made["guess"], made["answers"], made["placed"], made["agreement"]) == (
+        True,
+        0,
+        0,
+        None,
+    )
+    # A first guess straight away, its ends shown.
+    result = (await owner.get(f"{url}/heavier", params={"dial": slug})).json()
+    assert (result["dial"], result["guess"], result["answers"]) == (slug, True, 0)
+    assert result["sets"] == [] and len(result["heaviest"]) == 5
+
+    # Within the hour every analysed track has its place, Glory Box darker than the
+    # Radiohead that sounds nothing like it.
+    data_dir = get_settings().data_dir
+    async with get_sessionmaker()() as db:
+        assert (await sonic_dials.place(db, data_dir, server_id))[slug] == 5
+        rows = await db.execute(text("SELECT rating_key, own FROM track_analyses"))
+        places = {key: own[slug] for key, own in rows}
+        assert await sonic_dials.place(db, data_dir, server_id) == {}  # (nothing new)
+    # (Secret Song sounds just like Paranoid Android, so they share a place.)
+    assert len(places) == 5 and places[300] == places[305]
+    assert places[304] < min(places[301], places[303])
+    assert (await owner.get(f"{url}/dials")).json()[0]["placed"] == 5
+
+    # It has rounds of its own, asked of any kind of music.
+    found = (await post(owner, f"{url}/heavier/next", params={"dial": slug})).json()
+    answer = await post(owner, f"{url}/heavier/{found['id']}", json={"pick": "a"})
+    assert answer.status_code == 204
+    assert (await owner.get(f"{url}/heavier", params={"dial": slug})).json()["answers"] == 1
+    assert (await owner.get(f"{url}/heavier")).json()["answers"] == 0
+    assert (await post(owner, f"{url}/heavier/next", params={"dial": "nope"})).status_code == 404
+    assert (await owner.get(f"{url}/heavier", params={"dial": "nope"})).status_code == 404
+
+    # A dial with no examples is no guess: it waits for answers.
+    bare = (await post(owner, f"{url}/dials", json={"low": "Dry", "high": "Wet"})).json()
+    assert (bare["examples"], bare["guess"]) == (0, False)
+    result = (await owner.get(f"{url}/heavier", params={"dial": bare["slug"]})).json()
+    assert (result["guess"], result["best"], result["heaviest"]) == (False, None, [])
+    # No more than a server can use.
+    for i in range(sonic_own.MOST - 2):
+        made = await post(owner, f"{url}/dials", json={"low": f"a{i}", "high": f"b{i}"})
+        assert made.status_code == 201
+    assert (await post(owner, f"{url}/dials", json=same | {"high": "x"})).status_code == 409
+
+    # Taken away: its answers and the tracks' places go with it.
+    assert (await owner.delete(f"{url}/dials/{slug}", headers=CSRF)).status_code == 204
+    assert (await owner.delete(f"{url}/dials/{slug}", headers=CSRF)).status_code == 404
+    assert len((await owner.get(f"{url}/dials")).json()) == sonic_own.MOST - 1
+    async with get_sessionmaker()() as db:
+        assert await db.scalar(text("SELECT count(*) FROM sonic_heavier_rounds")) == 0
+        assert (
+            await db.scalar(text("SELECT count(*) FROM track_analyses WHERE own ? :s"), {"s": slug})
+            == 0
+        )

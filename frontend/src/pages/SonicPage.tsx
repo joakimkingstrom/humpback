@@ -1,20 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
 import { useActiveServer } from '../api/library'
 import { streamUrl, useLevels } from '../api/player'
+import { usePlaylistSearch } from '../api/playlists'
 import {
   useAnswerFollow,
   useAnswerHeavier,
   useAnswerHear,
+  useDropOwnDial,
   useFollowResults,
   useHearResults,
   useHearStartOver,
   useHeavierResults,
   useInstruments,
   useInstrumentTracks,
+  useMakeOwnDial,
   useNextFollow,
   useNextHear,
   useNextHeavier,
+  useOwnDials,
   useSonicCompare,
   useSonicStatus,
   useSoundCurves,
@@ -22,6 +26,7 @@ import {
   type FollowRound,
   type HearRound,
   type HeavierRound,
+  type OwnDial,
   type SonicDial,
   type SonicKind,
   type SonicTrack,
@@ -31,7 +36,9 @@ import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
 import { Along } from '../components/Along'
 import { useConfirm } from '../components/Confirm'
-import { iconButton } from '../components/looks'
+import { fieldClass, iconButton } from '../components/looks'
+import { Removable } from '../components/Removable'
+import { SearchPick } from '../components/SearchPick'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
@@ -67,10 +74,8 @@ const SETS: Record<string, string> = {
   all: 'All of them together',
 }
 /** The dials taught by rounds, in words. */
-const DIALS: Record<
-  SonicDial,
-  { number: number; question: string; about: string; name: string; more: string; top: string; bottom: string }
-> = {
+type DialWords = { question: string; about: string; name: string; more: string; top: string; bottom: string }
+const DIALS: Record<'heavy' | 'energy', DialWords & { number: number }> = {
   heavy: {
     number: 3,
     question: 'Which is heavier?',
@@ -92,6 +97,9 @@ const DIALS: Record<
   },
 }
 const CLIP_SECONDS = 20
+/** The most dials of its own a server has, and artists that stand for one end of one. */
+const MOST_DIALS = 8
+const MOST_ARTISTS = 10
 /** What the gate asks of the dial: this share of held-back answers agreed with. */
 const DIAL_TARGET = 0.8
 
@@ -172,7 +180,18 @@ function OddFlag({ on, label, locked, onChange }: { on: boolean; label: string; 
 }
 
 /** Throw away one listening test's answers: for trying it out before much is analysed. */
-function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' | SonicDial; then: () => void }) {
+function StartOver({
+  serverId,
+  test,
+  question,
+  then,
+}: {
+  serverId: number
+  test: 'follow' | SonicDial
+  /** A dial's question, in words (the likeness rounds have their own). */
+  question?: string
+  then: () => void
+}) {
   const startOver = useStartOver(serverId, test)
   const [ask, dialog] = useConfirm()
   return (
@@ -185,9 +204,9 @@ function StartOver({ serverId, test, then }: { serverId: number; test: 'follow' 
           ask({
             title: 'Start over?',
             body:
-              test === 'follow'
+              question === undefined
                 ? 'All your “which sounds more like it?” answers are thrown away, for every set of numbers.'
-                : `All your “${DIALS[test].question.toLowerCase()}” answers are thrown away, and the dial with them.`,
+                : `All your “${question.toLowerCase()}” answers are thrown away, and the dial with them.`,
             yes: 'Throw them away',
             danger: true,
             then: () => startOver.mutate(undefined, { onSuccess: then }),
@@ -252,8 +271,10 @@ export function SonicPage() {
           </div>
           <Overlap serverId={active.id} by={by} />
           <Follow key={`follow-${by}`} serverId={active.id} by={by} />
-          <Heavier serverId={active.id} dial="heavy" />
-          <Heavier serverId={active.id} dial="energy" />
+          {(['heavy', 'energy'] as const).map((d) => (
+            <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={`${DIALS[d].number}. ${DIALS[d].question}`} />
+          ))}
+          <OwnDials serverId={active.id} />
           <Instruments serverId={active.id} />
           <IsItThere serverId={active.id} />
         </>
@@ -499,8 +520,50 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   )
 }
 
-function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial }) {
-  const words = DIALS[which]
+/** A dial's two ends as it stands: the tracks it puts at each. */
+function Ends({ serverId, words, dial }: { serverId: number; words: DialWords; dial: { heaviest: SonicTrack[]; softest: SonicTrack[] } }) {
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(
+          [
+            [words.top, dial.heaviest],
+            [words.bottom, dial.softest],
+          ] as const
+        ).map(([title, tracks]) => (
+          <div key={title} className="min-w-0">
+            <p className="mb-1 text-xs text-muted">{title}</p>
+            <ul className="space-y-1">
+              {tracks.map((t) => (
+                <li key={t.rating_key} className="flex items-center gap-2">
+                  <Listen serverId={serverId} track={t} label={name(t)} />
+                  <span className="truncate">{name(t)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted">Out of a few thousand tracks drawn at random, so the lists change each time.</p>
+    </>
+  )
+}
+
+/** One dial's rounds, and the dial as the answers have taught it. */
+function Heavier({
+  serverId,
+  dial: which,
+  words,
+  title,
+  extra,
+}: {
+  serverId: number
+  dial: SonicDial
+  words: DialWords
+  title: string
+  /** More for the card's corner (taking one of the server's own dials away). */
+  extra?: ReactNode
+}) {
   const qc = useQueryClient()
   const next = useNextHeavier(serverId, which)
   const answer = useAnswerHeavier(serverId)
@@ -538,8 +601,15 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
   const busy = answer.isPending || next.isPending
   return (
     <Card
-      title={`${words.number}. ${words.question}`}
-      action={answered > 0 ? <Badge>{formatCount(answered)} answered now</Badge> : undefined}
+      title={title}
+      action={
+        answered > 0 || extra ? (
+          <span className="flex items-center gap-2">
+            {answered > 0 && <Badge>{formatCount(answered)} answered now</Badge>}
+            {extra}
+          </span>
+        ) : undefined
+      }
     >
       <p className="mb-3 text-sm text-muted">
         {words.about} Your answers teach a {words.name} dial, and the dial is good enough when it agrees with {percent(DIAL_TARGET)} of the
@@ -584,6 +654,7 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
         <StartOver
           serverId={serverId}
           test={which}
+          question={words.question}
           then={() => {
             stopAudio()
             setRound(null)
@@ -598,6 +669,18 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
           <Spinner />
         ) : results.isError ? (
           <Notice tone="error">{errorMessage(results.error)}</Notice>
+        ) : dial?.guess ? (
+          <>
+            <p className="text-muted">
+              A first guess, from the artists you gave it
+              {dial.placed > 0
+                ? `: ${formatCount(dial.placed)} tracks have their place on it.`
+                : ': the tracks get their places on it within the hour.'}{' '}
+              Nothing says how good it is until {formatCount(dial.needed)} answers name a track ({formatCount(dial.decided)} so far); from
+              then on it has to agree with 75% of them to stay in use.
+            </p>
+            <Ends serverId={serverId} words={words} dial={dial} />
+          </>
         ) : dial && !best ? (
           <p className="text-muted">
             {formatCount(dial.decided)} of the {formatCount(dial.needed)} answers naming a track that the dial needs before it says
@@ -637,32 +720,201 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
                   ))}
                 </tbody>
               </table>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {(
-                  [
-                    [words.top, dial.heaviest],
-                    [words.bottom, dial.softest],
-                  ] as const
-                ).map(([title, tracks]) => (
-                  <div key={title} className="min-w-0">
-                    <p className="mb-1 text-xs text-muted">{title}</p>
-                    <ul className="space-y-1">
-                      {tracks.map((t) => (
-                        <li key={t.rating_key} className="flex items-center gap-2">
-                          <Listen serverId={serverId} track={t} label={name(t)} />
-                          <span className="truncate">{name(t)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted">Out of a few thousand tracks drawn at random, so the lists change each time.</p>
+              <Ends serverId={serverId} words={words} dial={dial} />
             </>
           )
         )}
       </div>
     </Card>
+  )
+}
+
+type PickedArtist = { key: number; name: string }
+
+/** The artists that stand for one end of a new dial. */
+function EndArtists({
+  serverId,
+  end,
+  chosen,
+  taken,
+  onChange,
+}: {
+  serverId: number
+  end: string
+  chosen: PickedArtist[]
+  /** Artists already standing for either end. */
+  taken: Set<number>
+  onChange: (artists: PickedArtist[]) => void
+}) {
+  const [q, setQ] = useState('')
+  const search = usePlaylistSearch(serverId, q.trim())
+  return (
+    <div className="space-y-1.5">
+      {chosen.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {chosen.map((a) => (
+            <Removable key={a.key} label={`Remove ${a.name}`} onRemove={() => onChange(chosen.filter((x) => x.key !== a.key))}>
+              {a.name}
+            </Removable>
+          ))}
+        </ul>
+      )}
+      {chosen.length < MOST_ARTISTS && (
+        <SearchPick
+          placeholder={`Add an artist that sounds ${end}…`}
+          query={q}
+          onQuery={setQ}
+          found={(search.data?.artists ?? []).filter((a) => !taken.has(a.rating_key)).map((a) => ({ key: a.rating_key, label: a.title }))}
+          loading={search.isFetching}
+          onPick={(f) => {
+            onChange([...chosen, { key: f.key, name: f.label }])
+            setQ('')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** What one of the server's own dials asks, in words. */
+function ownWords(dial: OwnDial): DialWords {
+  const [low, high] = [dial.low.toLowerCase(), dial.high.toLowerCase()]
+  return {
+    question: `Which is more ${high}?`,
+    about: `Two tracks of any kind; say which is more ${high}, and less ${low}.`,
+    name: `${low}-to-${high}`,
+    more: `More ${high}`,
+    top: `The most ${high} in the whole library`,
+    bottom: `…and the most ${low}`,
+  }
+}
+
+/** Dials the owner makes up, beside the two everyone has: two ends with names, started off
+ * from a few artists for each and taught by rounds like the others. */
+function OwnDials({ serverId }: { serverId: number }) {
+  const dials = useOwnDials(serverId)
+  const make = useMakeOwnDial(serverId)
+  const drop = useDropOwnDial(serverId)
+  const [ask, dialog] = useConfirm()
+  const [low, setLow] = useState('')
+  const [high, setHigh] = useState('')
+  const [lowArtists, setLowArtists] = useState<PickedArtist[]>([])
+  const [highArtists, setHighArtists] = useState<PickedArtist[]>([])
+  const taken = new Set([...lowArtists, ...highArtists].map((a) => a.key))
+  const made = dials.data ?? []
+  const ready = low.trim() !== '' && high.trim() !== '' && low.trim().toLowerCase() !== high.trim().toLowerCase()
+  const ends = [
+    { id: 'low', label: 'One end', hint: 'Dark', value: low, set: setLow, artists: lowArtists, setArtists: setLowArtists },
+    { id: 'high', label: 'The other end', hint: 'Bright', value: high, set: setHigh, artists: highArtists, setArtists: setHighArtists },
+  ]
+  return (
+    <>
+      <Card title="Dials of your own">
+        <p className="mb-3 text-sm text-muted">
+          Make up a dial: name its two ends, and give each a few artists that sound like it. With artists at both ends it has a first guess
+          straight away; your answers then teach it properly, as with the two above.
+        </p>
+        {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
+        {made.length >= MOST_DIALS ? (
+          <p className="text-sm text-muted">That’s as many as a server has: {MOST_DIALS}. Delete one to make another.</p>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!ready) return
+              make.mutate(
+                {
+                  low: low.trim(),
+                  high: high.trim(),
+                  low_artists: lowArtists.map((a) => a.key),
+                  high_artists: highArtists.map((a) => a.key),
+                },
+                {
+                  onSuccess: () => {
+                    setLow('')
+                    setHigh('')
+                    setLowArtists([])
+                    setHighArtists([])
+                  },
+                },
+              )
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              {ends.map((end) => (
+                <div key={end.id} className="min-w-0 space-y-1.5">
+                  <label className="block text-sm">
+                    <span className="mb-1 block">{end.label}</span>
+                    <input
+                      value={end.value}
+                      maxLength={24}
+                      placeholder={end.hint}
+                      onChange={(e) => end.set(e.target.value)}
+                      className={`w-full max-w-md ${fieldClass}`}
+                    />
+                  </label>
+                  <EndArtists
+                    serverId={serverId}
+                    end={end.value.trim().toLowerCase() || 'like this end'}
+                    chosen={end.artists}
+                    taken={taken}
+                    onChange={end.setArtists}
+                  />
+                </div>
+              ))}
+            </div>
+            <Button type="submit" variant="primary" busy={make.isPending} disabled={!ready}>
+              Make the dial
+            </Button>
+            {make.isError && <Notice tone="error">{errorMessage(make.error)}</Notice>}
+          </form>
+        )}
+        {drop.isError && <Notice tone="error">{errorMessage(drop.error)}</Notice>}
+      </Card>
+      {made.map((dial) => (
+        <Heavier
+          key={dial.slug}
+          serverId={serverId}
+          dial={dial.slug}
+          words={ownWords(dial)}
+          title={`${dial.low} to ${dial.high}`}
+          extra={
+            <Tooltip content="Delete this dial">
+              <button
+                type="button"
+                aria-label={`Delete the ${dial.low} to ${dial.high} dial`}
+                disabled={drop.isPending}
+                className={iconButton}
+                onClick={() =>
+                  ask({
+                    title: 'Delete this dial?',
+                    body: `The ${dial.low.toLowerCase()}-to-${dial.high.toLowerCase()} dial goes, with every answer given for it and the tracks’ places on it.`,
+                    yes: 'Delete it',
+                    danger: true,
+                    then: () => drop.mutate(dial.slug),
+                  })
+                }
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
+            </Tooltip>
+          }
+        />
+      ))}
+      {dialog}
+    </>
   )
 }
 

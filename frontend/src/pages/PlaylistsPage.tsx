@@ -36,6 +36,7 @@ import { NO_DIALS } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { useSonicStatus } from '../api/sonic'
+import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Switch } from '../components/Switch'
 import { Segmented, Toggles } from '../components/Segmented'
@@ -1114,9 +1115,9 @@ function Builder({ serverId, initial }: { serverId: number; initial: PlaylistDet
           {draft.titleWords.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Words in the title">
               {draft.titleWords.map((w) => (
-                <Chip key={w} label={`Remove “${w}”`} onRemove={() => set({ titleWords: draft.titleWords.filter((x) => x !== w) })}>
+                <Removable key={w} label={`Remove “${w}”`} onRemove={() => set({ titleWords: draft.titleWords.filter((x) => x !== w) })}>
                   Tracks with “{w}” in the title
-                </Chip>
+                </Removable>
               ))}
             </ul>
           )}
@@ -1392,22 +1393,6 @@ function ResultRow({
   )
 }
 
-function Chip({ children, onRemove, label }: { children: ReactNode; onRemove: () => void; label: string }) {
-  return (
-    <li className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 py-1 pl-3 pr-1 text-sm">
-      {children}
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={label}
-        className="flex size-5 items-center justify-center rounded-full text-muted hover:bg-border hover:text-text"
-      >
-        ×
-      </button>
-    </li>
-  )
-}
-
 function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set: (patch: Partial<Draft>) => void }) {
   if (draft.artists.length === 0 && draft.tracks.length === 0)
     return hasFinder(draft) ? null : (
@@ -1427,14 +1412,14 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
           </div>
           <ul className="flex flex-wrap gap-1.5">
             {draft.artists.map((a) => (
-              <Chip
+              <Removable
                 key={a.rating_key}
                 label={`Remove ${a.title}`}
                 onRemove={() => set({ artists: draft.artists.filter((x) => x.rating_key !== a.rating_key) })}
               >
                 <Artwork serverId={serverId} path={a.thumb} title={a.title} size={64} round className="-ml-2 size-5 text-[10px]" />
                 {a.title}
-              </Chip>
+              </Removable>
             ))}
           </ul>
           {draft.genres.length > 0 && <p className="mt-1.5 text-xs text-muted">Started from {draft.genres.join(', ')}.</p>}
@@ -1448,14 +1433,14 @@ function Chosen({ draft, serverId, set }: { draft: Draft; serverId: number; set:
           </h3>
           <ul className="flex flex-wrap gap-1.5">
             {draft.tracks.map((t) => (
-              <Chip
+              <Removable
                 key={t.rating_key}
                 label={`Remove ${t.title}`}
                 onRemove={() => set({ tracks: draft.tracks.filter((x) => x.rating_key !== t.rating_key) })}
               >
                 {t.artist && <span className="text-muted">{t.artist} ·</span>}
                 {t.title}
-              </Chip>
+              </Removable>
             ))}
           </ul>
         </div>
@@ -1514,13 +1499,13 @@ function SoundsLike({ serverId, draft, set }: { serverId: number; draft: Draft; 
             {sound.notArtists.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {sound.notArtists.map((a) => (
-                  <Chip
+                  <Removable
                     key={a.key}
                     label={`Remove ${a.name}`}
                     onRemove={() => set({ sound: { ...sound, notArtists: sound.notArtists.filter((x) => x.key !== a.key) } })}
                   >
                     {a.name}
-                  </Chip>
+                  </Removable>
                 ))}
               </ul>
             )}

@@ -35,6 +35,7 @@ from plekstender.db.models import (
     PlexTrackNeighbour,
     SonicFollowRound,
     SonicHeavierRound,
+    SonicOwnDial,
     Tag,
     Track,
     TrackAnalysis,
@@ -390,18 +391,24 @@ def _groups(first: Any, second: Any) -> list[list[int]]:
     return list(groups.values())
 
 
-def _agreement(kernel: Any, wanted: Any, hold: float, groups: list[list[int]]) -> float:
+def _agreement(
+    kernel: Any, wanted: Any, hold: float, groups: list[list[int]], always: Any = ()
+) -> float:
     """Of the answers that named one track, the share the dial gets right when it's taught
     without them, a fifth at a time. An answer is never held back from another about the
     same track: the dial could then go by the track instead of its sound. (So answers that
-    are all about the same few tracks can't be scored: 0.)"""
+    are all about the same few tracks can't be scored: 0.) `always`: what it's taught with
+    every time and never scored by (a dial's examples)."""
     folds: list[list[int]] = [[] for _ in range(FOLDS)]
     for group in sorted(groups, key=len, reverse=True):
         min(folds, key=len).extend(group)
     right = asked = 0
     for fold in folds:
         test = np.array(fold, dtype=np.int64)
-        train = np.array([i for other in folds if other is not fold for i in other], np.int64)
+        train = np.array(
+            [i for other in folds if other is not fold for i in other] + [int(i) for i in always],
+            np.int64,
+        )
         if not len(test) or not len(train):
             continue
         weights = _fit(kernel[np.ix_(train, train)], wanted[train], hold)
@@ -427,6 +434,9 @@ class Dial:
     # The dial by CLAP's numbers alone (its agreement, and a weight for each of its numbers):
     # those are kept for every ten seconds of a track, so this one can be read along it.
     clap: tuple[float, Any] | None = None
+    # Taught from its examples alone so far, with too few answers to say how good it is: a
+    # first guess.
+    guess: bool = False
 
     @property
     def taught(self) -> bool:
@@ -443,18 +453,28 @@ def teach(
     pairs: list[tuple[str, str, str]],
     measures: dict[str, list[float]],
     vectors: dict[str, dict[str, Any]],
+    given: list[tuple[str, str, str]] | None = None,
 ) -> Dial:
     """The dial from these answers: (one track, the other, which was heavier: a, b or same),
-    with the tracks' measurements and numbers."""
-    wanted = np.array([{"a": 1.0, "b": -1.0}.get(choice, 0.0) for _, _, choice in pairs])
-    dial = Dial(answers=len(pairs), decided=int(np.sum(wanted != 0)))
+    with the tracks' measurements and numbers.
+
+    `given`: pairs the dial is taught with besides, and never scored by (a dial's examples).
+    With those and too few answers, it's a first guess: taught, but with nothing to say how
+    good it is."""
+    real = len(pairs)
+    every = [*pairs, *(given or [])]
+    wanted = np.array([{"a": 1.0, "b": -1.0}.get(choice, 0.0) for _, _, choice in every])
+    dial = Dial(answers=real, decided=int(np.sum(wanted[:real] != 0)))
     if dial.decided < LEAST:
-        return dial
-    ids = sorted({a for a, _, _ in pairs} | {b for _, b, _ in pairs})
+        if not given:
+            return dial
+        dial.guess = True
+    ids = sorted({a for a, _, _ in every} | {b for _, b, _ in every})
     place = {a: i for i, a in enumerate(ids)}
-    first = np.array([place[a] for a, _, _ in pairs])
-    second = np.array([place[b] for _, b, _ in pairs])
-    groups = _groups(first, second)
+    first = np.array([place[a] for a, _, _ in every])
+    second = np.array([place[b] for _, b, _ in every])
+    groups = [] if dial.guess else _groups(first[:real], second[:real])
+    always = np.arange(real, len(every))
     random.Random(0).shuffle(groups)  # noqa: S311 (the same fifths each time)
     best: tuple[float, Shape, Any] | None = None
     for name, parts in SETS.items():
@@ -464,7 +484,12 @@ def teach(
         tracks = _features(shape, measures, vectors, ids)
         apart = tracks[first] - tracks[second]
         kernel = apart @ apart.T
-        tried = [(_agreement(kernel, wanted, hold, groups), hold) for hold in HOLDS]
+        if dial.guess:
+            # Nothing to choose a set by: the last one there is (all the numbers together).
+            best = (0.0, shape, apart.T @ _fit(kernel, wanted, HOLDS[1]))
+            dial.best = name
+            continue
+        tried = [(_agreement(kernel, wanted, hold, groups, always), hold) for hold in HOLDS]
         agreement, hold = max(tried)
         dial.sets.append((name, round(agreement, 4)))
         if name == "clap":
@@ -494,9 +519,24 @@ async def taught(
     if user_id is not None:
         query = query.where(SonicHeavierRound.user_id == user_id)
     pairs = [(a, b, choice or "same") for a, b, choice in await db.execute(query)]
-    ids = sorted({a for a, _, _ in pairs} | {b for _, b, _ in pairs})
+    given = await examples(db, server_id, dial)
+    ids = sorted({x for a, b, _ in [*pairs, *given] for x in (a, b)})
     measures, vectors = await numbers(db, data_dir, server_id, ids)
-    return await asyncio.to_thread(teach, pairs, measures, vectors)
+    return await asyncio.to_thread(teach, pairs, measures, vectors, given)
+
+
+async def examples(db: AsyncSession, server_id: int, dial: str) -> list[tuple[str, str, str]]:
+    """What one of the server's own dials starts from, as answers nobody gave: each of its
+    high end's example tracks is more so than each of its low end's. None for the two dials
+    everyone has, or a dial made without examples."""
+    if dial in DIALS:
+        return []
+    own = await db.scalar(
+        select(SonicOwnDial).where(SonicOwnDial.server_id == server_id, SonicOwnDial.slug == dial)
+    )
+    if own is None:
+        return []
+    return [(high, low, "a") for high in own.high_examples for low in own.low_examples]
 
 
 async def numbers(

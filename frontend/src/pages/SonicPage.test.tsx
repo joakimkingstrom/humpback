@@ -29,12 +29,14 @@ let posted: { path: string; body: unknown }[]
 let deleted: string[]
 let dial: Record<string, unknown>
 let hearAnswers = 0
+let own: Record<string, unknown>[]
 
 beforeEach(() => {
   owner = true
   posted = []
   hearAnswers = 0
   deleted = []
+  own = []
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { dial: 'heavy', placed: 0, answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
   vi.stubGlobal(
@@ -109,6 +111,27 @@ beforeEach(() => {
           })
         case '/api/servers/1/sonic/follow/7':
           return json({ ours: 'second' })
+        case '/api/servers/1/sonic/dials':
+          if (input.method === 'POST') {
+            own = [
+              {
+                slug: 'd1',
+                low: 'Dark',
+                high: 'Bright',
+                low_artists: [],
+                high_artists: [],
+                examples: 4,
+                answers: 0,
+                placed: 0,
+                agreement: null,
+                guess: true,
+              },
+            ]
+            return json(own[0], 201)
+          }
+          return json(own)
+        case '/api/servers/1/playlists/search':
+          return json({ artists: [{ rating_key: 101, title: 'Portishead' }], albums: [], tracks: [] })
         case '/api/servers/1/sonic/heavier':
           return json(dial)
         case '/api/servers/1/sonic/heavier/next':
@@ -314,4 +337,40 @@ it('asks whether an instrument is there, ten seconds at a time, and says how oft
   fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
   await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
   expect(posted.filter((p) => p.path.endsWith('/rounds/21'))).toHaveLength(1)
+})
+
+it('makes a dial of your own from two names and a few artists, and teaches it like the others', async () => {
+  dial = { ...dial, dial: 'd1', guess: true, answers: 0, decided: 0, heaviest: [track(300, 'Radiohead', 'Lucky')], softest: [] }
+  show()
+  const card = (await screen.findByText('Dials of your own')).closest('section')!
+  const makeIt = within(card).getByRole('button', { name: 'Make the dial' })
+  expect(makeIt).toBeDisabled()
+  fireEvent.change(within(card).getByLabelText('One end'), { target: { value: 'Dark' } })
+  fireEvent.change(within(card).getByLabelText('The other end'), { target: { value: 'Bright' } })
+  fireEvent.change(within(card).getByLabelText('Add an artist that sounds dark…'), { target: { value: 'port' } })
+  fireEvent.click(await within(card).findByRole('option', { name: 'Portishead' }))
+  expect(within(card).getByRole('button', { name: 'Remove Portishead' })).toBeInTheDocument()
+  fireEvent.click(makeIt)
+  await waitFor(() =>
+    expect(posted.find((p) => p.path === '/api/servers/1/sonic/dials')?.body).toEqual({
+      low: 'Dark',
+      high: 'Bright',
+      low_artists: [101],
+      high_artists: [],
+    }),
+  )
+
+  // The new dial has a card of its own: rounds in its own words, and its first guess.
+  const mine = (await screen.findByText('Dark to Bright')).closest('section')!
+  fireEvent.click(within(mine).getByRole('button', { name: 'Start' }))
+  fireEvent.click((await within(mine).findAllByRole('button', { name: 'More bright' }))[0])
+  await waitFor(() => expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=d1')).toHaveLength(2))
+  fireEvent.click(within(mine).getByRole('button', { name: 'Show the dial so far' }))
+  expect(await within(mine).findByText(/A first guess, from the artists you gave it/)).toBeInTheDocument()
+  expect(within(mine).getByText('The most bright in the whole library')).toBeInTheDocument()
+
+  // And it can be taken away, once sure.
+  fireEvent.click(within(mine).getByRole('button', { name: 'Delete the Dark to Bright dial' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete it' }))
+  await waitFor(() => expect(deleted).toEqual(['/api/servers/1/sonic/dials/d1']))
 })

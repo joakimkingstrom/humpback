@@ -385,6 +385,8 @@ class TrackAnalysis(Base):
     # (plekstender.sonic_dials); none until the dial has been taught well enough.
     heavy: Mapped[float | None] = mapped_column(Float)
     energy: Mapped[float | None] = mapped_column(Float)
+    # ...and on the server's own dials (SonicOwnDial), by their slugs: {"d3fa91c20": 0.42}.
+    own: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Each dial along the track, a digit (0-9) for every ten seconds of it
     # (plekstender.sonic_dials.draw): {"heavy": "0013468", "energy": "1124577"}.
     curves: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
@@ -510,6 +512,35 @@ class TrackInstrument(Base):
     share: Mapped[float] = mapped_column(Float)  # of the track's ten-second stretches, 0-1
     peak: Mapped[float] = mapped_column(Float)  # how far above the usual, at its clearest
     along: Mapped[str] = mapped_column(Text)  # a digit (0-9) for every ten seconds
+
+
+class SonicOwnDial(Base):
+    """A dial the server's owner made up: two ends with names of their own ("dark" to
+    "bright"), taught by the same rounds as soft-to-heavy and calm-to-energetic
+    (SonicHeavierRound, by its slug), and optionally started off from a few artists that
+    stand for each end. See plekstender.sonic_own."""
+
+    __tablename__ = "sonic_own_dials"
+    __table_args__ = (UniqueConstraint("server_id", "slug"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    # What the rounds, the places and the rules know it by (it fits a round's `dial`).
+    slug: Mapped[str] = mapped_column(String(16))
+    low: Mapped[str] = mapped_column(Text)  # the name of each end: "Dark"
+    high: Mapped[str] = mapped_column(Text)  # "Bright"
+    # The artists that stand for each end (Plex's keys, for showing), and the tracks of
+    # theirs it starts from (by the audio itself).
+    low_artists: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    high_artists: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    low_examples: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    high_examples: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    # How it stood when the tracks' places were last worked out (plekstender.sonic_dials).
+    state: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
 
 
 class SonicHearRound(Base):
