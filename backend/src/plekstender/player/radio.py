@@ -18,7 +18,8 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
 
 An instrument radio ("Hammond radio") plays only the source's tracks our own analysis hears
 the instrument in (plekstender.sonic_instruments), at least as much as its "how much" dial
-says, tracks with more of it likelier.
+says, tracks with more of it likelier. And any station can leave out the tracks something is
+heard in ("Talking" for skits and introductions, "Live audience" for live recordings).
 
 Whatever the DJ, a pick whose key fits the last track's, or whose tempo is about the same,
 is likelier (plekstender.player.mixing: from our own analysis, for the tracks that have it).
@@ -183,6 +184,10 @@ async def next_songs(
         songs = [s for s in songs if has.get(s.rating_key, 0.0) >= least]
         # More of the instrument, likelier: twice as likely all through as with a touch.
         more = {s.rating_key: 1.0 + has[s.rating_key] for s in songs}
+    for out_of in spec.without:
+        has = await _having(db, us.server_id, out_of.name)
+        most = sonic_instruments.MUCH[out_of.much]
+        songs = [s for s in songs if has.get(s.rating_key, 0.0) < most]
     artists_out, tagged = await _left_out(db, us, spec)
     allowed = [
         s

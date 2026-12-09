@@ -353,6 +353,13 @@ class StationSpec(BaseModel):
         description="An instrument radio: only tracks the analysis hears this instrument in "
         "(how much of each is a dial of its own; tracks with more of it are likelier).",
     )
+    without: list[Instrument] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Never plays tracks the analysis hears these in, from that much of the "
+        'track up ("Talking" for skits and introductions, "Live audience" for live '
+        "recordings, or any instrument). Tracks not analysed yet still play.",
+    )
 
 
 class RadioStationIn(StationSpec):

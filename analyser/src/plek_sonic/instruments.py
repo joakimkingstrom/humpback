@@ -44,6 +44,10 @@ INSTRUMENTS: dict[str, str] = {
     "Accordion": "an accordion",
     "Singing": "a person singing",
     "Choir": "a choir",
+    # Not instruments, but heard the same way: for leaving skits, introductions and live
+    # recordings out of a radio.
+    "Talking": "a person talking",
+    "Live audience": "a live concert recording with an audience cheering",
 }
 
 
