@@ -950,3 +950,12 @@ Plekstender keeps every user's plays in its own `listens` table. Stats, the rati
 - Later: year in review.
 
 **Privacy.** Listens are only visible to the user who made them, not to other users or admins. Each user can export their history (ListenBrainz JSONL) and delete all of it.
+
+## Accounts of Plekstender's own
+
+- **A name and a password instead of plex.tv** (`auth/passwords.py`, routes in `api/routes/auth.py`). A user's Plex fields can be empty (`plex_account_id`, `plex_uuid` nullable; `plex_token_enc` empty); `password_hash` holds Argon2id (64 MiB, 3 passes, 4 lanes, from `cryptography`) as one string that names its settings. Anyone signed in can set a password (Profile), so a Plex account can use either way in. Names are matched without case; only one account with a password can have a name.
+- **Sign-in** (`POST /api/auth/login`) is limited for each address and for each name, answers the same for a wrong password and a name nobody has, and does the hashing work either way.
+- **The first account** can be made without Plex (`POST /api/auth/setup/account`): the same setup code from the log, the same lock as the Plex claim.
+- **Invite links** (`auth/invites.py`, `invites`): an admin makes one (Settings, Users & access), it's shown once (only its hash is stored), works once and for a week, and makes an account for whoever opens `/invite/<token>`. Made for an existing account it's a reset link (a day): it sets that account's password and ends its sessions. There's no email in Plekstender, so a forgotten password goes through an admin.
+- An account without Plex gets no Plex servers offered (`/api/servers/available` is empty); it sees the library of Plekstender's own, which everyone on the instance sees.
+

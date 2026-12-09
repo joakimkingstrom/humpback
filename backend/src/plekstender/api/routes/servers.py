@@ -49,6 +49,8 @@ def server_out(us: UserServer) -> ServerOut:
 
 
 def user_plex_token(user: User, cipher: TokenCipher) -> str:
+    if not user.plex_token_enc:  # an account of Plekstender's own: no plex.tv behind it
+        raise HTTPException(status.HTTP_409_CONFLICT, "Sign in with Plex to see your Plex servers")
     try:
         return cipher.decrypt(user.plex_token_enc, purpose="user.plex_token")
     except DecryptionError as exc:
@@ -92,6 +94,8 @@ async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
 async def available_servers(
     db: DbDep, user: UserDep, plex: PlexTvDep, cipher: CipherDep
 ) -> list[AvailableServerOut]:
+    if not user.plex_token_enc:  # an account of Plekstender's own: no Plex servers to offer
+        return []
     try:
         resources = await plex.get_servers(user_plex_token(user, cipher))
     except PlexAuthError as exc:

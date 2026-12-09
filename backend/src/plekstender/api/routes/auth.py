@@ -7,7 +7,7 @@ import logging
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 
 from plekstender import origins
 from plekstender.api.deps import (
@@ -20,6 +20,11 @@ from plekstender.api.deps import (
 )
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.schemas import (
+    AccountIn,
+    InviteStateOut,
+    LoginIn,
+    NewPasswordIn,
+    PasswordIn,
     PinCheckOut,
     PinStartIn,
     PinStartOut,
@@ -29,7 +34,7 @@ from plekstender.api.schemas import (
     SetupOut,
     UserOut,
 )
-from plekstender.auth import setup
+from plekstender.auth import invites, passwords, setup
 from plekstender.auth.access import AccessDecision, decide_access, decide_bootstrap
 from plekstender.auth.sessions import (
     PIN_COOKIE,
@@ -41,8 +46,17 @@ from plekstender.auth.sessions import (
 )
 from plekstender.config import AccessMode
 from plekstender.db.instance import get_access_settings
-from plekstender.db.models import Gig, Listen, PlexServer, User, UserItemState, UserServer
+from plekstender.db.models import (
+    Gig,
+    Listen,
+    PlexServer,
+    Session,
+    User,
+    UserItemState,
+    UserServer,
+)
 from plekstender.plex.tv import PlexAccount, PlexError, PlexTvClient
+from plekstender.security.crypto import hash_session_token
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -59,6 +73,8 @@ def user_out(user: User) -> UserOut:
         email=user.email,
         thumb_url=user.thumb_url,
         is_admin=user.is_admin,
+        has_password=user.password_hash is not None,
+        plex=user.plex_account_id is not None,
         preferences=load_preferences(user),
     )
 
@@ -236,6 +252,163 @@ async def _admit(
         accessible_server_ids=accessible,
     )
     return decision, user
+
+
+# --- accounts of Plekstender's own: a name and a password ---------------------------------
+
+NO_MATCH = "That name and password don't match"
+
+
+async def _named(db: DbDep, name: str) -> list[User]:
+    return list(await db.scalars(select(User).where(func.lower(User.username) == name.lower())))
+
+
+async def _signed_in(
+    request: Request, response: Response, db: DbDep, settings: SettingsDep, user: User
+) -> UserOut:
+    user.last_login_at = dt.datetime.now(dt.UTC)
+    await db.flush()
+    token = await create_session(db, user, settings, request.headers.get("user-agent"))
+    await db.commit()
+    set_session_cookie(response, token, settings)
+    log.info("user %s signed in with a password (admin=%s)", user.id, user.is_admin)
+    return user_out(user)
+
+
+@router.post("/login", response_model=UserOut, dependencies=[rate_limit("login", 20, 60)])
+async def login(
+    body: LoginIn, request: Request, response: Response, db: DbDep, settings: SettingsDep
+) -> UserOut:
+    """Sign in with a name and a password. Tries are limited for each address, and for each
+    name whoever asks."""
+    limiter = request.app.state.rate_limiter
+    if not limiter.hit("login-name", body.username.lower()[:255], limit=10, window=300):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Wait a while.")
+    found = [u for u in await _named(db, body.username) if u.password_hash]
+    user = found[0] if len(found) == 1 else None
+    if not await passwords.matches(body.password, user.password_hash if user else None):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, NO_MATCH)
+    assert user is not None
+    return await _signed_in(request, response, db, settings, user)
+
+
+@router.post(
+    "/setup/account", response_model=UserOut, dependencies=[rate_limit("setup-account", 10, 60)]
+)
+async def first_account(
+    body: AccountIn, request: Request, response: Response, db: DbDep, settings: SettingsDep
+) -> UserOut:
+    """While nobody has signed in: the admin's account, with a name and a password instead of
+    plex.tv. Needs the setup code from the web app's log, as the Plex sign-in does."""
+    await db.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": BOOTSTRAP_LOCK_ID})
+    if await setup.is_claimed(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This Plekstender already has its admin")
+    if await setup.check(db, body.setup_code) is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "That isn't this Plekstender's setup code. It's in the web app's log "
+            "(docker compose logs frontend); the newest one counts.",
+        )
+    wanted = settings.initial_admin
+    if wanted and wanted.lower() != body.username.lower():
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "This instance is waiting for its admin to sign in."
+        )
+    user = User(
+        username=body.username,
+        plex_token_enc="",
+        password_hash=await passwords.hashed(body.password),
+        is_admin=True,
+        preferences={"tour_offered": False},
+    )
+    db.add(user)
+    await setup.clear(db)
+    return await _signed_in(request, response, db, settings, user)
+
+
+@router.get("/invite/{token}", response_model=InviteStateOut)
+async def invite_state(token: str, db: DbDep) -> InviteStateOut:
+    """What an invite link is for. 404 once it's used, run out or never was."""
+    invite = await invites.usable(db, token)
+    if invite is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link has been used or has run out")
+    if invite.for_user_id is None:
+        return InviteStateOut(kind="account")
+    user = await db.get(User, invite.for_user_id)
+    return InviteStateOut(kind="reset", username=user.username if user else None)
+
+
+@router.post(
+    "/invite/{token}/account",
+    response_model=UserOut,
+    dependencies=[rate_limit("invite", 20, 60)],
+)
+async def accept_invite(
+    token: str,
+    body: AccountIn,
+    request: Request,
+    response: Response,
+    db: DbDep,
+    settings: SettingsDep,
+) -> UserOut:
+    """A new account from an invite link, signed in."""
+    invite = await invites.usable(db, token, change=True)
+    if invite is None or invite.for_user_id is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link has been used or has run out")
+    if await _named(db, body.username):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That name is taken")
+    user = User(
+        username=body.username,
+        plex_token_enc="",
+        password_hash=await passwords.hashed(body.password),
+        preferences={"tour_offered": False},
+    )
+    db.add(user)
+    await db.flush()
+    invite.used_at, invite.used_by = dt.datetime.now(dt.UTC), user.id
+    return await _signed_in(request, response, db, settings, user)
+
+
+@router.post(
+    "/invite/{token}/password",
+    response_model=UserOut,
+    dependencies=[rate_limit("invite", 20, 60)],
+)
+async def reset_password(
+    token: str,
+    body: NewPasswordIn,
+    request: Request,
+    response: Response,
+    db: DbDep,
+    settings: SettingsDep,
+) -> UserOut:
+    """A new password from a reset link: every session of the account ends, and this one
+    starts."""
+    invite = await invites.usable(db, token, change=True)
+    user = await db.get(User, invite.for_user_id) if invite and invite.for_user_id else None
+    if invite is None or user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link has been used or has run out")
+    if any(u.id != user.id and u.password_hash for u in await _named(db, user.username)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone else signs in with that name")
+    user.password_hash = await passwords.hashed(body.password)
+    invite.used_at, invite.used_by = dt.datetime.now(dt.UTC), user.id
+    await db.execute(delete(Session).where(Session.user_id == user.id))
+    return await _signed_in(request, response, db, settings, user)
+
+
+@router.put("/me/password", response_model=UserOut, dependencies=[rate_limit("password", 10, 60)])
+async def set_password(body: PasswordIn, request: Request, db: DbDep, user: UserDep) -> UserOut:
+    """Set a password (to sign in with the name, without plex.tv), or change it: the one in
+    use is asked for. The account's other sessions end."""
+    if user.password_hash and not await passwords.matches(body.current or "", user.password_hash):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That isn't your password")
+    if any(u.id != user.id and u.password_hash for u in await _named(db, user.username)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone else signs in with that name")
+    user.password_hash = await passwords.hashed(body.new)
+    here = hash_session_token(request.cookies.get(SESSION_COOKIE) or "")
+    await db.execute(delete(Session).where(Session.user_id == user.id, Session.id != here))
+    await db.commit()
+    return user_out(user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

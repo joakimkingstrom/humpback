@@ -4,6 +4,7 @@ import { api, errorMessage, unwrap } from '../api/client'
 import { useMe, useSetPreferences } from '../api/hooks'
 import { AchievementList } from '../components/Achievements'
 import { GigPlaylistsCard } from '../components/GigPlaylistsCard'
+import { PasswordCard } from '../components/PasswordCard'
 import { Avatar, Badge, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatCount, formatDate } from '../format'
 import { TourButtons } from '../components/Tour'
@@ -105,6 +106,7 @@ export function ProfilePage() {
             Explore use.
           </p>
         </Card>
+        <PasswordCard />
         <GigPlaylistsCard />
       </div>
 

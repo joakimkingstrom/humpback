@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Literal
 
 import httpx
@@ -32,6 +33,8 @@ from plekstender.api.schemas import (
     FontGroup,
     FontGroupName,
     FontIn,
+    InviteIn,
+    InviteOut,
     JamBaseKeyIn,
     JamBaseKeyOut,
     LastFmKeyIn,
@@ -54,6 +57,7 @@ from plekstender.api.schemas import (
 from plekstender.artwork.catalogue import catalogue, find
 from plekstender.artwork.sources import SourceError, fanart_logos
 from plekstender.artwork.text import FontError, check_font
+from plekstender.auth import invites
 from plekstender.auth.sessions import end_sessions_without_access
 from plekstender.db.instance import (
     OPEN_COVER_SOURCES,
@@ -101,7 +105,7 @@ from plekstender.db.instance import (
     set_tidal_client,
     set_unsplash_access_key,
 )
-from plekstender.db.models import PlexServer, User, UserServer
+from plekstender.db.models import Invite, PlexServer, User, UserServer
 from plekstender.history import scrobblers
 from plekstender.history.lastfm import (
     INVALID_API_KEY,
@@ -192,6 +196,8 @@ def _admin_user_out(u: User, server_count: int) -> AdminUserOut:
         created_at=u.created_at,
         last_login_at=u.last_login_at,
         server_count=server_count,
+        has_password=u.password_hash is not None,
+        plex=u.plex_account_id is not None,
     )
 
 
@@ -229,6 +235,62 @@ async def delete_user(user_id: int, db: DbDep, admin: AdminDep) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     await db.delete(user)
     await db.commit()
+
+
+# --- invite links ---------------------------------------------------------------------------
+
+
+def _invite_out(invite: Invite, username: str | None, token: str | None = None) -> InviteOut:
+    return InviteOut(
+        id=invite.id,
+        kind="reset" if invite.for_user_id else "account",
+        note=invite.note,
+        username=username,
+        created_at=invite.created_at,
+        expires_at=invite.expires_at,
+        token=token,
+    )
+
+
+@router.get("/invites", response_model=list[InviteOut])
+async def list_invites(db: DbDep, _: AdminDep) -> list[InviteOut]:
+    """The links that can still be used (the links themselves can't be shown again)."""
+    rows = await db.execute(
+        select(Invite, User.username)
+        .outerjoin(User, User.id == Invite.for_user_id)
+        .where(Invite.used_at.is_(None), Invite.expires_at > dt.datetime.now(dt.UTC))
+        .order_by(Invite.created_at.desc())
+    )
+    return [_invite_out(invite, username) for invite, username in rows.all()]
+
+
+@router.post("/invites", response_model=InviteOut)
+async def create_invite(body: InviteIn, db: DbDep, admin: AdminDep) -> InviteOut:
+    """A link for a new account: good once, for a week. Shown now and never again."""
+    invite, token = await invites.create(db, admin.id, note=body.note)
+    await db.commit()
+    await db.refresh(invite)
+    return _invite_out(invite, None, token)
+
+
+@router.post("/users/{user_id}/reset-link", response_model=InviteOut)
+async def create_reset_link(user_id: int, db: DbDep, admin: AdminDep) -> InviteOut:
+    """A link that sets this account's password: good once, for a day."""
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    invite, token = await invites.create(db, admin.id, for_user_id=user.id)
+    await db.commit()
+    await db.refresh(invite)
+    return _invite_out(invite, user.username, token)
+
+
+@router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_invite(invite_id: int, db: DbDep, _: AdminDep) -> None:
+    invite = await db.get(Invite, invite_id)
+    if invite is not None:
+        await db.delete(invite)
+        await db.commit()
 
 
 # --- library settings ---------------------------------------------------------------------
