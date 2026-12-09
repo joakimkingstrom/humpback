@@ -83,6 +83,18 @@ def _first(args: argparse.Namespace, folder: Path) -> list[str]:
     return [line for line in lines if line.strip()]
 
 
+def _stamp(args: argparse.Namespace) -> tuple[float | None, ...]:
+    """When the settings and the list of what's first were last written."""
+    folder = Path(args.folder).resolve()
+    out: list[float | None] = []
+    for name in (SETTINGS_FILE, FIRST_FILE):
+        try:
+            out.append((_db(args, folder).parent / name).stat().st_mtime)
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
 def _jobs(args: argparse.Namespace) -> int:
     """How many tracks at once: as asked on the command line, else the settings file's, else
     PLEK_SONIC_JOBS, else half the cores, or fewer when there isn't the memory for that
@@ -121,11 +133,12 @@ def _quick_first(args: argparse.Namespace) -> bool:
 def _analyse(args: argparse.Namespace) -> int:
     """Analyse the folder at the level asked for. With "quick first" and a better level
     asked for: everything new at the quick level, then the better one."""
+    args.stamp = _stamp(args)
     level = _level(args)
     if _quick_first(args) and level != "quick":
         code = _analyse_at(args, "quick", None)
-        if code != 0:
-            return code
+        if code != 0 or getattr(args, "more", False):
+            return code  # (stopped, or the settings changed: look again with them)
         # (Watching: a round of the better level at a time. Its `more` says to look again
         # straight away.)
         return _analyse_at(args, level, ROUND if getattr(args, "rounds", False) else None)
@@ -159,6 +172,11 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
             report=report,
             level=level,
             first=_first(args, folder),
+            # (Watching: a change to the settings or the list is taken up at once, not after a
+            # look that can take days.)
+            interrupt=(lambda: _stamp(args) != args.stamp)
+            if getattr(args, "rounds", False)
+            else None,
         )
     except WorkersKeepDying as stuck:
         # (What's analysed is kept. As a service, the next look tries again.)
@@ -170,10 +188,13 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
         return 1
     finally:
         store.close()
+    args.more = p.interrupted
     if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
         return 0  # (watching: a look that found nothing new says nothing)
     left = max(0, p.todo - p.analysed - p.failed) if most is not None else 0
-    args.more = left > 0
+    args.more = left > 0 or p.interrupted
+    if p.interrupted:
+        print("The settings or the list of what's first changed: looking again.", flush=True)
     print(
         f"{'Stopped' if p.stopped else 'Done'} in {_time(p.seconds)}: {p.found} files, "
         f"{p.analysed} analysed ({level}), {p.known} already known, {p.moved} moved or "

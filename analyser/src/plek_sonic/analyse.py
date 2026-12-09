@@ -151,6 +151,8 @@ class Progress:
     # ...of which analysing (not looking through the folder): what "time left" goes by.
     working: float = 0.0
     stopped: bool = False
+    # Cut short because the caller said so (`interrupt`): what was in hand is finished.
+    interrupted: bool = False
 
     @property
     def todo(self) -> int:
@@ -169,12 +171,16 @@ def analyse_folder(
     analyser: models.Analyser | None = None,
     level: str = "thorough",
     first: list[str] | None = None,
+    interrupt: Callable[[], bool] | None = None,
 ) -> Progress:
     """Analyse what's new or changed under `folder`, and what was analysed at a lower level
     than `level`. Safe to stop and run again: each track is written as it's done.
 
     `first`: files to do before the rest, the most wanted first (the most played, say); the
     rest follow in the folder's order.
+
+    `interrupt`: asked before each track is started; once it says yes no more are, and what's
+    in hand is finished (for a service whose settings have changed).
 
     Given an `analyser`, the work is done here, one track at a time, instead of in worker
     processes (for a caller that already has the models loaded, and for the tests)."""
@@ -211,6 +217,11 @@ def analyse_folder(
 
     working = time.monotonic()
 
+    def cut() -> bool:
+        if interrupt is not None and not progress.interrupted and interrupt():
+            progress.interrupted = True
+        return progress.interrupted
+
     def record(item: tuple[Path, int, float], result: Analysis | str) -> None:
         path, size, mtime = item
         if isinstance(result, str):
@@ -241,6 +252,8 @@ def analyse_folder(
         global _analyser
         _analyser = analyser
         for item in todo:
+            if cut():
+                break
             if not moved(item):
                 record(item, _work(str(item[0]), level))
             store.commit()
@@ -266,7 +279,7 @@ def analyse_folder(
     deaths = 0
     try:
         while True:
-            while len(running) < jobs * 2:
+            while len(running) < jobs * 2 and not cut():
                 queued = again.pop() if again else next(waiting, None)
                 if queued is None:
                     break
