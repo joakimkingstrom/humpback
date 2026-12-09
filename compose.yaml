@@ -1,6 +1,6 @@
 name: plekstender
 
-# The three services that run the Plekstender image (db-init, frontend, worker) use the
+# The three services that run the Humpback image (db-init, frontend, worker) use the
 # published one: `latest` unless PLEKSTENDER_IMAGE in .env names another (see .env.example).
 # It's updated by `docker compose pull`, or on every `up` with PLEKSTENDER_PULL_POLICY=always.
 
@@ -151,7 +151,7 @@ services:
       retries: 3
       start_period: 90s
 
-  # The music folder's files, for the web app to play (a library of Plekstender's own): the
+  # The music folder's files, for the web app to play (a library of Humpback's own): the
   # web app has no music folder, and asks here for each file. Shut in on purpose: the music
   # folder read-only, no database, and a network of its own with only the web app on it (no
   # way out to the internet). It only answers requests the web app signed, so of .env it's
@@ -187,7 +187,7 @@ services:
   # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
   # MUSIC_MOUNT, which it only reads. The first run looks through the folder, downloads its
   # models (90 MB, and 500 MB more for the instruments' words) and takes days for a large
-  # library; after that it looks for new music every hour. It never talks to Plekstender or
+  # library; after that it looks for new music every hour. It never talks to Humpback or
   # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
     image: ${PLEK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/plek-sonic:latest}
@@ -219,14 +219,14 @@ services:
 
   # Optional image search for artist logos: `docker compose --profile search up -d`, or
   # COMPOSE_PROFILES=search in .env (with any other profiles, comma-separated).
-  # Not published on any port; only Plekstender can reach it.
+  # Not published on any port; only Humpback can reach it.
   searxng:
     image: searxng/searxng:2026.11.30-ac80ddb03
     profiles: ["search"]
     restart: unless-stopped
     environment:
       # Not required here: Compose checks every service, also ones whose profile isn't used,
-      # so a required value would stop Plekstender from starting without search. SearXNG
+      # so a required value would stop Humpback from starting without search. SearXNG
       # checks it instead, when it's started.
       SEARXNG_SECRET: ${SEARXNG_SECRET:-}
     entrypoint:
@@ -248,7 +248,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Optional: Plekstender on your tailnet, over HTTPS (https://<name>.<tailnet>.ts.net), and on
+  # Optional: Humpback on your tailnet, over HTTPS (https://<name>.<tailnet>.ts.net), and on
   # the internet too if you turn on Funnel (Settings -> Admin -> Tailscale):
   # `docker compose --profile tailscale up -d`, or COMPOSE_PROFILES=tailscale in .env. Sign it
   # in with the link on that page, or set TAILSCALE_AUTHKEY in .env. Needs MagicDNS and HTTPS
@@ -259,7 +259,7 @@ services:
     profiles: ["tailscale"]
     restart: unless-stopped
     hostname: ${TAILSCALE_HOSTNAME:-plekstender}
-    # As Plekstender's user (uid 1000): tailscaled lets its own user change it, so the web app
+    # As Humpback's user (uid 1000): tailscaled lets its own user change it, so the web app
     # can disconnect, connect and sign it out. Its state is in the folder it shares with the
     # web app (owned by that user), and a restart doesn't sign it in again (TS_AUTH_ONCE).
     user: "1000:1000"
@@ -271,7 +271,7 @@ services:
       HOME: /config/state
       TS_USERSPACE: "true"
       TS_SOCKET: /var/run/tailscale/tailscaled.sock
-      # Written by Plekstender's web app (Serve, Funnel), picked up when it changes.
+      # Written by Humpback's web app (Serve, Funnel), picked up when it changes.
       TS_SERVE_CONFIG: /config/serve.json
     volumes:
       - tailscale-socket:/var/run/tailscale
@@ -287,7 +287,7 @@ services:
   # Optional reverse proxy with Let's Encrypt, for setups without one:
   # `docker compose --profile traefik up -d`, or COMPOSE_PROFILES=traefik in .env (and set
   # PLEKSTENDER_HOST, TRAEFIK_ACME_EMAIL).
-  # It only serves Plekstender, so it's told the route in a file (traefik-routes, below)
+  # It only serves Humpback, so it's told the route in a file (traefik-routes, below)
   # instead of being given the Docker socket to discover containers.
   # Already run Traefik? See compose.override.example.yaml instead.
   traefik:

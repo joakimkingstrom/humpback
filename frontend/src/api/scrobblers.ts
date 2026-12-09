@@ -32,5 +32,5 @@ export function useLastFmScrobbling() {
   return useQuery({ queryKey: [...key, 'lastfm'], queryFn: () => unwrap(api.GET('/api/scrobblers/lastfm')) })
 }
 
-/** Off to last.fm to approve Plekstender; it comes back to Settings → Scrobbling. */
+/** Off to last.fm to approve Humpback; it comes back to Settings → Scrobbling. */
 export const LASTFM_CONNECT = '/api/scrobblers/lastfm/connect'

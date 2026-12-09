@@ -52,7 +52,7 @@ async def issue(db: AsyncSession, app_url: str) -> str:
     await put_instance_value(db, SETUP_KEY, {"hash": code_hash(code)})
     await db.commit()
     log.warning(
-        "\n\n    Plekstender hasn't been set up yet. To become its admin, open %s,\n"
+        "\n\n    Humpback hasn't been set up yet. To become its admin, open %s,\n"
         "    sign in with Plex and enter this setup code when asked:\n\n"
         "        %s\n\n"
         "    (A new code is made each time the app starts until someone has signed in.)\n",

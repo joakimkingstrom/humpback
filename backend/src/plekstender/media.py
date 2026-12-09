@@ -1,7 +1,7 @@
 """The media service (`plekstender media`): the music folder's files, handed to the web app.
 
 The web app never opens a music file: its container doesn't have the music folder. To play a
-track of a library of Plekstender's own, it asks this service for the file, and passes it on
+track of a library of Humpback's own, it asks this service for the file, and passes it on
 (as it is, or through ffmpeg). The service is small on purpose, so its container can be shut
 in: the music folder read-only, no database, and a network of its own with the web app as its
 only neighbour, without a way out to the internet.

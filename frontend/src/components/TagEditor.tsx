@@ -451,8 +451,8 @@ export function TagHistory({
                     {left > 0 && (
                       <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
                         {formatCount(left)} {left === 1 ? 'change was' : 'changes were'} left as {left === 1 ? 'it was' : 'they were'}: the
-                        file held something other than what Plekstender expected, so it wasn't overwritten. Scan the music folder and make
-                        the edit again to update them.
+                        file held something other than what Humpback expected, so it wasn't overwritten. Scan the music folder and make the
+                        edit again to update them.
                       </p>
                     )}
                     {[...byFile.entries()].map(([path, changes]) => (

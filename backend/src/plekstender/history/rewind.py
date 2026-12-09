@@ -70,7 +70,7 @@ class Rewind:
     repeats: list[RepeatSong]
     longest_repeat: RepeatSong | None
     game: dict[str, int] | None
-    app_seconds: int | None  # time in Plekstender (recorded from 21 Nov 2026)
+    app_seconds: int | None  # time in Humpback (recorded from 21 Nov 2026)
     colours: dict[int, str] = field(default_factory=dict)  # album rating key -> cover colour
 
 

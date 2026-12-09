@@ -6,7 +6,7 @@ import { current, getPlayerState, playingSource, playingStation, resumeSession, 
  * Sessions (Play): "Save this session" keeps what's playing for later (a week): Plex's queue,
  * the song and the place in it, and the songs from there on. The music stops. Resuming carries
  * on Plex's queue if Plex still has it (a radio goes on), or plays the saved songs; a station of
- * Plekstender's goes on from where it was.
+ * Humpback's goes on from where it was.
  */
 
 const KEEP_SONGS = 50

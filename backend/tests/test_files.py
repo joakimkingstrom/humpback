@@ -444,7 +444,7 @@ class FakeMusicBrainz:
 
         def search(request: httpx.Request) -> httpx.Response:
             self.searches.append(request.url.params["query"])
-            assert request.headers["User-Agent"].startswith("Plekstender/")
+            assert request.headers["User-Agent"].startswith("Humpback/")
             summary = {**mb_release(), "score": 100, "track-count": 12}
             summary["media"] = [{"format": "CD", "track-count": 12}]
             return httpx.Response(200, json={"releases": [summary]})
@@ -1028,7 +1028,7 @@ async def test_identifying_files_by_sound(
 async def test_tags_an_older_scan_couldnt_read(
     app: FastAPI, plex: FakePlex, music: Path, mb: FakeMusicBrainz
 ) -> None:
-    """Files scanned before Plekstender read release country and release track IDs: the
+    """Files scanned before Humpback read release country and release track IDs: the
     preview says so, writing replaces whatever they hold, and undo puts it back."""
     from sqlalchemy import update
 

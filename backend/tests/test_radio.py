@@ -1,4 +1,4 @@
-"""Plekstender's radio: the stations (four ready-made, given out once, each with a picture in
+"""Humpback's radio: the stations (four ready-made, given out once, each with a picture in
 a playlist image look), and the engine's next
 songs (never one already played, what's left out stays out, the bridge's songs leading the
 way, the energy arc)."""

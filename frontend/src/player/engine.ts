@@ -59,9 +59,9 @@ export type PlayerState = {
   /** What's playing, in words ("Paranoid Android · OK Computer"), for the queue's header. */
   label: string | null
   error: string | null
-  /** A station of Plekstender's playing (its dials can be turned while it plays). */
+  /** A station of Humpback's playing (its dials can be turned while it plays). */
   station: PlayingStation | null
-  /** A radio playing, Plekstender's station or one of Plex's: no shuffling it, and repeating
+  /** A radio playing, Humpback's station or one of Plex's: no shuffling it, and repeating
    * is just this track (there's no "all" to go round). */
   radio: boolean
   /** Queue items a DJ put in (a station's, or the one on what's playing; marked in the queue). */
@@ -846,7 +846,7 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: "Tracks can't be played right now: Plekstender or Plex may be down. Try again in a while." })
+    set({ status: 'paused', error: "Tracks can't be played right now: Humpback or Plex may be down. Try again in a while." })
     return
   }
   set({ error: item ? `${item.title} couldn't be played: skipped.` : null })
@@ -985,7 +985,7 @@ export function playingSource(): QueueSource | null {
   return source
 }
 
-/** A station of Plekstender's that was playing: what it plays, what it has played (oldest
+/** A station of Humpback's that was playing: what it plays, what it has played (oldest
  * first) and how long it had been on (the energy arc's place). */
 export type StationSnapshot = {
   id: number | null
@@ -1022,7 +1022,7 @@ export type Resumable = {
 
 /** Carry on a saved session: Plex's queue if Plex still has it (a radio goes on), at the same
  * song and the same place in it; if it's gone, the saved songs, from the one that was playing.
- * A station of Plekstender's goes on from where it was, keeping a few songs ahead again. */
+ * A station of Humpback's goes on from where it was, keeping a few songs ahead again. */
 export async function resumeSession(serverId: number, s: Resumable): Promise<void> {
   keepBefore()
   if (state.status !== 'idle' && current()) timeline('stopped')
@@ -1099,9 +1099,9 @@ export async function goBack(): Promise<void> {
   await resumeSession(b.serverId, b)
 }
 
-// --- stations (Plekstender's own radio) ---------------------------------------------------
+// --- stations (Humpback's own radio) ---------------------------------------------------
 
-/** Start one of Plekstender's stations (or a draft of one): its first few songs, and it keeps
+/** Start one of Humpback's stations (or a draft of one): its first few songs, and it keeps
  * a few ahead as it plays. */
 export async function startStation(
   serverId: number,

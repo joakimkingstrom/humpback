@@ -109,7 +109,7 @@ it('sing along, and a song with no timed lyrics', async () => {
   expect(screen.getByText('Portishead · Roads')).toBeTruthy() // (up next)
 })
 
-it('casting to Plekstender’s receiver: the TV gets the lines (and lets go of them on leaving)', async () => {
+it('casting to Humpback’s receiver: the TV gets the lines (and lets go of them on leaving)', async () => {
   casting = { available: true, connected: true, device: 'Living room', own: true }
   show()
   act(() => openKaraoke('karaoke'))

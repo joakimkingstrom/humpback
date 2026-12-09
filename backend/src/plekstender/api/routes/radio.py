@@ -1,4 +1,4 @@
-"""Plekstender's radio stations (Play → Radios): each person's own, a few ready-made, their
+"""Humpback's radio stations (Play → Radios): each person's own, a few ready-made, their
 pictures (in a playlist image look), and the next songs for one (plekstender.player.radio)."""
 
 from __future__ import annotations

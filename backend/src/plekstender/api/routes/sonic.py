@@ -1,4 +1,4 @@
-"""Plekstender's own sonic analysis (plekstender.sonic_file), as far as it's got: how much of
+"""Humpback's own sonic analysis (plekstender.sonic_file), as far as it's got: how much of
 a library is analysed, what's known about a track, and the tracks that sound most like it."""
 
 from __future__ import annotations

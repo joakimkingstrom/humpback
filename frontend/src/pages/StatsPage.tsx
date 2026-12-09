@@ -356,7 +356,7 @@ function MostSkipped({ serverId, range }: { serverId: number; range: string }) {
         <Notice tone="error">{errorMessage(skips.error)}</Notice>
       ) : !data!.watching ? (
         <p className="text-sm text-muted">
-          Skips are recorded from now on: Plekstender checks what's playing in Plex every 10 seconds and notes how far each track got.
+          Skips are recorded from now on: Humpback checks what's playing in Plex every 10 seconds and notes how far each track got.
         </p>
       ) : data!.items.length === 0 ? (
         <p className="text-sm text-muted">Nothing skipped in this period.</p>

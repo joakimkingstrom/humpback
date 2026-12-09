@@ -8,7 +8,7 @@ import { Tooltip } from './Tooltip'
 import { Button, Card, Notice } from './ui'
 import { fieldFrame } from './looks'
 
-/** Settings → Player → Casting (admins): whose Chromecast receiver the TV shows. Plekstender's
+/** Settings → Player → Casting (admins): whose Chromecast receiver the TV shows. Humpback's
  * (at plekstender.com, nothing to set up), your own (registered with Google, the steps here), or
  * Google's (the music with Google's simple screen). */
 export function CastSettings() {
@@ -41,14 +41,14 @@ export function CastSettings() {
     <Card title="Casting">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while it plays: Plekstender’s
-          shows the cover, what’s playing, and karaoke and sing-along when they’re open.
+          In Chrome, Play can cast to a Chromecast on the same network. The receiver is what the TV shows while it plays: Humpback’s shows
+          the cover, what’s playing, and karaoke and sing-along when they’re open.
         </p>
         <Segmented<Receiver>
           label="The Chromecast’s receiver"
           value={showing}
           options={[
-            ['plekstender', 'Plekstender’s'],
+            ['plekstender', 'Humpback’s'],
             ['own', 'Your own'],
             ['google', 'Google’s'],
           ]}
@@ -57,9 +57,9 @@ export function CastSettings() {
         {showing === 'plekstender' && (
           <div className="space-y-2 text-muted">
             <p>
-              Nothing to set up: the TV loads Plekstender’s receiver from{' '}
+              Nothing to set up: the TV loads Humpback’s receiver from{' '}
               <span className="text-text">{hosted.replace(/^https:\/\//, '')}</span>. The music and covers still come straight from this
-              Plekstender.
+              Humpback.
             </p>
             <Notice tone="info">
               It depends on that address: the Chromecast needs to reach it (on the internet), and its uptime can’t be guaranteed. If it
@@ -67,7 +67,7 @@ export function CastSettings() {
             </Notice>
             {!hostedReady && (
               <Notice tone="warn">
-                Plekstender’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.
+                Humpback’s receiver isn’t registered with Google yet: until it is, casting uses Google’s receiver.
               </Notice>
             )}
           </div>
@@ -140,8 +140,8 @@ export function CastSettings() {
           </>
         )}
         <p className="text-xs text-muted">
-          The Chromecast fetches each track itself, from the address you opened Plekstender at (a link that works for 12 hours), so cast
-          from an address it can reach: the local one, say, rather than the Tailscale one.
+          The Chromecast fetches each track itself, from the address you opened Humpback at (a link that works for 12 hours), so cast from
+          an address it can reach: the local one, say, rather than the Tailscale one.
         </p>
         {error && <Notice tone="error">{error}</Notice>}
       </div>

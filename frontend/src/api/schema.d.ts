@@ -327,7 +327,7 @@ export interface paths {
         };
         /**
          * List Servers
-         * @description The servers the person is connected to. A library of Plekstender's own is everyone's:
+         * @description The servers the person is connected to. A library of Humpback's own is everyone's:
          *     someone who came after its last scan is connected to it here.
          */
         get: operations["list_servers_api_servers_get"];
@@ -1710,7 +1710,7 @@ export interface paths {
         put?: never;
         /**
          * Record App Time
-         * @description Time spent in Plekstender (the app reports it each minute it's open and in use).
+         * @description Time spent in Humpback (the app reports it each minute it's open and in use).
          */
         post: operations["record_app_time_api_app_time_post"];
         delete?: never;
@@ -2011,7 +2011,7 @@ export interface paths {
         };
         /**
          * Plex Playlists
-         * @description Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+         * @description Your audio playlists in Plex that aren't Humpback's own (those are in the list
          *     above): made in Plex or Plexamp, or imported from a file or a link.
          */
         get: operations["plex_playlists_api_servers__server_id__playlists_plex_get"];
@@ -2034,7 +2034,7 @@ export interface paths {
         put?: never;
         /**
          * Adopt Plex Playlist
-         * @description Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+         * @description Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
          *     is copied or changed in Plex), its tracks kept in their order, to edit like any other.
          */
         post: operations["adopt_plex_playlist_api_servers__server_id__playlists_plex__key__adopt_post"];
@@ -2053,7 +2053,7 @@ export interface paths {
         };
         /**
          * Playlist Image
-         * @description The image last uploaded to Plex for the playlist (by Plekstender).
+         * @description The image last uploaded to Plex for the playlist (by Humpback).
          */
         get: operations["playlist_image_api_servers__server_id__playlists__playlist_id__image_get"];
         put?: never;
@@ -2569,7 +2569,7 @@ export interface paths {
         /**
          * Recently Played
          * @description The albums played lately, the latest first: from the listening history (every play
-         *     Plex saw, from Plexamp, Plekstender or anywhere, radios and all), each album once.
+         *     Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once.
          */
         get: operations["recently_played_api_servers__server_id__player_recent_get"];
         put?: never;
@@ -2750,7 +2750,7 @@ export interface paths {
          * Timeline
          * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
          *     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-         *     in Plex's history, so none in Plekstender's, and nothing scrobbled).
+         *     in Plex's history, so none in Humpback's, and nothing scrobbled).
          */
         post: operations["timeline_api_servers__server_id__player_timeline_post"];
         delete?: never;
@@ -4505,7 +4505,7 @@ export interface paths {
         };
         /**
          * Lastfm Connect
-         * @description Off to last.fm to approve Plekstender; it comes back to the callback below.
+         * @description Off to last.fm to approve Humpback; it comes back to the callback below.
          */
         get: operations["lastfm_connect_api_scrobblers_lastfm_connect_get"];
         put?: never;
@@ -5660,7 +5660,7 @@ export interface paths {
         };
         /**
          * The Library
-         * @description The library of Plekstender's own, if one has been set up: its folder, how much it
+         * @description The library of Humpback's own, if one has been set up: its folder, how much it
          *     holds, and how its last scan went.
          */
         get: operations["the_library_api_own_library_get"];
@@ -5709,7 +5709,7 @@ export interface paths {
         /**
          * Import From Plex
          * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
-         *     synced) to the library of Plekstender's own. Takes nothing away, so it can be run again.
+         *     synced) to the library of Humpback's own. Takes nothing away, so it can be run again.
          */
         post: operations["import_from_plex_api_own_library_import__server_id__post"];
         delete?: never;
@@ -6821,7 +6821,7 @@ export interface paths {
         /**
          * Put Datathistle
          * @description Save the access and refresh tokens from the Data Thistle account page (the access
-         *     token is checked with a ping). Plekstender renews them from then on.
+         *     token is checked with a ping). Humpback renews them from then on.
          */
         put: operations["put_datathistle_api_admin_datathistle_put"];
         post?: never;
@@ -6967,7 +6967,7 @@ export interface paths {
         };
         /**
          * Get Tailscale
-         * @description Tailscale's container (the compose profile): how it is, and whether Plekstender is
+         * @description Tailscale's container (the compose profile): how it is, and whether Humpback is
          *     served on the tailnet and (Funnel) the internet. Its address is let through from now on.
          */
         get: operations["get_tailscale_api_admin_tailscale_get"];
@@ -7014,7 +7014,7 @@ export interface paths {
         };
         /**
          * Discover Artwork
-         * @description A suggested artist's fanart.tv background, banner or logo, as kept by Plekstender.
+         * @description A suggested artist's fanart.tv background, banner or logo, as kept by Humpback.
          */
         get: operations["discover_artwork_api_discover_art__mbid___kind__get"];
         put?: never;
@@ -7256,7 +7256,7 @@ export interface paths {
         };
         /**
          * Band Member Photo
-         * @description A band member's photo, as Plekstender keeps it (from Wikimedia Commons).
+         * @description A band member's photo, as Humpback keeps it (from Wikimedia Commons).
          */
         get: operations["band_member_photo_api_band_member_photos__mbid__get"];
         put?: never;
@@ -7972,7 +7972,7 @@ export interface components {
         };
         /**
          * AccessMode
-         * @description Who may sign in to this Plekstender instance.
+         * @description Who may sign in to this Humpback instance.
          * @enum {string}
          */
         AccessMode: "open" | "servers" | "allowlist";
@@ -8952,7 +8952,7 @@ export interface components {
             url: string;
             /**
              * Thumb
-             * @description A small version, through Plekstender: an API path.
+             * @description A small version, through Humpback: an API path.
              */
             thumb: string;
         };
@@ -9760,7 +9760,7 @@ export interface components {
             api_key: boolean;
             /**
              * Per Hour
-             * @description SecondHandSongs requests an hour Plekstender allows.
+             * @description SecondHandSongs requests an hour Humpback allows.
              */
             per_hour: number;
             /**
@@ -9968,7 +9968,7 @@ export interface components {
             refresh_expires: string | null;
             /**
              * Renewed At
-             * @description When Plekstender last renewed them.
+             * @description When Humpback last renewed them.
              */
             renewed_at: string | null;
             /**
@@ -9980,7 +9980,7 @@ export interface components {
             day: string;
             /**
              * Calls
-             * @description Requests Plekstender sent today (UTC).
+             * @description Requests Humpback sent today (UTC).
              */
             calls: number;
             /** Cap */
@@ -11486,7 +11486,7 @@ export interface components {
         };
         /**
          * ItemListensOut
-         * @description The user's own listening history for an artist or album (from Plekstender's
+         * @description The user's own listening history for an artist or album (from Humpback's
          *     history, incl. imported Last.fm scrobbles; not Plex's play count).
          */
         ItemListensOut: {
@@ -11526,12 +11526,12 @@ export interface components {
             month: string;
             /**
              * Calls
-             * @description Requests Plekstender sent this month.
+             * @description Requests Humpback sent this month.
              */
             calls: number;
             /**
              * Cap
-             * @description Plekstender stops at this many requests a month.
+             * @description Humpback stops at this many requests a month.
              */
             cap: number;
             /**
@@ -12381,7 +12381,7 @@ export interface components {
             got_ticket: boolean;
             /**
              * First Seen At
-             * @description When Plekstender first found it (any source).
+             * @description When Humpback first found it (any source).
              */
             first_seen_at?: string | null;
             /**
@@ -13531,7 +13531,7 @@ export interface components {
             link: string | null;
             /**
              * Instance
-             * @description About this Plekstender (for admins), not just you.
+             * @description About this Humpback (for admins), not just you.
              */
             instance: boolean;
             /**
@@ -13583,7 +13583,7 @@ export interface components {
         };
         /**
          * OwnImportOut
-         * @description What came over from a Plex library to the library of Plekstender's own.
+         * @description What came over from a Plex library to the library of Humpback's own.
          */
         OwnImportOut: {
             /**
@@ -13624,7 +13624,7 @@ export interface components {
         };
         /**
          * OwnLibraryOut
-         * @description A library of Plekstender's own (from the music folder's files, by their tags).
+         * @description A library of Humpback's own (from the music folder's files, by their tags).
          */
         OwnLibraryOut: {
             /**
@@ -13929,7 +13929,7 @@ export interface components {
             autoplay_albums: "next" | "previous" | "radio";
             /**
              * History
-             * @description What plays here goes into Plex's history (and from there into Plekstender's and any scrobbling). Off: nothing played here is recorded, for trying things out (a staging build) or listening privately.
+             * @description What plays here goes into Plex's history (and from there into Humpback's and any scrobbling). Off: nothing played here is recorded, for trying things out (a staging build) or listening privately.
              * @default true
              */
             history: boolean;
@@ -14441,7 +14441,7 @@ export interface components {
         };
         /**
          * PlexPlaylistOut
-         * @description One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+         * @description One of your playlists in Plex that Humpback didn't make (made in Plex, Plexamp, or
          *     imported from a file or a link).
          */
         PlexPlaylistOut: {
@@ -14607,7 +14607,7 @@ export interface components {
             track_previews: boolean;
             /**
              * Instance Notifications
-             * @description Admins: notifications about this Plekstender's services.
+             * @description Admins: notifications about this Humpback's services.
              * @default true
              */
             instance_notifications: boolean;
@@ -15027,7 +15027,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Humpback's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -15074,7 +15074,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Humpback's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -15741,7 +15741,7 @@ export interface components {
             game: components["schemas"]["RewindGame"] | null;
             /**
              * App Seconds
-             * @description Time in Plekstender (recorded since Nov 2026).
+             * @description Time in Humpback (recorded since Nov 2026).
              */
             app_seconds: number | null;
         };
@@ -15853,7 +15853,7 @@ export interface components {
         /**
          * SavedSessionIn
          * @description What's playing, saved for later: the queue and the place in it, and the songs from the
-         *     playing one on (what plays if Plex no longer has the queue); a station of Plekstender's,
+         *     playing one on (what plays if Plex no longer has the queue); a station of Humpback's,
          *     to carry on.
          */
         SavedSessionIn: {
@@ -15899,7 +15899,7 @@ export interface components {
         };
         /**
          * SavedStation
-         * @description One of Plekstender's stations, as it was when its session was saved: what it plays,
+         * @description One of Humpback's stations, as it was when its session was saved: what it plays,
          *     what it has played (oldest first: it goes on from there) and how long it had been on.
          */
         SavedStation: {
@@ -16177,7 +16177,7 @@ export interface components {
         };
         /**
          * ServerOut
-         * @description A server the current user has connected to Plekstender.
+         * @description A server the current user has connected to Humpback.
          */
         ServerOut: {
             /** Id */
@@ -16194,7 +16194,7 @@ export interface components {
             connection_kind: string;
             /**
              * Kind
-             * @description "plex": a Plex server; "own": the library of Plekstender's own, read from the music folder, which everyone on the instance sees.
+             * @description "plex": a Plex server; "own": the library of Humpback's own, read from the music folder, which everyone on the instance sees.
              * @default plex
              */
             kind: string;
@@ -17106,7 +17106,7 @@ export interface components {
         };
         /**
          * SonicStatusOut
-         * @description How much of the library Plekstender's own sonic analysis (plek-sonic) covers.
+         * @description How much of the library Humpback's own sonic analysis (plek-sonic) covers.
          */
         SonicStatusOut: {
             /** Available */
@@ -17326,7 +17326,7 @@ export interface components {
             source?: components["schemas"]["StationSource"];
             /**
              * Dj
-             * @description Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
+             * @description Humpback's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from one to the next when they're far apart, more varied than Stretch); arc (energy builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): stretch (a sonic path to the next, further afield); gemini (the closest-sounding track after each); freeze (two more like each, holding the mood); contempo (one from the same era after each); groupie (another by the same artist after each).
              * @default bridge
              * @enum {string}
              */
@@ -17423,7 +17423,7 @@ export interface components {
         };
         /**
          * SuggestionArtOut
-         * @description fanart.tv artwork of a top suggestion (kept by Plekstender): where to load each.
+         * @description fanart.tv artwork of a top suggestion (kept by Humpback): where to load each.
          */
         SuggestionArtOut: {
             /** Background */
@@ -17741,7 +17741,7 @@ export interface components {
             state: string | null;
             /**
              * Url
-             * @description Plekstender's address on the tailnet.
+             * @description Humpback's address on the tailnet.
              */
             url: string | null;
             /**
@@ -17761,7 +17761,7 @@ export interface components {
             funnel_allowed: boolean;
             /**
              * Serve
-             * @description Plekstender is served on the tailnet (HTTPS).
+             * @description Humpback is served on the tailnet (HTTPS).
              */
             serve: boolean;
             /**
@@ -18052,12 +18052,12 @@ export interface components {
             day: string;
             /**
              * Calls
-             * @description Requests Plekstender sent today (UTC).
+             * @description Requests Humpback sent today (UTC).
              */
             calls: number;
             /**
              * Cap
-             * @description Plekstender stops at this many requests a day.
+             * @description Humpback stops at this many requests a day.
              */
             cap: number;
         };
@@ -18683,7 +18683,7 @@ export interface components {
         };
         /**
          * UnsplashChoice
-         * @description A photo chosen on Unsplash, with its credit (shown in Plekstender, as Unsplash asks).
+         * @description A photo chosen on Unsplash, with its credit (shown in Humpback, as Unsplash asks).
          */
         UnsplashChoice: {
             /** Id */

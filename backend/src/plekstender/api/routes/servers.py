@@ -49,7 +49,7 @@ def server_out(us: UserServer) -> ServerOut:
 
 
 def user_plex_token(user: User, cipher: TokenCipher) -> str:
-    if not user.plex_token_enc:  # an account of Plekstender's own: no plex.tv behind it
+    if not user.plex_token_enc:  # an account of Humpback's own: no plex.tv behind it
         raise HTTPException(status.HTTP_409_CONFLICT, "Sign in with Plex to see your Plex servers")
     try:
         return cipher.decrypt(user.plex_token_enc, purpose="user.plex_token")
@@ -78,7 +78,7 @@ def server_client(
 
 @router.get("", response_model=list[ServerOut])
 async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
-    """The servers the person is connected to. A library of Plekstender's own is everyone's:
+    """The servers the person is connected to. A library of Humpback's own is everyone's:
     someone who came after its last scan is connected to it here."""
     own = await own_library.find(db)
     if own is not None and await own_library.connected(db, own.id, user.id) is False:
@@ -94,7 +94,7 @@ async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
 async def available_servers(
     db: DbDep, user: UserDep, plex: PlexTvDep, cipher: CipherDep
 ) -> list[AvailableServerOut]:
-    if not user.plex_token_enc:  # an account of Plekstender's own: no Plex servers to offer
+    if not user.plex_token_enc:  # an account of Humpback's own: no Plex servers to offer
         return []
     try:
         resources = await plex.get_servers(user_plex_token(user, cipher))
@@ -175,7 +175,7 @@ async def connect_server(
     if chosen is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Plekstender couldn't reach this server on any of its addresses.",
+            "Humpback couldn't reach this server on any of its addresses.",
         )
 
     if server is None:
@@ -282,7 +282,7 @@ async def disconnect_server(server_id: int, db: DbDep, user: UserDep) -> None:
     us = await get_user_server(db, user, server_id)
     if us.server.kind == own_library.KIND:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Plekstender's own library is everyone's: it stays"
+            status.HTTP_409_CONFLICT, "Humpback's own library is everyone's: it stays"
         )
     # Personal state is keyed by server, not connection: remove it explicitly.
     await db.execute(

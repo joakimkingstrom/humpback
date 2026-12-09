@@ -62,7 +62,7 @@ function useReleaseSettings(): [Settings, (patch: Partial<Settings>) => void] {
   return [settings, (patch) => save.mutate({ releases: { ...settings, ...patch } })]
 }
 
-/** A release group's cover (through Plekstender, from the Cover Art Archive), or its initial. */
+/** A release group's cover (through Humpback, from the Cover Art Archive), or its initial. */
 function Cover({ release }: { release: Release }) {
   const [failed, setFailed] = useState(false)
   const large = useContext(CoverSizeContext) === 'large'

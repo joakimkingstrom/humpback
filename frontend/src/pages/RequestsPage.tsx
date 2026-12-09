@@ -44,7 +44,7 @@ const MONITOR: { value: 'future' | 'all' | 'latest' | 'none'; label: string }[] 
   { value: 'none', label: 'None yet (just the artist)' },
 ]
 
-/** An album's cover (from the Cover Art Archive, through Plekstender), or the first letter. */
+/** An album's cover (from the Cover Art Archive, through Humpback), or the first letter. */
 function Cover({ request }: { request: Pick<MusicRequest, 'kind' | 'mbid' | 'title'> }) {
   const [failed, setFailed] = useState(false)
   if (request.kind === 'artist' || failed)

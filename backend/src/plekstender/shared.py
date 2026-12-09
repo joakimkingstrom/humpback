@@ -1,4 +1,4 @@
-"""What Plekstender's processes share by way of the database: there can be several web
+"""What Humpback's processes share by way of the database: there can be several web
 processes (WEB_WORKERS) beside the worker, and some things must happen in one of them at a
 time, or be counted by all of them together.
 

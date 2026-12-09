@@ -1,6 +1,6 @@
 """Passkeys: signing in with a fingerprint, a face or a security key instead of a password.
 
-A passkey is a key pair the person's device (or password manager) keeps; Plekstender has the
+A passkey is a key pair the person's device (or password manager) keeps; Humpback has the
 public half. Signing in, the device signs a challenge made for this one try, and nobody types
 anything: the passkey says whose it is. The checking is py_webauthn's.
 
@@ -124,7 +124,7 @@ async def new_options(
         raise HTTPException(status.HTTP_409_CONFLICT, "That's as many passkeys as one account has")
     options = webauthn.generate_registration_options(
         rp_id=host,
-        rp_name="Plekstender",
+        rp_name="Humpback",
         user_name=user.username,
         user_id=f"user-{user.id}".encode(),
         # (One the device can offer by itself, so signing in needs no name typed.)

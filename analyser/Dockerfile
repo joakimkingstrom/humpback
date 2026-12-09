@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# plek-sonic by itself: the analyser, and nothing of Plekstender's server. Built from this
+# plek-sonic by itself: the analyser, and nothing of Humpback's server. Built from this
 # folder (`docker build analyser`). The models aren't in the image: they're downloaded on the
 # first run into /models, which wants a volume.
 FROM python:3.14-slim
@@ -17,7 +17,7 @@ COPY README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
-# The same user as Plekstender's image (uid 1000), so the two can share the results' volume.
+# The same user as Humpback's image (uid 1000), so the two can share the results' volume.
 RUN useradd --system --uid 1000 --no-create-home --home-dir /app plekstender \
     && mkdir -p /sonic /models /music \
     && chown plekstender /sonic /models

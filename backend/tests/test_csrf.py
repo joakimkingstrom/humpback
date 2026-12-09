@@ -51,7 +51,7 @@ async def test_app_url_with_the_wrong_scheme_says_how_to_fix_it(
                 resp = await http.post("/api/thing", headers={"X-Plekstender": "1", "Origin": page})
                 assert resp.status_code == 403
     assert resp.json()["detail"] == (
-        "Plekstender's APP_URL starts with http://, but this page is at "
+        "Humpback's APP_URL starts with http://, but this page is at "
         f"{page}. Set APP_URL to {page} and restart."
     )
     [warning] = caplog.records

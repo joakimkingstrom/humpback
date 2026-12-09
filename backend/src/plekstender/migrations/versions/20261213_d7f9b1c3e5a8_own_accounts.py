@@ -1,6 +1,6 @@
 """own accounts
 
-Accounts of Plekstender's own: a password to sign in with instead of plex.tv (so the Plex
+Accounts of Humpback's own: a password to sign in with instead of plex.tv (so the Plex
 account's fields can be empty), and invite links.
 
 Revision ID: d7f9b1c3e5a8

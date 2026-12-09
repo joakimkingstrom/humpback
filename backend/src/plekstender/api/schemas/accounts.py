@@ -121,7 +121,7 @@ class PinCheckOut(BaseModel):
 
 
 class ServerOut(BaseModel):
-    """A server the current user has connected to Plekstender."""
+    """A server the current user has connected to Humpback."""
 
     id: int
     machine_identifier: str
@@ -131,7 +131,7 @@ class ServerOut(BaseModel):
     connection_kind: str
     kind: str = Field(
         default="plex",
-        description='"plex": a Plex server; "own": the library of Plekstender\'s own, read '
+        description='"plex": a Plex server; "own": the library of Humpback\'s own, read '
         "from the music folder, which everyone on the instance sees.",
     )
     music_section_keys: list[str]
@@ -269,7 +269,7 @@ class NotificationOut(BaseModel):
     title: str
     detail: str | None
     link: str | None
-    instance: bool = Field(description="About this Plekstender (for admins), not just you.")
+    instance: bool = Field(description="About this Humpback (for admins), not just you.")
     first_at: dt.datetime
     updated_at: dt.datetime
     resolved_at: dt.datetime | None = Field(description="Fixed (it went away by itself).")
@@ -306,11 +306,11 @@ class ProfileOut(BaseModel):
 class TailscaleOut(BaseModel):
     available: bool = Field(description="Tailscale's container is there (the compose profile).")
     state: str | None = Field(description="NeedsLogin, Running, Stopped...")
-    url: str | None = Field(description="Plekstender's address on the tailnet.")
+    url: str | None = Field(description="Humpback's address on the tailnet.")
     login_url: str | None = Field(description="Where to sign the container in to Tailscale.")
     https: bool = Field(description="The tailnet gives it HTTPS certificates.")
     funnel_allowed: bool = Field(description="The tailnet's policy lets it use Funnel.")
-    serve: bool = Field(description="Plekstender is served on the tailnet (HTTPS).")
+    serve: bool = Field(description="Humpback is served on the tailnet (HTTPS).")
     funnel: bool = Field(description="...and on the internet (Funnel).")
     disconnected: bool = Field(
         default=False, description="An admin disconnected it (still signed in; kept so)."

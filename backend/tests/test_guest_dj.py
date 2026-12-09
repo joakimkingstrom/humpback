@@ -1,4 +1,4 @@
-"""The DJs that play along with anything (Plekstender's bridge, and the Plex DJs as Plexamp has
+"""The DJs that play along with anything (Humpback's bridge, and the Plex DJs as Plexamp has
 them), and the Plex DJs on a station."""
 
 from __future__ import annotations

@@ -40,16 +40,16 @@ function Connection({ t }: { t: Tailscale }) {
       </div>
       <p className="text-xs text-muted">
         {off
-          ? 'Disconnected: Plekstender isn’t on your tailnet. Connect puts it back without signing in again, as long as its key hasn’t expired (180 days after signing in, unless key expiry is off for this machine in the admin console); if it has, it asks for a new sign-in.'
-          : 'Disconnect takes Plekstender off your tailnet but keeps it signed in, so Connect puts it back without signing in again (while its key is valid: 180 days after signing in, unless key expiry is off for this machine). It stays disconnected through restarts.'}
+          ? 'Disconnected: Humpback isn’t on your tailnet. Connect puts it back without signing in again, as long as its key hasn’t expired (180 days after signing in, unless key expiry is off for this machine in the admin console); if it has, it asks for a new sign-in.'
+          : 'Disconnect takes Humpback off your tailnet but keeps it signed in, so Connect puts it back without signing in again (while its key is valid: 180 days after signing in, unless key expiry is off for this machine). It stays disconnected through restarts.'}
       </p>
       {act.isError && <Notice tone="error">{errorMessage(act.error)}</Notice>}
       {removing && (
-        <Dialog title="Remove Plekstender from your tailnet?" onClose={() => setRemoving(false)} panelClassName="w-full max-w-md">
+        <Dialog title="Remove Humpback from your tailnet?" onClose={() => setRemoving(false)} panelClassName="w-full max-w-md">
           <div className="space-y-3 text-sm">
             <p>
-              This signs Plekstender out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new sign-in.
-              Serve and Funnel stop with it.
+              This signs Humpback out of Tailscale and expires its key: it leaves your tailnet, and coming back needs a new sign-in. Serve
+              and Funnel stop with it.
             </p>
             <p>
               Tailscale keeps it on your tailnet’s{' '}
@@ -82,7 +82,7 @@ function Connection({ t }: { t: Tailscale }) {
   )
 }
 
-/** Settings → Admin → Tailscale: Plekstender on the tailnet over HTTPS (Serve), and if wanted on
+/** Settings → Admin → Tailscale: Humpback on the tailnet over HTTPS (Serve), and if wanted on
  * the internet (Funnel), through Tailscale's own container (the compose profile). */
 export function TailscalePage() {
   const status = useTailscale()
@@ -95,9 +95,8 @@ export function TailscalePage() {
       <Card title="Tailscale isn’t running">
         <div className="space-y-3 text-sm">
           <p>
-            With Tailscale, Plekstender is on your tailnet at <code>https://plekstender.&lt;your tailnet&gt;.ts.net</code>, with a proper
-            HTTPS certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own container, next to
-            Plekstender’s:
+            With Tailscale, Humpback is on your tailnet at <code>https://plekstender.&lt;your tailnet&gt;.ts.net</code>, with a proper HTTPS
+            certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own container, next to Humpback’s:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>
@@ -137,7 +136,7 @@ export function TailscalePage() {
               <a href={t.url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline">
                 {t.url}
               </a>
-              {t.serve ? '' : ' (once Serve is on)'}. Plekstender lets requests from it through, and sign-in comes back to it.
+              {t.serve ? '' : ' (once Serve is on)'}. Humpback lets requests from it through, and sign-in comes back to it.
             </p>
           )}
           {running && !t.https && !t.disconnected && (
@@ -164,7 +163,7 @@ export function TailscalePage() {
               onChange={(e) => set(e.target.checked, false)}
             />
             <span>
-              <span className="font-medium">Serve Plekstender on the tailnet</span>
+              <span className="font-medium">Serve Humpback on the tailnet</span>
               <span className="block text-xs text-muted">Over HTTPS, for the devices on your tailnet only.</span>
             </span>
           </label>
@@ -188,13 +187,13 @@ export function TailscalePage() {
               <a href="https://tailscale.com/kb/1223/funnel" target="_blank" rel="noopener noreferrer" className="underline">
                 how
               </a>
-              ). Only ports 443, 8443 and 10000 can be used; Plekstender uses 443.
+              ). Only ports 443, 8443 and 10000 can be used; Humpback uses 443.
             </p>
           )}
           {t.funnel && (
             <Notice tone="warn">
-              Plekstender’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the Plex accounts allowed in Settings →
-              Users &amp; access can sign in.
+              Humpback’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the Plex accounts allowed in Settings → Users
+              &amp; access can sign in.
             </Notice>
           )}
           {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}

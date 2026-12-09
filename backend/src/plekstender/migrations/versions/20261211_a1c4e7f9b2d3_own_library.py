@@ -1,6 +1,6 @@
 """own library
 
-A library of Plekstender's own beside Plex's: what kind a server row is, and the keys its
+A library of Humpback's own beside Plex's: what kind a server row is, and the keys its
 items are given (by what they are, not where their files are).
 
 Revision ID: a1c4e7f9b2d3

@@ -72,7 +72,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: '[data-tour="mode"]',
         title: 'Explore',
-        body: "The rest of Plekstender: your library's details, your stats and history, gigs, and tools to tidy up tags, lyrics and artwork.",
+        body: "The rest of Humpback: your library's details, your stats and history, gigs, and tools to tidy up tags, lyrics and artwork.",
       },
     ],
   },
@@ -103,7 +103,7 @@ const TOURS: Record<TourId, { name: string; home: string; steps: Step[] }> = {
       {
         target: 'nav[aria-label="Main"] a[href="/settings"]',
         title: 'Settings',
-        body: 'Your server and library, the player, scrobbling and other services, and how Plekstender looks.',
+        body: 'Your server and library, the player, scrobbling and other services, and how Humpback looks.',
       },
       {
         target: 'header [aria-label^="Notifications"]',
@@ -333,7 +333,7 @@ export function TourOffer() {
         New here?
       </p>
       <p className="mt-1 text-sm text-muted">
-        {play ? "A quick look around Play: what's where, in a minute." : "A quick look around Plekstender: what's where, in a minute."}
+        {play ? "A quick look around Play: what's where, in a minute." : "A quick look around Humpback: what's where, in a minute."}
       </p>
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={answered}>

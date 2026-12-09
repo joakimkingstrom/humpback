@@ -364,7 +364,7 @@ async def test_lastfm_scrobbling(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
 @pytest.mark.db
 async def test_scrobble_servers_cant_be_this_machine(app: FastAPI, plex: FakePlex) -> None:
     owner, _ = await owner_with_library(app, plex)
-    # Not this machine, cloud metadata or Plekstender's own services (home servers are fine).
+    # Not this machine, cloud metadata or Humpback's own services (home servers are fine).
     for url in (
         "http://localhost:42010/apis/listenbrainz",
         "http://127.0.0.1:42010/apis/listenbrainz",

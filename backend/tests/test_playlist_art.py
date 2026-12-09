@@ -65,7 +65,7 @@ def test_a_name_too_long_to_read_is_cut_at_a_word(bundled_font: Path) -> None:
     [
         ArtStyle(background="solid"),
         ArtStyle(background="gradient"),
-        ArtStyle(background="radial", position="center", panel=True, tag="Plekstender"),
+        ArtStyle(background="radial", position="center", panel=True, tag="Humpback"),
         ArtStyle(background="pattern", pattern="stripes", shadow=False),
         ArtStyle(background="pattern", pattern="dots", position="topleft"),
         ArtStyle(background="pattern", pattern="grid", text_size="larger"),
@@ -212,7 +212,7 @@ async def test_preview_with_an_artist_photo(
         )
     ).json()
     assert shown["photos"] == 2
-    # The photos to choose from, with small versions through Plekstender.
+    # The photos to choose from, with small versions through Humpback.
     photos = (
         await owner.get(
             f"/api/servers/{sid}/playlist-art/artist-photos", params={"artist_key": 100}

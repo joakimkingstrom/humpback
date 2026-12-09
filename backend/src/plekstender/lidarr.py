@@ -3,7 +3,7 @@ Releases and Discover.
 
 An admin connects it (Settings → Services → Lidarr): its address and API key (kept
 encrypted), the root folder, quality and metadata profiles new artists get, and who may use
-it: admins only, or everyone. Lidarr is usually on the same network as Plekstender, so its
+it: admins only, or everyone. Lidarr is usually on the same network as Humpback, so its
 address isn't held to the outbound fetcher's rules (it's an admin's choice, like Plex's).
 
 Lidarr's API (v1) is asked with the key in the X-Api-Key header. Albums and artists are
@@ -296,7 +296,7 @@ def _problem(resp: httpx.Response) -> str:
     return f"Lidarr answered {resp.status_code}."
 
 
-# --- what Plekstender shows ---------------------------------------------------------------
+# --- what Humpback shows ---------------------------------------------------------------
 
 
 def album_state(

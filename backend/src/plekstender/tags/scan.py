@@ -257,7 +257,7 @@ def _read_images(root: Path, items: list[Found], data_dir: Path) -> list[dict[st
                     "sha1": described.sha1,
                     "width": None,
                     "height": None,
-                    "error": "Not a picture Plekstender can read.",
+                    "error": "Not a picture Humpback can read.",
                 }
             )
             continue

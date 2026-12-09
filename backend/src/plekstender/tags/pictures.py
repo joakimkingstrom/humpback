@@ -1,5 +1,5 @@
 """Cover pictures: embedded in music files (FLAC, MP3, MP4/M4A, Ogg Vorbis/Opus) and kept
-by Plekstender (worker side).
+by Humpback (worker side).
 
 - `embedded` / `embed` / `unembed` read and replace a file's front cover.
 - `prepare` makes a picture players can show: JPEG (baseline, not progressive: some car
@@ -150,7 +150,7 @@ def embed(path: Path, data: bytes | None, mime: str = "image/jpeg") -> None:
     None removes the front cover."""
     suffix = path.suffix.lower()
     if not can_embed(path):
-        raise PictureError("Plekstender can't put a cover in this kind of file.")
+        raise PictureError("Humpback can't put a cover in this kind of file.")
     width = height = 0
     if data is not None:
         found = info(data, mime)
@@ -232,7 +232,7 @@ def prepare(data: bytes, max_px: int = MAX_PX, max_bytes: int = MAX_BYTES) -> by
             source.draft("RGB", (max_px, max_px))
             image = source.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise PictureError("That isn't a picture Plekstender can read.") from exc
+        raise PictureError("That isn't a picture Humpback can read.") from exc
     image.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
     out = b""
     for quality in (90, 85, 80, 75, 70, 60):

@@ -15,7 +15,7 @@ const STYLE_SURE = 0.15
 const styleName = (style: string) => style.split('---').at(-1) ?? style
 
 /**
- * How the track sounds, from Plekstender's own analysis: its key and tempo, where it sits on
+ * How the track sounds, from Humpback's own analysis: its key and tempo, where it sits on
  * the dials, the styles it sounds like and the instruments heard in it (and where along it).
  * Nothing for a track that hasn't been analysed.
  */
@@ -59,7 +59,7 @@ export function TrackSound({ serverId, ratingKey }: { serverId: number; ratingKe
         </ul>
       )}
       <p className="mt-2 text-xs text-muted">
-        From Plekstender’s own analysis of the track
+        From Humpback’s own analysis of the track
         {instruments.length ? '; the instruments are a guess (beta): the ones that stand out most, brighter where it hears them' : ''}.
       </p>
     </section>

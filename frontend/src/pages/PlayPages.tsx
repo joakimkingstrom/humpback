@@ -25,8 +25,8 @@ export function PlayRadiosPage() {
       <section className="space-y-3">
         <h2 className="font-display text-lg font-semibold">Your stations</h2>
         <p className="max-w-2xl text-sm text-muted">
-          Plekstender's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it plays (the
-          DJ button).
+          Humpback's own radio: where it plays from, a DJ, what it leaves out, and which way it leans. Turn the dials while it plays (the DJ
+          button).
         </p>
         {/* (One way to make a station: the button at the top.) */}
         <YourStations serverId={active!.id} large />

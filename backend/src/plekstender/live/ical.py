@@ -94,7 +94,7 @@ def calendar(shows: Iterable[CalendarShow], name: str, now: dt.datetime | None =
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Plekstender//Live//EN",
+        "PRODID:-//Humpback//Live//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{_escape(name)}",

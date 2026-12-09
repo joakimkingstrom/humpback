@@ -386,7 +386,7 @@ class RewindOut(BaseModel):
     repeats: list[RewindRepeat]
     longest_repeat: RewindRepeat | None
     game: RewindGame | None
-    app_seconds: int | None = Field(description="Time in Plekstender (recorded since Nov 2026).")
+    app_seconds: int | None = Field(description="Time in Humpback (recorded since Nov 2026).")
 
 
 class AppTimeIn(BaseModel):

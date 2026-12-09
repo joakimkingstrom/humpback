@@ -143,7 +143,7 @@ function AdminSharing({ value }: { value: Sharing }) {
         )}
         <p className="text-xs text-muted">
           People outside your network can only open a link at an address that reaches the app from outside (a public hostname, or Tailscale
-          with Funnel on). Plekstender isn’t responsible for what you share: it’s up to each person to know which music they may share, and
+          with Funnel on). Humpback isn’t responsible for what you share: it’s up to each person to know which music they may share, and
           with whom.
         </p>
       </div>

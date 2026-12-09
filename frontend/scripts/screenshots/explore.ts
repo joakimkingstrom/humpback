@@ -47,7 +47,7 @@ function listen(i: number) {
     album_name: album.title,
     track_name: album.tracks[i % album.tracks.length],
     duplicate: false,
-    client: i % 5 === 0 ? null : i % 3 ? 'Plekstender' : 'Plexamp',
+    client: i % 5 === 0 ? null : i % 3 ? 'Humpback' : 'Plexamp',
     network: i % 5 === 0 ? null : ('lan' as const),
     location: null,
   }

@@ -15,7 +15,7 @@ target_metadata = Base.metadata
 def include_object(
     obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
 ) -> bool:
-    """Only manage Plekstender's own tables; procrastinate's are handled by plekstender.migrate."""
+    """Only manage Humpback's own tables; procrastinate's are handled by plekstender.migrate."""
     if type_ == "table" and reflected and compare_to is None:
         return False
     return True

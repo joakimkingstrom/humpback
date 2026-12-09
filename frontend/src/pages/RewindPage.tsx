@@ -700,7 +700,7 @@ function buildSlides(r: Rewind, range: Range, serverId: number | null): Slide[] 
       key: 'app',
       body: (
         <>
-          <Heading kicker="Time in Plekstender">{formatListeningTime(r.app_seconds * 1000)}</Heading>
+          <Heading kicker="Time in Humpback">{formatListeningTime(r.app_seconds * 1000)}</Heading>
           <p className="text-lg text-white/85">rating, playing, browsing and tinkering with your library.</p>
         </>
       ),

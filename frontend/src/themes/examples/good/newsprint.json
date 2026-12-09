@@ -3,7 +3,7 @@
   "id": "newsprint",
   "name": "Newsprint",
   "description": "Black ink on warm paper, thin rules, no shadows",
-  "author": "Plekstender",
+  "author": "Humpback",
   "corners": 0,
   "pills": "square",
   "lines": { "width": 1, "colour": "text" },

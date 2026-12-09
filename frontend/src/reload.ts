@@ -10,7 +10,7 @@ import { BUILD_VERSION, wasUpdated } from './version'
  *
  * - **The same version on the server:** everything on screen is fetched again, and the page is
  *   drawn afresh. The player, the queue and the sidebars go on as they were, music and all.
- * - **Plekstender's been updated** (or `fully`, ⇧⌘R): the new version has to load, so the whole
+ * - **Humpback's been updated** (or `fully`, ⇧⌘R): the new version has to load, so the whole
  *   page loads again, and the music carries on where it was. It pauses only while the page
  *   loads.
  */

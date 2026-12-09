@@ -6,7 +6,7 @@ import { passkeyProblem, passkeysWork, useFirstAccount, useLogin, usePasskeySign
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
 import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
-import { Wordmark } from '../components/Layout'
+import { Wordmark } from '../components/Mark'
 import { Button, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
 import { useTheme } from '../theme'
@@ -31,7 +31,7 @@ export function LoginShell({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Signing in with a name and a password (an account of Plekstender's own, or a Plex one
+/** Signing in with a name and a password (an account of Humpback's own, or a Plex one
  * that has set a password). On a new instance: making the admin's account that way, with the
  * setup code. */
 function PasswordSignIn({ setupCode, onSignedIn }: { setupCode?: string; onSignedIn: () => void }) {
@@ -125,9 +125,9 @@ export function LoginPage() {
           {unclaimed && (
             <div className="space-y-2 text-left text-sm">
               <p className="text-muted">
-                This Plekstender hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from the web app’s
-                log: run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend container’s
-                log in your Docker tool.
+                This Humpback hasn’t been set up yet. Whoever signs in first becomes its admin, with the setup code from the web app’s log:
+                run <code className="rounded bg-surface-2 px-1">docker compose logs frontend</code>, or open the frontend container’s log in
+                your Docker tool.
               </p>
               <label htmlFor={codeId} className="block font-medium">
                 Setup code
@@ -213,7 +213,7 @@ export function LoginCallbackPage() {
       <LoginShell>
         <div className="space-y-2">
           <p className="font-medium">You’re signed in to Plex.</p>
-          <p className="text-sm text-muted">Go back to Plekstender’s app: it carries on from here. You can close this tab.</p>
+          <p className="text-sm text-muted">Go back to Humpback’s app: it carries on from here. You can close this tab.</p>
         </div>
       </LoginShell>
     )

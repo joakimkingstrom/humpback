@@ -618,7 +618,7 @@ export function useDuplicates(serverId: number) {
   })
 }
 
-/** Albums that don't sound as good as their format says, by Plekstender's own analysis. */
+/** Albums that don't sound as good as their format says, by Humpback's own analysis. */
 export function useSoundQuality(serverId: number) {
   return useQuery({
     queryKey: [...filesKeys.all(serverId), 'sound-quality'],

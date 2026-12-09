@@ -83,7 +83,7 @@ jobs:
           version=$(.github/scripts/version.sh)
           if [ "$BRANCH" = staging ]; then version="$version-staging"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Building Plekstender $version from $BRANCH" >> "$GITHUB_STEP_SUMMARY"
+          echo "Building Humpback $version from $BRANCH" >> "$GITHUB_STEP_SUMMARY"
       - id: meta
         if: steps.newest.outputs.skip != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -97,7 +97,7 @@ jobs:
             type=raw,value=staging,enable=${{ github.event.workflow_run.head_branch == 'staging' }}
             type=raw,value=staging-${{ steps.commit.outputs.short }},enable=${{ github.event.workflow_run.head_branch == 'staging' }}
           labels: |
-            org.opencontainers.image.title=Plekstender
+            org.opencontainers.image.title=Humpback
             org.opencontainers.image.description=Self-hosted helper app for Plex and Plexamp music libraries
             org.opencontainers.image.licenses=MIT
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
@@ -116,7 +116,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # The analyser's own image (analyser/Dockerfile): ghcr.io/<owner>/plek-sonic, with the
-      # same tags as Plekstender's.
+      # same tags as Humpback's.
       - id: sonic
         if: steps.newest.outputs.skip != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0

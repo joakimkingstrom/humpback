@@ -15,7 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class AccessMode(enum.StrEnum):
-    """Who may sign in to this Plekstender instance."""
+    """Who may sign in to this Humpback instance."""
 
     OPEN = "open"  # any Plex account
     SERVERS = "servers"  # accounts with access to an admin-approved Plex server
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # Directory containing the built frontend (index.html + assets). None = API only.
     static_dir: Path | None = None
 
-    plex_product: str = "Plekstender"
+    plex_product: str = "Humpback"
     plex_tv_url: str = "https://plex.tv"
     plex_clients_url: str = "https://clients.plex.tv"
     plex_app_url: str = "https://app.plex.tv"
@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     fanart_api_key: SecretStr | None = None
     fanart_api_url: str = "https://webservice.fanart.tv/v3"
     musicbrainz_api_url: str = "https://musicbrainz.org/ws/2"
-    # A contact for MusicBrainz (an email address or a web page), added to Plekstender's
+    # A contact for MusicBrainz (an email address or a web page), added to Humpback's
     # User-Agent. MusicBrainz asks apps for one and may slow down those without; it's only
     # sent to MusicBrainz. None: no contact.
     musicbrainz_contact: str | None = None
@@ -98,7 +98,7 @@ class Settings(BaseSettings):
     # Writable directory for downloaded fonts, uploads and exports.
     data_dir: Path = Path("data")
     # The media service (`plekstender media`, compose's `media`): where the web app asks it for
-    # the music files of a library of Plekstender's own, the port it listens on, and the folder
+    # the music files of a library of Humpback's own, the port it listens on, and the folder
     # it hands files from (its mount of the music folder).
     media_url: str = "http://media:8081"
     media_port: int = 8081
@@ -117,13 +117,13 @@ class Settings(BaseSettings):
     unsplash_access_key: SecretStr | None = None
     unsplash_api_url: str = "https://api.unsplash.com"
     # Live: upcoming shows from JamBase (an admin's Developer key, or set on Settings →
-    # Connections; that wins). Plekstender stops at its own monthly cap, well under the
+    # Connections; that wins). Humpback stops at its own monthly cap, well under the
     # plan's 1,000 requests, because requests past the quota are billed.
     jambase_api_key: SecretStr | None = None
     jambase_api_url: str = "https://api.data.jambase.com/v3"
     jambase_monthly_cap: int = 900
     # Live's second source: Ticketmaster's Discovery API (a free Consumer Key, 5,000 requests
-    # a day; or set on Settings → Services). Plekstender stops at its own daily cap.
+    # a day; or set on Settings → Services). Humpback stops at its own daily cap.
     ticketmaster_api_key: SecretStr | None = None
     ticketmaster_api_url: str = "https://app.ticketmaster.com/discovery/v2"
     ticketmaster_daily_cap: int = 4000
@@ -147,7 +147,7 @@ class Settings(BaseSettings):
     # City search for the Live tab (Open-Meteo's free geocoding, no key).
     geocoding_api_url: str = "https://geocoding-api.open-meteo.com/v1"
 
-    # Other addresses Plekstender is opened at (comma-separated URLs), e.g. a Tailscale
+    # Other addresses Humpback is opened at (comma-separated URLs), e.g. a Tailscale
     # https://plekstender.example.ts.net: requests from them are let through, and sign-in
     # comes back to them. The Tailscale address is added by itself once it's known.
     extra_origins: str = ""

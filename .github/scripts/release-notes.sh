@@ -2,7 +2,7 @@
 # Prints a release's notes: release-notes.sh <previous tag, or ""> <commit> <version>
 #
 # What the release brings is what its pull request into main says (the one from staging,
-# written for people who run Plekstender): its description, as it is. Under it, folded, every
+# written for people who run Humpback): its description, as it is. Under it, folded, every
 # commit since the last release (dependency updates separately). A release made of commits
 # pushed to main without a pull request has just the commits.
 # NOTES (optional) goes at the very top. Needs GH_TOKEN and REPO (owner/name), and the whole

@@ -38,10 +38,10 @@ export type MenuTarget =
     }
   | { kind: 'artist'; serverId: number; key: number; title: string; thumb?: string | null }
   | { kind: 'station'; serverId: number; station: string; title: string }
-  /** One of Plekstender's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
+  /** One of Humpback's playlists (`id`), played as the playlist it is in Plex (`plexKey`). */
   // (id: ours; null: one of the person's other playlists in Plex, by its Plex key.)
   | { kind: 'playlist'; serverId: number; id: number | null; plexKey: number | null; title: string; thumb?: string | null }
-  /** One of your stations (Plekstender's own radio). */
+  /** One of your stations (Humpback's own radio). */
   | { kind: 'radio'; serverId: number; station: RadioStation; title: string }
   /** An artist who isn't in the library (a similar one): to add, look up, or find gigs of. */
   | { kind: 'outside'; serverId: number; title: string }
@@ -174,7 +174,7 @@ function ringOff() {
 
 let hold: { timer: number; x: number; y: number } | null = null
 let held = false
-// (A click Plekstender makes itself on a swapped play: it plays.)
+// (A click Humpback makes itself on a swapped play: it plays.)
 let passing = false
 const letGo = () => {
   if (hold) window.clearTimeout(hold.timer)

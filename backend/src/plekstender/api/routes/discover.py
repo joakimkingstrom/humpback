@@ -89,7 +89,7 @@ def _art(found: DiscoverArt | None) -> SuggestionArtOut | None:
 async def discover_artwork(
     mbid: str, kind: discover_art.Kind, user: UserDep, settings: SettingsDep
 ) -> RawResponse:
-    """A suggested artist's fanart.tv background, banner or logo, as kept by Plekstender."""
+    """A suggested artist's fanart.tv background, banner or logo, as kept by Humpback."""
     if not musicbrainz.MBID.fullmatch(mbid):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     try:

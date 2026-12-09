@@ -100,7 +100,7 @@ it('shows nothing until something plays, then the track, its controls and the qu
   // The format: a click shows the signal path.
   fireEvent.click(screen.getByRole('button', { name: 'FLAC 16/44.1' }))
   const path = screen.getByRole('dialog', { name: 'Signal path' })
-  expect(path).toHaveTextContent('Direct play: the file as it is, through Plekstender')
+  expect(path).toHaveTextContent('Direct play: the file as it is, through Humpback')
   expect(path).toHaveTextContent('FLAC · 16-bit · 44.1 kHz')
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Signal path' })).not.toBeInTheDocument()

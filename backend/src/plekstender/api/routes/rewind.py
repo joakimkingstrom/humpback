@@ -1,4 +1,4 @@
-"""Rewind (a look back at any period), and recording time spent in Plekstender for it."""
+"""Rewind (a look back at any period), and recording time spent in Humpback for it."""
 
 from __future__ import annotations
 
@@ -178,7 +178,7 @@ async def record_app_time(
     user: UserDep,
     tz: Annotated[str, Query(max_length=64)] = "UTC",
 ) -> None:
-    """Time spent in Plekstender (the app reports it each minute it's open and in use)."""
+    """Time spent in Humpback (the app reports it each minute it's open and in use)."""
     try:
         today = dt.datetime.now(stats.zone(tz)).date()
     except stats.StatsError:

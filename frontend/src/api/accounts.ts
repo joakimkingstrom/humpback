@@ -3,7 +3,7 @@ import { api, unwrap } from './client'
 import { keys } from './hooks'
 
 /**
- * Accounts of Plekstender's own: signing in with a name and a password instead of plex.tv,
+ * Accounts of Humpback's own: signing in with a name and a password instead of plex.tv,
  * invite links for new people, and reset links for a forgotten password.
  */
 

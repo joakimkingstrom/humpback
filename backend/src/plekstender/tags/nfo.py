@@ -1,7 +1,7 @@
 """Kodi-style .nfo files: artist.nfo (in an artist's folder) and album.nfo (in an album's),
 as written by Kodi, MediaElch, tinyMediaManager, Lidarr and others.
 
-They're XML; only the fields Plekstender shows or uses are kept (MusicBrainz IDs, genres,
+They're XML; only the fields Humpback shows or uses are kept (MusicBrainz IDs, genres,
 styles, moods, dates, label, biography or review). Files that aren't this kind of XML (such
 as "scene" release notes, also called .nfo) are skipped.
 """

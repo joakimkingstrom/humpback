@@ -1,7 +1,7 @@
 """Logging setup: one format for every process, and secrets kept out of the logs.
 
 httpx logs each request's full address at INFO ("HTTP Request: GET https://…"), which is
-handy for seeing what Plekstender calls out to; but some services take their key in the
+handy for seeing what Humpback calls out to; but some services take their key in the
 address (Ticketmaster's `apikey`, Last.fm's and fanart.tv's `api_key`), so the values of
 key, token, secret and password parameters are replaced with `***` before anything is
 written.

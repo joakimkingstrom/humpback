@@ -94,7 +94,7 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
               onClick={() =>
                 ask({
                   title: `Disconnect ${server.name}?`,
-                  body: 'Plekstender stops using this server.',
+                  body: 'Humpback stops using this server.',
                   yes: 'Disconnect',
                   danger: true,
                   then: () => disconnect.mutate(server.id),
@@ -141,7 +141,7 @@ const COVER_SIZES: { value: CoverPx; label: string }[] = [
   { value: 0, label: 'As large as they are' },
 ]
 
-/** Plekstender's own library: the music folder's files, by their tags, with no Plex in
+/** Humpback's own library: the music folder's files, by their tags, with no Plex in
  * between. An admin points it at the folder and has it read; everyone here sees it. */
 function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
   const admin = Boolean(useMe().data?.is_admin)
@@ -162,7 +162,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
       title={
         <span className="flex flex-wrap items-center gap-2">
           {now?.name ?? 'Your music'}
-          <Badge>Plekstender&rsquo;s own</Badge>
+          <Badge>Humpback&rsquo;s own</Badge>
         </span>
       }
     >
@@ -245,7 +245,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
 }
 
 /** The own library's card: bringing over everyone's ratings and play counts from a Plex
- * server's library (the same music, as Plekstender last synced it). */
+ * server's library (the same music, as Humpback last synced it). */
 function FromPlex() {
   const servers = useAdminServers()
   const bring = useImportFromPlex()
@@ -343,9 +343,9 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
   return (
     <>
       {bare ? null : firstRun ? (
-        <PageTitle subtitle="Connect a Plex server and pick the music library Plekstender should work with.">Get started</PageTitle>
+        <PageTitle subtitle="Connect a Plex server and pick the music library Humpback should work with.">Get started</PageTitle>
       ) : (
-        <p className="mb-4 text-sm text-muted">Plex servers connected to Plekstender.</p>
+        <p className="mb-4 text-sm text-muted">Plex servers connected to Humpback.</p>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">

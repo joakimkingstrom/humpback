@@ -235,7 +235,7 @@ def _int(value: Any) -> int | None:
 async def plex_playlists(
     server_id: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> list[PlexPlaylistOut]:
-    """Your audio playlists in Plex that aren't Plekstender's own (those are in the list
+    """Your audio playlists in Plex that aren't Humpback's own (those are in the list
     above): made in Plex or Plexamp, or imported from a file or a link."""
     us = await get_user_server(db, user, server_id)
     ours = set(
@@ -274,7 +274,7 @@ async def plex_playlists(
 async def adopt_plex_playlist(
     server_id: int, key: int, db: DbDep, user: UserDep, settings: SettingsDep, http: HttpDep
 ) -> PlaylistOut:
-    """Bring one of your regular Plex playlists into Plekstender: the same playlist (nothing
+    """Bring one of your regular Plex playlists into Humpback: the same playlist (nothing
     is copied or changed in Plex), its tracks kept in their order, to edit like any other."""
     us = await get_user_server(db, user, server_id)
     if await db.scalar(
@@ -282,7 +282,7 @@ async def adopt_plex_playlist(
             Playlist.user_server_id == us.id, Playlist.plex_playlist_key == key
         )
     ):
-        raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Plekstender already.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "That playlist is in Humpback already.")
     try:
         client = _client(settings, http, us)
         found = next(
@@ -337,7 +337,7 @@ async def adopt_plex_playlist(
 async def playlist_image(
     server_id: int, playlist_id: int, db: DbDep, user: UserDep, settings: SettingsDep
 ) -> Response:
-    """The image last uploaded to Plex for the playlist (by Plekstender)."""
+    """The image last uploaded to Plex for the playlist (by Humpback)."""
     us = await get_user_server(db, user, server_id)
     playlist = await _get(db, us, playlist_id)
     try:

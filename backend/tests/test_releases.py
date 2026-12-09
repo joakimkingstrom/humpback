@@ -352,8 +352,8 @@ async def test_musicbrainz_busy_waits_and_tries_again(monkeypatch: pytest.Monkey
             groups = await musicbrainz.release_groups(http, RADIOHEAD)
         assert [g["title"] for g in groups] == ["Kid A"]
         assert waits == [2.0, 10.0]  # what it said, then the second wait of our own
-        # The User-Agent names Plekstender, with the admin's contact.
-        assert route.calls.last.request.headers["user-agent"].startswith("Plekstender/")
+        # The User-Agent names Humpback, with the admin's contact.
+        assert route.calls.last.request.headers["user-agent"].startswith("Humpback/")
 
         waits.clear()
         route.side_effect = [httpx.Response(503)] * 4

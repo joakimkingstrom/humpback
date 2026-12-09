@@ -1,7 +1,7 @@
 """The DJs that play along with anything (as Plexamp's Guest DJs do), and the Plex DJs on a
 station.
 
-Plekstender's own: the bridge (a few tracks from the sonic path between two of yours that are
+Humpback's own: the bridge (a few tracks from the sonic path between two of yours that are
 far apart). The Plex DJs, as Plexamp has them:
 
 - stretch: a sonic path from each of yours to the next, always (1-3 tracks), so it wanders

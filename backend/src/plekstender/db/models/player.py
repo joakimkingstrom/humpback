@@ -67,7 +67,7 @@ class GameRound(Base):
 class SavedSession(Base):
     """A session saved for later (Play: "Save this session"): what was playing, where in it,
     and the songs after it. Kept a week. Plex's queue id carries a radio on if Plex still has
-    the queue; the songs are what plays if it doesn't. A station of Plekstender's is kept as
+    the queue; the songs are what plays if it doesn't. A station of Humpback's is kept as
     it was (what it plays, what it has played, how long it had been on)."""
 
     __tablename__ = "saved_sessions"
@@ -84,7 +84,7 @@ class SavedSession(Base):
     position: Mapped[float] = mapped_column(Float)
     # The playing song, then the ones after it: rating_key, title, artist, thumb.
     songs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
-    # One of Plekstender's stations playing (a SavedStation): it goes on from where it was.
+    # One of Humpback's stations playing (a SavedStation): it goes on from where it was.
     station: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
@@ -126,7 +126,7 @@ class MoarAdded(Base):
 
 
 class OwnQueue(Base):
-    """A play queue of a library of Plekstender's own (plekstender.own_queues): what Plex keeps
+    """A play queue of a library of Humpback's own (plekstender.own_queues): what Plex keeps
     for its libraries. One person's, on any of their players."""
 
     __tablename__ = "own_queues"
@@ -152,7 +152,7 @@ class OwnQueue(Base):
 
 
 class OwnPlaylist(Base):
-    """A playlist of a library of Plekstender's own (plekstender.own_playlists): what Plex
+    """A playlist of a library of Humpback's own (plekstender.own_playlists): what Plex
     keeps for its libraries. One person's. Its id is a key from `own_items`."""
 
     __tablename__ = "own_playlists"

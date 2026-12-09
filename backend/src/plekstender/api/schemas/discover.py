@@ -11,7 +11,7 @@ class SuggestionSourceOut(BaseModel):
 
 
 class SuggestionArtOut(BaseModel):
-    """fanart.tv artwork of a top suggestion (kept by Plekstender): where to load each."""
+    """fanart.tv artwork of a top suggestion (kept by Humpback): where to load each."""
 
     background: str | None
     banner: str | None

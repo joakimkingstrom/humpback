@@ -36,7 +36,7 @@ describe('LoginPage', () => {
         const json = (body: unknown, status = 200) =>
           new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
         if (path === '/api/auth/setup') return json({ claimed: false })
-        if (path === '/api/auth/plex/pin') return json({ detail: 'That isn’t this Plekstender’s setup code.' }, 403)
+        if (path === '/api/auth/plex/pin') return json({ detail: 'That isn’t this Humpback’s setup code.' }, 403)
         return json({ detail: 'Not signed in' }, 401)
       }),
     )
@@ -57,7 +57,7 @@ describe('LoginPage', () => {
     expect(button).toBeDisabled()
     fireEvent.change(field, { target: { value: ' k7qf-2mxa-9wrt ' } })
     fireEvent.click(button)
-    expect(await screen.findByText('That isn’t this Plekstender’s setup code.')).toBeInTheDocument()
+    expect(await screen.findByText('That isn’t this Humpback’s setup code.')).toBeInTheDocument()
     const pin = requests.find((r) => new URL(r.url).pathname === '/api/auth/plex/pin')!
     expect(await pin.clone().json()).toEqual({ setup_code: 'k7qf-2mxa-9wrt', in_browser: false })
   })
@@ -107,7 +107,7 @@ describe('LoginPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(screen.getByText(/Go back to Plekstender’s app/)).toBeInTheDocument()
+    expect(screen.getByText(/Go back to Humpback’s app/)).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 })

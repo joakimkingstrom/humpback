@@ -1,7 +1,7 @@
 """How every connection is doing, for the Home page's Status card: the user's own (servers,
 scrobble services, calendar links) and the instance's (service keys, SearXNG).
 
-Only what Plekstender already knows is read (no outside calls), except SearXNG, which runs
+Only what Humpback already knows is read (no outside calls), except SearXNG, which runs
 next to it: its health is checked with a short timeout and kept a minute. Usage and expiry
 details of the instance's services are for admins; others see whether each is set up.
 """
@@ -81,7 +81,7 @@ def with_limit(
     numbers = f"{calls:,} of {cap:,} requests {period}"
     used = min(1.0, calls / cap) if cap and admin else None
     if calls >= cap:
-        detail = f"Plekstender's limit reached: {numbers}" if admin else "At its limit"
+        detail = f"Humpback's limit reached: {numbers}" if admin else "At its limit"
         return instance(name, "error", detail, link, used)
     state: State = "warning" if calls >= cap * NEAR_LIMIT else "ok"
     return instance(name, state, numbers if admin else None, link, used)

@@ -1,4 +1,4 @@
-"""Plekstender's own sonic analysis, read from plek-sonic's results file (analyser/; in compose,
+"""Humpback's own sonic analysis, read from plek-sonic's results file (analyser/; in compose,
 the optional `sonic` service writes it and the worker mounts it read-only).
 
 The worker looks at the file every hour. For each server with its music folder set up, the

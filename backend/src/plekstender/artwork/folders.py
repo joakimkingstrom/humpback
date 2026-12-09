@@ -4,7 +4,7 @@ Only the worker touches music files (the music folder is mounted on the worker a
 web app hands a finished image over through DATA_DIR/folder-queue and queues a job.
 
 Plex reports file paths as Plex sees them; the owner maps Plex's prefix to where the
-same files are mounted in Plekstender's containers. An artist's folder is the common
+same files are mounted in Humpback's containers. An artist's folder is the common
 parent of its albums' folders, and is only written to when it lies inside the mapped
 folder and its name matches the artist, so a mapping mistake can't scatter files.
 """
@@ -95,7 +95,7 @@ MOUNT_HINT = "Set MUSIC_MOUNT in .env to your music folder (compose.yaml mounts 
 
 def _write(folder: Path, data: bytes) -> Path:
     if not folder.is_dir():
-        raise FolderError(f"{folder} doesn't exist in Plekstender's container (is it mounted?).")
+        raise FolderError(f"{folder} doesn't exist in Humpback's container (is it mounted?).")
     target = folder / FILE_NAME
     tmp = folder / f".{FILE_NAME}.plekstender"
     try:

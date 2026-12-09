@@ -58,7 +58,7 @@ class CSRFMiddleware:
         if origin not in self._warned:
             self._warned.add(origin)
             log.warning(
-                "Blocked a request from %s: APP_URL is %s. If people open Plekstender at %s, "
+                "Blocked a request from %s: APP_URL is %s. If people open Humpback at %s, "
                 "set APP_URL to that (in .env) and restart.",
                 origin, self.allowed_origin, origin,
             )  # fmt: skip
@@ -85,7 +85,7 @@ class CSRFMiddleware:
                     await _reject(
                         send,
                         403,
-                        f"Plekstender's APP_URL starts with {urlsplit(self.allowed_origin).scheme}"
+                        f"Humpback's APP_URL starts with {urlsplit(self.allowed_origin).scheme}"
                         f"://, but this page is at {origin}. Set APP_URL to {origin} and restart.",
                     )
                     return
@@ -114,7 +114,7 @@ CSP = "; ".join(
 )
 
 
-# Plekstender's Chromecast receiver (/cast/receiver.html): Google's receiver library, and the
+# Humpback's Chromecast receiver (/cast/receiver.html): Google's receiver library, and the
 # songs and covers from whichever of the app's addresses the casting was started at.
 RECEIVER_CSP = "; ".join(
     [

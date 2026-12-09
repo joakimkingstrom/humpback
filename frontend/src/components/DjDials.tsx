@@ -121,7 +121,7 @@ export function DjDials({
             ? `With every matching track in, only the far ends of ${heavy ? 'Energy and Heaviness change' : 'Energy changes'} anything: choose a size to let the dials pick.`
             : `They lean the pick rather than filter it, so a few others still mix in. ${
                 bySound
-                  ? 'Energy goes by how each track sounds, from Plekstender’s own analysis (for tracks not analysed yet, by the moods, styles and genres Plex has for them)'
+                  ? 'Energy goes by how each track sounds, from Humpback’s own analysis (for tracks not analysed yet, by the moods, styles and genres Plex has for them)'
                   : 'Energy comes from the moods, styles and genres Plex has for each track, its album and its artist'
               }${heavy ? '; Heaviness goes by how each track sounds, and does nothing for a track not analysed yet' : ''}. At ${
                 heavy ? 'their' : 'its'

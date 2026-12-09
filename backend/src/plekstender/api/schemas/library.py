@@ -376,7 +376,7 @@ class SonicOwnDialNameOut(BaseModel):
 
 
 class SonicStatusOut(BaseModel):
-    """How much of the library Plekstender's own sonic analysis (plek-sonic) covers."""
+    """How much of the library Humpback's own sonic analysis (plek-sonic) covers."""
 
     # The worker has found a results file and read it for this server.
     available: bool
@@ -599,7 +599,7 @@ class OwnLibraryIn(BaseModel):
 
 
 class OwnImportOut(BaseModel):
-    """What came over from a Plex library to the library of Plekstender's own."""
+    """What came over from a Plex library to the library of Humpback's own."""
 
     tracks: int = Field(description="Tracks in the Plex library.")
     matched: int = Field(description="...that are a track here too.")
@@ -610,7 +610,7 @@ class OwnImportOut(BaseModel):
 
 
 class OwnLibraryOut(BaseModel):
-    """A library of Plekstender's own (from the music folder's files, by their tags)."""
+    """A library of Humpback's own (from the music folder's files, by their tags)."""
 
     folder: str | None = Field(default=None, description="None: not set up.")
     name: str | None = None
@@ -873,7 +873,7 @@ class SongListens(BaseModel):
 
 
 class ItemListensOut(BaseModel):
-    """The user's own listening history for an artist or album (from Plekstender's
+    """The user's own listening history for an artist or album (from Humpback's
     history, incl. imported Last.fm scrobbles; not Plex's play count)."""
 
     listens: int

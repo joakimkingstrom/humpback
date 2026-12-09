@@ -1,4 +1,4 @@
-"""Database migrations: Alembic for Plekstender's own tables, plus procrastinate's schema.
+"""Database migrations: Alembic for Humpback's own tables, plus procrastinate's schema.
 
 Procrastinate ships its schema as SQL plus incremental migration files. On a fresh
 database the full schema is applied and all bundled migrations are marked as done; on

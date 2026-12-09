@@ -1,4 +1,4 @@
-"""Plekstender: a helper app for Plex & Plexamp music libraries."""
+"""Humpback: a self-hosted music server and player."""
 
 import json
 from importlib.metadata import PackageNotFoundError, version

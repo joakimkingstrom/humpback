@@ -1,4 +1,4 @@
-# Weekly update proposals for everything Plekstender depends on. Actions and images are
+# Weekly update proposals for everything Humpback depends on. Actions and images are
 # pinned to exact versions (actions to commits), so updates only arrive through these.
 # They go into staging, like every other change, and reach main from there.
 version: 2

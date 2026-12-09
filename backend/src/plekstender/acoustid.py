@@ -16,7 +16,7 @@ import httpx
 
 from plekstender import __version__, shared
 
-USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
+USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 INTERVAL = 0.34  # seconds between lookups (AcoustID's limit is 3 a second)
 LENGTH = 120  # seconds of audio fingerprinted (what AcoustID expects)
 FPCALC_TIMEOUT = 120

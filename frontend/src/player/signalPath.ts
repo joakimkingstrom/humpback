@@ -3,7 +3,7 @@ import { describeTarget, type Target } from './quality'
 
 /**
  * The signal path (as in the Play mockup): what happens to the music on its way from the file to
- * the speakers. The source (the file), Plex and Plekstender (played as it is, or converted for
+ * the speakers. The source (the file), Plex and Humpback (played as it is, or converted for
  * the person's quality or the browser), the browser (decoding, resampling to the output's rate,
  * the volume) and the output.
  */
@@ -103,8 +103,8 @@ export function signalPath(
   return [
     { name: 'Source', text: `${source}${lossless ? ' (lossless)' : ' (lossy)'}`, changed: false },
     target
-      ? { name: 'Plex', text: `Converted by Plekstender to ${describeTarget(target)}`, changed: true }
-      : { name: 'Plex', text: 'Direct play: the file as it is, through Plekstender', changed: false },
+      ? { name: 'Plex', text: `Converted by Humpback to ${describeTarget(target)}`, changed: true }
+      : { name: 'Plex', text: 'Direct play: the file as it is, through Humpback', changed: false },
     { name: 'Browser', text: browser, changed: resampled || quieter, better: level !== null || equalised },
     { name: 'Output', text: output, changed: false },
   ]

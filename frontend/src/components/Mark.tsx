@@ -1,21 +1,56 @@
-import { useId } from 'react'
-import { PICK_PATH, STAR_PATH } from '../brand'
+import {
+  BRAND,
+  FIN_FOOT,
+  FIN_LIGHT_PATH,
+  FIN_PATH,
+  LOCKUP_BOX,
+  LOCKUP_MARK_AT,
+  MARK_BOX,
+  WAVE_BACK_PATH,
+  WAVE_FRONT_PATH,
+  WAVE_MIDDLE_PATH,
+  WORD_PATH,
+} from '../brand'
+
+/** The mark's shapes, back to front; the flipper is its own group so it can wave. */
+function Shapes() {
+  return (
+    <>
+      <g className="mark-fin" style={{ transformOrigin: FIN_FOOT }}>
+        <path fill={BRAND.krill} d={FIN_PATH} />
+        <path fill={BRAND.krillLight} d={FIN_LIGHT_PATH} />
+      </g>
+      <path fill={BRAND.sonarDeepest} d={WAVE_BACK_PATH} />
+      <path fill={BRAND.sonarDeep} d={WAVE_MIDDLE_PATH} />
+      <path fill={BRAND.sonar} d={WAVE_FRONT_PATH} />
+    </>
+  )
+}
 
 /**
- * The guitar-pick mark (branding/plekstender-mark.svg): the pick takes `currentColor`
- * (the text colour by default) and holds a half-filled star in `--color-mark-star`.
- * Add the `pick-spin` class to make it spin (the loading animation).
+ * The Humpback mark (branding/humpback): a flipper rising out of three waves, in its own
+ * colours on any background. Add the `mark-wave` class to keep the flipper waving (the
+ * loading animation).
  */
 export function Mark({ className = 'size-6' }: { className?: string }) {
-  const clipId = `mark-half-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <clipPath id={clipId}>
-        <rect x="-8" y="-8" width="40" height="80" />
-      </clipPath>
-      <path fill="currentColor" d={PICK_PATH} />
-      <path fill="none" stroke="var(--color-mark-star)" strokeWidth={2.4} strokeLinejoin="miter" strokeMiterlimit={4} d={STAR_PATH} />
-      <path fill="var(--color-mark-star)" clipPath={`url(#${clipId})`} d={STAR_PATH} />
+    <svg viewBox={MARK_BOX} className={className} aria-hidden>
+      <Shapes />
     </svg>
+  )
+}
+
+/** Mark and word together, as the brand sets them; the word takes the text colour. As tall
+ * as `size` says (a text size: the lockup is 1.9 times it). */
+export function Wordmark({ size = 'text-lg' }: { size?: string }) {
+  return (
+    <span className={`inline-flex ${size}`}>
+      <svg viewBox={LOCKUP_BOX} className="h-[1.9em] w-auto" role="img" aria-label="Humpback">
+        <g transform={LOCKUP_MARK_AT}>
+          <Shapes />
+        </g>
+        <path className="mark-word" fill="currentColor" d={WORD_PATH} />
+      </svg>
+    </span>
   )
 }

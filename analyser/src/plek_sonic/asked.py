@@ -1,7 +1,7 @@
 """Words someone else wants worked out: a `words.json` beside the results file lists phrases
 by name (`{"dial": {"heavy|high|0": "heavy music", ...}}`: a kind, then name → phrase), and
 their numbers (CLAP's, the same 512 as the sound's) are kept in the results file's `words`
-table under that kind, for whoever asked to read. Plekstender asks this way for the words at
+table under that kind, for whoever asked to read. Humpback asks this way for the words at
 the two ends of its dials, to give a dial a first direction before anyone has taught it.
 
 Only the kinds here are taken (the instruments are the analyser's own, see

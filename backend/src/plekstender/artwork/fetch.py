@@ -24,7 +24,7 @@ from plekstender import __version__
 MAX_BYTES = 15 * 1024 * 1024
 MAX_REDIRECTS = 3
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
-USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
+USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 
 Resolver = Callable[[str], Awaitable[list[str]]]
 
@@ -132,7 +132,7 @@ class _ApprovedTransport(httpx.AsyncHTTPTransport):
 
 
 class GuardedTransport(httpx.AsyncBaseTransport):
-    """For servers people point Plekstender at themselves (a scrobble server on their home
+    """For servers people point Humpback at themselves (a scrobble server on their home
     network): every request's host is checked by `check` (host -> the address to use, or
     an error), and the connection goes to that address only, never to a second lookup's
     answer (DNS rebinding). What's allowed is up to `check`, unlike check_url's public-only
@@ -236,7 +236,7 @@ async def image_size(
                 try:
                     parser.feed(chunk)
                 except Exception as exc:  # Pillow raises many kinds for broken images
-                    raise FetchError("That isn't an image Plekstender can read.") from exc
+                    raise FetchError("That isn't an image Humpback can read.") from exc
                 if parser.image is not None:
                     return parser.image.size
                 read += len(chunk)
@@ -244,7 +244,7 @@ async def image_size(
                     break
         except httpx.HTTPError as exc:
             raise FetchError("The image couldn't be downloaded.") from exc
-    raise FetchError("That isn't an image Plekstender can read.")
+    raise FetchError("That isn't an image Humpback can read.")
 
 
 async def fetch_feed(

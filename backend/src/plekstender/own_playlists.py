@@ -1,6 +1,6 @@
-"""Playlists of a library of Plekstender's own: what Plex keeps for its libraries.
+"""Playlists of a library of Humpback's own: what Plex keeps for its libraries.
 
-Plekstender's playlists are definitions it builds into a plain playlist on the server, where
+Humpback's playlists are definitions it builds into a plain playlist on the server, where
 the players find it. For a Plex library that's a playlist in Plex. Here it's a row: a name, a
 description and the tracks in order, each person's own. Its key is from the same run of
 numbers as the library's items (`own_items`), so nothing mistakes a playlist for a track.

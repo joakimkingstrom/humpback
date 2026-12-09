@@ -146,7 +146,7 @@ def test_m4a_covers_say_what_they_are(tmp_path: Path) -> None:
 
 def test_files_it_cannot_read_or_write(tmp_path: Path) -> None:
     cover = picture(100, 100)
-    # A kind of file Plekstender doesn't put covers in: said so, and nothing is touched.
+    # A kind of file Humpback doesn't put covers in: said so, and nothing is touched.
     wav = tmp_path / "song.wav"
     wav.write_bytes(b"RIFF....WAVE")
     assert not pictures.can_embed(wav)
@@ -428,7 +428,7 @@ def test_picture_changes_that_cannot_be_made(
     (root / "Album" / "folder.jpg").write_bytes(b"<html>")
     assert fails({"from": "folder", "path": "Album/folder.jpg", "sha1": sha1(b"<html>")}) == (
         "failed",
-        "That isn't a picture Plekstender can read.",
+        "That isn't a picture Humpback can read.",
     )
     # Shrinking the cover of a file that has none.
     assert fails({"from": "self"}, "Album/02.flac", None) == (

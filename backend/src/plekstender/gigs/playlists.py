@@ -527,7 +527,7 @@ async def _make_before(
             f"What {names} {'has' if len(bill) == 1 else 'have'} been playing lately "
             f"(recent setlists on setlist.fm), for the gig"
             + (f" at {place}" if place else "")
-            + f" on {nice_date(show.start_date)}. Made by Plekstender, refreshed weekly "
+            + f" on {nice_date(show.start_date)}. Made by Humpback, refreshed weekly "
             "until the gig."
         ),
         now=now,
@@ -670,7 +670,7 @@ async def _after(
             description=(
                 "What was played"
                 + (f" at {place}" if place else "")
-                + f" on {nice_date(gig.date)}, from setlist.fm. Made by Plekstender."
+                + f" on {nice_date(gig.date)}, from setlist.fm. Made by Humpback."
             ),
             now=now,
             result=result,

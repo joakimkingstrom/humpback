@@ -27,7 +27,7 @@ describe('InstallPrompt', () => {
   it('shows the iPhone steps once', () => {
     device(IPHONE)
     render(<InstallPrompt />)
-    expect(screen.getByRole('dialog', { name: 'Put Plekstender on your home screen' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Put Humpback on your home screen' })).toBeInTheDocument()
     expect(screen.getByText(/In Safari, tap the/)).toBeInTheDocument()
     expect(screen.getByText('Add to Home Screen')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }))

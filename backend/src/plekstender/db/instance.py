@@ -379,7 +379,7 @@ async def _locked(db: AsyncSession, key: str) -> InstanceSetting:
 
 
 class JamBaseUsage(BaseModel):
-    """Requests Plekstender sent to JamBase this calendar month (UTC), and JamBase's own
+    """Requests Humpback sent to JamBase this calendar month (UTC), and JamBase's own
     count from GET /quota (which doesn't count against the quota) when last checked."""
 
     month: str = ""
@@ -486,7 +486,7 @@ async def set_ticketmaster_api_key(
 
 
 class TicketmasterUsage(BaseModel):
-    """Requests Plekstender sent to Ticketmaster today (UTC)."""
+    """Requests Humpback sent to Ticketmaster today (UTC)."""
 
     day: str = ""
     calls: int = 0
@@ -586,7 +586,7 @@ async def set_datathistle_tokens(
 
 
 class DataThistleUsage(BaseModel):
-    """Requests Plekstender sent today (UTC), and the month's quota as Data Thistle last
+    """Requests Humpback sent today (UTC), and the month's quota as Data Thistle last
     reported it (every answer carries it)."""
 
     day: str = ""

@@ -1,4 +1,4 @@
-"""Passwords for accounts of Plekstender's own (no plex.tv needed to sign in).
+"""Passwords for accounts of Humpback's own (no plex.tv needed to sign in).
 
 Stored as Argon2id (RFC 9106's second recommended setting: 64 MiB, three passes, four
 lanes), each with a salt of its own, in one string that names its settings, so they can be

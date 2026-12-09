@@ -120,7 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        agent = {"User-Agent": f"Plekstender/{__version__}"}
+        agent = {"User-Agent": f"Humpback/{__version__}"}
         async with (
             httpx.AsyncClient(
                 headers=agent,
@@ -151,7 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await get_engine().dispose()
 
     app = FastAPI(
-        title="Plekstender",
+        title="Humpback",
         version=__version__,
         lifespan=lifespan,
         # Our own (below): FastAPI's loads Swagger UI from a CDN, which the CSP blocks.

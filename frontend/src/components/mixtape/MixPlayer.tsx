@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { counter, SIDE_S, side as sideOf, sideSplit, TAPE_SOUNDS, where as whereOn, type MixKind, type MixLook } from '../../player/mixtape'
 import { tapeSound, type TapeSound } from '../../player/tapeSound'
-import { Wordmark } from '../Layout'
+import { Wordmark } from '../Mark'
 import { Tooltip } from '../Tooltip'
 import { endClunk, keyClunk, plasticClick, windPitch, windStart, windStop, windStrain } from './deckSounds'
 import { MixCase, MixNote, type MixSong } from './MixCase'
@@ -515,7 +515,7 @@ export function MixPlayer({
       <footer
         className={`text-center text-xs text-[#f1efe9]/50 ${narrow ? 'shrink-0 px-6 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'absolute inset-x-0 bottom-4'}`}
       >
-        Listen only: there's nothing to download · the link works {lasts} · made with Plekstender
+        Listen only: there's nothing to download · the link works {lasts} · made with Humpback
       </footer>
     </div>
   )

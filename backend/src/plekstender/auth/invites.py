@@ -1,4 +1,4 @@
-"""Invite links: how someone gets an account of Plekstender's own, and how a forgotten
+"""Invite links: how someone gets an account of Humpback's own, and how a forgotten
 password is replaced.
 
 An admin makes a link and sends it however they like. It's good once, for a while. Opened,

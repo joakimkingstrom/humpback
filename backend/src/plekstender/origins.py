@@ -1,4 +1,4 @@
-"""The addresses Plekstender is opened at: APP_URL's, EXTRA_ORIGINS, and the Tailscale one once
+"""The addresses Humpback is opened at: APP_URL's, EXTRA_ORIGINS, and the Tailscale one once
 it's known (added while the web app runs, and kept for its next start).
 
 Requests that change something must come from one of them (the CSRF middleware), and sign-in
@@ -64,7 +64,7 @@ def allowed(settings: Settings) -> set[str]:
 
 
 def base_url(request: Request, settings: Settings) -> str:
-    """Where to send people back to: the address they're on, if Plekstender is opened there,
+    """Where to send people back to: the address they're on, if Humpback is opened there,
     else APP_URL."""
     # A page's request carries Origin; a link followed (Last.fm's) only Referer.
     origin = (

@@ -158,7 +158,7 @@ class ListenBrainzLink(TimestampMixin, Base):
 
 
 class RatingEvent(Base):
-    """A rating set in Plekstender: an append-only log for undo and history."""
+    """A rating set in Humpback: an append-only log for undo and history."""
 
     __tablename__ = "rating_events"
     __table_args__ = (

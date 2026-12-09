@@ -172,7 +172,7 @@ async def test_gig_places(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Monk
     def nominatim(request: httpx.Request) -> httpx.Response:
         params = dict(request.url.params)
         asked.append(params)
-        assert request.headers["user-agent"].startswith("Plekstender/")
+        assert request.headers["user-agent"].startswith("Humpback/")
         if params.get("q") == "Royal Albert Hall, London":
             return httpx.Response(
                 200, json=[{"lat": "51.5009", "lon": "-0.1774", "display_name": "RAH"}]

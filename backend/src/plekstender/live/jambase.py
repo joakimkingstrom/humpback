@@ -18,7 +18,7 @@ import httpx
 from plekstender import __version__
 from plekstender.live.events import Event, Performer, prices
 
-USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
+USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 TIMEOUT = 30.0
 PER_PAGE = 100
 # Artists per request (artistId / artistName take several, separated by "|").

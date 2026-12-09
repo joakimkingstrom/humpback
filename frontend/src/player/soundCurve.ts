@@ -2,7 +2,7 @@ import { heights } from './levels'
 
 /**
  * The sound curve (beta): the progress curve drawn as bars that also say how the track sounds
- * along it, from Plekstender's own analysis. A bar's height is the loudness there, as the
+ * along it, from Humpback's own analysis. A bar's height is the loudness there, as the
  * plain curve's is; how much of its slot it fills is how heavy that stretch is (thin lines
  * for soft, a wall for heavy); its colour is how energetic (blue for calm, through amber, to
  * red). Each dial comes as a digit, 0 to 9, for every ten seconds of the track.

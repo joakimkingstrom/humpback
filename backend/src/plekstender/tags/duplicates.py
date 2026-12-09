@@ -13,7 +13,7 @@ made from an MP3 stops where the MP3 did), how dynamic each is (a remaster squas
 has less), and clipping.
 
 Removing duplicates moves them (and their lyrics files) into a hidden folder in the music
-folder, `.plekstender-duplicates`, keeping their paths. Plex and Plekstender's scans don't
+folder, `.plekstender-duplicates`, keeping their paths. Plex and Humpback's scans don't
 look in hidden folders. It's an edit like renaming: undo moves them back.
 """
 

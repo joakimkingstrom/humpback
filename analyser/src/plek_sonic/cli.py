@@ -57,10 +57,10 @@ def _free_memory() -> int | None:
 
 # Beside the results file: what whoever runs the analyser as a service wants of it, read at
 # every look, so it can be changed while it runs (by hand, or by a program such as
-# Plekstender). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
+# Humpback). `{"jobs": 4, "level": "thorough", "quick_first": true}`, each one optional.
 SETTINGS_FILE = "settings.json"
 # Beside it, optionally: the files to analyse before the rest, a path a line, the most wanted
-# first (Plekstender writes the most played there). Read at every look.
+# first (Humpback writes the most played there). Read at every look.
 FIRST_FILE = "first.txt"
 # With "quick first", this many tracks are done at the better level between looks for new
 # music, so a new album never waits for the whole library's second round.

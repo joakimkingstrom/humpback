@@ -1,6 +1,6 @@
-"""What stands where a Plex server's client does, for a library of Plekstender's own
+"""What stands where a Plex server's client does, for a library of Humpback's own
 (plekstender.own_library): the code that asks "the server" for something gets it from
-Plekstender itself where it has it, and a plain "not there" where it doesn't (yet).
+Humpback itself where it has it, and a plain "not there" where it doesn't (yet).
 
 It has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
 found in the files (embedded, or cover.jpg and artist.jpg beside them) and kept under
@@ -14,7 +14,7 @@ read it as they read a file from Plex.
 And it has the play queues (plekstender.own_queues) and each person's playlists
 (plekstender.own_playlists), answered in the shape Plex answers in.
 What the player tells it (the timeline) is where plays are counted (plekstender.own_plays).
-A rating needs nothing sent anywhere: Plekstender's own record of it is the rating.
+A rating needs nothing sent anywhere: Humpback's own record of it is the rating.
 
 Everything else Plex would be asked (its stations and mixes, collections, what sounds
 alike) answers as a server that doesn't have it, which every caller already
@@ -98,7 +98,7 @@ class OwnClient(PlexServerClient):
             with Image.open(io.BytesIO(data)) as picture:
                 return picture.size
         except Exception as exc:  # Pillow raises many kinds for broken images
-            raise PlexError("not an image Plekstender can read") from exc
+            raise PlexError("not an image Humpback can read") from exc
 
     # --- the files ------------------------------------------------------------------------
 

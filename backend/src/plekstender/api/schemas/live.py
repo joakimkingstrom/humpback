@@ -74,7 +74,7 @@ class LiveShowOut(BaseModel):
     starred: bool
     got_ticket: bool = Field(description="The user has a ticket (starred shows).")
     first_seen_at: dt.datetime | None = Field(
-        default=None, description="When Plekstender first found it (any source)."
+        default=None, description="When Humpback first found it (any source)."
     )
     is_new: bool = Field(default=False, description="First found in the past week.")
     hidden: bool = Field(default=False, description="The user hid it (Hide this gig).")
@@ -131,8 +131,8 @@ class JamBaseKeyOut(BaseModel):
     configured: bool
     source: Literal["settings", "environment"] | None
     month: str
-    calls: int = Field(description="Requests Plekstender sent this month.")
-    cap: int = Field(description="Plekstender stops at this many requests a month.")
+    calls: int = Field(description="Requests Humpback sent this month.")
+    cap: int = Field(description="Humpback stops at this many requests a month.")
     quota: dict[str, Any] | None = Field(description="JamBase's own count, when last checked.")
     quota_checked_at: dt.datetime | None
 
@@ -169,8 +169,8 @@ class TicketmasterKeyOut(BaseModel):
     configured: bool
     source: Literal["settings", "environment"] | None
     day: str
-    calls: int = Field(description="Requests Plekstender sent today (UTC).")
-    cap: int = Field(description="Plekstender stops at this many requests a day.")
+    calls: int = Field(description="Requests Humpback sent today (UTC).")
+    cap: int = Field(description="Humpback stops at this many requests a day.")
 
 
 class LiveListenedOut(BaseModel):
@@ -199,10 +199,10 @@ class DataThistleOut(BaseModel):
     configured: bool
     access_expires: dt.datetime | None
     refresh_expires: dt.datetime | None
-    renewed_at: dt.datetime | None = Field(description="When Plekstender last renewed them.")
+    renewed_at: dt.datetime | None = Field(description="When Humpback last renewed them.")
     error: str | None = Field(description="Why renewing failed, the last time.")
     day: str
-    calls: int = Field(description="Requests Plekstender sent today (UTC).")
+    calls: int = Field(description="Requests Humpback sent today (UTC).")
     cap: int
     limit: int | None = Field(description="Data Thistle's monthly limit, as it last said.")
     remaining: int | None

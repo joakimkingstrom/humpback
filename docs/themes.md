@@ -1,6 +1,6 @@
 # Themes
 
-A theme changes how Plekstender looks: its corners, lines, shadows, outlines and colours. It sits
+A theme changes how Humpback looks: its corners, lines, shadows, outlines and colours. It sits
 beside light and dark, so a theme can look right in both. The app comes with two: **Soft** (its
 own look) and **Pop** (bold borders and solid shadows, like plekstender.com). Anyone can make
 another one, and upload it in **Settings → Common → Theme**.

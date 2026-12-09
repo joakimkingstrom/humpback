@@ -44,7 +44,7 @@ async def lb_get(
             url,
             params=params,
             timeout=60,
-            headers={"User-Agent": f"Plekstender/{__version__}"},
+            headers={"User-Agent": f"Humpback/{__version__}"},
         )
     except httpx.HTTPError as exc:
         raise ListenBrainzImportError("Could not reach ListenBrainz.", transient=True) from exc

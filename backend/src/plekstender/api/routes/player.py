@@ -1,4 +1,4 @@
-"""The player (Play mode): songs streamed through Plekstender, and play queues kept by Plex.
+"""The player (Play mode): songs streamed through Humpback, and play queues kept by Plex.
 
 The browser never gets the Plex token: files come through here, with byte ranges for seeking.
 Each browser is a player of its own to Plex (`player`, an id the browser makes and keeps),
@@ -645,7 +645,7 @@ async def recently_played(
     limit: Annotated[int, Query(ge=1, le=60)] = 24,
 ) -> list[HubItemOut]:
     """The albums played lately, the latest first: from the listening history (every play
-    Plex saw, from Plexamp, Plekstender or anywhere, radios and all), each album once."""
+    Plex saw, from Plexamp, Humpback or anywhere, radios and all), each album once."""
     us = await get_user_server(db, user, server_id)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=RECENT_DAYS)
     latest = (
@@ -976,7 +976,7 @@ async def timeline(
 ) -> None:
     """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-    in Plex's history, so none in Plekstender's, and nothing scrobbled)."""
+    in Plex's history, so none in Humpback's, and nothing scrobbled)."""
     if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
         return
     _us, client = await _client(db, user, server_id, settings, http, cipher)

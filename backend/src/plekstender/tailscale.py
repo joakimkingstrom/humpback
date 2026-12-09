@@ -1,4 +1,4 @@
-"""Tailscale, in its own container (the `tailscale` compose profile): Plekstender on the
+"""Tailscale, in its own container (the `tailscale` compose profile): Humpback on the
 tailnet at https://<name>.<tailnet>.ts.net, and, if the admin wants, on the internet (Funnel).
 
 The Tailscale container shares two things with the web app:
@@ -93,8 +93,8 @@ async def _local(
         raise TailscaleError("Tailscale's container doesn't answer; is it running?") from exc
     if resp.status_code == 403:
         raise TailscaleError(
-            "Tailscale's container doesn't let Plekstender change it: it has to run as "
-            "Plekstender's user (user: \"1000:1000\" in compose.yaml's tailscale service)."
+            "Tailscale's container doesn't let Humpback change it: it has to run as "
+            "Humpback's user (user: \"1000:1000\" in compose.yaml's tailscale service)."
         )
     if resp.is_error:
         raise TailscaleError(f"Tailscale answered {resp.status_code}: {resp.text.strip()[:200]}")
@@ -266,5 +266,5 @@ def health(found: Status, *, serve: bool, funnel: bool) -> tuple[str, str]:
     if funnel and not found.funnel_allowed:
         return "warning", "Funnel is on, but the tailnet doesn't allow it for this machine"
     if not serve:
-        return "ok", "Connected; not serving Plekstender"
+        return "ok", "Connected; not serving Humpback"
     return "ok", found.url or "Connected"

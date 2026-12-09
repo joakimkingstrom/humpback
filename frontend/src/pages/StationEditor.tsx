@@ -160,11 +160,11 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             <SourcePick serverId={serverId} source={d.source} onChange={(source) => put({ source })} />
           </Field>
           <Field title="DJ">
-            {/* Two groups: Plekstender's own, and the Plex DJs (as Plexamp has them); one DJ. */}
+            {/* Two groups: Humpback's own, and the Plex DJs (as Plexamp has them); one DJ. */}
             <div className="flex flex-wrap gap-2">
               <Segmented
-                label="Plekstender’s DJs"
-                prefix="Plekstender’s"
+                label="Humpback’s DJs"
+                prefix="Humpback’s"
                 value={d.dj}
                 options={OUR_DJS.map((k) => [k, DJ_NAMES[k]] as [StationSpec['dj'], string])}
                 onChange={(dj) => put({ dj })}
@@ -182,7 +182,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           {instruments && (
             <Field
               title="Instrument (beta)"
-              about="Only tracks Plekstender’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
+              about="Only tracks Humpback’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <InstrumentPick serverId={serverId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
@@ -557,7 +557,7 @@ const OUT_KINDS: [LeftOut['kind'], string][] = [
 type Heard = { name: string; much: number }
 
 /** What's heard in the tracks it never plays: an instrument, talking (skits, introductions)
- * or a live audience, from how much of the track up. From Plekstender's own analysis, so
+ * or a live audience, from how much of the track up. From Humpback's own analysis, so
  * there's nothing to choose until it has listened for them. */
 function Without({ serverId, value, onChange }: { serverId: number; value: Heard[]; onChange: (v: Heard[]) => void }) {
   const known = useInstruments(serverId).data ?? []
@@ -566,8 +566,8 @@ function Without({ serverId, value, onChange }: { serverId: number; value: Heard
   return (
     <div className="space-y-2 border-t border-border pt-2.5">
       <p className="text-xs text-muted">
-        Or what’s heard in a track (beta, Plekstender’s own guess): Talking for skits and introductions, Live audience for live recordings,
-        or any instrument.
+        Or what’s heard in a track (beta, Humpback’s own guess): Talking for skits and introductions, Live audience for live recordings, or
+        any instrument.
       </p>
       {value.length > 0 && (
         <ul className="space-y-1.5">

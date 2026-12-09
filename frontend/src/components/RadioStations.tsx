@@ -5,7 +5,7 @@ import { stationLine } from '../player/stations'
 import { Tooltip } from './Tooltip'
 import { Spinner } from './ui'
 
-/** Your stations (Plekstender's own radio), as tiles: a click plays, the pencil edits. */
+/** Your stations (Humpback's own radio), as tiles: a click plays, the pencil edits. */
 export function YourStations({ serverId, large = false }: { serverId: number; large?: boolean }) {
   const stations = useRadioStations(serverId)
   if (stations.isPending) return <Spinner />

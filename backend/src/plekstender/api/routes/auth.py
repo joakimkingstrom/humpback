@@ -123,7 +123,7 @@ async def start_plex_pin(
         if not setup_hash:
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                "That isn't this Plekstender's setup code. It's in the web app's log "
+                "That isn't this Humpback's setup code. It's in the web app's log "
                 "(docker compose logs frontend); the newest one counts.",
             )
     try:
@@ -254,7 +254,7 @@ async def _admit(
     return decision, user
 
 
-# --- accounts of Plekstender's own: a name and a password ---------------------------------
+# --- accounts of Humpback's own: a name and a password ---------------------------------
 
 NO_MATCH = "That name and password don't match"
 
@@ -302,11 +302,11 @@ async def first_account(
     plex.tv. Needs the setup code from the web app's log, as the Plex sign-in does."""
     await db.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": BOOTSTRAP_LOCK_ID})
     if await setup.is_claimed(db):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This Plekstender already has its admin")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This Humpback already has its admin")
     if await setup.check(db, body.setup_code) is None:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            "That isn't this Plekstender's setup code. It's in the web app's log "
+            "That isn't this Humpback's setup code. It's in the web app's log "
             "(docker compose logs frontend); the newest one counts.",
         )
     wanted = settings.initial_admin

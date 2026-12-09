@@ -7,7 +7,7 @@ export const SOURCES: Record<ListenSource, string> = {
   lastfm: 'Last.fm',
   plex: 'Plex',
   listenbrainz: 'ListenBrainz',
-  own: 'Plekstender',
+  own: 'Humpback',
 }
 
 const PAGE = 50

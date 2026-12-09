@@ -87,7 +87,7 @@ export function AchievementList() {
           className="h-[25.5rem] w-full max-w-md"
         />
       ) : (
-        <p className="text-sm text-muted">None yet: they turn up as you use Plekstender.</p>
+        <p className="text-sm text-muted">None yet: they turn up as you use Humpback.</p>
       )}
     </div>
   )

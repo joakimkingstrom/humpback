@@ -725,8 +725,8 @@ export function AppearancePage() {
             />
           </div>
           <p className="text-muted">
-            For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Plekstender from
-            its icon.
+            For the full-screen app: in Safari, tap Share → Add to Home Screen (Chrome: ⋮ → Add to Home screen), then open Humpback from its
+            icon.
           </p>
         </div>
       </Card>

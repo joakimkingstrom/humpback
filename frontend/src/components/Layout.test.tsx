@@ -82,7 +82,7 @@ describe('Layout', () => {
     phone(false)
     renderAt('/play')
     expect(await screen.findByText('Play home')).toBeInTheDocument()
-    const logos = () => document.querySelectorAll('header a[aria-label="Play: home"], header a[aria-label="Plekstender home"]').length
+    const logos = () => document.querySelectorAll('header a[aria-label="Play: home"], header a[aria-label="Humpback home"]').length
     for (let i = 0; i < 2; i++) {
       fireEvent.click(screen.getByRole('button', { name: /Explore/ }))
       await waitFor(() => expect(screen.getByText('Home page')).toBeInTheDocument())

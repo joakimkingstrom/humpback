@@ -18,7 +18,7 @@ export function UnsplashKeyCard() {
         unsplash.com/oauth/applications
       </a>{' '}
       and paste its <em>Access Key</em>. A new app is in demo mode, 50 searches an hour, which is plenty here. Each photo is credited to its
-      photographer in Plekstender, as Unsplash asks.
+      photographer in Humpback, as Unsplash asks.
     </ServiceKeyCard>
   )
 }

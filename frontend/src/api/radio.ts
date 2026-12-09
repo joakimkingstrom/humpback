@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap, type Schemas } from './client'
 
-/** Plekstender's own radio stations (Play → Radios) and the radio engine's next songs. */
+/** Humpback's own radio stations (Play → Radios) and the radio engine's next songs. */
 
 // (Fields with defaults are optional in the generated types; the server always sends them.)
 type Source = Required<Pick<Schemas['StationSource'], 'kind'>> & Schemas['StationSource']

@@ -27,7 +27,7 @@ function Lyrics({ serverId }: { serverId: number }) {
   if (!summary.data.mapped || summary.data.files === 0)
     return (
       <Notice>
-        Plekstender needs to read the music files first: map the music folder and scan it on{' '}
+        Humpback needs to read the music files first: map the music folder and scan it on{' '}
         <Link to="/settings/files" className="text-accent hover:underline">
           Settings → Music files
         </Link>

@@ -33,7 +33,7 @@ describe('Reload', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('loads the whole page once Plekstender’s been updated, carrying the music on', async () => {
+  it('loads the whole page once Humpback’s been updated, carrying the music on', async () => {
     health.version = '0.2.1510'
     await reloadPlay(new QueryClient())
     expect(handOver).toHaveBeenCalled()

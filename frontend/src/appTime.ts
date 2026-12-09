@@ -5,7 +5,7 @@ import { localTimeZone } from './api/stats'
 const MINUTE = 60_000
 const IDLE_AFTER = 2 * MINUTE
 
-/** Reports time spent in Plekstender (for Rewind): each minute the page is visible and was
+/** Reports time spent in Humpback (for Rewind): each minute the page is visible and was
  * used in the last two minutes counts. Nothing else is sent. */
 export function useAppTime(signedIn: boolean) {
   useEffect(() => {

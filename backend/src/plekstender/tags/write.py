@@ -68,7 +68,7 @@ def _open(path: Path) -> Any:
     except Exception as exc:  # mutagen raises many kinds for broken files
         raise TagWriteError(f"Couldn't read the file: {exc}") from exc
     if audio is None:
-        raise TagWriteError("Not an audio format Plekstender can write tags to.")
+        raise TagWriteError("Not an audio format Humpback can write tags to.")
     if audio.tags is None:
         try:
             audio.add_tags()
@@ -105,7 +105,7 @@ class Planned:
     expected: Value
     new: Value
     # False: what the file holds wasn't known when the change was made (the file was scanned
-    # before Plekstender read this field). Written whatever it holds; what it held is kept.
+    # before Humpback read this field). Written whatever it holds; what it held is kept.
     known: bool = True
 
 

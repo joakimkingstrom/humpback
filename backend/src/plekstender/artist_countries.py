@@ -46,7 +46,7 @@ class ArtistKey:
 
 
 async def plex_countries(db: AsyncSession, server_id: int) -> dict[int, str]:
-    """Artists' countries from Plex's country tags (the first one Plekstender knows)."""
+    """Artists' countries from Plex's country tags (the first one Humpback knows)."""
     rows = await db.execute(
         select(ItemTag.rating_key, Tag.name)
         .join(Tag, Tag.id == ItemTag.tag_id)

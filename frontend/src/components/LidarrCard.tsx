@@ -67,8 +67,7 @@ export function LidarrCard() {
       <div className="space-y-3 text-sm">
         <p className="text-muted">
           Add albums to your Lidarr from Library → Explore → New releases and Upcoming releases (download what's out, monitor what's coming)
-          and artists from Discover. Its address as Plekstender's server reaches it (e.g.{' '}
-          <span className="font-mono">http://lidarr:8686</span>
+          and artists from Discover. Its address as Humpback's server reaches it (e.g. <span className="font-mono">http://lidarr:8686</span>
           ), and its API key from Lidarr's Settings → General.
         </p>
         {saved.isPending ? (

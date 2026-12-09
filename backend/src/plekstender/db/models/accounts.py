@@ -28,7 +28,7 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # None: an account of Plekstender's own (made from an invite link), not a plex.tv one.
+    # None: an account of Humpback's own (made from an invite link), not a plex.tv one.
     plex_account_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     plex_uuid: Mapped[str | None] = mapped_column(String(64))
     username: Mapped[str] = mapped_column(String(255))
@@ -112,13 +112,13 @@ class PlexServer(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     machine_identifier: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(255))
-    # plex: a Plex server's library, mirrored. own: a library of Plekstender's own, from the
+    # plex: a Plex server's library, mirrored. own: a library of Humpback's own, from the
     # music folder's files (plekstender.own_library; the table's name is from before that).
     kind: Mapped[str] = mapped_column(String(8), default="plex", server_default="plex")
     # Approved servers: in "servers" access mode, users need access to one of these.
     approved: Mapped[bool] = mapped_column(default=False)
     # Saving artist images as artist.jpg in the artist folders (owner setting): Plex's
-    # path prefix maps to where the music is mounted in Plekstender's containers.
+    # path prefix maps to where the music is mounted in Humpback's containers.
     folder_save: Mapped[bool] = mapped_column(default=False, server_default="false")
     plex_path_prefix: Mapped[str | None] = mapped_column(Text)
     local_path_prefix: Mapped[str | None] = mapped_column(Text)
@@ -220,7 +220,7 @@ class UserAchievement(Base):
 
 
 class AppTime(Base):
-    """Time spent with Plekstender open and in use, per person and day (for Rewind)."""
+    """Time spent with Humpback open and in use, per person and day (for Rewind)."""
 
     __tablename__ = "app_time"
     __table_args__ = (PrimaryKeyConstraint("user_id", "day"),)

@@ -6,7 +6,7 @@ import { TourButtons } from '../components/Tour'
 import { Button, Card, Notice } from '../components/ui'
 import { formatDate } from '../format'
 
-/** Settings → About: what Plekstender is, the version running, the release notes, and a
+/** Settings → About: what Humpback is, the version running, the release notes, and a
  * check for a newer release (asked of GitHub). */
 export function AboutPage() {
   const about = useQuery({ queryKey: ['about'], queryFn: () => unwrap(api.GET('/api/about')), staleTime: Infinity })
@@ -31,11 +31,11 @@ export function AboutPage() {
     <div className="max-w-2xl space-y-6">
       <Card>
         <div className="flex items-start gap-4">
-          <Mark className="size-14 shrink-0 text-text" />
+          <Mark className="size-14 shrink-0" />
           <div className="min-w-0 space-y-2 text-sm">
-            <h2 className="font-display text-2xl font-bold tracking-tight">Plekstender</h2>
+            <h2 className="font-display text-2xl font-bold tracking-tight">Humpback</h2>
             <p className="text-muted">
-              A Plex client and self-hosted companion app for your music library: explore it (your history, stats, gigs, tags, lyrics and
+              A self-hosted music server and player for your music library: explore it (your history, stats, gigs, tags, lyrics and
               artwork), and play it, with radios and DJs, sweet fades, karaoke, casting, and mix tapes to give away.
             </p>
           </div>

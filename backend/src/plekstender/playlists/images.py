@@ -48,7 +48,7 @@ STARTERS: list[tuple[str, ArtStyle, bool, bool]] = [
         ArtStyle(
             background="pattern", pattern="dots", colors=["#1f2025", "#3a3b42", "#f2ad45"],
             font="Bricolage Grotesque", text_color="#f2ad45", text_case="none",
-            position="center", shadow=False, tag="Plekstender",
+            position="center", shadow=False, tag="Humpback",
         ),
         False, False,
     ),
@@ -235,7 +235,7 @@ FANART_ASSETS = "https://assets.fanart.tv/"
 
 
 class UnsplashChoice(BaseModel):
-    """A photo chosen on Unsplash, with its credit (shown in Plekstender, as Unsplash asks)."""
+    """A photo chosen on Unsplash, with its credit (shown in Humpback, as Unsplash asks)."""
 
     id: str = Field(max_length=40)
     url: str = Field(max_length=1000, description="The photo (images.unsplash.com).")

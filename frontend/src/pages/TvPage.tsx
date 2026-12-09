@@ -23,7 +23,7 @@ export function TvPage() {
     timer.current = window.setTimeout(() => setAwake(false), 2500)
   }
   useEffect(() => {
-    document.title = 'Plekstender · TV'
+    document.title = 'Humpback · TV'
     timer.current = window.setTimeout(() => setAwake(false), 2500)
     return () => window.clearTimeout(timer.current)
   }, [])
@@ -107,7 +107,7 @@ function Showing({ state, serverId, t }: { state: TvState; serverId: number; t: 
   )
 }
 
-/** What's playing, as on Plekstender's Chromecast receiver: the cover, the track, the time. */
+/** What's playing, as on Humpback's Chromecast receiver: the cover, the track, the time. */
 function NowPlaying({ state, serverId, t }: { state: TvState; serverId: number; t: number }) {
   const item = state.item!
   const cover = imageUrl(serverId, item.thumb, 1200)
@@ -122,7 +122,7 @@ function NowPlaying({ state, serverId, t }: { state: TvState; serverId: number; 
         />
       )}
       <div className="min-w-0 flex-1">
-        <small className="text-[1.1vw] font-bold uppercase tracking-[.18em] text-accent">Playing from Plekstender</small>
+        <small className="text-[1.1vw] font-bold uppercase tracking-[.18em] text-accent">Playing from Humpback</small>
         <h1 className="font-display mt-[1vw] line-clamp-3 text-[4.6vw] font-extrabold leading-[1.04] tracking-tight">{item.title}</h1>
         <p className="mt-[1vw] line-clamp-2 text-[2vw] text-[#f1efe9]/80">{[item.artist, item.album].filter(Boolean).join(' · ')}</p>
         {state.duration > 0 && (
@@ -144,7 +144,7 @@ function NowPlaying({ state, serverId, t }: { state: TvState; serverId: number; 
 function Waiting({ connected }: { connected: boolean }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-center">
-      <Mark className="size-20 text-[#f1efe9]" />
+      <Mark className="size-20" />
       <p className="font-display text-3xl font-bold">plekstender</p>
       <p className="max-w-md text-[#f1efe9]/65">
         {connected ? 'Nothing playing yet.' : 'Waiting for the player: keep the window that opened this one open.'} Put this window on the

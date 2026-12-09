@@ -1,4 +1,4 @@
-"""Play queues of a library of Plekstender's own: what Plex keeps for its libraries.
+"""Play queues of a library of Humpback's own: what Plex keeps for its libraries.
 
 The player's routes ask "the server" for a queue and get back what Plex would send (a
 container of tracks, each with its item id in the queue), so for a library of our own

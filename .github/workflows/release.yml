@@ -6,7 +6,7 @@ name: Release
 # already published.
 # - A GitHub release v<version> at that commit. Its notes are the description of the pull
 #   request that was merged into main (staging's: what the release brings, written for people
-#   who run Plekstender), then, folded, the commits since the last release (dependency
+#   who run Humpback), then, folded, the commits since the last release (dependency
 #   updates separately); anything written in "notes" comes first. See
 #   .github/scripts/release-notes.sh.
 # - The image tag `stable`, moved to that build, for setups that follow releases only.
@@ -157,5 +157,5 @@ jobs:
           SHA: ${{ steps.build.outputs.sha }}
           VERSION: ${{ steps.build.outputs.version }}
         run: |
-          gh release create "v$VERSION" --draft --target "$SHA" --title "Plekstender $VERSION" --notes-file notes.md openapi.json
+          gh release create "v$VERSION" --draft --target "$SHA" --title "Humpback $VERSION" --notes-file notes.md openapi.json
           gh release edit "v$VERSION" --draft=false --latest

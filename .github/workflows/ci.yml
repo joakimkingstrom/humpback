@@ -13,7 +13,7 @@ on:
       - README.md
       - LICENSE
       - docs/**
-      - branding/README.md
+      - branding/humpback/README.md
       - .github/pull_request_template.md
       - clients/**
       - .github/workflows/desktop.yml

@@ -1,4 +1,4 @@
-"""Accounts of Plekstender's own: a name and a password instead of plex.tv, and invite links."""
+"""Accounts of Humpback's own: a name and a password instead of plex.tv, and invite links."""
 
 from __future__ import annotations
 

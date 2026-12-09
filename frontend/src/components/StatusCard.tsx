@@ -11,7 +11,7 @@ const TEXT: Record<State, string> = { ok: 'text-muted', warning: 'text-warn', er
 const BAR: Record<State, string> = { ok: 'bg-accent', warning: 'bg-warn', error: 'bg-danger', off: 'bg-border' }
 const WORD: Record<State, string> = { ok: 'working', warning: 'needs a look', error: 'not working', off: 'not set up' }
 
-/** Home → Status: a summary up top, then Plekstender itself, your connections and the
+/** Home → Status: a summary up top, then Humpback itself, your connections and the
  * services set up here, each a small tile (with a meter for services with a request limit). */
 export function StatusCard() {
   const health = useHealth()
@@ -56,9 +56,9 @@ export function StatusCard() {
       }
     >
       <div className="space-y-4">
-        <Group title="Plekstender" items={system} />
+        <Group title="Humpback" items={system} />
         <Group title="Yours" items={yours} />
-        <Group title="Services on this Plekstender" items={services} />
+        <Group title="Services on this Humpback" items={services} />
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted">
           {/* Not each service that isn't set up: just that there are more (while there are). */}
           <span>
@@ -76,7 +76,7 @@ export function StatusCard() {
               ))}
           </span>
           <span className="tabular-nums">
-            Plekstender {health.data.version}
+            Humpback {health.data.version}
             {health.data.commit && (
               <>
                 {' · '}

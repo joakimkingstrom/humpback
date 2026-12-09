@@ -585,4 +585,4 @@ def to_ical(gigs: list[Gig]) -> str:
         )
         for g in gigs
     ]
-    return ical.calendar(shows, "Plekstender: gigs I went to")
+    return ical.calendar(shows, "Humpback: gigs I went to")

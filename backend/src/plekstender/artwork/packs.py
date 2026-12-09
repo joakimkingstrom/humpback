@@ -126,7 +126,7 @@ async def run_export(
                 await db.commit()
         manifest = {
             "version": VERSION,
-            "app": f"Plekstender {__version__}",
+            "app": f"Humpback {__version__}",
             "created_at": dt.datetime.now(dt.UTC).isoformat(),
             "entries": entries,
         }
@@ -152,7 +152,7 @@ def read_manifest(path: Path) -> list[PackEntry]:
         with zipfile.ZipFile(path) as pack:
             info = {i.filename: i for i in pack.infolist()}
             if MANIFEST not in info or info[MANIFEST].file_size > MAX_MANIFEST:
-                raise PackError("This zip has no Plekstender manifest.json.")
+                raise PackError("This zip has no Humpback manifest.json.")
             manifest = json.loads(pack.read(MANIFEST))
     except (zipfile.BadZipFile, json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise PackError("That file isn't a valid logo pack (zip).") from exc

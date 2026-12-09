@@ -10,7 +10,7 @@
   Sverigetopplistan, read from Wikipedia's lists (CC BY-SA, credited on the widget).
 
 All of it is fetched and kept by the worker (`refresh`), and only once someone has the widget;
-nothing is looked up while the page loads. Requests to Wikimedia carry Plekstender's User-Agent
+nothing is looked up while the page loads. Requests to Wikimedia carry Humpback's User-Agent
 with the admin's MusicBrainz contact, as Wikimedia asks of tools.
 """
 

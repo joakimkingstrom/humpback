@@ -256,9 +256,9 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <span>
           <span className="font-medium">Record what plays</span>
           <span className="block text-muted">
-            What you play goes into Plex&rsquo;s history, and from there into Plekstender&rsquo;s and any scrobbling (ListenBrainz,
-            Last.fm). Off: nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off,
-            the play bar says so.
+            What you play goes into Plex&rsquo;s history, and from there into Humpback&rsquo;s and any scrobbling (ListenBrainz, Last.fm).
+            Off: nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play
+            bar says so.
           </span>
         </span>
       </label>
@@ -325,9 +325,9 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
     <Card title="Quality">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD
-          quality), and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track
-          once, a second or two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+          How tracks are sent to you. A file above the quality chosen is converted by Humpback on its way (to AAC, or hi-res to CD quality),
+          and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Humpback converts each track once, a second
+          or two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
         </p>
         {(
           [
@@ -572,16 +572,16 @@ function Radios() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span>
-              <span className="block font-medium">Go by Plekstender's own analysis (beta)</span>
+              <span className="block font-medium">Go by Humpback's own analysis (beta)</span>
               <span className="block text-muted">
-                The DJs and stations pick what sounds alike, and what lies between two tracks, from Plekstender's own analysis of the sound
-                in place of Plex's. Only for tracks it has analysed; Plex's for the rest.
+                The DJs and stations pick what sounds alike, and what lies between two tracks, from Humpback's own analysis of the sound in
+                place of Plex's. Only for tracks it has analysed; Plex's for the rest.
               </span>
             </span>
             <Switch
               on={settings.own_ears ?? false}
               onChange={(own_ears) => put({ own_ears })}
-              label="Go by Plekstender's own analysis (beta)"
+              label="Go by Humpback's own analysis (beta)"
             />
           </div>
         </div>
@@ -711,7 +711,7 @@ function Layout() {
           )}
           {row(
             'Sound curve (beta)',
-            'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Plekstender has analysed, and only once the dials have been taught; otherwise the loudness curve as it is.',
+            'The progress curve also shows how the track sounds along it: thin bars for soft, wide for heavy; blue for calm, through amber, to red for energetic. Only for tracks Humpback has analysed, and only once the dials have been taught; otherwise the loudness curve as it is.',
             <Switch on={settings.sound_curve ?? false} onChange={(sound_curve) => put({ sound_curve })} label="Sound curve (beta)" />,
           )}
         </div>

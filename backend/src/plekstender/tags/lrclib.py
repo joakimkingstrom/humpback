@@ -8,7 +8,7 @@ Every answer has a Lyricsfile (YAML, possibly word-synced) as well as LRC and pl
 A song is looked up by artist, title, album and length (LRCLIB matches the length to within
 a couple of seconds); when that finds nothing, by a search on artist and title, taking a
 result about as long as the file. Requests carry a generic User-Agent, nothing about the
-person using Plekstender.
+person using Humpback.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import httpx
 
 from plekstender import __version__, shared
 
-USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
+USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 LENGTH_SLACK = 3  # seconds a search result's length may differ from the file's
 MAX_LYRICS = 100_000  # characters: anything longer isn't lyrics
 MAX_LYRICSFILE = 1_000_000  # word timings make these bigger

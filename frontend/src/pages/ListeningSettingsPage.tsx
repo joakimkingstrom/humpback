@@ -44,8 +44,8 @@ function PlexPlaysCard() {
   return (
     <Card title="Plays from Plex">
       <p className="mb-4 text-sm text-muted">
-        Plekstender reads your servers' play history every 5 minutes, including plays from before you connected. A Last.fm scrobble of the
-        same play counts only once.
+        Humpback reads your servers' play history every 5 minutes, including plays from before you connected. A Last.fm scrobble of the same
+        play counts only once.
       </p>
       {capture.isPending ? (
         <Spinner small />
@@ -403,7 +403,7 @@ function SendHistory() {
       ) : (
         <>
           <p className="text-sm text-muted">
-            Sends every listen in Plekstender (Plex plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
+            Sends every listen in Humpback (Plex plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
             including ones from its own Last.fm import, are left out, so it's safe to run again later.
           </p>
           {last?.status === 'succeeded' && (
@@ -515,7 +515,7 @@ function DeleteHistoryCard() {
     <Card title="Your history">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Deleting removes listens from Plekstender only. Last.fm, ListenBrainz, and Plex keep their own copies.
+          Deleting removes listens from Humpback only. Last.fm, ListenBrainz, and Plex keep their own copies.
         </p>
         <div className="flex flex-wrap gap-4">
           <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
@@ -539,7 +539,7 @@ function SkipsCard() {
     <Card title="Skips">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          While something plays in Plex, Plekstender notes how far each track gets. A play counts as skipped when less than this much of the
+          While something plays in Plex, Humpback notes how far each track gets. A play counts as skipped when less than this much of the
           track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a
           skip. Used for "Most skipped" on History.
         </p>

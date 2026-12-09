@@ -6,7 +6,7 @@ import { Button, Card, Notice, Spinner } from './ui'
 
 const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 
-/** Data Thistle's tokens (admins): UK listings for Gigs → Upcoming, renewed by Plekstender. */
+/** Data Thistle's tokens (admins): UK listings for Gigs → Upcoming, renewed by Humpback. */
 export function DataThistleCard() {
   const status = useDataThistle(true)
   const save = useSetDataThistle()
@@ -23,7 +23,7 @@ export function DataThistleCard() {
           <a href="https://api.datathistle.com" target="_blank" rel="noreferrer" className="text-accent underline">
             api.datathistle.com
           </a>
-          , then copy the access token and the refresh token from its “Get Access Token” page. Plekstender renews them before they run out.
+          , then copy the access token and the refresh token from its “Get Access Token” page. Humpback renews them before they run out.
           1,000 requests a month; listings are looked up when someone opens Gigs → Upcoming.
         </p>
         {status.isPending ? (
@@ -98,7 +98,7 @@ export function DataThistleCard() {
             )}
           </div>
           <p className="text-xs text-muted">
-            Renewing the tokens on the Data Thistle page replaces the ones Plekstender holds: paste the new ones here then.
+            Renewing the tokens on the Data Thistle page replaces the ones Humpback holds: paste the new ones here then.
           </p>
         </form>
         {saved && <Notice>Saved. Data Thistle accepted the token.</Notice>}

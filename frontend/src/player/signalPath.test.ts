@@ -28,7 +28,7 @@ const out = { sampleRate: 44100, channels: 2, volume: 1, muted: false }
 it('follows the music from the file to the speakers', () => {
   expect(signalPath(flac, out).map((s) => [s.name, s.text, s.changed])).toEqual([
     ['Source', 'FLAC · 16-bit · 44.1 kHz · 912 kbps (lossless)', false],
-    ['Plex', 'Direct play: the file as it is, through Plekstender', false],
+    ['Plex', 'Direct play: the file as it is, through Humpback', false],
     ['Browser', 'Decoded at 44.1 kHz, as it is', false],
     ['Output', 'The system’s output · stereo · 44.1 kHz', false],
   ])

@@ -81,7 +81,7 @@ class _LibraryItem:
 
 
 class OwnItem(Base):
-    """An item's key in a library of Plekstender's own (plekstender.own_library): given once,
+    """An item's key in a library of Humpback's own (plekstender.own_library): given once,
     by what the item is (`identity`: a MusicBrainz id, or its names), never by where its file
     is, and kept when the item goes, so what hangs on the key survives renaming, moving and
     coming back. One run of numbers for artists, albums and tracks, as Plex's keys are."""
@@ -292,7 +292,7 @@ class UserItemState(Base):
     last_viewed_at: Mapped[dt.datetime | None]
     last_rated_at: Mapped[dt.datetime | None]
     seen_at: Mapped[dt.datetime]
-    # The user's listens from Plekstender's history (Plex plays + imports), matched by name.
+    # The user's listens from Humpback's history (Plex plays + imports), matched by name.
     listens: Mapped[int] = mapped_column(default=0, server_default="0")
     # Tracks: the user's latest listen in that history, matched the same way.
     last_listened_at: Mapped[dt.datetime | None]

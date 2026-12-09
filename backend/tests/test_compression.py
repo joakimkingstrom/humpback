@@ -20,7 +20,7 @@ async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex)
     schema = await anyone.get("/api/openapi.json", headers={"Accept-Encoding": "gzip"})
     assert schema.status_code == 200 and schema.headers["content-encoding"] == "gzip"
     assert "accept-encoding" in schema.headers["vary"].lower()
-    assert schema.json()["info"]["title"] == "Plekstender"
+    assert schema.json()["info"]["title"] == "Humpback"
     # Much smaller on the way than it is.
     assert int(schema.headers["content-length"]) < len(schema.content) / 4
 

@@ -603,7 +603,7 @@ it("on a radio, shuffle's off and repeat is just off or this track; elsewhere it
   await e.toggleShuffle()
   expect(e.getPlayerState().shuffled).toBe(false)
   expect(requests.some((r) => r.path.endsWith('/shuffle'))).toBe(false)
-  // A station of Plekstender's you can skip on: the same.
+  // A station of Humpback's you can skip on: the same.
   answers.set('/radio/next', { songs: [300, 301].map((k) => radioSong(k)) })
   await e.startStation(5, { id: null, name: 'Try it', spec: library, rules: { queue: 'shown', skip: true, back: true } })
   expect(repeats()).toEqual(['one', 'off', 'one'])

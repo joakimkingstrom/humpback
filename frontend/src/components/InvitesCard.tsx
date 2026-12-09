@@ -35,7 +35,7 @@ export function InvitesCard() {
     <Card title="Invite links" className="lg:col-span-2">
       <p className="mb-3 text-sm text-muted">
         A link lets one person make an account with a name and a password, no Plex account needed. It works once, for a week. They see this
-        Plekstender’s own library; Plex servers still need a Plex sign-in.
+        Humpback’s own library; Plex servers still need a Plex sign-in.
       </p>
       <form
         className="mb-3 flex flex-wrap items-end gap-2"

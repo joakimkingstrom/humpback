@@ -1,6 +1,6 @@
 """own library plays
 
-What's playing from a queue of Plekstender's own, to count each play once.
+What's playing from a queue of Humpback's own, to count each play once.
 
 Revision ID: c5e7a9b1d3f6
 Revises: b3d5f7a9c1e4

@@ -174,7 +174,7 @@ function UsersCard({ selfId }: { selfId: number }) {
                   onClick={() =>
                     ask({
                       title: `Remove ${u.username}?`,
-                      body: 'All their Plekstender data goes too. This can’t be undone.',
+                      body: 'All their Humpback data goes too. This can’t be undone.',
                       yes: 'Remove',
                       danger: true,
                       then: () => remove.mutate(u.id),
@@ -192,7 +192,7 @@ function UsersCard({ selfId }: { selfId: number }) {
   )
 }
 
-/** Admin settings for this Plekstender (shown under Settings → Servers, for admins). */
+/** Admin settings for this Humpback (shown under Settings → Servers, for admins). */
 function AdminSettings() {
   const { data: me, isPending } = useMe()
   if (isPending || !me?.is_admin) return null

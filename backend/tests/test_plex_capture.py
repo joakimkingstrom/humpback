@@ -57,7 +57,7 @@ async def test_owner_connection_captures_everyones_plays(app: FastAPI, plex: Fak
     lib.play(1, 300, T)  # owner: Paranoid Android
     lib.play(1, 304, T + 600)  # owner: Glory Box
     lib.play(2, 304, T + 1200)  # friend
-    lib.play(999, 301, T + 1800)  # someone who doesn't use Plekstender
+    lib.play(999, 301, T + 1800)  # someone who doesn't use Humpback
     lib.play(1, 900, T + 100, section="1")  # a movie
     owner, friend, sid = await owner_and_friend(app, plex)
 

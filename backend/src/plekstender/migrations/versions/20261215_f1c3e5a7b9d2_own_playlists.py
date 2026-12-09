@@ -1,6 +1,6 @@
 """own playlists
 
-Playlists of a library of Plekstender's own: what Plex keeps for its libraries.
+Playlists of a library of Humpback's own: what Plex keeps for its libraries.
 
 Revision ID: f1c3e5a7b9d2
 Revises: e9b1d3f5a7c0

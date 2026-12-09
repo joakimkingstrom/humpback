@@ -211,7 +211,7 @@ export function NewsAdminCard() {
             </span>
             <span className="block text-muted">
               The server reads the feeds below every hour (only what&rsquo;s changed) and keeps their stories two weeks, for Play&rsquo;s
-              news widgets. Their pictures come through Plekstender, so readers&rsquo; addresses stay private. People can add feeds of their
+              news widgets. Their pictures come through Humpback, so readers&rsquo; addresses stay private. People can add feeds of their
               own too.
             </span>
           </span>

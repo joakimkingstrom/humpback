@@ -5,7 +5,7 @@ English Wikipedia, found through the Wikidata link on their MusicBrainz page.
 Looked up by the worker when an artist page asks and nothing is kept, or what's kept is a month
 old; kept by the band's MusicBrainz ID for every server (`band_members`). Photos are only taken
 from Wikimedia Commons (free licences; the page credits it), re-encoded, and kept under
-DATA_DIR/band-members. Requests to Wikimedia carry Plekstender's User-Agent with the admin's
+DATA_DIR/band-members. Requests to Wikimedia carry Humpback's User-Agent with the admin's
 MusicBrainz contact, as Wikimedia asks of tools.
 """
 

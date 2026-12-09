@@ -7,7 +7,7 @@ import { BUILD_VERSION, isStaging, wasUpdated } from '../version'
 import { Button } from './ui'
 
 /**
- * Plekstender was updated while this page was open (a tab or the installed app left open):
+ * Humpback was updated while this page was open (a tab or the installed app left open):
  * offer a reload, so the page matches the server again. A staging build (a version ending
  * in "-staging") always says so here, without the buttons once the page is up to date.
  */
@@ -23,7 +23,7 @@ export function UpdateBanner() {
     return (
       <div role="status" className={BAR}>
         <span>
-          Plekstender has been updated to {server}
+          Humpback has been updated to {server}
           {isStaging(server) ? ' (a staging build)' : ''}.
         </span>
         <span className="flex gap-2">

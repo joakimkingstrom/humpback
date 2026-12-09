@@ -151,12 +151,12 @@ export function Card({
   )
 }
 
-/** Loading: the brand's spinning pick (the same turn as clicking the logo). */
+/** Loading: the brand's flipper, waving (the same wave as clicking the logo). */
 export function Spinner({ small = false, large = false }: { small?: boolean; large?: boolean }) {
   const size = large ? 'size-14' : small ? 'size-4' : 'size-7'
   return (
     <span role="status" aria-label="Loading" className={`inline-flex shrink-0 ${size}`}>
-      <Mark className="pick-spin size-full" />
+      <Mark className="mark-wave size-full" />
     </span>
   )
 }

@@ -86,13 +86,13 @@ class ListenBrainzClient:
 
 def listen_payload(listen: Listen) -> dict[str, Any]:
     info: dict[str, Any] = {
-        "submission_client": "Plekstender",
+        "submission_client": "Humpback",
         "submission_client_version": __version__,
     }
     if listen.source == "plex":
         info = {"media_player": "Plex", **info}
     elif listen.source == "own":
-        info = {"media_player": "Plekstender", **info}
+        info = {"media_player": "Humpback", **info}
     if listen.duration_ms:
         info["duration_ms"] = listen.duration_ms
     for key in ("recording_mbid", "release_mbid"):
@@ -128,7 +128,7 @@ class Sender(Protocol):
 
 def pending_filter(link: SendState) -> tuple[Any, ...]:
     """Listens still to send: the user's own plays (through Plex, or of a library of
-    Plekstender's own) since scrobbling was turned on."""
+    Humpback's own) since scrobbling was turned on."""
     return (
         Listen.user_id == link.user_id,
         Listen.source.in_(("plex", "own")),
@@ -221,7 +221,7 @@ async def send_pending(
                     "ListenBrainz rejected the token, so scrobbling is paused. "
                     "Paste a new token to resume."
                     if service == "ListenBrainz"
-                    else "Last.fm no longer accepts Plekstender's access, so scrobbling is "
+                    else "Last.fm no longer accepts Humpback's access, so scrobbling is "
                     "paused. Connect Last.fm again to resume."
                     if service == "Last.fm"
                     else f"{service} rejected the token, so scrobbling is paused. "

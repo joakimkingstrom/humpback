@@ -3,7 +3,7 @@
 Sonic analysis for a music library: what each track *sounds* like, worked out from the audio
 and kept in one open SQLite file that any program can read.
 
-It's part of [Plekstender](https://github.com/joakimkingstrom/plekstender) but doesn't need
+It's part of [Humpback](https://github.com/joakimkingstrom/plekstender) but doesn't need
 it: no server, no account, no GPU. Point it at a folder of music.
 
 ```sh
@@ -98,21 +98,21 @@ on the list follow in the folder's order. It's read at every look too.
 A `words.json` beside them asks for words to be worked out: `{"dial": {"a name": "heavy
 music", ...}}`. Their numbers (the same 512 as the sound's, so the two can be compared) are
 kept in the results file's `words` table under the kind `dial`, by those names, and taken out
-when they're no longer asked for. Plekstender asks this way for the words at the two ends of
+when they're no longer asked for. Humpback asks this way for the words at the two ends of
 its dials. (Needs the words model: not with `--no-words`.)
 
 While it runs as a service, a change to any of these files is taken up at once: it
 finishes the tracks in hand and looks again, so a new level doesn't wait for a first pass
-that can take days. (Plekstender writes all three: the choices made on its Sonic page, the
+that can take days. (Humpback writes all three: the choices made on its Sonic page, the
 most played tracks, and the words at its dials' ends.)
 
 How long each level takes on your machine: `plek-sonic benchmark FOLDER` analyses twenty of
 the folder's tracks (spread through it) at each level, keeps nothing, and says the seconds a
 track and what that comes to for the whole folder. The same is written beside the results as
 `benchmark.json`. As a service it does this once, before its first look (a few minutes;
-`--no-benchmark` to skip it), and Plekstender shows the times where the level is chosen.
+`--no-benchmark` to skip it), and Humpback shows the times where the level is chosen.
 
-Plekstender's `compose.yaml` has the analyser as the optional `sonic` service
+Humpback's `compose.yaml` has the analyser as the optional `sonic` service
 (`docker compose --profile sonic up -d`).
 
 ### How long it takes

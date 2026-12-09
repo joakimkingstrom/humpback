@@ -67,7 +67,7 @@ def _same(a: str | None, b: str | None) -> bool:
 
 
 async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], int]:
-    """How popular each library artist on these gigs is (Plekstender's score from Last.fm
+    """How popular each library artist on these gigs is (Humpback's score from Last.fm
     listeners, see plekstender.sync.popularity)."""
     refs = {
         (a["server_id"], a["rating_key"])

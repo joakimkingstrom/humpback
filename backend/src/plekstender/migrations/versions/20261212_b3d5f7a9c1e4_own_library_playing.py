@@ -1,6 +1,6 @@
 """own library playing
 
-Playing a library of Plekstender's own: how each file's sound is stored (what the player goes
+Playing a library of Humpback's own: how each file's sound is stored (what the player goes
 by for its quality), and the play queues Plex would otherwise keep.
 
 Revision ID: b3d5f7a9c1e4

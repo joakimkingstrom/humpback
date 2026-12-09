@@ -19,7 +19,7 @@ Things that might come next, and questions still open. Nothing here is promised.
 
 ## Writing imported plays back to Plex
 
-Plekstender's own history makes this optional: the rating queues and stats already count
+Humpback's own history makes this optional: the rating queues and stats already count
 imported plays. If Plex's own play counts should include them too:
 - **API mode:** `/:/scrobble` per play. Raises play counts, but every play gets the current
   timestamp, which distorts "recently played".

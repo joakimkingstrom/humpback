@@ -75,8 +75,8 @@ export function LogoPackImport({ serverId }: { serverId: number }) {
     <Card title="Import artist logos">
       <div className="space-y-4 text-sm">
         <p className="text-xs text-muted">
-          A pack exported from Plekstender (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose
-          which to apply.
+          A pack exported from Humpback (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose which
+          to apply.
         </p>
         <div className="space-y-2">
           <FilePicker label="Import a pack (.zip)" accept=".zip,application/zip" onFile={onFile} />

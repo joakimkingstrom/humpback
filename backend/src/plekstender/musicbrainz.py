@@ -4,7 +4,7 @@ its tracks, the way Picard offers them.
 MusicBrainz allows one request per second per client, so requests wait their turn; answers
 are kept for a day (in memory) so going back and forth between releases is quick. When it's
 busy (503, over its rate limit) a request waits and tries again a few times. Requests carry
-Plekstender's User-Agent with the admin's contact, and nothing about the person using it.
+Humpback's User-Agent with the admin's contact, and nothing about the person using it.
 MusicBrainz asks every app for a way to reach whoever runs it, so nothing is sent until an
 admin sets one (Settings -> Services -> MusicBrainz, or MUSICBRAINZ_CONTACT): until then
 every request raises NoContact, which the features using it take as "not now".
@@ -26,7 +26,7 @@ from plekstender import __version__, shared
 
 URL = "https://musicbrainz.org/ws/2"
 COVER_URL = "https://coverartarchive.org/release/{id}/front-250"
-USER_AGENT = f"Plekstender/{__version__} (self-hosted music library tool)"
+USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 # Waits (seconds) before trying again when MusicBrainz is busy, unless it says how long.
 BUSY_WAITS = (3.0, 10.0, 30.0)
 MAX_RETRY_AFTER = 60.0
@@ -138,10 +138,10 @@ def forget_contact() -> None:
 
 
 def user_agent(contact: str | None = None) -> str:
-    """Plekstender's User-Agent for MusicBrainz, with the admin's contact if one is set."""
+    """Humpback's User-Agent for MusicBrainz, with the admin's contact if one is set."""
     if not contact:
         return USER_AGENT
-    return f"Plekstender/{__version__} ( {contact} )"
+    return f"Humpback/{__version__} ( {contact} )"
 
 
 def busy_wait(resp: httpx.Response, attempt: int) -> float:

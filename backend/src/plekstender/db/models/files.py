@@ -256,7 +256,7 @@ class TagChange(Base):
 
 
 class TagSnapshot(Base):
-    """A file's tags the first time Plekstender changed them (what was there before)."""
+    """A file's tags the first time Humpback changed them (what was there before)."""
 
     __tablename__ = "tag_snapshots"
 

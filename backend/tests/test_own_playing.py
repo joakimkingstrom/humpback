@@ -1,4 +1,4 @@
-"""Playing a library of Plekstender's own: the files from the media service, passed on by the
+"""Playing a library of Humpback's own: the files from the media service, passed on by the
 web app, and play queues kept here instead of by Plex."""
 
 from __future__ import annotations
@@ -323,7 +323,7 @@ async def test_plays_and_ratings_are_kept_here(
     history = (await owner.get("/api/listens")).json()
     assert {(i["source"], i["track_name"]) for i in history["items"]} == {("own", "Glory Box")}
 
-    # A rating is Plekstender's own to keep, and to undo.
+    # A rating is Humpback's own to keep, and to undo.
     ratings = f"/api/servers/{mine}/ratings"
     rated = await owner.post(
         ratings, json={"rating_key": keys["Glory Box"], "rating": 8}, headers=CSRF
@@ -363,7 +363,7 @@ async def test_playlists_are_kept_here(
     keys = await _keys(sid)
     base = f"/api/servers/{mine}/playlists"
 
-    # One of Plekstender's playlists (these tracks, as listed), built: it's a playlist here,
+    # One of Humpback's playlists (these tracks, as listed), built: it's a playlist here,
     # with a key no track has, and an image of its own.
     wanted = [keys["Mysterons"], keys["Glory Box"], keys["Karma Police"]]
     made = await owner.post(
@@ -396,7 +396,7 @@ async def test_playlists_are_kept_here(
     assert queue.status_code == 200, queue.text
     assert _titles(queue.json()) == ["Mysterons", "Glory Box", "Karma Police"]
 
-    # One made from a list of tracks (an import) is listed as one not yet Plekstender's.
+    # One made from a list of tracks (an import) is listed as one not yet Humpback's.
     plain = await owner.post(
         f"{base}/import",
         json={"name": "From a file", "rating_keys": [keys["A demo"], keys["Glory Box"]]},

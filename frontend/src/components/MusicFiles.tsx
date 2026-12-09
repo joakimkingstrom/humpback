@@ -96,8 +96,8 @@ export function ScanCard({ serverId }: { serverId: number }) {
               Allow changing files (tags, names, and folders)
             </label>
             <p className="text-xs text-muted">
-              Lets Plekstender change your music files: edit tags, write Plex's metadata or a MusicBrainz release into them, and rename or
-              move them. Changes are made by the worker after you've reviewed them; every change is recorded and can be undone, and nothing
+              Lets Humpback change your music files: edit tags, write Plex's metadata or a MusicBrainz release into them, and rename or move
+              them. Changes are made by the worker after you've reviewed them; every change is recorded and can be undone, and nothing
               changed elsewhere is overwritten.
             </p>
             {setEditing.isError && <Notice tone="error">{errorMessage(setEditing.error)}</Notice>}

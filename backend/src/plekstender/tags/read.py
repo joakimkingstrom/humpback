@@ -48,7 +48,7 @@ READER = 8
 # The reader version that started describing embedded covers.
 COVERS_READER = 4
 # The fields each reader version added: a file read by an older reader may have them without
-# Plekstender knowing (until it's read again).
+# Humpback knowing (until it's read again).
 ADDED = {
     2: frozenset({"musicbrainz_releasetrackid", "releasecountry"}),
     3: frozenset({"rating"}),
@@ -63,7 +63,7 @@ LYRICS_READER = 6
 
 
 def unread_fields(reader: int) -> frozenset[str]:
-    """Fields a file read by this reader version may hold without Plekstender knowing."""
+    """Fields a file read by this reader version may hold without Humpback knowing."""
     return frozenset().union(*(fields for version, fields in ADDED.items() if version > reader))
 
 
@@ -156,7 +156,7 @@ def read_file(path: Path) -> dict[str, Any]:
     except Exception as exc:  # mutagen raises many kinds for broken files
         raise TagReadError(f"Couldn't read the file: {exc}") from exc
     if audio is None:
-        raise TagReadError("Not an audio format Plekstender can read tags from.")
+        raise TagReadError("Not an audio format Humpback can read tags from.")
     raw = audio.tags or {}
     tags: dict[str, Any] = {}
     for field in TEXT_FIELDS:

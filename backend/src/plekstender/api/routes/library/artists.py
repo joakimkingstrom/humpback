@@ -542,7 +542,7 @@ async def get_artist_members(
     dependencies=[rate_limit("band-member-photos", limit=600, window=60)],
 )
 async def band_member_photo(mbid: str, user: UserDep, settings: SettingsDep) -> Response:
-    """A band member's photo, as Plekstender keeps it (from Wikimedia Commons)."""
+    """A band member's photo, as Humpback keeps it (from Wikimedia Commons)."""
     if not musicbrainz.MBID.fullmatch(mbid):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     try:

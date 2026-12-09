@@ -1,6 +1,6 @@
 """saved session stations
 
-A saved session keeps a station of Plekstender's that was playing, to carry it on.
+A saved session keeps a station of Humpback's that was playing, to carry it on.
 
 Revision ID: b4e8d2a6f193
 Revises: a7c3e91b4d58

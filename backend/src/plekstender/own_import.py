@@ -1,4 +1,4 @@
-"""Bringing over what people have on a Plex library to the library of Plekstender's own: the
+"""Bringing over what people have on a Plex library to the library of Humpback's own: the
 one-off step from Plex to standing alone.
 
 Both libraries are in the same tables, so nothing is asked of Plex: the last sync's mirror is

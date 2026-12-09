@@ -19,8 +19,8 @@ import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderSearch } from './HeaderSearch'
 import { iconButton } from './looks'
 import { usePageKey } from '../reload'
-import { SPIN_MS, SPIN_SCALE } from '../brand'
-import { Mark } from './Mark'
+import { FIN_WAVE, WAVE_MS } from '../brand'
+import { Mark, Wordmark } from './Mark'
 import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
@@ -80,29 +80,17 @@ const NAV: NavItem[] = [
   { to: '/settings', label: 'Settings' },
 ]
 
-export function Wordmark({ size = 'text-lg' }: { size?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 font-display font-bold tracking-tight ${size}`}>
-      <Mark className="size-[1.15em]" />
-      <span>plekstender</span>
-    </span>
-  )
-}
-
-/** The pick spins once (on clicking the logo), unless the user prefers less motion. */
-function spinPick(link: HTMLElement) {
+/** The flipper waves once (on clicking the logo), unless the user prefers less motion. */
+function waveFin(link: HTMLElement) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-  link.querySelector('svg')?.animate?.(
-    SPIN_SCALE.map((x) => ({ transform: `scaleX(${x})` })),
-    { duration: SPIN_MS, easing: 'linear' },
-  )
+  link.querySelector('.mark-fin')?.animate?.(FIN_WAVE, { duration: WAVE_MS, easing: 'ease-in-out' })
 }
 
 /** Full-page loading state using the animated brand loader. */
 function PageLoader() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
-      <Mark className="pick-spin size-16 text-text" />
+      <Mark className="mark-wave size-16" />
     </div>
   )
 }
@@ -300,12 +288,12 @@ export function Layout() {
   if (isError && me === undefined) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-        <Mark className="size-12 text-text" />
-        <h1 className="font-display text-xl font-bold">{online ? "Plekstender can't be reached" : "You're offline"}</h1>
+        <Mark className="size-12" />
+        <h1 className="font-display text-xl font-bold">{online ? "Humpback can't be reached" : "You're offline"}</h1>
         <p className="max-w-sm text-sm text-muted">
           {online
             ? 'The server is not answering right now. Check that it is running, then try again.'
-            : 'Plekstender needs a connection to your server. It will work again as soon as you are back online.'}
+            : 'Humpback needs a connection to your server. It will work again as soon as you are back online.'}
         </p>
         <Button onClick={() => void refetch()} busy={isRefetching}>
           Try again
@@ -345,11 +333,7 @@ export function Layout() {
           {/* (In the desktop app: back, forward and reload, as a browser has them.) */}
           <AppNavButtons />
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
-          <NavLink
-            to={play ? '/play' : '/'}
-            aria-label={play ? 'Play: home' : 'Plekstender home'}
-            onClick={(e) => spinPick(e.currentTarget)}
-          >
+          <NavLink to={play ? '/play' : '/'} aria-label={play ? 'Play: home' : 'Humpback home'} onClick={(e) => waveFin(e.currentTarget)}>
             <Wordmark />
           </NavLink>
           <nav

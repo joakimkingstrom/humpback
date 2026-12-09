@@ -31,7 +31,7 @@ def _open(path: Path) -> Any:
     except Exception as exc:  # mutagen raises many kinds for broken files
         raise LyricsError(f"Couldn't read the file: {exc}") from exc
     if audio is None:
-        raise LyricsError("Not an audio format Plekstender can read.")
+        raise LyricsError("Not an audio format Humpback can read.")
     return audio
 
 

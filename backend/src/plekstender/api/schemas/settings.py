@@ -200,7 +200,7 @@ class PlayerSettings(BaseModel):
     )
     history: bool = Field(
         default=True,
-        description="What plays here goes into Plex's history (and from there into Plekstender's "
+        description="What plays here goes into Plex's history (and from there into Humpback's "
         "and any scrobbling). Off: nothing played here is recorded, for trying things out (a "
         "staging build) or listening privately.",
     )
@@ -454,7 +454,7 @@ class Preferences(BaseModel):
         description="A play button on song rows (album and artist pages): a 40-second preview.",
     )
     instance_notifications: bool = Field(
-        default=True, description="Admins: notifications about this Plekstender's services."
+        default=True, description="Admins: notifications about this Humpback's services."
     )
     cover_source: Literal[
         "deezer", "itunes", "coverartarchive", "tidal", "fanart", "plex", "search"

@@ -79,7 +79,7 @@ async def catalogue(http: httpx.AsyncClient, fonts_dir: Path) -> list[Family]:
                     URL,
                     timeout=30,
                     headers={
-                        "User-Agent": f"Plekstender/{__version__} (self-hosted music library tool)"
+                        "User-Agent": f"Humpback/{__version__} (self-hosted music library tool)"
                     },
                 )
                 resp.raise_for_status()

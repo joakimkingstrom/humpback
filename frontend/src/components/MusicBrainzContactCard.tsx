@@ -24,7 +24,7 @@ export function MusicBrainzContactCard() {
     <Card title="Contact for MusicBrainz">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Plekstender asks it nothing until there's one: covers,
+          Required. MusicBrainz asks every app for a way to reach whoever runs it, so Humpback asks it nothing until there's one: covers,
           new releases, band members and identifying files wait for it. An email address or a web page; it's sent only to MusicBrainz, with
           each request.
         </p>

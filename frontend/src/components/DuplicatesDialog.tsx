@@ -17,7 +17,7 @@ function megabytes(bytes: number) {
 
 type SoundNote = NonNullable<Schemas['DupeFileOut']['notes']>[number]
 
-/** What's wrong with a copy by its sound (Plekstender's own analysis), in words. */
+/** What's wrong with a copy by its sound (Humpback's own analysis), in words. */
 function soundNote(note: SoundNote, cutoffHz: number | null | undefined): string {
   if (note === 'lossy_source')
     return `Nothing above ${cutoffHz ? (cutoffHz / 1000).toFixed(1) : '20'} kHz: may have been made from a lossy file`

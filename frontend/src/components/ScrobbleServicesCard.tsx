@@ -150,7 +150,7 @@ function TargetRow({ target, onAgain }: { target: ScrobbleTarget; onAgain: () =>
 }
 
 /**
- * Last.fm: approved on last.fm itself (Plekstender never sees the password), which sends
+ * Last.fm: approved on last.fm itself (Humpback never sees the password), which sends
  * the person back to Settings → Scrobbling.
  */
 function LastFmConnect({ onDone }: { onDone: () => void }) {
@@ -162,8 +162,8 @@ function LastFmConnect({ onDone }: { onDone: () => void }) {
         <Spinner small />
       ) : lastfm.data?.available ? (
         <p className="text-muted">
-          You’ll go to last.fm to let Plekstender scrobble for you, then come back here. Your Last.fm password isn’t shared with
-          Plekstender. Plays from then on are sent (like ListenBrainz above).
+          You’ll go to last.fm to let Humpback scrobble for you, then come back here. Your Last.fm password isn’t shared with Humpback.
+          Plays from then on are sent (like ListenBrainz above).
         </p>
       ) : (
         <p className="text-muted">

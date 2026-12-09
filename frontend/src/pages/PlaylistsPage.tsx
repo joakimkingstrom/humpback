@@ -215,7 +215,7 @@ function Playlists({ serverId }: { serverId: number }) {
 
 type Result = { count?: number; duration_ms?: number; artists?: number; top_artists?: string[]; covers?: string[]; image_error?: string }
 
-/** Whether the playlist's image (made by Plekstender) shows its name already. */
+/** Whether the playlist's image (made by Humpback) shows its name already. */
 function imageHasName(p: Playlist) {
   const art = p.art
   return Boolean(art?.applied) && (art?.kind === 'preset' || (art?.kind === 'upload' && art.name_on_upload))
@@ -331,7 +331,7 @@ function Icon({ name, className = 'size-4' }: { name: keyof typeof ICONS; classN
 }
 
 /** Your other playlists in Plex (made in Plex or Plexamp, or imported from a file or a link):
- * to play, and (not in Play) a regular one brought into Plekstender to edit. */
+ * to play, and (not in Play) a regular one brought into Humpback to edit. */
 function PlexPlaylists({ serverId }: { serverId: number }) {
   const found = usePlexPlaylists(serverId)
   const adopt = useAdoptPlexPlaylist(serverId)
@@ -375,10 +375,10 @@ function PlexPlaylists({ serverId }: { serverId: number }) {
                   </button>
                 </Tooltip>
                 {!play && !p.smart && (
-                  <Tooltip content="Bring into Plekstender, to edit here (the same playlist: nothing changes in Plex)">
+                  <Tooltip content="Bring into Humpback, to edit here (the same playlist: nothing changes in Plex)">
                     <button
                       type="button"
-                      aria-label={`Bring ${p.title} into Plekstender`}
+                      aria-label={`Bring ${p.title} into Humpback`}
                       disabled={adopt.isPending}
                       onClick={() => {
                         setError(null)
@@ -1462,7 +1462,7 @@ const ASTRAY: [string, string][] = [
   ['4', 'Furthest'],
 ]
 
-/** A sound of your own: also the tracks that sound like the chosen artists', by Plekstender's
+/** A sound of your own: also the tracks that sound like the chosen artists', by Humpback's
  * own analysis (so only once there is one), how far astray it may go, and the artists it
  * mustn't sound like. */
 function SoundsLike({ serverId, draft, set }: { serverId: number; draft: Draft; set: (patch: Partial<Draft>) => void }) {
@@ -1690,8 +1690,8 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
           <InstrumentPick serverId={serverId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
           {draft.instrument && (
             <span className="text-xs text-muted">
-              Beta: Plekstender’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has
-              it at all. Tracks not analysed yet are left out.
+              Beta: Humpback’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has it
+              at all. Tracks not analysed yet are left out.
             </span>
           )}
         </RuleRow>

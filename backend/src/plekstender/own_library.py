@@ -1,4 +1,4 @@
-"""A library of Plekstender's own: the music folder's files, by their tags, as artists, albums
+"""A library of Humpback's own: the music folder's files, by their tags, as artists, albums
 and tracks in the same tables a Plex sync fills (phase 2 of the standalone plan, step 1).
 
 It's one more row in `plex_servers` (kind "own"), so everything that works on a Plex library

@@ -15,7 +15,7 @@ function seen(): boolean {
 }
 
 /**
- * Once, on a phone: suggest adding Plekstender to the home screen, with the steps for the
+ * Once, on a phone: suggest adding Humpback to the home screen, with the steps for the
  * phone in hand (iOS Safari or Android Chrome). Not shown inside the installed app.
  */
 export function InstallPrompt() {
@@ -34,10 +34,10 @@ export function InstallPrompt() {
   const os = platform()
 
   return (
-    <Dialog title="Put Plekstender on your home screen" onClose={close}>
+    <Dialog title="Put Humpback on your home screen" onClose={close}>
       <div className="space-y-4 text-sm">
         <div className="flex items-center gap-3">
-          <Mark className="size-10 shrink-0 text-text" />
+          <Mark className="size-10 shrink-0" />
           <p className="text-muted">It then opens full screen like an app, straight into rating, without the browser's address bar.</p>
         </div>
         {os === 'android' && offer ? (
@@ -48,7 +48,7 @@ export function InstallPrompt() {
               void install().then(close)
             }}
           >
-            Install Plekstender
+            Install Humpback
           </Button>
         ) : null}
         {os === 'ios' ? (
@@ -60,7 +60,7 @@ export function InstallPrompt() {
               Scroll down and tap <strong>Add to Home Screen</strong>.
             </Step>
             <Step n={3}>
-              Tap <strong>Add</strong>, then open Plekstender from its new icon.
+              Tap <strong>Add</strong>, then open Humpback from its new icon.
             </Step>
           </ol>
         ) : os === 'android' ? (
@@ -73,7 +73,7 @@ export function InstallPrompt() {
               Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>).
             </Step>
             <Step n={3}>
-              Tap <strong>Install</strong> or <strong>Add</strong>, then open Plekstender from its new icon.
+              Tap <strong>Install</strong> or <strong>Add</strong>, then open Humpback from its new icon.
             </Step>
           </ol>
         ) : (

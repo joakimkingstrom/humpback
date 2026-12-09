@@ -240,7 +240,7 @@ async def test_the_settings_page_disconnects_and_connects(
         c for c in (await owner.get("/api/status/connections")).json() if c["name"] == "Tailscale"
     ]
     assert line["state"] == "off"
-    # Something turned it on again behind Plekstender's back: off again when it's next looked at.
+    # Something turned it on again behind Humpback's back: off again when it's next looked at.
     state["running"] = True
     assert (await owner.get("/api/admin/tailscale")).json()["state"] == "Stopped"
     on = (await owner.post("/api/admin/tailscale/connect", headers=CSRF)).json()

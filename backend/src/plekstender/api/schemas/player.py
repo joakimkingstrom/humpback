@@ -188,7 +188,7 @@ class SessionSong(BaseModel):
 
 
 class SavedStation(BaseModel):
-    """One of Plekstender's stations, as it was when its session was saved: what it plays,
+    """One of Humpback's stations, as it was when its session was saved: what it plays,
     what it has played (oldest first: it goes on from there) and how long it had been on."""
 
     id: int | None = None
@@ -201,7 +201,7 @@ class SavedStation(BaseModel):
 
 class SavedSessionIn(BaseModel):
     """What's playing, saved for later: the queue and the place in it, and the songs from the
-    playing one on (what plays if Plex no longer has the queue); a station of Plekstender's,
+    playing one on (what plays if Plex no longer has the queue); a station of Humpback's,
     to carry on."""
 
     label: str | None = Field(default=None, max_length=500)
@@ -326,7 +326,7 @@ class StationRules(BaseModel):
 
 
 StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
-# A DJ for anything that plays (an album, a playlist, tracks): Plekstender's bridge, or one of
+# A DJ for anything that plays (an album, a playlist, tracks): Humpback's bridge, or one of
 # the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
 GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
 
@@ -338,7 +338,7 @@ class StationSpec(BaseModel):
     dj: StationDj = Field(
         default="bridge",
         description=(
-            "Plekstender's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from "
+            "Humpback's: none; bridge (an expanded DJ Stretch: 1-5 tracks that lead from "
             "one to the next when they're far apart, more varied than Stretch); arc (energy "
             "builds for half an hour, then winds down). The Plex DJs (as Plexamp has them): "
             "stretch (a sonic path to the next, further afield); gemini (the closest-sounding "

@@ -1,4 +1,4 @@
-/** Installing Plekstender as an app (a PWA) on a phone. */
+/** Installing Humpback as an app (a PWA) on a phone. */
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 

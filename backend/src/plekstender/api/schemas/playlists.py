@@ -138,7 +138,7 @@ class PlaylistImportIn(BaseModel):
 
 
 class PlexPlaylistOut(BaseModel):
-    """One of your playlists in Plex that Plekstender didn't make (made in Plex, Plexamp, or
+    """One of your playlists in Plex that Humpback didn't make (made in Plex, Plexamp, or
     imported from a file or a link)."""
 
     key: int

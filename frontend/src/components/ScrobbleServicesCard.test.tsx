@@ -62,7 +62,7 @@ describe('More scrobble services', () => {
     lastfmAvailable = false
     targets.push({
       ...targets[1], id: 4, service: 'lastfm', label: 'Last.fm', url: 'https://ws.audioscrobbler.com/2.0/',
-      error: "Last.fm no longer accepts Plekstender's access, so scrobbling is paused. Connect Last.fm again to resume.",
+      error: "Last.fm no longer accepts Humpback's access, so scrobbling is paused. Connect Last.fm again to resume.",
     }) // prettier-ignore
     try {
       renderCard()

@@ -120,7 +120,7 @@ export function ProfilePage() {
             </p>
             {p.is_admin && (
               <Toggle
-                label="This Plekstender's services too"
+                label="This Humpback's services too"
                 checked={prefs?.instance_notifications ?? true}
                 onChange={(instance_notifications) => save.mutate({ instance_notifications })}
               >

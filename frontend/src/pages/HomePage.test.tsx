@@ -230,11 +230,11 @@ it('lists every connection on the Status card', async () => {
   expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings/services')
   // The version, and the commit it was built from (linked).
   expect(screen.getByRole('link', { name: 'abcdef1' }).getAttribute('href')).toMatch(/\/commit\/abcdef1234567$/)
-  // A summary up top; tiles grouped: Plekstender itself, yours, the services here.
+  // A summary up top; tiles grouped: Humpback itself, yours, the services here.
   expect(screen.getByText('1 not working')).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Yours' }).textContent).toMatch(/Plex.*Home/)
-  expect(screen.getByRole('region', { name: 'Plekstender' }).textContent).toMatch(/Database.*Background worker/)
-  expect(screen.getByRole('region', { name: 'Services on this Plekstender' }).textContent).toMatch(/JamBase/)
+  expect(screen.getByRole('region', { name: 'Humpback' }).textContent).toMatch(/Database.*Background worker/)
+  expect(screen.getByRole('region', { name: 'Services on this Humpback' }).textContent).toMatch(/JamBase/)
   const fixes = screen.getAllByRole('link', { name: 'Fix' }).map((a) => a.getAttribute('href'))
   expect(fixes).toEqual(['/settings/scrobbling', '/settings/services/gigs'])
 })

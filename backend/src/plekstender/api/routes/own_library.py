@@ -1,4 +1,4 @@
-"""A library of Plekstender's own (plekstender.own_library): which folder it's read from, a
+"""A library of Humpback's own (plekstender.own_library): which folder it's read from, a
 scan of it, and how much it holds. Admins only, and nobody's shown the library itself yet."""
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ async def _scan(db: AsyncSession, server: PlexServer) -> None:
 
 @router.get("", response_model=OwnLibraryOut)
 async def the_library(db: DbDep, _: AdminDep) -> OwnLibraryOut:
-    """The library of Plekstender's own, if one has been set up: its folder, how much it
+    """The library of Humpback's own, if one has been set up: its folder, how much it
     holds, and how its last scan went."""
     return await _out(db, await own_library.find(db))
 
@@ -88,7 +88,7 @@ async def scan(db: DbDep, _: AdminDep) -> OwnLibraryOut:
 @router.post("/import/{server_id}", response_model=OwnImportOut)
 async def import_from_plex(server_id: int, db: DbDep, _: AdminDep) -> OwnImportOut:
     """Bring over everyone's ratings and play counts from a Plex server's library (as last
-    synced) to the library of Plekstender's own. Takes nothing away, so it can be run again."""
+    synced) to the library of Humpback's own. Takes nothing away, so it can be run again."""
     own = await own_library.find(db)
     plex = await db.get(PlexServer, server_id)
     if own is None:

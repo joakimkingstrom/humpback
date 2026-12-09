@@ -44,9 +44,9 @@ class CaptureResult:
 
 
 async def account_map(db: AsyncSession, us: UserServer) -> dict[int, int]:
-    """Plex account ID on this server → Plekstender user, for plays this connection may store.
+    """Plex account ID on this server → Humpback user, for plays this connection may store.
 
-    Only people who connected the server in Plekstender get their plays stored. A shared
+    Only people who connected the server in Humpback get their plays stored. A shared
     user's own connection only stores that user's plays.
     """
     if not us.is_owner:

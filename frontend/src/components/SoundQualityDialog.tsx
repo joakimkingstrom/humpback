@@ -15,7 +15,7 @@ function kHz(hz: number): string {
 }
 
 /** Library → Edit → Tags → Sound quality (beta): albums that don't sound as good as their
- * format says, by Plekstender's own analysis. A list to look at: nothing is changed. */
+ * format says, by Humpback's own analysis. A list to look at: nothing is changed. */
 export function SoundQualityDialog({ serverId, onClose }: { serverId: number; onClose: () => void }) {
   const found = useSoundQuality(serverId)
   const [list, setList] = useState<List>('lossy')
@@ -24,7 +24,7 @@ export function SoundQualityDialog({ serverId, onClose }: { serverId: number; on
   return (
     <Dialog
       title="Sound quality (beta)"
-      subtitle="Albums that don't sound as good as their format says, going by what Plekstender's own analysis has measured of each track. Nothing is changed: it's a list of albums worth finding a better copy of."
+      subtitle="Albums that don't sound as good as their format says, going by what Humpback's own analysis has measured of each track. Nothing is changed: it's a list of albums worth finding a better copy of."
       onClose={onClose}
     >
       <div className="space-y-4 text-sm">
@@ -33,7 +33,7 @@ export function SoundQualityDialog({ serverId, onClose }: { serverId: number; on
         ) : found.isError ? (
           <Notice tone="error">{errorMessage(found.error)}</Notice>
         ) : d!.tracks === 0 ? (
-          <p className="text-muted">Nothing has been measured yet: the list fills in as Plekstender analyses the library.</p>
+          <p className="text-muted">Nothing has been measured yet: the list fills in as Humpback analyses the library.</p>
         ) : (
           <>
             <Segmented

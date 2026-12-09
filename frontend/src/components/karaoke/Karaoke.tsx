@@ -34,7 +34,7 @@ import './karaoke.css'
  * the artist's other covers panning and zooming behind; karaoke's two lines taking turns, each
  * word filling as it's sung (by the line: the line fills); sing-along's lyrics scrolling, the
  * line being sung lighting up. A mouse move shows the controls; Esc leaves. Casting to
- * Plekstender's receiver, the TV shows it too (timed to what the TV plays); so does the TV window
+ * Humpback's receiver, the TV shows it too (timed to what the TV plays); so does the TV window
  * (player/tv.ts), while this one stays the remote.
  */
 export function Karaoke() {
@@ -277,7 +277,7 @@ function Screen({ mode, serverId, item }: { mode: KaraokeMode; serverId: number;
 
 const ms = (s: number) => Math.round(s * 1000) / 1000
 
-/** The lines to Plekstender's receiver, whenever they change (it times them itself, to what it
+/** The lines to Humpback's receiver, whenever they change (it times them itself, to what it
  * plays); closing, it goes back to what's playing. */
 function useOnTv(on: boolean, k: { mode: KaraokeMode; ratingKey: number; lines: Line[]; byWord: boolean; nudge: number; size: number }) {
   const { mode, ratingKey, lines, byWord, nudge, size } = k

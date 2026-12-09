@@ -9,8 +9,8 @@ Libre.fm signs in with the username and password once (`auth.getMobileSession`, 
 kept. GNU FM accepts any 32-character API key and signature; they're still made properly.
 
 Last.fm uses the instance's API key and shared secret (an admin's), and its web sign-in: the
-person approves Plekstender on last.fm, which sends them back with a token that's swapped
-for a session key (`auth.getSession`). Their password never passes through Plekstender.
+person approves Humpback on last.fm, which sends them back with a token that's swapped
+for a session key (`auth.getSession`). Their password never passes through Humpback.
 """
 
 from __future__ import annotations
@@ -45,14 +45,14 @@ log = logging.getLogger(__name__)
 
 PURPOSE = "user.scrobble_target"
 LIBREFM_URL = "https://libre.fm/2.0/"
-# Plekstender's own Last.fm-style application key and secret (GNU FM accepts any).
+# Humpback's own Last.fm-style application key and secret (GNU FM accepts any).
 # MD5 is what the Audioscrobbler protocol uses (identifiers and request signatures), not a
-# security choice of Plekstender's.
+# security choice of Humpback's.
 API_KEY = hashlib.md5(b"plekstender", usedforsecurity=False).hexdigest()
 API_SECRET = hashlib.md5(b"plekstender-secret", usedforsecurity=False).hexdigest()
 LIBREFM_BATCH = 50
 LASTFM_AUTH_URL = "https://www.last.fm/api/auth/"
-CONNECT_WINDOW = 3600  # seconds to approve Plekstender on last.fm
+CONNECT_WINDOW = 3600  # seconds to approve Humpback on last.fm
 LASTFM_UNAVAILABLE = (
     "Last.fm scrobbling isn't set up on this server at the moment (an admin needs to add "
     "the API key and its shared secret). Plays wait until it is."
@@ -90,7 +90,7 @@ def listenbrainz_base(url: str) -> str:
     return url
 
 
-# Never a scrobble server: Plekstender's own services in its Compose stack, and this machine.
+# Never a scrobble server: Humpback's own services in its Compose stack, and this machine.
 OWN_HOSTS = frozenset({"localhost", "db", "db-init", "frontend", "worker", "searxng", "traefik"})
 
 
@@ -107,11 +107,11 @@ def _never_a_server(address: str) -> bool:
 
 async def server_address(host: str) -> str:
     """The address to connect to for a scrobble server's host, checked on every request
-    (see guarded_client): refused for this machine, link-local and Plekstender's own
+    (see guarded_client): refused for this machine, link-local and Humpback's own
     services; the home network is fine."""
     host = host.lower()
     if host in OWN_HOSTS or host.endswith(".localhost"):
-        raise ScrobblerError("That address is one of Plekstender's own services.")
+        raise ScrobblerError("That address is one of Humpback's own services.")
     try:
         addresses = await fetch.resolver(host)
     except (OSError, UnicodeError) as exc:
@@ -134,7 +134,7 @@ async def check_server_address(url: str) -> None:
     the connection to report."""
     host = (urlsplit(url).hostname or "").lower()
     refused = ScrobblerError(
-        "That address can't be a scrobble server: it's this machine or one of Plekstender's "
+        "That address can't be a scrobble server: it's this machine or one of Humpback's "
         "own services."
     )
     if host in OWN_HOSTS or host.endswith(".localhost"):
@@ -216,7 +216,7 @@ class AudioscrobblerClient:
             resp = await self._http.post(
                 self._base,
                 data=body,
-                headers={"User-Agent": f"Plekstender/{__version__}"},
+                headers={"User-Agent": f"Humpback/{__version__}"},
                 timeout=30,
             )
         except httpx.HTTPError as exc:
@@ -299,14 +299,14 @@ class AudioscrobblerClient:
 
 
 def lastfm_auth_url(api_key: str, callback: str) -> str:
-    """Where a person approves Plekstender on last.fm; it then comes back to `callback`
+    """Where a person approves Humpback on last.fm; it then comes back to `callback`
     with `token` added."""
     return f"{LASTFM_AUTH_URL}?{urlencode({'api_key': api_key, 'cb': callback})}"
 
 
 def connect_state(settings: Settings, user_id: int, at: int | None = None) -> str:
     """Ties a Last.fm sign-in to the person who started it (and expires), so nobody can
-    have someone else's Plekstender scrobble to their Last.fm account."""
+    have someone else's Humpback scrobble to their Last.fm account."""
     at = int(now().timestamp()) if at is None else at
     mac = hmac.new(settings.derive_key("lastfm-connect"), f"{user_id}.{at}".encode(), "sha256")
     return f"{at}.{mac.hexdigest()[:32]}"

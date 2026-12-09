@@ -5,7 +5,7 @@ import { getPlayerState, remoteEnded, remoteState, remoteTime, setRemote, type R
 
 /**
  * Casting to a Chromecast (Chrome only: Google's Cast library). With the admin's Cast app it's
- * Plekstender's own receiver (public/cast/receiver.html); without one, Google's default media
+ * Humpback's own receiver (public/cast/receiver.html); without one, Google's default media
  * receiver. While casting, the engine sends each song to the TV (a signed link it can fetch
  * itself) and the TV tells it where it is; stopping brings it back here, paused, where it was.
  */
@@ -87,7 +87,7 @@ const chrome = () => (window as unknown as { chrome?: Chrome }).chrome
 
 let started: Promise<boolean> | null = null
 
-/** Get casting ready (once): Chrome only; with the admin's app id, Plekstender's receiver. */
+/** Get casting ready (once): Chrome only; with the admin's app id, Humpback's receiver. */
 export function initCast(appId: string | null): Promise<boolean> {
   if (started) return started
   started = new Promise((resolve) => {
@@ -155,7 +155,7 @@ export function stopCasting() {
   cast()?.CastContext.getInstance().endCurrentSession(true)
 }
 
-/** Something for Plekstender's receiver (karaoke's lyrics, say); nothing on Google's. */
+/** Something for Humpback's receiver (karaoke's lyrics, say); nothing on Google's. */
 export function tellReceiver(message: unknown) {
   if (!state.connected || !state.own) return
   void cast()

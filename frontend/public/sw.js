@@ -1,12 +1,12 @@
-// Plekstender's service worker: keeps the app shell so the installed app opens without a
+// Humpback's service worker: keeps the app shell so the installed app opens without a
 // connection (and opens faster). It never touches /api: data always comes from the server.
 //
 // - Pages: network first, falling back to the cached app shell when offline.
 // - /assets/* (content-hashed by Vite): cache first; a new version has new file names.
 // - Icons and the manifest: served from the cache, refreshed in the background.
-const VERSION = 'v1'
-const SHELL = `plekstender-shell-${VERSION}`
-const ASSETS = `plekstender-assets-${VERSION}`
+const VERSION = 'v2'
+const SHELL = `humpback-shell-${VERSION}`
+const ASSETS = `humpback-assets-${VERSION}`
 const PRECACHE = ['/', '/manifest.webmanifest', '/brand/favicon.svg', '/brand/icon-192.png']
 
 self.addEventListener('install', (event) => {

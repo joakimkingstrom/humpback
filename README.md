@@ -1,24 +1,24 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="branding/github/readme-header-dark.png">
-    <img src="branding/github/readme-header-light.png" alt="Plekstender" width="450">
+    <source media="(prefers-color-scheme: dark)" srcset="branding/humpback/png/lockup-on-dark-2000.png">
+    <img src="branding/humpback/png/lockup-2000.png" alt="Humpback" width="450">
   </picture>
 </h1>
 
-A Plex client and self-hosted companion app for your Plex & Plexamp music library: a player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
+A self-hosted music server and player, for a folder of music of your own or alongside your Plex & Plexamp library. A player of its own, with radios, DJs and Plex's mixes; mix tapes and CDs to give someone as a link; fast rating; your listening history with stats; playlists with rules; new releases, requests and gigs; and tools for artwork, tags and lyrics. Several people can use one instance, each with their own Plex account.
 
 **Documentation, every feature, the services it uses, and the API reference: [plekstender.com](https://plekstender.com).**
 
-Plekstender isn't affiliated with or endorsed by Plex.
+Humpback isn't affiliated with or endorsed by Plex.
 
 > [!WARNING]
-> Plekstender is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/plekstender/releases), and take regular [backups](#backups).
+> Humpback is in active development, and things can change quickly, sometimes several versions in one day. Before you update, read the [release notes](https://github.com/joakimkingstrom/plekstender/releases), and take regular [backups](#backups).
 
 ![Play mode's home: recently played albums, Plex's mixes for you, your radios, the sidebar and the player bar](docs/screenshots/play-home.png)
 
 ## What it does
 
-- **Play**: Plekstender's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs (Plekstender's and Plex's), Plex's mixes, casting, and keyboard shortcuts.
+- **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs (Humpback's and Plex's), Plex's mixes, casting, and keyboard shortcuts.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
 - **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings go to Plex.
 - **History**: every Plex play, plus Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.
@@ -55,7 +55,7 @@ Services:
 | `worker` | Background jobs |
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
-| `tailscale` | Optional (`--profile tailscale`): Plekstender on your tailnet over HTTPS, and on the internet with Funnel |
+| `tailscale` | Optional (`--profile tailscale`): Humpback on your tailnet over HTTPS, and on the internet with Funnel |
 | `sonic` | Optional (`--profile sonic`): sonic analysis of the music folder (`plek-sonic`, see `analyser/`), which it only reads. Its results are measured against Plex’s in Settings → Sonic analysis (for the server’s owner); nothing else in the app uses them yet |
 
 The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
@@ -78,11 +78,11 @@ PLEKSTENDER_IMAGE=ghcr.io/joakimkingstrom/plekstender:staging
 
 ### On a phone
 
-Open your Plekstender address in Safari and choose **Share → Add to Home Screen** (Chrome: **⋮ → Add to Home screen**). Opened from its icon, it runs full screen like an app and starts on the Rate page (Settings → Appearance changes that).
+Open your Humpback address in Safari and choose **Share → Add to Home Screen** (Chrome: **⋮ → Add to Home screen**). Opened from its icon, it runs full screen like an app and starts on the Rate page (Settings → Appearance changes that).
 
 ### Optional services
 
-Plekstender needs only Plex. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://plekstender.com/services/).
+Humpback needs only Plex. Last.fm, ListenBrainz, fanart.tv, Tidal, Spotify, AcoustID, JamBase, Ticketmaster, setlist.fm, Data Thistle, Unsplash, Lidarr, SearXNG and Tailscale are each optional: their keys go in **Settings → Services** or `.env` (see the comments in `.env.example`). What each is for, what it needs and what's sent to it is on the website: [Services it uses](https://plekstender.com/services/).
 
 To read and edit your music files' tags, find lyrics, or save `artist.jpg` next to your music, set `MUSIC_MOUNT` in `.env` to your music folder: it's mounted read-write in the **worker** container only.
 
@@ -103,7 +103,7 @@ Back up regularly, and before every update:
   docker run --rm -v plekstender_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/plekstender-data.tgz -C /data .
   ```
 
-- **Your music files**, if you've allowed Plekstender to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
+- **Your music files**, if you've allowed Humpback to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
 
 ### Who can sign in
 

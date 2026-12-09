@@ -51,7 +51,7 @@ export function PlayButton({
         }`}
       >
         {loading ? (
-          <Mark className="pick-spin size-4" />
+          <Mark className="mark-wave size-4" />
         ) : playing ? (
           <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
             <rect x="2" y="2" width="8" height="8" rx="1" fill="currentColor" />

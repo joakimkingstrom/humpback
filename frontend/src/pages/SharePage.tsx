@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router'
 import { fetchPublicShare, publicCover, publicStream, reportListened, type PublicShare } from '../api/sharing'
 import { formatDate } from '../format'
-import { Wordmark } from '../components/Layout'
+import { Wordmark } from '../components/Mark'
 import { MixPlayer } from '../components/mixtape/MixPlayer'
 import { loadHand, OWN_HAND } from '../player/mixtape'
 
@@ -18,7 +18,7 @@ export function SharePage() {
   const share = useQuery({ queryKey: ['public-share', token], queryFn: () => fetchPublicShare(token), retry: false, staleTime: Infinity })
   useListened(token)
   useEffect(() => {
-    document.title = share.data ? `${share.data.title} · Plekstender` : 'Plekstender'
+    document.title = share.data ? `${share.data.title} · Humpback` : 'Humpback'
   }, [share.data])
   // A mix written in a font offered in Settings: its file, from this server, by the link.
   const hand = share.data?.look?.hand ?? ''
@@ -245,7 +245,7 @@ function Player({ token, share }: { token: string; share: PublicShare }) {
         </main>
         <footer className="px-6 py-4 text-center text-xs text-muted">
           Listen only: there's nothing to download · the link works{' '}
-          {share.expires_at ? `until ${formatDate(share.expires_at)}` : 'until it’s revoked'} · made with Plekstender
+          {share.expires_at ? `until ${formatDate(share.expires_at)}` : 'until it’s revoked'} · made with Humpback
         </footer>
       </div>
     </div>

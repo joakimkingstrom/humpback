@@ -1,6 +1,6 @@
 # Architecture
 
-How Plekstender is put together. For running it, see the [wiki](https://github.com/joakimkingstrom/plekstender/wiki); for how individual features behave, [how-it-works.md](how-it-works.md).
+How Humpback is put together. For running it, see the [wiki](https://github.com/joakimkingstrom/plekstender/wiki); for how individual features behave, [how-it-works.md](how-it-works.md).
 
 ```
             ┌──────────── traefik (optional, profile) ────────────┐
@@ -23,7 +23,7 @@ browser ──► frontend  (FastAPI: /api + built React SPA)            │
 | `db-init` | app image | Runs `alembic upgrade head`, then exits. Others depend on `service_completed_successfully`. |
 | `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`PLEKSTENDER_LISTEN`). |
 | `worker` | app image | Procrastinate worker (Postgres-backed queue, supports periodic tasks; no Redis needed). |
-| `media` | app image | The music folder's files, for the web app to play from a library of Plekstender's own (`plekstender media`). The music folder read-only, no database, and a network of its own; answers only requests the web app signed. |
+| `media` | app image | The music folder's files, for the web app to play from a library of Humpback's own (`plekstender media`). The music folder read-only, no database, and a network of its own; answers only requests the web app signed. |
 | `searxng` | `searxng/searxng` | Profile `search`. No published port, internal network only. |
 | `traefik` | `traefik:v3` | Profile `traefik`. For people without an existing reverse proxy; its one route is an inline config (no Docker socket). Labels on `frontend` are for a Traefik you already run. |
 
@@ -124,7 +124,7 @@ The tables as first planned; `db/models.py` has them all as they are now.
 - **Tokens never reach the browser.** Plex and plex.tv tokens are encrypted at rest (AES-GCM, key from `APP_SECRET_KEY`) and only used by the backend.
 - **Image proxy only for allowed Plex paths.** `/api/servers/{id}/image?path=/library/metadata/123/thumb/…` checks session ↔ server, accepts only `/library/…` and `/photo/:/transcode` paths, and resizes through Plex's transcoder. No "fetch any URL" endpoint.
 - **Safe outbound fetcher** for fanart.tv, search results and user-provided URLs: http(s) only, DNS resolution checked against private/loopback/link-local ranges (blocks requests into the internal network, i.e. SSRF), max size (e.g. 15 MB), content-type sniffing with Pillow, timeouts everywhere.
-- **Scrobble servers people set themselves** (Libre.fm and other GNU FM servers, ListenBrainz-compatible ones like Maloja) may be on the home network, so they don't go through the public-only fetcher. Instead every request's host is checked (`history/scrobblers.server_address`: not this machine, link-local or cloud metadata addresses, or Plekstender's own services) and connected to at the address checked (`artwork/fetch.GuardedTransport`), so a name that later points elsewhere (DNS rebinding) gets nothing.
+- **Scrobble servers people set themselves** (Libre.fm and other GNU FM servers, ListenBrainz-compatible ones like Maloja) may be on the home network, so they don't go through the public-only fetcher. Instead every request's host is checked (`history/scrobblers.server_address`: not this machine, link-local or cloud metadata addresses, or Humpback's own services) and connected to at the address checked (`artwork/fetch.GuardedTransport`), so a name that later points elsewhere (DNS rebinding) gets nothing.
 - **Uploads:** size limit, re-encoded through Pillow (strips anything that isn't an image), stored under random names.
 - **Authorization:** every request is scoped to a `(user, server)` pair the user owns a token for, and writes use *that user's* token, so Plex enforces its own permissions. Server-wide actions (artist images, folder writes) require `is_owner`, i.e. the server admin.
 - **Sessions:** httpOnly, `Secure`, `SameSite=Lax` cookie; state-changing requests also require a custom header (CSRF protection).

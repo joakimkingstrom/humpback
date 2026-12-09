@@ -32,7 +32,7 @@ export function HowMuch({ value, onChange }: { value: Instrument; onChange: (val
 }
 
 /**
- * An instrument a track must have, and how much of it: from Plekstender's own analysis, so
+ * An instrument a track must have, and how much of it: from Humpback's own analysis, so
  * there's nothing to choose (and nothing shown) until it has listened for instruments.
  */
 export function InstrumentPick({

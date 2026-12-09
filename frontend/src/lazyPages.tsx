@@ -77,7 +77,7 @@ function NotLoaded() {
   return (
     <div className="mx-auto max-w-md space-y-3 py-10 text-center">
       <Notice tone="warn">
-        This page couldn&rsquo;t be loaded. If Plekstender has just been updated, reloading gets the new version (the music stops while it
+        This page couldn&rsquo;t be loaded. If Humpback has just been updated, reloading gets the new version (the music stops while it
         does).
       </Notice>
       <Button variant="primary" onClick={() => browser.reload()}>

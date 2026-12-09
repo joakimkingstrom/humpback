@@ -182,7 +182,7 @@ def _back(**params: str) -> RedirectResponse:
 async def lastfm_connect(
     request: Request, db: DbDep, settings: SettingsDep, user: UserDep
 ) -> RedirectResponse:
-    """Off to last.fm to approve Plekstender; it comes back to the callback below."""
+    """Off to last.fm to approve Humpback; it comes back to the callback below."""
     keys = await _lastfm_keys(db, settings)
     if keys is None:
         return _back(lastfm="unavailable")

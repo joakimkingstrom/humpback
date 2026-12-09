@@ -1,4 +1,4 @@
-"""The player: songs streamed through Plekstender (with seeking), Plex's play queues, songs
+"""The player: songs streamed through Humpback (with seeking), Plex's play queues, songs
 put into them always in the order given, and the timelines Plex is told."""
 
 from __future__ import annotations

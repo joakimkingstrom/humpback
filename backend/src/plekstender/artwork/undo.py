@@ -2,7 +2,7 @@
 
 Before a job replaces an album's cover or an artist's picture in Plex, it notes the poster
 Plex had selected (Plex keeps every poster an item has had, so it can be selected again)
-and Plekstender's record of it. Cancelling selects those posters again and restores the
+and Humpback's record of it. Cancelling selects those posters again and restores the
 records. An artist.jpg already saved into an artist's folder stays.
 """
 

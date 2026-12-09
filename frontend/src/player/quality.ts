@@ -2,7 +2,7 @@ import type { QueueItem } from '../api/player'
 
 /**
  * Quality: how a track is sent, as the person chose it (one choice for Wi-Fi and wired, one for
- * mobile data), and what the file needs converting to for it, if anything. Plekstender converts
+ * mobile data), and what the file needs converting to for it, if anything. Humpback converts
  * it (ffmpeg, cached): the player only asks for the target in the stream's address.
  */
 

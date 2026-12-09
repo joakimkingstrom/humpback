@@ -303,7 +303,7 @@ async def upload(
 
 class ArtistPhotoOut(BaseModel):
     url: str = Field(description="The photo on fanart.tv (to choose it).")
-    thumb: str = Field(description="A small version, through Plekstender: an API path.")
+    thumb: str = Field(description="A small version, through Humpback: an API path.")
 
 
 @router.get("/artist-photos", response_model=list[ArtistPhotoOut])

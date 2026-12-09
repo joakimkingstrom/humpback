@@ -39,7 +39,7 @@ export function JamBaseKeyCard() {
       <a href="https://data.jambase.com" target="_blank" rel="noreferrer" className="text-accent underline">
         data.jambase.com
       </a>{' '}
-      is for non-commercial use and has 1,000 requests a month; requests past that are billed, so Plekstender stops at its own limit below.
+      is for non-commercial use and has 1,000 requests a month; requests past that are billed, so Humpback stops at its own limit below.
     </ServiceKeyCard>
   )
 }

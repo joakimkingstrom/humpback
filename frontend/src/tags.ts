@@ -24,7 +24,7 @@ export const FIELD_LABELS: Record<TagField, string> = {
   musicbrainz_albumartistid: 'MusicBrainz album artist ID',
 }
 
-/** Every tag Plekstender writes (MusicBrainz's too), for history and previews. */
+/** Every tag Humpback writes (MusicBrainz's too), for history and previews. */
 const MORE_LABELS: Record<string, string> = {
   originaldate: 'Original date',
   originalartist: 'Original artist',
@@ -78,7 +78,7 @@ export function showFieldValue(field: string, value: TagValue | undefined): stri
   return showValue(value)
 }
 
-/** A change's old value: "not read yet" when the file was scanned before Plekstender read
+/** A change's old value: "not read yet" when the file was scanned before Humpback read
  * that tag (writing then replaces whatever is there, and keeps it for undo). */
 export function showOld(change: { field: string; old_value?: TagValue; old_unknown?: boolean }): string {
   return change.old_unknown ? 'not read yet' : showFieldValue(change.field, change.old_value)

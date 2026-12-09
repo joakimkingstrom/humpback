@@ -16,7 +16,7 @@ type Dials = StationSpec['dials']
  * The DJ button (the bar and now playing). While one of your stations plays: the station's
  * dials, turned while it plays (the tracks it picked further ahead go and new ones come,
  * leaning the new way; "Save to the station" keeps them). While anything else plays: the DJ on
- * it (Plekstender's bridge, or one of the Plex DJs), as Plexamp has them.
+ * it (Humpback's bridge, or one of the Plex DJs), as Plexamp has them.
  */
 export function DjButton({ big = false }: { big?: boolean }) {
   const player = usePlayer()
@@ -88,7 +88,7 @@ function usePopover(anchor: RefObject<HTMLButtonElement | null>, onClose: () => 
   return box
 }
 
-/** The DJ on what's playing: none, Plekstender's bridge, or one of the Plex DJs. */
+/** The DJ on what's playing: none, Humpback's bridge, or one of the Plex DJs. */
 function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const player = usePlayer()
   const box = usePopover(anchor, onClose)
@@ -126,7 +126,7 @@ function DjMenu({ anchor, onClose }: { anchor: RefObject<HTMLButtonElement | nul
     >
       <p className="px-2.5 pb-1 pt-1 text-xs text-muted">Plays along with what’s playing: its tracks go in after yours as they start.</p>
       {item(null)}
-      <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Plekstender’s DJs</p>
+      <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Humpback’s DJs</p>
       {GUEST_DJS.filter((dj) => !PLEX_DJS.includes(dj)).map(item)}
       <p className="px-2.5 pb-0.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Plex DJs</p>
       {PLEX_DJS.map(item)}

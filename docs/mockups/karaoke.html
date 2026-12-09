@@ -21,7 +21,7 @@
   - Both: move the mouse for the controls: the other mode, the voice quieter (an experiment: the
     middle of the stereo, where the singer usually is, taken down), lyrics earlier or later, the
     words' size, casting; Esc leaves.
-  - On the TV: the same screen, drawn by Plekstender's own receiver on a Chromecast; the controls
+  - On the TV: the same screen, drawn by Humpback's own receiver on a Chromecast; the controls
     stay on the computer.
   A link can open a state: #view=karaoke&lyrics=line&at=60
 -->
@@ -302,7 +302,7 @@ button { font: inherit; color: inherit; }
       <div class="inst" id="inst"></div>
       <div class="kara"><div class="dots" id="dots"><i></i><i></i><i></i></div><div class="kline" id="k0"></div><div class="kline" id="k1"></div></div>`
     else body = `<div class="sing-list" id="sing">${singLines()}</div>`
-    if (onTv) return kb + body + `<div class="tvbug">Plekstender</div>${none ? '' : `<div class="tvnext" id="tvnext"></div>`}`
+    if (onTv) return kb + body + `<div class="tvbug">Humpback</div>${none ? '' : `<div class="tvnext" id="tvnext"></div>`}`
     const ctl = `<div class="ctl"><div class="top"><button type="button" class="round" id="exit" aria-label="Leave (Esc)" data-tip="Leave (Esc)">${ICON.x}</button>
         <div class="seg" role="group" aria-label="Mode"><button type="button" data-mode="karaoke" aria-pressed="${mode === 'karaoke'}">Karaoke</button><button type="button" data-mode="sing" aria-pressed="${mode === 'sing'}">Sing along</button></div>
         <button type="button" class="round" id="castbtn" aria-label="Cast" data-tip="Play it on a TV (Chromecast): the same screen there">${ICON.cast}</button></div>
@@ -326,7 +326,7 @@ button { font: inherit; color: inherit; }
   function tvHtml() {
     return `<div class="tvroom"><div class="castbar"><i class="dot"></i>Casting to <b>Living room TV</b><button type="button" class="ib" data-tip="Stop casting" style="width:30px;height:30px">${ICON.x}</button></div>
       <div class="tv"><div class="screen"><div class="kv" id="kv" style="cursor:default">${fullHtml('karaoke', true)}</div></div><div class="stand"></div></div>
-      <div class="tvcap"><b>On the TV:</b> Plekstender's own receiver draws the karaoke screen on the Chromecast (covers, lyrics, up next). The controls stay on the computer, as they are now; the TV just shows it.</div></div>`
+      <div class="tvcap"><b>On the TV:</b> Humpback's own receiver draws the karaoke screen on the Chromecast (covers, lyrics, up next). The controls stay on the computer, as they are now; the TV just shows it.</div></div>`
   }
 
   // ---------- wiring ----------

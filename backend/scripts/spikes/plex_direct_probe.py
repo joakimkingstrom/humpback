@@ -33,7 +33,7 @@ ORIGIN = "https://plekstender.example.com"
 CLIENT = f"plekstender-probe-{uuid.uuid4().hex[:8]}"
 HEADERS = {
     "Accept": "application/json",
-    "X-Plex-Product": "Plekstender",
+    "X-Plex-Product": "Humpback",
     "X-Plex-Client-Identifier": CLIENT,
     "X-Plex-Platform": "Chrome",
     "X-Plex-Device": "Browser",
@@ -145,7 +145,7 @@ def conversion(
         "X-Plex-Session-Identifier": session,
         "X-Plex-Token": token,
         "X-Plex-Client-Identifier": CLIENT,
-        "X-Plex-Product": "Plekstender",
+        "X-Plex-Product": "Humpback",
         "X-Plex-Platform": "Chrome",
     }
     if extra:

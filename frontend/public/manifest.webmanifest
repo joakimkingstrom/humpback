@@ -1,7 +1,7 @@
 {
-  "name": "Plekstender",
-  "short_name": "Plekstender",
-  "description": "A Plex client and self-hosted companion app for your music library.",
+  "name": "Humpback",
+  "short_name": "Humpback",
+  "description": "A self-hosted music server and player for your music library.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

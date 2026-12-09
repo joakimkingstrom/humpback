@@ -68,7 +68,7 @@ function source(name: string): string {
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to Plex’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
-  'newer-format': 'The analyser’s results file is from a newer plek-sonic than this Plekstender can read.',
+  'newer-format': 'The analyser’s results file is from a newer plek-sonic than this Humpback can read.',
 }
 type Level = 'quick' | 'good' | 'thorough'
 const LEVELS: [Level, string][] = [
@@ -349,7 +349,7 @@ export function SonicPage() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Plekstender’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
+        Humpback’s own sonic analysis (the <code>sonic</code> service), measured against Plex’s. Three things decide whether it’s good
         enough to build on: how much the two agree, which one you prefer when you can’t tell them apart, and whether a soft-to-heavy dial
         can learn your ear.
       </p>

@@ -695,7 +695,7 @@ async def calendar_feed(token: str, db: DbDep) -> Response:
     live = await db.scalar(select(LiveSettings).where(LiveSettings.calendar_token_hash == hashed))
     if live is None or len(token) < 20:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown calendar")
-    body = ical.calendar(_calendar_shows(await _starred(db, live.user_id)), "Plekstender: gigs")
+    body = ical.calendar(_calendar_shows(await _starred(db, live.user_id)), "Humpback: gigs")
     return Response(
         body,
         media_type="text/calendar; charset=utf-8",

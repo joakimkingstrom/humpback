@@ -19,7 +19,7 @@ AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "p
 IMAGE_PATH = re.compile(
     r"^/(?:library/(?:metadata|collections)/\d+/(?:thumb|art|composite)|playlists/\d+/composite)"
     r"(?:/\d+)?$"
-    # (a picture of a library of Plekstender's own: plekstender.own_client)
+    # (a picture of a library of Humpback's own: plekstender.own_client)
     r"|^/own/[0-9a-f]{40}$"
 )
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)

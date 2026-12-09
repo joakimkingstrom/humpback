@@ -1,4 +1,4 @@
-"""How Plekstender connects to Postgres: the pool's size from the settings, no JIT, and the
+"""How Humpback connects to Postgres: the pool's size from the settings, no JIT, and the
 web app's statements stopped when they run for too long."""
 
 from __future__ import annotations

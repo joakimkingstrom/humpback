@@ -302,13 +302,13 @@ class PlexServerClient:
                 try:
                     parser.feed(chunk)
                 except Exception as exc:  # Pillow raises many kinds for broken images
-                    raise PlexError("not an image Plekstender can read") from exc
+                    raise PlexError("not an image Humpback can read") from exc
                 if parser.image is not None:
                     return parser.image.size
                 read += len(chunk)
                 if read > max_bytes:
                     break
-        raise PlexError("not an image Plekstender can read")
+        raise PlexError("not an image Humpback can read")
 
     async def refresh_folder(self, section_key: str, path: str | None) -> None:
         """Ask Plex to rescan one folder of a library (after its files' tags changed), or
@@ -690,7 +690,7 @@ def client_for(
 ) -> PlexServerClient:
     """A client for a person's connection to a Plex server, with their own token. Raises
     DecryptionError if the token can't be read (APP_SECRET_KEY changed): the server has to
-    be connected again. For a library of Plekstender's own there's no Plex to talk to: what
+    be connected again. For a library of Humpback's own there's no Plex to talk to: what
     stands in for it (plekstender.own_client)."""
     if us.connection_kind == "own":
         from plekstender.own_client import OwnClient

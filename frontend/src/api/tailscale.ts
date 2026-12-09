@@ -8,7 +8,7 @@ export function useTailscale() {
   return useQuery({
     queryKey: ['admin', 'tailscale'],
     queryFn: () => unwrap(api.GET('/api/admin/tailscale')),
-    // Asked again until it's running with HTTPS (both are done outside Plekstender).
+    // Asked again until it's running with HTTPS (both are done outside Humpback).
     refetchInterval: (query) => {
       const t = query.state.data
       // Not answering (or not there): again until it is, as its container may be restarting.

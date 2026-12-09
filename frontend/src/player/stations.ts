@@ -31,7 +31,7 @@ export const DJ_ABOUT: Record<StationSpec['dj'], string> = {
 export const GUEST_BRIDGE_ABOUT =
   'Like an expanded DJ Stretch: between tracks that are far apart it puts one to five that lead the way, and keeps them more varied than Stretch can.'
 
-/** The DJs, in their groups: Plekstender's own, and the Plex DJs (as Plexamp has them). */
+/** The DJs, in their groups: Humpback's own, and the Plex DJs (as Plexamp has them). */
 export const OUR_DJS: StationSpec['dj'][] = ['none', 'bridge', 'arc']
 export const PLEX_DJS: GuestDj[] = ['stretch', 'gemini', 'freeze', 'contempo', 'groupie']
 /** A DJ on what's playing (not a station): the energy arc needs a station, it picks by energy. */

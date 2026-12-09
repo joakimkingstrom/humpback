@@ -170,13 +170,13 @@ jobs:
             gh release delete "$tag" --yes
           fi
           cat > notes.md <<EOF
-          Plekstender for desktop $VERSION: your server's Play in an app of its own, with shortcuts that work from anywhere, notifications and the tray (the menu bar on a Mac).
+          Humpback for desktop $VERSION: your server's Play in an app of its own, with shortcuts that work from anywhere, notifications and the tray (the menu bar on a Mac).
 
           - **macOS** (Apple silicon and Intel): the .dmg
           - **Windows**: the -windows-setup.exe
           - **Linux**: the .AppImage, or the .deb for Debian and Ubuntu (x64 and arm64)
 
-          It needs a Plekstender server: the first time it opens, it asks for its address.
+          It needs a Humpback server: the first time it opens, it asks for its address.
           EOF
-          gh release create "$tag" out/* --draft --latest=false --target "$SHA" --title "Plekstender for desktop $VERSION" --notes-file notes.md
+          gh release create "$tag" out/* --draft --latest=false --target "$SHA" --title "Humpback for desktop $VERSION" --notes-file notes.md
           gh release edit "$tag" --draft=false --latest=false

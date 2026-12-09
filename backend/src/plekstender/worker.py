@@ -82,7 +82,7 @@ app = App(connector=_connector(), import_paths=["plekstender.worker"])
 @app.task(queue="sync")
 async def sync_library(run_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_sync(db, http, get_settings(), run_id)
@@ -104,7 +104,7 @@ async def refresh_news(timestamp: int | None = None) -> None:
     from plekstender import news
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         added = await news.refresh(db, http)
@@ -131,7 +131,7 @@ async def refresh_today(timestamp: int | None = None, days: list[str] | None = N
     from plekstender import today
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         done = await today.refresh(db, http, days)
@@ -157,7 +157,7 @@ async def scan_sonic_neighbours(server_id: int) -> None:
     from plekstender import sonic
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         links = await sonic.scan(db, http, get_settings(), server_id)
@@ -174,7 +174,7 @@ async def harvest_track_neighbours(server_id: int) -> None:
     from plekstender import sonic_tracks
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         done, left = await sonic_tracks.harvest(db, http, get_settings(), server_id)
@@ -416,7 +416,7 @@ async def enqueue_popularity_recompute() -> None:
 @app.task(queue="imports")
 async def import_lastfm(import_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_lastfm_import(db, http, get_settings(), import_id)
@@ -426,7 +426,7 @@ async def import_lastfm(import_id: int) -> None:
 @app.task(queue="imports")
 async def import_listenbrainz(import_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_listenbrainz_import(db, http, get_settings(), import_id)
@@ -436,7 +436,7 @@ async def import_listenbrainz(import_id: int) -> None:
 @app.task(queue="imports")
 async def send_listenbrainz_history(import_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_listenbrainz_send(db, http, get_settings(), import_id)
@@ -495,7 +495,7 @@ async def capture_connections(db: AsyncSession) -> list[UserServer]:
 @app.task(queue="history")
 async def capture_plex_plays(user_server_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         us = await db.get(UserServer, user_server_id)
@@ -551,7 +551,7 @@ async def schedule_play_capture() -> int:
 @app.task(queue="history")
 async def submit_listenbrainz(user_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         result = await submit_pending(db, http, get_settings(), user_id)
@@ -615,7 +615,7 @@ async def retry_listenbrainz(timestamp: int) -> None:
 async def watch_sessions(timestamp: int) -> None:
     """Every minute: poll what's playing every 10 s (skips, players, locations)."""
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         connections = await capture_connections(db)
@@ -629,7 +629,7 @@ async def update_geoip(timestamp: int) -> None:
     it's missing or a month old, so a new install has locations within the hour."""
     settings = get_settings()
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await update_geoip_database(http, settings)
@@ -652,7 +652,7 @@ async def capture_plays_periodically(timestamp: int) -> None:
 @app.task(queue="artwork")
 async def artwork_job(job_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_artwork_job(db, http, get_settings(), job_id)
@@ -674,7 +674,7 @@ async def enqueue_artwork_job(job: ArtworkJob) -> None:
 @app.task(queue="playlists")
 async def build_playlist(playlist_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await build_playlist_in_plex(db, http, get_settings(), playlist_id)
@@ -773,7 +773,7 @@ async def identify_music_files(job_id: int) -> None:
     from plekstender.tags.identify import run_identify
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_identify(db, http, get_settings(), job_id)
@@ -849,7 +849,7 @@ async def enqueue_lyrics_lookup(job: FileScan) -> None:
 @app.task(queue="files")
 async def apply_tag_changes(set_id: int) -> None:
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await run_tag_change_set(db, http, get_settings(), set_id)
@@ -882,7 +882,7 @@ async def refresh_live(user_id: int, datathistle: str = "yes") -> None:
     from plekstender.live.refresh import refresh_user as refresh_live_user  # (import cycle)
 
     mode = datathistle if datathistle in ("yes", "no", "only", "starred") else "yes"
-    async with httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http:
+    async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
         await refresh_live_user(
             get_sessionmaker(),
             http,
@@ -977,7 +977,7 @@ async def place_gigs(user_id: int | None = None) -> None:
     from plekstender.gigs.places import place_gigs as place  # (import cycle)
 
     async with (
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         get_sessionmaker()() as db,
     ):
         await place(db, http, get_settings().nominatim_url, user_id)
@@ -1009,7 +1009,7 @@ async def find_artist_countries(timestamp: int) -> None:
     Stats map). A few hundred an hour; a big library is done over a day or two."""
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await look_up_artist_countries(db, http)
     if done:
@@ -1023,7 +1023,7 @@ async def find_artist_releases(timestamp: int) -> None:
     artists an hour; followed artists daily, the rest every two weeks."""
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await look_up_releases(db, http)
         # Their covers, kept on disk while they're recent or coming up.
@@ -1043,7 +1043,7 @@ async def find_discover_art(timestamp: int | None = None) -> None:
 
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await discover_art.fill(db, http, get_settings())
     if done:
@@ -1088,7 +1088,7 @@ async def find_cover_songs(timestamp: int | None = None) -> None:
 
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await cover_songs.run(db, http, get_settings())
     if done:
@@ -1102,7 +1102,7 @@ async def find_cover_colours(timestamp: int) -> None:
     Stats). The first runs go through a big library; then only new covers."""
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await colour_covers(db, http, get_settings())
     if done:
@@ -1117,7 +1117,7 @@ async def measure_cover_sizes() -> None:
 
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await measure_covers(db, http, get_settings())
     if done:
@@ -1147,7 +1147,7 @@ async def check_notifications(timestamp: int) -> None:
 
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         await check(db, http, get_settings())
 
@@ -1244,7 +1244,7 @@ async def _gig_playlists(user_id: int) -> None:
 
     async with (
         get_sessionmaker()() as db,
-        httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         user = await db.get(User, user_id)
         if user is None:
@@ -1283,7 +1283,7 @@ async def delete_old_gig_playlists_periodically(timestamp: int) -> None:
     for user_id in user_ids:
         async with (
             get_sessionmaker()() as db,
-            httpx.AsyncClient(headers={"User-Agent": f"Plekstender/{__version__}"}) as http,
+            httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
         ):
             user = await db.get(User, user_id)
             if user is None:

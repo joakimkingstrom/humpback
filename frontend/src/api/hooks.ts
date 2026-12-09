@@ -58,7 +58,7 @@ export function useServers() {
 
 const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
 
-/** The library of Plekstender's own (admins): its folder, how much it holds, how its last
+/** The library of Humpback's own (admins): its folder, how much it holds, how its last
  * scan went. Asked often while the folder's being read; once that's done, the servers and
  * everything of the library's are asked again. */
 export function useOwnLibrary(enabled: boolean) {

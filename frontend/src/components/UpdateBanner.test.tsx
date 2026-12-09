@@ -30,7 +30,7 @@ describe('UpdateBanner', () => {
   it('offers a reload when a newer build is running', () => {
     page.version = '0.1.239-staging'
     render(<UpdateBanner />, { wrapper })
-    expect(screen.getByRole('status')).toHaveTextContent('Plekstender has been updated to 0.1.240-staging (a staging build).')
+    expect(screen.getByRole('status')).toHaveTextContent('Humpback has been updated to 0.1.240-staging (a staging build).')
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
   })
 

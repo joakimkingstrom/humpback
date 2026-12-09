@@ -31,7 +31,7 @@ export function usePlaylists(serverId: number) {
   })
 }
 
-/** Your playlists in Plex that Plekstender didn't make (made in Plex or Plexamp, or imported). */
+/** Your playlists in Plex that Humpback didn't make (made in Plex or Plexamp, or imported). */
 export function usePlexPlaylists(serverId: number) {
   return useQuery({
     queryKey: playlistKeys.plex(serverId),
@@ -40,7 +40,7 @@ export function usePlexPlaylists(serverId: number) {
   })
 }
 
-/** Bring a regular Plex playlist into Plekstender (the same playlist, to edit here). */
+/** Bring a regular Plex playlist into Humpback (the same playlist, to edit here). */
 export function useAdoptPlexPlaylist(serverId: number) {
   const qc = useQueryClient()
   return useMutation({

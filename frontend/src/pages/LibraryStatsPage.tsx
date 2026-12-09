@@ -743,7 +743,7 @@ function SongsAbout({ serverId, word, count, onClose }: { serverId: number; word
               save.mutate(
                 {
                   name,
-                  description: `Every track with “${word}” in the title. Made by Plekstender.`,
+                  description: `Every track with “${word}” in the title. Made by Humpback.`,
                   schedule: 'weekly',
                   definition: {
                     title_words: [word],

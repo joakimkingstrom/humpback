@@ -40,8 +40,8 @@ function NewMusicCard({ serverId }: { serverId: number }) {
     <Card title="New music">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each library sync, Plekstender can do these for artists and albums new in Plex. Only what’s added from the moment you turn
-          one on counts as new; you’re told what was done, and the jobs show on{' '}
+          After each library sync, Humpback can do these for artists and albums new in Plex. Only what’s added from the moment you turn one
+          on counts as new; you’re told what was done, and the jobs show on{' '}
           <Link to="/settings/jobs" className="underline hover:text-text">
             Jobs
           </Link>

@@ -1,4 +1,4 @@
-"""Your playlists in Plex that Plekstender didn't make: listed for Play, and brought in."""
+"""Your playlists in Plex that Humpback didn't make: listed for Play, and brought in."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ async def test_plex_playlists(app: FastAPI, plex: FakePlex) -> None:
     assert body["last_result"]["count"] == 2
     assert lib.playlists[900]["items"] == [304, 300, 304]  # nothing changed in Plex
 
-    # Now it's Plekstender's: not listed again, not brought in twice; someone else's: not found.
+    # Now it's Humpback's: not listed again, not brought in twice; someone else's: not found.
     assert [p["key"] for p in (await owner.get(f"{base}/plex")).json()] == [901]
     assert (await owner.post(f"{base}/plex/900/adopt", headers=CSRF)).status_code == 409
     assert (await owner.post(f"{base}/plex/902/adopt", headers=CSRF)).status_code == 404

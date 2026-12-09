@@ -69,7 +69,7 @@ async def test_new_plex_plays_are_scrobbled(
         "release_name": "OK Computer",
         "additional_info": {
             "media_player": "Plex",
-            "submission_client": "Plekstender",
+            "submission_client": "Humpback",
             "submission_client_version": listen["track_metadata"]["additional_info"][
                 "submission_client_version"
             ],

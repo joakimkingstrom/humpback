@@ -14,7 +14,7 @@ const MODES: [GameMode | 'all', string][] = [
 ]
 const MEDALS = ['🥇', '🥈', '🥉']
 
-/** Guess the intro: everyone's scores on this Plekstender, the most points first. */
+/** Guess the intro: everyone's scores on this Humpback, the most points first. */
 export function ScoresPage() {
   const [mode, setMode] = useState<GameMode | 'all'>('all')
   const board = useLeaderboard(mode === 'all' ? null : mode)

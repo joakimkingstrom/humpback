@@ -1,4 +1,4 @@
-"""Plekstender's own radio: the engine behind the stations (Play → Radios).
+"""Humpback's own radio: the engine behind the stations (Play → Radios).
 
 A station plays from a source (the whole library, the songs you've forgotten, a playlist, or an
 artist, an album or a song and on from there), leaves out what it's told to, leans the way its

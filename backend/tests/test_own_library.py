@@ -1,4 +1,4 @@
-"""A library of Plekstender's own: the music folder's files, by their tags, in the tables a
+"""A library of Humpback's own: the music folder's files, by their tags, in the tables a
 Plex sync fills, with keys that don't depend on where the files are."""
 
 from __future__ import annotations

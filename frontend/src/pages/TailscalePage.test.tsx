@@ -89,7 +89,7 @@ it('disconnects and connects again, still signed in', async () => {
   expect(posted()).toEqual(['/api/admin/tailscale/disconnect', '/api/admin/tailscale/connect'])
 })
 
-it('removes Plekstender from the tailnet, once asked, and says where to delete it', async () => {
+it('removes Humpback from the tailnet, once asked, and says where to delete it', async () => {
   renderWith({ disconnected: false })
   fireEvent.click(await screen.findByRole('button', { name: 'Remove from your tailnet' }))
   const dialog = screen.getByRole('dialog')

@@ -622,7 +622,7 @@ async def put_datathistle(
     body: DataThistleTokensIn, db: DbDep, _: AdminDep, settings: SettingsDep, http: HttpDep
 ) -> DataThistleOut:
     """Save the access and refresh tokens from the Data Thistle account page (the access
-    token is checked with a ping). Plekstender renews them from then on."""
+    token is checked with a ping). Humpback renews them from then on."""
     access_expires = datathistle.token_expiry(body.access_token)
     refresh_expires = datathistle.token_expiry(body.refresh_token)
     if access_expires is None or refresh_expires is None:
@@ -875,7 +875,7 @@ async def reset_fonts(db: DbDep, _: AdminDep) -> list[FontGroup]:
 
 @router.get("/tailscale", response_model=TailscaleOut)
 async def get_tailscale(db: DbDep, _: AdminDep, settings: SettingsDep) -> TailscaleOut:
-    """Tailscale's container (the compose profile): how it is, and whether Plekstender is
+    """Tailscale's container (the compose profile): how it is, and whether Humpback is
     served on the tailnet and (Funnel) the internet. Its address is let through from now on."""
     from plekstender import tailscale
 

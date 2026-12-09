@@ -190,7 +190,7 @@ class CoverSongsOut(BaseModel):
     musicbrainz: bool
     song_versions: bool
     api_key: bool = Field(description="A SecondHandSongs API key is saved (higher limits).")
-    per_hour: int = Field(description="SecondHandSongs requests an hour Plekstender allows.")
+    per_hour: int = Field(description="SecondHandSongs requests an hour Humpback allows.")
     per_day: int = Field(description="And a day.")
     songs: int = Field(description="Different songs in the libraries.")
     checked: int = Field(description="Of those, looked up.")

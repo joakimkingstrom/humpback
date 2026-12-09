@@ -104,7 +104,7 @@ describe('Rewind', () => {
     expect(screen.getByRole('heading', { name: 'OK Computer' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
     expect(screen.getByRole('heading', { name: 'Radiohead' })).toBeInTheDocument()
-    // On to the end: new obsessions, when, genres, repeats, time in Plekstender, outro.
+    // On to the end: new obsessions, when, genres, repeats, time in Humpback, outro.
     for (let i = 0; i < 6; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
     expect(screen.getByText('On repeat')).toBeInTheDocument()
     expect(screen.getByText('2 to 5 times in a row on three different occasions')).toBeInTheDocument()
