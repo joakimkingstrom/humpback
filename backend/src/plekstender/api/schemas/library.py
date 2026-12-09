@@ -523,6 +523,32 @@ class SonicHeavierRoundOut(BaseModel):
     b: SonicRoundTrackOut
 
 
+class SonicHearRoundOut(BaseModel):
+    """Is it there? Ten seconds of a track, to say whether an instrument is heard in."""
+
+    id: int
+    track: SonicRoundTrackOut
+    start_ms: int
+    seconds: int
+
+
+class SonicHearAnswerIn(BaseModel):
+    heard: bool
+
+
+class SonicHearAnswerOut(BaseModel):
+    said: bool  # whether the analysis said the instrument plays in that stretch
+
+
+class SonicHearResultOut(BaseModel):
+    """Your answers for an instrument, against what the analysis said of each stretch."""
+
+    said_yes: int  # stretches it said the instrument plays in
+    right_yes: int  # ...where you heard it too
+    said_no: int  # stretches it said it doesn't
+    missed: int  # ...where you heard it
+
+
 class SonicHeavierPickIn(BaseModel):
     pick: Literal["a", "b", "same"]
 

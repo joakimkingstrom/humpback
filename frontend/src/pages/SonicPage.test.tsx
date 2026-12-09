@@ -28,10 +28,12 @@ let status: Record<string, unknown>
 let posted: { path: string; body: unknown }[]
 let deleted: string[]
 let dial: Record<string, unknown>
+let hearAnswers = 0
 
 beforeEach(() => {
   owner = true
   posted = []
+  hearAnswers = 0
   deleted = []
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { dial: 'heavy', placed: 0, answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
@@ -122,6 +124,15 @@ beforeEach(() => {
           return json([{ track: track(300, 'Deep Purple', 'Lazy'), share: 0.6, along: '0029940' }])
         case '/api/servers/1/sonic/instruments/Flute':
           return json([])
+        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/next':
+          return json({ id: 21, track: track(301, 'Uriah Heep', 'Gypsy'), start_ms: 80_000, seconds: 10 })
+        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/21':
+          hearAnswers += 1
+          return json({ said: true })
+        case '/api/servers/1/sonic/instruments/Hammond%20organ/rounds':
+          return json(
+            hearAnswers ? { said_yes: 4, right_yes: 3, said_no: 2, missed: 1 } : { said_yes: 0, right_yes: 0, said_no: 0, missed: 0 },
+          )
         case '/api/servers/1/sonic/heavier/9':
           return json(null, 204)
       }
@@ -283,4 +294,24 @@ it('lists the tracks it hears an instrument in, each playing from where it’s c
   expect(within(card).getByRole('img', { name: 'Where it’s heard in Deep Purple · Lazy' }).children).toHaveLength(7)
   fireEvent.click(within(card).getByRole('button', { name: /Deep Purple · Lazy/ }))
   expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:300', expect.objectContaining({ start_ms: 30_000 }), expect.anything())
+})
+
+it('asks whether an instrument is there, ten seconds at a time, and says how often the analysis was right', async () => {
+  show()
+  const card = (await screen.findByText('6. Is it there?')).closest('section')!
+  fireEvent.click(await within(card).findByRole('button', { name: 'Start' }))
+  // It plays the stretch at once, and again when asked.
+  expect(await within(card).findByText('Uriah Heep · Gypsy')).toBeInTheDocument()
+  expect(within(card).getByText(/ten seconds from 1:20/)).toBeInTheDocument()
+  expect(vi.mocked(playClip)).toHaveBeenLastCalledWith('track:1:301', expect.objectContaining({ start_ms: 80_000 }), 10)
+  expect(within(card).getByText('Do you hear Hammond organ?')).toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('button', { name: 'No' }))
+  expect(await within(card).findByText('Last one: you said no, and the analysis had said yes.')).toBeInTheDocument()
+  expect(posted.find((p) => p.path === '/api/servers/1/sonic/instruments/Hammond%20organ/rounds/21')?.body).toEqual({ heard: false })
+  expect(await within(card).findByText('Where it said yes, you heard it in 3 of 4 (75%).')).toBeInTheDocument()
+  expect(within(card).getByText('Where it said no, you heard it in 1 of 2 (50%).')).toBeInTheDocument()
+  // Can't tell: another stretch, and no answer for this one.
+  fireEvent.click(within(card).getByRole('button', { name: 'Can’t tell' }))
+  await waitFor(() => expect(posted.filter((p) => p.path.endsWith('/rounds/next'))).toHaveLength(3))
+  expect(posted.filter((p) => p.path.endsWith('/rounds/21'))).toHaveLength(1)
 })

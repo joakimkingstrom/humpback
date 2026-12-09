@@ -6,6 +6,7 @@ export type SonicKind = 'effnet_track' | 'effnet' | 'clap'
 export type SonicTrack = Schemas['SonicRoundTrackOut']
 export type FollowRound = Schemas['SonicFollowRoundOut']
 export type HeavierRound = Schemas['SonicHeavierRoundOut']
+export type HearRound = Schemas['SonicHearRoundOut']
 
 /** How much of the library our own sonic analysis covers. */
 export function useSonicStatus(serverId: number | undefined) {
@@ -137,5 +138,55 @@ export function useInstrumentTracks(serverId: number, name: string | null) {
     queryFn: () =>
       unwrap(api.GET('/api/servers/{server_id}/sonic/instruments/{name}', { params: { path: { server_id: serverId, name: name! } } })),
     enabled: name !== null,
+  })
+}
+
+/** Is it there? Ten seconds of a track, to say whether an instrument is heard in (null:
+ * nothing left to ask about). */
+export function useNextHear(serverId: number, name: string) {
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/api/servers/{server_id}/sonic/instruments/{name}/rounds/next', {
+          params: { path: { server_id: serverId, name } },
+        }),
+      ),
+  })
+}
+
+/** Whether you heard it; the answer says what the analysis had made of the stretch. */
+export function useAnswerHear(serverId: number, name: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, heard }: { id: number; heard: boolean }) =>
+      unwrap(
+        api.POST('/api/servers/{server_id}/sonic/instruments/{name}/rounds/{round_id}', {
+          params: { path: { server_id: serverId, name, round_id: id } },
+          body: { heard },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, 'hear', name] }),
+  })
+}
+
+/** How often the analysis and you agree about an instrument, so far. */
+export function useHearResults(serverId: number, name: string | null) {
+  return useQuery({
+    queryKey: ['sonic', serverId, 'hear', name],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/servers/{server_id}/sonic/instruments/{name}/rounds', { params: { path: { server_id: serverId, name: name! } } }),
+      ),
+    enabled: name !== null,
+  })
+}
+
+/** Throw away your answers for an instrument. */
+export function useHearStartOver(serverId: number, name: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.DELETE('/api/servers/{server_id}/sonic/instruments/{name}/rounds', { params: { path: { server_id: serverId, name } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sonic', serverId, 'hear', name] }),
   })
 }

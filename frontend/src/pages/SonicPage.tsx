@@ -5,17 +5,22 @@ import { streamUrl, useLevels } from '../api/player'
 import {
   useAnswerFollow,
   useAnswerHeavier,
+  useAnswerHear,
   useFollowResults,
+  useHearResults,
+  useHearStartOver,
   useHeavierResults,
   useInstruments,
   useInstrumentTracks,
   useNextFollow,
+  useNextHear,
   useNextHeavier,
   useSonicCompare,
   useSonicStatus,
   useSoundCurves,
   useStartOver,
   type FollowRound,
+  type HearRound,
   type HeavierRound,
   type SonicDial,
   type SonicKind,
@@ -249,6 +254,7 @@ export function SonicPage() {
           <Heavier serverId={active.id} dial="heavy" />
           <Heavier serverId={active.id} dial="energy" />
           <Instruments serverId={active.id} />
+          <IsItThere serverId={active.id} />
         </>
       )}
     </div>
@@ -729,4 +735,167 @@ function Instruments({ serverId }: { serverId: number }) {
       )}
     </Card>
   )
+}
+
+/** Is it there? Ten seconds of a track and an instrument: say whether you hear it. The
+ * stretches are picked as contrasts (what the analysis is sure of, what's at the edge, where
+ * it hears other instruments, anywhere), and the answers say how often it's right. */
+function IsItThere({ serverId }: { serverId: number }) {
+  const instruments = useInstruments(serverId).data ?? []
+  const [picked, setPicked] = useState<string | null>(null)
+  const chosen = picked ?? instruments.find((i) => i.name === 'Hammond organ')?.name ?? instruments[0]?.name ?? null
+  if (chosen === null) return null
+  return (
+    <Card title="6. Is it there?">
+      <p className="mb-3 text-sm text-muted">
+        Ten seconds of a track: do you hear the instrument in them? It asks about stretches it’s sure of, stretches it’s in two minds about,
+        stretches where it hears another instrument, and stretches from anywhere, one from a track. Your answers say how often it’s right,
+        and are kept to teach it with.
+      </p>
+      <div className="space-y-3 text-sm">
+        <Select
+          label="Instrument to listen for"
+          value={chosen}
+          options={instruments.map((i) => ({ value: i.name, label: i.name }))}
+          onChange={(to) => {
+            stopAudio()
+            setPicked(to)
+          }}
+        />
+        <HearRounds key={chosen} serverId={serverId} instrument={chosen} />
+      </div>
+    </Card>
+  )
+}
+
+function HearRounds({ serverId, instrument }: { serverId: number; instrument: string }) {
+  const next = useNextHear(serverId, instrument)
+  const answer = useAnswerHear(serverId, instrument)
+  const startOver = useHearStartOver(serverId, instrument)
+  const results = useHearResults(serverId, instrument)
+  const [ask, dialog] = useConfirm()
+  const [round, setRound] = useState<HearRound | null>(null)
+  const [nothing, setNothing] = useState(false)
+  // What the analysis had made of the last stretch answered, and what you said.
+  const [last, setLast] = useState<{ heard: boolean; said: boolean } | null>(null)
+  const listen = (found: HearRound) => playFrom(serverId, found.track, found.start_ms, found.seconds)
+  const deal = () => {
+    stopAudio()
+    next.mutate(undefined, {
+      onSuccess: (found) => {
+        setRound(found ?? null)
+        setNothing(!found)
+        // (It plays at once: the press that asked for it lets it.)
+        if (found) listen(found)
+      },
+    })
+  }
+  const say = (heard: boolean) => {
+    if (!round) return
+    answer.mutate(
+      { id: round.id, heard },
+      {
+        onSuccess: ({ said }) => {
+          setLast({ heard, said })
+          deal()
+        },
+      },
+    )
+  }
+  const busy = answer.isPending || next.isPending
+  const tally = results.data
+  const answered = tally ? tally.said_yes + tally.said_no : 0
+  return (
+    <>
+      {next.isError && <Notice tone="error">{errorMessage(next.error)}</Notice>}
+      {answer.isError && <Notice tone="error">{errorMessage(answer.error)}</Notice>}
+      {nothing && <p className="text-muted">Nothing left to ask about: you’ve had a stretch of every analysed track.</p>}
+      {!round ? (
+        !nothing && (
+          <Button variant="primary" busy={next.isPending} onClick={deal}>
+            Start
+          </Button>
+        )
+      ) : (
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <PlayButton
+              serverId={serverId}
+              ratingKey={round.track.rating_key}
+              title={`these ten seconds of ${name(round.track)}`}
+              onPlay={() => listen(round)}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{name(round.track)}</p>
+              <p className="truncate text-xs text-muted">
+                {[round.track.album, `ten seconds from ${clock(round.start_ms)}`].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span>Do you hear {instrument}?</span>
+            <Button busy={busy} onClick={() => say(true)}>
+              Yes
+            </Button>
+            <Button busy={busy} onClick={() => say(false)}>
+              No
+            </Button>
+            {/* (Another stretch: the one left unanswered is dropped.) */}
+            <Button variant="ghost" busy={busy} onClick={deal}>
+              Can’t tell
+            </Button>
+          </div>
+        </div>
+      )}
+      {last && (
+        <p className="text-muted" role="status">
+          Last one: you said {last.heard ? 'yes' : 'no'}, and the analysis had said {last.said ? 'yes' : 'no'}.
+        </p>
+      )}
+      {tally && answered > 0 && (
+        <div className="space-y-1 border-t border-border pt-3">
+          <p>
+            Where it said yes, you heard it in {formatCount(tally.right_yes)} of {formatCount(tally.said_yes)}
+            {tally.said_yes > 0 && ` (${percent(tally.right_yes / tally.said_yes)})`}.
+          </p>
+          <p>
+            Where it said no, you heard it in {formatCount(tally.missed)} of {formatCount(tally.said_no)}
+            {tally.said_no > 0 && ` (${percent(tally.missed / tally.said_no)})`}.
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            busy={startOver.isPending}
+            onClick={() =>
+              ask({
+                title: 'Start over?',
+                body: `All your answers about ${instrument} are thrown away.`,
+                yes: 'Throw them away',
+                danger: true,
+                then: () =>
+                  startOver.mutate(undefined, {
+                    onSuccess: () => {
+                      stopAudio()
+                      setRound(null)
+                      setNothing(false)
+                      setLast(null)
+                    },
+                  }),
+              })
+            }
+          >
+            Start over
+          </Button>
+          {startOver.isError && <Notice tone="error">{errorMessage(startOver.error)}</Notice>}
+        </div>
+      )}
+      {dialog}
+    </>
+  )
+}
+
+/** A place in a track, as 1:20. */
+function clock(ms: number): string {
+  const s = Math.floor(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_compare, sonic_file, sonic_instruments, sonic_rounds
+from plekstender import sonic_compare, sonic_file, sonic_hear, sonic_instruments, sonic_rounds
 from plekstender.api.deps import DbDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
@@ -23,6 +23,10 @@ from plekstender.api.schemas import (
     SonicFollowResultOut,
     SonicFollowRoundOut,
     SonicGenreOut,
+    SonicHearAnswerIn,
+    SonicHearAnswerOut,
+    SonicHearResultOut,
+    SonicHearRoundOut,
     SonicHeavierPickIn,
     SonicHeavierResultOut,
     SonicHeavierRoundOut,
@@ -40,6 +44,7 @@ from plekstender.db.models import (
     Album,
     Artist,
     SonicFollowRound,
+    SonicHearRound,
     SonicHeavierRound,
     SonicImport,
     Track,
@@ -442,3 +447,80 @@ async def instrument_tracks(
         for key, share, along in found
         if key in known
     ]
+
+
+# --- is it there? ------------------------------------------------------------------------
+
+
+@router.post(
+    "/instruments/{name}/rounds/next",
+    response_model=SonicHearRoundOut | None,
+    dependencies=[ROUNDS],
+)
+async def hear_next(
+    server_id: int, name: str, db: DbDep, user: UserDep
+) -> SonicHearRoundOut | None:
+    """Ten seconds of a track to say whether the instrument is heard in (one left unanswered
+    is dropped); nothing when there's nothing left to ask about."""
+    us = await _owner(db, user, server_id)
+    for _ in range(3):
+        found = await sonic_hear.next_round(db, user.id, us.server_id, name)
+        if found is None:
+            return None
+        tracks = await _tracks(db, us.server_id, [found.rating_key])
+        if tracks:
+            return SonicHearRoundOut(
+                id=found.id,
+                track=tracks[0],
+                start_ms=found.at * sonic_hear.STRETCH_S * 1000,
+                seconds=sonic_hear.STRETCH_S,
+            )
+    return None
+
+
+@router.post("/instruments/{name}/rounds/{round_id}", response_model=SonicHearAnswerOut)
+async def hear_answer(
+    server_id: int, name: str, round_id: int, body: SonicHearAnswerIn, db: DbDep, user: UserDep
+) -> SonicHearAnswerOut:
+    """Whether you heard it there; the answer says what the analysis had made of it."""
+    us = await _owner(db, user, server_id)
+    found = await db.get(SonicHearRound, round_id)
+    if found is None or (found.user_id, found.server_id, found.name) != (
+        user.id,
+        us.server_id,
+        name,
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such round")
+    if found.heard is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already answered")
+    found.heard = body.heard
+    said = found.guess >= sonic_hear.SAYS_YES
+    await db.commit()
+    return SonicHearAnswerOut(said=said)
+
+
+@router.get("/instruments/{name}/rounds", response_model=SonicHearResultOut)
+async def hear_results(server_id: int, name: str, db: DbDep, user: UserDep) -> SonicHearResultOut:
+    """How often the analysis and you agree about an instrument, so far."""
+    us = await _owner(db, user, server_id)
+    tally = await sonic_hear.results(db, user.id, us.server_id, name)
+    return SonicHearResultOut(
+        said_yes=tally.said_yes,
+        right_yes=tally.right_yes,
+        said_no=tally.said_no,
+        missed=tally.missed,
+    )
+
+
+@router.delete("/instruments/{name}/rounds", status_code=status.HTTP_204_NO_CONTENT)
+async def hear_start_over(server_id: int, name: str, db: DbDep, user: UserDep) -> None:
+    """Throw away your answers for an instrument."""
+    us = await _owner(db, user, server_id)
+    await db.execute(
+        delete(SonicHearRound).where(
+            SonicHearRound.user_id == user.id,
+            SonicHearRound.server_id == us.server_id,
+            SonicHearRound.name == name,
+        )
+    )
+    await db.commit()
