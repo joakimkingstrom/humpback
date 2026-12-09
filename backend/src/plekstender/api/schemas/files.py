@@ -98,12 +98,25 @@ class DupeFileOut(BaseModel):
     album: str | None
     sidecars: list[str] = Field(description="Lyrics files next to it (moved with it).")
     keep: bool = Field(description="The suggested copy to keep.")
+    cutoff_hz: int | None = Field(
+        default=None,
+        description="How high its frequencies reach, from our own analysis (none when it "
+        "hasn't measured the file).",
+    )
+    notes: list[Literal["lossy_source", "less_dynamic", "clipped"]] = Field(
+        default_factory=list,
+        description="What's wrong with it by its sound: lossless but nothing up high (may be "
+        "made from a lossy file), less dynamic than another copy, clipped.",
+    )
 
 
 class DupeGroupOut(BaseModel):
     confirmed: bool = Field(description="Compared by sound: they're the same recording.")
     similarity: float | None = Field(description="How alike the least alike pair sounds (0-1).")
     files: list[DupeFileOut]
+    by_sound: bool = Field(
+        default=False, description="The copy to keep was chosen by how the copies sound, too."
+    )
 
 
 class DuplicatesOut(BaseModel):

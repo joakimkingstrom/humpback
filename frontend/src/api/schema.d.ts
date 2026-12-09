@@ -9640,6 +9640,16 @@ export interface components {
              * @description The suggested copy to keep.
              */
             keep: boolean;
+            /**
+             * Cutoff Hz
+             * @description How high its frequencies reach, from our own analysis (none when it hasn't measured the file).
+             */
+            cutoff_hz?: number | null;
+            /**
+             * Notes
+             * @description What's wrong with it by its sound: lossless but nothing up high (may be made from a lossy file), less dynamic than another copy, clipped.
+             */
+            notes?: ("lossy_source" | "less_dynamic" | "clipped")[];
         };
         /** DupeGroupOut */
         DupeGroupOut: {
@@ -9655,6 +9665,12 @@ export interface components {
             similarity: number | null;
             /** Files */
             files: components["schemas"]["DupeFileOut"][];
+            /**
+             * By Sound
+             * @description The copy to keep was chosen by how the copies sound, too.
+             * @default false
+             */
+            by_sound: boolean;
         };
         /** DuplicatesApplyIn */
         DuplicatesApplyIn: {

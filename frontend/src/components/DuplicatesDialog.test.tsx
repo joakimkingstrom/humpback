@@ -121,6 +121,22 @@ it('suggests the copy to keep, leaves unchecked groups alone, and moves the rest
   expect(await post[0].clone().json()).toEqual({ remove: [2, 3] })
 })
 
+it('says what’s wrong with a copy by its sound, and that the suggestion goes by it', async () => {
+  const by = found(new Date().toISOString())
+  Object.assign(by.groups[0], {
+    by_sound: true,
+    files: [
+      file(1, 'a/Paranoid Android.flac', { cutoff_hz: 16_120, notes: ['lossy_source', 'clipped'] }),
+      file(2, 'b/Paranoid Android.mp3', { format: 'mp3', kbps: 320, keep: true, cutoff_hz: 20_200, notes: [] }),
+    ],
+  })
+  latest = by
+  renderDialog()
+  expect(await screen.findByText('Nothing above 16.1 kHz: may have been made from a lossy file · Clipped')).toBeInTheDocument()
+  expect(screen.getByText(/MP3 · 320 kbps .* suggested, by how they sound/)).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: /Keep b\/Paranoid Android\.mp3/ })).toBeChecked()
+})
+
 it('offers a new check when the last one is old, and shows its progress', async () => {
   latest = found('2026-01-01T00:00:00Z')
   renderDialog()

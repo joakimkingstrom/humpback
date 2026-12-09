@@ -7,6 +7,11 @@ the like don't matter), and about the same length. Each candidate is then finger
 only files that sound the same stay together. Without fpcalc, groups are shown as
 "not checked by sound".
 
+Which copy to keep goes by the files (lossless, bitrate) and, when our own sonic analysis has
+measured every copy in a group, by how they sound: how high the frequencies reach (a FLAC
+made from an MP3 stops where the MP3 did), how dynamic each is (a remaster squashed louder
+has less), and clipping.
+
 Removing duplicates moves them (and their lyrics files) into a hidden folder in the music
 folder, `.plekstender-duplicates`, keeping their paths. Plex and Plekstender's scans don't
 look in hidden folders. It's an edit like renaming: undo moves them back.
@@ -28,7 +33,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import acoustid
 from plekstender.config import Settings
-from plekstender.db.models import FileFingerprint, FileScan, MediaFile, PlexServer
+from plekstender.db.models import (
+    FileFingerprint,
+    FileScan,
+    MediaFile,
+    PlexServer,
+    TrackAnalysis,
+)
 from plekstender.jobs import JobStopped, check_stop
 from plekstender.sync.parse import normalise_artist, normalise_title
 from plekstender.tags.lyrics_kinds import SIDECARS, sidecar_path
@@ -137,19 +148,100 @@ def kbps(media: MediaFile) -> int | None:
     return round(media.size * 8 / media.duration_ms)
 
 
-def best(files: list[MediaFile]) -> MediaFile:
+# What the analysis measured (analyser/FORMAT.md). A lossless file that reaches no higher
+# than this may have been made from a lossy one: of the FLACs at 44.1 kHz on the test
+# library, 97% reach higher, and most MP3s stop between 18.5 and 20.5 kHz.
+LOSSY_BELOW_HZ = 20_500
+# A copy "reaches as high" within this of the group's best, and is "as dynamic" within this
+# many dB of the group's best crest (peak over average level).
+REACH_SLACK_HZ = 1000
+DYNAMIC_SLACK_DB = 2.0
+# From this share of samples at full scale, a copy is clipped (one FLAC in ten has a
+# fifth of this, one in a hundred five times it).
+CLIPPED = 0.002
+
+
+@dataclass(frozen=True)
+class Sound:
+    """What our own analysis measured of a file."""
+
+    cutoff_hz: float
+    crest_db: float
+    clipped_share: float
+
+
+def notes(media: MediaFile, sound: Sound | None, group: list[Sound]) -> list[str]:
+    """What's wrong with a copy, by its sound: "lossy_source" (lossless, but nothing up
+    high), "less_dynamic" (than the group's most dynamic copy), "clipped"."""
+    if sound is None:
+        return []
+    out = []
+    if (media.format or "") in LOSSLESS and sound.cutoff_hz < LOSSY_BELOW_HZ:
+        out.append("lossy_source")
+    if group and sound.crest_db < max(s.crest_db for s in group) - DYNAMIC_SLACK_DB:
+        out.append("less_dynamic")
+    if sound.clipped_share >= CLIPPED:
+        out.append("clipped")
+    return out
+
+
+def best(files: list[MediaFile], sounds: dict[int, Sound] | None = None) -> MediaFile:
     """The copy to keep: lossless first, then the higher bitrate, then one Plex knows and
-    with a MusicBrainz ID, then the shorter path."""
+    with a MusicBrainz ID, then the shorter path.
+
+    When every copy has been measured (`sounds`, by file id), the sound comes first: a copy
+    that reaches as high as any of them, then lossless, then one as dynamic as any, then
+    one that isn't clipped; the rest as above. So a FLAC made from an MP3 loses to a better
+    MP3, and a remaster squashed louder loses to the original."""
+    heard = sounds if sounds and all(f.id in sounds for f in files) else None
+    top = max(heard[f.id].cutoff_hz for f in files) if heard else 0.0
+    most = max(heard[f.id].crest_db for f in files) if heard else 0.0
+
+    def by_sound(f: MediaFile, first: bool) -> tuple[bool, ...]:
+        if not heard:
+            return ()
+        s = heard[f.id]
+        if first:
+            return (s.cutoff_hz >= top - REACH_SLACK_HZ,)
+        return (s.crest_db >= most - DYNAMIC_SLACK_DB, s.clipped_share < CLIPPED)
+
     return max(
         files,
         key=lambda f: (
+            *by_sound(f, True),
             (f.format or "") in LOSSLESS,
+            *by_sound(f, False),
             kbps(f) or 0,
             f.rating_key is not None,
             bool((f.tags or {}).get("musicbrainz_trackid")),
             -len(f.path),
         ),
     )
+
+
+async def sounds_of(db: AsyncSession, server_id: int, files: list[MediaFile]) -> dict[int, Sound]:
+    """What the analysis measured of each file Plex knows, by file id (none for a file not
+    analysed, or analysed before these were measured)."""
+    by_key = {f.rating_key: f.id for f in files if f.rating_key is not None}
+    out: dict[int, Sound] = {}
+    keys = list(by_key)
+    for start in range(0, len(keys), 20_000):
+        rows = await db.execute(
+            select(TrackAnalysis.rating_key, TrackAnalysis.measures).where(
+                TrackAnalysis.server_id == server_id,
+                TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
+            )
+        )
+        for key, measures in rows:
+            try:
+                out[by_key[key]] = Sound(
+                    cutoff_hz=float(measures["cutoff_hz"]),
+                    crest_db=float(measures["crest_db"]),
+                    clipped_share=float(measures["clipped_share"]),
+                )
+            except KeyError, TypeError, ValueError:
+                continue
+    return out
 
 
 @dataclass
@@ -166,6 +258,10 @@ class DupeFile:
     album: str | None
     sidecars: list[str]
     keep: bool
+    # From our own analysis, when it has measured the file: how high its frequencies reach,
+    # and what's wrong with it by its sound (see `notes`).
+    cutoff_hz: int | None = None
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -173,6 +269,7 @@ class DupeGroup:
     confirmed: bool  # the files sound the same (fingerprints compared)
     similarity: float | None  # the least alike pair
     files: list[DupeFile] = field(default_factory=list)
+    by_sound: bool = False  # the copy to keep was chosen by how the copies sound, too
 
 
 def _sidecars(root: Path, path: str) -> list[str]:
@@ -278,6 +375,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
             await db.commit()
             if problem:
                 break
+        sounds = await sounds_of(db, job.server_id, todo)
         result: list[DupeGroup] = []
         for group in groups:
             found_groups: list[tuple[list[MediaFile], float | None]]
@@ -286,7 +384,8 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
             else:
                 found_groups = list(_confirm(group, prints))
             for members, score in found_groups:
-                keep = best(members)
+                keep = best(members, sounds)
+                heard = [sounds[f.id] for f in members if f.id in sounds]
                 described = []
                 for f in sorted(members, key=lambda f: f.path):
                     tags = f.tags or {}
@@ -304,6 +403,8 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
                             album=tags.get("album"),
                             sidecars=await asyncio.to_thread(_sidecars, root, f.path),
                             keep=f.id == keep.id,
+                            cutoff_hz=round(sounds[f.id].cutoff_hz) if f.id in sounds else None,
+                            notes=notes(f, sounds.get(f.id), heard),
                         )
                     )
                 result.append(
@@ -311,6 +412,7 @@ async def run_duplicates(db: AsyncSession, settings: Settings, job_id: int) -> N
                         confirmed=score is not None,
                         similarity=round(score, 3) if score is not None else None,
                         files=described,
+                        by_sound=len(heard) == len(members),
                     )
                 )
         result.sort(key=lambda g: (not g.confirmed, g.files[0].artist or "", g.files[0].path))
