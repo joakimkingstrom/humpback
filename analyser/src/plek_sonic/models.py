@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import onnx
 import onnxruntime as ort
 
 from plek_sonic import mel
@@ -149,12 +150,21 @@ def fetch(files: tuple[File, ...], folder: Path, *, say: bool = True) -> None:
 ort.disable_telemetry_events()
 
 
-def _session(path: Path, threads: int) -> ort.InferenceSession:
+def _session(path: Path, threads: int, *, any_count: bool = False) -> ort.InferenceSession:
+    """`any_count`: the model was saved for exactly so many patches at a time; open it to
+    take any number. (Each patch goes through on its own, so the answers are the same.)"""
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads
     options.inter_op_num_threads = 1
     options.log_severity_level = 3
-    return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+    model: str | bytes = str(path)
+    if any_count:
+        graph = onnx.load(str(path))
+        for value in [*graph.graph.input, *graph.graph.output]:
+            value.type.tensor_type.shape.dim[0].dim_param = "patches"
+        del graph.graph.value_info[:]
+        model = graph.SerializeToString()
+    return ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
 
 
 @dataclass
@@ -182,7 +192,7 @@ class Analyser:
         if download:
             fetch(ANALYSIS_FILES, self.folder)
         self._effnet = _session(self.folder / f"{EFFNET}.onnx", threads)
-        self._track = _session(self.folder / f"{EFFNET_TRACK}.onnx", threads)
+        self._track = _session(self.folder / f"{EFFNET_TRACK}.onnx", threads, any_count=True)
         self._heads = [
             (name, _session(self.folder / f"{stem}-discogs-effnet-1.onnx", threads), column)
             for name, stem, column in HEADS
@@ -215,9 +225,7 @@ class Analyser:
                 )
                 styles.append(activations)
                 embeddings.append(embedding)
-            # The track network takes exactly 64 patches: fill up by repeating, and drop them.
-            full = np.resize(batch, (64, PATCH, mel.EFFNET_BANDS)) if len(batch) < 64 else batch
-            tracks.append(self._track.run(None, {"melspectrogram": full})[0][: len(batch)])
+            tracks.append(self._track.run(None, {"melspectrogram": batch})[0])
         every = np.concatenate(embeddings)
         values = {}
         for name, session, column in self._heads:
