@@ -11,7 +11,9 @@ far apart). The Plex DJs, as Plexamp has them:
 - contempo: a track from the same era (its album's year, give or take two) after each;
 - groupie: another track by the same artist after each.
 
-The tracks come from Plex's sonic analysis (nearest and the sonic path) and the mirrored
+The tracks come from Plex's sonic analysis (nearest and the sonic path), or from our own
+where the person has chosen that and the track has been analysed
+(plekstender.player.own_ears), and the mirrored
 library, only those the person's own Plex account can see; spread out (plekstender.player.variety):
 not always the very closest, what was heard lately less likely, artists already in the queue
 less likely, and hits not overwhelming the rest.
@@ -30,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender.api.schemas import GuestDj, RadioSong
 from plekstender.db.models import Album, Track, UserItemState, UserServer
+from plekstender.player.own_ears import OwnEars
 from plekstender.player.variety import along, closest, draw, heard_lately, popularity_weight
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
@@ -60,8 +63,11 @@ def evenly(items: Sequence[int], n: int) -> list[int]:
     return [items[round((i + 1) * len(items) / (n + 1)) - 1] for i in range(n)]
 
 
-async def nearest(client: PlexServerClient, key: int) -> list[int]:
-    """The tracks that sound most like one, closest first (Plex's sonic analysis)."""
+async def nearest(client: PlexServerClient, key: int, own: OwnEars | None = None) -> list[int]:
+    """The tracks that sound most like one, closest first: by our own analysis when that's
+    asked for (`own`) and the track has one, else by Plex's."""
+    if own is not None and (ours := await own.nearest(key)):
+        return ours
     try:
         items = await client.nearest(key, limit=40)
     except PlexError:
@@ -76,9 +82,17 @@ async def nearest(client: PlexServerClient, key: int) -> list[int]:
 
 
 async def sonic_path(
-    client: PlexServerClient, db: AsyncSession, us: UserServer, start: int, end: int
+    client: PlexServerClient,
+    db: AsyncSession,
+    us: UserServer,
+    start: int,
+    end: int,
+    own: OwnEars | None = None,
 ) -> list[int]:
-    """The tracks on Plex's sonic path from one to the other (the two left out)."""
+    """The tracks on the sonic path from one to the other (the two left out): our own when
+    that's asked for (`own`) and both have been analysed, else Plex's."""
+    if own is not None and (ours := await own.path(start, end)) is not None:
+        return ours
     song = await db.get(Track, (us.server_id, start))
     if song is None:
         return []
@@ -157,6 +171,7 @@ async def guest_songs(
     avoid: Sequence[int],
     rng: random.Random | None = None,
     bridge: tuple[int, int] = (0, 5),
+    own: OwnEars | None = None,
 ) -> DjAnswer:
     """The DJ's tracks to go right after `after` (one of yours that just started). `bridge`:
     the most and fewest the bridge puts in (the person's setting)."""
@@ -188,15 +203,15 @@ async def guest_songs(
         if next_key is None:
             if dj == "bridge":
                 return DjAnswer([])
-            further = (await nearest(client, after))[FURTHER]
+            further = (await nearest(client, after, own))[FURTHER]
             found = await _tracks(db, us, user_id, further)
             pick = draw(
                 [found[k][0] for k in further if k in found and fresh(found[k][0])], weight, rng
             )
             return DjAnswer([_song(pick)] if pick else [])
-        if dj == "bridge" and next_key in await nearest(client, after):
+        if dj == "bridge" and next_key in await nearest(client, after, own):
             return DjAnswer(close=True)  # (close enough: no bridge needed)
-        path = await sonic_path(client, db, us, after, next_key)
+        path = await sonic_path(client, db, us, after, next_key, own)
         found = await _tracks(db, us, user_id, path)
         on = [found[k][0] for k in path if k in found and fresh(found[k][0])]
         if dj == "bridge":
@@ -208,7 +223,7 @@ async def guest_songs(
         return DjAnswer([_song(t) for t in along(on, n, weight, rng)])
 
     if dj in ("gemini", "freeze"):
-        near = await nearest(client, after)
+        near = await nearest(client, after, own)
         found = await _tracks(db, us, user_id, near)
         picks = [found[k][0] for k in near if k in found and fresh(found[k][0])]
         return DjAnswer(
@@ -231,7 +246,7 @@ async def guest_songs(
     # contempo: from the same era, preferably one that sounds like it, else any.
     if year is None:
         return DjAnswer([])
-    near = await nearest(client, after)
+    near = await nearest(client, after, own)
     found = await _tracks(db, us, user_id, near)
     close = [
         found[k][0]

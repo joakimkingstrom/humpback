@@ -570,6 +570,20 @@ function Radios() {
               onChange={(n) => put({ radio_degrees: Number(n) })}
             />
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>
+              <span className="block font-medium">Go by Plekstender's own analysis (beta)</span>
+              <span className="block text-muted">
+                The DJs and stations pick what sounds alike, and what lies between two tracks, from Plekstender's own analysis of the sound
+                in place of Plex's. Only for tracks it has analysed; Plex's for the rest.
+              </span>
+            </span>
+            <Switch
+              on={settings.own_ears ?? false}
+              onChange={(own_ears) => put({ own_ears })}
+              label="Go by Plekstender's own analysis (beta)"
+            />
+          </div>
         </div>
       </Card>
       <Card title="The bridge DJ">

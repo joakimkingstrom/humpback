@@ -5,7 +5,8 @@ artist, an album or a song and on from there), leaves out what it's told to, lea
 dials say (the playlist builder's dials, the same weights), and has a DJ:
 
 - none: each song is drawn mostly from those that sound like the one before (Plex's sonic
-  analysis), now and then from anywhere in the source, so it flows but still moves;
+  analysis, or our own: plekstender.player.own_ears), now and then from anywhere in the
+  source, so it flows but still moves;
 - the bridge: as that, and when the next song is far from the one before, a few songs from
   the sonic path between them lead the way (1-2 when they're fairly close, up to 5 when
   far apart);
@@ -52,6 +53,7 @@ from plekstender.player.guest_dj import (
     sonic_path,
 )
 from plekstender.player.mixing import Mix, follows, mixes
+from plekstender.player.own_ears import OwnEars
 from plekstender.player.variety import along, closest, heard_lately
 from plekstender.playlists.builder import Song, add_sound, matching_songs, weights
 from plekstender.playlists.definition import Definition, Dials
@@ -172,6 +174,7 @@ async def next_songs(
     elapsed_s: int = 0,
     rng: random.Random | None = None,
     bridge: tuple[int, int] = (0, 5),
+    own: OwnEars | None = None,
 ) -> list[RadioSong]:
     """The next `count` songs for the station (more when the DJ adds songs to lead the way;
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
@@ -248,7 +251,7 @@ async def next_songs(
                 [s for s in _seeds(spec, allowed) if fresh(s, set())], dials, rng, lately
             )
         elif spec.dj != "stretch":  # (a stretch goes anywhere: its path leads there)
-            near_keys = await nearest(client, prev)
+            near_keys = await nearest(client, prev, own)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
                 pick = _choose(near, dials, rng, lately, last, mix)
@@ -261,7 +264,7 @@ async def next_songs(
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
         if prev is not None and (spec.dj == "stretch" or (spec.dj == "bridge" and far)):
-            path = await sonic_path(client, db, us, prev, pick.rating_key)
+            path = await sonic_path(client, db, us, prev, pick.rating_key, own)
             on = [by_key[k] for k in path if k in by_key]
             n = (
                 bridge_length(len(on), *bridge)
@@ -276,7 +279,7 @@ async def next_songs(
         if spec.dj in ("gemini", "freeze"):
             near_pick = [
                 by_key[k]
-                for k in await nearest(client, pick.rating_key)
+                for k in await nearest(client, pick.rating_key, own)
                 if k in by_key and fresh(by_key[k], set())
             ]
             for song in closest(near_pick, 1 if spec.dj == "gemini" else FREEZE, heard, rng):

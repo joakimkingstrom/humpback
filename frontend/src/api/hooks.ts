@@ -260,6 +260,7 @@ const DEFAULT_PLAYER: PlayerSettings = {
   autoplay_recent: false,
   radio_degrees: 2,
   sound_curve: false,
+  own_ears: false,
   moar_mode: 'artist',
   moar_pick: 0.5,
   bridge_min: 0,

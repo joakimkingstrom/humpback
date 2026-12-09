@@ -238,3 +238,41 @@ async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     out = (await owner.get(url, params={"depth": 1})).json()
     assert (out["by"], out["tracks"], out["overlap"]) == ("effnet_track", 2, 0.5)
     assert (await owner.get(url, params={"by": "effnet"})).json()["tracks"] == 0
+
+
+# Two far apart (300 and 303), two on the way between them (301 nearer the first, 304 nearer
+# the second), and two that sound like neither.
+ON_THE_WAY = {
+    300: [1, 0, 0, 0],
+    301: [0.8, 0.3, 0, 0],
+    304: [0.3, 0.8, 0, 0],
+    303: [0, 1, 0, 0],
+    302: [0, 0, 1, 0],
+    305: [0, 0, 0, 1],
+}
+
+
+async def test_the_way_between_two(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """Our own sonic path: the tracks between two, in order, without what's like neither."""
+    await owner_with_library(app, plex)
+    server_id = await _folder()
+    path = tmp_path / "sonic.db"
+    results_file(path, ON_THE_WAY)
+    assert await _read(path) == {server_id: 6}
+    data = get_settings().data_dir
+
+    def audio(key: int) -> str:
+        return f"flac-md5:{key:032x}"
+
+    assert sonic_file.between(data, "effnet_track", audio(300), audio(303)) == [
+        audio(301),
+        audio(304),
+    ]
+    assert sonic_file.between(data, "effnet_track", audio(303), audio(300)) == [
+        audio(304),
+        audio(301),
+    ]
+    # Two that sound alike have nothing between them; a track that isn't there has no path.
+    assert sonic_file.between(data, "effnet_track", audio(300), audio(301)) == []
+    assert sonic_file.between(data, "effnet_track", audio(300), audio(999)) is None
+    assert sonic_file.between(data, "nothing", audio(300), audio(303)) is None

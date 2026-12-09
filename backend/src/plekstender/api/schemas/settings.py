@@ -221,6 +221,12 @@ class PlayerSettings(BaseModel):
         "our own analysis: how wide its bars are is how heavy, their colour how energetic. Off: "
         "the loudness curve alone. Only for tracks that have been analysed.",
     )
+    own_ears: bool = Field(
+        default=False,
+        description="Beta. The DJs and stations go by our own analysis of the sound in place "
+        "of Plex's (which tracks sound like one, and the path between two), for the tracks "
+        "that have been analysed; Plex's for the rest.",
+    )
     moar_mode: Literal["artist", "alike"] = Field(
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",
