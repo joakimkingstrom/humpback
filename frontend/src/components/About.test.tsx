@@ -61,6 +61,20 @@ beforeEach(() => {
           user_rating: null,
           plays: 0,
         })
+      if (url.pathname === '/api/servers/1/sonic/tracks/500')
+        return json({
+          audio_id: 'flac-md5:1',
+          measures: { key: 'A', mode: 'minor', key_strength: 0.8, tempo_bpm: 119.6, tempo_strength: 0.4 },
+          styles: [
+            { style: 'Jazz---Cool Jazz', score: 0.6 },
+            { style: 'Rock---Doom Metal', score: 0.01 },
+          ],
+          heavy: -0.8,
+          energy: null,
+          curves: {},
+          instruments: [{ name: 'Trumpet', share: 0.5, along: '0099' }],
+        })
+      if (url.pathname.startsWith('/api/servers/1/sonic/tracks/')) return new Response('{}', { status: 404 })
       return json({})
     }),
   )
@@ -90,4 +104,22 @@ it('is about a compilation track’s own artist, not Various Artists', async () 
 it('stays with the album’s artist when the track’s own isn’t in the library', async () => {
   show(item({ artist: 'Somebody Unknown' }))
   expect(await screen.findByRole('button', { name: 'Various Artists' })).toBeTruthy()
+})
+
+it('says how the track sounds, once it has been analysed', async () => {
+  show(item({}))
+  const sound = await screen.findByRole('region', { name: 'The sound' })
+  expect(sound.textContent).toContain('KeyA minor')
+  expect(sound.textContent).toContain('Tempo120 BPM')
+  expect(sound.textContent).toContain('HeavinessVery soft')
+  expect(sound.textContent).not.toContain('Energy')
+  expect(sound.textContent).toContain('Sounds likeCool Jazz')
+  expect(sound.textContent).not.toContain('Doom Metal')
+  expect(screen.getByRole('img', { name: 'Where Trumpet is heard along the track' }).children).toHaveLength(4)
+})
+
+it('says nothing of the sound of a track that hasn’t been', async () => {
+  show(item({ rating_key: 501 }))
+  expect(await screen.findByText('An American trumpeter.')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'The sound' })).toBeNull()
 })

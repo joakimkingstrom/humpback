@@ -17228,6 +17228,18 @@ export interface components {
              */
             differences: string[];
         };
+        /**
+         * TrackInstrumentOut
+         * @description An instrument the analysis hears in a track.
+         */
+        TrackInstrumentOut: {
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+            /** Along */
+            along: string;
+        };
         /** TrackListPage */
         TrackListPage: {
             /** Items */
@@ -17415,6 +17427,11 @@ export interface components {
             curves: {
                 [key: string]: string;
             };
+            /**
+             * Instruments
+             * @default []
+             */
+            instruments: components["schemas"]["TrackInstrumentOut"][];
         };
         /** TrackStyleOut */
         TrackStyleOut: {

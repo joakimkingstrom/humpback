@@ -12,6 +12,7 @@ import { closeNowPlaying } from '../player/nowPlaying'
 import { menuProps } from '../player/quickMenu'
 import { OutsideArtist } from './QuickMenu'
 import { pillClass } from './looks'
+import { TrackSound } from './TrackSound'
 
 /** About (the artist, the album) and the lyrics following the song: in now playing's panel,
  * and in the panel beside the page. */
@@ -177,6 +178,7 @@ export function About({ serverId, item }: { serverId: number; item: QueueItem })
           </p>
         </section>
       )}
+      <TrackSound key={item.rating_key} serverId={serverId} ratingKey={item.rating_key} />
       {a && a.similar.length > 0 && (
         <section className="relative">
           <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Similar</h4>

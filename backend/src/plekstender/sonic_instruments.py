@@ -178,6 +178,23 @@ async def having(db: AsyncSession, server_id: int, name: str, much: int) -> dict
     return {int(key): float(share) for key, share in rows}
 
 
+async def in_track(
+    db: AsyncSession, server_id: int, audio_id: str, count: int = 6
+) -> list[tuple[str, float, str]]:
+    """The instruments a track has (HAS or more of it): (name, share, along), the most first."""
+    rows = await db.execute(
+        select(TrackInstrument.name, TrackInstrument.share, TrackInstrument.along)
+        .where(
+            TrackInstrument.server_id == server_id,
+            TrackInstrument.audio_id == audio_id,
+            TrackInstrument.share >= HAS,
+        )
+        .order_by(TrackInstrument.share.desc(), TrackInstrument.peak.desc())
+        .limit(count)
+    )
+    return [(name, float(share), along) for name, share, along in rows]
+
+
 async def tracks(
     db: AsyncSession, server_id: int, name: str, count: int
 ) -> list[tuple[int, float, str]]:

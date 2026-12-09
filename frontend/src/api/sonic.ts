@@ -122,6 +122,21 @@ export function useSoundCurves(serverId: number | null | undefined, ratingKey: n
   }).data
 }
 
+/** What the analysis worked out about a track (nothing when it hasn't been analysed). */
+export function useTrackSound(serverId: number, ratingKey: number) {
+  return useQuery({
+    queryKey: ['sonic', serverId, 'track', ratingKey],
+    queryFn: async () => {
+      const found = await api.GET('/api/servers/{server_id}/sonic/tracks/{rating_key}', {
+        params: { path: { server_id: serverId, rating_key: ratingKey } },
+      })
+      return found.data ?? null
+    },
+    staleTime: 60 * 60_000,
+    retry: false,
+  }).data
+}
+
 /** The instruments the analysis listens for, and how many tracks it hears each in. */
 export function useInstruments(serverId: number) {
   return useQuery({
