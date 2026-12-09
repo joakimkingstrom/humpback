@@ -49,6 +49,7 @@ from plekstender.history.plex_capture import capture_plays
 from plekstender.history.scrobblers import submit_targets
 from plekstender.history.sessions import POLLS_PER_RUN, attach_sessions, watch
 from plekstender.job_list import close_abandoned
+from plekstender.own_client import CONNECTION as OWN
 from plekstender.player.transcode import trim_cache as trim_transcodes
 from plekstender.playlists.service import build as build_playlist_in_plex
 from plekstender.plex_images import trim_cache as trim_images
@@ -345,7 +346,11 @@ async def schedule_due_syncs(now: dt.datetime | None = None) -> dict[str, int]:
     queued: dict[str, int] = {"full": 0, "incremental": 0}
     async with get_sessionmaker()() as db:
         settings = await get_library_settings(db)
-        connections = [us for us in await db.scalars(select(UserServer)) if us.music_section_keys]
+        connections = [
+            us
+            for us in await db.scalars(select(UserServer))
+            if us.music_section_keys and us.connection_kind != OWN
+        ]
         if not connections:
             return queued
         ids = [us.id for us in connections]
@@ -465,7 +470,11 @@ async def capture_connections(db: AsyncSession) -> list[UserServer]:
     used when the owner has connected. Otherwise each user's own connection is read. A
     connection waits until its libraries have had a full sync (names come from there).
     """
-    connections = [us for us in await db.scalars(select(UserServer)) if us.music_section_keys]
+    connections = [
+        us
+        for us in await db.scalars(select(UserServer))
+        if us.music_section_keys and us.connection_kind != OWN
+    ]
     synced: dict[int, set[str]] = {}
     for row in await db.scalars(
         select(UserSectionSync).where(UserSectionSync.last_full_sync_at.is_not(None))

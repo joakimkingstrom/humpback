@@ -2,10 +2,23 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
-import { useAvailableServers, useConnectServer, useDisconnectServer, useSections, useSelectSections, useServers } from '../api/hooks'
-import { SyncPanel } from '../components/library'
+import {
+  useAvailableServers,
+  useConnectServer,
+  useDisconnectServer,
+  useMe,
+  useOwnLibrary,
+  useReadOwnLibrary,
+  useSections,
+  useSelectSections,
+  useServers,
+} from '../api/hooks'
+import { formatRelative } from '../format'
+import { fieldClass } from '../components/looks'
+import { CountTiles, SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
+import { Select } from '../components/Select'
 
 const KIND_LABEL: Record<string, string> = {
   local: 'Local network',
@@ -116,6 +129,118 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   )
 }
 
+type CoverPx = NonNullable<Schemas['OwnLibraryIn']['cover_px']>
+const COVER_SIZES: { value: CoverPx; label: string }[] = [
+  { value: 600, label: '600 pixels' },
+  { value: 1000, label: '1000 pixels' },
+  { value: 1500, label: '1500 pixels' },
+  { value: 2000, label: '2000 pixels' },
+  { value: 3000, label: '3000 pixels' },
+  { value: 0, label: 'As large as they are' },
+]
+
+/** Plekstender's own library: the music folder's files, by their tags, with no Plex in
+ * between. An admin points it at the folder and has it read; everyone here sees it. */
+function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
+  const admin = Boolean(useMe().data?.is_admin)
+  const library = useOwnLibrary(admin)
+  const read = useReadOwnLibrary()
+  const [folder, setFolder] = useState<string | null>(null)
+  if (!admin)
+    return server ? (
+      <Card title={server.name}>
+        <p className="text-sm text-muted">Read from this server&rsquo;s music folder. Everyone here sees it.</p>
+      </Card>
+    ) : null
+  const now = library.data
+  const typed = (folder ?? now?.folder ?? '/music').trim()
+  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
+  return (
+    <Card
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {now?.name ?? 'Your music'}
+          <Badge>Plekstender&rsquo;s own</Badge>
+        </span>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-muted">
+          A library read straight from the music folder, by the files&rsquo; tags, with no Plex in between. Everyone here sees it. For now
+          it can be looked through; playing it comes next.
+        </p>
+        {library.isPending ? (
+          <Spinner small />
+        ) : library.isError ? (
+          <Notice tone="error">{errorMessage(library.error)}</Notice>
+        ) : (
+          <>
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                read.mutate(typed === now?.folder ? null : { folder: typed })
+              }}
+            >
+              <label className="min-w-0 flex-1">
+                <span className="mb-1 block text-sm font-medium">The music folder, as the worker sees it</span>
+                <input
+                  type="text"
+                  value={folder ?? now?.folder ?? '/music'}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(e) => setFolder(e.target.value)}
+                  className={`w-full font-mono ${fieldClass}`}
+                />
+              </label>
+              <Button type="submit" variant="primary" disabled={!typed.startsWith('/') || typed.length < 2} busy={read.isPending || busy}>
+                {!now?.folder ? 'Read the folder' : typed === now.folder ? 'Read it again' : 'Use this folder'}
+              </Button>
+            </form>
+            {busy ? (
+              <p className="text-sm text-muted">Reading the folder: the library fills in as it goes, and this page follows.</p>
+            ) : now?.scan_status === 'failed' ? (
+              <Notice tone="error">The folder couldn&rsquo;t be read: {now.scan_error ?? 'unknown error'}</Notice>
+            ) : now?.scanned_at ? (
+              <p className="text-sm text-muted">Read {formatRelative(now.scanned_at)}.</p>
+            ) : null}
+            {now && now.tracks > 0 && (
+              <CountTiles
+                counts={[
+                  ['Artists', now.artists],
+                  ['Albums', now.albums],
+                  ['Tracks', now.tracks],
+                ]}
+              />
+            )}
+            {now?.folder && (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span id="own-cover-size">
+                  <span className="block font-medium">Covers kept at</span>
+                  <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
+                </span>
+                {busy ? (
+                  // (Changed once the folder's been read: the scan under way makes them.)
+                  <span className="text-muted">{COVER_SIZES.find((s) => s.value === now.cover_px)?.label}</span>
+                ) : (
+                  <Select
+                    value={(now.cover_px ?? 1000) as CoverPx}
+                    options={COVER_SIZES}
+                    onChange={(cover_px) => read.mutate({ folder: now.folder!, cover_px })}
+                    labelledBy="own-cover-size"
+                    size="sm"
+                  />
+                )}
+              </div>
+            )}
+            {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+          </>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function AvailableServers() {
   const available = useAvailableServers()
   const connect = useConnectServer()
@@ -183,9 +308,12 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
         <div className="space-y-4">
           {servers.isPending && <Spinner />}
           {servers.isError && <Notice tone="error">{errorMessage(servers.error)}</Notice>}
-          {servers.data?.map((server) => (
-            <ConnectedServer key={server.id} server={server} />
-          ))}
+          {servers.data
+            ?.filter((server) => server.kind !== 'own')
+            .map((server) => (
+              <ConnectedServer key={server.id} server={server} />
+            ))}
+          {servers.data && <OwnLibrary server={servers.data.find((server) => server.kind === 'own')} />}
         </div>
         <Card title="Your Plex servers">
           <AvailableServers />

@@ -30,6 +30,7 @@ FRONT = 3  # the picture type for a front cover (ID3 / FLAC)
 MAX_PX = 1000
 MAX_BYTES = 500_000
 THUMB_PX = 300
+COVER_PX = 1000  # the bigger copy kept for a library of our own, unless another size is chosen
 
 
 class PictureError(Exception):
@@ -302,8 +303,37 @@ def thumbnail(data_dir: Path, data: bytes, digest: str | None = None) -> str:
     return digest
 
 
+def cover_file(data_dir: Path, digest: str) -> Path:
+    return data_dir / "covers" / digest[:2] / f"{digest}.jpg"
+
+
+def keep_cover(data_dir: Path, data: bytes, digest: str, px: int = COVER_PX) -> bool:
+    """Keep a bigger JPEG of a picture, for where a cover is shown large: at most `px` on its
+    longest side (0: as large as the picture is; never enlarged), at the best quality.
+    Replaces the one kept before. Whether it could be made."""
+    try:
+        made = prepare(data, px or 100_000, 100_000_000)
+    except PictureError:
+        return False
+    path = cover_file(data_dir, digest)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_whole(path, made)
+    return True
+
+
 def thumbnail_path(data_dir: Path, digest: str) -> Path | None:
     if len(digest) != 40 or not all(c in "0123456789abcdef" for c in digest):
         return None
     path = data_dir / "thumbs" / digest[:2] / f"{digest}.jpg"
     return path if path.exists() else None
+
+
+def cover_path(data_dir: Path, digest: str, size: int) -> Path | None:
+    """The copy of a picture to show at `size` pixels: the small one when it's enough, else
+    the bigger (the small one again when there's no bigger)."""
+    if len(digest) != 40 or not all(c in "0123456789abcdef" for c in digest):
+        return None
+    big = cover_file(data_dir, digest)
+    if size > THUMB_PX and big.exists():
+        return big
+    return thumbnail_path(data_dir, digest)

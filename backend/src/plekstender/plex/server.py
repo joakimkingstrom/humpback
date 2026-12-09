@@ -690,7 +690,12 @@ def client_for(
 ) -> PlexServerClient:
     """A client for a person's connection to a Plex server, with their own token. Raises
     DecryptionError if the token can't be read (APP_SECRET_KEY changed): the server has to
-    be connected again."""
+    be connected again. For a library of Plekstender's own there's no Plex to talk to: what
+    stands in for it (plekstender.own_client)."""
+    if us.connection_kind == "own":
+        from plekstender.own_client import OwnClient
+
+        return OwnClient(settings, http)
     token = (cipher or token_cipher(settings)).decrypt(
         us.access_token_enc, purpose="user_server.access_token"
     )

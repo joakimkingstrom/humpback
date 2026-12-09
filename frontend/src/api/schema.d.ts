@@ -201,7 +201,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Servers */
+        /**
+         * List Servers
+         * @description The servers the person is connected to. A library of Plekstender's own is everyone's:
+         *     someone who came after its last scan is connected to it here.
+         */
         get: operations["list_servers_api_servers_get"];
         put?: never;
         /**
@@ -13175,6 +13179,11 @@ export interface components {
             folder: string;
             /** Name */
             name?: string | null;
+            /**
+             * Cover Px
+             * @description The size covers are kept at for showing large, in pixels on the longest side; 0: as large as the pictures are. Another size than before: they're all made again by the scan this starts. None: as it is.
+             */
+            cover_px?: (0 | 600 | 1000 | 1500 | 2000 | 3000) | null;
         };
         /**
          * OwnLibraryOut
@@ -13203,6 +13212,12 @@ export interface components {
              * @default 0
              */
             tracks: number;
+            /**
+             * Cover Px
+             * @description The size covers are kept at; 0: as they are.
+             * @default 1000
+             */
+            cover_px: number;
             /**
              * Scan Status
              * @description queued|running|succeeded|failed
@@ -15699,6 +15714,12 @@ export interface components {
             approved: boolean;
             /** Connection Kind */
             connection_kind: string;
+            /**
+             * Kind
+             * @description "plex": a Plex server; "own": the library of Plekstender's own, read from the music folder, which everyone on the instance sees.
+             * @default plex
+             */
+            kind: string;
             /** Music Section Keys */
             music_section_keys: string[];
             /** Last Connected At */

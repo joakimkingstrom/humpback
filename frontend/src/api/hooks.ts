@@ -11,6 +11,7 @@ export const keys = {
   adminServers: ['admin', 'servers'] as const,
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
+  ownLibrary: ['own-library'] as const,
 }
 
 /** The signed-in user, or null when signed out. */
@@ -52,6 +53,42 @@ export function useServers() {
   return useQuery({
     queryKey: keys.servers,
     queryFn: () => unwrap(api.GET('/api/servers')),
+  })
+}
+
+const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
+
+/** The library of Plekstender's own (admins): its folder, how much it holds, how its last
+ * scan went. Asked often while the folder's being read; once that's done, the servers and
+ * everything of the library's are asked again. */
+export function useOwnLibrary(enabled: boolean) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: keys.ownLibrary,
+    enabled,
+    queryFn: async () => {
+      const data = await unwrap(api.GET('/api/own-library'))
+      if (reading(qc.getQueryData<Schemas['OwnLibraryOut']>(keys.ownLibrary)) && !reading(data)) {
+        void qc.invalidateQueries({ queryKey: keys.servers })
+        void qc.invalidateQueries({ queryKey: ['library'] })
+      }
+      return data
+    },
+    refetchInterval: (query) => (reading(query.state.data) ? 3000 : false),
+  })
+}
+
+/** Set the library up for a folder or choose the size its covers are kept at (and read the
+ * folder), or with nothing: read the folder again. */
+export function useReadOwnLibrary() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (to: Schemas['OwnLibraryIn'] | null) =>
+      unwrap(to === null ? api.POST('/api/own-library/scan') : api.PUT('/api/own-library', { body: to })),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.ownLibrary, data)
+      void qc.invalidateQueries({ queryKey: keys.servers })
+    },
   })
 }
 

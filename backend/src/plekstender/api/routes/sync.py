@@ -17,6 +17,7 @@ from plekstender.db.models import (
     UserSectionSync,
     UserServer,
 )
+from plekstender.own_client import CONNECTION as OWN
 from plekstender.worker import ACTIVE, enqueue_sync
 
 router = APIRouter(prefix="/api/servers/{server_id}/sync", tags=["sync"])
@@ -115,6 +116,11 @@ async def start_sync(server_id: int, body: SyncIn, db: DbDep, user: UserDep) -> 
     us = await get_user_server(db, user, server_id)
     if not us.music_section_keys:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pick a music library first")
+    if us.connection_kind == OWN:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This library is read from the music folder: an admin scans it in Settings",
+        )
     run = await enqueue_sync(db, us, body.kind, "manual")
     out = run_out(run)
     assert out is not None

@@ -10,6 +10,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
+from plekstender import own_library
 from plekstender.api.deps import CipherDep, DbDep, HttpDep, PlexTvDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.schemas import (
@@ -41,6 +42,7 @@ def server_out(us: UserServer) -> ServerOut:
         is_owner=us.is_owner,
         approved=us.server.approved,
         connection_kind=us.connection_kind,
+        kind=us.server.kind,
         music_section_keys=us.music_section_keys,
         last_connected_at=us.last_connected_at,
     )
@@ -74,6 +76,12 @@ def server_client(
 
 @router.get("", response_model=list[ServerOut])
 async def list_servers(db: DbDep, user: UserDep) -> list[ServerOut]:
+    """The servers the person is connected to. A library of Plekstender's own is everyone's:
+    someone who came after its last scan is connected to it here."""
+    own = await own_library.find(db)
+    if own is not None and await own_library.connected(db, own.id, user.id) is False:
+        await own_library.connect(db, own, user)
+        await db.commit()
     rows = await db.scalars(
         select(UserServer).where(UserServer.user_id == user.id).order_by(UserServer.id)
     )
@@ -222,6 +230,8 @@ async def list_sections(
     http: HttpDep,
 ) -> list[SectionOut]:
     us = await get_user_server(db, user, server_id)
+    if us.server.kind == own_library.KIND:  # (one library, always chosen)
+        return [SectionOut(key=own_library.SECTION, title=us.server.name, selected=True)]
     client = server_client(us, cipher, settings, http)
     try:
         sections = await client.music_sections()
@@ -244,6 +254,8 @@ async def select_sections(
     http: HttpDep,
 ) -> ServerOut:
     us = await get_user_server(db, user, server_id)
+    if us.server.kind == own_library.KIND:
+        return server_out(us)
     client = server_client(us, cipher, settings, http)
     try:
         valid = {s.key for s in await client.music_sections()}
@@ -264,6 +276,10 @@ async def select_sections(
 @router.delete("/{server_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def disconnect_server(server_id: int, db: DbDep, user: UserDep) -> None:
     us = await get_user_server(db, user, server_id)
+    if us.server.kind == own_library.KIND:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Plekstender's own library is everyone's: it stays"
+        )
     # Personal state is keyed by server, not connection: remove it explicitly.
     await db.execute(
         delete(UserItemState).where(

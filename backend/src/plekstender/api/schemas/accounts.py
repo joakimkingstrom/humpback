@@ -58,6 +58,11 @@ class ServerOut(BaseModel):
     is_owner: bool
     approved: bool
     connection_kind: str
+    kind: str = Field(
+        default="plex",
+        description='"plex": a Plex server; "own": the library of Plekstender\'s own, read '
+        "from the music folder, which everyone on the instance sees.",
+    )
     music_section_keys: list[str]
     last_connected_at: dt.datetime | None
 
