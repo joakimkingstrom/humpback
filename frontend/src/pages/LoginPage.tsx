@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
+import { useFirstAccount, useLogin } from '../api/accounts'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
+import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
 import { Wordmark } from '../components/Layout'
 import { Button, Notice, Spinner } from '../components/ui'
 import { fieldFrame } from '../components/looks'
@@ -14,7 +16,7 @@ function safeRedirect(state: unknown): string {
   return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/'
 }
 
-function LoginShell({ children }: { children: React.ReactNode }) {
+export function LoginShell({ children }: { children: React.ReactNode }) {
   useTheme()
   return (
     <div className="flex min-h-dvh items-center justify-center px-4">
@@ -26,6 +28,48 @@ function LoginShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
+  )
+}
+
+/** Signing in with a name and a password (an account of Plekstender's own, or a Plex one
+ * that has set a password). On a new instance: making the admin's account that way, with the
+ * setup code. */
+function PasswordSignIn({ setupCode, onSignedIn }: { setupCode?: string; onSignedIn: () => void }) {
+  const login = useLogin()
+  const first = useFirstAccount()
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const making = setupCode !== undefined
+  const failed = login.error ?? first.error
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (making) first.mutate({ username: name, password, setup_code: setupCode }, { onSuccess: onSignedIn })
+        else login.mutate({ username: name, password }, { onSuccess: onSignedIn })
+      }}
+    >
+      <AccountField label="Name" value={name} onChange={setName} autoComplete="username" hint={making ? NAME_HINT : undefined} />
+      <AccountField
+        label="Password"
+        type="password"
+        value={password}
+        onChange={setPassword}
+        autoComplete={making ? 'new-password' : 'current-password'}
+        hint={making ? PASSWORD_HINT : undefined}
+      />
+      {failed && <Notice tone="error">{errorMessage(failed)}</Notice>}
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        busy={login.isPending || first.isPending}
+        disabled={making ? !setupCode || !validName(name) || password.length < MIN_PASSWORD : !name || !password}
+      >
+        {making ? 'Make the admin account' : 'Sign in'}
+      </Button>
+    </form>
   )
 }
 
@@ -95,6 +139,12 @@ export function LoginPage() {
           >
             Sign in with Plex
           </Button>
+          <div className="flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-border" />
+            {unclaimed ? 'or without Plex' : 'or'}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
         </div>
       )}
     </LoginShell>

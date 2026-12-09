@@ -16,6 +16,8 @@ import { fieldFrame } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { useConfirm } from '../components/Confirm'
+import { InvitesCard, LinkToCopy } from '../components/InvitesCard'
+import { useResetLink } from '../api/accounts'
 
 type Mode = Schemas['AccessMode']
 
@@ -130,10 +132,17 @@ function UsersCard({ selfId }: { selfId: number }) {
   const users = useAdminUsers()
   const update = useUpdateUser()
   const remove = useRemoveUser()
+  const reset = useResetLink()
   const [ask, asking] = useConfirm()
   return (
     <Card title="Users" className="lg:col-span-2">
       {asking}
+      {reset.isError && <Notice tone="error">{errorMessage(reset.error)}</Notice>}
+      {reset.data?.token && (
+        <LinkToCopy token={reset.data.token}>
+          A link that sets {reset.data.username}’s password. It works once, for a day, and is shown only now: send it to them.
+        </LinkToCopy>
+      )}
       {users.isPending && <Spinner small />}
       {users.isError && <Notice tone="error">{errorMessage(users.error)}</Notice>}
       {(update.isError || remove.isError) && <Notice tone="error">{errorMessage(update.error ?? remove.error)}</Notice>}
@@ -145,6 +154,7 @@ function UsersCard({ selfId }: { selfId: number }) {
               <span className="flex items-center gap-2 font-medium">
                 {u.username}
                 {u.is_admin && <Badge tone="accent">Admin</Badge>}
+                {!u.plex && <Badge>No Plex account</Badge>}
               </span>
               <span className="block truncate text-xs text-muted">
                 {u.server_count} {u.server_count === 1 ? 'server' : 'servers'}
@@ -153,6 +163,9 @@ function UsersCard({ selfId }: { selfId: number }) {
             </span>
             {u.id !== selfId && (
               <span className="flex gap-1">
+                <Button variant="ghost" busy={reset.isPending && reset.variables === u.id} onClick={() => reset.mutate(u.id)}>
+                  {u.has_password ? 'Reset password' : 'Password link'}
+                </Button>
                 <Button variant="ghost" onClick={() => update.mutate({ id: u.id, isAdmin: !u.is_admin })}>
                   {u.is_admin ? 'Remove admin' : 'Make admin'}
                 </Button>
@@ -192,6 +205,7 @@ function AdminSettings() {
         <AccessCard />
         <ServersCard />
         <UsersCard selfId={me.id} />
+        <InvitesCard />
         <MusicPermissionsCard />
         <AchievementsCard />
       </div>

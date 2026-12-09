@@ -19,6 +19,10 @@ class UserOut(BaseModel):
     email: str | None
     thumb_url: str | None
     is_admin: bool
+    has_password: bool = Field(
+        default=False, description="Can sign in with the name and a password."
+    )
+    plex: bool = Field(default=True, description="A plex.tv account is behind it.")
     preferences: Preferences = Field(default_factory=Preferences)
 
 
@@ -41,6 +45,58 @@ class PinStartOut(BaseModel):
 
 class SetupOut(BaseModel):
     claimed: bool = Field(description="Someone has signed in (so no setup code is needed).")
+
+
+USERNAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$"
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=255)
+    password: str = Field(max_length=256)
+
+
+class AccountIn(BaseModel):
+    """A new account's name and password (from an invite link, or the very first one)."""
+
+    username: str = Field(
+        pattern=USERNAME, description="2-32 letters, digits, dots, dashes or underscores."
+    )
+    password: str = Field(min_length=10, max_length=256)
+    setup_code: str | None = Field(
+        default=None, max_length=64, description="For the very first account: from the log."
+    )
+
+
+class PasswordIn(BaseModel):
+    current: str | None = Field(default=None, max_length=256)
+    new: str = Field(min_length=10, max_length=256)
+
+
+class NewPasswordIn(BaseModel):
+    password: str = Field(min_length=10, max_length=256)
+
+
+class InviteStateOut(BaseModel):
+    """What an invite link is for, to whoever opens it."""
+
+    kind: Literal["account", "reset"]
+    username: str | None = Field(default=None, description="A reset link: whose password.")
+
+
+class InviteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=120)
+
+
+class InviteOut(BaseModel):
+    id: int
+    kind: Literal["account", "reset"]
+    note: str | None
+    username: str | None = Field(default=None, description="A reset link: whose password.")
+    created_at: dt.datetime
+    expires_at: dt.datetime
+    token: str | None = Field(
+        default=None, description="Only when it's just been made: the link is /invite/<token>."
+    )
 
 
 class PinCheckOut(BaseModel):
@@ -137,6 +193,8 @@ class AdminUserOut(BaseModel):
     created_at: dt.datetime
     last_login_at: dt.datetime | None
     server_count: int
+    has_password: bool = False
+    plex: bool = True
 
 
 class AdminUserIn(BaseModel):

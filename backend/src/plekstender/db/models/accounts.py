@@ -27,9 +27,13 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    plex_account_id: Mapped[int] = mapped_column(BigInteger, unique=True)
-    plex_uuid: Mapped[str] = mapped_column(String(64))
+    # None: an account of Plekstender's own (made from an invite link), not a plex.tv one.
+    plex_account_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    plex_uuid: Mapped[str | None] = mapped_column(String(64))
     username: Mapped[str] = mapped_column(String(255))
+    # To sign in with the name and a password instead of plex.tv (plekstender.auth.passwords);
+    # None: no password set.
+    password_hash: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(String(320))
     thumb_url: Mapped[str | None] = mapped_column(Text)
     # plex.tv account token, encrypted (purpose "user.plex_token").
@@ -48,6 +52,25 @@ class User(TimestampMixin, Base):
     servers: Mapped[list[UserServer]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+
+
+class Invite(Base):
+    """An invite link (plekstender.auth.invites): a new account for whoever opens it, or, made
+    for an account, a new password for it. Good once, until it runs out."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # SHA-256 of the link's token; the token itself is only in the link.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # A reset link: the account whose password it sets.
+    for_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    note: Mapped[str | None] = mapped_column(String(120))  # who it's for, in the admin's words
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[dt.datetime]
+    used_at: Mapped[dt.datetime | None]
+    used_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Session(Base):

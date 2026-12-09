@@ -15,6 +15,7 @@ import { HomePage, NotFoundPage } from './pages/HomePage'
 import { PlayHomePage } from './pages/PlayHome'
 import { RatePage } from './pages/RatePage'
 import { LoginCallbackPage, LoginPage } from './pages/LoginPage'
+import { InvitePage } from './pages/InvitePage'
 import { GigsLayout, LibraryLayout, PlaylistRedirect } from './pages/Sections'
 import { TitleTips } from './components/Tooltip'
 import { Spinner } from './components/ui'
@@ -104,6 +105,8 @@ const router = createBrowserRouter([
   // A public link's page: outside the app, without logging in.
   { path: '/s/:token', element: <SharePage /> },
   { path: '/login/callback', element: <LoginCallbackPage /> },
+  // An invite or reset link: a new account, or a new password.
+  { path: '/invite/:token', element: <InvitePage /> },
   // The TV window: what the player in another window plays, big, for a TV.
   { path: '/tv', element: <TvPage /> },
   {

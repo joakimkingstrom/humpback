@@ -57,7 +57,7 @@ async def account_map(db: AsyncSession, us: UserServer) -> dict[int, int]:
         .join(UserServer, UserServer.user_id == User.id)
         .where(UserServer.server_id == us.server_id, UserServer.id != us.id)
     )
-    accounts = {int(plex_id): user_id for user_id, plex_id in rows.all()}
+    accounts = {int(plex_id): user_id for user_id, plex_id in rows.all() if plex_id is not None}
     accounts[OWNER_ACCOUNT_ID] = us.user_id
     return accounts
 
