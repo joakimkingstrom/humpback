@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import sonic_file, sonic_words
 from plekstender.artwork.folders import map_path
 from plekstender.db.instance import _get, _put
 
@@ -146,24 +147,45 @@ def _benchmark(folder: Path) -> dict[str, Any] | None:
         return None
 
 
-def _write(folder: Path, settings: dict[str, Any] | None, paths: list[str]) -> None:
+def _write(
+    folder: Path, settings: dict[str, Any] | None, paths: list[str], words: dict[str, str]
+) -> None:
     if settings is not None:
         _replace(folder / SETTINGS_FILE, json.dumps(settings))
+    # (The words at the dials' ends, for the analyser to work out: plekstender.sonic_words.)
+    _replace(folder / sonic_words.ASKED_FILE, json.dumps({sonic_words.KIND: words}))
     _replace(folder / FIRST_FILE, "".join(f"{p}\n" for p in paths if "\n" not in p))
 
 
-async def write(db: AsyncSession, sonic_db: Path) -> dict[str, Any] | None:
-    """Write the choices and the most played beside the results file, and note what's there.
-    None when there's no such folder (the analyser isn't set up)."""
+def _directions(sonic_db: Path, dials: dict[str, tuple[str, str]]) -> dict[str, list[float]]:
+    if not sonic_db.is_file():
+        return {}
+    try:
+        return sonic_words.directions(sonic_file.words(sonic_db, sonic_words.KIND), dials)
+    except sonic_file.Unreadable:
+        return {}
+
+
+async def write(
+    db: AsyncSession, sonic_db: Path, data_dir: Path | None = None
+) -> dict[str, Any] | None:
+    """Write the choices, the most played and the words asked for beside the results file,
+    and note what's there (with `data_dir`: the dials' directions from the words the analyser
+    has worked out, kept there). None when there's no such folder (the analyser isn't set
+    up)."""
     folder = sonic_db.parent
     if not folder.is_dir():
         return None
+    dials = await sonic_words.ends(db)
+    if data_dir is not None:
+        found_words = await asyncio.to_thread(_directions, sonic_db, dials)
+        await asyncio.to_thread(sonic_words.keep, data_dir, found_words)
     picked = {k: v for k, v in (await chosen(db)).items() if v is not None}
     paths = await first(db)
     problem = None
     try:
         # (Nothing chosen yet: how the analyser was started stands, so no settings file.)
-        await asyncio.to_thread(_write, folder, picked or None, paths)
+        await asyncio.to_thread(_write, folder, picked or None, paths, sonic_words.phrases(dials))
     except OSError:
         problem = "read-only"
     note = {

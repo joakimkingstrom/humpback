@@ -329,6 +329,16 @@ it('asks which is more energetic, for the other dial', async () => {
   expect(posted.filter((p) => p.path === '/api/servers/1/sonic/heavier/next?dial=heavy')).toHaveLength(0)
 })
 
+it('says when a dial is a first guess from the words at its ends', async () => {
+  dial = { ...dial, guess: true, guess_from: 'words', placed: 1000, answers: 0, decided: 0, heaviest: [track(300, 'Radiohead', 'Lucky')] }
+  show()
+  const card = (await screen.findByText('3. Which is heavier?')).closest('section')!
+  fireEvent.click(within(card).getByRole('button', { name: 'Show the dial so far' }))
+  expect(
+    await within(card).findByText(/A first guess, from the words at its two ends: 1,000 tracks have their place on it\./),
+  ).toBeInTheDocument()
+})
+
 it('shows the dial once it has enough answers', async () => {
   show()
   const card = (await screen.findByText('3. Which is heavier?')).closest('section')!

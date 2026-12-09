@@ -249,7 +249,7 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
     settings = get_settings()
     async with get_sessionmaker()() as db:
         # (What's most played changes too: the analyser's list of what to do first is kept up.)
-        await sonic_settings.write(db, settings.sonic_db)
+        await sonic_settings.write(db, settings.sonic_db, settings.data_dir)
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
         for server_id, matched in done.items():
             log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
@@ -274,7 +274,7 @@ async def write_sonic_settings() -> None:
     from plekstender import sonic_settings
 
     async with get_sessionmaker()() as db:
-        note = await sonic_settings.write(db, get_settings().sonic_db)
+        note = await sonic_settings.write(db, get_settings().sonic_db, get_settings().data_dir)
     if note and note["problem"]:
         log.warning("the analyser's folder can't be written to: its settings stay as they were")
 

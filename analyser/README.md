@@ -95,10 +95,16 @@ A `first.txt` beside it, if there is one, lists the files to analyse before the 
 a line, as the analyser sees them, the most wanted first (the most played, say). Files not
 on the list follow in the folder's order. It's read at every look too.
 
-While it runs as a service, a change to either file is taken up at once: it finishes the
-tracks in hand and looks again, so a new level doesn't wait for a first pass that can take
-days. (Plekstender writes both from Settings → Sonic analysis: the choices made there, and
-the most played tracks.)
+A `words.json` beside them asks for words to be worked out: `{"dial": {"a name": "heavy
+music", ...}}`. Their numbers (the same 512 as the sound's, so the two can be compared) are
+kept in the results file's `words` table under the kind `dial`, by those names, and taken out
+when they're no longer asked for. Plekstender asks this way for the words at the two ends of
+its dials. (Needs the words model: not with `--no-words`.)
+
+While it runs as a service, a change to any of these files is taken up at once: it
+finishes the tracks in hand and looks again, so a new level doesn't wait for a first pass
+that can take days. (Plekstender writes all three: the choices made on its Sonic page, the
+most played tracks, and the words at its dials' ends.)
 
 How long each level takes on your machine: `plek-sonic benchmark FOLDER` analyses twenty of
 the folder's tracks (spread through it) at each level, keeps nothing, and says the seconds a

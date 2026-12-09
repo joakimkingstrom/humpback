@@ -381,6 +381,27 @@ def test_the_dial_learns_from_answers() -> None:
     both = sonic_rounds.teach(pairs, measures, vectors, given)
     assert (both.guess, both.answers) == (False, 150) and dict(both.sets)["measures"] > 0.85
 
+    # The words at its ends point roughly along the dial (CLAP's numbers, as the sound's):
+    # with no answers, that's the first guess...
+    start = direction + rng.normal(0, 0.3, size=32)
+    worded = sonic_rounds.teach([], measures, vectors, None, start)
+    assert (worded.taught, worded.guess, worded.guess_from) == (True, True, "words")
+    assert (worded.best, worded.sets) == ("words", [])
+    assert np.corrcoef(worded.scores(measures, vectors, new), [heavy[a] for a in new])[0, 1] > 0.6
+    # ...examples come before words...
+    assert sonic_rounds.teach([], measures, vectors, given, start).guess_from == "artists"
+    # ...and with answers it's one more thing tried, scored by all of them.
+    tried = sonic_rounds.teach(pairs, measures, vectors, None, start)
+    assert [name for name, _ in tried.sets][-1] == "words" and not tried.guess
+    assert dict(tried.sets)["words"] > 0.7
+    # Words that point the wrong way are never what's used.
+    wrong = sonic_rounds.teach(pairs, measures, vectors, None, -start)
+    assert dict(wrong.sets)["words"] < 0.3 and wrong.best != "words"
+    # While nothing taught does better, the words are.
+    poor = {"clap": vectors["clap"], "effnet_track": vectors["effnet_track"]}
+    only = sonic_rounds.teach(pairs[:30], {}, poor, None, direction)
+    assert only.best in {"words", "clap", "all"} and only.taught
+
     # Without one kind of numbers, the sets that need it are left out.
     without = sonic_rounds.teach(pairs, measures, {"clap": vectors["clap"]})
     assert [name for name, _ in without.sets] == ["measures", "clap"]

@@ -439,7 +439,7 @@ async def _own_out(db: AsyncSession, server_id: int, dials: list[SonicOwnDial]) 
             agreement=None
             if (d.state or {}).get("guess", True) or not (d.state or {}).get("set")
             else float((d.state or {}).get("agreement", 0.0)),
-            guess=bool(d.low_examples) and bool((d.state or {"guess": True}).get("guess")),
+            guess=bool((d.state or {}).get("guess", bool(d.low_examples))),
         )
         for d in dials
     ]
@@ -470,6 +470,10 @@ async def make_own_dial(server_id: int, body: SonicOwnDialIn, db: DbDep, user: U
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"A server has at most {sonic_own.MOST} dials of its own"
         ) from None
+    # (Its two names go to the analyser, for a first guess from the words.)
+    from plekstender.worker import enqueue_sonic_settings
+
+    await enqueue_sonic_settings()
     return (await _own_out(db, us.server_id, [made]))[0]
 
 
@@ -555,6 +559,7 @@ async def heavier_results(
     return SonicHeavierResultOut(
         dial=dial,
         guess=known.guess,
+        guess_from=known.guess_from,
         placed=int((stood or {}).get("placed", 0)),
         answers=known.answers,
         decided=known.decided,
