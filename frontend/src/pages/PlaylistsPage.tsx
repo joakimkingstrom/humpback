@@ -1696,12 +1696,12 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         {draft.lyrics !== 'any' && <span className="text-xs text-muted">In the tracks’ files (or next to them).</span>}
       </RuleRow>
       {instruments && (
-        <RuleRow label="Instrument">
+        <RuleRow label="Instrument (beta)">
           <InstrumentPick serverId={serverId} value={draft.instrument} onChange={(instrument) => set({ instrument })} />
           {draft.instrument && (
             <span className="text-xs text-muted">
-              Where Plekstender’s own analysis hears it: a guess, better for some instruments than others. Tracks not analysed yet are left
-              out.
+              Beta: Plekstender’s own guess. It finds the tracks where an instrument stands out most, and can’t yet say whether a track has
+              it at all. Tracks not analysed yet are left out.
             </span>
           )}
         </RuleRow>

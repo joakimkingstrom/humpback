@@ -178,8 +178,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           </Field>
           {instruments && (
             <Field
-              title="Instrument"
-              about="Only tracks Plekstender’s own analysis hears it in (a guess, better for some instruments than others); those with more of it come up more."
+              title="Instrument (beta)"
+              about="Only tracks Plekstender’s own analysis hears it in; those with more of it come up more. A guess: it finds where an instrument stands out most, and can’t yet say whether a track has it at all."
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <InstrumentPick serverId={serverId} value={instrumentOf(d.instrument)} onChange={(instrument) => put({ instrument })} />
@@ -553,8 +553,8 @@ function Without({ serverId, value, onChange }: { serverId: number; value: Heard
   return (
     <div className="space-y-2 border-t border-border pt-2.5">
       <p className="text-xs text-muted">
-        Or what’s heard in a track (Plekstender’s own guess): Talking for skits and introductions, Live audience for live recordings, or any
-        instrument.
+        Or what’s heard in a track (beta, Plekstender’s own guess): Talking for skits and introductions, Live audience for live recordings,
+        or any instrument.
       </p>
       {value.length > 0 && (
         <ul className="space-y-1.5">

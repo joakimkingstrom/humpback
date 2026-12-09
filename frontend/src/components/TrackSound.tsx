@@ -60,7 +60,7 @@ export function TrackSound({ serverId, ratingKey }: { serverId: number; ratingKe
       )}
       <p className="mt-2 text-xs text-muted">
         From Plekstender’s own analysis of the track
-        {instruments.length ? '; the instruments are its guess, brighter where it hears them' : ''}.
+        {instruments.length ? '; the instruments are a guess (beta): the ones that stand out most, brighter where it hears them' : ''}.
       </p>
     </section>
   )
