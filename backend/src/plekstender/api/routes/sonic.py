@@ -33,6 +33,7 @@ from plekstender.api.schemas import (
     SonicRoundTrackOut,
     SonicStatusOut,
     SoundsLikeOut,
+    TrackInstrumentOut,
     TrackSoundOut,
     TrackStyleOut,
 )
@@ -97,6 +98,12 @@ async def track_sound(server_id: int, rating_key: int, db: DbDep, user: UserDep)
         heavy=found.heavy,
         energy=found.energy,
         curves={d: c for d, c in (found.curves or {}).items() if d in sonic_rounds.DIALS and c},
+        instruments=[
+            TrackInstrumentOut(name=name, share=share, along=along)
+            for name, share, along in await sonic_instruments.in_track(
+                db, us.server_id, found.audio_id
+            )
+        ],
     )
 
 

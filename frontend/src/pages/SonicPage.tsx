@@ -24,6 +24,7 @@ import {
 import { playClip, seekAudio, stopAudio, useAudioPosition } from '../audio'
 import { SeekBar } from '../components/controls'
 import { PlayButton } from '../components/PlayButton'
+import { Along } from '../components/Along'
 import { useConfirm } from '../components/Confirm'
 import { iconButton } from '../components/looks'
 import { Segmented } from '../components/Segmented'
@@ -661,16 +662,6 @@ function Heavier({ serverId, dial: which }: { serverId: number; dial: SonicDial 
 
 /** Where an instrument is heard along a track: a mark for every ten seconds, stronger the
  * clearer it is there. */
-function Along({ along, label }: { along: string; label: string }) {
-  return (
-    <span role="img" aria-label={label} className="flex h-3 min-w-24 flex-1 gap-px overflow-hidden rounded-sm">
-      {[...along].map((digit, i) => (
-        <span key={i} className="flex-1 bg-accent" style={{ opacity: 0.12 + (Number(digit) / 9) * 0.88 }} />
-      ))}
-    </span>
-  )
-}
-
 /** Which instruments the analysis hears, and in which tracks: its own guess from words, to be
  * checked by ear before anything is built on it. */
 function Instruments({ serverId }: { serverId: number }) {

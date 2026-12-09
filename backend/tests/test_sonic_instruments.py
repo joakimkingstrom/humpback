@@ -95,6 +95,11 @@ async def test_instruments_are_heard_where_they_stand_out(
     ]
     assert found[0]["track"]["title"] == "Lucky"
     assert (await owner.get(f"{url}/Theremin")).json() == []
+    # And with what else is known about a track, for anyone who can see it.
+    sound = (await friend.get(f"/api/servers/{friend_sid}/sonic/tracks/303")).json()
+    assert sound["instruments"] == [{"name": "Hammond organ", "share": 0.5, "along": along}]
+    sound = (await owner.get(f"/api/servers/{sid}/sonic/tracks/304")).json()
+    assert sound["instruments"] == []
     # Which tracks is for the server's owner, as the rounds are; the list is for everyone.
     theirs = f"/api/servers/{friend_sid}/sonic/instruments"
     assert (await friend.get(f"{theirs}/Hammond organ")).status_code == 403

@@ -389,6 +389,14 @@ class TrackStyleOut(BaseModel):
     score: float
 
 
+class TrackInstrumentOut(BaseModel):
+    """An instrument the analysis hears in a track."""
+
+    name: str
+    share: float  # of the track it's heard in, 0-1
+    along: str  # how clearly, a digit (0-9) for every ten seconds
+
+
 class TrackSoundOut(BaseModel):
     """What the analysis worked out about one track."""
 
@@ -403,6 +411,9 @@ class TrackSoundOut(BaseModel):
     # Each dial along the track: a digit, 0 (the softest, the calmest) to 9, for every ten
     # seconds of it. Only the dials that can be read that finely.
     curves: dict[Literal["heavy", "energy"], str] = {}
+    # The instruments it's heard in a fifth of the track or more, the most first (the
+    # analysis's own guess, from words).
+    instruments: list[TrackInstrumentOut] = []
 
 
 class SoundsLikeOut(BaseModel):
