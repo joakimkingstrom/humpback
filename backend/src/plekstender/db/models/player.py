@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     PrimaryKeyConstraint,
     String,
+    Text,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -148,3 +149,23 @@ class OwnQueue(Base):
     # "started", "at_ms", "counted"}.
     playing: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+
+
+class OwnPlaylist(Base):
+    """A playlist of a library of Plekstender's own (plekstender.own_playlists): what Plex
+    keeps for its libraries. One person's. Its id is a key from `own_items`."""
+
+    __tablename__ = "own_playlists"
+    __table_args__ = (Index("ix_own_playlists_user", "user_id", "server_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    server_id: Mapped[int] = mapped_column(ForeignKey("plex_servers.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str | None] = mapped_column(Text)
+    # Its tracks, in order.
+    track_keys: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    # When its image (DATA_DIR/own-playlists/<id>.jpg) was last set; None: it has none.
+    pictured_at: Mapped[dt.datetime | None]
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

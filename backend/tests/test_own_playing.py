@@ -349,3 +349,73 @@ async def test_plays_and_ratings_are_kept_here(
     assert (await _scanned(owner))["tracks"] == 5
     assert (await _keys(sid))["Glory Box"] == keys["Glory Box"]
     assert await state("Glory Box") == (10.0, 2, 0)
+
+
+@pytest.mark.db
+async def test_playlists_are_kept_here(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    from tests.test_playlists import run_queued_builds
+
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/servers/{mine}/playlists"
+
+    # One of Plekstender's playlists (these tracks, as listed), built: it's a playlist here,
+    # with a key no track has, and an image of its own.
+    wanted = [keys["Mysterons"], keys["Glory Box"], keys["Karma Police"]]
+    made = await owner.post(
+        base,
+        json={
+            "name": "Trip",
+            "description": "Slow ones",
+            "definition": {"tracks": wanted, "order": "listed", "limit": None},
+        },
+        headers=CSRF,
+    )
+    assert made.status_code == 201, made.text
+    built = await run_queued_builds()
+    assert [(p.status, p.error) for p in built] == [("ok", None)]
+    key = built[0].plex_playlist_key
+    assert key is not None and key not in keys.values()
+    kept = await _rows("SELECT title, summary, track_keys, pictured_at FROM own_playlists")
+    assert [tuple(row)[:3] for row in kept] == [("Trip", "Slow ones", wanted)]
+    assert kept[0][3] is not None
+    picture = await owner.get(
+        f"/api/servers/{mine}/image",
+        params={"path": f"/playlists/{key}/composite/1", "size": 256},
+    )
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
+
+    # It plays, in its order.
+    queue = await owner.post(
+        f"/api/servers/{mine}/player/queues", json={"kind": "playlist", "key": key}, headers=HEAD
+    )
+    assert queue.status_code == 200, queue.text
+    assert _titles(queue.json()) == ["Mysterons", "Glory Box", "Karma Police"]
+
+    # One made from a list of tracks (an import) is listed as one not yet Plekstender's.
+    plain = await owner.post(
+        f"{base}/import",
+        json={"name": "From a file", "rating_keys": [keys["A demo"], keys["Glory Box"]]},
+        headers=CSRF,
+    )
+    assert plain.status_code == 201, plain.text
+    others = (await owner.get(f"{base}/plex")).json()
+    assert [(p["title"], p["tracks"], p["smart"]) for p in others] == [("From a file", 2, False)]
+
+    # Each person's playlists are their own.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
+    assert (await friend.get(f"/api/servers/{theirs}/playlists/plex")).json() == []
+    stolen = await friend.post(
+        f"/api/servers/{theirs}/player/queues", json={"kind": "playlist", "key": key}, headers=HEAD
+    )
+    assert stolen.status_code == 404
+
+    # Deleted: gone here too.
+    gone = await owner.delete(f"{base}/{made.json()['id']}", headers=CSRF)
+    assert gone.status_code == 204, gone.text
+    assert [row[0] for row in await _rows("SELECT title FROM own_playlists")] == ["From a file"]

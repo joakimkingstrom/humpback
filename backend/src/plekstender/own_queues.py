@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import own_playlists
 from plekstender.db.models import (
     Album,
     Artist,
@@ -37,6 +38,7 @@ from plekstender.plex.tv import PlexError
 
 REFERENCE_LUFS = -18.0
 KEEP_DAYS = 30  # a queue nobody has played from for this long is forgotten
+PLAYLIST = re.compile(r"^server://[^/]+/[^/]+/playlists/(\d+)/items$")
 METADATA = re.compile(r"^server://[^/]+/[^/]+/library/metadata/(\d+(?:,\d+)*)$")
 # What a file's sound is stored as when only its name says (read before the scan noted it).
 BY_SUFFIX = {"flac": "flac", "mp3": "mp3", "opus": "opus", "ogg": "vorbis", "wav": "pcm"}
@@ -49,10 +51,14 @@ def _gone() -> PlexError:
 # --- what plays ---------------------------------------------------------------------------
 
 
-async def tracks_of(db: AsyncSession, server_id: int, uri: str) -> list[int]:
+async def tracks_of(db: AsyncSession, server_id: int, user_id: int, uri: str) -> list[int]:
     """The tracks a source stands for, in playing order: tracks as given (twice if given
-    twice), an album's by disc and number, an artist's album by album. Anything else Plex
-    could play (its stations, mixes, playlists, collections) isn't here."""
+    twice), an album's by disc and number, an artist's album by album, a playlist of the
+    person's own in its order. Anything else Plex could play (its stations, mixes,
+    collections) isn't here."""
+    listed = PLAYLIST.match(uri)
+    if listed:
+        return await own_playlists.track_keys(db, server_id, user_id, int(listed[1]))
     found = METADATA.match(uri)
     if not found:
         raise PlexError("Not something this library can play", 404)
@@ -133,7 +139,7 @@ async def create(
     shuffle: bool = False,
     start_key: int | None = None,
 ) -> dict[str, Any]:
-    keys = await tracks_of(db, server_id, uri)
+    keys = await tracks_of(db, server_id, user_id, uri)
     if not keys:
         raise PlexError("Nothing to play", 404)
     await db.execute(
@@ -183,7 +189,7 @@ async def add(
     db: AsyncSession, server_id: int, user_id: int, queue_id: int, uri: str, *, after: int | None
 ) -> dict[str, Any]:
     """Put a source's tracks in after item `after`, or at the end."""
-    keys = await tracks_of(db, server_id, uri)
+    keys = await tracks_of(db, server_id, user_id, uri)
     if not keys:
         raise PlexError("Nothing to add", 404)
     queue = await queue_row(db, server_id, user_id, queue_id, change=True)
