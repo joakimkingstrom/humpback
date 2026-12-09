@@ -11751,7 +11751,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "lastfm" | "plex" | "listenbrainz";
+            source: "lastfm" | "plex" | "listenbrainz" | "own";
             /** Artist Name */
             artist_name: string;
             /** Album Name */
@@ -20208,7 +20208,7 @@ export interface operations {
     delete_listens_api_listens_delete: {
         parameters: {
             query?: {
-                source?: ("lastfm" | "plex" | "listenbrainz") | null;
+                source?: ("lastfm" | "plex" | "listenbrainz" | "own") | null;
             };
             header?: never;
             path?: never;

@@ -60,6 +60,8 @@ _PASSES = (
     # Plex records the end of a play and we store end minus duration; scrobblers record the
     # start. Allow the song's duration + 5 minutes (15 minutes when it's unknown).
     _pairing("plex", ("lastfm", "listenbrainz"), "coalesce(p.duration_ms / 1000, 600) + 300"),
+    # A play of a library of our own (its start is known, but the same allowance does).
+    _pairing("own", ("lastfm", "listenbrainz"), "coalesce(p.duration_ms / 1000, 600) + 300"),
     # The same scrobble in both services keeps its timestamp: allow 2 minutes.
     _pairing("lastfm", ("listenbrainz",), "120"),
 )

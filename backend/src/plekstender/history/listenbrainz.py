@@ -91,6 +91,8 @@ def listen_payload(listen: Listen) -> dict[str, Any]:
     }
     if listen.source == "plex":
         info = {"media_player": "Plex", **info}
+    elif listen.source == "own":
+        info = {"media_player": "Plekstender", **info}
     if listen.duration_ms:
         info["duration_ms"] = listen.duration_ms
     for key in ("recording_mbid", "release_mbid"):
@@ -125,10 +127,11 @@ class Sender(Protocol):
 
 
 def pending_filter(link: SendState) -> tuple[Any, ...]:
-    """Listens still to send: the user's own Plex plays since scrobbling was turned on."""
+    """Listens still to send: the user's own plays (through Plex, or of a library of
+    Plekstender's own) since scrobbling was turned on."""
     return (
         Listen.user_id == link.user_id,
-        Listen.source == "plex",
+        Listen.source.in_(("plex", "own")),
         Listen.duplicate_of.is_(None),
         Listen.id > link.submitted_through_id,
         Listen.listened_at >= link.enabled_at,

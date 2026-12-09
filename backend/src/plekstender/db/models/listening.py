@@ -85,7 +85,7 @@ class Listen(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # When the track started playing (Last.fm and ListenBrainz convention).
     listened_at: Mapped[dt.datetime]
-    source: Mapped[str] = mapped_column(String(16))  # lastfm | plex | listenbrainz
+    source: Mapped[str] = mapped_column(String(16))  # lastfm | plex | listenbrainz | own
     import_id: Mapped[int | None] = mapped_column(
         ForeignKey("listen_imports.id", ondelete="SET NULL")
     )

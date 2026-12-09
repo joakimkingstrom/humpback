@@ -241,7 +241,7 @@ async def plex_capture_status(db: DbDep, user: UserDep) -> list[PlexCaptureOut]:
         (
             await db.execute(
                 select(Listen.server_id, func.count())
-                .where(Listen.user_id == user.id, Listen.source == "plex")
+                .where(Listen.user_id == user.id, Listen.source.in_(("plex", "own")))
                 .group_by(Listen.server_id)
             )
         ).all()
