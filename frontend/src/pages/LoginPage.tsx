@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
-import { useFirstAccount, useLogin } from '../api/accounts'
+import { passkeyProblem, passkeysWork, useFirstAccount, useLogin, usePasskeySignIn } from '../api/accounts'
 import { useMe } from '../api/hooks'
 import { broadcastResult, checkPin, usePlexSignIn } from '../auth/plexSignIn'
 import { AccountField, MIN_PASSWORD, NAME_HINT, PASSWORD_HINT, validName } from '../components/AccountFields'
@@ -70,6 +70,20 @@ function PasswordSignIn({ setupCode, onSignedIn }: { setupCode?: string; onSigne
         {making ? 'Make the admin account' : 'Sign in'}
       </Button>
     </form>
+  )
+}
+
+/** Signing in with a passkey: the browser offers the ones this device has for this address. */
+function PasskeySignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const signIn = usePasskeySignIn()
+  const problem = signIn.isError ? passkeyProblem(signIn.error) : null
+  return (
+    <div className="space-y-3">
+      {problem && <Notice tone="error">{problem}</Notice>}
+      <Button size="lg" className="w-full" busy={signIn.isPending} onClick={() => signIn.mutate(undefined, { onSuccess: onSignedIn })}>
+        Sign in with a passkey
+      </Button>
+    </div>
   )
 }
 
@@ -145,6 +159,7 @@ export function LoginPage() {
             <span className="h-px flex-1 bg-border" />
           </div>
           <PasswordSignIn setupCode={unclaimed ? code.trim() : undefined} onSignedIn={onSignedIn} />
+          {!unclaimed && passkeysWork() && <PasskeySignIn onSignedIn={onSignedIn} />}
         </div>
       )}
     </LoginShell>

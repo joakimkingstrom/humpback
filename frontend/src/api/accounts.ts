@@ -99,3 +99,76 @@ export function useRemoveInvite() {
 
 /** The address an invite or reset link's token is opened at. */
 export const inviteLink = (token: string) => `${window.location.origin}/invite/${token}`
+
+// --- passkeys ---------------------------------------------------------------------------
+
+const passkeys = ['auth', 'passkeys'] as const
+
+type Json = Record<string, unknown>
+type Prompt = {
+  parseCreationOptionsFromJSON?: (options: Json) => CredentialCreationOptions['publicKey']
+  parseRequestOptionsFromJSON?: (options: Json) => CredentialRequestOptions['publicKey']
+}
+const prompt = (): Prompt | undefined => (window as unknown as { PublicKeyCredential?: Prompt }).PublicKeyCredential
+
+/** Whether this browser can make and use passkeys here (it needs https, or localhost, and a
+ * browser from the last couple of years). */
+export const passkeysWork = () =>
+  typeof window !== 'undefined' &&
+  window.isSecureContext !== false &&
+  !!navigator.credentials &&
+  !!prompt()?.parseCreationOptionsFromJSON &&
+  !!prompt()?.parseRequestOptionsFromJSON
+
+/** What the browser's passkey prompt gave, as the server takes it. */
+function answer(credential: Credential | null): Json {
+  if (!credential) throw new Error('No passkey was chosen.')
+  return (credential as unknown as { toJSON: () => Json }).toJSON()
+}
+
+export function usePasskeys() {
+  return useQuery({ queryKey: passkeys, queryFn: () => unwrap(api.GET('/api/auth/passkeys')) })
+}
+
+/** Make a passkey for this account on this device (the browser asks), and keep it. */
+export function useAddPasskey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const options = (await unwrap(api.POST('/api/auth/passkeys/new/options'))) as Json
+      const publicKey = prompt()!.parseCreationOptionsFromJSON!(options)
+      const credential = answer(await navigator.credentials.create({ publicKey }))
+      return unwrap(api.POST('/api/auth/passkeys/new', { body: { credential, name: name || null } }))
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: passkeys }),
+  })
+}
+
+export function useRemovePasskey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/auth/passkeys/{passkey_id}', { params: { path: { passkey_id: id } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: passkeys }),
+  })
+}
+
+/** Sign in with whichever passkey the device has for this address. */
+export function usePasskeySignIn() {
+  const signedIn = useSignedIn()
+  return useMutation({
+    mutationFn: async () => {
+      const options = (await unwrap(api.POST('/api/auth/passkeys/login/options'))) as Json
+      const publicKey = prompt()!.parseRequestOptionsFromJSON!(options)
+      const credential = answer(await navigator.credentials.get({ publicKey }))
+      return unwrap(api.POST('/api/auth/passkeys/login', { body: { credential } }))
+    },
+    onSuccess: signedIn,
+  })
+}
+
+/** Why a passkey prompt came to nothing, in words (closing it isn't an error to show). */
+export function passkeyProblem(error: unknown): string | null {
+  if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) return null
+  if (error instanceof DOMException && error.name === 'InvalidStateError') return 'This device already has a passkey for this account.'
+  return error instanceof Error ? error.message : 'That didn’t work.'
+}

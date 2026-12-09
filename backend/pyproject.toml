@@ -23,6 +23,7 @@ dependencies = [
     "starlette>=1.10.0",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.54.0",
+    "webauthn>=2.2",
 ]
 
 [project.scripts]

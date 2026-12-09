@@ -271,7 +271,7 @@ async def _signed_in(
     token = await create_session(db, user, settings, request.headers.get("user-agent"))
     await db.commit()
     set_session_cookie(response, token, settings)
-    log.info("user %s signed in with a password (admin=%s)", user.id, user.is_admin)
+    log.info("user %s signed in (admin=%s)", user.id, user.is_admin)
     return user_out(user)
 
 
