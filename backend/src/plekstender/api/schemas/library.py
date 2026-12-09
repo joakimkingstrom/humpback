@@ -367,6 +367,14 @@ class SimilarArtistOut(BaseModel):
     rating_key: int | None  # set when the artist is in your library
 
 
+class SonicOwnDialNameOut(BaseModel):
+    """One of the server's own dials that's in use: what a rule knows it by, and its ends."""
+
+    slug: str
+    low: str
+    high: str
+
+
 class SonicStatusOut(BaseModel):
     """How much of the library Plekstender's own sonic analysis (plek-sonic) covers."""
 
@@ -382,6 +390,9 @@ class SonicStatusOut(BaseModel):
     problem: str | None = None
     # The dials the tracks have their places on (taught well enough to be in use).
     dials: list[Literal["heavy", "energy"]] = []
+    # ...and the server's own dials the tracks have their places on (for the playlist
+    # builder's dials: `own_dials` in a playlist's definition).
+    own_dials: list[SonicOwnDialNameOut] = []
 
 
 class TrackStyleOut(BaseModel):

@@ -425,6 +425,10 @@ async def test_a_dial_of_your_own(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     assert len(places) == 5 and places[300] == places[305]
     assert places[304] < min(places[301], places[303])
     assert (await owner.get(f"{url}/dials")).json()[0]["placed"] == 5
+    # In use: the playlist builder's dials have it from the status (anyone's, not the owner's).
+    assert (await owner.get(url)).json()["own_dials"] == [
+        {"slug": slug, "low": "Dark", "high": "Bright"}
+    ]
 
     # It has rounds of its own, asked of any kind of music.
     found = (await post(owner, f"{url}/heavier/next", params={"dial": slug})).json()

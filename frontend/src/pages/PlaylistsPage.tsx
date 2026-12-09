@@ -896,6 +896,8 @@ type Draft = {
   sound: Sound | null
   /** Which way a shuffled pick leans. */
   dials: DialValues
+  /** ...and on the server's own dials, by slug. */
+  ownDials: Record<string, number>
   minRating: number | null
   includeUnrated: boolean
   topPercent: number
@@ -941,6 +943,7 @@ function draftFrom(p: PlaylistDetail | null, forgotten = false): Draft {
         }
       : null,
     dials: { ...NO_DIALS, ...d?.dials },
+    ownDials: d?.own_dials ?? {},
     minRating: d?.rules?.min_rating ?? null,
     includeUnrated: d?.rules?.include_unrated ?? true,
     topPercent: d?.rules?.top_percent ?? 0,
@@ -986,6 +989,8 @@ function definitionOf(draft: Draft): Definition | null {
         ? { astray: draft.sound.astray, not_artists: draft.sound.notArtists.map((a) => a.key) }
         : null,
     dials: draft.dials,
+    // (Only those turned: a dial left in the middle says nothing.)
+    own_dials: Object.fromEntries(Object.entries(draft.ownDials).filter(([, turn]) => turn)),
     rules: {
       min_rating: draft.minRating,
       include_unrated: draft.includeUnrated,
@@ -1730,6 +1735,8 @@ function Rules({ draft, set, serverId }: { draft: Draft; set: (patch: Partial<Dr
         serverId={serverId}
         value={draft.dials}
         onChange={(dials) => set({ dials })}
+        own={draft.ownDials}
+        onOwnChange={(ownDials) => set({ ownDials })}
         shuffled={draft.order === 'random'}
         limited={draft.limit > 0}
       />

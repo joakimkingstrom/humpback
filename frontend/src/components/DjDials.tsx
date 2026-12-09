@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useSonicStatus } from '../api/sonic'
 import { dialGrid, NO_DIALS, sameDials, useDials, type DialValues } from '../dials'
 
 export type { DialValues }
@@ -47,24 +48,38 @@ export function Dial({
   )
 }
 
+/** One of the server's own dials' five positions, from its two ends' names. */
+function ownPositions(low: string, high: string): string[] {
+  const [l, h] = [low.toLowerCase(), high.toLowerCase()]
+  return [`Very ${l}`, `More ${l}`, 'Any', `More ${h}`, `Very ${h}`]
+}
+
 /** The DJ dials: which way a shuffled pick leans. They only change how likely songs are, so
  * a few others still mix in (except at the far ends of energy and heaviness). */
 export function DjDials({
   serverId,
   value,
   onChange,
+  own,
+  onOwnChange,
   shuffled,
   limited,
 }: {
   serverId: number
   value: DialValues
   onChange: (value: DialValues) => void
+  /** The server's own dials (made on the Sonic page), by slug, where they can be used: those
+   * in use are shown beside the four. */
+  own?: Record<string, number>
+  onOwnChange?: (own: Record<string, number>) => void
   /** Only a shuffled pick leans. */
   shuffled: boolean
   /** Without a size, every matching song is in, so only the far ends of energy and heaviness change anything. */
   limited: boolean
 }) {
-  const any = !sameDials(value, NO_DIALS)
+  const theirs = useSonicStatus(serverId).data?.own_dials ?? []
+  const made = own && onOwnChange ? theirs : []
+  const any = !sameDials(value, NO_DIALS) || made.some((d) => own?.[d.slug])
   const { dials, bySound } = useDials(serverId, value)
   const heavy = dials.some((d) => d.name === 'heavy')
   return (
@@ -72,12 +87,19 @@ export function DjDials({
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold">DJ dials</h3>
         {any && (
-          <button type="button" onClick={() => onChange(NO_DIALS)} className="text-xs text-accent hover:underline">
+          <button
+            type="button"
+            onClick={() => {
+              onChange(NO_DIALS)
+              onOwnChange?.({})
+            }}
+            className="text-xs text-accent hover:underline"
+          >
             Back to the middle
           </button>
         )}
       </div>
-      <div className={dialGrid(dials.length)}>
+      <div className={dialGrid(dials.length + made.length)}>
         {dials.map((d) => (
           <Dial
             key={d.name}
@@ -86,6 +108,16 @@ export function DjDials({
             value={value[d.name]}
             disabled={!shuffled}
             onChange={(v) => onChange({ ...value, [d.name]: v })}
+          />
+        ))}
+        {made.map((d) => (
+          <Dial
+            key={d.slug}
+            label={`${d.low} to ${d.high.toLowerCase()}`}
+            positions={ownPositions(d.low, d.high)}
+            value={own?.[d.slug] ?? 0}
+            disabled={!shuffled}
+            onChange={(v) => onOwnChange?.({ ...own, [d.slug]: v })}
           />
         ))}
       </div>
@@ -100,7 +132,9 @@ export function DjDials({
                   : 'Energy comes from the moods, styles and genres Plex has for each track, its album and its artist'
               }${heavy ? '; Heaviness goes by how each track sounds, and does nothing for a track not analysed yet' : ''}. At ${
                 heavy ? 'their' : 'its'
-              } far ends, tracks clearly the other way are left out.`}
+              } far ends, tracks clearly the other way are left out.${
+                made.length > 0 ? ' The server’s own dials work like Heaviness.' : ''
+              }`}
       </p>
     </section>
   )

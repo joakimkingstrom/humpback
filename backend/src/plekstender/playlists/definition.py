@@ -158,6 +158,19 @@ class Definition(BaseModel):
     dials: Dials = Field(
         default_factory=Dials, description="How a shuffled pick leans (not the other orders)."
     )
+    own_dials: dict[str, Dial] = Field(
+        default_factory=dict,
+        max_length=8,
+        description="The same for the server's own dials (made on the Sonic page), by their "
+        "slugs: -2 very much the first end ... 2 very much the second. Like heavy: by the "
+        "song's place among the library's, songs without one in the middle, and at the far "
+        "ends songs clearly the other way are left out. A dial that's gone does nothing.",
+    )
+
+    def leans(self) -> bool:
+        """Whether any dial is turned (the four, or one of the server's own)."""
+        return self.dials.any() or any(self.own_dials.values())
+
     rules: Rules = Field(default_factory=Rules)
     limit: int | None = Field(default=500, ge=1, le=5000)
     # random | most popular first | as listed in `tracks` (gig playlists: setlist order; the

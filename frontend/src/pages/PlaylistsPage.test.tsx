@@ -21,11 +21,13 @@ const song = (key: number, title: string) => ({
 let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let playlists: unknown[] = []
 let taught: string[] = []
+let ownDials: { slug: string; low: string; high: string }[] = []
 let analysed = false
 let instruments: { name: string; tracks: number }[] = []
 
 beforeEach(() => {
   taught = []
+  ownDials = []
   analysed = false
   instruments = []
   playlists = []
@@ -57,7 +59,7 @@ beforeEach(() => {
       })
     if (path === '/api/servers/1/library/tags') return json([])
     if (path === '/api/servers/1/sonic/instruments') return json(instruments)
-    if (path === '/api/servers/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught })
+    if (path === '/api/servers/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught, own_dials: ownDials })
     if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
     if (path === '/api/servers/1/playlists/preview') {
@@ -298,6 +300,7 @@ describe('Playlists', () => {
             whole_library: false,
             sound: null,
             dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
+            own_dials: {},
             rules: {
               min_rating: null,
               include_unrated: true,
@@ -455,6 +458,19 @@ describe('Playlists', () => {
         dials: { energy: 0, popularity: 0, rating: 0, heavy: 2 },
       }),
     )
+  })
+
+  it('has the server’s own dials once they’re in use, by their ends’ names', async () => {
+    ownDials = [{ slug: 'd1', low: 'Dark', high: 'Bright' }]
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: /Your whole library/ }))
+    const dials = screen.getByRole('region', { name: 'DJ dials' })
+    fireEvent.change(await within(dials).findByRole('slider', { name: 'Dark to bright' }), { target: { value: '-2' } })
+    expect(within(dials).getByText('Very dark', { selector: '.text-accent' })).toBeInTheDocument()
+    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: { d1: -2 } }))
+    // Back to the middle: nothing said about it.
+    fireEvent.click(within(dials).getByRole('button', { name: 'Back to the middle' }))
+    await vi.waitFor(async () => expect((await posted('/api/servers/1/playlists/preview')).at(-1)).toMatchObject({ own_dials: {} }))
   })
 
   it('mixes the whole library, leaning the way the DJ dials say', async () => {
