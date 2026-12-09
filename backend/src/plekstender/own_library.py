@@ -1,0 +1,428 @@
+"""A library of Plekstender's own: the music folder's files, by their tags, as artists, albums
+and tracks in the same tables a Plex sync fills (phase 2 of the standalone plan, step 1).
+
+It's one more row in `plex_servers` (kind "own"), so everything that works on a Plex library
+works on it: nothing else has to know where a library's rows came from. The files and their
+tags are already read by the music folder's scan (plekstender.tags.scan, into `media_files`);
+after a scan of this library's folder, `build` turns them into the library.
+
+An item's key is given once, by what it is, never by where its file is (`own_items`), so
+renaming or moving files loses nothing that hangs on a key (ratings, plays, playlists):
+
+- an artist: its MusicBrainz id, else its name (as listens are matched);
+- an album: its MusicBrainz release id, else its artist, title and year;
+- a track: its MusicBrainz track id (the track on that release), else its album, disc,
+  number and title.
+
+The tags are taken as they are: nothing is looked up, and nobody's shown the library yet
+(seeing it, playing it, and ratings and plays of its own are the next steps)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from plekstender.db.models import (
+    Album,
+    Artist,
+    ItemTag,
+    LibrarySection,
+    MediaFile,
+    OwnItem,
+    PlexServer,
+    Tag,
+    Track,
+    UserItemState,
+)
+from plekstender.sync.parse import core_title, normalise_artist, normalise_title
+from plekstender.sync.runner import upsert_items
+
+KIND = "own"
+MACHINE = "own"
+SECTION = "1"
+NAME = "Your music"
+UNKNOWN_ARTIST = "Unknown artist"
+UNKNOWN_ALBUM = "Unknown album"
+CHUNK = 1000
+_MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+
+
+class NotAFolder(ValueError):
+    pass
+
+
+async def find(db: AsyncSession) -> PlexServer | None:
+    found: PlexServer | None = await db.scalar(
+        select(PlexServer).where(PlexServer.kind == KIND).order_by(PlexServer.id)
+    )
+    return found
+
+
+async def ensure(db: AsyncSession, folder: str, name: str | None = None) -> PlexServer:
+    """The library's row, made if there's none, for the music folder at `folder` (as the
+    worker sees it: an absolute path, such as /music)."""
+    path = PurePosixPath(folder.strip())
+    if not path.is_absolute() or ".." in path.parts or str(path) == "/":
+        raise NotAFolder("The music folder is an absolute path, such as /music.")
+    server = await find(db)
+    if server is None:
+        server = PlexServer(machine_identifier=MACHINE, name=name or NAME, kind=KIND, approved=True)
+        db.add(server)
+    elif name:
+        server.name = name
+    # (The files are where they are: no Plex in between to call them something else.)
+    server.plex_path_prefix = server.local_path_prefix = str(path)
+    await db.flush()
+    return server
+
+
+def _mbid(value: Any) -> str | None:
+    """The first MusicBrainz id in a tag (some taggers write several, "a/b" or "a; b")."""
+    found = _MBID.search(str(value or ""))
+    return found.group(0).lower() if found else None
+
+
+def _year(tags: dict[str, Any]) -> int | None:
+    for name in ("originaldate", "date"):
+        found = re.match(r"\d{4}", str(tags.get(name) or ""))
+        if found and 1000 <= int(found.group(0)) <= 2999:
+            return int(found.group(0))
+    return None
+
+
+def _released(tags: dict[str, Any]) -> dt.date | None:
+    for name in ("originaldate", "date"):
+        try:
+            return dt.date.fromisoformat(str(tags.get(name) or "")[:10])
+        except ValueError:
+            continue
+    return None
+
+
+@dataclass
+class _Album:
+    identity: str
+    title: str
+    artist: str  # the artist's identity
+    mbid: str | None
+    year: int | None
+    released: dt.date | None
+    label: str | None
+    genres: set[str] = field(default_factory=set)
+    tracks: int = 0
+    added: float = 0.0
+
+
+@dataclass
+class _Artist:
+    identity: str
+    title: str
+    mbid: str | None
+    genres: set[str] = field(default_factory=set)
+    added: float = 0.0
+
+
+@dataclass
+class _Track:
+    identity: str
+    album: str
+    artist: str
+    file_id: int
+    row: dict[str, Any]
+
+
+@dataclass
+class Read:
+    """The library the files' tags describe."""
+
+    artists: dict[str, _Artist] = field(default_factory=dict)
+    albums: dict[str, _Album] = field(default_factory=dict)
+    tracks: dict[str, _Track] = field(default_factory=dict)
+    # Files that are a track the library already has from another file (the same track on
+    # the same release twice: an MP3 beside a FLAC).
+    doubles: int = 0
+
+
+def read(files: list[tuple[int, str, int, float, int | None, dict[str, Any]]], root: str) -> Read:
+    """Artists, albums and tracks from the files (id, path under the folder, size, mtime,
+    duration, tags), each by its identity. Files in the order of their paths, so which of two
+    copies of a track is kept doesn't change from scan to scan."""
+    out = Read()
+    for file_id, path, size, mtime, duration_ms, tags in sorted(files, key=lambda f: f[1]):
+        album_artist = str(tags.get("albumartist") or tags.get("artist") or UNKNOWN_ARTIST)
+        track_artist = str(tags.get("artist") or album_artist)
+        artist_mbid = _mbid(tags.get("musicbrainz_albumartistid")) or (
+            None if tags.get("albumartist") else _mbid(tags.get("musicbrainz_artistid"))
+        )
+        artist_id = f"mb:{artist_mbid}" if artist_mbid else f"name:{normalise_artist(album_artist)}"
+        artist = out.artists.setdefault(
+            artist_id, _Artist(artist_id, album_artist, artist_mbid, added=mtime)
+        )
+        artist.added = min(artist.added, mtime)
+
+        title = str(tags.get("album") or UNKNOWN_ALBUM)
+        year = _year(tags)
+        release = _mbid(tags.get("musicbrainz_albumid"))
+        album_id = (
+            f"mb:{release}" if release else f"{artist_id}|{normalise_title(title)}|{year or ''}"
+        )
+        album = out.albums.setdefault(
+            album_id,
+            _Album(
+                album_id,
+                title,
+                artist_id,
+                release,
+                year,
+                _released(tags),
+                str(tags["label"]) if tags.get("label") else None,
+                added=mtime,
+            ),
+        )
+        album.added = min(album.added, mtime)
+        genres = {str(g) for g in tags.get("genre") or []}
+        album.genres |= genres
+        artist.genres |= genres
+
+        name = str(tags.get("title") or PurePosixPath(path).stem)
+        disc, number = tags.get("disc"), tags.get("track")
+        on_release = _mbid(tags.get("musicbrainz_releasetrackid"))
+        track_id = (
+            f"mb:{on_release}"
+            if on_release
+            else f"{album_id}|{disc or 1}|{number or 0}|{normalise_title(name)}"
+        )
+        if track_id in out.tracks:
+            out.doubles += 1
+            continue
+        album.tracks += 1
+        out.tracks[track_id] = _Track(
+            track_id,
+            album_id,
+            artist_id,
+            file_id,
+            {
+                "mbid": _mbid(tags.get("musicbrainz_trackid")),
+                "title": name,
+                "added_at": dt.datetime.fromtimestamp(mtime, dt.UTC),
+                "disc": disc if isinstance(disc, int) else None,
+                "number": number if isinstance(number, int) else None,
+                "duration_ms": duration_ms,
+                "original_title": track_artist
+                if normalise_artist(track_artist) != normalise_artist(album_artist)
+                else None,
+                "title_norm": normalise_title(name),
+                "title_core": core_title(name),
+                "artist_key": normalise_artist(track_artist),
+                "file_path": str(Path(root) / path),
+                "file_size": size,
+            },
+        )
+    return out
+
+
+async def _keys(
+    db: AsyncSession, server_id: int, kind: str, identities: list[str]
+) -> dict[str, int]:
+    """Each identity's key: the one it was given before, or a new one."""
+    known = {
+        identity: key
+        for identity, key in await db.execute(
+            select(OwnItem.identity, OwnItem.id).where(
+                OwnItem.server_id == server_id, OwnItem.kind == kind
+            )
+        )
+    }
+    new = [i for i in identities if i not in known]
+    for start in range(0, len(new), CHUNK):
+        made = await db.execute(
+            insert(OwnItem)
+            .values(
+                [
+                    {"server_id": server_id, "kind": kind, "identity": identity}
+                    for identity in new[start : start + CHUNK]
+                ]
+            )
+            .returning(OwnItem.identity, OwnItem.id)
+        )
+        known.update(dict(made.all()))
+    return {identity: known[identity] for identity in identities}
+
+
+async def _genres(db: AsyncSession, server_id: int, tagged: dict[int, set[str]]) -> None:
+    """The items' genres, from their files' tags (replacing what they had)."""
+    keys = list(tagged)
+    for start in range(0, len(keys), CHUNK):
+        await db.execute(
+            delete(ItemTag).where(
+                ItemTag.server_id == server_id, ItemTag.rating_key.in_(keys[start : start + CHUNK])
+            )
+        )
+    names = sorted({g.strip()[:255] for genres in tagged.values() for g in genres if g.strip()})
+    ids: dict[str, int] = {}
+    for start in range(0, len(names), CHUNK):
+        values = insert(Tag).values(
+            [
+                {"server_id": server_id, "kind": "genre", "name": name}
+                for name in names[start : start + CHUNK]
+            ]
+        )
+        upsert = values.on_conflict_do_update(
+            index_elements=["server_id", "kind", "name"], set_={"name": values.excluded.name}
+        ).returning(Tag.name, Tag.id)
+        ids.update(dict((await db.execute(upsert)).all()))
+    rows = [
+        {"server_id": server_id, "rating_key": key, "tag_id": ids[g.strip()[:255]]}
+        for key, genres in tagged.items()
+        for g in genres
+        if g.strip()
+    ]
+    for start in range(0, len(rows), CHUNK):
+        await db.execute(
+            insert(ItemTag).values(rows[start : start + CHUNK]).on_conflict_do_nothing()
+        )
+
+
+async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
+    """The library from the files the scan has read: new items added, changed ones updated,
+    and those whose files are gone taken out (with what hung on them). Returns the counts."""
+    assert server.kind == KIND and server.local_path_prefix
+    started = dt.datetime.now(dt.UTC)
+    files = [
+        (file_id, path, size, mtime, duration_ms, tags or {})
+        for file_id, path, size, mtime, duration_ms, tags in await db.execute(
+            select(
+                MediaFile.id,
+                MediaFile.path,
+                MediaFile.size,
+                MediaFile.mtime,
+                MediaFile.duration_ms,
+                MediaFile.tags,
+            ).where(MediaFile.server_id == server.id, MediaFile.error.is_(None))
+        )
+    ]
+    found = read(files, server.local_path_prefix)
+    sid = server.id
+    artist_keys = await _keys(db, sid, "artist", list(found.artists))
+    album_keys = await _keys(db, sid, "album", list(found.albums))
+    track_keys = await _keys(db, sid, "track", list(found.tracks))
+
+    def common(key: int, title: str, mbid: str | None, added: float) -> dict[str, Any]:
+        return {
+            "server_id": sid,
+            "rating_key": key,
+            "section_key": SECTION,
+            "mbid": mbid,
+            "title": title,
+            "added_at": dt.datetime.fromtimestamp(added, dt.UTC),
+            "last_seen_at": started,
+        }
+
+    artists = [
+        common(artist_keys[a.identity], a.title, a.mbid, a.added)
+        | {"name_key": normalise_artist(a.title)}
+        for a in found.artists.values()
+    ]
+    albums = [
+        common(album_keys[a.identity], a.title, a.mbid, a.added)
+        | {
+            "artist_rating_key": artist_keys[a.artist],
+            "year": a.year,
+            "released": a.released,
+            "studio": a.label,
+            "track_count": a.tracks,
+            "title_norm": normalise_title(a.title),
+        }
+        for a in found.albums.values()
+    ]
+    tracks = [
+        {
+            "server_id": sid,
+            "rating_key": track_keys[t.identity],
+            "section_key": SECTION,
+            "last_seen_at": started,
+            "album_rating_key": album_keys[t.album],
+            "artist_rating_key": artist_keys[t.artist],
+        }
+        | t.row
+        for t in found.tracks.values()
+    ]
+    for model, rows in ((Artist, artists), (Album, albums), (Track, tracks)):
+        for start in range(0, len(rows), CHUNK):
+            await upsert_items(db, model, rows[start : start + CHUNK])
+    await _genres(
+        db,
+        sid,
+        {artist_keys[a.identity]: a.genres for a in found.artists.values()}
+        | {album_keys[a.identity]: a.genres for a in found.albums.values()},
+    )
+
+    # Each file's track (the copies of a track that aren't the library's: none).
+    await db.execute(
+        text("UPDATE media_files SET rating_key = NULL WHERE server_id = :sid"), {"sid": sid}
+    )
+    matched = [(t.file_id, track_keys[t.identity]) for t in found.tracks.values()]
+    for start in range(0, len(matched), CHUNK * 5):
+        part = matched[start : start + CHUNK * 5]
+        await db.execute(
+            text(
+                "UPDATE media_files f SET rating_key = v.key"
+                " FROM unnest(CAST(:ids AS bigint[]), CAST(:keys AS bigint[])) AS v(id, key)"
+                " WHERE f.id = v.id"
+            ),
+            {"ids": [i for i, _ in part], "keys": [k for _, k in part]},
+        )
+
+    # What's gone: items no file stands for any more, and what hung on them. (Their keys stay
+    # theirs in `own_items`, so a track that comes back is the track it was.)
+    removed = 0
+    for model in (Track, Album, Artist):
+        stale = select(model.rating_key).where(model.server_id == sid, model.last_seen_at < started)
+        await db.execute(
+            delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
+        )
+        await db.execute(
+            delete(UserItemState).where(
+                UserItemState.server_id == sid, UserItemState.rating_key.in_(stale)
+            )
+        )
+        gone = await db.execute(
+            delete(model).where(model.server_id == sid, model.last_seen_at < started)
+        )
+        removed += int(getattr(gone, "rowcount", 0) or 0)
+    section = insert(LibrarySection).values(
+        server_id=sid, section_key=SECTION, title=server.name, last_owner_full_sync_at=started
+    )
+    await db.execute(
+        section.on_conflict_do_update(
+            index_elements=["server_id", "section_key"],
+            set_={"title": server.name, "last_owner_full_sync_at": started},
+        )
+    )
+    await db.commit()
+    return {
+        "artists": len(artists),
+        "albums": len(albums),
+        "tracks": len(tracks),
+        "doubles": found.doubles,
+        "removed": removed,
+    }
+
+
+async def counts(db: AsyncSession, server_id: int) -> dict[str, int]:
+    out = {}
+    for name, model in (("artists", Artist), ("albums", Album), ("tracks", Track)):
+        out[name] = (
+            await db.scalar(
+                select(func.count()).select_from(model).where(model.server_id == server_id)
+            )
+            or 0
+        )
+    return out

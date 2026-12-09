@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from plek_sonic import cli, instruments, search, store
+from plek_sonic import benchmark, cli, instruments, search, store
 from plek_sonic.analyse import analyse_folder, music_files
 
 from .conftest import FakeAnalyser, tone, write_flac
@@ -407,6 +407,28 @@ def test_watching_takes_up_changed_settings_at_once(
     s = store.Store(db, readonly=True)
     assert s.levels() == {"thorough": 1, "quick": 1}
     s.close()
+
+
+def test_the_levels_are_timed_on_a_few_of_the_folders_tracks(
+    music: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "out" / "sonic.db"
+    assert cli.main(["--db", str(db), "benchmark", str(music), "--jobs", "2"]) == 0
+    found = json.loads((db.parent / "benchmark.json").read_text())
+    # (The broken file is one of the folder's three, and isn't timed.)
+    assert (found["tracks"], found["files"], found["jobs"]) == (2, 3, 2)
+    assert set(found["seconds"]) == {"quick", "good", "thorough"}
+    assert all(s > 0 for s in found["seconds"].values())
+    assert not db.exists()  # (nothing is kept)
+    assert "thorough" in capsys.readouterr().out
+    # Evenly through the folder.
+    files = [Path(str(i)) for i in range(100)]
+    assert benchmark.spread(files, 4) == [files[0], files[25], files[50], files[75]]
+    assert benchmark.spread(files[:3], 4) == files[:3]
+    # Nothing to read: no file.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert cli.main(["--db", str(tmp_path / "e" / "sonic.db"), "benchmark", str(empty)]) == 1
 
 
 def test_a_file_from_before_levels_is_all_thorough(

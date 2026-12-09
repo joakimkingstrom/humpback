@@ -32,7 +32,7 @@ import {
 } from '../api/playlists'
 import { Dialog } from '../components/Dialog'
 import { DjDials, type DialValues } from '../components/DjDials'
-import { NO_DIALS } from '../dials'
+import { NO_DIALS, turnedOwnDials } from '../dials'
 import { Artwork } from '../components/library'
 import { RateStars } from '../components/RateStars'
 import { useSonicStatus } from '../api/sonic'
@@ -990,7 +990,7 @@ function definitionOf(draft: Draft): Definition | null {
         : null,
     dials: draft.dials,
     // (Only those turned: a dial left in the middle says nothing.)
-    own_dials: Object.fromEntries(Object.entries(draft.ownDials).filter(([, turn]) => turn)),
+    own_dials: turnedOwnDials(draft.ownDials),
     rules: {
       min_rating: draft.minRating,
       include_unrated: draft.includeUnrated,

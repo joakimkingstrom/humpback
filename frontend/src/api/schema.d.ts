@@ -5523,6 +5523,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Library
+         * @description The library of Plekstender's own, if one has been set up: its folder, how much it
+         *     holds, and how its last scan went.
+         */
+        get: operations["the_library_api_own_library_get"];
+        /**
+         * Set Up
+         * @description Set the library up (or point it at another folder), and scan it: the worker reads the
+         *     files' tags and builds the library from them.
+         */
+        put: operations["set_up_api_own_library_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/own-library/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan
+         * @description Scan the folder again: new and changed files are read, and the library follows.
+         */
+        post: operations["scan_api_own_library_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -13120,6 +13166,53 @@ export interface components {
              */
             years: components["schemas"]["DayYearOut"][];
         };
+        /** OwnLibraryIn */
+        OwnLibraryIn: {
+            /**
+             * Folder
+             * @description The music folder, as the worker sees it.
+             */
+            folder: string;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * OwnLibraryOut
+         * @description A library of Plekstender's own (from the music folder's files, by their tags).
+         */
+        OwnLibraryOut: {
+            /**
+             * Folder
+             * @description None: not set up.
+             */
+            folder?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Artists
+             * @default 0
+             */
+            artists: number;
+            /**
+             * Albums
+             * @default 0
+             */
+            albums: number;
+            /**
+             * Tracks
+             * @default 0
+             */
+            tracks: number;
+            /**
+             * Scan Status
+             * @description queued|running|succeeded|failed
+             */
+            scan_status?: string | null;
+            /** Scan Error */
+            scan_error?: string | null;
+            /** Scanned At */
+            scanned_at?: string | null;
+        };
         /** OwnPermissionIn */
         OwnPermissionIn: {
             own: components["schemas"]["MusicPermission"] | null;
@@ -14449,6 +14542,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**
@@ -14489,6 +14589,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**
@@ -16130,11 +16237,45 @@ export interface components {
              * @default 0
              */
             first: number;
+            benchmark?: components["schemas"]["SonicBenchmarkOut"] | null;
             /**
              * Problem
              * @description read-only: the worker can't write to the analyser's folder, so the choices don't reach it.
              */
             problem?: string | null;
+        };
+        /**
+         * SonicBenchmarkOut
+         * @description How long the analyser takes here: it timed a few of the library's own tracks.
+         */
+        SonicBenchmarkOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Tracks
+             * @description How many tracks it timed.
+             */
+            tracks: number;
+            /**
+             * Files
+             * @description The music files in the folder.
+             */
+            files: number;
+            /**
+             * Jobs
+             * @description Tracks it does at once, as it was set up then.
+             */
+            jobs: number;
+            /**
+             * Seconds
+             * @description Seconds for one track on one core, at each level (quick, good, thorough).
+             */
+            seconds: {
+                [key: string]: number;
+            };
         };
         /**
          * SonicCompareOut
@@ -16694,6 +16835,13 @@ export interface components {
             /** Left Out */
             left_out?: components["schemas"]["LeftOut"][];
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. They lean the picks by each track's place among the library's (tracks without one in the middle). A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
             /**
@@ -27975,6 +28123,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    the_library_api_own_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    set_up_api_own_library_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnLibraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_api_own_library_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
                 };
             };
         };

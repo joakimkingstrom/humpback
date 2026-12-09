@@ -56,6 +56,8 @@ beforeEach(() => {
         ])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/servers/1/radio/stations') return json([station])
+      if (url.pathname === '/api/servers/1/sonic')
+        return json({ available: true, dials: [], own_dials: [{ slug: 'sunny', low: 'Gloomy', high: 'Sunny' }] })
       if (url.pathname === '/api/servers/1/sonic/instruments')
         return json([
           { name: 'Hammond organ', tracks: 321 },
@@ -164,4 +166,22 @@ it('leaves out tracks something is heard in, from how much of the track up', asy
   fireEvent.click(screen.getByRole('button', { name: 'All through' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]?.without).toEqual([{ name: 'Talking', much: 4 }]))
+})
+
+it('turns the server’s own dials too, and keeps only those that are turned', async () => {
+  show()
+  const dial = await screen.findByRole('slider', { name: 'Gloomy to sunny' })
+  fireEvent.change(dial, { target: { value: '2' } })
+  expect(dial.getAttribute('aria-valuetext')).toBe('Very sunny')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.own_dials).toEqual({ sunny: 2 }))
+})
+
+it('saves no dial of the server’s own that’s back in the middle', async () => {
+  show()
+  const dial = await screen.findByRole('slider', { name: 'Gloomy to sunny' })
+  fireEvent.change(dial, { target: { value: '-1' } })
+  fireEvent.change(dial, { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.own_dials).toEqual({}))
 })

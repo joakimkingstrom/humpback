@@ -54,6 +54,7 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
         "looked_at": None,
         "levels": {},
         "first": 0,
+        "benchmark": None,
         "problem": None,
     }
     await _played({})
@@ -89,6 +90,24 @@ async def test_the_choices_reach_the_analyser(app: FastAPI, plex: FakePlex, tmp_
     db.close()
     await _write(path)
     assert (await owner.get(URL)).json()["levels"] == {"quick": 1, "thorough": 3}
+
+    # The analyser's timings, once it has made them (one it can't make sense of: none).
+    assert (await owner.get(URL)).json()["benchmark"] is None
+    timed = {
+        "at": "2026-12-09T16:00:00+00:00",
+        "tracks": 20,
+        "files": 98000,
+        "jobs": 5,
+        "seconds": {"quick": 1.1, "good": 3.4, "thorough": 4.2},
+    }
+    (tmp_path / "benchmark.json").write_text(json.dumps(timed))
+    await _write(path)
+    got = (await owner.get(URL)).json()["benchmark"]
+    assert (got["tracks"], got["files"], got["jobs"]) == (20, 98000, 5)
+    assert got["seconds"] == timed["seconds"]
+    (tmp_path / "benchmark.json").write_text('{"seconds": {"quick": 1}}')
+    await _write(path)
+    assert (await owner.get(URL)).json()["benchmark"] is None
 
 
 async def test_the_most_played_first(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:

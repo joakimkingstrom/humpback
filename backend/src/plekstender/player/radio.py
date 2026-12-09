@@ -105,7 +105,7 @@ async def _pool(
     songs = await matching_songs(
         db, user_id=user_id, server_id=us.server_id, sections=us.music_section_keys, d=d
     )
-    await add_sound(db, us.server_id, songs)
+    await add_sound(db, us.server_id, songs, own=True)
     found = await mixes(db, us.server_id, [s.rating_key for s in songs])
     _pools[key] = (time.monotonic(), songs, found)
     if len(_pools) > 64:  # (an old one goes)
@@ -150,12 +150,14 @@ def _choose(
     lately: dict[int, float] | None = None,
     after: Mix | None = None,
     mix: dict[int, Mix] | None = None,
+    own: dict[str, int] | None = None,
 ) -> Song | None:
-    """One of them, as the dials lean, what was heard lately less likely, and what follows
+    """One of them, as the dials lean (`own`: the server's own that are turned, by slug),
+    what was heard lately less likely, and what follows
     `after` well by key and tempo likelier."""
     if not songs:
         return None
-    lean = weights(songs, dials)
+    lean = weights(songs, dials, own)
     if after is not None and mix:
         lean = [w * follows(after, mix.get(s.rating_key)) for w, s in zip(lean, songs, strict=True)]
     if lately:
@@ -235,6 +237,7 @@ async def next_songs(
             return True
         return False
 
+    turned = {slug: turn for slug, turn in spec.own_dials.items() if turn}
     picks = 0
     while picks < count:
         dials = spec.dials
@@ -248,18 +251,22 @@ async def next_songs(
         near_keys: list[int] = []
         if prev is None:
             pick = _choose(
-                [s for s in _seeds(spec, allowed) if fresh(s, set())], dials, rng, lately
+                [s for s in _seeds(spec, allowed) if fresh(s, set())],
+                dials,
+                rng,
+                lately,
+                own=turned,
             )
         elif spec.dj != "stretch":  # (a stretch goes anywhere: its path leads there)
             near_keys = await nearest(client, prev, own)
             near = [by_key[k] for k in near_keys if k in by_key and fresh(by_key[k], recent)]
             if near and rng.random() < NEAR:
-                pick = _choose(near, dials, rng, lately, last, mix)
+                pick = _choose(near, dials, rng, lately, last, mix, own=turned)
         if pick is None:
             pool = [s for s in allowed if fresh(s, recent)] or [
                 s for s in allowed if fresh(s, set())
             ]
-            pick = _choose(pool, dials, rng, lately, last, mix)
+            pick = _choose(pool, dials, rng, lately, last, mix, own=turned)
         if pick is None:
             break  # (nothing left to play)
         far = pick.rating_key not in near_keys
@@ -286,7 +293,7 @@ async def next_songs(
                 extra(song)
         elif spec.dj == "groupie":
             same = [s for s in allowed if s.artist_key == pick.artist_key and fresh(s, set())]
-            extra(_choose(same, dials, rng, lately, mix.get(pick.rating_key), mix))
+            extra(_choose(same, dials, rng, lately, mix.get(pick.rating_key), mix, own=turned))
         elif spec.dj == "contempo" and years.get(pick.album_key) is not None:
             year = years[pick.album_key]
             era = [
@@ -296,7 +303,7 @@ async def next_songs(
                 and abs((years.get(s.album_key) or -99) - year) <= ERA
                 and fresh(s, set())
             ]
-            extra(_choose(era, dials, rng, lately, mix.get(pick.rating_key), mix))
+            extra(_choose(era, dials, rng, lately, mix.get(pick.rating_key), mix, own=turned))
     return out
 
 

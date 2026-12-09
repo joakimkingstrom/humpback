@@ -50,6 +50,7 @@ beforeEach(() => {
     levels: { quick: 1200, thorough: 250 },
     first: 900,
     problem: null,
+    benchmark: { at: '2026-12-09T09:00:00Z', tracks: 20, files: 90000, jobs: 5, seconds: { quick: 1, good: 3.5, thorough: 10 } },
   }
   status = { available: true, imported_at: '2026-12-08T10:00:00Z', tracks: 1000, matched: 250, in_file: 250, unreadable: 2, problem: null }
   dial = { dial: 'heavy', placed: 0, answers: 3, decided: 2, needed: 20, sets: [], best: null, heaviest: [], softest: [] }
@@ -218,6 +219,10 @@ it('lets an admin choose what the analyser does, and says how many tracks are at
   const card = (await screen.findByText('The analyser')).closest('section, div')!.parentElement!
   expect(await screen.findByText(/Analysed so far: 1,200 quick · 250 thorough\./)).toBeInTheDocument()
   expect(screen.getByText(/900 tracks are on its list/)).toBeInTheDocument()
+  // Real times, from the analyser's own timing of a few tracks: 90,000 tracks, 5 at once.
+  expect(
+    screen.getByText(/all 90,000 tracks with 5 at once: quick about 5 hours · good about 18 hours · thorough about 2 days\. Timed on 20/),
+  ).toBeInTheDocument()
   expect(screen.getByText('Not chosen here yet: it goes by how it was started.')).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: 'Quick' }))
   await waitFor(() => expect(put.at(-1)).toMatchObject({ level: 'quick', quick_first: null, jobs: null }))

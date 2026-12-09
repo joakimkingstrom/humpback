@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { radioKeys, updateStation, useRadioStations, type GuestDj, type StationSpec } from '../api/radio'
-import { sameDials, useDials } from '../dials'
+import { sameDials, sameOwnDials, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { setGuestDj, tuneStation, usePlayer } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, GUEST_BRIDGE_ABOUT, GUEST_DJS, PLEX_DJS } from '../player/stations'
 import { Dial } from './DjDials'
@@ -141,20 +141,23 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
   const qc = useQueryClient()
   const saved = useRadioStations(serverId).data?.find((s) => s.id === st.id)
   const [dials, setDials] = useState<Dials>(st.spec.dials)
+  const [own, setOwn] = useState<Record<string, number>>(st.spec.own_dials ?? {})
   const [instrument, setInstrument] = useState(() => instrumentOf(st.spec.instrument))
   const [saving, setSaving] = useState(false)
   const box = usePopover(anchor, onClose)
 
   // Turned: the station follows once the dial stops moving.
   useEffect(() => {
-    if (sameDials(dials, st.spec.dials) && (st.spec.instrument?.much ?? 1) === (instrument?.much ?? 1)) return
-    const t = setTimeout(() => void tuneStation({ dials, instrument }), 500)
+    const same = sameDials(dials, st.spec.dials) && sameOwnDials(own, st.spec.own_dials)
+    if (same && (st.spec.instrument?.much ?? 1) === (instrument?.much ?? 1)) return
+    const t = setTimeout(() => void tuneStation({ dials, own_dials: turnedOwnDials(own), instrument }), 500)
     return () => clearTimeout(t)
-  }, [dials, instrument, st.spec.dials, st.spec.instrument])
+  }, [dials, own, instrument, st.spec.dials, st.spec.own_dials, st.spec.instrument])
 
   const sameMuch = (saved?.instrument?.much ?? 1) === (instrument?.much ?? 1)
-  const changed = saved && !(sameDials(saved.dials, dials) && sameMuch)
+  const changed = saved && !(sameDials(saved.dials, dials) && sameOwnDials(saved.own_dials, own) && sameMuch)
   const shown = useDials(serverId, dials).dials
+  const ownDials = useOwnDials(serverId)
   return createPortal(
     <div
       ref={box}
@@ -177,6 +180,16 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
           onChange={(v) => setDials({ ...dials, [x.name]: v })}
         />
       ))}
+      {ownDials.map((x) => (
+        <Dial
+          key={x.slug}
+          label={x.label}
+          positions={x.positions}
+          value={own[x.slug] ?? 0}
+          disabled={false}
+          onChange={(v) => setOwn({ ...own, [x.slug]: v })}
+        />
+      ))}
       {st.spec.dj === 'arc' && <p className="text-xs text-muted">The energy arc turns the Energy dial.</p>}
       {instrument && (
         <div className="space-y-1">
@@ -192,6 +205,7 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
               size="sm"
               onClick={() => {
                 setDials(saved.dials)
+                setOwn(saved.own_dials ?? {})
                 setInstrument(instrumentOf(saved.instrument))
               }}
             >
@@ -205,7 +219,7 @@ function Tuner({ serverId, anchor, onClose }: { serverId: number; anchor: RefObj
             onClick={async () => {
               setSaving(true)
               try {
-                await updateStation(serverId, saved.id, { ...saved, dials, instrument })
+                await updateStation(serverId, saved.id, { ...saved, dials, own_dials: turnedOwnDials(own), instrument })
                 await qc.invalidateQueries({ queryKey: radioKeys.stations(serverId) })
               } finally {
                 setSaving(false)

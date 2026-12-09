@@ -47,7 +47,7 @@ import { Switch } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { formatCount, formatRelative, formatShare } from '../format'
+import { formatAbout, formatCount, formatRelative, formatShare } from '../format'
 import { useQueryClient } from '@tanstack/react-query'
 
 /** Our sets of numbers for comparing tracks, as the analyser names them. */
@@ -102,6 +102,9 @@ function Analyser() {
   const set = (patch: Partial<Pick<typeof now, 'level' | 'quick_first' | 'jobs'>>) =>
     choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, ...patch })
   const levels = now.levels ?? {}
+  // The analyser's own timings, once it has them: real times for this library.
+  const timed = now.benchmark
+  const at = Math.max(1, now.jobs ?? timed?.jobs ?? 1)
   const counted = LEVELS.filter(([level]) => levels[level])
   return (
     <Card title="The analyser">
@@ -129,6 +132,13 @@ function Analyser() {
             label="How much of each track the analyser hears"
           />
         </div>
+        {timed && (
+          <p className="text-muted">
+            On this machine, all {formatCount(timed.files)} tracks with {at} at once:{' '}
+            {LEVELS.map(([level, name]) => `${name.toLowerCase()} ${formatAbout((timed.seconds[level] * timed.files) / at)}`).join(' · ')}.
+            Timed on {timed.tracks} of your own tracks.
+          </p>
+        )}
         <div className="flex items-start justify-between gap-4">
           <span>
             <span id="sonic-quick-first" className="block font-medium">

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from plek_sonic import __version__, instruments, models
+from plek_sonic import __version__, benchmark, instruments, models
 from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
 from plek_sonic.asked import ASKED_FILE
 from plek_sonic.asked import learn as learn_asked
@@ -231,6 +231,40 @@ def _words(args: argparse.Namespace) -> int:
     return 0
 
 
+def _benchmark(args: argparse.Namespace) -> int:
+    """Time a few of the folder's tracks at each level (see plek_sonic.benchmark)."""
+    folder = Path(args.folder).resolve()
+    if not folder.is_dir():
+        sys.exit(f"{folder} isn't a folder.")
+    out = _db(args, folder).parent / benchmark.BENCHMARK_FILE
+    jobs = _jobs(args)
+    print(f"Timing {args.tracks} tracks from {folder} at each level…", flush=True)
+    found = benchmark.run(folder, out, jobs=jobs, models_folder=_models(args), count=args.tracks)
+    if found is None:
+        print("Nothing there could be read.")
+        return 1
+    seconds: dict[str, float] = found["seconds"]  # type: ignore[assignment]
+    files: int = found["files"]  # type: ignore[assignment]
+    for level in LEVELS:
+        print(
+            f"  {level:8} {seconds[level]:6.2f} s a track: about "
+            f"{_time(seconds[level] * files / jobs)} for {files} files, {jobs} at once"
+        )
+    return 0
+
+
+def _timed(args: argparse.Namespace) -> bool:
+    """Once, as a service: how long each level takes here, for whoever chooses one to see."""
+    timed = _db(args, Path(args.folder).resolve()).parent / benchmark.BENCHMARK_FILE
+    if not args.no_benchmark and not timed.exists():
+        try:
+            args.tracks = benchmark.TRACKS
+            _benchmark(args)
+        except Exception as exc:
+            print(f"The levels couldn't be timed ({exc}); next time.")
+    return True
+
+
 def _stop(_signal: int, _frame: object) -> None:
     raise KeyboardInterrupt
 
@@ -254,7 +288,7 @@ def _watch(args: argparse.Namespace) -> int:
                     print(f"The instruments' words couldn't be worked out ({exc}); next time.")
             if not Path(args.folder).is_dir() or not any(Path(args.folder).iterdir()):
                 print(f"{args.folder} is empty or missing: is the music folder mounted?")
-            elif _analyse(args) == 130:
+            elif _timed(args) and _analyse(args) == 130:
                 return 0
             runs += 1
             args.only_news = True  # (after the first look)
@@ -371,8 +405,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="don't work out the instruments' words (saves a 500 MB download, once)",
     )
+    c.add_argument(
+        "--no-benchmark",
+        action="store_true",
+        help="don't time the levels on a few tracks first (a few minutes, once)",
+    )
     c.add_argument("--quiet", action="store_true", help="only the summaries")
     c.set_defaults(run=_watch)
+
+    c = commands.add_parser(
+        "benchmark", help="time a few of a folder's tracks at each level (nothing is kept)"
+    )
+    c.add_argument("folder")
+    c.add_argument("--tracks", type=int, default=benchmark.TRACKS, help="how many (default: 20)")
+    c.add_argument("--jobs", type=int, help="tracks at once, for the estimate")
+    c.set_defaults(run=_benchmark)
 
     c = commands.add_parser("show", help="what's known about a track")
     c.add_argument("track", help="a file, or an audio id")
