@@ -84,3 +84,11 @@ class FakeAnalyser:
 @pytest.fixture
 def analyser() -> FakeAnalyser:
     return FakeAnalyser()
+
+
+@pytest.fixture(autouse=True)
+def _no_models_for_the_benchmark(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(The benchmark loads the models itself: here it gets the stand-in.)"""
+    from plek_sonic import benchmark
+
+    monkeypatch.setattr(benchmark, "_models", lambda _folder: FakeAnalyser())
