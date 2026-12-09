@@ -5,7 +5,7 @@ answers."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -97,6 +97,21 @@ class InviteOut(BaseModel):
     token: str | None = Field(
         default=None, description="Only when it's just been made: the link is /invite/<token>."
     )
+
+
+class PasskeyAnswer(BaseModel):
+    """What the browser's passkey prompt gave back (its `toJSON()`)."""
+
+    credential: dict[str, Any]
+    name: str | None = Field(default=None, max_length=60, description="A new one's name.")
+
+
+class PasskeyOut(BaseModel):
+    id: int
+    name: str
+    host: str = Field(description="The address it works at.")
+    created_at: dt.datetime
+    last_used_at: dt.datetime | None
 
 
 class PinCheckOut(BaseModel):

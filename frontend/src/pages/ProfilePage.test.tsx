@@ -41,7 +41,7 @@ beforeEach(() => {
         return json({ ...me, preferences: saved })
       }
       if (url.pathname === '/api/auth/me') return json(me)
-      if (url.pathname.startsWith('/api/servers')) return json([])
+      if (url.pathname.startsWith('/api/servers') || url.pathname === '/api/auth/passkeys') return json([])
       if (url.pathname === '/api/sharing' || url.pathname === '/api/cast') return new Response(null, { status: 404 })
       if (url.pathname === '/api/auth/me/profile')
         return json({
