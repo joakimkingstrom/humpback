@@ -1,5 +1,5 @@
 [project]
-name = "plekstender"
+name = "humpback"
 version = "0.2.0"
 description = "Humpback: a self-hosted music server and player, for your own music or alongside Plex & Plexamp"
 requires-python = ">=3.14"
@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.scripts]
-plekstender = "plekstender.cli:main"
+humpback = "humpback.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
@@ -61,7 +61,7 @@ ignore = ["S101"]
 python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
-packages = ["plekstender"]
+packages = ["humpback"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
@@ -71,10 +71,10 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # mutagen's ID3 / MP4 classes have no type hints.
 module = [
-    "plekstender.tags.read",
-    "plekstender.tags.keys",
-    "plekstender.tags.pictures",
-    "plekstender.tags.embedded_lyrics",
+    "humpback.tags.read",
+    "humpback.tags.keys",
+    "humpback.tags.pictures",
+    "humpback.tags.embedded_lyrics",
 ]
 disallow_untyped_calls = false
 

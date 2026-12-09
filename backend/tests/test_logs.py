@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-from plekstender.logs import RedactSecrets, redact
+from humpback.logs import RedactSecrets, redact
 
 
 def test_secret_query_parameters_are_hidden() -> None:

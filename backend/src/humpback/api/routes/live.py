@@ -18,10 +18,10 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     GigShowPlaylistOut,
     LiveArtistCount,
     LiveArtistOut,
@@ -40,13 +40,13 @@ from plekstender.api.schemas import (
     LiveVenueCount,
     PlaceOut,
 )
-from plekstender.config import Settings
-from plekstender.db.instance import (
+from humpback.config import Settings
+from humpback.db.instance import (
     get_datathistle_tokens,
     get_jambase_api_key,
     get_ticketmaster_api_key,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     GigPlaylist,
     LiveFeed,
     LiveHidden,
@@ -56,10 +56,10 @@ from plekstender.db.models import (
     Playlist,
     User,
 )
-from plekstender.gigs.playlists import ShowPlaylistError, make_show_playlist, show_refs
-from plekstender.live import feeds, geocode, ical
-from plekstender.live.merge import merge
-from plekstender.live.refresh import (
+from humpback.gigs.playlists import ShowPlaylistError, make_show_playlist, show_refs
+from humpback.live import feeds, geocode, ical
+from humpback.live.merge import merge
+from humpback.live.refresh import (
     DATATHISTLE_KEEP,
     NEW_FOR,
     follow_count,
@@ -67,8 +67,8 @@ from plekstender.live.refresh import (
     period_start,
     seen_key,
 )
-from plekstender.security.crypto import hash_session_token
-from plekstender.worker import LIVE_MANUAL_GAP, enqueue_live_refresh, enqueue_playlist_build
+from humpback.security.crypto import hash_session_token
+from humpback.worker import LIVE_MANUAL_GAP, enqueue_live_refresh, enqueue_playlist_build
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
@@ -464,7 +464,7 @@ async def star(body: LiveStarIn, db: DbDep, user: UserDep) -> Response:
         rows = rows.values(starred_at=None, ticket_at=None)
     await db.execute(rows)
     if not body.starred:  # "Didn't go": no more "Did you go?" for it
-        from plekstender.notifications import ask_did_you_go
+        from humpback.notifications import ask_did_you_go
 
         await ask_did_you_go(db, user.id, dt.datetime.now(dt.UTC))
     await db.commit()
@@ -650,7 +650,7 @@ def _calendar_shows(groups: list[list[LiveShow]]) -> list[ical.CalendarShow]:
         lines += [f"Tickets ({t.seller or t.source}): {t.url}" for t in show.tickets]
         out.append(
             ical.CalendarShow(
-                uid=f"{group[0].source_id}@plekstender",
+                uid=f"{group[0].source_id}@humpback",
                 title=title,
                 start_date=show.start_date,
                 start_time=show.start_time,

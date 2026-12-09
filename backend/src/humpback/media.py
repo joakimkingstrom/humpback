@@ -1,4 +1,4 @@
-"""The media service (`plekstender media`): the music folder's files, handed to the web app.
+"""The media service (`humpback media`): the music folder's files, handed to the web app.
 
 The web app never opens a music file: its container doesn't have the music folder. To play a
 track of a library of Humpback's own, it asks this service for the file, and passes it on
@@ -26,7 +26,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
-from plekstender.config import Settings, get_settings
+from humpback.config import Settings, get_settings
 
 # How long a signed address is good for: asked at once, so only the clocks' difference and a
 # slow start count (a file being sent is past the check).

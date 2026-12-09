@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import MoarIn, MoarOut, MoarSeenOut, PlayerSettings
-from plekstender.player import moar
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import MoarIn, MoarOut, MoarSeenOut, PlayerSettings
+from humpback.player import moar
 
 router = APIRouter(prefix="/api/servers/{server_id}/player/moar", tags=["player"])
 

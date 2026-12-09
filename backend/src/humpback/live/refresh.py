@@ -25,8 +25,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from plekstender.config import Settings
-from plekstender.db.instance import (
+from humpback.config import Settings
+from humpback.db.instance import (
     DataThistleTokens,
     add_jambase_unknown_ids,
     get_datathistle_tokens,
@@ -41,7 +41,7 @@ from plekstender.db.instance import (
     save_jambase_quota,
     set_datathistle_tokens,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     Artist,
     ArtistArtwork,
     Listen,
@@ -51,13 +51,13 @@ from plekstender.db.models import (
     LiveShow,
     UserServer,
 )
-from plekstender.library.queries import plays_of, visible
-from plekstender.live import datathistle, feeds, jambase, ticketmaster
-from plekstender.live.events import Event, Performer
-from plekstender.live.geocode import distance_km
-from plekstender.notifications import notify_new_gigs
-from plekstender.security.crypto import DecryptionError, token_cipher
-from plekstender.sync.parse import normalise_artist
+from humpback.library.queries import plays_of, visible
+from humpback.live import datathistle, feeds, jambase, ticketmaster
+from humpback.live.events import Event, Performer
+from humpback.live.geocode import distance_km
+from humpback.notifications import notify_new_gigs
+from humpback.security.crypto import DecryptionError, token_cipher
+from humpback.sync.parse import normalise_artist
 
 log = logging.getLogger(__name__)
 

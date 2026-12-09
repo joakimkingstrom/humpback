@@ -11,13 +11,13 @@ from urllib.parse import urlsplit
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from plekstender import origins
-from plekstender.config import Settings
+from humpback import origins
+from humpback.config import Settings
 
 log = logging.getLogger(__name__)
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-CSRF_HEADER = "x-plekstender"
+CSRF_HEADER = "x-humpback"
 
 
 async def _reject(send: Send, status: int, detail: str) -> None:
@@ -75,7 +75,7 @@ class CSRFMiddleware:
                 await _reject(send, 403, "Missing CSRF header")
                 return
             origin = headers.get("origin")
-            # APP_URL's address, EXTRA_ORIGINS, or the Tailscale one (plekstender.origins).
+            # APP_URL's address, EXTRA_ORIGINS, or the Tailscale one (humpback.origins).
             if (
                 origin is not None
                 and origin.lower() not in origins.allowed(self.settings)

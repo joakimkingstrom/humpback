@@ -14,10 +14,10 @@ from fastapi import FastAPI
 from mutagen.flac import FLAC
 from sqlalchemy import func, select, update
 
-from plekstender.artwork import undo
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import (
+from humpback.artwork import undo
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import (
     AlbumCover,
     ArtworkJob,
     ListenImport,
@@ -26,9 +26,9 @@ from plekstender.db.models import (
     TagChangeSet,
     UserServer,
 )
-from plekstender.history import lastfm_import
-from plekstender.plex.server import client_for
-from plekstender.tags import apply
+from humpback.history import lastfm_import
+from humpback.plex.server import client_for
+from humpback.tags import apply
 from tests.fakes import CSRF, FakeLastFm, FakePlex, sign_in
 from tests.test_album_covers import SIZES, measure, web  # noqa: F401 - the cover sources fixture
 from tests.test_files import music  # noqa: F401 - the music folder fixture
@@ -140,7 +140,7 @@ async def test_the_stop_endpoint(app: FastAPI, plex: FakePlex, lastfm: FakeLastF
 
 async def _edit_of_two(owner: httpx.AsyncClient, sid: int, music: Path) -> int:  # noqa: F811
     """An edit retitling both OK Computer files (one from Plex's metadata, plus one more)."""
-    from plekstender.worker import scan_music_files
+    from humpback.worker import scan_music_files
 
     base = f"/api/servers/{sid}/files"
     await owner.put(
@@ -180,7 +180,7 @@ async def test_stopping_and_cancelling_an_edit(
     music: Path,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from plekstender.worker import apply_tag_changes
+    from humpback.worker import apply_tag_changes
 
     owner, sid = await owner_with_library(app, plex)
     before = _titles(music)
@@ -312,8 +312,8 @@ async def test_cancelling_a_covers_job(
 ) -> None:
     """The worker's side: a covers job cancelled part way selects the covers it replaced
     again in Plex."""
-    from plekstender.artwork import covers
-    from plekstender.worker import artwork_job
+    from humpback.artwork import covers
+    from humpback.worker import artwork_job
 
     monkeypatch.setattr(covers, "BEST_PACE", 0)
     monkeypatch.setitem(SIZES, 203, (400, 400))  # Secret Album small too, after OKNOTOK

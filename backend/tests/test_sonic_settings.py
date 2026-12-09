@@ -11,9 +11,9 @@ import numpy as np
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import sonic_dials, sonic_file, sonic_settings, sonic_words
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
+from humpback import sonic_dials, sonic_file, sonic_settings, sonic_words
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
 from tests.test_sonic_file import SOUNDS, _folder, results_file
 from tests.test_sync import CSRF, owner_with_library

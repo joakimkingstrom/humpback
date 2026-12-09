@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import (
+from humpback.db.models import (
     ArtworkJob,
     FileScan,
     ListenImport,
@@ -26,33 +26,33 @@ from plekstender.db.models import (
     TagChangeSet,
     UserServer,
 )
-from plekstender.jobs import NO_WORKER_AFTER
-from plekstender.tags import apply
-from plekstender.tags.lyrics import close_edit as close_lyrics_edit
+from humpback.jobs import NO_WORKER_AFTER
+from humpback.tags import apply
+from humpback.tags.lyrics import close_edit as close_lyrics_edit
 
 FINISHED_LISTED = 50
 ACTIVE = ("queued", "running")
 
 # Worker tasks that stand for one of the app's jobs: (kind, the argument with its id).
 TASKS: dict[str, tuple[str, str]] = {
-    "plekstender.worker.sync_library": ("sync", "run_id"),
-    "plekstender.worker.artwork_job": ("artwork", "job_id"),
-    "plekstender.worker.scan_music_files": ("files", "scan_id"),
-    "plekstender.worker.identify_music_files": ("files", "job_id"),
-    "plekstender.worker.plan_renames": ("files", "job_id"),
-    "plekstender.worker.find_duplicates": ("files", "job_id"),
-    "plekstender.worker.look_up_lyrics": ("files", "job_id"),
-    "plekstender.worker.apply_tag_changes": ("edits", "set_id"),
-    "plekstender.worker.import_lastfm": ("imports", "import_id"),
-    "plekstender.worker.import_listenbrainz": ("imports", "import_id"),
-    "plekstender.worker.send_listenbrainz_history": ("imports", "import_id"),
+    "humpback.worker.sync_library": ("sync", "run_id"),
+    "humpback.worker.artwork_job": ("artwork", "job_id"),
+    "humpback.worker.scan_music_files": ("files", "scan_id"),
+    "humpback.worker.identify_music_files": ("files", "job_id"),
+    "humpback.worker.plan_renames": ("files", "job_id"),
+    "humpback.worker.find_duplicates": ("files", "job_id"),
+    "humpback.worker.look_up_lyrics": ("files", "job_id"),
+    "humpback.worker.apply_tag_changes": ("edits", "set_id"),
+    "humpback.worker.import_lastfm": ("imports", "import_id"),
+    "humpback.worker.import_listenbrainz": ("imports", "import_id"),
+    "humpback.worker.send_listenbrainz_history": ("imports", "import_id"),
 }
 # Other tasks that can hold a lock a job waits for.
 TASK_NAMES = {
-    "plekstender.worker.save_artist_folder": "Saving an artist image to its folder",
-    "plekstender.worker.check_artist_folders": "Checking the artist folders' images",
-    "plekstender.worker.capture_plex_plays": "Reading new plays from Plex",
-    "plekstender.worker.build_playlist": "Building a playlist in Plex",
+    "humpback.worker.save_artist_folder": "Saving an artist image to its folder",
+    "humpback.worker.check_artist_folders": "Checking the artist folders' images",
+    "humpback.worker.capture_plex_plays": "Reading new plays from Plex",
+    "humpback.worker.build_playlist": "Building a playlist in Plex",
 }
 
 FILE_JOBS = {

@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender.band_members import members_of
+from humpback.band_members import members_of
 from tests.fakes import FakePlex
 from tests.test_discover import picture
 from tests.test_sync import owner_with_library
@@ -57,8 +57,8 @@ def test_members_merges_stints_and_puts_current_members_first() -> None:
 
 
 async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender import musicbrainz
-    from plekstender.worker import look_up_band_members
+    from humpback import musicbrainz
+    from humpback.worker import look_up_band_members
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
@@ -70,7 +70,7 @@ async def test_band_members(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mo
     async def enqueue(mbid: str) -> None:
         queued.append(mbid)
 
-    monkeypatch.setattr("plekstender.api.routes.library.artists.enqueue_band_members", enqueue)
+    monkeypatch.setattr("humpback.api.routes.library.artists.enqueue_band_members", enqueue)
 
     def mb(request: httpx.Request) -> httpx.Response:
         mbid = request.url.path.rsplit("/", 1)[-1]

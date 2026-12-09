@@ -116,8 +116,8 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
     (albums with no plays have none, and don't count)."""
     from sqlalchemy import update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import UserItemState
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import UserItemState
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/library/albums"
@@ -142,7 +142,7 @@ async def test_where_albums_stand_among_those_played(app: FastAPI, plex: FakePle
 def test_narrower_jumps_under_a_letter() -> None:
     """A letter with many albums: the two-letter starts that exist; one holding over half of
     them is split by three letters; at most ten, in order; few albums: none."""
-    from plekstender.api.routes.library.albums import letter_parts
+    from humpback.api.routes.library.albums import letter_parts
 
     few = [(i, f"Lucky {i}") for i in range(5)]
     assert letter_parts(few) == []

@@ -626,7 +626,7 @@ function sleeve(colour: string | null | undefined, seed: number): string | null 
 }
 
 /** The note on a station's album back, once someone said not to show it again (this browser). */
-const ALBUM_BACK_TOLD = 'plekstender-album-back-told'
+const ALBUM_BACK_TOLD = 'humpback-album-back-told'
 
 /** The album's songs (when an album plays), or what the queue has; on a station that keeps
  * what's next to itself (its rules), the back of the album the track is from, saying so. */

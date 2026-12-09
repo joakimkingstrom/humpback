@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from plekstender import db
-from plekstender.config import get_settings
+from humpback import db
+from humpback.config import get_settings
 
 pytestmark = pytest.mark.db
 

@@ -20,9 +20,9 @@ import httpx
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.security.crypto import DecryptionError, TokenCipher, token_cipher
+from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
 
 KEY = "lidarr"
 PURPOSE = "instance.lidarr_api_key"

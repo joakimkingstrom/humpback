@@ -15,10 +15,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import shared
-from plekstender.db.models import Gig, GigPlace
-from plekstender.gigs.service import place_key
-from plekstender.live.jambase import USER_AGENT
+from humpback import shared
+from humpback.db.models import Gig, GigPlace
+from humpback.gigs.service import place_key
+from humpback.live.jambase import USER_AGENT
 
 log = logging.getLogger(__name__)
 

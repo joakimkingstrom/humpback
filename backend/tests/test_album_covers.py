@@ -15,12 +15,12 @@ from fastapi import FastAPI
 from PIL import Image
 from sqlalchemy import select, update
 
-from plekstender import tidal as tidal_api
-from plekstender.artwork import covers, sources
-from plekstender.artwork import fetch as fetch_mod
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album
+from humpback import tidal as tidal_api
+from humpback.artwork import covers, sources
+from humpback.artwork import fetch as fetch_mod
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album
 from tests.fakes import CSRF, SERVER_URI, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 
@@ -321,7 +321,7 @@ async def test_best_match(
 ) -> None:
     """The best match: the biggest cover of this very album (same title, remaster notes
     aside, and artist) at least 1000 x 1000, from Deezer, iTunes, Tidal and the archive."""
-    from plekstender.worker import artwork_job
+    from humpback.worker import artwork_job
 
     monkeypatch.setattr(covers, "BEST_PACE", 0)
     owner, sid = await owner_with_library(app, plex)

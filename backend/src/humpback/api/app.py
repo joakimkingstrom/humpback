@@ -13,9 +13,9 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from plekstender import __version__, origins, shared, tailscale
-from plekstender.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
-from plekstender.api.routes import (
+from humpback import __version__, origins, shared, tailscale
+from humpback.api.middleware import CSRFMiddleware, RateLimiter, SecurityHeadersMiddleware
+from humpback.api.routes import (
     about,
     achievements,
     admin,
@@ -69,20 +69,20 @@ from plekstender.api.routes import (
     today,
     tracks,
 )
-from plekstender.api.routes import jobs as job_stops
-from plekstender.auth import setup
-from plekstender.config import Settings, get_settings
-from plekstender.db import get_engine, get_sessionmaker, limit_statements, share_pool
-from plekstender.db.instance import get_tailscale_url
-from plekstender.logs import setup_logging
-from plekstender.worker import app as jobs
+from humpback.api.routes import jobs as job_stops
+from humpback.auth import setup
+from humpback.config import Settings, get_settings
+from humpback.db import get_engine, get_sessionmaker, limit_statements, share_pool
+from humpback.db.instance import get_tailscale_url
+from humpback.logs import setup_logging
+from humpback.worker import app as jobs
 
 log = logging.getLogger(__name__)
 
 
 async def _offer_setup_code(settings: Settings) -> None:
     """Nobody has signed in yet: make a setup code and write it to the log, for whoever
-    claims the instance (see plekstender.auth.setup)."""
+    claims the instance (see humpback.auth.setup)."""
     try:
         async with get_sessionmaker()() as db:
             if not await setup.is_claimed(db):

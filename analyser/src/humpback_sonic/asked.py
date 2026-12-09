@@ -5,7 +5,7 @@ table under that kind, for whoever asked to read. Humpback asks this way for the
 the two ends of its dials, to give a dial a first direction before anyone has taught it.
 
 Only the kinds here are taken (the instruments are the analyser's own, see
-plek_sonic.instruments), and only so many phrases: the file is somebody else's."""
+humpback_sonic.instruments), and only so many phrases: the file is somebody else's."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from plek_sonic import models
-from plek_sonic.instruments import Embeds
-from plek_sonic.store import Store
+from humpback_sonic import models
+from humpback_sonic.instruments import Embeds
+from humpback_sonic.store import Store
 
 ASKED_FILE = "words.json"
 KINDS = ("dial",)

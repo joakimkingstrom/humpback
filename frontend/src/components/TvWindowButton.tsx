@@ -4,7 +4,7 @@ import { Tooltip } from './Tooltip'
 import { Button } from './ui'
 import { roundButton } from './looks'
 
-const SEEN = 'plekstender-tv-window-help'
+const SEEN = 'humpback-tv-window-help'
 
 /**
  * Now playing's TV-window button: what's playing in its own window, for a TV or a second

@@ -27,19 +27,19 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__
-from plekstender.artwork import fetch
-from plekstender.config import Settings
-from plekstender.db.instance import get_lastfm_api_key, get_lastfm_shared_secret
-from plekstender.db.models import Listen, ScrobbleTarget
-from plekstender.history.lastfm import SCROBBLE_KEY_REJECTED
-from plekstender.history.listenbrainz import (
+from humpback import __version__
+from humpback.artwork import fetch
+from humpback.config import Settings
+from humpback.db.instance import get_lastfm_api_key, get_lastfm_shared_secret
+from humpback.db.models import Listen, ScrobbleTarget
+from humpback.history.lastfm import SCROBBLE_KEY_REJECTED
+from humpback.history.listenbrainz import (
     ListenBrainzClient,
     ScrobbleServiceError,
     SubmitResult,
     send_pending,
 )
-from plekstender.security.crypto import TokenCipher, token_cipher
+from humpback.security.crypto import TokenCipher, token_cipher
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +47,8 @@ PURPOSE = "user.scrobble_target"
 LIBREFM_URL = "https://libre.fm/2.0/"
 # Humpback's own Last.fm-style application key and secret (GNU FM accepts any).
 # MD5 is what the Audioscrobbler protocol uses (identifiers and request signatures), not a
-# security choice of Humpback's.
+# security choice of Humpback's. Made from the app's old name, and kept: people's Libre.fm
+# sessions belong to this key.
 API_KEY = hashlib.md5(b"plekstender", usedforsecurity=False).hexdigest()
 API_SECRET = hashlib.md5(b"plekstender-secret", usedforsecurity=False).hexdigest()
 LIBREFM_BATCH = 50

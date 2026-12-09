@@ -1,4 +1,4 @@
-"""The `plek-sonic` command."""
+"""The `humpback-sonic` command."""
 
 from __future__ import annotations
 
@@ -12,21 +12,21 @@ from pathlib import Path
 
 import numpy as np
 
-from plek_sonic import __version__, benchmark, instruments, models
-from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
-from plek_sonic.asked import ASKED_FILE
-from plek_sonic.asked import learn as learn_asked
-from plek_sonic.search import ask, similar
-from plek_sonic.store import LEVELS, Store
+from humpback_sonic import __version__, benchmark, instruments, models
+from humpback_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
+from humpback_sonic.asked import ASKED_FILE
+from humpback_sonic.asked import learn as learn_asked
+from humpback_sonic.search import ask, similar
+from humpback_sonic.store import LEVELS, Store
 
 
 def _db(args: argparse.Namespace, folder: Path | None = None) -> Path:
     if args.db:
         return Path(args.db)
-    if env := os.environ.get("PLEK_SONIC_DB"):
+    if env := os.environ.get("HUMPBACK_SONIC_DB"):
         return Path(env)
     if folder is None:
-        sys.exit("Say where the results file is with --db (or PLEK_SONIC_DB).")
+        sys.exit("Say where the results file is with --db (or HUMPBACK_SONIC_DB).")
     return folder / ".sonic" / "sonic.db"
 
 
@@ -99,13 +99,13 @@ def _stamp(args: argparse.Namespace) -> tuple[float | None, ...]:
 
 def _jobs(args: argparse.Namespace) -> int:
     """How many tracks at once: as asked on the command line, else the settings file's, else
-    PLEK_SONIC_JOBS, else half the cores, or fewer when there isn't the memory for that
+    HUMPBACK_SONIC_JOBS, else half the cores, or fewer when there isn't the memory for that
     many."""
     chosen = _settings(args).get("jobs")
     asked = (
         args.jobs
         or (chosen if isinstance(chosen, int) and not isinstance(chosen, bool) else 0)
-        or int(os.environ.get("PLEK_SONIC_JOBS") or 0)
+        or int(os.environ.get("HUMPBACK_SONIC_JOBS") or 0)
     )
     if asked > 0:
         return asked
@@ -116,8 +116,8 @@ def _jobs(args: argparse.Namespace) -> int:
 
 def _level(args: argparse.Namespace) -> str:
     """The level to analyse at: as asked on the command line, else the settings file's, else
-    PLEK_SONIC_LEVEL, else thorough."""
-    for asked in (args.level, _settings(args).get("level"), os.environ.get("PLEK_SONIC_LEVEL")):
+    HUMPBACK_SONIC_LEVEL, else thorough."""
+    for asked in (args.level, _settings(args).get("level"), os.environ.get("HUMPBACK_SONIC_LEVEL")):
         if asked in LEVELS:
             return str(asked)
     return "thorough"
@@ -128,7 +128,7 @@ def _quick_first(args: argparse.Namespace) -> bool:
     chosen = _settings(args).get("quick_first")
     if args.quick_first or chosen is True:
         return True
-    env = (os.environ.get("PLEK_SONIC_QUICK_FIRST") or "").lower() in ("1", "true", "yes")
+    env = (os.environ.get("HUMPBACK_SONIC_QUICK_FIRST") or "").lower() in ("1", "true", "yes")
     return env and chosen is not False
 
 
@@ -207,8 +207,8 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
 
 
 def _words(args: argparse.Namespace) -> int:
-    """Work out the instruments' words (see plek_sonic.instruments), if any lack them, and
-    the words asked for in `words.json` beside the results (see plek_sonic.asked)."""
+    """Work out the instruments' words (see humpback_sonic.instruments), if any lack them, and
+    the words asked for in `words.json` beside the results (see humpback_sonic.asked)."""
     if not _db(args).exists():
         return 0  # (nothing analysed yet: nothing to ask)
     loaded: list[models.Words] = []
@@ -232,7 +232,7 @@ def _words(args: argparse.Namespace) -> int:
 
 
 def _benchmark(args: argparse.Namespace) -> int:
-    """Time a few of the folder's tracks at each level (see plek_sonic.benchmark)."""
+    """Time a few of the folder's tracks at each level (see humpback_sonic.benchmark)."""
     folder = Path(args.folder).resolve()
     if not folder.is_dir():
         sys.exit(f"{folder} isn't a folder.")
@@ -355,13 +355,15 @@ def _stats(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="plek-sonic",
+        prog="humpback-sonic",
         description="Sonic analysis for a music library: what each track sounds like, kept in "
         "an open SQLite file.",
     )
-    parser.add_argument("--version", action="version", version=f"plek-sonic {__version__}")
+    parser.add_argument("--version", action="version", version=f"humpback-sonic {__version__}")
     parser.add_argument("--db", help="the results file (default: FOLDER/.sonic/sonic.db)")
-    parser.add_argument("--models", help="where the models are kept (default: ~/.cache/plek-sonic)")
+    parser.add_argument(
+        "--models", help="where the models are kept (default: ~/.cache/humpback-sonic)"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     c = commands.add_parser("analyse", help="analyse what's new or changed in a music folder")

@@ -5,10 +5,10 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import Response as RawResponse
 
-from plekstender import artist_art, discover_art
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.artwork import get_artist
-from plekstender.api.routes.servers import get_user_server
+from humpback import artist_art, discover_art
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.artwork import get_artist
+from humpback.api.routes.servers import get_user_server
 
 router = APIRouter(prefix="/api/servers/{server_id}/library/artists", tags=["library"])
 

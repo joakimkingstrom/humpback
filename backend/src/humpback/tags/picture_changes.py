@@ -26,8 +26,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.db.models import (
     FolderImage,
     MediaFile,
     PlexServer,
@@ -35,9 +35,9 @@ from plekstender.db.models import (
     TagChangeSet,
     UserServer,
 )
-from plekstender.jobs import check_stop
-from plekstender.plex.tv import PlexError
-from plekstender.tags.pictures import (
+from humpback.jobs import check_stop
+from humpback.plex.tv import PlexError
+from humpback.tags.pictures import (
     MAX_PX,
     PictureError,
     cover_of,
@@ -52,8 +52,8 @@ from plekstender.tags.pictures import (
     thumbnail,
     write_whole,
 )
-from plekstender.tags.read import COVERS_READER
-from plekstender.tags.rename import MoveError, _within
+from humpback.tags.read import COVERS_READER
+from humpback.tags.rename import MoveError, _within
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ class Skip(Exception):
 async def _plex_picture(
     settings: Settings, http: httpx.AsyncClient, db: AsyncSession, server: PlexServer, thumb: str
 ) -> bytes:
-    from plekstender.plex.server import client_for
+    from humpback.plex.server import client_for
 
     owner = await db.scalar(
         select(UserServer).where(UserServer.server_id == server.id, UserServer.is_owner.is_(True))
@@ -183,7 +183,7 @@ def _apply_image(
         path.unlink(missing_ok=True)
     elif new_sha1 != current:
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_whole(path, data, path.with_name(f".{path.name}.plekstender"))
+        write_whole(path, data, path.with_name(f".{path.name}.humpback"))
     change.old_value, change.new_value = current, new_sha1
     if data is None:
         return None

@@ -27,8 +27,8 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Album, FileScan, MediaFile, PlexServer, Track
-from plekstender.tags.read import is_song_file
+from humpback.db.models import Album, FileScan, MediaFile, PlexServer, Track
+from humpback.tags.read import is_song_file
 
 log = logging.getLogger(__name__)
 
@@ -370,7 +370,7 @@ def move(root: Path, source: str, target: str) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
         if same:
-            temporary = src.with_name(f".{src.name}.plekstender-move")
+            temporary = src.with_name(f".{src.name}.humpback-move")
             os.rename(src, temporary)
             os.rename(temporary, dst)
         elif src.is_file():

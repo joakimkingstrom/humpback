@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from plek_sonic.mel import Floats
-from plek_sonic.models import Words
-from plek_sonic.store import Store
+from humpback_sonic.mel import Floats
+from humpback_sonic.models import Words
+from humpback_sonic.store import Store
 
 # How sharply CLAP was trained to tell a match from a miss (its "logit scale").
 CLAP_SCALE = 18.66

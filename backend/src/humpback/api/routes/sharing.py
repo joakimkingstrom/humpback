@@ -1,4 +1,4 @@
-"""Public links (plekstender.sharing): the admin's settings, making, listing and revoking links
+"""Public links (humpback.sharing): the admin's settings, making, listing and revoking links
 (to an album, a song, a mix tape or a CD), and the routes a link's page uses without logging
 in (the only ones that work without)."""
 
@@ -19,8 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
-from plekstender import sharing
-from plekstender.api.deps import (
+from humpback import sharing
+from humpback.api.deps import (
     AdminDep,
     CipherDep,
     DbDep,
@@ -29,11 +29,11 @@ from plekstender.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.player import stream_converted, stream_file
-from plekstender.api.routes.previews import visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.player import stream_converted, stream_file
+from humpback.api.routes.previews import visible_track
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     ListenedIn,
     MixLook,
     PublicShareOut,
@@ -44,12 +44,12 @@ from plekstender.api.schemas import (
     SharingAddress,
     SharingOut,
 )
-from plekstender.artwork.images import ImageError, open_image, to_jpeg
-from plekstender.artwork.text import FontError, font_path
-from plekstender.config import Settings
-from plekstender.db import get_sessionmaker, release
-from plekstender.db.instance import get_fonts
-from plekstender.db.models import (
+from humpback.artwork.images import ImageError, open_image, to_jpeg
+from humpback.artwork.text import FontError, font_path
+from humpback.config import Settings
+from humpback.db import get_sessionmaker, release
+from humpback.db.instance import get_fonts
+from humpback.db.models import (
     Album,
     Artist,
     Playlist,
@@ -59,10 +59,10 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.library.queries import visible
-from plekstender.player import transcode
-from plekstender.plex.tv import PlexError
-from plekstender.security.crypto import DecryptionError, TokenCipher
+from humpback.library.queries import visible
+from humpback.player import transcode
+from humpback.plex.tv import PlexError
+from humpback.security.crypto import DecryptionError, TokenCipher
 
 router = APIRouter(prefix="/api", tags=["sharing"])
 public_router = APIRouter(

@@ -22,11 +22,11 @@ import os
 from pathlib import Path
 from typing import Literal, get_args
 
-from plekstender import disk_cache, shared
-from plekstender.config import Settings
-from plekstender.db.models import Track
-from plekstender.plex.server import PlexServerClient
-from plekstender.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
+from humpback import disk_cache, shared
+from humpback.config import Settings
+from humpback.db.models import Track
+from humpback.plex.server import PlexServerClient
+from humpback.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
 log = logging.getLogger(__name__)
 

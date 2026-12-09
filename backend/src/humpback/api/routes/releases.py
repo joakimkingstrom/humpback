@@ -1,5 +1,5 @@
 """Library -> Releases: new releases from the artists you follow, and what's missing from
-the library (MusicBrainz release groups, read by the worker; see plekstender.releases)."""
+the library (MusicBrainz release groups, read by the worker; see humpback.releases)."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from fastapi.responses import Response as RawResponse
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 
-from plekstender import musicbrainz, release_covers, releases
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback import musicbrainz, release_covers, releases
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.auth import load_preferences
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     MissingArtistOut,
     MissingReleasesOut,
     NewReleaseOut,
@@ -26,7 +26,7 @@ from plekstender.api.schemas import (
     ReleaseKind,
     ReleaseOut,
 )
-from plekstender.db.models import HiddenRelease
+from humpback.db.models import HiddenRelease
 
 router = APIRouter(prefix="/api/servers/{server_id}/releases", tags=["releases"])
 covers_router = APIRouter(prefix="/api/releases", tags=["releases"])
@@ -168,7 +168,7 @@ async def release_cover(
     size: Annotated[int, Query(description="250 or 500 pixels.")] = 250,
 ) -> RawResponse:
     """A release group's front cover from the Cover Art Archive, 250 or 500 pixels: kept on
-    the server for recent and upcoming releases (see plekstender.release_covers), else
+    the server for recent and upcoming releases (see humpback.release_covers), else
     fetched by it (the page only loads images from here)."""
     if size not in COVER_SIZES:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "size: 250 or 500")

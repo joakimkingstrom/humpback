@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from plekstender.appears_on import credits
+from humpback.appears_on import credits
 from tests.fakes import FakePlex, _artist, _track
 from tests.test_sync import owner_with_library
 

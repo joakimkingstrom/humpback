@@ -13,15 +13,15 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.artwork import service as art
-from plekstender.artwork import sources, undo
-from plekstender.artwork.images import Transform
-from plekstender.artwork.text import TextLogo
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.plex.server import client_for
+from humpback.artwork import service as art
+from humpback.artwork import sources, undo
+from humpback.artwork.images import Transform
+from humpback.artwork.text import TextLogo
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
+from humpback.jobs import JobStopped, check_stop
+from humpback.plex.server import client_for
 
 log = logging.getLogger(__name__)
 
@@ -196,7 +196,7 @@ async def wind_up(
 
 
 def _runners() -> dict[str, Runner]:
-    from plekstender.artwork import covers, packs
+    from humpback.artwork import covers, packs
 
     return {
         "fanart": run_fanart,

@@ -1,6 +1,6 @@
 """Albums whose files don't sound as good as their format says, by our own analysis.
 
-Two lists, both from what plek-sonic measured of each track (how high its frequencies
+Two lists, both from what humpback-sonic measured of each track (how high its frequencies
 reach, and how much of it is clipped):
 
 - lossless albums that may have been made from lossy files. A lossy encoder cuts everything
@@ -22,8 +22,8 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Album, Artist, Track, TrackAnalysis
-from plekstender.tags.duplicates import CLIPPED, LOSSLESS, LOSSY_BELOW_HZ
+from humpback.db.models import Album, Artist, Track, TrackAnalysis
+from humpback.tags.duplicates import CLIPPED, LOSSLESS, LOSSY_BELOW_HZ
 
 # An album is judged by at least this many measured tracks (one or two can agree by chance).
 TRACKS_LEAST = 3

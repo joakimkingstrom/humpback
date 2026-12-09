@@ -271,14 +271,14 @@ it('shows it loading: over the list as a new sort comes, and on a song as its ve
 })
 
 it('opens with the filters last used (kept in the browser)', async () => {
-  localStorage.setItem('plekstender-tracks-filters', 'played=no&format=flac')
+  localStorage.setItem('humpback-tracks-filters', 'played=no&format=flac')
   await show()
   await waitFor(() => expect(last().get('played')).toBe('no'))
   expect(last().get('format')).toBe('flac')
 })
 
 it('sorts as the address asks (On repeat: plays in the last 30 days), for this visit only', async () => {
-  localStorage.setItem('plekstender-tracks-filters', 'played=yes')
+  localStorage.setItem('humpback-tracks-filters', 'played=yes')
   const table = await show('/play/tracks?sort=recent')
   await within(table).findByText('Teardrop')
   // Sorted by it, most first, with its column there (it isn't one of the standard ones), and
@@ -291,7 +291,7 @@ it('sorts as the address asks (On repeat: plays in the last 30 days), for this v
   expect(within(table).getByText('8')).toBeTruthy() // (Teardrop's)
   // Nothing was saved by looking, and the filters kept for next time are as they were.
   expect(saved).toEqual([])
-  expect(localStorage.getItem('plekstender-tracks-filters')).toBe('played=yes')
+  expect(localStorage.getItem('humpback-tracks-filters')).toBe('played=yes')
   // Sorted another way by hand: that's kept, as always.
   fireEvent.click(within(table).getByRole('button', { name: 'Plays' }))
   await waitFor(() => expect(last().get('sort')).toBe('plays'))

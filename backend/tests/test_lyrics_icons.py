@@ -7,9 +7,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import MediaFile, User, UserServer
-from plekstender.tags.read import LYRICS_READER
+from humpback.db import get_sessionmaker
+from humpback.db.models import MediaFile, User, UserServer
+from humpback.tags.read import LYRICS_READER
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 

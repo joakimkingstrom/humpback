@@ -9,9 +9,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import casting, origins
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
+from humpback import casting, origins
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_sync import owner_with_library
 

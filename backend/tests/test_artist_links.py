@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender.db import get_sessionmaker
+from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 
@@ -44,8 +44,8 @@ async def test_sonic_neighbours_count_too(app: FastAPI, plex: FakePlex) -> None:
 
     import httpx
 
-    from plekstender import sonic
-    from plekstender.config import get_settings
+    from humpback import sonic
+    from humpback.config import get_settings
 
     owner, sid = await owner_with_library(app, plex)
     plex.library.nearest = {101: [102]}

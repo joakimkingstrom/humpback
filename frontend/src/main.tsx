@@ -1,3 +1,5 @@
+// First: it moves what the browser kept under the app's old name, before anything reads it.
+import './renamed'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@fontsource/bricolage-grotesque/600.css'
 import '@fontsource/bricolage-grotesque/700.css'

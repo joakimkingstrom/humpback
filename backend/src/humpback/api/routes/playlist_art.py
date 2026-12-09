@@ -11,17 +11,17 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from plekstender import musicbrainz, unsplash
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.artwork.images import ImageError, thumbnail
-from plekstender.db.instance import get_fonts, get_unsplash_access_key
-from plekstender.db.models import Album, Artist, PlaylistArtPreset, Track, UserServer
-from plekstender.playlists import images
-from plekstender.playlists.artwork import ArtStyle
-from plekstender.plex.server import PlexServerClient
+from humpback import musicbrainz, unsplash
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.artwork.images import ImageError, thumbnail
+from humpback.db.instance import get_fonts, get_unsplash_access_key
+from humpback.db.models import Album, Artist, PlaylistArtPreset, Track, UserServer
+from humpback.playlists import images
+from humpback.playlists.artwork import ArtStyle
+from humpback.plex.server import PlexServerClient
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlist-art", tags=["playlists"])
 

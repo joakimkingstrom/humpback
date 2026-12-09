@@ -18,7 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base, utcnow
+from humpback.db.models.base import Base, utcnow
 
 
 class TrackIntro(Base):
@@ -92,7 +92,7 @@ class SavedSession(Base):
 class RadioStation(Base):
     """A radio station of someone's (Play → Radios): what it plays (a StationSpec: source,
     DJ, what it leaves out, dials), its name and picture, and its "real radio" rules. A few
-    come ready-made (ready_made says which); plekstender.player.radio plays them."""
+    come ready-made (ready_made says which); humpback.player.radio plays them."""
 
     __tablename__ = "radio_stations"
     __table_args__ = (Index("ix_radio_stations_user_server", "user_server_id"),)
@@ -114,7 +114,7 @@ class RadioStation(Base):
 
 class MoarAdded(Base):
     """A song MOAR! added for someone: left out of its picks for 30 days
-    (plekstender.player.moar)."""
+    (humpback.player.moar)."""
 
     __tablename__ = "moar_added"
     __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", "rating_key"),)
@@ -126,7 +126,7 @@ class MoarAdded(Base):
 
 
 class OwnQueue(Base):
-    """A play queue of a library of Humpback's own (plekstender.own_queues): what Plex keeps
+    """A play queue of a library of Humpback's own (humpback.own_queues): what Plex keeps
     for its libraries. One person's, on any of their players."""
 
     __tablename__ = "own_queues"
@@ -145,14 +145,14 @@ class OwnQueue(Base):
     items: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     # While shuffled: the item ids in the order they were in before, to put it back.
     unshuffled: Mapped[list[Any] | None] = mapped_column(JSONB)
-    # What the player last said it was playing (plekstender.own_plays): {"item", "track",
+    # What the player last said it was playing (humpback.own_plays): {"item", "track",
     # "started", "at_ms", "counted"}.
     playing: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
 
 
 class OwnPlaylist(Base):
-    """A playlist of a library of Humpback's own (plekstender.own_playlists): what Plex
+    """A playlist of a library of Humpback's own (humpback.own_playlists): what Plex
     keeps for its libraries. One person's. Its id is a key from `own_items`."""
 
     __tablename__ = "own_playlists"

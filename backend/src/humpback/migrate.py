@@ -9,24 +9,26 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
 import psycopg
 from alembic import command
 from alembic.config import Config
 from procrastinate.schema import SchemaManager
 
-from plekstender.config import get_settings
+from humpback.config import get_settings
 
 log = logging.getLogger(__name__)
 
-TRACKING_TABLE = "plekstender_procrastinate_migrations"  # constant; safe to interpolate
+TRACKING_TABLE = "humpback_procrastinate_migrations"  # constant; safe to interpolate
+OLD_TRACKING_TABLE = "plekstender_procrastinate_migrations"  # its name before the app was renamed
 # Serialises concurrent `migrate` runs (e.g. two db-init containers).
 MIGRATE_LOCK_ID = 0x524F4D49  # "ROMI"
 
 
 def alembic_config() -> Config:
     cfg = Config()
-    cfg.set_main_option("script_location", "plekstender:migrations")
+    cfg.set_main_option("script_location", "humpback:migrations")
     return cfg
 
 
@@ -45,6 +47,26 @@ def _runs_alone(sql: str) -> bool:
     return "CONCURRENTLY" in sql.upper()
 
 
+def _from_old_name(conn: psycopg.Connection[Any]) -> None:
+    """A database from when the app was called Plekstender: its record of procrastinate's
+    migrations and its waiting jobs take the new name (a job is found by its task's name,
+    which starts with the package's). Does nothing anywhere else, so it's safe every run."""
+    row = conn.execute(
+        "SELECT to_regclass(%s) IS NOT NULL, to_regclass(%s) IS NOT NULL",
+        (OLD_TRACKING_TABLE, TRACKING_TABLE),
+    ).fetchone()
+    if row and row[0] and not row[1]:
+        log.info("renaming %s to %s", OLD_TRACKING_TABLE, TRACKING_TABLE)
+        conn.execute(f"ALTER TABLE {OLD_TRACKING_TABLE} RENAME TO {TRACKING_TABLE}")
+    for table in ("procrastinate_jobs", "procrastinate_periodic_defers"):
+        found = conn.execute("SELECT to_regclass(%s) IS NOT NULL", (table,)).fetchone()
+        if found and found[0]:
+            conn.execute(
+                f"UPDATE {table} SET task_name = 'humpback.' || substr(task_name, 13) "  # noqa: S608
+                "WHERE task_name LIKE 'plekstender.%'"
+            )
+
+
 def apply_procrastinate_schema(conninfo: str) -> list[str]:
     """Returns the names of the procrastinate migrations applied in this run.
 
@@ -55,6 +77,7 @@ def apply_procrastinate_schema(conninfo: str) -> list[str]:
     with psycopg.connect(conninfo, autocommit=True) as conn:
         conn.execute("SELECT pg_advisory_lock(%s)", (MIGRATE_LOCK_ID,))
         try:
+            _from_old_name(conn)
             conn.execute(
                 f"CREATE TABLE IF NOT EXISTS {TRACKING_TABLE} ("
                 "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"

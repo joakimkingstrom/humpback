@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from plekstender.config import get_settings
-from plekstender.security.crypto import token_cipher
+from humpback.config import get_settings
+from humpback.security.crypto import token_cipher
 
 revision: str = "b6e2d9a4c731"
 down_revision: str | None = "e7b3c5a9d014"

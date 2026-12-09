@@ -17,18 +17,18 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.artwork import images, sources, text
-from plekstender.artwork.fetch import FetchError, fetch
-from plekstender.artwork.folders import FolderError, queue_image, save_to_folder
-from plekstender.artwork.images import ImageError, Transform
-from plekstender.artwork.sources import Candidate, SourceError
-from plekstender.artwork.text import TextLogo
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import Artist, ArtistArtwork, ImageSearchCache, PlexServer
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
-from plekstender.security.crypto import Signer
+from humpback.artwork import images, sources, text
+from humpback.artwork.fetch import FetchError, fetch
+from humpback.artwork.folders import FolderError, queue_image, save_to_folder
+from humpback.artwork.images import ImageError, Transform
+from humpback.artwork.sources import Candidate, SourceError
+from humpback.artwork.text import TextLogo
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import Artist, ArtistArtwork, ImageSearchCache, PlexServer
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
+from humpback.security.crypto import Signer
 
 SourceKind = Literal["fanart", "plex", "search"]
 SEARCH_TTL = dt.timedelta(days=30)

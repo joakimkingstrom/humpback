@@ -1,5 +1,5 @@
 """The two listening tests that decide whether our own sonic analysis is good enough to build
-on (with plekstender.sonic_compare's overlap, the three measurements of the gate).
+on (with humpback.sonic_compare's overlap, the three measurements of the gate).
 
 **Which follows better?** A track, then two that could come next: one Plex's analysis picked,
 one ours did, in an order the listener can't tell them by. Both picks are from the same place
@@ -28,8 +28,8 @@ from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender import sonic_file, sonic_words
-from plekstender.db.models import (
+from humpback import sonic_file, sonic_words
+from humpback.db.models import (
     ItemTag,
     PlexSonicTrack,
     PlexTrackNeighbour,
@@ -467,7 +467,7 @@ def teach(
     good it is.
 
     `start`: the dial's direction from the words at its ends (CLAP's numbers;
-    plekstender.sonic_words). With too few answers and no examples, that is the first guess.
+    humpback.sonic_words). With too few answers and no examples, that is the first guess.
     With answers it's one more thing tried ("words"), scored by all of them (it was taught
     with none), and used while nothing taught does better."""
     real = len(pairs)

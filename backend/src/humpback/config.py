@@ -41,13 +41,13 @@ class Settings(BaseSettings):
     # most, so more of them serve more people at once (about 25 a process, clicking at the
     # same moment). They share DB_POOL_SIZE and DB_POOL_OVERFLOW between them.
     web_workers: int = Field(default=1, ge=1, le=32)
-    postgres_user: str = "plekstender"
+    postgres_user: str = "humpback"
     postgres_password: SecretStr = SecretStr("")
-    postgres_db: str = "plekstender"
+    postgres_db: str = "humpback"
 
     # Used to derive encryption keys, the Plex client identifier and signed cookies.
     app_secret_key: SecretStr = Field(min_length=32)
-    # Public URL of the app, e.g. https://plekstender.example.com. Used for the Plex sign-in
+    # Public URL of the app, e.g. https://humpback.example.com. Used for the Plex sign-in
     # redirect, CSRF origin checks and to decide whether cookies are marked Secure.
     app_url: str = "http://localhost:8080"
 
@@ -97,13 +97,13 @@ class Settings(BaseSettings):
     searxng_url: str | None = None
     # Writable directory for downloaded fonts, uploads and exports.
     data_dir: Path = Path("data")
-    # The media service (`plekstender media`, compose's `media`): where the web app asks it for
+    # The media service (`humpback media`, compose's `media`): where the web app asks it for
     # the music files of a library of Humpback's own, the port it listens on, and the folder
     # it hands files from (its mount of the music folder).
     media_url: str = "http://media:8081"
     media_port: int = 8081
     media_root: Path = Path("/music")
-    # plek-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
+    # humpback-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
     # worker mounts read-only). Nothing is read when it isn't there.
     sonic_db: Path = Path("/sonic/sonic.db")
     # ffmpeg for song previews; by default the one bundled with the imageio-ffmpeg package.
@@ -148,7 +148,7 @@ class Settings(BaseSettings):
     geocoding_api_url: str = "https://geocoding-api.open-meteo.com/v1"
 
     # Other addresses Humpback is opened at (comma-separated URLs), e.g. a Tailscale
-    # https://plekstender.example.ts.net: requests from them are let through, and sign-in
+    # https://humpback.example.ts.net: requests from them are let through, and sign-in
     # comes back to them. The Tailscale address is added by itself once it's known.
     extra_origins: str = ""
     # Tailscale (the `tailscale` compose profile): its LocalAPI socket, and the folder its
@@ -207,7 +207,11 @@ class Settings(BaseSettings):
         return found
 
     def derive_key(self, purpose: str) -> bytes:
-        """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY."""
+        """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY.
+
+        The label still starts with the app's old name, and has to: everything kept
+        encrypted in the database (Plex tokens, services' keys) was encrypted with keys
+        made from it, and a different label would make different keys."""
         secret = self.app_secret_key.get_secret_value().encode()
         return hmac.new(secret, f"plekstender:{purpose}".encode(), hashlib.sha256).digest()
 

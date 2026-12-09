@@ -22,7 +22,7 @@ import { useLibraryServer } from '../components/useLibraryServer'
 type Layout = 'swipe' | 'desktop'
 type Settings = { kind: RateKind; pool: RatePool; order: RateOrder; layout: Layout; tag: number | null; game: boolean; autoplay: boolean }
 
-const STORAGE_KEY = 'plekstender.rate'
+const STORAGE_KEY = 'humpback.rate'
 const KINDS: [RateKind, string][] = [
   ['track', 'Tracks'],
   ['album', 'Albums'],
@@ -351,7 +351,7 @@ function details(item: RateItem): string {
 
 // --- swipe cards ---------------------------------------------------------------------
 
-const HINT_KEY = 'plekstender.rate.swiped'
+const HINT_KEY = 'humpback.rate.swiped'
 /** Unplayable cards skipped in a row before the game stops to say so. */
 const MAX_UNPLAYABLE = 8
 

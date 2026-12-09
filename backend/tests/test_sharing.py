@@ -15,9 +15,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender import origins, sharing
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
+from humpback import origins, sharing
+from humpback.db import get_sessionmaker
+from humpback.db.models import Playlist, ShareLink, ShareVisitor, User, UserServer
 from tests.fakes import CSRF, FakePlex, client_for, sample_image, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -106,7 +106,7 @@ async def test_links_made_under_another_key_are_still_listed(app: FastAPI, plex:
     shows it all the same (it was an error for the whole list), and it can be revoked."""
     from sqlalchemy import update
 
-    from plekstender.security.crypto import TokenCipher
+    from humpback.security.crypto import TokenCipher
 
     owner, sid = await owner_with_library(app, plex)
     origins.add("https://music.example.org")
@@ -248,7 +248,7 @@ async def test_a_mix_in_a_font_of_its_own(
 ) -> None:
     """A mix's note in one of the fonts offered in Settings (not one that comes with the app):
     its file comes from this server, to the maker (signed in) and to whoever opens the link."""
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
 
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
     plex.router.get("https://fonts.googleapis.com/css2").respond(

@@ -19,7 +19,7 @@ import httpcore
 import httpx
 from PIL import ImageFile
 
-from plekstender import __version__
+from humpback import __version__
 
 MAX_BYTES = 15 * 1024 * 1024
 MAX_REDIRECTS = 3

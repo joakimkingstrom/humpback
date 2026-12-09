@@ -24,12 +24,12 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.artwork import images
-from plekstender.artwork.fetch import FetchError, fetch
-from plekstender.artwork.images import ImageError
-from plekstender.config import Settings
-from plekstender.db.models import ReleaseGroup
+from humpback import musicbrainz
+from humpback.artwork import images
+from humpback.artwork.fetch import FetchError, fetch
+from humpback.artwork.images import ImageError
+from humpback.config import Settings
+from humpback.db.models import ReleaseGroup
 
 log = logging.getLogger(__name__)
 

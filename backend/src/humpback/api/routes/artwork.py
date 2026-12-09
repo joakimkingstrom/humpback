@@ -23,10 +23,10 @@ from sqlalchemy import func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     ArtworkArtistOut,
     ArtworkArtistPage,
     ArtworkBulkStatusIn,
@@ -48,16 +48,16 @@ from plekstender.api.schemas import (
     TextJobIn,
     UploadOut,
 )
-from plekstender.artwork import images, packs
-from plekstender.artwork import service as art
-from plekstender.artwork.catalogue import find
-from plekstender.artwork.images import ImageError, Transform
-from plekstender.artwork.sources import Candidate
-from plekstender.artwork.text import FontError, render_preview
-from plekstender.artwork.text import font_path as font_file
-from plekstender.config import Settings
-from plekstender.db.instance import get_fonts
-from plekstender.db.models import (
+from humpback.artwork import images, packs
+from humpback.artwork import service as art
+from humpback.artwork.catalogue import find
+from humpback.artwork.images import ImageError, Transform
+from humpback.artwork.sources import Candidate
+from humpback.artwork.text import FontError, render_preview
+from humpback.artwork.text import font_path as font_file
+from humpback.config import Settings
+from humpback.db.instance import get_fonts
+from humpback.db.models import (
     Artist,
     ArtistArtwork,
     ArtworkJob,
@@ -66,10 +66,10 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.library.queries import like_pattern, visible
-from plekstender.plex.tv import PlexError
-from plekstender.sync.parse import epoch
-from plekstender.worker import (
+from humpback.library.queries import like_pattern, visible
+from humpback.plex.tv import PlexError
+from humpback.sync.parse import epoch
+from humpback.worker import (
     ACTIVE,
     enqueue_artwork_job,
     enqueue_folder_check,
@@ -723,7 +723,7 @@ async def download_export(server_id: int, job_id: int, db: DbDep, user: UserDep)
         raise HTTPException(status.HTTP_410_GONE, "This export has expired; export again.")
     stamp = (job.finished_at or job.created_at).strftime("%Y-%m-%d")
     return FileResponse(
-        path, media_type="application/zip", filename=f"plekstender-artwork-{stamp}.zip"
+        path, media_type="application/zip", filename=f"humpback-artwork-{stamp}.zip"
     )
 
 

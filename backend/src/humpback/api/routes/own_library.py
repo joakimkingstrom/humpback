@@ -1,4 +1,4 @@
-"""A library of Humpback's own (plekstender.own_library): which folder it's read from, a
+"""A library of Humpback's own (humpback.own_library): which folder it's read from, a
 scan of it, and how much it holds. Admins only, and nobody's shown the library itself yet."""
 
 from __future__ import annotations
@@ -7,10 +7,10 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import own_import, own_library
-from plekstender.api.deps import AdminDep, DbDep
-from plekstender.api.schemas import OwnImportOut, OwnLibraryIn, OwnLibraryOut
-from plekstender.db.models import FileScan, PlexServer, UserServer
+from humpback import own_import, own_library
+from humpback.api.deps import AdminDep, DbDep
+from humpback.api.schemas import OwnImportOut, OwnLibraryIn, OwnLibraryOut
+from humpback.db.models import FileScan, PlexServer, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
 ACTIVE = ("queued", "running")
@@ -37,7 +37,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
 
 
 async def _scan(db: AsyncSession, server: PlexServer) -> None:
-    from plekstender.worker import enqueue_file_scan
+    from humpback.worker import enqueue_file_scan
 
     active = await db.scalar(
         select(FileScan).where(
@@ -100,7 +100,7 @@ async def import_from_plex(server_id: int, db: DbDep, _: AdminDep) -> OwnImportO
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
     await db.commit()
-    from plekstender.worker import enqueue_listen_counts
+    from humpback.worker import enqueue_listen_counts
 
     await enqueue_listen_counts(people)
     return OwnImportOut(**found)

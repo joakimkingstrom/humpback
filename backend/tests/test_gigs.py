@@ -9,9 +9,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import LiveShow, Notification, User
-from plekstender.notifications import ask_did_you_go
+from humpback.db import get_sessionmaker
+from humpback.db.models import LiveShow, Notification, User
+from humpback.notifications import ask_did_you_go
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -163,8 +163,8 @@ async def test_gig_places(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Monk
     """Venues are looked up once on Nominatim (the town if the venue isn't found)."""
     import httpx
 
-    from plekstender.config import get_settings
-    from plekstender.gigs import places
+    from humpback.config import get_settings
+    from humpback.gigs import places
 
     monkeypatch.setattr(places, "INTERVAL", 0.0)
     asked: list[dict[str, str]] = []
@@ -343,10 +343,10 @@ async def test_town_only_places_are_looked_up_again(
     more lookup."""
     import httpx
 
-    from plekstender.config import get_settings
-    from plekstender.db.models import GigPlace
-    from plekstender.gigs import places
-    from plekstender.gigs.service import place_key
+    from humpback.config import get_settings
+    from humpback.db.models import GigPlace
+    from humpback.gigs import places
+    from humpback.gigs.service import place_key
 
     monkeypatch.setattr(places, "INTERVAL", 0.0)
 
@@ -377,7 +377,7 @@ async def test_town_only_places_are_looked_up_again(
 
 
 def test_csv_dates_and_columns() -> None:
-    from plekstender.gigs.imports import parse_csv, parse_date
+    from humpback.gigs.imports import parse_csv, parse_date
 
     assert parse_date("2019-10-02") == dt.date(2019, 10, 2)
     assert parse_date("02/10/2019") == dt.date(2019, 10, 2)  # day first
@@ -519,8 +519,8 @@ async def test_gig_imports_and_exports(app: FastAPI, plex: FakePlex) -> None:
 
 
 def test_gig_stats() -> None:
-    from plekstender.db.models import Gig
-    from plekstender.gigs.stats import gig_stats
+    from humpback.db.models import Gig
+    from humpback.gigs.stats import gig_stats
 
     gigs = [
         Gig(date=dt.date(2019, 10, 2), venue="Royal Albert Hall", city="London", latitude=51.5,
@@ -674,7 +674,7 @@ async def test_gig_from_a_setlist_link(
     # Artists: anyone on a gig's bill (Radiohead here; the support act isn't in the library).
     assert (share["gigs"], share["artists_seen"], share["artists_total"]) == (1, 1, 3)
     assert share["artists"] == []  # Radiohead has too few songs here to rank
-    from plekstender.api.routes import library_stats
+    from humpback.api.routes import library_stats
 
     monkeypatch.setattr(library_stats, "SEEN_LIVE_MIN_TRACKS", 1)
     share = (await owner.get(f"/api/servers/{sid}/library/stats/seen-live")).json()
@@ -686,8 +686,8 @@ async def test_gig_from_a_setlist_link(
 async def test_gig_filters_and_biggest_artists_first(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import Artist, Gig
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import Artist, Gig
 
     owner, _ = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
@@ -744,7 +744,7 @@ def test_setlist_links() -> None:
     however long and repetitive the text."""
     import time
 
-    from plekstender.gigs.imports import setlist_id
+    from humpback.gigs.imports import setlist_id
 
     page = (
         "https://www.setlist.fm/setlist/radiohead/2017/pyramid-stage-pilton-england-63de4613.html"

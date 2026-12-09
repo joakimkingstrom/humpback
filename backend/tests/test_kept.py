@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from plekstender import kept
-from plekstender.kept import Kept
+from humpback import kept
+from humpback.kept import Kept
 
 
 def test_kept_for_a_while(monkeypatch: pytest.MonkeyPatch) -> None:

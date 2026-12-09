@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-from plekstender.db.instance import LibrarySettings
+from humpback.db.instance import LibrarySettings
 
 SyncKind = Literal["full", "incremental"]
 

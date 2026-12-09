@@ -39,11 +39,11 @@ from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.config import Settings
-from plekstender.db.instance import CoverSongsSettings, get_cover_songs
-from plekstender.db.models import SongCover
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback import musicbrainz
+from humpback.config import Settings
+from humpback.db.instance import CoverSongsSettings, get_cover_songs
+from humpback.db.models import SongCover
+from humpback.sync.parse import normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
 

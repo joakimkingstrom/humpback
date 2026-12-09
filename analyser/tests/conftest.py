@@ -64,7 +64,7 @@ class FakeAnalyser:
     style_names: ClassVar[list[str]] = [f"Genre---Style {i}" for i in range(400)]
 
     def effnet(self, frames: Floats):  # type: ignore[no-untyped-def]
-        from plek_sonic.models import EffnetResult
+        from humpback_sonic.models import EffnetResult
 
         seed = frames.mean(axis=0)
         return EffnetResult(
@@ -89,6 +89,6 @@ def analyser() -> FakeAnalyser:
 @pytest.fixture(autouse=True)
 def _no_models_for_the_benchmark(monkeypatch: pytest.MonkeyPatch) -> None:
     """(The benchmark loads the models itself: here it gets the stand-in.)"""
-    from plek_sonic import benchmark
+    from humpback_sonic import benchmark
 
     monkeypatch.setattr(benchmark, "_models", lambda _folder: FakeAnalyser())

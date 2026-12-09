@@ -11,13 +11,13 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import func, select
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Listen, ListenImport
-from plekstender.history import lastfm_import
-from plekstender.history.lastfm import parse_scrobble
-from plekstender.history.lastfm_import import run_lastfm_import
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Listen, ListenImport
+from humpback.history import lastfm_import
+from humpback.history.lastfm import parse_scrobble
+from humpback.history.lastfm_import import run_lastfm_import
+from humpback.sync.parse import normalise_artist, normalise_title
 from tests.fakes import CSRF, LASTFM_KEY, FakeLastFm, FakePlex, sign_in
 from tests.test_sync import connect
 

@@ -9,7 +9,7 @@ their own Plex account can access, in the music libraries they selected.
 # The order matters where two addresses could be taken for each other
 # (/library/albums/index and /library/albums/{rating_key}): such routes are in one module,
 # in the order they're matched.
-from plekstender.api.routes.library import (  # noqa: F401  (for their routes)
+from humpback.api.routes.library import (  # noqa: F401  (for their routes)
     albums,
     artists,
     collections,
@@ -18,6 +18,6 @@ from plekstender.api.routes.library import (  # noqa: F401  (for their routes)
     tags,
     versions,
 )
-from plekstender.api.routes.library.base import photos_router, router
+from humpback.api.routes.library.base import photos_router, router
 
 __all__ = ["photos_router", "router"]

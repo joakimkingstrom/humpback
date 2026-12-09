@@ -10,8 +10,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import SavedSession
+from humpback.db import get_sessionmaker
+from humpback.db.models import SavedSession
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 

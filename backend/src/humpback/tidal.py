@@ -1,6 +1,6 @@
 """Tidal's developer API (openapi.tidal.com/v2) with the admin's free app: its client ID and
 secret ("client credentials", no Tidal account of the person's is involved). Used for album
-covers (plekstender.artwork.covers) and for reading public playlists to import them.
+covers (humpback.artwork.covers) and for reading public playlists to import them.
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from typing import Any
 
 import httpx
 
-from plekstender.artwork.fetch import USER_AGENT
-from plekstender.config import Settings
+from humpback.artwork.fetch import USER_AGENT
+from humpback.config import Settings
 
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 TRACKS_AT_ONCE = 20  # /tracks takes up to 20 IDs

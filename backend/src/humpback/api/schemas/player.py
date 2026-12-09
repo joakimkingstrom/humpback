@@ -7,8 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from plekstender.api.schemas.library import CoverOf
-from plekstender.playlists.definition import Dial, Dials, Instrument
+from humpback.api.schemas.library import CoverOf
+from humpback.playlists.definition import Dial, Dials, Instrument
 
 
 class PreviewOut(BaseModel):

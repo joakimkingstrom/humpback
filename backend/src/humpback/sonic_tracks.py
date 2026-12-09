@@ -21,8 +21,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.db.models import (
     Album,
     Artist,
     PlexSonicTrack,
@@ -32,9 +32,9 @@ from plekstender.db.models import (
     Track,
     UserItemState,
 )
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexError
-from plekstender.sonic import _connection
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexError
+from humpback.sonic import _connection
 
 log = logging.getLogger(__name__)
 
@@ -330,7 +330,7 @@ async def harvest(
 ) -> tuple[int, int]:
     """Go through a server's artists that are due, for as long as `budget` allows. Returns
     how many artists were done and how many are left. Nothing is asked of a server whose
-    artist scan found no sonic analysis (plekstender.sonic)."""
+    artist scan found no sonic analysis (humpback.sonic)."""
     scanned = await db.get(SonicScan, server_id)
     us = await _connection(db, server_id)
     if us is None or scanned is None or not scanned.links:

@@ -16,10 +16,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, Path, Query
 from sqlalchemy import and_, case, extract, func, literal, select, text
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library.base import artist_summary
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.library.base import artist_summary
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     AlbumColourOut,
     ArtistCountriesOut,
     ArtistSummary,
@@ -41,9 +41,9 @@ from plekstender.api.schemas import (
     SeenLiveOut,
     WordCount,
 )
-from plekstender.artist_countries import ArtistKey, countries_for
-from plekstender.cover_colours import ORDER, family
-from plekstender.db.models import (
+from humpback.artist_countries import ArtistKey, countries_for
+from humpback.cover_colours import ORDER, family
+from humpback.db.models import (
     Album,
     AlbumColour,
     Artist,
@@ -53,10 +53,10 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
-from plekstender.gigs.seen_live import seen_live
-from plekstender.library.queries import album_count, plays_of, visible
-from plekstender.library_stats import words
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.gigs.seen_live import seen_live
+from humpback.library.queries import album_count, plays_of, visible
+from humpback.library_stats import words
+from humpback.sync.parse import normalise_artist, normalise_title
 
 router = APIRouter(prefix="/api/servers/{server_id}/library/stats", tags=["library"])
 

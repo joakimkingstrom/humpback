@@ -13,7 +13,7 @@ import { Button, Notice } from './ui'
  * library pages' "Get started" button.
  */
 
-const LATER = 'plekstender-get-started-later'
+const LATER = 'humpback-get-started-later'
 
 export function GetStarted() {
   const servers = useServers()

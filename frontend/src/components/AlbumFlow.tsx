@@ -90,7 +90,7 @@ const WIDE_MARGIN = 16
 const BATCH = 30
 
 /** Set once it's been explained that a click opens the album and a double click flips it. */
-const HINT_KEY = 'plekstender.album-flip-hint'
+const HINT_KEY = 'humpback.album-flip-hint'
 const hintSeen = () => {
   try {
     return localStorage.getItem(HINT_KEY) === '1'

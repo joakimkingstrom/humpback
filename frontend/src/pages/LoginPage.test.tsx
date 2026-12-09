@@ -7,7 +7,7 @@ import { LoginCallbackPage, LoginPage } from './LoginPage'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  delete (window as { plekstender?: unknown }).plekstender
+  delete (window as { humpback?: unknown }).humpback
 })
 
 describe('LoginPage', () => {
@@ -63,7 +63,7 @@ describe('LoginPage', () => {
   })
 
   it('signs in in the browser in the desktop app, and waits', async () => {
-    ;(window as { plekstender?: unknown }).plekstender = {
+    ;(window as { humpback?: unknown }).humpback = {
       native: { version: 1, platform: 'darwin', app: '0.1.0', nowPlaying() {}, onCommand: () => () => {} },
     }
     const requests: Request[] = []

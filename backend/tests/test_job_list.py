@@ -6,15 +6,15 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileScan, TagChange, TagChangeSet, UserServer
+from humpback.db import get_sessionmaker
+from humpback.db.models import FileScan, TagChange, TagChangeSet, UserServer
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import owner_with_library
 
 
 @pytest.mark.db
 async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None:
-    from plekstender.worker import enqueue_duplicates, enqueue_file_scan
+    from humpback.worker import enqueue_duplicates, enqueue_file_scan
 
     owner, _ = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
@@ -32,14 +32,14 @@ async def test_jobs_and_what_they_wait_for(app: FastAPI, plex: FakePlex) -> None
         await db.execute(
             text(
                 "UPDATE procrastinate_jobs SET status = 'doing', worker_id = :worker "
-                "WHERE task_name = 'plekstender.worker.find_duplicates'"
+                "WHERE task_name = 'humpback.worker.find_duplicates'"
             ),
             {"worker": worker_id},
         )
         await db.execute(
             text(
                 "INSERT INTO procrastinate_events (job_id, type) SELECT id, 'started' "
-                "FROM procrastinate_jobs WHERE task_name = 'plekstender.worker.find_duplicates'"
+                "FROM procrastinate_jobs WHERE task_name = 'humpback.worker.find_duplicates'"
             )
         )
         await db.commit()
@@ -84,8 +84,8 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
     however long since they last moved on."""
     import datetime as dt
 
-    from plekstender.job_list import close_abandoned
-    from plekstender.worker import enqueue_file_scan
+    from humpback.job_list import close_abandoned
+    from humpback.worker import enqueue_file_scan
 
     await owner_with_library(app, plex)
     long_ago = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=20)
@@ -115,7 +115,7 @@ async def test_jobs_a_stopped_worker_left_running_are_closed(app: FastAPI, plex:
         await db.execute(
             text(
                 "UPDATE procrastinate_jobs SET status = 'doing' "
-                "WHERE task_name = 'plekstender.worker.scan_music_files'"
+                "WHERE task_name = 'humpback.worker.scan_music_files'"
             )
         )
         await db.commit()

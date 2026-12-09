@@ -102,7 +102,7 @@ describe('RatePage', () => {
   })
 
   it('lists songs on the desktop layout and rates them with the keyboard', async () => {
-    localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'desktop' }))
+    localStorage.setItem('humpback.rate', JSON.stringify({ layout: 'desktop' }))
     renderPage()
     const second = await screen.findByRole('slider', { name: 'Rate Paranoid Android' })
     fireEvent.keyDown(second, { key: '3', shiftKey: true }) // 2½ stars

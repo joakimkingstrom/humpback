@@ -13,7 +13,7 @@
   const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
   // { mode: 'karaoke' | 'sing', ratingKey, lines: [{t, e, text, words: [{t, e, text}]}], nudge }
   let karaoke = null
-  const K = globalThis.plekKaraoke
+  const K = globalThis.humpbackKaraoke
 
   function show() {
     const info = pm.getMediaInformation()

@@ -18,13 +18,13 @@ from mutagen.id3 import APIC, ID3
 from mutagen.mp4 import MP4, MP4Cover
 from PIL import Image
 
-from plekstender.config import get_settings
-from plekstender.db.models import MediaFile, TagChange
-from plekstender.previews import ffmpeg_exe
-from plekstender.tags import picture_changes, pictures
-from plekstender.tags.picture_changes import Skip, _apply_image, _apply_picture
-from plekstender.tags.pictures import PictureError, embed, embedded, info, prepare, sha1
-from plekstender.tags.read import COVERS_READER
+from humpback.config import get_settings
+from humpback.db.models import MediaFile, TagChange
+from humpback.previews import ffmpeg_exe
+from humpback.tags import picture_changes, pictures
+from humpback.tags.picture_changes import Skip, _apply_image, _apply_picture
+from humpback.tags.pictures import PictureError, embed, embedded, info, prepare, sha1
+from humpback.tags.read import COVERS_READER
 
 CODECS = {"flac": "flac", "mp3": "libmp3lame", "m4a": "aac", "ogg": "libvorbis", "opus": "libopus"}
 
@@ -535,7 +535,7 @@ def test_folder_pictures(album: tuple[Path, Path, Path], monkeypatch: pytest.Mon
     replace = Path.replace
 
     def fails(self: Path, target: Any) -> Any:
-        if self.name.endswith(".plekstender"):
+        if self.name.endswith(".humpback"):
             raise OSError(28, "No space left on device")
         return replace(self, target)
 

@@ -5992,7 +5992,7 @@ export interface paths {
         };
         /**
          * Compare With Plex
-         * @description How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+         * @description How many of Plex's few nearest tracks are also ours (humpback.sonic_compare),
          *     overall and by genre, and how much every two of them agree: for the server's owner.
          */
         get: operations["compare_with_plex_api_servers__server_id__sonic_compare_get"];
@@ -7418,7 +7418,7 @@ export interface paths {
         /**
          * Release Cover
          * @description A release group's front cover from the Cover Art Archive, 250 or 500 pixels: kept on
-         *     the server for recent and upcoming releases (see plekstender.release_covers), else
+         *     the server for recent and upcoming releases (see humpback.release_covers), else
          *     fetched by it (the page only loads images from here).
          */
         get: operations["release_cover_api_releases__mbid__cover_get"];
@@ -7440,7 +7440,7 @@ export interface paths {
         /**
          * Lidarr Status
          * @description Whether Lidarr's own buttons show for you (connected, and you're an admin; others
-         *     request or add music through plekstender.music_requests, within their limits).
+         *     request or add music through humpback.music_requests, within their limits).
          */
         get: operations["lidarr_status_api_lidarr_get"];
         put?: never;
@@ -11416,7 +11416,7 @@ export interface components {
         /**
          * Instrument
          * @description An instrument a track must have (by our own analysis: where it hears the instrument,
-         *     stretch by stretch; see plekstender.sonic_instruments).
+         *     stretch by stretch; see humpback.sonic_instruments).
          */
         Instrument: {
             /**
@@ -17106,7 +17106,7 @@ export interface components {
         };
         /**
          * SonicStatusOut
-         * @description How much of the library Humpback's own sonic analysis (plek-sonic) covers.
+         * @description How much of the library Humpback's own sonic analysis (humpback-sonic) covers.
          */
         SonicStatusOut: {
             /** Available */
@@ -23524,7 +23524,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23564,7 +23564,7 @@ export interface operations {
                 window?: number;
             };
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23598,7 +23598,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23636,7 +23636,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23675,7 +23675,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23713,7 +23713,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;
@@ -23746,7 +23746,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "x-plekstender-player": string;
+                "x-humpback-player": string;
             };
             path: {
                 server_id: number;

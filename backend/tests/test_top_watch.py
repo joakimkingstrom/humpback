@@ -9,11 +9,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Notification
-from plekstender.history import top_watch
-from plekstender.history.lastfm import Scrobble
-from plekstender.history.store import insert_listens, scrobble_row
+from humpback.db import get_sessionmaker
+from humpback.db.models import Notification
+from humpback.history import top_watch
+from humpback.history.lastfm import Scrobble
+from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import FakePlex, sign_in
 
 pytestmark = pytest.mark.db

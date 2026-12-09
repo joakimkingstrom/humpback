@@ -20,9 +20,9 @@ from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.db.models import ArtistReleaseCheck, ReleaseGroup
-from plekstender.sync.parse import normalise_title
+from humpback import musicbrainz
+from humpback.db.models import ArtistReleaseCheck, ReleaseGroup
+from humpback.sync.parse import normalise_title
 
 log = logging.getLogger(__name__)
 

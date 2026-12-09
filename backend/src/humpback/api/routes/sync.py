@@ -5,20 +5,20 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import LibraryCounts, SyncIn, SyncRunOut, SyncStatusOut
-from plekstender.db.instance import get_library_settings
-from plekstender.db.models import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import LibraryCounts, SyncIn, SyncRunOut, SyncStatusOut
+from humpback.db.instance import get_library_settings
+from humpback.db.models import (
     LibrarySection,
     SyncRun,
     UserItemState,
     UserSectionSync,
     UserServer,
 )
-from plekstender.own_client import CONNECTION as OWN
-from plekstender.worker import ACTIVE, enqueue_sync
+from humpback.own_client import CONNECTION as OWN
+from humpback.worker import ACTIVE, enqueue_sync
 
 router = APIRouter(prefix="/api/servers/{server_id}/sync", tags=["sync"])
 

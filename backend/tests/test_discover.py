@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer, SimilarArtist, User
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexServer, SimilarArtist, User
 from tests.fakes import CSRF, FakePlex
 from tests.test_stats import add_listens
 from tests.test_sync import owner_with_library
@@ -76,11 +76,11 @@ async def test_top_suggestions_get_fanart_artwork(
     most liked fanart.tv background, banner and HD logo are kept and linked."""
     import httpx
 
-    from plekstender.artwork import fetch as fetch_mod
-    from plekstender.artwork import sources
-    from plekstender.config import get_settings
-    from plekstender.db.instance import set_fanart_api_key
-    from plekstender.worker import find_discover_art
+    from humpback.artwork import fetch as fetch_mod
+    from humpback.artwork import sources
+    from humpback.config import get_settings
+    from humpback.db.instance import set_fanart_api_key
+    from humpback.worker import find_discover_art
 
     async def resolve(host: str) -> list[str]:
         return ["93.184.216.34"]

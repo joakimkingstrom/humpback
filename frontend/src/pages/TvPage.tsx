@@ -145,7 +145,7 @@ function Waiting({ connected }: { connected: boolean }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-center">
       <Mark className="size-20" />
-      <p className="font-display text-3xl font-bold">plekstender</p>
+      <p className="font-display text-3xl font-bold">humpback</p>
       <p className="max-w-md text-[#f1efe9]/65">
         {connected ? 'Nothing playing yet.' : 'Waiting for the player: keep the window that opened this one open.'} Put this window on the
         TV, then double-click for full screen.

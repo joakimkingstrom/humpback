@@ -10,7 +10,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.sync.parse import normalise_artist, normalise_title
 
 revision: str = "413346043106"
 down_revision: str | None = "bbe2b42db5de"

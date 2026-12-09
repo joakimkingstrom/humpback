@@ -10,11 +10,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Listen
-from plekstender.history.lastfm import Scrobble
-from plekstender.history.stats import StatsError, resolve_period, streaks
-from plekstender.history.store import insert_listens, scrobble_row
+from humpback.db import get_sessionmaker
+from humpback.db.models import Listen
+from humpback.history.lastfm import Scrobble
+from humpback.history.stats import StatsError, resolve_period, streaks
+from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library
 
@@ -235,7 +235,7 @@ async def test_your_listens_on_artist_and_album_pages(app: FastAPI, plex: FakePl
 
 @pytest.mark.db
 async def test_top_lists_by_listening_time(app: FastAPI, plex: FakePlex) -> None:
-    from plekstender.history.listen_counts import refresh_listen_counts
+    from humpback.history.listen_counts import refresh_listen_counts
 
     owner, sid = await owner_with_library(app, plex)
     user_id = (await owner.get("/api/auth/me")).json()["id"]

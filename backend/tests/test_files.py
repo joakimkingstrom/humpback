@@ -13,9 +13,9 @@ from fastapi import FastAPI
 from mutagen.easyid3 import EasyID3
 from mutagen.flac import FLAC
 
-from plekstender.config import get_settings
-from plekstender.previews import ffmpeg_exe
-from plekstender.tags.read import read_file
+from humpback.config import get_settings
+from humpback.previews import ffmpeg_exe
+from humpback.tags.read import read_file
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -88,7 +88,7 @@ def test_reading_tags(music: Path) -> None:
 
 @pytest.mark.db
 async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> None:
-    from plekstender.worker import scan_music_files
+    from humpback.worker import scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -169,7 +169,7 @@ async def test_scan_and_compare(app: FastAPI, plex: FakePlex, music: Path) -> No
 async def test_editing_tags_with_history_and_undo(
     app: FastAPI, plex: FakePlex, music: Path
 ) -> None:
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -282,7 +282,7 @@ async def test_editing_tags_with_history_and_undo(
 
 
 def test_planning_plex_metadata_into_files() -> None:
-    from plekstender.tags.plexsync import plan_file
+    from humpback.tags.plexsync import plan_file
 
     plex = {
         "title": "Karma Police",
@@ -337,7 +337,7 @@ def test_planning_plex_metadata_into_files() -> None:
 
 @pytest.mark.db
 async def test_writing_plex_metadata_in_bulk(app: FastAPI, plex: FakePlex, music: Path) -> None:
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -469,7 +469,7 @@ class FakeMusicBrainz:
 
 @pytest.fixture
 def mb(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> FakeMusicBrainz:
-    from plekstender import musicbrainz
+    from humpback import musicbrainz
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
@@ -477,8 +477,8 @@ def mb(plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> FakeMusicBrainz:
 
 
 def test_matching_files_to_release_tracks() -> None:
-    from plekstender.musicbrainz import Release, ReleaseTrack
-    from plekstender.tags.mbapply import AlbumFile, match, plan_file, wanted
+    from humpback.musicbrainz import Release, ReleaseTrack
+    from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
 
     tracks = [
         ReleaseTrack(f"t{n}", f"r{n}", 1, n, title, "Radiohead", "a", 200_000)
@@ -520,7 +520,7 @@ def test_matching_files_to_release_tracks() -> None:
 
 
 def test_differences_accept_the_original_year() -> None:
-    from plekstender.api.routes.files import differences
+    from humpback.api.routes.files import differences
 
     plex = {"year": 1997, "genre": ["Rock"]}
     # A remaster dated 2009 whose original date is Plex's year is the same album.
@@ -534,7 +534,7 @@ def test_differences_accept_the_original_year() -> None:
 async def test_applying_a_musicbrainz_release(
     app: FastAPI, plex: FakePlex, music: Path, mb: FakeMusicBrainz
 ) -> None:
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -627,7 +627,7 @@ async def test_tag_editing_tab(
     app: FastAPI, plex: FakePlex, music: Path, mb: FakeMusicBrainz
 ) -> None:
     """Albums whose files need a look, and MusicBrainz's best match for each."""
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -709,8 +709,8 @@ async def test_tag_editing_tab(
 def test_ratings_in_each_format(tmp_path: Path, fmt: str) -> None:
     from mutagen.id3 import ID3, POPM
 
-    from plekstender.tags.write import Planned as Change
-    from plekstender.tags.write import apply
+    from humpback.tags.write import Planned as Change
+    from humpback.tags.write import apply
 
     path = tmp_path / f"song.{fmt}"
     make_audio(path, fmt)
@@ -734,7 +734,7 @@ def test_ratings_in_each_format(tmp_path: Path, fmt: str) -> None:
 
 
 def test_popm_bytes_from_other_players() -> None:
-    from plekstender.tags.keys import popm_to_rating
+    from humpback.tags.keys import popm_to_rating
 
     assert [popm_to_rating(b) for b in (0, 1, 13, 64, 100, 128, 196, 255)] == [
         None,
@@ -767,8 +767,8 @@ def test_release_fields_in_each_format(tmp_path: Path, fmt: str) -> None:
     (the tags Picard uses)."""
     from mutagen.id3 import ID3
 
-    from plekstender.tags.write import Planned as Change
-    from plekstender.tags.write import apply
+    from humpback.tags.write import Planned as Change
+    from humpback.tags.write import apply
 
     path = tmp_path / f"song.{fmt}"
     make_audio(path, fmt)
@@ -786,7 +786,7 @@ def test_release_fields_in_each_format(tmp_path: Path, fmt: str) -> None:
 
 @pytest.mark.db
 async def test_writing_your_ratings_to_files(app: FastAPI, plex: FakePlex, music: Path) -> None:
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -896,7 +896,7 @@ class FakeAcoustId:
 @pytest.fixture
 def fpcalc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A stand-in for fpcalc: the fingerprint is "FP-" and the file's name."""
-    from plekstender import acoustid
+    from humpback import acoustid
 
     stub = tmp_path / "fpcalc"
     stub.write_text(
@@ -914,7 +914,7 @@ async def test_identifying_files_by_sound(
 ) -> None:
     from mutagen.easyid3 import EasyID3
 
-    from plekstender.worker import apply_tag_changes, identify_music_files, scan_music_files
+    from humpback.worker import apply_tag_changes, identify_music_files, scan_music_files
 
     acoustid = FakeAcoustId(plex.router)
     owner, sid = await owner_with_library(app, plex)
@@ -975,7 +975,7 @@ async def test_identifying_files_by_sound(
     # Results kept before lengths were rounded are listed too (they were a 500).
     from sqlalchemy import text
 
-    from plekstender.db import get_sessionmaker
+    from humpback.db import get_sessionmaker
 
     async with get_sessionmaker()() as db:
         await db.execute(
@@ -1032,9 +1032,9 @@ async def test_tags_an_older_scan_couldnt_read(
     preview says so, writing replaces whatever they hold, and undo puts it back."""
     from sqlalchemy import update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import MediaFile
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     for name in ("300.flac", "301.flac"):  # tagged from another release before
         tag_flac(music / name, releasecountry="XW", musicbrainz_releasetrackid="old-track")
@@ -1083,14 +1083,14 @@ async def test_tags_an_older_scan_couldnt_read(
 def select_files() -> Any:
     from sqlalchemy import select
 
-    from plekstender.db.models import MediaFile
+    from humpback.db.models import MediaFile
 
     return select(MediaFile)
 
 
 def test_a_changed_file_is_left_alone_with_a_clear_reason(tmp_path: Path) -> None:
-    from plekstender.tags.write import Planned as Change
-    from plekstender.tags.write import apply
+    from humpback.tags.write import Planned as Change
+    from humpback.tags.write import apply
 
     path = tmp_path / "a.flac"
     make_audio(path)
@@ -1111,7 +1111,7 @@ DEFAULT_TEMPLATE = "{albumartist}/{album}/[{disc}-][{track:02} - ]{title}"
 
 
 def test_rename_templates() -> None:
-    from plekstender.tags.rename import (
+    from humpback.tags.rename import (
         TemplateError,
         check_template,
         render,
@@ -1163,7 +1163,7 @@ def test_rename_templates() -> None:
 
 
 def test_planning_moves_with_their_files(tmp_path: Path) -> None:
-    from plekstender.tags.rename import Move, plan_moves
+    from humpback.tags.rename import Move, plan_moves
 
     root = tmp_path
     album = root / "incoming" / "okc"
@@ -1215,7 +1215,7 @@ def test_planning_moves_with_their_files(tmp_path: Path) -> None:
 async def test_renaming_files_and_moving_them_back(
     app: FastAPI, plex: FakePlex, music: Path
 ) -> None:
-    from plekstender.worker import apply_tag_changes, plan_renames, scan_music_files
+    from humpback.worker import apply_tag_changes, plan_renames, scan_music_files
 
     (music / "300.lrc").write_text("[00:01] lyrics")
     owner, sid = await owner_with_library(app, plex)
@@ -1332,7 +1332,7 @@ ARTIST_NFO = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_reading_nfo_files(tmp_path: Path) -> None:
-    from plekstender.tags.nfo import NfoError, parse
+    from humpback.tags.nfo import NfoError, parse
 
     (tmp_path / "album.nfo").write_text(ALBUM_NFO)
     kind, album = parse(tmp_path / "album.nfo")
@@ -1373,9 +1373,9 @@ async def test_nfo_files_on_album_and_artist_pages(
 ) -> None:
     from sqlalchemy import update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import Track
-    from plekstender.worker import scan_music_files
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import Track
+    from humpback.worker import scan_music_files
 
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/files"
@@ -1440,7 +1440,7 @@ def picture_bytes(width: int, height: int, fmt: str = "PNG", colour: str = "red"
 def test_embedded_covers_in_each_format(tmp_path: Path, fmt: str) -> None:
     from mutagen.flac import Picture
 
-    from plekstender.tags.pictures import embed, embedded, info, prepare
+    from humpback.tags.pictures import embed, embedded, info, prepare
 
     path = tmp_path / f"song.{fmt}"
     make_audio(path, fmt)
@@ -1473,8 +1473,8 @@ def test_embedded_covers_in_each_format(tmp_path: Path, fmt: str) -> None:
 async def test_album_artwork_in_files_and_folders(
     app: FastAPI, plex: FakePlex, music: Path
 ) -> None:
-    from plekstender.tags.pictures import embed, embedded, sha1
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.tags.pictures import embed, embedded, sha1
+    from humpback.worker import apply_tag_changes, scan_music_files
 
     huge = picture_bytes(3000, 3000, "JPEG", "blue")
     embed(music / "300.flac", huge, "image/jpeg")  # 301 has none
@@ -1550,7 +1550,7 @@ async def test_album_artwork_in_files_and_folders(
     resp = await owner.post(f"{base}/artwork/shrink", json={"max_px": 800}, headers=CSRF)
     assert resp.json()["description"] == "Shrank 1 embedded cover to 800 px"
     await apply_tag_changes.func(set_id=resp.json()["id"])
-    from plekstender.tags.pictures import info
+    from humpback.tags.pictures import info
 
     assert info(embedded(music / "300.flac")[0]).width == 800  # type: ignore[index]
     assert (await owner.post(f"{base}/artwork/shrink", json={}, headers=CSRF)).status_code == 400
@@ -1585,8 +1585,8 @@ def test_id3_tags_in_wav_and_aiff_files(tmp_path: Path, make: Any) -> None:
     import mutagen
     from mutagen.id3 import TIT2, TPE1, UFID
 
-    from plekstender.tags.read import read_file
-    from plekstender.tags.write import Planned, apply, snapshot
+    from humpback.tags.read import read_file
+    from humpback.tags.write import Planned, apply, snapshot
 
     path = tmp_path / ("song.wav" if make is _wav else "song.aiff")
     make(path)
@@ -1619,10 +1619,10 @@ async def test_a_scan_says_what_it_is_doing_and_stops_at_any_step(
     and Stop works in any of them."""
     from sqlalchemy import update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import FileScan
-    from plekstender.tags import scan as scan_module
-    from plekstender.worker import scan_music_files
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import FileScan
+    from humpback.tags import scan as scan_module
+    from humpback.worker import scan_music_files
 
     (music / "cover.jpg").write_bytes(picture_bytes(1200, 1200, "JPEG", "green"))
     owner, sid = await owner_with_library(app, plex)
@@ -1681,8 +1681,8 @@ async def test_unknown_files_by_folder(app: FastAPI, plex: FakePlex) -> None:
     the music folder under ''."""
     from sqlalchemy import select
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import MediaFile, User, UserServer
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import MediaFile, User, UserServer
 
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:

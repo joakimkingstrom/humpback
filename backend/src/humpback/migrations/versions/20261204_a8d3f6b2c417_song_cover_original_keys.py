@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.sync.parse import normalise_artist, normalise_title
 
 revision: str = "a8d3f6b2c417"
 down_revision: str | None = "f2a7c1e9b305"

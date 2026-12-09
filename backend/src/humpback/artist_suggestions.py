@@ -14,9 +14,9 @@ from sqlalchemy import Text, any_, bindparam, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Artist, HiddenSuggestion, Listen, SimilarArtist, UserServer
-from plekstender.library.queries import plays_of, visible
-from plekstender.sync.parse import normalise_artist
+from humpback.db.models import Artist, HiddenSuggestion, Listen, SimilarArtist, UserServer
+from humpback.library.queries import plays_of, visible
+from humpback.sync.parse import normalise_artist
 
 # Library artists listed with each suggestion (the ones played most first).
 SOURCES_SHOWN = 8

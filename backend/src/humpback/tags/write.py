@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from plekstender.tags import keys as _keys
+from humpback.tags import keys as _keys
 
 # Fields that can be edited (mutagen's "easy" keys: the same for ID3, MP4 and Vorbis).
 EDITABLE: tuple[str, ...] = (

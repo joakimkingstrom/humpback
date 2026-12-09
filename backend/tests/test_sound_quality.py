@@ -1,4 +1,4 @@
-"""Albums that don't sound as good as their format says (plekstender.tags.sound_quality)."""
+"""Albums that don't sound as good as their format says (humpback.tags.sound_quality)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import delete, select, update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer, Track, TrackAnalysis
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexServer, Track, TrackAnalysis
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

@@ -10,14 +10,14 @@ from typing import Any
 from sqlalchemy import null, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_instruments, sonic_region
-from plekstender.config import get_settings
-from plekstender.db.models.library import TrackAnalysis
-from plekstender.history.insights import forgotten_keys, long_unheard_keys
-from plekstender.playlists.definition import Definition, Dials, NewAlbums
-from plekstender.playlists.energy import energies, song_energy
-from plekstender.sync.parse import normalise_artist
-from plekstender.tags.read import LYRICS_READER
+from humpback import sonic_instruments, sonic_region
+from humpback.config import get_settings
+from humpback.db.models.library import TrackAnalysis
+from humpback.history.insights import forgotten_keys, long_unheard_keys
+from humpback.playlists.definition import Definition, Dials, NewAlbums
+from humpback.playlists.energy import energies, song_energy
+from humpback.sync.parse import normalise_artist
+from humpback.tags.read import LYRICS_READER
 
 # Songs released more than once count once (earliest release); a song's rating is its
 # best-rated release's. Popularity rank is within each artist (0 = most popular).
@@ -124,7 +124,7 @@ async def title_word_keys(
     db: AsyncSession, user_id: int, server_id: int, sections: list[str], wanted: list[str]
 ) -> list[int]:
     """The songs with one of these words in their title, as the word cloud counts words."""
-    from plekstender.library_stats import words_in
+    from humpback.library_stats import words_in
 
     folded = {w.casefold() for w in wanted}
     rows = await db.execute(
@@ -295,7 +295,7 @@ async def add_sound(
     db: AsyncSession, server_id: int, songs: list[Song], *, own: bool = False
 ) -> None:
     """Give the songs their energy and how heavy they are. Both are a song's place among the
-    library's, from our own analysis of its sound (plekstender.sonic_dials), where it has
+    library's, from our own analysis of its sound (humpback.sonic_dials), where it has
     one. Energy without a place comes from Plex's words for the song, its album and its
     artist, as it always did; heavy has nothing else to go on. `own`: their places on the
     server's own dials too."""

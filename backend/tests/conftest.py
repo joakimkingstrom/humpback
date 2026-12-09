@@ -41,7 +41,7 @@ os.environ.pop("INITIAL_ADMIN", None)
 os.environ.pop("ACCESS_MODE", None)
 os.environ.pop("STATIC_DIR", None)
 # Uploads, fonts and exports go to a throwaway folder, not the working tree.
-os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="plekstender-test-")
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="humpback-test-")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -56,7 +56,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 @pytest.fixture(autouse=True)
 def known_setup_code(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test instance's setup code is SETUP_CODE (the real one is random)."""
-    from plekstender.auth import setup
+    from humpback.auth import setup
     from tests.fakes import SETUP_CODE
 
     monkeypatch.setattr(setup, "new_code", lambda: SETUP_CODE)
@@ -67,7 +67,7 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     """Playlist images are drawn with Pillow's own font: no Google Fonts in tests."""
     from PIL import ImageFont
 
-    from plekstender.playlists import artwork, images
+    from humpback.playlists import artwork, images
 
     async def font_file(*_args: object) -> Path:
         return tmp_path / "font.ttf"
@@ -79,7 +79,7 @@ def playlist_image_font(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 @pytest.fixture(autouse=True)
 def nothing_kept() -> None:
     """What a process keeps for a while between requests starts empty in every test."""
-    from plekstender import kept
+    from humpback import kept
 
     kept.forget_all()
 
@@ -89,8 +89,8 @@ def migrated_db() -> None:
     import psycopg
     from psycopg import sql
 
-    from plekstender.config import get_settings
-    from plekstender.migrate import migrate
+    from humpback.config import get_settings
+    from humpback.migrate import migrate
 
     if WORKER and BASE_DATABASE_URL:  # this worker's own database, made the first time
         name = urlsplit(get_settings().libpq_url).path.lstrip("/")
@@ -107,7 +107,7 @@ def migrated_db() -> None:
 async def clean_db(migrated_db: None) -> AsyncIterator[None]:
     from sqlalchemy import text
 
-    from plekstender.db import get_sessionmaker
+    from humpback.db import get_sessionmaker
 
     async with get_sessionmaker()() as db:
         await db.execute(
@@ -122,8 +122,8 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
 
 @pytest.fixture
 async def app(clean_db: None) -> AsyncIterator[FastAPI]:
-    from plekstender.api.app import create_app
-    from plekstender.config import get_settings
+    from humpback.api.app import create_app
+    from humpback.config import get_settings
 
     application = create_app(get_settings())
     async with application.router.lifespan_context(application):

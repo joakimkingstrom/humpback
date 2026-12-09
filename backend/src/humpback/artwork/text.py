@@ -13,12 +13,12 @@ import httpx
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel, Field, field_validator
 
-from plekstender.artwork.images import hex_rgb
+from humpback.artwork.images import hex_rgb
 
 log = logging.getLogger(__name__)
 
 # The default list (curated in plex-artist-logos), grouped as there. Admins can change the
-# instance's list in Settings; see plekstender.db.instance.get_fonts.
+# instance's list in Settings; see humpback.db.instance.get_fonts.
 FONTS: dict[str, list[str]] = {
     "Sans serif": ["Anton", "Raleway"],
     "Serif": ["Cinzel", "Merriweather"],
@@ -122,7 +122,7 @@ async def font_path(http: httpx.AsyncClient, fonts_dir: Path, font: str, weight:
             url = await _font_url(http, font, weight)
         except FontError:
             # A few families have no regular weight: the catalogue says which they have.
-            from plekstender.artwork.catalogue import find
+            from humpback.artwork.catalogue import find
 
             known = await find(http, fonts_dir, font)
             if known is None or known.weight == weight:

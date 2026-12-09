@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-UTM = urlencode({"utm_source": "plekstender", "utm_medium": "referral"})
+UTM = urlencode({"utm_source": "humpback", "utm_medium": "referral"})
 UNSPLASH = f"https://unsplash.com/?{UTM}"
 IMAGES = "https://images.unsplash.com/"
 PER_PAGE = 24

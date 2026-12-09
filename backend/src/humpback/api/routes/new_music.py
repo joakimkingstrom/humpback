@@ -1,16 +1,16 @@
 """Settings → New music: what the server's owner wants done when new artists and albums
-arrive in Plex (see plekstender.new_music)."""
+arrive in Plex (see humpback.new_music)."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 
-from plekstender import new_music
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.schemas import NewMusicIn, NewMusicLyricsWrite, NewMusicOut
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import PlexServer
+from humpback import new_music
+from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.schemas import NewMusicIn, NewMusicLyricsWrite, NewMusicOut
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import PlexServer
 
 router = APIRouter(prefix="/api/servers/{server_id}/new-music", tags=["new music"])
 

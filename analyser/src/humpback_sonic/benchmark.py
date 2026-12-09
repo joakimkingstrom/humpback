@@ -13,9 +13,9 @@ import os
 import time
 from pathlib import Path
 
-from plek_sonic import audio, models
-from plek_sonic.analyse import analyse_file, music_files
-from plek_sonic.store import LEVELS
+from humpback_sonic import audio, models
+from humpback_sonic.analyse import analyse_file, music_files
+from humpback_sonic.store import LEVELS
 
 BENCHMARK_FILE = "benchmark.json"
 TRACKS = 20

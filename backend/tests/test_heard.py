@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender.db import get_sessionmaker
-from plekstender.history import heard
-from plekstender.history.heard import share
+from humpback.db import get_sessionmaker
+from humpback.history import heard
+from humpback.history.heard import share
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

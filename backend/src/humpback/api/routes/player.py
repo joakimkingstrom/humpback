@@ -23,7 +23,7 @@ from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from plekstender.api.deps import (
+from humpback.api.deps import (
     CipherDep,
     DbDep,
     HttpDep,
@@ -31,11 +31,11 @@ from plekstender.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from plekstender.api.routes.library.base import IMAGE_PATH
-from plekstender.api.routes.library.parts import _cover_of, _originals
-from plekstender.api.routes.previews import visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.routes.library.base import IMAGE_PATH
+from humpback.api.routes.library.parts import _cover_of, _originals
+from humpback.api.routes.previews import visible_track
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     MIX_PATH,
     PLAYER_ID,
     STATION_PATH,
@@ -58,10 +58,10 @@ from plekstender.api.schemas import (
     StationOut,
     TimelineIn,
 )
-from plekstender.config import Settings
-from plekstender.cover_songs import settled
-from plekstender.db import release
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.cover_songs import settled
+from humpback.db import release
+from humpback.db.models import (
     Album,
     AlbumColour,
     Artist,
@@ -72,14 +72,14 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
-from plekstender.library.queries import visible
-from plekstender.player import transcode
-from plekstender.player.lyrics import RANK
-from plekstender.player.lyrics import Kind as LyricsKind
-from plekstender.player.lyrics import Line as LyricLine
-from plekstender.player.lyrics import from_files as lyrics_from_files
-from plekstender.player.lyrics import parse as parse_lyrics
-from plekstender.player.queues import (
+from humpback.library.queries import visible
+from humpback.player import transcode
+from humpback.player.lyrics import RANK
+from humpback.player.lyrics import Kind as LyricsKind
+from humpback.player.lyrics import Line as LyricLine
+from humpback.player.lyrics import from_files as lyrics_from_files
+from humpback.player.lyrics import parse as parse_lyrics
+from humpback.player.queues import (
     Queue,
     QueueOrderError,
     insert_in_order,
@@ -88,9 +88,9 @@ from plekstender.player.queues import (
     queue_of,
     songs_uri,
 )
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
-from plekstender.security.crypto import TokenCipher
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
+from humpback.security.crypto import TokenCipher
 
 router = APIRouter(prefix="/api/servers/{server_id}/player", tags=["player"])
 
@@ -816,7 +816,7 @@ async def create_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Start a play queue (as Plexamp starts one: with each song's loudness ramps)."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
@@ -825,7 +825,7 @@ async def create_queue(
             _source_uri(us, body),
             shuffle=body.shuffle,
             start_key=body.start_rating_key,
-            player=x_plekstender_player,
+            player=x_humpback_player,
         )
         return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
@@ -841,7 +841,7 @@ async def get_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
     center: int | None = None,
     window: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> QueueOut:
@@ -849,7 +849,7 @@ async def get_queue(
     us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         container = await client.play_queue(
-            queue_id, center=center, window=window, player=x_plekstender_player
+            queue_id, center=center, window=window, player=x_humpback_player
         )
         return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
@@ -866,7 +866,7 @@ async def add_to_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Put songs into the queue, in exactly this order (after an item, or at the end)."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
@@ -878,10 +878,10 @@ async def add_to_queue(
             queue_id,
             body.rating_keys,
             after=body.after_item_id,
-            player=x_plekstender_player,
+            player=x_humpback_player,
         )
         container = await client.play_queue(
-            queue_id, center=added[0], window=len(added) + 5, player=x_plekstender_player
+            queue_id, center=added[0], window=len(added) + 5, player=x_humpback_player
         )
         return await _queue_out(db, us, queue_of(container))
     except QueueOrderError as exc:
@@ -903,13 +903,13 @@ async def move_in_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         async with queue_lock(str(us.server_id), queue_id):
             container = await client.play_queue_move(
-                queue_id, item_id, after=body.after_item_id, player=x_plekstender_player
+                queue_id, item_id, after=body.after_item_id, player=x_humpback_player
             )
         return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
@@ -926,14 +926,14 @@ async def shuffle_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> QueueOut:
     """Shuffle what's after the playing song, or put the queue back in its order."""
     us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         async with queue_lock(str(us.server_id), queue_id):
             container = await client.play_queue_shuffle(
-                queue_id, body.shuffle, player=x_plekstender_player
+                queue_id, body.shuffle, player=x_humpback_player
             )
         return await _queue_out(db, us, queue_of(container))
     except PlexError as exc:
@@ -950,12 +950,12 @@ async def remove_from_queue(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
     us, client = await _client(db, user, server_id, settings, http, cipher)
     try:
         async with queue_lock(str(us.server_id), queue_id):
-            await client.play_queue_remove(queue_id, item_id, player=x_plekstender_player)
+            await client.play_queue_remove(queue_id, item_id, player=x_humpback_player)
     except PlexError as exc:
         raise _plex_failed(exc) from exc
 
@@ -972,7 +972,7 @@ async def timeline(
     settings: SettingsDep,
     http: HttpDep,
     cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
+    x_humpback_player: Annotated[str, Header(pattern=PLAYER_ID)],
 ) -> None:
     """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
@@ -993,6 +993,6 @@ async def timeline(
         "hasMDE": 1,
     }
     try:
-        await client.timeline(params, player=x_plekstender_player)
+        await client.timeline(params, player=x_humpback_player)
     except PlexError as exc:
         raise _plex_failed(exc) from exc

@@ -30,7 +30,7 @@ it('opens the TV window at once, except on a Mac the first time: then it says ho
   expect(opened).not.toHaveBeenCalled()
   expect(screen.getByRole('dialog', { name: 'Showing it on a TV' })).toHaveTextContent('Use as separate display')
   fireEvent.click(screen.getByRole('button', { name: 'Open the TV window' }))
-  expect(opened).toHaveBeenCalledWith('/tv', 'plekstender-tv', expect.any(String))
+  expect(opened).toHaveBeenCalledWith('/tv', 'humpback-tv', expect.any(String))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   // After that, at once; the "?" says it again.
   fireEvent.click(screen.getByRole('button', { name: 'Show it in a TV window' }))

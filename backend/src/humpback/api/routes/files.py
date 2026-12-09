@@ -11,10 +11,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import func, insert, or_, select
 
-from plekstender import musicbrainz
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.schemas import (
+from humpback import musicbrainz
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.schemas import (
     AlbumFilesOut,
     FileScanOut,
     FilesSummaryOut,
@@ -35,7 +35,7 @@ from plekstender.api.schemas import (
     TagUndoIn,
     TrackFileOut,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     Album,
     Artist,
     FileScan,
@@ -50,14 +50,14 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.tags.cover_tags import plan as plan_cover_tags
-from plekstender.tags.lyrics import FIELDS as LYRICS_FIELDS
-from plekstender.tags.mbapply import AlbumFile, match, plan_file, wanted
-from plekstender.tags.plexsync import Planned
-from plekstender.tags.plexsync import plan as plan_sync
-from plekstender.tags.read import unread_fields
-from plekstender.tags.write import clean
-from plekstender.worker import enqueue_file_scan, enqueue_tag_changes
+from humpback.tags.cover_tags import plan as plan_cover_tags
+from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
+from humpback.tags.mbapply import AlbumFile, match, plan_file, wanted
+from humpback.tags.plexsync import Planned
+from humpback.tags.plexsync import plan as plan_sync
+from humpback.tags.read import unread_fields
+from humpback.tags.write import clean
+from humpback.worker import enqueue_file_scan, enqueue_tag_changes
 
 router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
 ACTIVE = ("queued", "running")

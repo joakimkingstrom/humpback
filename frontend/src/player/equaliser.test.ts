@@ -38,7 +38,7 @@ it('keeps to its range, in half decibels, whatever it is handed', async () => {
     gains: [-12, 1.5, 0, 0, 0, 0, 0, 0, 0, 0],
   })
   expect(eq.cleaned(null)).toEqual(eq.FLAT)
-  localStorage.setItem('plekstender-equaliser', '{not json')
+  localStorage.setItem('humpback-equaliser', '{not json')
   vi.resetModules()
   expect((await load()).currentEqualiser()).toEqual(eq.FLAT)
 })
@@ -92,14 +92,14 @@ it('forgets the output set longest ago, past twenty', async () => {
     eq.setOutput(`Output ${i}`)
     eq.setEqualiser({ on: true, preamp: i % 12, gains: [] })
   }
-  const kept = JSON.parse(localStorage.getItem('plekstender-equaliser-outputs')!)
+  const kept = JSON.parse(localStorage.getItem('humpback-equaliser-outputs')!)
   expect(Object.keys(kept)).toHaveLength(20)
   expect(kept['Output 0']).toBeUndefined()
   expect(kept['Output 20'].preamp).toBe(8)
 })
 
 it('takes no harm from odd outputs kept', async () => {
-  localStorage.setItem('plekstender-equaliser-outputs', '["x"]')
+  localStorage.setItem('humpback-equaliser-outputs', '["x"]')
   const eq = await load()
   eq.setOutput('Speakers')
   expect(eq.currentEqualiser()).toEqual(eq.FLAT)

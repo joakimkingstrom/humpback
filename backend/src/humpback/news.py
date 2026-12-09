@@ -22,10 +22,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.artwork.fetch import FetchError, fetch_feed
-from plekstender.db.instance import _get, _put
-from plekstender.db.models import NewsFeed, NewsItem
-from plekstender.sync.parse import normalise_artist
+from humpback.artwork.fetch import FetchError, fetch_feed
+from humpback.db.instance import _get, _put
+from humpback.db.models import NewsFeed, NewsItem
+from humpback.sync.parse import normalise_artist
 
 log = logging.getLogger(__name__)
 

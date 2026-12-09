@@ -11,8 +11,8 @@ from collections import Counter, defaultdict
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Gig
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.db.models import Gig
+from humpback.sync.parse import normalise_artist, normalise_title
 
 
 async def seen_live(db: AsyncSession, user_id: int) -> dict[str, Counter[str]]:

@@ -16,7 +16,7 @@ from fastapi import FastAPI
 PLEX_TV = "https://plex.tv"
 CLIENTS = "https://clients.plex.tv"
 SERVER_URI = "https://10-0-0-2.abc.plex.direct:32400"
-CSRF = {"X-Plekstender": "1"}
+CSRF = {"X-Humpback": "1"}
 # The setup code every test instance gets (conftest makes auth.setup.new_code return it).
 SETUP_CODE = "TEST-CODE-2468"
 NOW = 1_790_000_000

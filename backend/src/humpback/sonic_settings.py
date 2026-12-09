@@ -1,4 +1,4 @@
-"""What's asked of the analyser (plek-sonic), chosen in Settings and written beside its
+"""What's asked of the analyser (humpback-sonic), chosen in Settings and written beside its
 results file, where it looks every time it goes round: `settings.json` (the level, quick
 first, how many tracks at once) and `first.txt` (the files to do before the rest: the most
 played tracks, then the rest of the most played artists'). Only the worker has that folder,
@@ -19,9 +19,9 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file, sonic_words
-from plekstender.artwork.folders import map_path
-from plekstender.db.instance import _get, _put
+from humpback import sonic_file, sonic_words
+from humpback.artwork.folders import map_path
+from humpback.db.instance import _get, _put
 
 SETTING = "sonic_analyser"
 FOUND = "sonic_analyser_found"
@@ -152,7 +152,7 @@ def _write(
 ) -> None:
     if settings is not None:
         _replace(folder / SETTINGS_FILE, json.dumps(settings))
-    # (The words at the dials' ends, for the analyser to work out: plekstender.sonic_words.)
+    # (The words at the dials' ends, for the analyser to work out: humpback.sonic_words.)
     _replace(folder / sonic_words.ASKED_FILE, json.dumps({sonic_words.KIND: words}))
     _replace(folder / FIRST_FILE, "".join(f"{p}\n" for p in paths if "\n" not in p))
 

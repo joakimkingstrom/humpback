@@ -1,7 +1,7 @@
 """band members
 
 A band's members as MusicBrainz lists them, with a short Wikipedia summary and photo of each,
-kept by the band's MusicBrainz ID for artist pages (plekstender.band_members).
+kept by the band's MusicBrainz ID for artist pages (humpback.band_members).
 
 Revision ID: 6a1f3c9e2b47
 Revises: 4c8e1a7d3b52

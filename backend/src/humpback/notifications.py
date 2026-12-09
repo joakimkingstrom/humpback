@@ -19,8 +19,8 @@ import httpx
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import Notification, NotificationState, User
+from humpback.config import Settings
+from humpback.db.models import Notification, NotificationState, User
 
 LEVELS = {"info": 0, "warning": 1, "error": 2}
 # The connection states (Home's Status card) that are problems to tell people about.
@@ -101,7 +101,7 @@ async def resolve_others(db: AsyncSession, prefix: str, active: set[str], now: d
 async def check(db: AsyncSession, http: httpx.AsyncClient, settings: Settings) -> int:
     """Raise and resolve notifications from every connection's status. Returns how many
     problems are open."""
-    from plekstender.api.routes.statuses import instance_connections, your_connections
+    from humpback.api.routes.statuses import instance_connections, your_connections
 
     now = dt.datetime.now(dt.UTC)
     open_problems = 0
@@ -146,7 +146,7 @@ async def ask_did_you_go(db: AsyncSession, user_id: int, now: dt.datetime) -> No
     """From the day after a starred (or ticketed) gig, in the person's time zone: "Did you
     go to …?", one notification a gig, linking to Gigs → Been to. Gone once it's answered
     (I went, or Didn't go), as Been to asks no more."""
-    from plekstender.api.routes.gigs import _past_live, user_today
+    from humpback.api.routes.gigs import _past_live, user_today
 
     user = await db.get(User, user_id)
     if user is None:
@@ -187,7 +187,7 @@ async def notify_new_gigs(
     """After a gig refresh: one notification for the gigs first found in the past week (what
     Gigs → Upcoming → New lists). It's made when a refresh finds new gigs, kept up to date
     after each refresh, unread again whenever more are found, and gone when none are new."""
-    from plekstender.api.routes.live import _upcoming  # the gigs Upcoming lists, merged
+    from humpback.api.routes.live import _upcoming  # the gigs Upcoming lists, merged
 
     new = [g for g in await _upcoming(db, user_id) if g.is_new]
     key = f"{NEW_GIGS}{user_id}"

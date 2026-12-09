@@ -13,11 +13,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.artwork import fetch as fetch_mod
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Listen, ScrobbleTarget, User
-from plekstender.history import scrobblers
+from humpback.artwork import fetch as fetch_mod
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Listen, ScrobbleTarget, User
+from humpback.history import scrobblers
 from tests.fakes import CSRF, LASTFM_KEY, LASTFM_URL, FakeLastFm, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

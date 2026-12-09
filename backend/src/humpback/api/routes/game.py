@@ -13,12 +13,12 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.previews import preview_out, visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.auth import load_preferences
+from humpback.api.routes.previews import preview_out, visible_track
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     GameCheckIn,
     GameCheckOut,
     GameMode,
@@ -30,7 +30,7 @@ from plekstender.api.schemas import (
     GameStatsOut,
     LeaderboardRow,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     Album,
     Artist,
     GameRound,
@@ -40,10 +40,10 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.library.queries import like_pattern, visible
-from plekstender.plex.tv import PlexError
-from plekstender.previews import PreviewError, get_clip
-from plekstender.sync.parse import fold, normalise_artist, normalise_title
+from humpback.library.queries import like_pattern, visible
+from humpback.plex.tv import PlexError
+from humpback.previews import PreviewError, get_clip
+from humpback.sync.parse import fold, normalise_artist, normalise_title
 
 router = APIRouter(prefix="/api/servers/{server_id}/game", tags=["game"])
 stats_router = APIRouter(prefix="/api/game", tags=["game"])

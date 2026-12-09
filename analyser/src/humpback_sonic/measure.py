@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from plek_sonic.mel import EFFNET_FPS, Floats
+from humpback_sonic.mel import EFFNET_FPS, Floats
 
 RATE = 48000
 _SEGMENT = 4800  # 100 ms: loudness blocks are built from these

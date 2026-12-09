@@ -137,7 +137,7 @@ type Slide = { key: string; colour: string; body: ReactNode; music?: Music }
 
 const tune = (mode: GameMode, key: number | null | undefined): Music | undefined => (key ? { mode, key } : undefined)
 
-const SOUND_KEY = 'plekstender.rewind.sound'
+const SOUND_KEY = 'humpback.rewind.sound'
 function readSound(): boolean {
   try {
     return localStorage.getItem(SOUND_KEY) === 'on'

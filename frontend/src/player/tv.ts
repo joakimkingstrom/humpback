@@ -11,7 +11,7 @@ import type { KaraokeMode, Line } from './karaoke'
  * between), and karaoke's lines when it's open.
  */
 
-const NAME = 'plekstender-tv'
+const NAME = 'humpback-tv'
 const EVERY = 250 // ms between updates
 const GONE = 5000 // ms without a word from the TV window: it's closed
 
@@ -128,7 +128,7 @@ let opening = 0 // when the TV window was last opened from here
  * karaoke stays open, the TV window showing it.) */
 export function openTvWindow() {
   opening = Date.now()
-  window.open('/tv', 'plekstender-tv', 'popup,width=1280,height=720')
+  window.open('/tv', 'humpback-tv', 'popup,width=1280,height=720')
 }
 
 /** Whether this window has just opened the TV window, or it's open (so leaving full screen

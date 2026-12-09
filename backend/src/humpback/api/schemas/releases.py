@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from plekstender.api.schemas.settings import ReleaseKind, ReleaseSettings
+from humpback.api.schemas.settings import ReleaseKind, ReleaseSettings
 
 
 class ReleaseOut(BaseModel):

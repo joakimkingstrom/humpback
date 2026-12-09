@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender.db import get_sessionmaker
-from plekstender.history.listen_counts import refresh_listen_counts
-from plekstender.ratings.queue import ARTIST_GAP, QueueItem, interleave
+from humpback.db import get_sessionmaker
+from humpback.history.listen_counts import refresh_listen_counts
+from humpback.ratings.queue import ARTIST_GAP, QueueItem, interleave
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_stats import add_listens
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
@@ -134,7 +134,7 @@ async def test_known_order_is_any_of_each_artists_best_known(
 ) -> None:
     """Guess the intro's well-known songs: each artist's top few, at random, so the round
     isn't always the artist's biggest hit."""
-    from plekstender.ratings import queue as queue_module
+    from humpback.ratings import queue as queue_module
 
     monkeypatch.setattr(queue_module, "KNOWN_TOP", 2)
     owner, sid = await owner_with_library(app, plex)

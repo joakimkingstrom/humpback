@@ -7,7 +7,7 @@ import av
 import numpy as np
 import pytest
 
-from plek_sonic import audio
+from humpback_sonic import audio
 
 from .conftest import tone, write_flac, write_wav
 

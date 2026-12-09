@@ -11,17 +11,17 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender import origins, tailscale
-from plekstender.config import get_settings
+from humpback import origins, tailscale
+from humpback.config import get_settings
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
 RUNNING: dict[str, Any] = {
     "BackendState": "Running",
     "AuthURL": "",
-    "CertDomains": ["plekstender.example.ts.net"],
+    "CertDomains": ["humpback.example.ts.net"],
     "Self": {
-        "DNSName": "plekstender.example.ts.net.",
+        "DNSName": "humpback.example.ts.net.",
         "CapMap": {
             "https://tailscale.com/cap/funnel": None,
             "https://tailscale.com/cap/https": None,
@@ -34,7 +34,7 @@ def test_status_is_read_from_tailscales_answer() -> None:
     found = tailscale.parse_status(RUNNING)
     assert (found.state, found.url, found.https, found.funnel_allowed) == (
         "Running",
-        "https://plekstender.example.ts.net",
+        "https://humpback.example.ts.net",
         True,
         True,
     )
@@ -65,11 +65,11 @@ def test_health() -> None:
     running = tailscale.parse_status(RUNNING)
     assert tailscale.health(running, serve=True, funnel=True) == (
         "ok",
-        "https://plekstender.example.ts.net",
+        "https://humpback.example.ts.net",
     )
     login = tailscale.parse_status({"BackendState": "NeedsLogin", "Self": {}})
     assert tailscale.health(login, serve=True, funnel=False)[0] == "warning"
-    no_funnel = tailscale.Status("Running", "plekstender.example.ts.net", None, True, False)
+    no_funnel = tailscale.Status("Running", "humpback.example.ts.net", None, True, False)
     assert tailscale.health(no_funnel, serve=True, funnel=True)[0] == "warning"
 
 
@@ -81,7 +81,7 @@ async def test_status_through_the_socket() -> None:
         return httpx.Response(200, json=RUNNING)
 
     found = await tailscale.status(get_settings(), httpx.MockTransport(localapi))
-    assert asked == ["/localapi/v0/status"] and found.name == "plekstender.example.ts.net"
+    assert asked == ["/localapi/v0/status"] and found.name == "humpback.example.ts.net"
 
     def down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no socket")
@@ -135,11 +135,11 @@ async def test_the_settings_page(
     on = (await owner.get("/api/admin/tailscale")).json()
     assert (on["state"], on["url"], on["serve"], on["funnel"]) == (
         "Running",
-        "https://plekstender.example.ts.net",
+        "https://humpback.example.ts.net",
         True,
         False,
     )
-    assert origins.allowed(settings) >= {"https://plekstender.example.ts.net"}
+    assert origins.allowed(settings) >= {"https://humpback.example.ts.net"}
 
     # Funnel only once the tailnet allows it.
     refused = await owner.put(
@@ -154,7 +154,7 @@ async def test_the_settings_page(
     # Home → Status (and admins' notifications): Tailscale, and how it's doing.
     statuses = (await owner.get("/api/status/connections")).json()
     [line] = [c for c in statuses if c["name"] == "Tailscale"]
-    assert (line["state"], line["detail"]) == ("ok", "https://plekstender.example.ts.net")
+    assert (line["state"], line["detail"]) == ("ok", "https://humpback.example.ts.net")
     origins.forget()
 
 

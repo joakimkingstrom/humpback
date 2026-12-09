@@ -4,7 +4,7 @@ import { Mark } from './Mark'
 import { Dialog } from './Dialog'
 import { Button } from './ui'
 
-const SEEN_KEY = 'plekstender.install-prompt'
+const SEEN_KEY = 'humpback.install-prompt'
 
 function seen(): boolean {
   try {

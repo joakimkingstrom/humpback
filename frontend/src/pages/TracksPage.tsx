@@ -45,7 +45,7 @@ const TAIL = 44
 /** Rows drawn beyond those in view, above and below. */
 const OVERSCAN = 12
 /** How far down the list was, for the same sort and filters: back there on coming back. */
-const PLACE_KEY = 'plekstender-tracks-place'
+const PLACE_KEY = 'humpback-tracks-place'
 const MIN_WIDTH = 48
 const MAX_WIDTH = 800
 
@@ -250,7 +250,7 @@ export function TracksPage() {
 const DECADES = Array.from({ length: 8 }, (_, i) => 2020 - i * 10)
 const NUMBER = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : undefined)
 
-const FILTERS_KEY = 'plekstender-tracks-filters'
+const FILTERS_KEY = 'humpback-tracks-filters'
 
 /** The filters last used (as the address has them), in this browser. */
 function readFilters(): string | null {

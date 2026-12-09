@@ -545,7 +545,7 @@ wheels = [
 ]
 
 [[package]]
-name = "plek-sonic"
+name = "humpback-sonic"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

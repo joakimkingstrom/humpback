@@ -26,24 +26,24 @@ import httpx
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import Listen, ListenBrainzLink, ListenImport
-from plekstender.history.lastfm_import import Sleep, utcnow
-from plekstender.history.listenbrainz import (
+from humpback.config import Settings
+from humpback.db.models import Listen, ListenBrainzLink, ListenImport
+from humpback.history.lastfm_import import Sleep, utcnow
+from humpback.history.listenbrainz import (
     LISTEN_MINIMUM_TS,
     TOKEN_PURPOSE,
     ListenBrainzClient,
     ScrobbleServiceError,
     listen_payload,
 )
-from plekstender.history.listenbrainz_import import (
+from humpback.history.listenbrainz_import import (
     PAGE,
     ListenBrainzImportError,
     lb_get,
 )
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.security.crypto import token_cipher
-from plekstender.sync.parse import normalise_title
+from humpback.jobs import JobStopped, check_stop
+from humpback.security.crypto import token_cipher
+from humpback.sync.parse import normalise_title
 
 log = logging.getLogger(__name__)
 

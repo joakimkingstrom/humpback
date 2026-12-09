@@ -101,7 +101,7 @@ export function closeEnoughBefore(items: QueueItem[], close: CloseEnough[], moar
 
 export type PlayingStation = { id: number | null; name: string; spec: StationSpec; rules: StationRules; startedAt: number }
 
-const STORE_KEY = 'plekstender-player'
+const STORE_KEY = 'humpback-player'
 const TIMELINE_EVERY_MS = 15_000
 const PRELOAD_LEFT_S = 30
 const WINDOW = 30
@@ -130,7 +130,7 @@ function loadSaved(): Partial<Saved> {
 
 const saved = loadSaved()
 
-const GUEST_DJ_KEY = 'plekstender-guest-dj'
+const GUEST_DJ_KEY = 'humpback-guest-dj'
 function loadGuestDj(): GuestDj | null {
   try {
     const dj = localStorage.getItem(GUEST_DJ_KEY)
@@ -1614,7 +1614,7 @@ export async function restore(): Promise<void> {
 
 // --- carrying on through a reload ------------------------------------------------------------
 
-const CARRY_ON_KEY = 'plekstender-carry-on'
+const CARRY_ON_KEY = 'humpback-carry-on'
 /** How soon the page has to be back for the music to carry on (a slow server, say). */
 const CARRY_ON_WITHIN_MS = 30_000
 

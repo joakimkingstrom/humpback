@@ -1,4 +1,4 @@
-"""Command-line entry point: `plekstender web|worker|media|migrate|healthcheck|openapi`."""
+"""Command-line entry point: `humpback web|worker|media|migrate|healthcheck|openapi`."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import json
 import sys
 import urllib.request
 
-from plekstender.config import get_settings
+from humpback.config import get_settings
 
 
 def _setup_logging() -> None:
-    from plekstender.logs import setup_logging
+    from humpback.logs import setup_logging
 
     setup_logging(get_settings().log_level)
 
@@ -23,7 +23,7 @@ def cmd_web(_: argparse.Namespace) -> int:
     settings = get_settings()
     # Proxy headers are honoured for addresses in FORWARDED_ALLOW_IPS (uvicorn reads the env).
     uvicorn.run(
-        "plekstender.api.app:create_app",
+        "humpback.api.app:create_app",
         factory=True,
         host="0.0.0.0",  # noqa: S104 - container entry point
         port=settings.port,
@@ -43,7 +43,7 @@ SHUTDOWN_GRACE_SECONDS = 5
 
 
 def cmd_worker(args: argparse.Namespace) -> int:
-    from plekstender.worker import app
+    from humpback.worker import app
 
     async def run() -> None:
         async with app.open_async():
@@ -61,7 +61,7 @@ def cmd_media(_: argparse.Namespace) -> int:
     import uvicorn
 
     uvicorn.run(
-        "plekstender.media:create_app",
+        "humpback.media:create_app",
         factory=True,
         host="0.0.0.0",  # noqa: S104 - container entry point (its network has only the web app)
         port=get_settings().media_port,
@@ -72,7 +72,7 @@ def cmd_media(_: argparse.Namespace) -> int:
 
 
 def cmd_migrate(_: argparse.Namespace) -> int:
-    from plekstender.migrate import migrate
+    from humpback.migrate import migrate
 
     migrate()
     return 0
@@ -91,9 +91,9 @@ def cmd_healthcheck(args: argparse.Namespace) -> int:
         except OSError:
             return 1
 
-    from plekstender.api.routes.health import worker_is_healthy
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.instance import get_worker_heartbeat
+    from humpback.api.routes.health import worker_is_healthy
+    from humpback.db import get_sessionmaker
+    from humpback.db.instance import get_worker_heartbeat
 
     async def check() -> bool:
         async with get_sessionmaker()() as db:
@@ -103,7 +103,7 @@ def cmd_healthcheck(args: argparse.Namespace) -> int:
 
 
 def cmd_openapi(_: argparse.Namespace) -> int:
-    from plekstender.api.app import create_app
+    from humpback.api.app import create_app
 
     json.dump(create_app().openapi(), sys.stdout, indent=2)
     sys.stdout.write("\n")
@@ -111,7 +111,7 @@ def cmd_openapi(_: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="plekstender")
+    parser = argparse.ArgumentParser(prog="humpback")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("web", help="Run the web app (API + frontend)").set_defaults(func=cmd_web)
     worker = sub.add_parser("worker", help="Run the background job worker")

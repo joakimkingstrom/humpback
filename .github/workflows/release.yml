@@ -58,7 +58,7 @@ jobs:
       # a publish, the build it just published.
       - id: build
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/plekstender
+          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback
           PUBLISHED: ${{ github.event.workflow_run.head_sha }}
         run: |
           # Only ever main's own commits (workflow_run can be set off from other branches).
@@ -114,7 +114,7 @@ jobs:
       - name: Tag the image `stable`
         if: steps.notes.outputs.released != 'true'
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/plekstender
+          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback
           VERSION: ${{ steps.build.outputs.version }}
         run: docker buildx imagetools create --tag "$IMAGE:stable" "$IMAGE:$VERSION"
 
@@ -122,7 +122,7 @@ jobs:
       - name: Tag the analyser's image `stable`
         if: steps.notes.outputs.released != 'true'
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/plek-sonic
+          IMAGE: ghcr.io/${{ github.repository_owner }}/humpback-sonic
           VERSION: ${{ steps.build.outputs.version }}
         run: |
           if docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
@@ -146,7 +146,7 @@ jobs:
         if: steps.notes.outputs.released != 'true'
         env:
           APP_SECRET_KEY: release-only-secret-release-only-0123456789
-        run: (cd released/backend && uv run plekstender openapi) > openapi.json
+        run: (cd released/backend && uv run humpback openapi) > openapi.json
 
       # Releases are immutable once published (nothing can be added to them after): made as a
       # draft, with openapi.json attached, and only then published.

@@ -16,15 +16,15 @@ from typing import Literal
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import discover_art, musicbrainz
-from plekstender.artwork import images
-from plekstender.artwork import service as artwork
-from plekstender.artwork.fetch import FetchError, fetch
-from plekstender.artwork.images import ImageError
-from plekstender.artwork.sources import SourceError
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import Artist
+from humpback import discover_art, musicbrainz
+from humpback.artwork import images
+from humpback.artwork import service as artwork
+from humpback.artwork.fetch import FetchError, fetch
+from humpback.artwork.images import ImageError
+from humpback.artwork.sources import SourceError
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import Artist
 
 log = logging.getLogger(__name__)
 

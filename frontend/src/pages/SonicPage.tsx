@@ -68,7 +68,7 @@ function source(name: string): string {
 const PROBLEMS: Record<string, string> = {
   'no-folder': 'The music folder isn’t set up (Settings → Music files), so analysed files can’t be matched to Plex’s tracks.',
   unreadable: 'The analyser’s results file couldn’t be read.',
-  'newer-format': 'The analyser’s results file is from a newer plek-sonic than this Humpback can read.',
+  'newer-format': 'The analyser’s results file is from a newer humpback-sonic than this Humpback can read.',
 }
 type Level = 'quick' | 'good' | 'thorough'
 const LEVELS: [Level, string][] = [

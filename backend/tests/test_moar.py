@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from plekstender.player.moar import nearest_the_spot
+from humpback.player.moar import nearest_the_spot
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 

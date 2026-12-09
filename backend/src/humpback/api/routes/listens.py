@@ -11,9 +11,9 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, func, select, tuple_
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
     DeletedOut,
     ImportStatusOut,
     LastFmImportIn,
@@ -27,9 +27,9 @@ from plekstender.api.schemas import (
     ListenSummary,
     PlexCaptureOut,
 )
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import get_lastfm_api_key
-from plekstender.db.models import (
+from humpback.db import get_sessionmaker
+from humpback.db.instance import get_lastfm_api_key
+from humpback.db.models import (
     HistoryCursor,
     Listen,
     ListenBrainzLink,
@@ -37,21 +37,21 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.history.lastfm import LastFmClient, LastFmError
-from plekstender.history.lastfm_import import next_window_start
-from plekstender.history.listenbrainz import (
+from humpback.history.lastfm import LastFmClient, LastFmError
+from humpback.history.lastfm_import import next_window_start
+from humpback.history.listenbrainz import (
     TOKEN_PURPOSE,
     ListenBrainzClient,
     ScrobbleServiceError,
     count_pending,
     listen_payload,
 )
-from plekstender.history.listenbrainz_import import ListenBrainzImportError, listen_count
-from plekstender.history.listenbrainz_send import SOURCE as SEND_SOURCE
-from plekstender.history.listenbrainz_send import count_candidates
-from plekstender.history.stats import StatsError
-from plekstender.history.stats import zone as stats_zone
-from plekstender.worker import (
+from humpback.history.listenbrainz_import import ListenBrainzImportError, listen_count
+from humpback.history.listenbrainz_send import SOURCE as SEND_SOURCE
+from humpback.history.listenbrainz_send import count_candidates
+from humpback.history.stats import StatsError
+from humpback.history.stats import zone as stats_zone
+from humpback.worker import (
     ACTIVE,
     enqueue_listen_counts,
     enqueue_listen_import,
@@ -189,7 +189,7 @@ async def export_listens(user: UserDep) -> StreamingResponse:
     return StreamingResponse(
         lines(),
         media_type="application/x-ndjson",
-        headers={"Content-Disposition": 'attachment; filename="plekstender-listens.jsonl"'},
+        headers={"Content-Disposition": 'attachment; filename="humpback-listens.jsonl"'},
     )
 
 

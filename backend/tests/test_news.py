@@ -11,9 +11,9 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image
 
-from plekstender import news
-from plekstender.artwork import fetch as fetch_mod
-from plekstender.db import get_sessionmaker
+from humpback import news
+from humpback.artwork import fetch as fetch_mod
+from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 

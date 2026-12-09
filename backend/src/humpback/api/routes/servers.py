@@ -10,10 +10,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
-from plekstender import own_library
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, PlexTvDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.schemas import (
+from humpback import own_library
+from humpback.api.deps import CipherDep, DbDep, HttpDep, PlexTvDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
     AvailableServerOut,
     ConnectServerIn,
     ConnectServerOut,
@@ -22,13 +22,13 @@ from plekstender.api.schemas import (
     SelectSectionsIn,
     ServerOut,
 )
-from plekstender.config import AccessMode
-from plekstender.db.instance import get_access_settings
-from plekstender.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
-from plekstender.plex.server import PlexServerClient, choose_connection, client_for
-from plekstender.plex.tv import PlexAuthError, PlexError
-from plekstender.security.crypto import DecryptionError, TokenCipher
-from plekstender.worker import enqueue_sync
+from humpback.config import AccessMode
+from humpback.db.instance import get_access_settings
+from humpback.db.models import PlexServer, SyncRun, User, UserItemState, UserServer
+from humpback.plex.server import PlexServerClient, choose_connection, client_for
+from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.security.crypto import DecryptionError, TokenCipher
+from humpback.worker import enqueue_sync
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/servers", tags=["servers"])

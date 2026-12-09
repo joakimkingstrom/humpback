@@ -10,15 +10,15 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender import maintenance
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileScan, PlexServer, SyncRun, TagChange, TagChangeSet
+from humpback import maintenance
+from humpback.db import get_sessionmaker
+from humpback.db.models import FileScan, PlexServer, SyncRun, TagChange, TagChangeSet
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 
 
 async def test_finished_jobs_leave_the_queue(monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender import worker
+    from humpback import worker
 
     calls: list[dict[str, Any]] = []
 

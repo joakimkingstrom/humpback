@@ -37,8 +37,8 @@ from pathlib import Path
 
 import numpy as np
 
-from plek_sonic import audio, measure, mel, models
-from plek_sonic.store import LEVELS, Analysis, Store
+from humpback_sonic import audio, measure, mel, models
+from humpback_sonic.store import LEVELS, Analysis, Store
 
 TOP_STYLES = 10
 # The quick level's stretch: the loudest this long.

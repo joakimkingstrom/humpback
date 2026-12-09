@@ -10,13 +10,13 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, select, update
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Listen, ListenImport
-from plekstender.history import listenbrainz_import
-from plekstender.history.lastfm import Scrobble
-from plekstender.history.listenbrainz_import import run_listenbrainz_import
-from plekstender.history.store import insert_listens, scrobble_row
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Listen, ListenImport
+from humpback.history import listenbrainz_import
+from humpback.history.lastfm import Scrobble
+from humpback.history.listenbrainz_import import run_listenbrainz_import
+from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakeListenBrainz, FakePlex, sign_in
 
 pytestmark = pytest.mark.db

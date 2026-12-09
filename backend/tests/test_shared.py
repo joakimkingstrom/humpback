@@ -13,11 +13,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from plekstender import cli, db, origins, shared, sharing
-from plekstender.config import get_settings
-from plekstender.db.instance import set_tailscale_url
-from plekstender.db.models import ShareLink
-from plekstender.player.queues import queue_lock
+from humpback import cli, db, origins, shared, sharing
+from humpback.config import get_settings
+from humpback.db.instance import set_tailscale_url
+from humpback.db.models import ShareLink
+from humpback.player.queues import queue_lock
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 

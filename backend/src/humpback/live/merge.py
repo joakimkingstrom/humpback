@@ -10,9 +10,9 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from plekstender.db.models import LiveShow
-from plekstender.live.geocode import distance_km
-from plekstender.sync.parse import fold, normalise_artist
+from humpback.db.models import LiveShow
+from humpback.live.geocode import distance_km
+from humpback.sync.parse import fold, normalise_artist
 
 # The source listed first when a show has several (JamBase's data is credited).
 PRIORITY = {"jambase": 0, "ticketmaster": 1, "calendar": 2}

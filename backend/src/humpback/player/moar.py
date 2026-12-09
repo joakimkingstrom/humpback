@@ -18,10 +18,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import MoarAdded, Track, UserServer
-from plekstender.library.queries import visible
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
+from humpback.db.models import MoarAdded, Track, UserServer
+from humpback.library.queries import visible
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
 
 KEEP = dt.timedelta(days=30)
 CLOSEST = 3  # by the artist: one of the few nearest the slider's spot
@@ -164,7 +164,7 @@ async def _by_artist(
 
 
 async def _artist(db: AsyncSession, track: Track) -> str | None:
-    from plekstender.db.models import Artist
+    from humpback.db.models import Artist
 
     if track.artist_rating_key is None:
         return None

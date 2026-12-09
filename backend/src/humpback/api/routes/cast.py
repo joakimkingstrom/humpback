@@ -1,4 +1,4 @@
-"""Casting (plekstender.casting): the admin's Cast app, a song's links for a Chromecast, and
+"""Casting (humpback.casting): the admin's Cast app, a song's links for a Chromecast, and
 the two routes a Chromecast uses without logging in (a song, its cover), by signed token."""
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ from fastapi.responses import Response as RawResponse
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from plekstender import casting, sharing
-from plekstender.api.deps import (
+from humpback import casting, sharing
+from humpback.api.deps import (
     AdminDep,
     CipherDep,
     DbDep,
@@ -20,16 +20,16 @@ from plekstender.api.deps import (
     StreamHttpDep,
     UserDep,
 )
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.player import AUDIO_TYPES, serve_file, stream_file
-from plekstender.api.routes.previews import visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.config import Settings
-from plekstender.db import release
-from plekstender.db.models import Album, Artist, Track, User, UserServer
-from plekstender.player import screen
-from plekstender.player.transcode import TranscodeError
-from plekstender.plex.tv import PlexError
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.player import AUDIO_TYPES, serve_file, stream_file
+from humpback.api.routes.previews import visible_track
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.config import Settings
+from humpback.db import release
+from humpback.db.models import Album, Artist, Track, User, UserServer
+from humpback.player import screen
+from humpback.player.transcode import TranscodeError
+from humpback.plex.tv import PlexError
 
 router = APIRouter(prefix="/api", tags=["cast"])
 public_router = APIRouter(

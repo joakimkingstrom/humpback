@@ -9,7 +9,7 @@ import time
 import pytest
 from fastapi import FastAPI
 
-from plekstender.playlists.imports import PlaylistFileError, parse, split_artists
+from humpback.playlists.imports import PlaylistFileError, parse, split_artists
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
@@ -118,7 +118,7 @@ async def test_import_a_playlist(app: FastAPI, plex: FakePlex) -> None:
 
 
 def test_spotify_links() -> None:
-    from plekstender.playlists.spotify import SpotifyError, playlist_id
+    from humpback.playlists.spotify import SpotifyError, playlist_id
 
     assert (
         playlist_id("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc")
@@ -137,7 +137,7 @@ async def test_import_from_spotify(
 
     import httpx
 
-    from plekstender.playlists import spotify
+    from humpback.playlists import spotify
 
     monkeypatch.setattr(spotify, "_token", None)
     app_id, secret = "a" * 32, "b" * 32
@@ -207,7 +207,7 @@ async def test_import_from_spotify(
 
 
 def test_tidal_links() -> None:
-    from plekstender.tidal import TidalError, duration_ms, playlist_id
+    from humpback.tidal import TidalError, duration_ms, playlist_id
 
     pid = "0d5165ae-81e3-4864-ab7c-2cd0b03f3f1b"
     assert playlist_id(f"https://tidal.com/browse/playlist/{pid}?u") == pid
@@ -226,7 +226,7 @@ async def test_import_from_tidal(app: FastAPI, plex: FakePlex) -> None:
 
     import httpx
 
-    from plekstender import tidal
+    from humpback import tidal
 
     tidal._tokens.clear()
     pid = "0d5165ae-81e3-4864-ab7c-2cd0b03f3f1b"

@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender import music_requests as mr
+from humpback import music_requests as mr
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_lidarr import METADATA, MUSE, NEW_ALBUM, OK_COMPUTER, FakeLidarr, connected
 from tests.test_lidarr import fake_lidarr as fake_lidarr
@@ -189,7 +189,7 @@ async def test_without_lidarr_admins_mark_them_done(app: FastAPI, plex: FakePlex
 async def test_searching_musicbrainz_without_lidarr(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender import musicbrainz
+    from humpback import musicbrainz
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
@@ -226,7 +226,7 @@ def _items(bell: Any) -> list[dict[str, Any]]:
 async def test_downloads_count_towards_the_gigabytes(
     app: FastAPI, plex: FakePlex, fake_lidarr: FakeLidarr, kinds: Any
 ) -> None:
-    from plekstender.worker import check_music_request_downloads
+    from humpback.worker import check_music_request_downloads
 
     owner, friend = await connected(app, plex)
     own = {"permission": "add", "limits": {"period": "week", "gigabytes": 1}}

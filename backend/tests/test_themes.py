@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import ValidationError
 
-from plekstender.api.schemas import Preferences, ThemeDefinition, contrast
+from humpback.api.schemas import Preferences, ThemeDefinition, contrast
 from tests.fakes import CSRF, FakePlex, sign_in
 
 THEMES = Path(__file__).parents[2] / "frontend" / "src" / "themes"

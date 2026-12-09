@@ -24,13 +24,13 @@ from pathlib import Path
 import httpx
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from plekstender.artwork import text
-from plekstender.config import Settings
-from plekstender.db.models import Track
-from plekstender.player.transcode import TIMEOUT, TranscodeError, transcodes_dir
-from plekstender.playlists.images import fonts_dir
-from plekstender.plex.server import PlexServerClient
-from plekstender.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
+from humpback.artwork import text
+from humpback.config import Settings
+from humpback.db.models import Track
+from humpback.player.transcode import TIMEOUT, TranscodeError, transcodes_dir
+from humpback.playlists.images import fonts_dir
+from humpback.plex.server import PlexServerClient
+from humpback.previews import Command, PreviewError, _run_downloaded, _run_piped, ffmpeg_exe
 
 log = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def render(
     for line in by_lines:
         draw.text((tx, y), line, font=medium, fill="#d8d4cc")
         y += 60
-    draw.text((W - 80, H - 70), "plekstender", font=small, fill="#a19f99", anchor="rs")
+    draw.text((W - 80, H - 70), "humpback", font=small, fill="#a19f99", anchor="rs")
     out = io.BytesIO()
     image.save(out, "PNG")
     return out.getvalue()

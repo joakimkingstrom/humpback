@@ -1,5 +1,5 @@
 """Our sonic analysis measured against Plex's: for tracks whose nearest tracks were taken from
-Plex (plekstender.sonic_tracks), how many of Plex's few nearest are also ours, overall and for
+Plex (humpback.sonic_tracks), how many of Plex's few nearest are also ours, overall and for
 each genre; and the same between every two of them, Plex's and each of our sets of numbers.
 The first of the three measurements that decide whether ours is good enough.
 
@@ -22,8 +22,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender import sonic_file
-from plekstender.db.models import (
+from humpback import sonic_file
+from humpback.db.models import (
     ItemTag,
     PlexSonicTrack,
     PlexTrackNeighbour,

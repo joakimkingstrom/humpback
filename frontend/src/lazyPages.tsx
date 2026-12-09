@@ -55,7 +55,7 @@ export function loadTheRest(after = 2000) {
 /** (Named, so a test can stand in for it: jsdom has no reload.) */
 export const browser = { reload: () => window.location.reload() }
 
-const KEY = 'plekstender-page-reload'
+const KEY = 'humpback-page-reload'
 
 /**
  * A page's file didn't come. Mostly that's an update: this tab is from before it, and the

@@ -20,10 +20,10 @@ from sqlalchemy import and_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import own_queues
-from plekstender.db.models import Album, Artist, Listen, Track, UserItemState
-from plekstender.db.models.base import utcnow
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback import own_queues
+from humpback.db.models import Album, Artist, Listen, Track, UserItemState
+from humpback.db.models.base import utcnow
+from humpback.sync.parse import normalise_artist, normalise_title
 
 SOURCE = "own"
 COUNTS_AFTER_MS = 4 * 60 * 1000  # ...or half the track, whichever comes first

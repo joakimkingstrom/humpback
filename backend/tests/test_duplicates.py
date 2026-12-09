@@ -15,10 +15,10 @@ from fastapi import FastAPI
 from mutagen.easyid3 import EasyID3
 from sqlalchemy import delete, select
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileFingerprint, MediaFile, PlexServer, TrackAnalysis
-from plekstender.tags import duplicates as dupes
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import FileFingerprint, MediaFile, PlexServer, TrackAnalysis
+from humpback.tags import duplicates as dupes
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, music, tag_flac  # noqa: F401
 from tests.test_sync import owner_with_library
@@ -105,8 +105,8 @@ def test_moves_keep_a_copy() -> None:
         ]}
     ]  # fmt: skip
     assert dupes.moves_for(groups, {2}) == [
-        {"file_id": 2, "rating_key": None, "source": "b/a.mp3", "target": ".plekstender-duplicates/b/a.mp3"},
-        {"file_id": None, "rating_key": None, "source": "b/a.lrc", "target": ".plekstender-duplicates/b/a.lrc"},
+        {"file_id": 2, "rating_key": None, "source": "b/a.mp3", "target": ".humpback-duplicates/b/a.mp3"},
+        {"file_id": None, "rating_key": None, "source": "b/a.lrc", "target": ".humpback-duplicates/b/a.lrc"},
     ]  # fmt: skip
     with pytest.raises(dupes.DuplicatesError, match="Keep at least one"):
         dupes.moves_for(groups, {1, 2})
@@ -146,7 +146,7 @@ async def test_finding_and_removing_duplicates(
     raw_fpcalc: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from plekstender.worker import apply_tag_changes, find_duplicates, scan_music_files
+    from humpback.worker import apply_tag_changes, find_duplicates, scan_music_files
 
     # A second copy of Paranoid Android (an MP3, with lyrics), and a different song that
     # happens to share its name.
@@ -207,11 +207,11 @@ async def test_finding_and_removing_duplicates(
     assert resp.status_code == 201, resp.text
     edit = resp.json()
     assert edit["description"] == (
-        "Moved 1 duplicate file out of the library (into .plekstender-duplicates)"
+        "Moved 1 duplicate file out of the library (into .humpback-duplicates)"
     )
     assert (await owner.post(apply, json={"remove": [mp3]}, headers=CSRF)).status_code == 409
     await apply_tag_changes.func(set_id=edit["id"])
-    trash = music / ".plekstender-duplicates" / "copy"
+    trash = music / ".humpback-duplicates" / "copy"
     assert (trash / "Paranoid Android.mp3").exists() and (trash / "Paranoid Android.lrc").exists()
     assert not (music / "copy").exists()  # left empty, so removed
 

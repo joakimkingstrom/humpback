@@ -10,9 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import AccessMode, Settings, get_settings
-from plekstender.db.models import InstanceSetting
-from plekstender.security.crypto import DecryptionError, TokenCipher, token_cipher
+from humpback.config import AccessMode, Settings, get_settings
+from humpback.db.models import InstanceSetting
+from humpback.security.crypto import DecryptionError, TokenCipher, token_cipher
 
 ACCESS_KEY = "access"
 WORKER_HEARTBEAT_KEY = "worker_heartbeat"
@@ -718,7 +718,7 @@ FONTS_KEY = "fonts"
 
 async def get_fonts(db: AsyncSession) -> dict[str, list[str]]:
     """The Google Fonts the text logo offers, by group (the default list until changed)."""
-    from plekstender.artwork.text import FONTS, GROUPS
+    from humpback.artwork.text import FONTS, GROUPS
 
     stored = await _get(db, FONTS_KEY)
     if not stored or not isinstance(stored.get("groups"), dict):

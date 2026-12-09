@@ -1,6 +1,6 @@
 """share links
 
-Public links to an album or a song (plekstender.sharing).
+Public links to an album or a song (humpback.sharing).
 
 Revision ID: f5c1a8e3b276
 Revises: e2b7c94d1a38

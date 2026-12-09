@@ -12,16 +12,16 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender import media
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer, Track, TrackAnalysis, UserItemState
+from humpback import media
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexServer, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
 from tests.test_own_library import URL, _rows, _scanned, folder  # noqa: F401 - a fixture
 from tests.test_sync import owner_with_library, sign_in
 
 PLAYER = "player-0001"
-HEAD = {**CSRF, "X-Plekstender-Player": PLAYER}
+HEAD = {**CSRF, "X-Humpback-Player": PLAYER}
 
 
 def _service(root: Path) -> httpx.AsyncClient:

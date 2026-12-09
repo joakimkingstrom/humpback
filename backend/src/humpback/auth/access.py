@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plekstender.config import AccessMode
-from plekstender.plex.tv import PlexAccount
+from humpback.config import AccessMode
+from humpback.plex.tv import PlexAccount
 
 
 @dataclass(frozen=True)

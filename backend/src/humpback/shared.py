@@ -24,7 +24,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from plekstender.db import get_engine, get_sessionmaker
+from humpback.db import get_engine, get_sessionmaker
 
 
 def _key(name: str) -> int:

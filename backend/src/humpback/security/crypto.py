@@ -13,7 +13,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 if TYPE_CHECKING:
-    from plekstender.config import Settings
+    from humpback.config import Settings
 
 _VERSION = "v1"
 

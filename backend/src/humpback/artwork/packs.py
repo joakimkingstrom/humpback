@@ -21,15 +21,15 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__
-from plekstender.artwork import images
-from plekstender.artwork import service as art
-from plekstender.artwork.images import ImageError, Transform
-from plekstender.config import Settings
-from plekstender.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
-from plekstender.jobs import check_stop
-from plekstender.plex.tv import PlexError
-from plekstender.sync.parse import normalise_artist
+from humpback import __version__
+from humpback.artwork import images
+from humpback.artwork import service as art
+from humpback.artwork.images import ImageError, Transform
+from humpback.config import Settings
+from humpback.db.models import Artist, ArtistArtwork, ArtworkJob, UserItemState, UserServer
+from humpback.jobs import check_stop
+from humpback.plex.tv import PlexError
+from humpback.sync.parse import normalise_artist
 
 MANIFEST = "manifest.json"
 VERSION = 1
@@ -65,8 +65,8 @@ async def run_export(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
 ) -> None:
     """Zip the current Plex image of every artist marked done or custom."""
-    from plekstender.artwork.jobs import utcnow
-    from plekstender.plex.server import client_for
+    from humpback.artwork.jobs import utcnow
+    from humpback.plex.server import client_for
 
     client = client_for(settings, http, us)
     rows = (
@@ -244,9 +244,9 @@ async def run_import(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: ArtworkJob, us: UserServer
 ) -> None:
     """Apply the chosen pack images to their artists."""
-    from plekstender.artwork import undo
-    from plekstender.artwork.jobs import utcnow
-    from plekstender.plex.server import client_for
+    from humpback.artwork import undo
+    from humpback.artwork.jobs import utcnow
+    from humpback.plex.server import client_for
 
     try:
         path = pack_path(settings, str(job.params.get("import_id", "")))

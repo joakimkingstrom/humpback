@@ -1,6 +1,6 @@
 # The results file
 
-One SQLite database (format **1**). Read it with anything that reads SQLite; plek-sonic only
+One SQLite database (format **1**). Read it with anything that reads SQLite; humpback-sonic only
 ever adds to this layout within a format number, so a reader can ignore tables, measures and
 vector kinds it doesn't know.
 
@@ -16,7 +16,7 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 ## Tables
 
 ### `meta`
-`key`, `value`. `format` is this layout's number; `made_by` is `plek-sonic`.
+`key`, `value`. `format` is this layout's number; `made_by` is `humpback-sonic`.
 
 ### `tracks`: one row per piece of audio
 
@@ -26,7 +26,7 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 | `duration_s`, `sample_rate`, `channels`, `codec` | Of the file it was analysed from. |
 | `truncated` | 1 when the track is over 30 minutes and only the first 30 were analysed. |
 | `recording_mbid`, `track_mbid`, `release_mbid`, `acoustid` | From the file's tags, when it has them. |
-| `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; plek-sonic analyses older ones again. |
+| `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; humpback-sonic analyses older ones again. |
 | `analysed_at` | UTC, ISO 8601. |
 | `level` | How much of the track was heard: `quick` (the whole track skimmed for its start, end and loudness; its loudest half-minute for the rest), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
 
@@ -38,7 +38,7 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
   the SHA-256 of the compressed audio packets, in order, without the tags or the container.
 
 ### `files`: where the audio is
-`path` (absolute, as plek-sonic saw it), `size`, `mtime`, `audio_id`. Several files can hold
+`path` (absolute, as humpback-sonic saw it), `size`, `mtime`, `audio_id`. Several files can hold
 the same audio. Paths are only a way back to the files: on another machine, match by
 `audio_id` or the MusicBrainz IDs instead.
 
@@ -92,7 +92,7 @@ Only compare vectors whose `model` is the same.
 `name`, `kind`, `phrase`, `model`, `dims`, `data`: a phrase's text embedding from CLAP's text
 half (`dims` little-endian 16-bit floats, length 1), to compare with `clap_windows` of the same
 `model`. `kind` is `instrument` for the built-in list ("Hammond organ" → "a Hammond organ"),
-worked out by `plek-sonic watch` after analysing (or `plek-sonic words`); `--no-words` leaves
+worked out by `humpback-sonic watch` after analysing (or `humpback-sonic words`); `--no-words` leaves
 them out. A phrase alone says little: compare a window with all the phrases of a kind, and
 each with how windows usually score for it.
 

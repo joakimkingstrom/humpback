@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 
-from plekstender.api.routes.game import title_ok
-from plekstender.config import get_settings
-from plekstender.previews import ffmpeg_exe, leading_silence_ms
+from humpback.api.routes.game import title_ok
+from humpback.config import get_settings
+from humpback.previews import ffmpeg_exe, leading_silence_ms
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -298,7 +298,7 @@ async def test_game_extras(app: FastAPI, plex: FakePlex, songs: dict[str, bytes]
 async def test_leaderboard(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import text
 
-    from plekstender.db import get_sessionmaker
+    from humpback.db import get_sessionmaker
 
     owner, _ = await owner_with_library(app, plex)
     friend, _ = await sign_in(app, plex, "friend-token")
@@ -346,7 +346,7 @@ async def test_leaderboard(app: FastAPI, plex: FakePlex) -> None:
 
 
 def test_versions_count_as_the_same_answer() -> None:
-    from plekstender.api.routes.game import core_artist, core_title
+    from humpback.api.routes.game import core_artist, core_title
 
     same = [
         "Don't Speak",
@@ -366,7 +366,7 @@ def test_versions_count_as_the_same_answer() -> None:
 async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import text
 
-    from plekstender.db import get_sessionmaker
+    from humpback.db import get_sessionmaker
 
     owner, sid = await owner_with_library(app, plex)
     # Karma Police again, on a "Various Artists" compilation, credited to the band.

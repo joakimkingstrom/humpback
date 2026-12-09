@@ -24,7 +24,7 @@ def _version() -> str:
     if built := str(_build().get("version") or "").strip():
         return built
     try:
-        return f"{version('plekstender')}-dev"
+        return f"{version('humpback')}-dev"
     except PackageNotFoundError:  # pragma: no cover - running from a source tree without installing
         return "0.0.0-dev"
 

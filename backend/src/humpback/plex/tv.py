@@ -8,8 +8,8 @@ from urllib.parse import urlencode
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from plekstender import __version__
-from plekstender.config import Settings
+from humpback import __version__
+from humpback.config import Settings
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 

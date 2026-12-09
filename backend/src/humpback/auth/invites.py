@@ -16,8 +16,8 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Invite
-from plekstender.db.models.base import utcnow
+from humpback.db.models import Invite
+from humpback.db.models.base import utcnow
 
 VALID_DAYS = 7
 RESET_VALID_HOURS = 24

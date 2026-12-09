@@ -15,8 +15,8 @@ from sqlalchemy import extract, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.instance import _get, _put
-from plekstender.db.models import (
+from humpback.db.instance import _get, _put
+from humpback.db.models import (
     GameRound,
     Gig,
     Listen,
@@ -25,8 +25,8 @@ from plekstender.db.models import (
     UserAchievement,
     UserItemState,
 )
-from plekstender.history import heard, stats
-from plekstender.kept import Kept
+from humpback.history import heard, stats
+from humpback.kept import Kept
 
 SETTING_KEY = "achievements"
 

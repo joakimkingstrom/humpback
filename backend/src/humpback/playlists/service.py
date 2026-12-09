@@ -12,14 +12,14 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import Artist, Playlist, PlexServer, Track, UserServer
-from plekstender.playlists import images
-from plekstender.playlists.builder import Song, matching_songs, pick
-from plekstender.playlists.definition import Definition
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexAuthError, PlexError
-from plekstender.security.crypto import DecryptionError
+from humpback.config import Settings
+from humpback.db.models import Artist, Playlist, PlexServer, Track, UserServer
+from humpback.playlists import images
+from humpback.playlists.builder import Song, matching_songs, pick
+from humpback.playlists.definition import Definition
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.security.crypto import DecryptionError
 
 log = logging.getLogger(__name__)
 

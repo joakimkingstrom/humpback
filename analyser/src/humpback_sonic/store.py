@@ -13,14 +13,14 @@ from pathlib import Path
 
 import numpy as np
 
-from plek_sonic.mel import Floats
+from humpback_sonic.mel import Floats
 
 FORMAT = 1
 # Raised whenever the numbers an analysis gives would change (a model, a measurement): tracks
 # analysed with an older one are analysed again.
 ANALYSIS_VERSION = 1
 
-# How much of a track an analysis heard (see plek_sonic.analyse): each level gives everything
+# How much of a track an analysis heard (see humpback_sonic.analyse): each level gives everything
 # the one before it does, so a track analysed at one needn't be done again for a lower one.
 LEVELS = ("quick", "good", "thorough")
 
@@ -145,14 +145,16 @@ class Store:
                     "ALTER TABLE tracks ADD COLUMN level TEXT NOT NULL DEFAULT 'thorough'"
                 )
             self.db.execute(
-                "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'plek-sonic')",
+                "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'humpback-sonic')",
                 (str(FORMAT),),
             )
             self.db.commit()
         self.db.execute("PRAGMA foreign_keys = ON")
         found = self.db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
         if found is None or int(found[0]) > FORMAT:
-            raise RuntimeError(f"{path}: made by a newer plek-sonic (format {found and found[0]})")
+            raise RuntimeError(
+                f"{path}: made by a newer humpback-sonic (format {found and found[0]})"
+            )
 
     def close(self) -> None:
         self.db.close()

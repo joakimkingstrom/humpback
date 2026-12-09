@@ -18,9 +18,9 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from plekstender import shared
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
+from humpback import shared
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 

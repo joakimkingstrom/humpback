@@ -23,10 +23,10 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import own_library
-from plekstender.artwork.folders import MOUNT_HINT, is_empty
-from plekstender.config import get_settings
-from plekstender.db.models import (
+from humpback import own_library
+from humpback.artwork.folders import MOUNT_HINT, is_empty
+from humpback.config import get_settings
+from humpback.db.models import (
     FileScan,
     FolderImage,
     FolderVideo,
@@ -35,9 +35,9 @@ from plekstender.db.models import (
     PlexServer,
     Track,
 )
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.tags import embedded_lyrics
-from plekstender.tags.lyrics_kinds import (
+from humpback.jobs import JobStopped, check_stop
+from humpback.tags import embedded_lyrics
+from humpback.tags.lyrics_kinds import (
     LYRICSFILE,
     SIDECARS,
     Kind,
@@ -46,11 +46,11 @@ from plekstender.tags.lyrics_kinds import (
     of_text,
     sidecar_path,
 )
-from plekstender.tags.nfo import NfoError, kind_of
-from plekstender.tags.nfo import parse as parse_nfo
-from plekstender.tags.pictures import cover_of, image_kind, thumbnail
-from plekstender.tags.pictures import info as picture_info
-from plekstender.tags.read import (
+from humpback.tags.nfo import NfoError, kind_of
+from humpback.tags.nfo import parse as parse_nfo
+from humpback.tags.pictures import cover_of, image_kind, thumbnail
+from humpback.tags.pictures import info as picture_info
+from humpback.tags.read import (
     AUDIO_EXTENSIONS,
     READER,
     TagReadError,

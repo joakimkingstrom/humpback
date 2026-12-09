@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import and_, extract, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Gig
+from humpback.db.models import Gig
 
 # --- on this day ---------------------------------------------------------------------------
 

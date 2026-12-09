@@ -12,17 +12,17 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
-from plekstender.gigs import playlists as gig_playlists
-from plekstender.gigs.playlists import (
+from humpback.db import get_sessionmaker
+from humpback.db.models import Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
+from humpback.gigs import playlists as gig_playlists
+from humpback.gigs.playlists import (
     SetSong,
     delete_after,
     deleted_on,
     setlist_links,
     usual_setlist,
 )
-from plekstender.playlists.definition import Definition
+from humpback.playlists.definition import Definition
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlists import run_queued_builds
 from tests.test_sync import owner_with_library
@@ -92,7 +92,7 @@ def test_setlist_links_only_to_setlist_fm() -> None:
 
 @pytest.mark.db
 async def test_gig_playlists(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender.worker import make_gig_playlists_now
+    from humpback.worker import make_gig_playlists_now
 
     monkeypatch.setattr(gig_playlists, "SETLISTFM_INTERVAL", 0.0)
     asked: list[dict[str, str]] = []
@@ -268,7 +268,7 @@ def test_when_old_gig_playlists_go() -> None:
 async def test_deleting_old_gig_playlists(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender.worker import delete_old_gig_playlists_periodically, make_gig_playlists_now
+    from humpback.worker import delete_old_gig_playlists_periodically, make_gig_playlists_now
 
     monkeypatch.setattr(gig_playlists, "SETLISTFM_INTERVAL", 0.0)
     asked: list[str] = []

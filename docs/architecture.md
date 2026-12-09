@@ -21,9 +21,9 @@ browser ──► frontend  (FastAPI: /api + built React SPA)            │
 |---|---|---|
 | `db` | `postgres:18` | Primary store. Healthcheck with `pg_isready`. Started with memory and disk settings for 2 GB or more and an SSD (`POSTGRES_SHARED_BUFFERS` and three more in `.env`). |
 | `db-init` | app image | Runs `alembic upgrade head`, then exits. Others depend on `service_completed_successfully`. |
-| `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`PLEKSTENDER_LISTEN`). |
+| `frontend` | app image | FastAPI (uvicorn) serving `/api/*` and the static SPA build. Only service with a published port (`HUMPBACK_LISTEN`). |
 | `worker` | app image | Procrastinate worker (Postgres-backed queue, supports periodic tasks; no Redis needed). |
-| `media` | app image | The music folder's files, for the web app to play from a library of Humpback's own (`plekstender media`). The music folder read-only, no database, and a network of its own; answers only requests the web app signed. |
+| `media` | app image | The music folder's files, for the web app to play from a library of Humpback's own (`humpback media`). The music folder read-only, no database, and a network of its own; answers only requests the web app signed. |
 | `searxng` | `searxng/searxng` | Profile `search`. No published port, internal network only. |
 | `traefik` | `traefik:v3` | Profile `traefik`. For people without an existing reverse proxy; its one route is an inline config (no Docker socket). Labels on `frontend` are for a Traefik you already run. |
 
@@ -36,7 +36,7 @@ Container hardening (as in other stacks): non-root user, `read_only: true` + `tm
 ### Repo layout
 
 ```
-plekstender/                         # repo
+humpback/                         # repo
 ├── compose.yaml                     # db, db-init, frontend, worker (+ searxng, traefik profiles)
 ├── compose.override.example.yaml    # running behind an existing Traefik
 ├── .env.example
@@ -47,8 +47,8 @@ plekstender/                         # repo
 │   ├── alembic.ini                  # for `alembic revision --autogenerate` in development
 │   ├── scripts/spikes/              # probes run against a real Plex server while building
 │   ├── tests/
-│   └── src/plekstender/
-│       ├── cli.py                   # plekstender web | worker | media | migrate | healthcheck | openapi
+│   └── src/humpback/
+│       ├── cli.py                   # humpback web | worker | media | migrate | healthcheck | openapi
 │       ├── config.py                # pydantic-settings
 │       ├── migrate.py               # Alembic + procrastinate schema management
 │       ├── migrations/              # Alembic revisions
@@ -147,7 +147,7 @@ More processes move the limit to the database, so they pay off for as long as Po
 cores to spare.
 
 What a process used to keep in its own memory, and all of them have to agree on, is shared
-through the database (`plekstender/shared.py`):
+through the database (`humpback/shared.py`):
 
 | What | How it's shared |
 |---|---|

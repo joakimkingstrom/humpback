@@ -20,14 +20,14 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.artist_suggestions import suggestions
-from plekstender.artwork import images
-from plekstender.artwork.fetch import USER_AGENT, FetchError, fetch
-from plekstender.artwork.images import ImageError
-from plekstender.artwork.sources import SourceError, musicbrainz_artist_id
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import DiscoverArt, UserServer
+from humpback.artist_suggestions import suggestions
+from humpback.artwork import images
+from humpback.artwork.fetch import USER_AGENT, FetchError, fetch
+from humpback.artwork.images import ImageError
+from humpback.artwork.sources import SourceError, musicbrainz_artist_id
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import DiscoverArt, UserServer
 
 log = logging.getLogger(__name__)
 

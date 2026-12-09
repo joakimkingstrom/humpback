@@ -203,7 +203,7 @@ async def test_connecting_lidarr(app: FastAPI, plex: FakePlex, fake_lidarr: Fake
     assert API_KEY not in json.dumps(saved)
 
     # Lidarr's own buttons are admins'; others request music (or add it themselves, as the
-    # old "everyone" said: plekstender.music_requests). Changed without giving the key again.
+    # old "everyone" said: humpback.music_requests). Changed without giving the key again.
     assert (await owner.get("/api/lidarr")).json() == {"available": True}
     assert (await friend.get("/api/lidarr")).json() == {"available": False}
     assert (await friend.get("/api/requests/me")).json()["permission"]["permission"] == "request"

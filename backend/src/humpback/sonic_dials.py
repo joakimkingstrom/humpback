@@ -1,7 +1,7 @@
 """Every analysed track's place on the dials, soft to heavy and calm to energetic, for the
 playlist builder, the stations and the clients to pick by.
 
-The dials are taught by the listening rounds (plekstender.sonic_rounds), from everyone's
+The dials are taught by the listening rounds (humpback.sonic_rounds), from everyone's
 answers on the server. Once a dial agrees well enough with answers it wasn't taught with, each
 of the server's analysed tracks gets a place on it: -1 for the softest (or calmest) of them, 1
 for the heaviest (or most energetic), by its rank, so the dial is spread evenly over the
@@ -21,8 +21,8 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file, sonic_own, sonic_rounds, sonic_words
-from plekstender.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
+from humpback import sonic_file, sonic_own, sonic_rounds, sonic_words
+from humpback.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
 
 # A dial is used once it agrees with this share of the answers it wasn't taught with. (The
 # gate asks 0.8 of the soft-to-heavy dial; a little under that still beats the tags.)
@@ -145,7 +145,7 @@ async def _all(
 async def _place_own(
     db: AsyncSession, data_dir: Path, server_id: int, audio_ids: list[str]
 ) -> dict[str, int]:
-    """The same for the server's own dials (plekstender.sonic_own), into
+    """The same for the server's own dials (humpback.sonic_own), into
     `track_analyses.own`. One made from examples is used as a first guess until it has
     answers enough to be scored; from then on it has to be good enough, as the others."""
     done: dict[str, int] = {}

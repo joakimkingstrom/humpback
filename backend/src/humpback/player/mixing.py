@@ -1,7 +1,7 @@
 """How well one track follows another by key and tempo, the way DJs mix: a pick that's in a
 key that fits the last track's, or at about its tempo, is likelier.
 
-Both come from our own analysis of the tracks (plek-sonic's measurements, in
+Both come from our own analysis of the tracks (humpback-sonic's measurements, in
 track_analyses), and both are sometimes wrong (the tempo by a factor of two), so this only
 leans a pick, never rules one out, and leans less the less sure the measurement was. A track
 that hasn't been analysed is neither likelier nor less likely.

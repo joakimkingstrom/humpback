@@ -7,7 +7,7 @@ export type Queue = Schemas['QueueOut']
 export type QueueSource = Omit<Schemas['QueueCreate'], 'shuffle'> & { shuffle?: boolean }
 type TimelineState = Schemas['TimelineIn']['state']
 
-const PLAYER_KEY = 'plekstender-player-id'
+const PLAYER_KEY = 'humpback-player-id'
 
 /** This browser's player id: Plex sees each browser as a player of its own. */
 function playerId(): string {
@@ -19,7 +19,7 @@ function playerId(): string {
   return id
 }
 
-const headers = () => ({ 'x-plekstender-player': playerId() })
+const headers = () => ({ 'x-humpback-player': playerId() })
 
 /** Where the audio element gets a track from (through Humpback, with seeking): the file as
  * it is, or converted to `target` (the person's quality, or a format the browser can't play). */

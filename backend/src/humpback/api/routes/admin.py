@@ -9,10 +9,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
-from plekstender import acoustid, cover_songs, musicbrainz, tidal, unsplash
-from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback import acoustid, cover_songs, musicbrainz, tidal, unsplash
+from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     AccessSettingsIn,
     AccessSettingsOut,
     AcoustIdKeyIn,
@@ -54,12 +54,12 @@ from plekstender.api.schemas import (
     TidalOut,
     UnsplashKeyIn,
 )
-from plekstender.artwork.catalogue import catalogue, find
-from plekstender.artwork.sources import SourceError, fanart_logos
-from plekstender.artwork.text import FontError, check_font
-from plekstender.auth import invites
-from plekstender.auth.sessions import end_sessions_without_access
-from plekstender.db.instance import (
+from humpback.artwork.catalogue import catalogue, find
+from humpback.artwork.sources import SourceError, fanart_logos
+from humpback.artwork.text import FontError, check_font
+from humpback.auth import invites
+from humpback.auth.sessions import end_sessions_without_access
+from humpback.db.instance import (
     OPEN_COVER_SOURCES,
     CoverSongsSettings,
     DataThistleTokens,
@@ -105,19 +105,19 @@ from plekstender.db.instance import (
     set_tidal_client,
     set_unsplash_access_key,
 )
-from plekstender.db.models import Invite, PlexServer, User, UserServer
-from plekstender.history import scrobblers
-from plekstender.history.lastfm import (
+from humpback.db.models import Invite, PlexServer, User, UserServer
+from humpback.history import scrobblers
+from humpback.history.lastfm import (
     INVALID_API_KEY,
     SUSPENDED_API_KEY,
     LastFmClient,
     LastFmError,
 )
-from plekstender.history.listenbrainz import ScrobbleServiceError
-from plekstender.live import datathistle, jambase, ticketmaster
-from plekstender.origins import add as allow_origin
-from plekstender.sync.popularity import preview_artist_ranking
-from plekstender.worker import enqueue_popularity_recompute
+from humpback.history.listenbrainz import ScrobbleServiceError
+from humpback.live import datathistle, jambase, ticketmaster
+from humpback.origins import add as allow_origin
+from humpback.sync.popularity import preview_artist_ranking
+from humpback.worker import enqueue_popularity_recompute
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -765,7 +765,7 @@ async def put_spotify(
     body: SpotifyAppIn, db: DbDep, admin: AdminDep, settings: SettingsDep, http: HttpDep
 ) -> SpotifyAppOut:
     """Set (after signing in with it) or clear the Spotify app used to read playlist links."""
-    from plekstender.playlists import spotify
+    from humpback.playlists import spotify
 
     if body.client_id and body.client_secret:
         try:
@@ -877,7 +877,7 @@ async def reset_fonts(db: DbDep, _: AdminDep) -> list[FontGroup]:
 async def get_tailscale(db: DbDep, _: AdminDep, settings: SettingsDep) -> TailscaleOut:
     """Tailscale's container (the compose profile): how it is, and whether Humpback is
     served on the tailnet and (Funnel) the internet. Its address is let through from now on."""
-    from plekstender import tailscale
+    from humpback import tailscale
 
     serve, funnel = tailscale.read_serve(settings)
     out = TailscaleOut(
@@ -909,7 +909,7 @@ async def put_tailscale(
     body: TailscaleIn, db: DbDep, admin: AdminDep, settings: SettingsDep
 ) -> TailscaleOut:
     """Turn Serve (the tailnet) and Funnel (the internet) on or off."""
-    from plekstender import tailscale
+    from humpback import tailscale
 
     if not tailscale.available(settings):
         raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")
@@ -941,7 +941,7 @@ async def tailscale_action(
     """Disconnect (off the tailnet, still signed in: connecting again needs no new sign-in
     while its key is valid), connect again, or sign out (off the tailnet for good: its key is
     expired, and it can be deleted on the tailnet's Machines page)."""
-    from plekstender import tailscale
+    from humpback import tailscale
 
     if not tailscale.available(settings):
         raise HTTPException(status.HTTP_409_CONFLICT, "Tailscale's container isn't running.")

@@ -4,7 +4,7 @@ import { api, errorMessage, unwrap, type Schemas } from '../api/client'
 import { keys } from '../api/hooks'
 import { nativeBridge } from '../player/native'
 
-const CHANNEL = 'plekstender-auth'
+const CHANNEL = 'humpback-auth'
 const POLL_MS = 1500
 const GIVE_UP_MS = 10 * 60_000
 

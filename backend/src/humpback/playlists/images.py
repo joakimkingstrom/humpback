@@ -2,7 +2,7 @@
 making an image for a playlist from one, with the pictures some styles need: the playlist's
 album covers, or a photo (an artist's on fanart.tv, an upload, an Unsplash photo).
 
-The image itself is drawn by plekstender.playlists.artwork.
+The image itself is drawn by humpback.playlists.artwork.
 """
 
 from __future__ import annotations
@@ -25,18 +25,18 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.artwork import text
-from plekstender.artwork.fetch import USER_AGENT, FetchError, fetch
-from plekstender.artwork.images import ImageError, hex_rgb, open_image, to_jpeg
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import Artist, Playlist, PlaylistArtPreset, UserServer
-from plekstender.playlists.artwork import ArtStyle, Fit, render
+from humpback import musicbrainz
+from humpback.artwork import text
+from humpback.artwork.fetch import USER_AGENT, FetchError, fetch
+from humpback.artwork.images import ImageError, hex_rgb, open_image, to_jpeg
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import Artist, Playlist, PlaylistArtPreset, UserServer
+from humpback.playlists.artwork import ArtStyle, Fit, render
 
 if TYPE_CHECKING:
-    from plekstender.playlists.builder import Song
-    from plekstender.plex.server import PlexServerClient
+    from humpback.playlists.builder import Song
+    from humpback.plex.server import PlexServerClient
 
 log = logging.getLogger(__name__)
 
@@ -371,7 +371,7 @@ COVER_PX = 340  # each album cover in a 3 x 3 mosaic of a 1000 px image
 
 async def album_covers(client: PlexServerClient, thumbs: list[str]) -> list[bytes]:
     """Albums' covers from Plex (small: a ninth of the image each); those that fail are skipped."""
-    from plekstender.plex.tv import PlexError
+    from humpback.plex.tv import PlexError
 
     async def one(thumb: str) -> bytes | None:
         try:

@@ -1,5 +1,5 @@
 [project]
-name = "plek-sonic"
+name = "humpback-sonic"
 version = "0.1.0"
 description = "Sonic analysis for a music library: what each track sounds like, in an open SQLite file"
 readme = "README.md"
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-plek-sonic = "plek_sonic.cli:main"
+humpback-sonic = "humpback_sonic.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
@@ -42,7 +42,7 @@ ignore = ["S101", "RUF002", "RUF003"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["plek_sonic"]
+packages = ["humpback_sonic"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
@@ -50,4 +50,4 @@ module = ["av.*", "onnx.*", "onnxruntime.*", "tokenizers.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-markers = ["models: needs the downloaded models (run with PLEK_SONIC_TEST_MODELS=1)"]
+markers = ["models: needs the downloaded models (run with HUMPBACK_SONIC_TEST_MODELS=1)"]

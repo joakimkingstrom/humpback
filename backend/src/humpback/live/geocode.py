@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from plekstender.live.jambase import USER_AGENT
+from humpback.live.jambase import USER_AGENT
 
 TIMEOUT = 10.0
 

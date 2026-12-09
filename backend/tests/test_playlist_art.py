@@ -12,8 +12,8 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image, ImageFont
 
-from plekstender.playlists import images
-from plekstender.playlists.artwork import ArtStyle, fit, render
+from humpback.playlists import images
+from humpback.playlists.artwork import ArtStyle, fit, render
 from tests.fakes import CSRF, FakePlex
 from tests.test_discover import picture
 from tests.test_sync import owner_with_library
@@ -170,10 +170,10 @@ async def test_presets(
 async def test_preview_with_an_artist_photo(
     app: FastAPI, plex: FakePlex, bundled_font: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender.artwork import fetch as fetch_mod
-    from plekstender.config import get_settings
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.instance import set_fanart_api_key
+    from humpback.artwork import fetch as fetch_mod
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from humpback.db.instance import set_fanart_api_key
 
     async def font_file(*_args: Any) -> Path:
         return bundled_font
@@ -322,7 +322,7 @@ async def test_unsplash_photos(
 ) -> None:
     """Searching Unsplash with the admin's key, telling it when a photo is chosen, and a
     playlist's image made from one (with the name on it)."""
-    from plekstender.artwork import fetch as fetch_mod
+    from humpback.artwork import fetch as fetch_mod
     from tests.test_playlists import run_queued_builds
 
     async def resolve(host: str) -> list[str]:
@@ -371,7 +371,7 @@ async def test_unsplash_photos(
     assert (found["pages"], photo["photographer"]) == (3, "A Photographer")
     assert (
         photo["page_url"]
-        == "https://unsplash.com/photos/abc?utm_source=plekstender&utm_medium=referral"
+        == "https://unsplash.com/photos/abc?utm_source=humpback&utm_medium=referral"
     )
     chosen = await owner.post(
         f"{url}/chosen", json={"download_location": photo["download_location"]}, headers=CSRF

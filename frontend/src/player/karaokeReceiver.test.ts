@@ -10,9 +10,9 @@ type Receiver = {
   singRows: typeof singRows
   singRowAt: typeof singRowAt
 }
-const scope: { plekKaraoke?: Receiver } = {}
+const scope: { humpbackKaraoke?: Receiver } = {}
 new Function('globalThis', source)(scope)
-const tv = scope.plekKaraoke!
+const tv = scope.humpbackKaraoke!
 
 const lines: Line[] = timeline(
   {

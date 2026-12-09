@@ -11,13 +11,13 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.instance import get_lastfm_api_key
-from plekstender.db.models import ListenImport
-from plekstender.history.duplicates import mark_duplicates
-from plekstender.history.lastfm import LastFmClient, LastFmError, RecentTracksPage
-from plekstender.history.store import insert_listens, scrobble_row, stopped_import
-from plekstender.jobs import JobStopped, check_stop
+from humpback.config import Settings
+from humpback.db.instance import get_lastfm_api_key
+from humpback.db.models import ListenImport
+from humpback.history.duplicates import mark_duplicates
+from humpback.history.lastfm import LastFmClient, LastFmError, RecentTracksPage
+from humpback.history.store import insert_listens, scrobble_row, stopped_import
+from humpback.jobs import JobStopped, check_stop
 
 log = logging.getLogger(__name__)
 

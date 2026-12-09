@@ -1,4 +1,4 @@
-"""Music news (plekstender.news): the stories, the instance's feeds (admins: Settings → Services
+"""Music news (humpback.news): the stories, the instance's feeds (admins: Settings → Services
 → News, with news switched on or off), people's own feeds, and the stories' pictures (served
 through the app: the page may only show its own, and readers' addresses stay private)."""
 
@@ -10,9 +10,9 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 
-from plekstender.api.deps import AdminDep, DbDep, HttpDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import AdminDep, DbDep, HttpDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     NewsAdminOut,
     NewsArtistOut,
     NewsFeedIn,
@@ -24,10 +24,10 @@ from plekstender.api.schemas import (
     NewsStoryOut,
     Preferences,
 )
-from plekstender.artwork.fetch import FetchError, fetch
-from plekstender.db.models import Artist, NewsFeed, NewsItem, UserItemState
-from plekstender.news import SUGGESTED, NewsError, artists_in, enabled, read_feed, set_enabled
-from plekstender.sync.parse import normalise_artist
+from humpback.artwork.fetch import FetchError, fetch
+from humpback.db.models import Artist, NewsFeed, NewsItem, UserItemState
+from humpback.news import SUGGESTED, NewsError, artists_in, enabled, read_feed, set_enabled
+from humpback.sync.parse import normalise_artist
 
 router = APIRouter(prefix="/api/news", tags=["news"])
 
@@ -62,7 +62,7 @@ async def _counts(db: DbDep, ids: list[int]) -> dict[int, int]:
 
 
 async def _refresh_soon() -> None:
-    from plekstender.worker import enqueue_news_refresh
+    from humpback.worker import enqueue_news_refresh
 
     await enqueue_news_refresh()
 

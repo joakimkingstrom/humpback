@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 import maxminddb
 
-from plekstender.config import Settings
+from humpback.config import Settings
 
 log = logging.getLogger(__name__)
 

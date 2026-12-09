@@ -10,7 +10,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender import db, origins
+from humpback import db, origins
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_sync import owner_with_library
 

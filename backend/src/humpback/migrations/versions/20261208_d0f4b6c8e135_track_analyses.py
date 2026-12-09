@@ -1,6 +1,6 @@
 """track analyses
 
-What plek-sonic worked out about each track (which audio it is, its measurements and styles),
+What humpback-sonic worked out about each track (which audio it is, its measurements and styles),
 copied from its results file, and the worker's last look at that file for each server.
 
 Revision ID: d0f4b6c8e135

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Request
 
-from plekstender.config import Settings
+from humpback.config import Settings
 
 _added: set[str] = set()
 
@@ -46,8 +46,8 @@ async def learnt(origin: str) -> bool:
     if time.monotonic() - _asked < ASK_EVERY:
         return False
     _asked = time.monotonic()
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.instance import get_tailscale_url
+    from humpback.db import get_sessionmaker
+    from humpback.db.instance import get_tailscale_url
 
     try:
         async with get_sessionmaker()() as db:

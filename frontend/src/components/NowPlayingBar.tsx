@@ -105,7 +105,7 @@ export function NowPlayingBar() {
   )
 }
 
-const MINI_KEY = 'plekstender-mini-player'
+const MINI_KEY = 'humpback-mini-player'
 
 /** Whether the bar is the mini player (remembered in this browser), and its size (Settings →
  * Player). */

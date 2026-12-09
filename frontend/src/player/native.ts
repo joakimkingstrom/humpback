@@ -7,7 +7,7 @@ import { current, getPlayerState, handOver, moar, next, previous, setItemRating,
 
 /**
  * The desktop app (clients/desktop): when Play runs in it, the app gives it a bridge,
- * `window.plekstender.native`. Play tells it what's playing (for the tray and the
+ * `window.humpback.native`. Play tells it what's playing (for the tray and the
  * notifications) and does what it asks (its shortcuts work when the app isn't in front, and
  * its tray and menu have the controls). In a browser there's no bridge, and none of this runs.
  *
@@ -49,7 +49,7 @@ type NativeBridge = {
 
 /** The desktop app's bridge, when Play's in the app (and the app's new enough). */
 export function nativeBridge(): NativeBridge | null {
-  const native = (window as { plekstender?: { native?: NativeBridge } }).plekstender?.native
+  const native = (window as { humpback?: { native?: NativeBridge } }).humpback?.native
   return native && typeof native.version === 'number' && native.version >= 1 ? native : null
 }
 

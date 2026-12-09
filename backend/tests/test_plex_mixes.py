@@ -8,13 +8,13 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender.db import get_sessionmaker
+from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
-PLAYER = {"X-Plekstender-Player": "player-0001"}
+PLAYER = {"X-Humpback-Player": "player-0001"}
 
 
 async def test_plex_mixes(app: FastAPI, plex: FakePlex) -> None:

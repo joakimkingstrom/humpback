@@ -105,7 +105,7 @@ of these; the app's tests and the server's both check them.
 ## For the app's own code
 
 - The format: `ThemeDefinition` in
-  [backend/src/plekstender/api/schemas/themes.py](../backend/src/plekstender/api/schemas/themes.py)
+  [backend/src/humpback/api/schemas/themes.py](../backend/src/humpback/api/schemas/themes.py)
   (the server's check) and
   [frontend/src/themes/definition.ts](../frontend/src/themes/definition.ts) (the app's). A new
   setting goes in both, with an example of it in `examples/`.

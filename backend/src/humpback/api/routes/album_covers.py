@@ -12,13 +12,13 @@ from fastapi.responses import Response as RawResponse
 from pydantic import BaseModel
 from sqlalchemy import and_, case, false, func, or_, select
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.artwork import candidates_out, job_out, owner_server, start_job
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.servers import server_client
-from plekstender.api.routes.statuses import searxng_healthy
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.artwork import candidates_out, job_out, owner_server, start_job
+from humpback.api.routes.auth import load_preferences
+from humpback.api.routes.servers import server_client
+from humpback.api.routes.statuses import searxng_healthy
+from humpback.api.schemas import (
     LOW_RESOLUTIONS,
     AlbumBestOut,
     AlbumCoverFilter,
@@ -30,21 +30,21 @@ from plekstender.api.schemas import (
     BestCoversJobIn,
     CandidatesOut,
 )
-from plekstender.artwork import covers
-from plekstender.artwork import service as art
-from plekstender.artwork.covers import LOW, AlbumRef, CoverError, CoverSource
-from plekstender.artwork.fetch import FetchError
-from plekstender.artwork.sources import Candidate, SourceError
-from plekstender.db.instance import (
+from humpback.artwork import covers
+from humpback.artwork import service as art
+from humpback.artwork.covers import LOW, AlbumRef, CoverError, CoverSource
+from humpback.artwork.fetch import FetchError
+from humpback.artwork.sources import Candidate, SourceError
+from humpback.db.instance import (
     get_cover_sources_off,
     get_fanart_api_key,
     get_tidal_client,
 )
-from plekstender.db.models import Album, AlbumCover, Artist, User, UserServer
-from plekstender.library.queries import like_pattern, visible
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
-from plekstender.worker import enqueue_cover_sizes
+from humpback.db.models import Album, AlbumCover, Artist, User, UserServer
+from humpback.library.queries import like_pattern, visible
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
+from humpback.worker import enqueue_cover_sizes
 
 router = APIRouter(prefix="/api/servers/{server_id}/artwork/albums", tags=["artwork"])
 

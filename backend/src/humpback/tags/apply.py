@@ -13,8 +13,8 @@ import httpx
 from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings, get_settings
-from plekstender.db.models import (
+from humpback.config import Settings, get_settings
+from humpback.db.models import (
     MediaFile,
     PlexServer,
     TagChange,
@@ -23,15 +23,15 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.plex.tv import PlexError
-from plekstender.tags.lyrics import FIELDS as LYRICS_FIELDS
-from plekstender.tags.lyrics import apply_lyrics, undo_edit
-from plekstender.tags.picture_changes import apply_pictures
-from plekstender.tags.pictures import cover_of
-from plekstender.tags.read import READER, TagReadError, read_file, unread_fields
-from plekstender.tags.rename import MoveError, move, remove_empty_folders
-from plekstender.tags.write import Planned, TagWriteError, apply, snapshot
+from humpback.jobs import JobStopped, check_stop
+from humpback.plex.tv import PlexError
+from humpback.tags.lyrics import FIELDS as LYRICS_FIELDS
+from humpback.tags.lyrics import apply_lyrics, undo_edit
+from humpback.tags.picture_changes import apply_pictures
+from humpback.tags.pictures import cover_of
+from humpback.tags.read import READER, TagReadError, read_file, unread_fields
+from humpback.tags.rename import MoveError, move, remove_empty_folders
+from humpback.tags.write import Planned, TagWriteError, apply, snapshot
 
 log = logging.getLogger(__name__)
 
@@ -301,7 +301,7 @@ async def _tell_plex(
     moved file from a deleted one)."""
     if not (touched or moved) or not server.plex_path_prefix:
         return
-    from plekstender.plex.server import client_for
+    from humpback.plex.server import client_for
 
     owner = await db.scalar(
         select(UserServer).where(UserServer.server_id == server.id, UserServer.is_owner.is_(True))

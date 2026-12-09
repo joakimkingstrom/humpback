@@ -1,4 +1,4 @@
-"""Stopping long jobs from the app (see plekstender.jobs): artwork jobs, music folder jobs
+"""Stopping long jobs from the app (see humpback.jobs): artwork jobs, music folder jobs
 (scans, identifying files, duplicates), edits being written, and history imports and sends.
 
 "Stop" keeps what's done; "cancel" also takes it back where that's possible: artwork put
@@ -15,10 +15,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select, update
 
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.schemas import JobOut, JobsOut, JobStopIn, JobStopOut, JobWaitingOut
-from plekstender.artwork import jobs as artwork_jobs
-from plekstender.db.models import (
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.schemas import JobOut, JobsOut, JobStopIn, JobStopOut, JobWaitingOut
+from humpback.artwork import jobs as artwork_jobs
+from humpback.db.models import (
     ArtworkJob,
     FileScan,
     ListenImport,
@@ -27,11 +27,11 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.history.store import stopped_import
-from plekstender.job_list import Job, jobs_for
-from plekstender.jobs import JobStopped, abandoned
-from plekstender.tags import apply, lyrics
-from plekstender.tags.identify import forget_run
+from humpback.history.store import stopped_import
+from humpback.job_list import Job, jobs_for
+from humpback.jobs import JobStopped, abandoned
+from humpback.tags import apply, lyrics
+from humpback.tags.identify import forget_run
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 

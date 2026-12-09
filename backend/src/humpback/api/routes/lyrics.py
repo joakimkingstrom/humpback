@@ -1,6 +1,6 @@
 """Lyrics for music files (server owners): how many songs have which kind, looked up on
 LRCLIB by the worker, previewed, then written as one edit (undo takes them out again). See
-plekstender.tags.lyrics."""
+humpback.tags.lyrics."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import case, func, select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import _editable, _scan_out, _sets_out
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import _editable, _scan_out, _sets_out
+from humpback.api.schemas import (
     FileScanOut,
     LyricsApplyIn,
     LyricsCoverageOut,
@@ -23,11 +23,11 @@ from plekstender.api.schemas import (
     LyricsStopIn,
     TagChangeSetOut,
 )
-from plekstender.db.models import FileScan, MediaFile, PlexServer, TagChangeSet
-from plekstender.jobs import abandoned
-from plekstender.tags import lyrics
-from plekstender.tags.read import LYRICS_READER
-from plekstender.worker import enqueue_lyrics_lookup, enqueue_tag_changes
+from humpback.db.models import FileScan, MediaFile, PlexServer, TagChangeSet
+from humpback.jobs import abandoned
+from humpback.tags import lyrics
+from humpback.tags.read import LYRICS_READER
+from humpback.worker import enqueue_lyrics_lookup, enqueue_tag_changes
 
 router = APIRouter(prefix="/api/servers/{server_id}/files/lyrics", tags=["files"])
 

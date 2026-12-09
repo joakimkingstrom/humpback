@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import MediaFile, User, UserServer
-from plekstender.tags.read import LYRICS_READER
+from humpback.db import get_sessionmaker
+from humpback.db.models import MediaFile, User, UserServer
+from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -201,7 +201,7 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
     """A cover says whose song it is (when cover songs are on and it's been looked up)."""
     import datetime as dt
 
-    from plekstender.db.models import SongCover
+    from humpback.db.models import SongCover
 
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
@@ -240,7 +240,7 @@ async def test_the_listed_version_by_its_albums_kind(app: FastAPI, plex: FakePle
     versions list just what its count counted."""
     from sqlalchemy import update
 
-    from plekstender.db.models import Album, ItemTag, PlexServer, Tag
+    from humpback.db.models import Album, ItemTag, PlexServer, Tag
 
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/library/tracks"
@@ -303,8 +303,8 @@ async def test_sorted_by_plays_in_the_last_30_days(app: FastAPI, plex: FakePlex)
     matched by artist and title as the play counts are)."""
     import datetime as dt
 
-    from plekstender.db.models import Listen
-    from plekstender.sync.parse import normalise_artist, normalise_title
+    from humpback.db.models import Listen
+    from humpback.sync.parse import normalise_artist, normalise_title
 
     owner, sid = await owner_with_library(app, plex)
     now = dt.datetime.now(dt.UTC)
@@ -362,7 +362,7 @@ async def test_sorted_by_the_albums_artist(app: FastAPI, plex: FakePlex) -> None
     every version is there for the page's note."""
     from sqlalchemy import update
 
-    from plekstender.db.models import Album, Artist, PlexServer, Track
+    from humpback.db.models import Album, Artist, PlexServer, Track
 
     owner, sid = await owner_with_library(app, plex)
     url = f"/api/servers/{sid}/library/tracks"

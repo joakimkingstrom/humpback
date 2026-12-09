@@ -6,12 +6,12 @@ import httpx
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import literal, select
 
-from plekstender import plex_images
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.db.models import UserItemState
-from plekstender.plex.tv import PlexError
+from humpback import plex_images
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.library.base import IMAGE_PATH, IMAGE_SIZES, router
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.db.models import UserItemState
+from humpback.plex.tv import PlexError
 
 
 @router.get(

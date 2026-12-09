@@ -46,9 +46,9 @@ export function presetOf(gains: number[]): string | null {
   return PRESETS.find((p) => p.gains.every((g, i) => g === gains[i]))?.id ?? null
 }
 
-const KEY = 'plekstender-equaliser'
+const KEY = 'humpback-equaliser'
 /** Each output's own, by its name. */
-const OUTPUTS_KEY = 'plekstender-equaliser-outputs'
+const OUTPUTS_KEY = 'humpback-equaliser-outputs'
 /** (Beyond this many outputs, the one set longest ago goes.) */
 const MOST_OUTPUTS = 20
 

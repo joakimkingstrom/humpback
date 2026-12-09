@@ -5,27 +5,27 @@ artist, an album or a song and on from there), leaves out what it's told to, lea
 dials say (the playlist builder's dials, the same weights), and has a DJ:
 
 - none: each song is drawn mostly from those that sound like the one before (Plex's sonic
-  analysis, or our own: plekstender.player.own_ears), now and then from anywhere in the
+  analysis, or our own: humpback.player.own_ears), now and then from anywhere in the
   source, so it flows but still moves;
 - the bridge: as that, and when the next song is far from the one before, a few songs from
   the sonic path between them lead the way (1-2 when they're fairly close, up to 5 when
   far apart);
 - the energy arc: the energy dial follows an arc instead, building up for half an hour, then
   winding down for a quarter of one, and round again;
-- or one of the Plex DJs (see plekstender.player.guest_dj): stretch (each pick from anywhere,
+- or one of the Plex DJs (see humpback.player.guest_dj): stretch (each pick from anywhere,
   a sonic path leading there), gemini (the closest-sounding track after each pick), freeze (two
   like each), contempo (one from the same era after each) or groupie (another by the same
   artist after each).
 
 An instrument radio ("Hammond radio") plays only the source's tracks our own analysis hears
-the instrument in (plekstender.sonic_instruments), at least as much as its "how much" dial
+the instrument in (humpback.sonic_instruments), at least as much as its "how much" dial
 says, tracks with more of it likelier. And any station can leave out the tracks something is
 heard in ("Talking" for skits and introductions, "Live audience" for live recordings).
 
 Whatever the DJ, a pick whose key fits the last track's, or whose tempo is about the same,
-is likelier (plekstender.player.mixing: from our own analysis, for the tracks that have it).
+is likelier (humpback.player.mixing: from our own analysis, for the tracks that have it).
 
-What's picked is spread out (plekstender.player.variety): what was heard lately is less
+What's picked is spread out (humpback.player.variety): what was heard lately is less
 likely, and of the tracks that sound like one, any of the closest few, not always the closest.
 
 Nothing is kept on the server: the client sends the station and what it has played, and asks
@@ -41,10 +41,10 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_instruments
-from plekstender.api.schemas import RadioSong, StationSpec
-from plekstender.db.models import Album, Playlist, UserServer
-from plekstender.player.guest_dj import (
+from humpback import sonic_instruments
+from humpback.api.schemas import RadioSong, StationSpec
+from humpback.db.models import Album, Playlist, UserServer
+from humpback.player.guest_dj import (
     ERA,
     FREEZE,
     STRETCH_MOST,
@@ -52,12 +52,12 @@ from plekstender.player.guest_dj import (
     nearest,
     sonic_path,
 )
-from plekstender.player.mixing import Mix, follows, mixes
-from plekstender.player.own_ears import OwnEars
-from plekstender.player.variety import along, closest, heard_lately
-from plekstender.playlists.builder import Song, add_sound, matching_songs, weights
-from plekstender.playlists.definition import Definition, Dials
-from plekstender.plex.server import PlexServerClient
+from humpback.player.mixing import Mix, follows, mixes
+from humpback.player.own_ears import OwnEars
+from humpback.player.variety import along, closest, heard_lately
+from humpback.playlists.builder import Song, add_sound, matching_songs, weights
+from humpback.playlists.definition import Definition, Dials
+from humpback.plex.server import PlexServerClient
 
 NEAR = 0.8  # how often the next song is one that sounds like the last (when there are some)
 ARTIST_GAP = 5  # an artist doesn't come back within this many songs (when there's a choice)

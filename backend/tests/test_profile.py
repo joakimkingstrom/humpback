@@ -7,8 +7,8 @@ import datetime as dt
 import pytest
 from fastapi import FastAPI
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Notification
+from humpback.db import get_sessionmaker
+from humpback.db.models import Notification
 from tests.fakes import CSRF, FakePlex
 from tests.test_stats import add_listens
 from tests.test_sync import owner_with_library

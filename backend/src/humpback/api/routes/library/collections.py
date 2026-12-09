@@ -7,17 +7,17 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, status
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.library.base import router
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.library.base import router
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     CollectionDetailOut,
     CollectionItemOut,
     CollectionOut,
     HeardSoFarOut,
 )
-from plekstender.history import heard
-from plekstender.plex.tv import PlexError
+from humpback.history import heard
+from humpback.plex.tv import PlexError
 
 
 @router.get("/library/heard", response_model=HeardSoFarOut)

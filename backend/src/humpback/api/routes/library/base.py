@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter
 
-from plekstender.api.schemas import ArtistSummary
+from humpback.api.schemas import ArtistSummary
 
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
 photos_router = APIRouter(prefix="/api/band-member-photos", tags=["library"])
@@ -19,7 +19,7 @@ AlbumSort = Literal["artist", "title", "newest", "oldest", "added", "rating", "p
 IMAGE_PATH = re.compile(
     r"^/(?:library/(?:metadata|collections)/\d+/(?:thumb|art|composite)|playlists/\d+/composite)"
     r"(?:/\d+)?$"
-    # (a picture of a library of Humpback's own: plekstender.own_client)
+    # (a picture of a library of Humpback's own: humpback.own_client)
     r"|^/own/[0-9a-f]{40}$"
 )
 IMAGE_SIZES = (64, 128, 256, 400, 600, 1000)

@@ -19,7 +19,7 @@ from typing import Any
 
 import httpx
 
-from plekstender import __version__, shared
+from humpback import __version__, shared
 
 USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 LENGTH_SLACK = 3  # seconds a search result's length may differ from the file's

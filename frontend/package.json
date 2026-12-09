@@ -1,5 +1,5 @@
 {
-  "name": "plekstender-frontend",
+  "name": "humpback-frontend",
   "private": true,
   "version": "0.2.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "preview": "vite preview",
-    "gen:api": "cd ../backend && uv run plekstender openapi > openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 ../backend/openapi.json -o src/api/schema.d.ts",
+    "gen:api": "cd ../backend && uv run humpback openapi > openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 ../backend/openapi.json -o src/api/schema.d.ts",
     "brand:sync": "H=../branding/humpback && cp $H/svg/favicon.svg $H/favicon.ico public/brand/ && cp $H/png/app-icon-180.png public/brand/apple-touch-icon.png && cp $H/png/app-icon-192.png public/brand/icon-192.png && cp $H/png/app-icon-512.png public/brand/icon-512.png && cp $H/png/app-icon-512.png public/brand/icon-maskable-512.png",
     "screenshots": "node scripts/screenshots/shoot.mjs",
     "build:demo": "vite build --config vite.demo.config.ts --mode demo",

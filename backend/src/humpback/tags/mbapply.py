@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
 
-from plekstender.musicbrainz import Release, ReleaseTrack
-from plekstender.tags.plexsync import _number
-from plekstender.tags.write import clean
+from humpback.musicbrainz import Release, ReleaseTrack
+from humpback.tags.plexsync import _number
+from humpback.tags.write import clean
 
 MB_FIELDS = (
     "title", "artist", "album", "albumartist", "tracknumber", "discnumber", "date",

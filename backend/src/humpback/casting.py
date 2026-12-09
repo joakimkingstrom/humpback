@@ -21,8 +21,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.instance import get_instance_value, put_instance_value
+from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
 
 KEY = "casting"
 LINK_FOR = 12 * 3600  # how long a song's link works (s): a long evening's listening
@@ -32,6 +32,7 @@ RECEIVER_PATH = "/cast/receiver.html"
 HOSTED_RECEIVER = "https://plekstender.com/cast/receiver.html"
 HOSTED_APP_ID: str | None = "31F5A9DE"
 
+# "plekstender" is the receiver at plekstender.com: the name is kept in people's settings.
 Receiver = Literal["plekstender", "own", "google"]
 
 

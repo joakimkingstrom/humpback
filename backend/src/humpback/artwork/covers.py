@@ -24,17 +24,17 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import tidal as tidal_api
-from plekstender.artwork import images, sources
-from plekstender.artwork.fetch import USER_AGENT, FetchError, fetch, image_size
-from plekstender.artwork.images import ImageError
-from plekstender.artwork.sources import Candidate, SourceError
-from plekstender.config import Settings
-from plekstender.db.models import Album, AlbumCover, UserServer
-from plekstender.jobs import check_stop
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexError
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback import tidal as tidal_api
+from humpback.artwork import images, sources
+from humpback.artwork.fetch import USER_AGENT, FetchError, fetch, image_size
+from humpback.artwork.images import ImageError
+from humpback.artwork.sources import Candidate, SourceError
+from humpback.config import Settings
+from humpback.db.models import Album, AlbumCover, UserServer
+from humpback.jobs import check_stop
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexError
+from humpback.sync.parse import normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
 
@@ -713,9 +713,9 @@ async def run_best_covers(
     db: AsyncSession, http: httpx.AsyncClient, settings: Settings, job: Any, us: UserServer
 ) -> None:
     """An artwork job: the best match for each of the albums listed, saved to Plex."""
-    from plekstender.artwork import undo
-    from plekstender.db.instance import get_tidal_client
-    from plekstender.db.models import Artist, ArtworkJob
+    from humpback.artwork import undo
+    from humpback.db.instance import get_tidal_client
+    from humpback.db.models import Artist, ArtworkJob
 
     keys = [int(k) for k in job.params.get("rating_keys") or []]
     use = [s for s in job.params.get("sources") or BEST_SOURCES if s in BEST_SOURCES]

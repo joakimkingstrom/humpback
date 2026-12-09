@@ -7,8 +7,8 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import RatingEvent, UserItemState
-from plekstender.plex.server import PlexServerClient
+from humpback.db.models import RatingEvent, UserItemState
+from humpback.plex.server import PlexServerClient
 
 
 class NotRateable(LookupError):

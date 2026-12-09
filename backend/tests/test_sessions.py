@@ -11,12 +11,12 @@ import respx
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.api.routes import stats as stats_routes
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlaySession
-from plekstender.history import geo, places, sessions
-from plekstender.worker import capture_connections
+from humpback.api.routes import stats as stats_routes
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlaySession
+from humpback.history import geo, places, sessions
+from humpback.worker import capture_connections
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_plex_capture import capture
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
@@ -228,7 +228,7 @@ async def test_listens_map(app: FastAPI, plex: FakePlex) -> None:
 async def test_places_are_filled_in_later(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import select, update
 
-    from plekstender.db.models import Listen, PlexServer
+    from humpback.db.models import Listen, PlexServer
 
     owner, _ = await owner_with_library(app, plex)
     user_id = (await owner.get("/api/auth/me")).json()["id"]

@@ -1,4 +1,4 @@
-# plek-sonic
+# humpback-sonic
 
 Sonic analysis for a music library: what each track *sounds* like, worked out from the audio
 and kept in one open SQLite file that any program can read.
@@ -8,9 +8,9 @@ it: no server, no account, no GPU. Point it at a folder of music.
 
 ```sh
 uv tool install ./analyser          # or: pip install ./analyser
-plek-sonic analyse /music           # writes /music/.sonic/sonic.db
-plek-sonic --db /music/.sonic/sonic.db similar "/music/Sleep/…/Giza Butler.flac"
-plek-sonic --db /music/.sonic/sonic.db ask "a Hammond organ" --against "an electric guitar" --against "a piano"
+humpback-sonic analyse /music           # writes /music/.sonic/sonic.db
+humpback-sonic --db /music/.sonic/sonic.db similar "/music/Sleep/…/Giza Butler.flac"
+humpback-sonic --db /music/.sonic/sonic.db ask "a Hammond organ" --against "an electric guitar" --against "a piano"
 ```
 
 ## What it works out
@@ -72,19 +72,19 @@ so a new album never waits for the second round to finish.
 
 ### As a service
 
-`plek-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
+`humpback-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
 minutes) for what's new, saying something only when it found something. Files it couldn't
 read are tried again about once a day. That's what its container image runs:
 
 ```sh
 docker run -d --read-only --tmpfs /tmp \
   -v /mnt/music:/music:ro -v sonic:/sonic -v sonic-models:/models \
-  ghcr.io/joakimkingstrom/plek-sonic
+  ghcr.io/joakimkingstrom/humpback-sonic
 ```
 
 The results are in `/sonic/sonic.db`, the downloaded models in `/models`;
-`PLEK_SONIC_JOBS` sets how many tracks it does at once, `PLEK_SONIC_LEVEL` the level, and
-`PLEK_SONIC_QUICK_FIRST=1` the quick level first.
+`HUMPBACK_SONIC_JOBS` sets how many tracks it does at once, `HUMPBACK_SONIC_LEVEL` the level, and
+`HUMPBACK_SONIC_QUICK_FIRST=1` the quick level first.
 
 A `settings.json` beside the results file is read at every look, and has the last word over
 those (the command line has it over both), so the service can be changed while it runs, by
@@ -106,7 +106,7 @@ finishes the tracks in hand and looks again, so a new level doesn't wait for a f
 that can take days. (Humpback writes all three: the choices made on its Sonic page, the
 most played tracks, and the words at its dials' ends.)
 
-How long each level takes on your machine: `plek-sonic benchmark FOLDER` analyses twenty of
+How long each level takes on your machine: `humpback-sonic benchmark FOLDER` analyses twenty of
 the folder's tracks (spread through it) at each level, keeps nothing, and says the seconds a
 track and what that comes to for the whole folder. The same is written beside the results as
 `benchmark.json`. As a service it does this once, before its first look (a few minutes;
@@ -123,8 +123,8 @@ tracks to take two to three days the first time on such a machine, and longer on
 
 ### The models
 
-Downloaded on first use (about 90 MB; `ask` needs another 500 MB) into `~/.cache/plek-sonic`,
-or wherever `--models` or `PLEK_SONIC_MODELS` says, and checked against known digests.
+Downloaded on first use (about 90 MB; `ask` needs another 500 MB) into `~/.cache/humpback-sonic`,
+or wherever `--models` or `HUMPBACK_SONIC_MODELS` says, and checked against known digests.
 
 - **Discogs-EffNet** and its classifiers, from the Music Technology Group at Universitat
   Pompeu Fabra ([Essentia models](https://essentia.upf.edu/models.html)), licensed
@@ -132,7 +132,7 @@ or wherever `--models` or `PLEK_SONIC_MODELS` says, and checked against known di
 - **CLAP** ([laion/clap-htsat-unfused](https://huggingface.co/laion/clap-htsat-unfused)), in
   [Xenova's ONNX export](https://huggingface.co/Xenova/clap-htsat-unfused), Apache 2.0.
 
-plek-sonic's own code is MIT. It doesn't use the Essentia library, PyTorch or TensorFlow: the
+humpback-sonic's own code is MIT. It doesn't use the Essentia library, PyTorch or TensorFlow: the
 models run in ONNX Runtime, and the spectrograms they need are computed here, checked against
 the originals.
 
@@ -147,8 +147,8 @@ by a related key). Treat the 0-to-1 values as leanings, not facts.
 
 ```python
 from pathlib import Path
-from plek_sonic.analyse import analyse_file
-from plek_sonic.models import Analyser
+from humpback_sonic.analyse import analyse_file
+from humpback_sonic.models import Analyser
 
 analysis = analyse_file(Path("track.flac"), Analyser())
 analysis.measures["loudness_lufs"], analysis.styles[:3], analysis.vectors["effnet_track"]
@@ -160,7 +160,7 @@ analysis.measures["loudness_lufs"], analysis.styles[:3], analysis.vectors["effne
 cd analyser
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
-PLEK_SONIC_TEST_MODELS=1 uv run pytest -m models   # with the real models (downloads them)
+HUMPBACK_SONIC_TEST_MODELS=1 uv run pytest -m models   # with the real models (downloads them)
 ```
 
 The tests make their own sounds (tones, clicks, noise), so they need no music and no models.

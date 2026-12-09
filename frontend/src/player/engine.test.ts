@@ -62,7 +62,7 @@ const fetchMock = vi.fn(async (input: Request) => {
           .clone()
           .json()
           .catch(() => null)
-  requests.push({ method: input.method, path: url.pathname, search: url.search, body, player: input.headers.get('x-plekstender-player') })
+  requests.push({ method: input.method, path: url.pathname, search: url.search, body, player: input.headers.get('x-humpback-player') })
   if (url.pathname.endsWith('/timeline')) return new Response(null, { status: 204 })
   for (const [end, answer] of answers)
     if (url.pathname.endsWith(end))
@@ -220,7 +220,7 @@ it('stops and closes, and comes back paused after a reload', async () => {
   await flush()
   e.seek(42)
   e.pause()
-  const kept = JSON.parse(localStorage.getItem('plekstender-player')!)
+  const kept = JSON.parse(localStorage.getItem('humpback-player')!)
   expect(kept).toMatchObject({ serverId: 5, queueId: 77, itemId: 501, position: 42, label: 'OK Computer' })
 
   // A reload: the same queue, at the same song and place, paused.
@@ -232,7 +232,7 @@ it('stops and closes, and comes back paused after a reload', async () => {
 
   e.stop()
   expect(e.getPlayerState()).toMatchObject({ status: 'idle', items: [], serverId: null })
-  expect(JSON.parse(localStorage.getItem('plekstender-player')!).queueId).toBeUndefined()
+  expect(JSON.parse(localStorage.getItem('humpback-player')!).queueId).toBeUndefined()
 })
 
 it('carries on playing through a reload it was handed over for', async () => {
@@ -243,7 +243,7 @@ it('carries on playing through a reload it was handed over for', async () => {
   await flush()
   e.seek(97)
   e.handOver()
-  expect(JSON.parse(localStorage.getItem('plekstender-player')!)).toMatchObject({ itemId: 501, position: 97 })
+  expect(JSON.parse(localStorage.getItem('humpback-player')!)).toMatchObject({ itemId: 501, position: 97 })
 
   // The page loads again: the same song, from the same place, playing.
   vi.resetModules()
@@ -255,7 +255,7 @@ it('carries on playing through a reload it was handed over for', async () => {
   expect(playingSrc(e)).toBe(301)
   expect(e.getPlayerState().position).toBeGreaterThanOrEqual(97)
   // (Once: a reload after that comes back paused, as usual.)
-  expect(sessionStorage.getItem('plekstender-carry-on')).toBeNull()
+  expect(sessionStorage.getItem('humpback-carry-on')).toBeNull()
   e.stop()
 })
 
@@ -271,7 +271,7 @@ it('comes back paused when it was paused, or the hand-over is old', async () => 
   await e.restore()
   expect(e.getPlayerState().status).toBe('paused')
 
-  sessionStorage.setItem('plekstender-carry-on', JSON.stringify({ at: Date.now() - 60_000, playing: true }))
+  sessionStorage.setItem('humpback-carry-on', JSON.stringify({ at: Date.now() - 60_000, playing: true }))
   vi.resetModules()
   e = await engine()
   await e.restore()
@@ -672,7 +672,7 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
   const adds = () => requests.filter((r) => r.method === 'POST' && r.path.endsWith('/items')).map((r) => r.body)
   expect(adds()).toEqual([{ rating_keys: [320], after_item_id: 500 }])
   expect(e.getPlayerState().dj).toEqual([600])
-  expect(localStorage.getItem('plekstender-guest-dj')).toBe('gemini')
+  expect(localStorage.getItem('humpback-guest-dj')).toBe('gemini')
 
   // The DJ's own track plays: nothing goes in after it. Then yours: the DJ's again.
   const ended = () =>
@@ -693,7 +693,7 @@ it('a DJ on what plays: its tracks go in after each of yours as it starts, not a
 
   // Off: no more.
   e.setGuestDj(null)
-  expect(localStorage.getItem('plekstender-guest-dj')).toBeNull()
+  expect(localStorage.getItem('humpback-guest-dj')).toBeNull()
 })
 
 it('the bridge with nothing to add because two already sound alike: the queue is told so', async () => {

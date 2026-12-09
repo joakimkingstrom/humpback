@@ -14,9 +14,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import AlbumCover, ArtistArtwork, ArtworkJob
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
+from humpback.db.models import AlbumCover, ArtistArtwork, ArtworkJob
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 

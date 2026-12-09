@@ -8,11 +8,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import LibrarySettings, get_library_settings
-from plekstender.db.models import ArtistArea, SyncRun
-from plekstender.sync.schedule import due_sync
-from plekstender.worker import recompute_all_popularity, schedule_due_syncs
+from humpback.db import get_sessionmaker
+from humpback.db.instance import LibrarySettings, get_library_settings
+from humpback.db.models import ArtistArea, SyncRun
+from humpback.sync.schedule import due_sync
+from humpback.worker import recompute_all_popularity, schedule_due_syncs
 from tests.fakes import CSRF, FakePlex, _album, _artist, _track, sign_in
 from tests.test_sync import connect, owner_with_library
 
@@ -75,7 +75,7 @@ async def test_admin_edits_library_settings(app: FastAPI, plex: FakePlex) -> Non
         queued = await db.scalar(
             text(
                 "SELECT count(*) FROM procrastinate_jobs"
-                " WHERE task_name = 'plekstender.worker.recompute_all_popularity'"
+                " WHERE task_name = 'humpback.worker.recompute_all_popularity'"
             )
         )
     assert queued == 1

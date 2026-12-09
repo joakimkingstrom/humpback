@@ -27,10 +27,10 @@ from sqlalchemy import (
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import TrackCover, TrackListPage, TrackRow
-from plekstender.db.models import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import TrackCover, TrackListPage, TrackRow
+from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
@@ -41,9 +41,9 @@ from plekstender.db.models import (
     Tag,
     Track,
 )
-from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
-from plekstender.tags.lyrics_kinds import Kind, best
-from plekstender.tags.read import LYRICS_READER
+from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.tags.lyrics_kinds import Kind, best
+from humpback.tags.read import LYRICS_READER
 
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["library"])
 

@@ -14,11 +14,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender import today
-from plekstender.api.routes import today as today_route
-from plekstender.api.schemas import TodayWorldOut
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Artist, UserServer
+from humpback import today
+from humpback.api.routes import today as today_route
+from humpback.api.schemas import TodayWorldOut
+from humpback.db import get_sessionmaker
+from humpback.db.models import Artist, UserServer
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 

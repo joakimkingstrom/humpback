@@ -13,7 +13,7 @@ made from an MP3 stops where the MP3 did), how dynamic each is (a remaster squas
 has less), and clipping.
 
 Removing duplicates moves them (and their lyrics files) into a hidden folder in the music
-folder, `.plekstender-duplicates`, keeping their paths. Plex and Humpback's scans don't
+folder, `.humpback-duplicates`, keeping their paths. Plex and Humpback's scans don't
 look in hidden folders. It's an edit like renaming: undo moves them back.
 """
 
@@ -31,22 +31,22 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import acoustid
-from plekstender.config import Settings
-from plekstender.db.models import (
+from humpback import acoustid
+from humpback.config import Settings
+from humpback.db.models import (
     FileFingerprint,
     FileScan,
     MediaFile,
     PlexServer,
     TrackAnalysis,
 )
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.sync.parse import normalise_artist, normalise_title
-from plekstender.tags.lyrics_kinds import SIDECARS, sidecar_path
+from humpback.jobs import JobStopped, check_stop
+from humpback.sync.parse import normalise_artist, normalise_title
+from humpback.tags.lyrics_kinds import SIDECARS, sidecar_path
 
 log = logging.getLogger(__name__)
 
-TRASH = ".plekstender-duplicates"
+TRASH = ".humpback-duplicates"
 SAME = 0.85  # fingerprint similarity (share of matching bits) for the same recording
 MAX_OFFSET = 16  # fingerprint numbers to shift by (about 2 s): files may start a bit apart
 MIN_OVERLAP = 40  # numbers to compare at least (about 5 s)

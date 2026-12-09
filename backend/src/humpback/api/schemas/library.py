@@ -376,7 +376,7 @@ class SonicOwnDialNameOut(BaseModel):
 
 
 class SonicStatusOut(BaseModel):
-    """How much of the library Humpback's own sonic analysis (plek-sonic) covers."""
+    """How much of the library Humpback's own sonic analysis (humpback-sonic) covers."""
 
     # The worker has found a results file and read it for this server.
     available: bool
@@ -386,7 +386,7 @@ class SonicStatusOut(BaseModel):
     in_file: int = 0  # tracks in the results file, whoever's they are
     unreadable: int = 0  # files the analyser couldn't read
     # Why nothing could be read: no-folder (the music folder isn't set up), unreadable,
-    # newer-format (the file is from a newer plek-sonic).
+    # newer-format (the file is from a newer humpback-sonic).
     problem: str | None = None
     # The dials the tracks have their places on (taught well enough to be in use).
     dials: list[Literal["heavy", "energy"]] = []

@@ -12,9 +12,9 @@ import respx
 from fastapi import FastAPI
 from PIL import Image, ImageFont
 
-from plekstender.artwork import fetch as fetch_mod
-from plekstender.artwork import sources, text
-from plekstender.artwork.images import ImageError, Transform, apply_transform, open_image
+from humpback.artwork import fetch as fetch_mod
+from humpback.artwork import sources, text
+from humpback.artwork.images import ImageError, Transform, apply_transform, open_image
 from tests.fakes import CSRF, FakePlex, sample_image, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -360,7 +360,7 @@ async def test_text_logo_preview(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Any,
 ) -> None:
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
 
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
     bundled = ImageFont.load_default(400)
@@ -509,7 +509,7 @@ async def test_only_the_owner_edits_artwork(
 
 @pytest.mark.db
 async def test_bulk_fanart_job(app: FastAPI, plex: FakePlex, web: respx.MockRouter) -> None:
-    from plekstender.worker import artwork_job
+    from humpback.worker import artwork_job
 
     owner, sid = await setup(app, plex)
     base = f"/api/servers/{sid}/artwork"
@@ -556,8 +556,8 @@ async def test_bulk_text_logos(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Any,
 ) -> None:
-    from plekstender.config import get_settings
-    from plekstender.worker import artwork_job
+    from humpback.config import get_settings
+    from humpback.worker import artwork_job
 
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
     bundled = ImageFont.load_default(400)
@@ -619,7 +619,7 @@ async def test_bulk_text_logos(
 def test_artist_folder_from_track_paths() -> None:
     from pathlib import PurePosixPath
 
-    from plekstender.artwork.folders import artist_plex_folder, map_path
+    from humpback.artwork.folders import artist_plex_folder, map_path
 
     two_albums = ["/music/Radiohead/OK Computer/01.flac", "/music/Radiohead/Kid A/01.flac"]
     assert artist_plex_folder(two_albums) == PurePosixPath("/music/Radiohead")
@@ -636,7 +636,7 @@ async def test_saving_to_artist_folders(
 ) -> None:
     from sqlalchemy import text as sql
 
-    from plekstender.db import get_sessionmaker
+    from humpback.db import get_sessionmaker
 
     owner, sid = await setup(app, plex)
     base = f"/api/servers/{sid}/artwork"
@@ -652,7 +652,7 @@ async def test_saving_to_artist_folders(
     music = tmp_path / "music"
     (music / "Radiohead").mkdir(parents=True)
 
-    from plekstender.worker import check_artist_folders, save_artist_folder
+    from humpback.worker import check_artist_folders, save_artist_folder
 
     server_id = await _server_id()
 
@@ -720,8 +720,8 @@ async def test_saving_to_artist_folders(
     listed = (await owner.get(f"{base}/artists")).json()["items"]
     saved = next(a for a in listed if a["rating_key"] == 100)
     assert saved["folder"] == written["path"] and saved["folder_saved_at"]
-    from plekstender.artwork.folders import queue_dir
-    from plekstender.config import get_settings
+    from humpback.artwork.folders import queue_dir
+    from humpback.config import get_settings
 
     assert not any(queue_dir(get_settings().data_dir).glob("*.jpg"))  # handed over
 
@@ -744,8 +744,8 @@ async def test_saving_to_artist_folders(
 async def _server_id() -> int:
     from sqlalchemy import select
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import PlexServer
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import PlexServer
 
     async with get_sessionmaker()() as db:
         server_id = await db.scalar(select(PlexServer.id))
@@ -763,7 +763,7 @@ async def test_export_and_import_logo_packs(
     import json
     import zipfile
 
-    from plekstender.worker import artwork_job
+    from humpback.worker import artwork_job
 
     owner, sid = await setup(app, plex)
     base = f"/api/servers/{sid}/artwork"
@@ -856,7 +856,7 @@ async def test_search_thumbnails_with_query_strings(
 ) -> None:
     """Search thumbnails have "&" in their URLs; their links must survive that, and a
     thumbnail host that refuses falls back to the full image."""
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
 
     monkeypatch.setattr(get_settings(), "searxng_url", "http://searxng:8080")
     results = [

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 class Instrument(BaseModel):
     """An instrument a track must have (by our own analysis: where it hears the instrument,
-    stretch by stretch; see plekstender.sonic_instruments)."""
+    stretch by stretch; see humpback.sonic_instruments)."""
 
     name: Annotated[str, StringConstraints(min_length=1, max_length=40)] = Field(
         description="One of the instruments the analysis listens for."

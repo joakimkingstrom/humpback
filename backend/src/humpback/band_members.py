@@ -23,10 +23,10 @@ import httpx
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.artwork.images import ImageError, thumbnail
-from plekstender.config import Settings
-from plekstender.db.models import BandMembers
+from humpback import musicbrainz
+from humpback.artwork.images import ImageError, thumbnail
+from humpback.config import Settings
+from humpback.db.models import BandMembers
 
 log = logging.getLogger(__name__)
 

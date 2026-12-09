@@ -3,7 +3,7 @@ and tracks in the same tables a Plex sync fills (phase 2 of the standalone plan,
 
 It's one more row in `plex_servers` (kind "own"), so everything that works on a Plex library
 works on it: nothing else has to know where a library's rows came from. The files and their
-tags are already read by the music folder's scan (plekstender.tags.scan, into `media_files`);
+tags are already read by the music folder's scan (humpback.tags.scan, into `media_files`);
 after a scan of this library's folder, `build` turns them into the library.
 
 An item's key is given once, by what it is, never by where its file is (`own_items`), so
@@ -16,7 +16,7 @@ renaming or moving files loses nothing that hangs on a key (ratings, plays, play
 
 The tags are taken as they are: nothing is looked up. Covers are the pictures the scan found
 (embedded in the files, or cover.jpg and artist.jpg beside them), by their SHA-1
-(plekstender.own_client). A copy of each is kept for showing large (`keep_covers`), at the
+(humpback.own_client). A copy of each is kept for showing large (`keep_covers`), at the
 size the admin chose (`cover_px`: 1000 pixels unless they say otherwise, up to "as they
 are"); choosing another size makes them again at the next scan.
 
@@ -38,8 +38,8 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.db.models import (
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.db.models import (
     Album,
     Artist,
     FolderImage,
@@ -54,10 +54,10 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
-from plekstender.own_client import CONNECTION, part_key, thumb
-from plekstender.sync.parse import core_title, normalise_artist, normalise_title
-from plekstender.sync.runner import upsert_items
-from plekstender.tags import pictures as kept
+from humpback.own_client import CONNECTION, part_key, thumb
+from humpback.sync.parse import core_title, normalise_artist, normalise_title
+from humpback.sync.runner import upsert_items
+from humpback.tags import pictures as kept
 
 KIND = "own"
 MACHINE = "own"

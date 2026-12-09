@@ -11,9 +11,9 @@ import { useLocation } from 'react-router'
  * remembered for the way back to it.
  */
 
-const MODE_KEY = 'plekstender-play-mode'
-const BACK_KEY = 'plekstender-explore-path'
-const PLAY_BACK_KEY = 'plekstender-play-path'
+const MODE_KEY = 'humpback-play-mode'
+const BACK_KEY = 'humpback-explore-path'
+const PLAY_BACK_KEY = 'humpback-play-path'
 const SHARED = [
   /^\/library\/albums(\/\d+)?$/,
   /^\/library\/artists(\/\d+)?$/,

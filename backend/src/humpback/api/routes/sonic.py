@@ -1,4 +1,4 @@
-"""Humpback's own sonic analysis (plekstender.sonic_file), as far as it's got: how much of
+"""Humpback's own sonic analysis (humpback.sonic_file), as far as it's got: how much of
 a library is analysed, what's known about a track, and the tracks that sound most like it."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import (
+from humpback import (
     sonic_compare,
     sonic_file,
     sonic_hear,
@@ -18,10 +18,10 @@ from plekstender import (
     sonic_rounds,
     sonic_settings,
 )
-from plekstender.api.deps import AdminDep, DbDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import AdminDep, DbDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     SonicAnalyserIn,
     SonicAnalyserOut,
     SonicCompareOut,
@@ -54,7 +54,7 @@ from plekstender.api.schemas import (
     TrackSoundOut,
     TrackStyleOut,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     Album,
     Artist,
     SonicFollowRound,
@@ -67,7 +67,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.library.queries import visible
+from humpback.library.queries import visible
 
 router = APIRouter(prefix="/api/servers/{server_id}/sonic", tags=["sonic"])
 
@@ -102,7 +102,7 @@ async def choose_analyser_settings(
 ) -> SonicAnalyserOut:
     """Choose them: the worker writes them beside the analyser's results, where it looks
     before each round."""
-    from plekstender.worker import enqueue_sonic_settings
+    from humpback.worker import enqueue_sonic_settings
 
     await sonic_settings.choose(db, **body.model_dump())
     await db.commit()
@@ -239,7 +239,7 @@ async def compare_with_plex(
     depth: Annotated[int, Query(ge=1, le=40)] = 5,
     sample: Annotated[int, Query(ge=1, le=5000)] = 500,
 ) -> SonicCompareOut:
-    """How many of Plex's few nearest tracks are also ours (plekstender.sonic_compare),
+    """How many of Plex's few nearest tracks are also ours (humpback.sonic_compare),
     overall and by genre, and how much every two of them agree: for the server's owner."""
     us = await get_user_server(db, user, server_id)
     if not us.is_owner:
@@ -259,7 +259,7 @@ async def compare_with_plex(
     )
 
 
-# --- the listening tests (plekstender.sonic_rounds): for the server's owner ---------------
+# --- the listening tests (humpback.sonic_rounds): for the server's owner ---------------
 
 
 async def _owner(db: AsyncSession, user: User, server_id: int) -> UserServer:
@@ -471,7 +471,7 @@ async def make_own_dial(server_id: int, body: SonicOwnDialIn, db: DbDep, user: U
             status.HTTP_409_CONFLICT, f"A server has at most {sonic_own.MOST} dials of its own"
         ) from None
     # (Its two names go to the analyser, for a first guess from the words.)
-    from plekstender.worker import enqueue_sonic_settings
+    from humpback.worker import enqueue_sonic_settings
 
     await enqueue_sonic_settings()
     return (await _own_out(db, us.server_id, [made]))[0]

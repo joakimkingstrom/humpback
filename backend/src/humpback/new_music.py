@@ -21,9 +21,9 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.instance import get_fanart_api_key, get_instance_value, put_instance_value
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.db.instance import get_fanart_api_key, get_instance_value, put_instance_value
+from humpback.db.models import (
     Album,
     Artist,
     ArtworkJob,
@@ -32,7 +32,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.notifications import Problem, raise_problem
+from humpback.notifications import Problem, raise_problem
 
 log = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ async def act(
 ) -> dict[str, int]:
     """After a sync: start the chosen jobs for what's new since the last time. Returns how
     many artists and albums were new, and which jobs started (job kind → 1)."""
-    from plekstender.worker import enqueue_artwork_job, enqueue_lyrics_lookup
+    from humpback.worker import enqueue_artwork_job, enqueue_lyrics_lookup
 
     now = now or dt.datetime.now(dt.UTC)
     choices = await load(db, server_id)

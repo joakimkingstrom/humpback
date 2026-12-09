@@ -8,9 +8,9 @@ from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Listen, ListenImport
-from plekstender.history.lastfm import Scrobble
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.db.models import Listen, ListenImport
+from humpback.history.lastfm import Scrobble
+from humpback.sync.parse import normalise_artist, normalise_title
 
 
 def scrobble_row(user_id: int, import_id: int | None, source: str, s: Scrobble) -> dict[str, Any]:

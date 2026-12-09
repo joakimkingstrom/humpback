@@ -9,10 +9,10 @@ from typing import Annotated
 from fastapi import HTTPException, Query, status
 from sqlalchemy import and_, select, true
 
-from plekstender.api.deps import AdminDep, DbDep, UserDep
-from plekstender.api.routes.library.base import router
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import AdminDep, DbDep, UserDep
+from humpback.api.routes.library.base import router
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     AlbumTracklist,
     CoverOriginalIn,
     CoverOriginalsOut,
@@ -24,10 +24,10 @@ from plekstender.api.schemas import (
     TracklistsOut,
     TracklistTrack,
 )
-from plekstender.cover_songs import MANUAL
-from plekstender.db.models import Album, Artist, SongCover, Track, User, UserServer
-from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
-from plekstender.sync.parse import core_title, normalise_artist, without_suffixes
+from humpback.cover_songs import MANUAL
+from humpback.db.models import Album, Artist, SongCover, Track, User, UserServer
+from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.sync.parse import core_title, normalise_artist, without_suffixes
 
 # Where a live album's or a compilation's songs first came out: albums and EPs before singles,
 # then the oldest. (Other compilations, live albums and soundtracks don't count.)

@@ -1,8 +1,8 @@
 """Dials of the owner's own making, beside soft-to-heavy and calm-to-energetic.
 
 A dial is two ends with names ("dark" and "bright"). It's taught the way the other two are,
-by rounds asking which of two tracks is more so (plekstender.sonic_rounds), and placed the
-same way, every analysed track from -1 to 1 by rank (plekstender.sonic_dials; kept in
+by rounds asking which of two tracks is more so (humpback.sonic_rounds), and placed the
+same way, every analysed track from -1 to 1 by rank (humpback.sonic_dials; kept in
 `track_analyses.own`, by the dial's slug).
 
 It can be started off from examples: a few artists that stand for each end. Some of their
@@ -18,7 +18,7 @@ import secrets
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import SonicHeavierRound, SonicOwnDial, Track, TrackAnalysis
+from humpback.db.models import SonicHeavierRound, SonicOwnDial, Track, TrackAnalysis
 
 # The most dials a server has (what they're used in has to stay usable).
 MOST = 8

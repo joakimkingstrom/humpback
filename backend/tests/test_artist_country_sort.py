@@ -9,8 +9,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import ArtistArea
+from humpback.db import get_sessionmaker
+from humpback.db.models import ArtistArea
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

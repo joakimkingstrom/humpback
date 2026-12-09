@@ -11,9 +11,9 @@ from fastapi.responses import FileResponse
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
-from plekstender.api.routes.library.base import AlbumSort, router
-from plekstender.api.routes.library.parts import (
+from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.library.base import AlbumSort, router
+from humpback.api.routes.library.parts import (
     VIDEO_TYPES,
     TzQuery,
     _albums,
@@ -28,20 +28,20 @@ from plekstender.api.routes.library.parts import (
     _zone,
     album_videos,
 )
-from plekstender.api.routes.library.versions import _is_compilation, _song_sources
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.routes.library.versions import _is_compilation, _song_sources
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     AlbumDetail,
     AlbumIndexEntry,
     AlbumListPage,
     RecentItem,
     TagAlbum,
 )
-from plekstender.db.models import Album, Artist, Track, UserServer
-from plekstender.history import stats
-from plekstender.library.queries import album_has_tag, like_pattern, plays_of, visible
-from plekstender.sync.parse import normalise_artist, normalise_title
-from plekstender.tags.scan import video_folder
+from humpback.db.models import Album, Artist, Track, UserServer
+from humpback.history import stats
+from humpback.library.queries import album_has_tag, like_pattern, plays_of, visible
+from humpback.sync.parse import normalise_artist, normalise_title
+from humpback.tags.scan import video_folder
 
 
 def _album_order(state: Any, sort: AlbumSort) -> list[Any]:

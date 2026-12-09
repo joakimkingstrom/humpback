@@ -15,9 +15,9 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.countries import country_code
-from plekstender.db.models import Artist, ArtistArea, ItemTag, Tag
+from humpback import musicbrainz
+from humpback.countries import country_code
+from humpback.db.models import Artist, ArtistArea, ItemTag, Tag
 
 log = logging.getLogger(__name__)
 

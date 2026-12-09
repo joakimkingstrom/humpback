@@ -1,5 +1,5 @@
 """What stands where a Plex server's client does, for a library of Humpback's own
-(plekstender.own_library): the code that asks "the server" for something gets it from
+(humpback.own_library): the code that asks "the server" for something gets it from
 Humpback itself where it has it, and a plain "not there" where it doesn't (yet).
 
 It has the pictures: an item's `thumb` is `/own/<sha1>`, a cover the music folder's scan
@@ -7,13 +7,13 @@ found in the files (embedded, or cover.jpg and artist.jpg beside them) and kept 
 DATA_DIR.
 
 It has the files: a track's `part_key` is `/own/part/<when the file changed>/<its path>`, and
-the file comes from the media service (plekstender.media), the one container that has the
+the file comes from the media service (humpback.media), the one container that has the
 music folder, in byte ranges as Plex gives its files. So playing, converting and previews
 read it as they read a file from Plex.
 
-And it has the play queues (plekstender.own_queues) and each person's playlists
-(plekstender.own_playlists), answered in the shape Plex answers in.
-What the player tells it (the timeline) is where plays are counted (plekstender.own_plays).
+And it has the play queues (humpback.own_queues) and each person's playlists
+(humpback.own_playlists), answered in the shape Plex answers in.
+What the player tells it (the timeline) is where plays are counted (humpback.own_plays).
 A rating needs nothing sent anywhere: Humpback's own record of it is the rating.
 
 Everything else Plex would be asked (its stations and mixes, collections, what sounds
@@ -31,13 +31,13 @@ from typing import Any
 import httpx
 from PIL import Image
 
-from plekstender import media, own_playlists, own_plays, own_queues
-from plekstender.config import Settings
-from plekstender.db import get_sessionmaker
-from plekstender.history.duplicates import mark_duplicates
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
-from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
+from humpback import media, own_playlists, own_plays, own_queues
+from humpback.config import Settings
+from humpback.db import get_sessionmaker
+from humpback.history.duplicates import mark_duplicates
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
+from humpback.tags.pictures import THUMB_PX, cover_path, prepare
 
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
@@ -121,7 +121,7 @@ class OwnClient(PlexServerClient):
             follow_redirects=False,
         )
 
-    # --- play queues (plekstender.own_queues) -----------------------------------------------
+    # --- play queues (humpback.own_queues) -----------------------------------------------
 
     async def create_play_queue(
         self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
@@ -192,12 +192,12 @@ class OwnClient(PlexServerClient):
                 return
             await mark_duplicates(db, self._user_id, started)
             await db.commit()
-        from plekstender.worker import enqueue_listen_counts, enqueue_listenbrainz
+        from humpback.worker import enqueue_listen_counts, enqueue_listenbrainz
 
         await enqueue_listenbrainz([self._user_id])
         await enqueue_listen_counts([self._user_id])
 
-    # --- playlists (plekstender.own_playlists) ------------------------------------------------
+    # --- playlists (humpback.own_playlists) ------------------------------------------------
 
     async def create_playlist(self, title: str, machine_id: str, rating_keys: list[int]) -> int:
         async with get_sessionmaker()() as db:

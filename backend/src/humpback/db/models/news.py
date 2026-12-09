@@ -14,7 +14,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base
+from humpback.db.models.base import Base
 
 
 class NewsFeed(Base):

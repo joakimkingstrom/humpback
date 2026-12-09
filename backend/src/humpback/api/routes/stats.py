@@ -9,10 +9,10 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import and_, func, select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.auth import load_preferences
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     ActivityPoint,
     CityListensOut,
     CountryListensOut,
@@ -30,17 +30,17 @@ from plekstender.api.schemas import (
     StatsTotals,
     TopItemOut,
 )
-from plekstender.db.models import (
+from humpback.db.models import (
     Artist,
     Listen,
     ScrobbledArtistChoice,
     UserItemState,
     UserServer,
 )
-from plekstender.history import places, stats
-from plekstender.history.geo import ATTRIBUTION
-from plekstender.history.stats import RANGE_PATTERN, Period, StatsError
-from plekstender.worker import enqueue_listen_counts
+from humpback.history import places, stats
+from humpback.history.geo import ATTRIBUTION
+from humpback.history.stats import RANGE_PATTERN, Period, StatsError
+from humpback.worker import enqueue_listen_counts
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 

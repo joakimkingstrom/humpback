@@ -8,8 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from plekstender.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
-from plekstender.player.transcode import Quality
+from humpback.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
+from humpback.player.transcode import Quality
 
 
 class GameSettings(BaseModel):

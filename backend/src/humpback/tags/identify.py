@@ -17,11 +17,11 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import acoustid
-from plekstender.config import Settings
-from plekstender.db.instance import get_acoustid_api_key
-from plekstender.db.models import FileScan, MediaFile, PlexServer
-from plekstender.jobs import JobStopped, check_stop
+from humpback import acoustid
+from humpback.config import Settings
+from humpback.db.instance import get_acoustid_api_key
+from humpback.db.models import FileScan, MediaFile, PlexServer
+from humpback.jobs import JobStopped, check_stop
 
 log = logging.getLogger(__name__)
 

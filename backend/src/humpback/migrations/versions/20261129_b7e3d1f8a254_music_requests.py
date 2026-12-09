@@ -1,7 +1,7 @@
 """music requests
 
 Requests for music (and albums people added themselves, within limits), and what each person
-may do, where it differs from the default (plekstender.music_requests).
+may do, where it differs from the default (humpback.music_requests).
 
 Revision ID: b7e3d1f8a254
 Revises: 8d2e4b6a1c93

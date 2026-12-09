@@ -15,12 +15,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
-from plekstender import musicbrainz
-from plekstender.api.deps import DbDep, HttpDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import _album_files, _mb_error, _mb_plan, differences
-from plekstender.api.routes.identify import suggested_releases
-from plekstender.api.schemas import (
+from humpback import musicbrainz
+from humpback.api.deps import DbDep, HttpDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import _album_files, _mb_error, _mb_plan, differences
+from humpback.api.routes.identify import suggested_releases
+from humpback.api.schemas import (
     AlbumIssues,
     AlbumIssuesPage,
     MbApplyIn,
@@ -28,7 +28,7 @@ from plekstender.api.schemas import (
     MbReleaseSummary,
     SkipAlbumsIn,
 )
-from plekstender.db.models import Album, Artist, ItemTag, MediaFile, SkippedAlbum, Tag, Track
+from humpback.db.models import Album, Artist, ItemTag, MediaFile, SkippedAlbum, Tag, Track
 
 router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
 

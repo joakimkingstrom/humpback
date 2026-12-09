@@ -11,8 +11,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -125,8 +125,8 @@ async def test_the_plex_djs_on_a_station(app: FastAPI, plex: FakePlex) -> None:
 async def test_the_djs_by_our_own_analysis(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """With the setting on, what sounds alike and the path between two come from our own
     analysis; from Plex's as before for a track that hasn't been analysed, and with it off."""
-    from plekstender import sonic_file
-    from plekstender.config import get_settings
+    from humpback import sonic_file
+    from humpback.config import get_settings
     from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
 
     owner, sid = await owner_with_library(app, plex)

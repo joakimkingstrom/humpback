@@ -9,11 +9,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.api.routes import statuses
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import _put, get_jambase_usage
-from plekstender.db.models import ScrobbleTarget, User
+from humpback.api.routes import statuses
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.instance import _put, get_jambase_usage
+from humpback.db.models import ScrobbleTarget, User
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

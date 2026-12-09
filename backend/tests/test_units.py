@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from plekstender.auth.access import decide_access, decide_bootstrap
-from plekstender.config import AccessMode, Settings
-from plekstender.plex.server import connection_priority
-from plekstender.plex.tv import Connection, PlexAccount
-from plekstender.security.crypto import DecryptionError, Signer, TokenCipher
+from humpback.auth.access import decide_access, decide_bootstrap
+from humpback.config import AccessMode, Settings
+from humpback.plex.server import connection_priority
+from humpback.plex.tv import Connection, PlexAccount
+from humpback.security.crypto import DecryptionError, Signer, TokenCipher
 
 KEY = b"k" * 32
 
@@ -52,7 +52,7 @@ def make_settings(**kw: object) -> Settings:
 
 def test_database_url_from_parts_escapes_password() -> None:
     s = make_settings(postgres_password="p@ss/word", postgres_host="db")
-    assert s.sqlalchemy_url == "postgresql+psycopg://plekstender:p%40ss%2Fword@db:5432/plekstender"
+    assert s.sqlalchemy_url == "postgresql+psycopg://humpback:p%40ss%2Fword@db:5432/humpback"
     assert s.libpq_url.startswith("postgresql://")
 
 
@@ -68,12 +68,12 @@ def test_client_identifier_is_stable_and_secret_dependent() -> None:
 
 
 def test_app_url() -> None:
-    s = make_settings(app_url="https://plekstender.example.com/")
-    assert s.app_url == "https://plekstender.example.com"
+    s = make_settings(app_url="https://humpback.example.com/")
+    assert s.app_url == "https://humpback.example.com"
     assert s.secure_cookies
-    assert s.app_origin == "https://plekstender.example.com"
+    assert s.app_origin == "https://humpback.example.com"
     with pytest.raises(ValueError, match="APP_URL"):
-        make_settings(app_url="plekstender.example.com")
+        make_settings(app_url="humpback.example.com")
 
 
 # --- access policy ------------------------------------------------------------------
@@ -154,7 +154,7 @@ def test_connection_priority() -> None:
 
 # --- sync parsing -------------------------------------------------------------------
 
-from plekstender.sync.parse import normalise_title, tags_of, track_row  # noqa: E402
+from humpback.sync.parse import normalise_title, tags_of, track_row  # noqa: E402
 
 
 @pytest.mark.parametrize(

@@ -111,7 +111,7 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
               {
                 to: '/settings/sonic',
                 label: 'Sonic analysis',
-                keywords: 'plek-sonic analyser sounds like Plex compare which sounds more like it follows better heavier dial test',
+                keywords: 'humpback-sonic analyser sounds like Plex compare which sounds more like it follows better heavier dial test',
               },
             ]
           : []),

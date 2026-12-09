@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 from fastapi import FastAPI
 
-from plekstender import sonic_file, sonic_region
-from plekstender.config import get_settings
-from plekstender.playlists.definition import Definition
+from humpback import sonic_file, sonic_region
+from humpback.config import get_settings
+from humpback.playlists.definition import Definition
 from tests.fakes import FakePlex
 from tests.test_playlists import keys, preview
 from tests.test_sonic_file import _folder, _read, results_file

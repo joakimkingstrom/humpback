@@ -5,7 +5,7 @@ CLAP puts words and sound in the same 512 numbers, so the difference between a f
 of the two ends ("heavy music" less "soft music", ...) points along the dial. Tried on this
 library on 9 December 2026: it agreed with 74% of the soft-to-heavy answers and 78% of the
 calm-to-energetic ones, about what a hundred answers teach. So every dial has a first guess
-before anyone has taught it (plekstender.sonic_rounds), and the answers take over once they
+before anyone has taught it (humpback.sonic_rounds), and the answers take over once they
 do better.
 
 The server can't run that model; the analyser can. The worker asks for the phrases in
@@ -23,7 +23,7 @@ import numpy as np
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import SonicOwnDial
+from humpback.db.models import SonicOwnDial
 
 KIND = "dial"
 ASKED_FILE = "words.json"

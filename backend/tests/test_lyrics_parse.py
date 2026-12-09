@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from plekstender.player.lyrics import parse
+from humpback.player.lyrics import parse
 
 
 def test_synced_by_the_line() -> None:
@@ -43,7 +43,7 @@ def test_where_words_end() -> None:
 
 
 def test_a_lyricsfiles_word_ends() -> None:
-    from plekstender.player.lyrics import from_lyricsfile
+    from humpback.player.lyrics import from_lyricsfile
 
     kind, lines = from_lyricsfile(
         "version: '1.0'\nlines:\n  - start_ms: 1000\n    text: Hold on\n    words:\n"

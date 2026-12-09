@@ -21,8 +21,8 @@ from typing import Any
 
 import httpx
 
-from plekstender.live.events import Event, Performer, prices
-from plekstender.live.jambase import USER_AGENT
+from humpback.live.events import Event, Performer, prices
+from humpback.live.jambase import USER_AGENT
 
 TIMEOUT = 30.0
 PAGE_SIZE = 20

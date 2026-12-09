@@ -1,5 +1,5 @@
 """Humpback's radio stations (Play → Radios): each person's own, a few ready-made, their
-pictures (in a playlist image look), and the next songs for one (plekstender.player.radio)."""
+pictures (in a playlist image look), and the next songs for one (humpback.player.radio)."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from fastapi.responses import Response as RawResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.routes.playlist_art import artist_mbid, sample_covers
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.routes.playlist_art import artist_mbid, sample_covers
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     GuestDjIn,
     PlayerSettings,
     RadioNextIn,
@@ -29,13 +29,13 @@ from plekstender.api.schemas import (
     StationSource,
     StationSpec,
 )
-from plekstender.db.models import PlaylistArtPreset, RadioStation, User, UserServer
-from plekstender.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
-from plekstender.player import guest_dj, radio
-from plekstender.player.own_ears import OwnEars
-from plekstender.playlists import images
-from plekstender.playlists.artwork import ArtStyle
-from plekstender.playlists.definition import Dials
+from humpback.db.models import PlaylistArtPreset, RadioStation, User, UserServer
+from humpback.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
+from humpback.player import guest_dj, radio
+from humpback.player.own_ears import OwnEars
+from humpback.playlists import images
+from humpback.playlists.artwork import ArtStyle
+from humpback.playlists.definition import Dials
 
 router = APIRouter(prefix="/api/servers/{server_id}/radio", tags=["radio"])
 

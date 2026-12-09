@@ -120,7 +120,7 @@ it('drags (or keys) a panel wider, and a double-click puts it back', async () =>
   expect(edge).toHaveAttribute('aria-valuenow', '340')
   fireEvent.keyDown(edge, { key: 'ArrowLeft' })
   expect(edge).toHaveAttribute('aria-valuenow', '364')
-  expect(JSON.parse(localStorage.getItem('plekstender.side-widths')!)).toEqual({ queue: 364 })
+  expect(JSON.parse(localStorage.getItem('humpback.side-widths')!)).toEqual({ queue: 364 })
   for (let i = 0; i < 20; i++) fireEvent.keyDown(edge, { key: 'ArrowLeft' })
   expect(edge).toHaveAttribute('aria-valuenow', '560') // (as wide as it goes)
   fireEvent.doubleClick(edge)

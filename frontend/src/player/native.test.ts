@@ -62,7 +62,7 @@ function fakeBridge(version = 1) {
       return () => (listener = null)
     },
   }
-  ;(window as { plekstender?: unknown }).plekstender = { native }
+  ;(window as { humpback?: unknown }).humpback = { native }
   return { told, handles, send: (command: unknown) => listener?.(command), listening: () => listener !== null }
 }
 
@@ -75,7 +75,7 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 afterEach(() => {
-  delete (window as { plekstender?: unknown }).plekstender
+  delete (window as { humpback?: unknown }).humpback
 })
 
 describe('the desktop app’s bridge', () => {
@@ -86,7 +86,7 @@ describe('the desktop app’s bridge', () => {
   })
 
   it('ignores a bridge it doesn’t know', () => {
-    ;(window as { plekstender?: unknown }).plekstender = { native: { version: 0 } }
+    ;(window as { humpback?: unknown }).humpback = { native: { version: 0 } }
     connectNative(new QueryClient())
     expect(player.listeners.size).toBe(0)
   })

@@ -28,8 +28,8 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.db.models import (
     FileScan,
     MediaFile,
     PlexServer,
@@ -38,12 +38,12 @@ from plekstender.db.models import (
     Track,
     TrackLyrics,
 )
-from plekstender.jobs import JobStopped, check_stop
-from plekstender.tags import embedded_lyrics, lrclib
-from plekstender.tags.lyrics_kinds import LYRICSFILE, SIDECARS, best, of_sidecar, of_text
-from plekstender.tags.lyrics_kinds import sidecar_path as sidecar
-from plekstender.tags.read import LYRICS_READER
-from plekstender.tags.rename import MoveError, _within
+from humpback.jobs import JobStopped, check_stop
+from humpback.tags import embedded_lyrics, lrclib
+from humpback.tags.lyrics_kinds import LYRICSFILE, SIDECARS, best, of_sidecar, of_text
+from humpback.tags.lyrics_kinds import sidecar_path as sidecar
+from humpback.tags.read import LYRICS_READER
+from humpback.tags.rename import MoveError, _within
 
 log = logging.getLogger(__name__)
 
@@ -376,7 +376,7 @@ async def _finish_edit(
 ) -> None:
     """Close the edit written along the way (dropped if it wrote nothing), and ask Plex to
     rescan what changed."""
-    from plekstender.tags.apply import _tell_plex  # apply imports this module
+    from humpback.tags.apply import _tell_plex  # apply imports this module
 
     if await close_edit(db, job, set_id):
         await _tell_plex(db, http, settings, server, touched)
@@ -457,7 +457,7 @@ async def undo_edit(
     """Take out what an edit wrote: a new edit putting back what was there before (like
     undo in the history, but in one statement however big). Returns its id, if anything
     was written."""
-    from plekstender.worker import enqueue_tag_changes  # the worker imports this module
+    from humpback.worker import enqueue_tag_changes  # the worker imports this module
 
     original = await db.get(TagChangeSet, set_id)
     if original is None:
@@ -713,7 +713,7 @@ def write_sidecar(root: Path, relative: str, expected: str | None, new: str | No
     if text is None:
         target.unlink(missing_ok=True)
         return
-    temporary = target.with_name(f".{target.name}.plekstender")
+    temporary = target.with_name(f".{target.name}.humpback")
     temporary.write_text(text + "\n", "utf-8")
     os.replace(temporary, target)
 

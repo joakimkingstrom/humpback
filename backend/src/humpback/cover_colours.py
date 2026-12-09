@@ -17,10 +17,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import Album, AlbumColour, UserServer
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexError
+from humpback.config import Settings
+from humpback.db.models import Album, AlbumColour, UserServer
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 

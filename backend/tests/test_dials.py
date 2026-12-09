@@ -5,9 +5,9 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from plekstender.playlists.builder import Song, pick, weights
-from plekstender.playlists.definition import Definition, Dials
-from plekstender.playlists.energy import item_energy, song_energy, word_score
+from humpback.playlists.builder import Song, pick, weights
+from humpback.playlists.definition import Definition, Dials
+from humpback.playlists.energy import item_energy, song_energy, word_score
 
 
 def test_words_say_how_calm_or_loud() -> None:

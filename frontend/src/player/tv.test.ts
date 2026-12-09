@@ -23,7 +23,7 @@ it('runs the clock on from the last word while playing, not while paused', () =>
 it('answers a TV window while it says hello, and stops when it says goodbye', async () => {
   const { serveTvWindow, setTvKaraoke } = await import('./tv')
   const stop = serveTvWindow()
-  const tvSide = new BroadcastChannel('plekstender-tv')
+  const tvSide = new BroadcastChannel('humpback-tv')
   const heard: TvState[] = []
   tvSide.onmessage = (e) => e.data.type === 'state' && heard.push(e.data.state)
   tvSide.postMessage({ type: 'hello' })
@@ -45,7 +45,7 @@ it('shows karaoke or sing-along on the TV when the TV window asks, without openi
   const tv = await import('./tv')
   const karaoke = await import('./karaoke')
   const stop = serveTvWindow()
-  const tvSide = new BroadcastChannel('plekstender-tv')
+  const tvSide = new BroadcastChannel('humpback-tv')
   const asked: (string | null)[] = []
   const un = { current: () => {} }
   // (Read the TV's mode as the feed does.)

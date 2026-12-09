@@ -27,9 +27,9 @@ from sqlalchemy import delete, exists, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.instance import get_library_settings
-from plekstender.db.models import (
+from humpback.config import Settings
+from humpback.db.instance import get_library_settings
+from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
@@ -42,10 +42,10 @@ from plekstender.db.models import (
     UserSectionSync,
     UserServer,
 )
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexAuthError, PlexError
-from plekstender.security.crypto import DecryptionError
-from plekstender.sync.parse import (
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexAuthError, PlexError
+from humpback.security.crypto import DecryptionError
+from humpback.sync.parse import (
     PLEX_TYPES,
     ROW_BUILDERS,
     Item,
@@ -54,7 +54,7 @@ from plekstender.sync.parse import (
     tags_of,
     to_epoch,
 )
-from plekstender.sync.popularity import recompute_popularity
+from humpback.sync.popularity import recompute_popularity
 
 log = logging.getLogger(__name__)
 

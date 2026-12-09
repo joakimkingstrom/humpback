@@ -10,9 +10,9 @@ import time
 import httpx
 from fastapi import APIRouter, HTTPException, status
 
-from plekstender import __commit__, __version__
-from plekstender.api.deps import HttpDep, UserDep
-from plekstender.api.schemas import AboutOut, LatestReleaseOut
+from humpback import __commit__, __version__
+from humpback.api.deps import HttpDep, UserDep
+from humpback.api.schemas import AboutOut, LatestReleaseOut
 
 router = APIRouter(prefix="/api/about", tags=["about"])
 

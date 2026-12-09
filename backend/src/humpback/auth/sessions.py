@@ -10,12 +10,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from plekstender.config import Settings
-from plekstender.db.models import Session, User
-from plekstender.security.crypto import hash_session_token
+from humpback.config import Settings
+from humpback.db.models import Session, User
+from humpback.security.crypto import hash_session_token
 
-SESSION_COOKIE = "plekstender_session"
-PIN_COOKIE = "plekstender_pin"
+SESSION_COOKIE = "humpback_session"
+PIN_COOKIE = "humpback_pin"
 # Only extend a session's expiry when it's been at least this long since the last extension.
 RENEW_AFTER = dt.timedelta(hours=1)
 
@@ -95,9 +95,9 @@ async def end_sessions_without_access(db: AsyncSession) -> int:
     waiting for their sessions to run out. Admins always qualify. With approved servers,
     "qualifies" means they've connected an approved server here (anyone who has access but
     hasn't connected one just signs in again). Returns how many sessions ended."""
-    from plekstender.config import AccessMode
-    from plekstender.db.instance import get_access_settings
-    from plekstender.db.models import PlexServer, UserServer
+    from humpback.config import AccessMode
+    from humpback.db.instance import get_access_settings
+    from humpback.db.models import PlexServer, UserServer
 
     access = await get_access_settings(db)
     if access.mode == AccessMode.OPEN:

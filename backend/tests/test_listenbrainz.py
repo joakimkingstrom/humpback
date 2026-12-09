@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender.worker import submit_listenbrainz
+from humpback.worker import submit_listenbrainz
 from tests.fakes import CSRF, FakeListenBrainz, FakePlex
 from tests.test_plex_capture import capture
 from tests.test_sync import owner_with_library

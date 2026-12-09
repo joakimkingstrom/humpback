@@ -10,9 +10,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from plekstender import musicbrainz, shared
-from plekstender.artwork.fetch import USER_AGENT
-from plekstender.sync.parse import normalise_artist
+from humpback import musicbrainz, shared
+from humpback.artwork.fetch import USER_AGENT
+from humpback.sync.parse import normalise_artist
 
 
 class SourceError(Exception):
@@ -92,7 +92,7 @@ async def musicbrainz_search(
     """A MusicBrainz search, at most one request a second (as it asks)."""
     agent = musicbrainz.user_agent(await musicbrainz.contact())
     async with _mb_lock:
-        # (The same turns as plekstender.musicbrainz takes: it's one service.)
+        # (The same turns as humpback.musicbrainz takes: it's one service.)
         await shared.gate("musicbrainz", MB_INTERVAL)
         try:
             resp = await http.get(

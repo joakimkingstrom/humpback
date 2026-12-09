@@ -19,7 +19,7 @@ from collections.abc import Callable, Sequence
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import UserItemState, UserServer
+from humpback.db.models import UserItemState, UserServer
 
 RECENT_DAYS = 14
 # How likely a track heard this long ago is, against one not heard lately.

@@ -16,12 +16,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base
+from humpback.db.models.base import Base
 
 
 class PlaylistArtPreset(Base):
     """A look for playlist images on a server, made by its owner (Settings → Library → Playlist
-    images): the style (see plekstender.playlists.artwork.ArtStyle). One is the default for
+    images): the style (see humpback.playlists.artwork.ArtStyle). One is the default for
     playlists made in one click; one is used for gig playlists."""
 
     __tablename__ = "playlist_art_presets"
@@ -38,7 +38,7 @@ class PlaylistArtPreset(Base):
 
 
 class Playlist(Base):
-    """A smart playlist: a definition (see plekstender.playlists.definition) that the worker
+    """A smart playlist: a definition (see humpback.playlists.definition) that the worker
     turns into a regular Plex playlist under the user's own account, and can rebuild."""
 
     __tablename__ = "playlists"
@@ -65,7 +65,7 @@ class Playlist(Base):
     song_keys: Mapped[list[int]] = mapped_column(JSONB, default=list, server_default="[]")
     last_built_at: Mapped[dt.datetime | None]
     next_run_at: Mapped[dt.datetime | None]
-    # Its image in Plex (see plekstender.playlists.images): {kind: preset|upload|photo|none,
+    # Its image in Plex (see humpback.playlists.images): {kind: preset|upload|photo|none,
     # preset_id, seed, colors, ...}; empty: the server's default preset.
     art: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())

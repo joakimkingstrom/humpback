@@ -9,7 +9,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi import FastAPI
 
-from plekstender import origins
+from humpback import origins
 from tests.fakes import CSRF, FakePlex, sample_image, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

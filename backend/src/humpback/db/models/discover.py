@@ -17,12 +17,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base
+from humpback.db.models.base import Base
 
 
 class MusicRequest(Base):
     """An album or artist someone asked for (status "waiting" until an admin decides), or
-    added themselves within their limits (`direct`). See plekstender.music_requests."""
+    added themselves within their limits (`direct`). See humpback.music_requests."""
 
     __tablename__ = "music_requests"
     __table_args__ = (
@@ -65,7 +65,7 @@ class HiddenSuggestion(Base):
 class DiscoverArt(Base):
     """fanart.tv artwork of an artist suggested on Library → Explore → Discover (the top few): the
     artist found on MusicBrainz by name, and which of its images are saved under
-    DATA_DIR/discover-art (see plekstender.discover_art)."""
+    DATA_DIR/discover-art (see humpback.discover_art)."""
 
     __tablename__ = "discover_art"
 

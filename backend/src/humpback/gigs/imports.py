@@ -21,11 +21,11 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Gig
-from plekstender.gigs.service import MAX_ARTISTS, library_matcher, link_artists
-from plekstender.live import feeds, ical
-from plekstender.live.jambase import USER_AGENT
-from plekstender.sync.parse import normalise_artist
+from humpback.db.models import Gig
+from humpback.gigs.service import MAX_ARTISTS, library_matcher, link_artists
+from humpback.live import feeds, ical
+from humpback.live.jambase import USER_AGENT
+from humpback.sync.parse import normalise_artist
 
 MAX_ROWS = 5000
 SETLISTFM_PAGES = 60  # 20 a page: 1,200 setlists
@@ -569,7 +569,7 @@ def to_json(gigs: list[Gig]) -> str:
 def to_ical(gigs: list[Gig]) -> str:
     shows = [
         ical.CalendarShow(
-            uid=f"gig-{g.id}@plekstender",
+            uid=f"gig-{g.id}@humpback",
             title=(g.name + ": " if g.name else "") + " + ".join(a["name"] for a in g.artists[:4]),
             start_date=g.date,
             start_time=None,

@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from plek_sonic import mel
+from humpback_sonic import mel
 
 from .conftest import tone
 

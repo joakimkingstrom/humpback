@@ -29,7 +29,7 @@ const item = {
 const lines = [{ t: 0, e: 4, text: 'Took the long way round', words: [] }]
 
 it('shows what the player plays, then karaoke, as the player tells it', async () => {
-  const player = new BroadcastChannel('plekstender-tv')
+  const player = new BroadcastChannel('humpback-tv')
   const hellos: string[] = []
   const asked: unknown[] = []
   player.onmessage = (e) => {

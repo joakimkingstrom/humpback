@@ -12,19 +12,19 @@ from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__, release_covers, sharing
-from plekstender.artist_countries import look_up as look_up_artist_countries
-from plekstender.artwork.folders import check_server as check_folder_mapping
-from plekstender.artwork.folders import write_queued as write_queued_folder
-from plekstender.artwork.jobs import run_job as run_artwork_job
-from plekstender.artwork.packs import remove_old_files
-from plekstender.artwork.service import remove_old_uploads
-from plekstender.auth.sessions import delete_expired_sessions
-from plekstender.config import get_settings
-from plekstender.cover_colours import colour_covers
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import get_library_settings, record_worker_heartbeat
-from plekstender.db.models import (
+from humpback import __version__, release_covers, sharing
+from humpback.artist_countries import look_up as look_up_artist_countries
+from humpback.artwork.folders import check_server as check_folder_mapping
+from humpback.artwork.folders import write_queued as write_queued_folder
+from humpback.artwork.jobs import run_job as run_artwork_job
+from humpback.artwork.packs import remove_old_files
+from humpback.artwork.service import remove_old_uploads
+from humpback.auth.sessions import delete_expired_sessions
+from humpback.config import get_settings
+from humpback.cover_colours import colour_covers
+from humpback.db import get_sessionmaker
+from humpback.db.instance import get_library_settings, record_worker_heartbeat
+from humpback.db.models import (
     ArtworkJob,
     FileScan,
     ListenBrainzLink,
@@ -38,28 +38,28 @@ from plekstender.db.models import (
     UserSectionSync,
     UserServer,
 )
-from plekstender.history.geo import update_database as update_geoip_database
-from plekstender.history.lastfm_import import run_lastfm_import
-from plekstender.history.listen_counts import refresh_listen_counts
-from plekstender.history.listenbrainz import submit_pending
-from plekstender.history.listenbrainz_import import run_listenbrainz_import
-from plekstender.history.listenbrainz_send import run_listenbrainz_send
-from plekstender.history.places import fill_places, refresh_public_addresses
-from plekstender.history.plex_capture import capture_plays
-from plekstender.history.scrobblers import submit_targets
-from plekstender.history.sessions import POLLS_PER_RUN, attach_sessions, watch
-from plekstender.job_list import close_abandoned
-from plekstender.own_client import CONNECTION as OWN
-from plekstender.player.transcode import trim_cache as trim_transcodes
-from plekstender.playlists.service import build as build_playlist_in_plex
-from plekstender.plex_images import trim_cache as trim_images
-from plekstender.previews import trim_cache as trim_preview_cache
-from plekstender.releases import look_up as look_up_releases
-from plekstender.sync.popularity import recompute_popularity
-from plekstender.sync.runner import run_sync
-from plekstender.sync.schedule import due_sync
-from plekstender.tags.apply import run_change_set as run_tag_change_set
-from plekstender.tags.scan import run_scan as run_file_scan
+from humpback.history.geo import update_database as update_geoip_database
+from humpback.history.lastfm_import import run_lastfm_import
+from humpback.history.listen_counts import refresh_listen_counts
+from humpback.history.listenbrainz import submit_pending
+from humpback.history.listenbrainz_import import run_listenbrainz_import
+from humpback.history.listenbrainz_send import run_listenbrainz_send
+from humpback.history.places import fill_places, refresh_public_addresses
+from humpback.history.plex_capture import capture_plays
+from humpback.history.scrobblers import submit_targets
+from humpback.history.sessions import POLLS_PER_RUN, attach_sessions, watch
+from humpback.job_list import close_abandoned
+from humpback.own_client import CONNECTION as OWN
+from humpback.player.transcode import trim_cache as trim_transcodes
+from humpback.playlists.service import build as build_playlist_in_plex
+from humpback.plex_images import trim_cache as trim_images
+from humpback.previews import trim_cache as trim_preview_cache
+from humpback.releases import look_up as look_up_releases
+from humpback.sync.popularity import recompute_popularity
+from humpback.sync.runner import run_sync
+from humpback.sync.schedule import due_sync
+from humpback.tags.apply import run_change_set as run_tag_change_set
+from humpback.tags.scan import run_scan as run_file_scan
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def _connector() -> PsycopgConnector:
     return PsycopgConnector(conninfo=get_settings().libpq_url)
 
 
-app = App(connector=_connector(), import_paths=["plekstender.worker"])
+app = App(connector=_connector(), import_paths=["humpback.worker"])
 
 
 # --- sync -------------------------------------------------------------------------------
@@ -100,8 +100,8 @@ async def sync_library(run_id: int) -> None:
 @app.periodic(cron="13 * * * *", periodic_id="news")
 @app.task(queue="maintenance", queueing_lock="news")
 async def refresh_news(timestamp: int | None = None) -> None:
-    """Every hour (while news is on): the feeds' new stories (plekstender.news)."""
-    from plekstender import news
+    """Every hour (while news is on): the feeds' new stories (humpback.news)."""
+    from humpback import news
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -127,8 +127,8 @@ async def enqueue_news_refresh() -> None:
 @app.task(queue="maintenance", queueing_lock="today")
 async def refresh_today(timestamp: int | None = None, days: list[str] | None = None) -> None:
     """Each night (while anyone has the widget): Today in music's events, films, number ones
-    and artists' days, what's due of them (plekstender.today)."""
-    from plekstender import today
+    and artists' days, what's due of them (humpback.today)."""
+    from humpback import today
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -153,8 +153,8 @@ async def enqueue_today_refresh(days: list[str] | None = None) -> None:
 
 @app.task(queue="maintenance")
 async def scan_sonic_neighbours(server_id: int) -> None:
-    """Ask Plex for each of a server's artists' sonic neighbours (plekstender.sonic)."""
-    from plekstender import sonic
+    """Ask Plex for each of a server's artists' sonic neighbours (humpback.sonic)."""
+    from humpback import sonic
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -169,9 +169,9 @@ async def scan_sonic_neighbours(server_id: int) -> None:
 @app.task(queue="maintenance")
 async def harvest_track_neighbours(server_id: int) -> None:
     """Take Plex's nearest tracks for a sample of each artist's tracks, a few minutes' worth
-    at a time (plekstender.sonic_tracks): queued after each artist scan, and by itself until
+    at a time (humpback.sonic_tracks): queued after each artist scan, and by itself until
     every artist is done."""
-    from plekstender import sonic_tracks
+    from humpback import sonic_tracks
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -195,7 +195,7 @@ async def enqueue_track_neighbours(server_id: int) -> None:
 
 async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) -> None:
     """Queue a scan for these servers (`only_new`: only those never scanned)."""
-    from plekstender.db.models import SonicScan
+    from humpback.db.models import SonicScan
 
     if only_new:
         async with get_sessionmaker()() as db:
@@ -218,34 +218,34 @@ async def enqueue_sonic_scans(server_ids: list[int], *, only_new: bool = False) 
 @app.task(queue="maintenance", queueing_lock="sonic-neighbours")
 async def schedule_sonic_scans(timestamp: int) -> None:
     """Every night: a scan for the servers last scanned a week ago (or never)."""
-    from plekstender import sonic
+    from humpback import sonic
 
     async with get_sessionmaker()() as db:
         servers = await sonic.due(db, dt.datetime.now(dt.UTC))
     await enqueue_sonic_scans(servers)
 
 
-# --- our own sonic analysis (plek-sonic's results file) ----------------------------------
+# --- our own sonic analysis (humpback-sonic's results file) ----------------------------------
 
 
 @app.periodic(cron="37 * * * *", periodic_id="sonic-file")
 @app.task(queue="maintenance", queueing_lock="sonic-file", lock="sonic-file")
 async def read_sonic_file(timestamp: int | None = None) -> None:
-    """Every hour: what plek-sonic has analysed since, matched to each server's tracks
-    (plekstender.sonic_file), and the tracks' places on the dials where there are new answers
-    or tracks (plekstender.sonic_dials). Nothing without its results file."""
+    """Every hour: what humpback-sonic has analysed since, matched to each server's tracks
+    (humpback.sonic_file), and the tracks' places on the dials where there are new answers
+    or tracks (humpback.sonic_dials). Nothing without its results file."""
     import asyncio
 
     from sqlalchemy import select
 
-    from plekstender import (
+    from humpback import (
         sonic_dials,
         sonic_file,
         sonic_instruments,
         sonic_region,
         sonic_settings,
     )
-    from plekstender.db.models import SonicImport
+    from humpback.db.models import SonicImport
 
     settings = get_settings()
     async with get_sessionmaker()() as db:
@@ -271,8 +271,8 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
 @app.task(queue="maintenance", queueing_lock="sonic-settings", lock="sonic-settings")
 async def write_sonic_settings() -> None:
     """What's asked of the analyser, written beside its results file where it looks
-    (plekstender.sonic_settings): when it's changed in Settings."""
-    from plekstender import sonic_settings
+    (humpback.sonic_settings): when it's changed in Settings."""
+    from humpback import sonic_settings
 
     async with get_sessionmaker()() as db:
         note = await sonic_settings.write(db, get_settings().sonic_db, get_settings().data_dir)
@@ -290,8 +290,8 @@ async def enqueue_sonic_settings() -> None:
 @app.task(queue="maintenance", lock="new-music")
 async def act_on_new_music(server_id: int) -> None:
     """After a sync: the owner's automatic actions for artists and albums new in Plex (see
-    plekstender.new_music)."""
-    from plekstender import new_music
+    humpback.new_music)."""
+    from humpback import new_music
 
     async with get_sessionmaker()() as db:
         done = await new_music.act(db, get_settings(), server_id)
@@ -592,8 +592,8 @@ async def enqueue_listenbrainz(user_ids: list[int] | None = None) -> int:
 @app.task(queue="maintenance", queueing_lock="music-request-downloads")
 async def check_music_request_downloads(timestamp: int | None = None) -> None:
     """Every 15 minutes: approved albums Lidarr has downloaded (see
-    plekstender.music_requests.check_downloads)."""
-    from plekstender import music_requests
+    humpback.music_requests.check_downloads)."""
+    from humpback import music_requests
 
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         done = await music_requests.check_downloads(
@@ -770,7 +770,7 @@ async def enqueue_file_scan(scan: FileScan) -> None:
 
 @app.task(queue="files")
 async def identify_music_files(job_id: int) -> None:
-    from plekstender.tags.identify import run_identify
+    from humpback.tags.identify import run_identify
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -791,7 +791,7 @@ async def enqueue_identify(job: FileScan) -> None:
 
 @app.task(queue="files")
 async def plan_renames(job_id: int) -> None:
-    from plekstender.tags.rename import run_rename_plan
+    from humpback.tags.rename import run_rename_plan
 
     async with get_sessionmaker()() as db:
         await run_rename_plan(db, job_id)
@@ -809,7 +809,7 @@ async def enqueue_rename_plan(job: FileScan) -> None:
 
 @app.task(queue="files")
 async def find_duplicates(job_id: int) -> None:
-    from plekstender.tags.duplicates import run_duplicates
+    from humpback.tags.duplicates import run_duplicates
 
     async with get_sessionmaker()() as db:
         await run_duplicates(db, get_settings(), job_id)
@@ -827,7 +827,7 @@ async def enqueue_duplicates(job: FileScan) -> None:
 
 @app.task(queue="files")
 async def look_up_lyrics(job_id: int) -> None:
-    from plekstender.tags.lyrics import run_lookup
+    from humpback.tags.lyrics import run_lookup
 
     async with (
         httpx.AsyncClient() as http,
@@ -879,7 +879,7 @@ LIVE_MANUAL_GAP = dt.timedelta(hours=1)
 async def refresh_live(user_id: int, datathistle: str = "yes") -> None:
     """Look up one user's upcoming shows (one refresh at a time: they share the budgets).
     `datathistle`: "yes", "no", "only" or "starred" (see refresh_user)."""
-    from plekstender.live.refresh import refresh_user as refresh_live_user  # (import cycle)
+    from humpback.live.refresh import refresh_user as refresh_live_user  # (import cycle)
 
     mode = datathistle if datathistle in ("yes", "no", "only", "starred") else "yes"
     async with httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http:
@@ -918,8 +918,8 @@ async def enqueue_live_refresh(
 
 
 async def schedule_live_refreshes(now: dt.datetime | None = None) -> list[int]:
-    from plekstender.live.refresh import due_users as due_live_users  # (import cycle)
-    from plekstender.live.refresh import expire_datathistle, forget_old_sightings
+    from humpback.live.refresh import due_users as due_live_users  # (import cycle)
+    from humpback.live.refresh import expire_datathistle, forget_old_sightings
 
     now = now or dt.datetime.now(dt.UTC)
     settings = get_settings()
@@ -943,8 +943,8 @@ async def schedule_live(timestamp: int) -> None:
 
 async def renew_datathistle_tokens() -> bool:
     """Renew Data Thistle's tokens when the access token has a few days left. True if renewed."""
-    from plekstender.db.instance import get_datathistle_tokens
-    from plekstender.live.refresh import Stop, usable_datathistle_token
+    from humpback.db.instance import get_datathistle_tokens
+    from humpback.live.refresh import Stop, usable_datathistle_token
 
     settings = get_settings()
     async with get_sessionmaker()() as db:
@@ -974,7 +974,7 @@ async def renew_datathistle(timestamp: int) -> None:
 @app.task(queue="gigs", lock="nominatim")
 async def place_gigs(user_id: int | None = None) -> None:
     """Look up where gigs were (one at a time: Nominatim allows a request a second)."""
-    from plekstender.gigs.places import place_gigs as place  # (import cycle)
+    from humpback.gigs.places import place_gigs as place  # (import cycle)
 
     async with (
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
@@ -1038,8 +1038,8 @@ async def find_artist_releases(timestamp: int) -> None:
 @app.task(queue="maintenance", queueing_lock="discover-art", lock="discover-art")
 async def find_discover_art(timestamp: int | None = None) -> None:
     """Hourly (and when Discover shows artists not looked up yet): fanart.tv artwork for the
-    top suggested artists (see plekstender.discover_art)."""
-    from plekstender import discover_art
+    top suggested artists (see humpback.discover_art)."""
+    from humpback import discover_art
 
     async with (
         get_sessionmaker()() as db,
@@ -1060,8 +1060,8 @@ async def enqueue_discover_art() -> None:
 @app.task(queue="maintenance")
 async def look_up_band_members(mbid: str) -> None:
     """When an artist page asks: the band's members, on MusicBrainz and Wikipedia (see
-    plekstender.band_members)."""
-    from plekstender import band_members
+    humpback.band_members)."""
+    from humpback import band_members
 
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
         row = await band_members.look_up(db, http, get_settings(), mbid)
@@ -1083,8 +1083,8 @@ async def enqueue_band_members(mbid: str) -> None:
 async def find_cover_songs(timestamp: int | None = None) -> None:
     """Every ten minutes, when an admin turned it on: whether library songs are covers, from
     SecondHandSongs and MusicBrainz, a few at a time within their limits (see
-    plekstender.cover_songs)."""
-    from plekstender import cover_songs
+    humpback.cover_songs)."""
+    from humpback import cover_songs
 
     async with (
         get_sessionmaker()() as db,
@@ -1113,7 +1113,7 @@ async def find_cover_colours(timestamp: int) -> None:
 async def measure_cover_sizes() -> None:
     """Measure album covers not measured yet, or changed (Library → Edit → Album covers).
     Only the start of each image is read."""
-    from plekstender.artwork.covers import measure_covers  # (import cycle)
+    from humpback.artwork.covers import measure_covers  # (import cycle)
 
     async with (
         get_sessionmaker()() as db,
@@ -1143,7 +1143,7 @@ async def measure_cover_sizes_sweep(timestamp: int) -> None:
 async def check_notifications(timestamp: int) -> None:
     """Every 5 minutes: raise, update or resolve notifications from every connection's
     status (Phase 17)."""
-    from plekstender.notifications import check
+    from humpback.notifications import check
 
     async with (
         get_sessionmaker()() as db,
@@ -1157,7 +1157,7 @@ async def check_notifications(timestamp: int) -> None:
 async def top_10_news(timestamp: int) -> None:
     """Daily: tell people when an artist, album or song entered their all-time top 10s,
     or is the new #1 (top 10s don't change often)."""
-    from plekstender.history import top_watch
+    from humpback.history import top_watch
 
     async with get_sessionmaker()() as db:
         await top_watch.check(db, dt.datetime.now(dt.UTC))
@@ -1239,8 +1239,8 @@ async def enqueue_gig_playlists(user_id: int) -> None:
 
 
 async def _gig_playlists(user_id: int) -> None:
-    from plekstender.db.models import User
-    from plekstender.gigs.playlists import make_gig_playlists
+    from humpback.db.models import User
+    from humpback.gigs.playlists import make_gig_playlists
 
     async with (
         get_sessionmaker()() as db,
@@ -1267,8 +1267,8 @@ async def delete_old_gig_playlists_periodically(timestamp: int) -> None:
     time after the gig."""
     from sqlalchemy import text as sql
 
-    from plekstender.db.models import User
-    from plekstender.gigs.playlists import delete_old_gig_playlists
+    from humpback.db.models import User
+    from humpback.gigs.playlists import delete_old_gig_playlists
 
     async with get_sessionmaker()() as db:
         user_ids = list(
@@ -1299,7 +1299,7 @@ async def prune_history(timestamp: int) -> None:
     """Daily: finished jobs out of the queue (a week; failed ones a month), finished task
     records older than 90 days (keeping the latest few of each kind), and edits to music
     files older than 90 days out of Tag history."""
-    from plekstender.maintenance import prune_jobs, prune_records, prune_undo_history
+    from humpback.maintenance import prune_jobs, prune_records, prune_undo_history
 
     await prune_jobs(app)
     async with get_sessionmaker()() as db:

@@ -8,10 +8,10 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.schemas import NotificationOut, NotificationsOut, NotificationsReadIn
-from plekstender.db.models import Notification, NotificationState, User
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.auth import load_preferences
+from humpback.api.schemas import NotificationOut, NotificationsOut, NotificationsReadIn
+from humpback.db.models import Notification, NotificationState, User
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 

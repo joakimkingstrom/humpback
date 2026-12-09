@@ -1,4 +1,4 @@
-"""Humpback's own sonic analysis, read from plek-sonic's results file (analyser/; in compose,
+"""Humpback's own sonic analysis, read from humpback-sonic's results file (analyser/; in compose,
 the optional `sonic` service writes it and the worker mounts it read-only).
 
 The worker looks at the file every hour. For each server with its music folder set up, the
@@ -27,8 +27,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.artwork.folders import map_path
-from plekstender.db.models import PlexServer, SonicImport, Track, TrackAnalysis
+from humpback.artwork.folders import map_path
+from humpback.db.models import PlexServer, SonicImport, Track, TrackAnalysis
 
 log = logging.getLogger(__name__)
 
@@ -221,7 +221,7 @@ def windows(path: Path, after: str, count: int) -> list[tuple[str, Any]]:
 
 
 def words(path: Path, kind: str) -> list[tuple[str, Any]]:
-    """The words of a kind the analyser has worked out (plek-sonic's `words` table): (name,
+    """The words of a kind the analyser has worked out (humpback-sonic's `words` table): (name,
     its numbers, of length 1), by name. None from an analyser that doesn't know them yet."""
     db = _open(path)
     try:
@@ -294,7 +294,7 @@ def _surroundings(folder: str, name: str, kind: str) -> tuple[Any, Any]:
 
 
 # A path between two tracks: how many tracks it has says how far apart they are, as Plex's
-# sonic path does (plekstender.player.guest_dj.bridge_length reads it that way). Two tracks
+# sonic path does (humpback.player.guest_dj.bridge_length reads it that way). Two tracks
 # this alike (with the library's mean taken away) are neighbours, with next to nothing
 # between them; each step less alike is this many more tracks, up to the most. (On a real
 # library a track's 40th nearest is about 0.6 alike, and two taken at random about 0.)

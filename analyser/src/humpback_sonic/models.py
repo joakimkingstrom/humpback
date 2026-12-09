@@ -22,8 +22,8 @@ import numpy as np
 import onnx
 import onnxruntime as ort
 
-from plek_sonic import mel
-from plek_sonic.mel import Floats
+from humpback_sonic import mel
+from humpback_sonic.mel import Floats
 
 _ESSENTIA = "https://essentia.upf.edu/models"
 _CLAP = "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/main"
@@ -78,7 +78,7 @@ ANALYSIS_FILES = (
         "3fcff2c8824e7bcb83a983f2a49edab3b60cbcf4872ac70efee517355173bd1f",
     ),
 )
-# Only for asking in words (`plek-sonic ask`): not needed to analyse.
+# Only for asking in words (`humpback-sonic ask`): not needed to analyse.
 TEXT_FILES = (
     File(
         "clap-text.onnx",
@@ -112,10 +112,10 @@ PATCH = 128  # EffNet looks at 128 frames at a time: about two seconds
 def models_dir(given: Path | None = None) -> Path:
     if given:
         return given
-    if env := os.environ.get("PLEK_SONIC_MODELS"):
+    if env := os.environ.get("HUMPBACK_SONIC_MODELS"):
         return Path(env)
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return cache / "plek-sonic" / "models"
+    return cache / "humpback-sonic" / "models"
 
 
 def _sha256(path: Path) -> str:
@@ -136,7 +136,7 @@ def fetch(files: tuple[File, ...], folder: Path, *, say: bool = True) -> None:
         if say:
             print(f"Downloading {file.name}…", flush=True)
         partial = target.with_suffix(target.suffix + ".part")
-        request = urllib.request.Request(file.url, headers={"User-Agent": "plek-sonic"})  # noqa: S310
+        request = urllib.request.Request(file.url, headers={"User-Agent": "humpback-sonic"})  # noqa: S310
         with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as out:  # noqa: S310
             while chunk := response.read(1 << 20):
                 out.write(chunk)

@@ -7,10 +7,10 @@ import datetime as dt
 
 from fastapi import APIRouter, HTTPException, status
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import _editable, _queue, _scan_out
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import _editable, _queue, _scan_out
+from humpback.api.schemas import (
     FileScanOut,
     RenameIn,
     RenameMove,
@@ -18,9 +18,9 @@ from plekstender.api.schemas import (
     RenameSkip,
     TagChangeSetOut,
 )
-from plekstender.db.models import FileScan, TagChange, TagChangeSet
-from plekstender.tags.rename import TemplateError, check_template
-from plekstender.worker import enqueue_rename_plan
+from humpback.db.models import FileScan, TagChange, TagChangeSet
+from humpback.tags.rename import TemplateError, check_template
+from humpback.worker import enqueue_rename_plan
 
 router = APIRouter(prefix="/api/servers/{server_id}/files/renames", tags=["files"])
 # A dry run older than this is checked again before moving anything.

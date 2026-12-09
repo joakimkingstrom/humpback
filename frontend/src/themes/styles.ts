@@ -64,7 +64,7 @@ export function definitionOf(id: string): ThemeDefinition | null {
 function apply(id: string, definition = definitionOf(id)) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
-  let sheet = document.getElementById('plek-style')
+  let sheet = document.getElementById('humpback-style')
   if (!definition) {
     delete root.dataset.style
     delete root.dataset.styled
@@ -73,7 +73,7 @@ function apply(id: string, definition = definitionOf(id)) {
   }
   if (!sheet) {
     sheet = document.createElement('style')
-    sheet.id = 'plek-style'
+    sheet.id = 'humpback-style'
     document.head.append(sheet)
   }
   // (textContent: the CSS compile.ts wrote, as text, never as markup.)

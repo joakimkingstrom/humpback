@@ -116,7 +116,7 @@ it('suggests the copy to keep, leaves unchecked groups alone, and moves the rest
   fireEvent.click(screen.getByRole('radio', { name: /Keep b\/Intro\.flac/ }))
   expect(screen.getByRole('button', { name: 'Move 2 copies out of the library (39.0 MB)' })).toBe(move)
   fireEvent.click(move)
-  expect(await screen.findByText(/Moving 2 files into \.plekstender-duplicates/)).toBeInTheDocument()
+  expect(await screen.findByText(/Moving 2 files into \.humpback-duplicates/)).toBeInTheDocument()
   const post = fetchMock.mock.calls.find(([r]) => r.url.endsWith('/duplicates/4/apply'))!
   expect(await post[0].clone().json()).toEqual({ remove: [2, 3] })
 })

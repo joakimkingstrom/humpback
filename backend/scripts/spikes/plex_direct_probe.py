@@ -29,8 +29,8 @@ from typing import Any
 
 import httpx
 
-ORIGIN = "https://plekstender.example.com"
-CLIENT = f"plekstender-probe-{uuid.uuid4().hex[:8]}"
+ORIGIN = "https://humpback.example.com"
+CLIENT = f"humpback-probe-{uuid.uuid4().hex[:8]}"
 HEADERS = {
     "Accept": "application/json",
     "X-Plex-Product": "Humpback",

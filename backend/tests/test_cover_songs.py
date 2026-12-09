@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender import cover_songs
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import SongCover
+from humpback import cover_songs
+from humpback.db import get_sessionmaker
+from humpback.db.models import SongCover
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 
@@ -100,7 +100,7 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
 
     async def run() -> int:
         async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-            from plekstender.config import get_settings
+            from humpback.config import get_settings
 
             return await cover_songs.run(db, http, get_settings())
 
@@ -330,7 +330,7 @@ async def test_a_songs_other_versions(
     saved = (await owner.put("/api/admin/cover-songs", json=body, headers=CSRF)).json()
     assert saved["song_versions"] is versions
     async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
-        from plekstender.config import get_settings
+        from humpback.config import get_settings
 
         await cover_songs.run(db, http, get_settings())
     async with get_sessionmaker()() as db:
@@ -608,7 +608,7 @@ async def test_marking_a_cover_by_hand(app: FastAPI, plex: FakePlex) -> None:
 async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakePlex) -> None:
     """An artist's covers include the songs on their albums that credit someone with them
     (Plex's track artist: "Radiohead & Friends"), as album pages show them."""
-    from plekstender.sync.parse import normalise_artist
+    from humpback.sync.parse import normalise_artist
     from tests.fakes import _track
 
     guest = _track(3090, "Guest Song", 200, 100, 13, 10)
@@ -657,8 +657,8 @@ def performs(work_title: str, *attributes: str) -> dict[str, Any]:
 async def test_cover_songs_from_musicbrainz(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender import musicbrainz
-    from plekstender.config import get_settings
+    from humpback import musicbrainz
+    from humpback.config import get_settings
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     musicbrainz.clear_cache()
@@ -711,7 +711,7 @@ async def test_cover_songs_from_musicbrainz(
     plex.router.route(host="musicbrainz.org").mock(side_effect=mb)
     owner, sid = await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
-        from plekstender.db.models import MediaFile, User, UserServer
+        from humpback.db.models import MediaFile, User, UserServer
 
         user_id = await db.scalar(select(User.id).where(User.username == "owner"))
         us = await db.scalar(select(UserServer).where(UserServer.user_id == user_id))
@@ -768,7 +768,7 @@ async def test_cover_songs_from_musicbrainz(
 def test_original_artist_tag_in_every_format(tmp_path: Path) -> None:
     from mutagen.id3 import ID3
 
-    from plekstender.tags import keys
+    from humpback.tags import keys
     from tests.test_files import make_audio
 
     for fmt, name in (("mp3", "a.mp3"), ("m4a", "a.m4a"), ("flac", "a.flac")):
@@ -786,7 +786,7 @@ def test_original_artist_tag_in_every_format(tmp_path: Path) -> None:
 async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     from mutagen.flac import FLAC
 
-    from plekstender.worker import apply_tag_changes, scan_music_files
+    from humpback.worker import apply_tag_changes, scan_music_files
     from tests.test_files import make_audio, tag_flac
 
     root = tmp_path / "music"

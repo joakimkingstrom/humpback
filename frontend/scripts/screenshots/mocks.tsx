@@ -3,14 +3,14 @@
  * artists, albums and tracks with cartoon covers (music.ts), so no one's real library or
  * artwork is shown.
  * Loaded by index.html; shoot.mjs drives it. Nothing here is part of the app. The demo
- * (demo/, demo.plekstender.com) runs on it too (`PLEK_DEMO`): there, tracks really play (a
+ * (demo/, demo.plekstender.com) runs on it too (`HUMPBACK_DEMO`): there, tracks really play (a
  * silent file of each one's length, so time moves on), what's changed is kept for the visit,
  * and the address opened is the page shown.
  */
 import { exploreRoutes, liveSettings, moved, overviewTotals } from './explore'
 import { ALBUMS as MUSIC, ARTISTS, LYRICS, drawnCover } from './music'
 
-const DEMO = Boolean((globalThis as { PLEK_DEMO?: boolean }).PLEK_DEMO)
+const DEMO = Boolean((globalThis as { HUMPBACK_DEMO?: boolean }).HUMPBACK_DEMO)
 
 const PAL = [
   ['#e8794a', '#5b1d3c'],
@@ -990,7 +990,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     return new Response(JSON.stringify(body ?? {}), { status: 200, headers: { 'Content-Type': 'application/json' } })
   return new Response(JSON.stringify({ detail: 'mocked away' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
 }
-localStorage.setItem('plekstender-play-mode', '1')
+localStorage.setItem('humpback-play-mode', '1')
 if (DEMO) {
   // The page asked for (the site sends every address here), Play's home at the top.
   if (location.pathname === '/' || !/^\/(play|library|settings|history|gigs|profile)/.test(location.pathname))

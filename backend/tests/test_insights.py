@@ -9,11 +9,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Tag, UserItemState
-from plekstender.history.lastfm import Scrobble
-from plekstender.history.listen_counts import refresh_listen_counts
-from plekstender.history.store import insert_listens, scrobble_row
+from humpback.db import get_sessionmaker
+from humpback.db.models import Tag, UserItemState
+from humpback.history.lastfm import Scrobble
+from humpback.history.listen_counts import refresh_listen_counts
+from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlists import keys, preview
 from tests.test_sync import owner_with_library
@@ -208,9 +208,9 @@ async def test_rediscover_and_forgotten_playlist(app: FastAPI, plex: FakePlex) -
 
 async def test_gigs_on_this_day(app: FastAPI, plex: FakePlex) -> None:
     """Gigs you went to on today's date in earlier years, with or without plays that day."""
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import Gig, User
-    from plekstender.history.insights import gigs_on_this_day
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import Gig, User
+    from humpback.history.insights import gigs_on_this_day
 
     owner, sid = await owner_with_library(app, plex)
     user_id = (await owner.get("/api/auth/me")).json()["id"]

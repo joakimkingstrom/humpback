@@ -43,5 +43,5 @@
     return rows.findIndex((r) => !r.gap && r.line === cur)
   }
 
-  root.plekKaraoke = { lineAt, filled, karaokeAt, singRows, singRowAt }
+  root.humpbackKaraoke = { lineAt, filled, karaokeAt, singRows, singRowAt }
 })(globalThis)

@@ -2,7 +2,7 @@
 
 Plex answers two things for the DJs: which tracks sound most like one, and which lie on the
 way from one track to another (its sonic path). Our own analysis can answer both from the
-numbers it keeps for every track (plekstender.sonic_file). Where a track hasn't been
+numbers it keeps for every track (humpback.sonic_file). Where a track hasn't been
 analysed yet, there's nothing to go by, and the DJ asks Plex as before.
 """
 
@@ -15,8 +15,8 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file
-from plekstender.db.models import Track, TrackAnalysis
+from humpback import sonic_file
+from humpback.db.models import Track, TrackAnalysis
 
 # The numbers made for "sounds alike" (the ones the likeness rounds judge by default).
 KIND = "effnet_track"

@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from plek_sonic import benchmark, cli, instruments, search, store
-from plek_sonic.analyse import analyse_folder, music_files
+from humpback_sonic import benchmark, cli, instruments, search, store
+from humpback_sonic.analyse import analyse_folder, music_files
 
 from .conftest import FakeAnalyser, tone, write_flac
 
@@ -266,9 +266,9 @@ def test_watching_looks_again_and_says_only_what_is_new(
 
 @pytest.mark.models
 def test_the_real_models_on_a_made_up_sound(tmp_path: Path) -> None:
-    """Only with PLEK_SONIC_TEST_MODELS=1: downloads about 90 MB the first time."""
-    if not os.environ.get("PLEK_SONIC_TEST_MODELS"):
-        pytest.skip("set PLEK_SONIC_TEST_MODELS=1 to run")
+    """Only with HUMPBACK_SONIC_TEST_MODELS=1: downloads about 90 MB the first time."""
+    if not os.environ.get("HUMPBACK_SONIC_TEST_MODELS"):
+        pytest.skip("set HUMPBACK_SONIC_TEST_MODELS=1 to run")
     music = tmp_path / "music"
     music.mkdir()
     write_flac(music / "a.flac", tone(440, 25, 44100))
@@ -308,13 +308,13 @@ def test_levels_go_up_and_never_down(music: Path, tmp_path: Path, analyser: Fake
     assert run(music, db, analyser).analysed == 2 and _levels(db) == {"thorough": 2}
     assert run(music, db, analyser, level="good").analysed == 0
     with pytest.raises(ValueError, match="no such level"):
-        from plek_sonic.analyse import analyse_file
+        from humpback_sonic.analyse import analyse_file
 
         analyse_file(music / "Artist" / "Album" / "01 A.flac", analyser, "sloppy")  # type: ignore[arg-type]
 
 
 def test_good_keeps_a_row_for_every_ten_seconds(tmp_path: Path, analyser: FakeAnalyser) -> None:
-    from plek_sonic.analyse import analyse_file
+    from humpback_sonic.analyse import analyse_file
 
     write_flac(tmp_path / "long.flac", tone(440, 47, 44100))
     thorough = analyse_file(tmp_path / "long.flac", analyser)  # type: ignore[arg-type]
@@ -328,7 +328,7 @@ def test_good_keeps_a_row_for_every_ten_seconds(tmp_path: Path, analyser: FakeAn
 def test_the_loudest_part_of_a_long_track_at_the_quick_level(
     tmp_path: Path, analyser: FakeAnalyser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plek_sonic import analyse, audio
+    from humpback_sonic import analyse, audio
 
     monkeypatch.setattr(analyse, "QUICK_SECONDS", 4.0)
     monkeypatch.setattr(audio, "EXCERPT_MARGIN_S", 2.0)
@@ -460,7 +460,7 @@ def test_quick_first_and_the_settings_file(
         return analyse_folder(*a, **k | {"analyser": analyser})  # type: ignore[arg-type]
 
     monkeypatch.setattr(cli, "analyse_folder", stand_in)
-    monkeypatch.setenv("PLEK_SONIC_JOBS", "2")
+    monkeypatch.setenv("HUMPBACK_SONIC_JOBS", "2")
     # Everything quickly, then thoroughly, in one go.
     assert cli.main(["--db", str(db), "analyse", str(music), "--quiet", "--quick-first"]) == 0
     out = capsys.readouterr().out

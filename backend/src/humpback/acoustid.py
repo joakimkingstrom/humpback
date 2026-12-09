@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from plekstender import __version__, shared
+from humpback import __version__, shared
 
 USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 INTERVAL = 0.34  # seconds between lookups (AcoustID's limit is 3 a second)

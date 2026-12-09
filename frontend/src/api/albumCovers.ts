@@ -98,7 +98,7 @@ export function useCoverPreview(serverId: number, key: number, source: SourceSpe
         const res = await fetch(`/api/servers/${serverId}/artwork/albums/${key}/preview`, {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'content-type': 'application/json', 'X-Plekstender': '1' },
+          headers: { 'content-type': 'application/json', 'X-Humpback': '1' },
           body,
         })
         if (!res.ok) {

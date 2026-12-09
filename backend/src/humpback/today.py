@@ -30,8 +30,8 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import musicbrainz
-from plekstender.db.models import (
+from humpback import musicbrainz
+from humpback.db.models import (
     Artist,
     ArtistDay,
     ArtistDayCheck,
@@ -40,7 +40,7 @@ from plekstender.db.models import (
     TodayPage,
     User,
 )
-from plekstender.sync.parse import normalise_artist
+from humpback.sync.parse import normalise_artist
 
 log = logging.getLogger(__name__)
 

@@ -8,12 +8,12 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.history import listenbrainz_send
-from plekstender.history.lastfm import Scrobble
-from plekstender.history.listenbrainz_send import run_listenbrainz_send
-from plekstender.history.store import insert_listens, scrobble_row
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.history import listenbrainz_send
+from humpback.history.lastfm import Scrobble
+from humpback.history.listenbrainz_send import run_listenbrainz_send
+from humpback.history.store import insert_listens, scrobble_row
 from tests.fakes import CSRF, FakeListenBrainz, FakePlex
 from tests.test_listenbrainz import connect_listenbrainz
 from tests.test_sync import owner_with_library

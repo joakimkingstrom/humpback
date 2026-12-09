@@ -6,8 +6,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from plekstender.db.models import Gig
-from plekstender.sync.parse import fold, normalise_artist
+from humpback.db.models import Gig
+from humpback.sync.parse import fold, normalise_artist
 
 
 @dataclass

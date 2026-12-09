@@ -43,8 +43,8 @@ async def test_scrobbled_not_in_the_library(app: FastAPI, plex: FakePlex) -> Non
 async def test_hide_link_and_clear(app: FastAPI, plex: FakePlex) -> None:
     from sqlalchemy import text
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.history.listen_counts import refresh_listen_counts
+    from humpback.db import get_sessionmaker
+    from humpback.history.listen_counts import refresh_listen_counts
     from tests.fakes import CSRF
 
     owner, sid = await owner_with_library(app, plex)

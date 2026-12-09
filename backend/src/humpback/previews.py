@@ -24,11 +24,11 @@ import httpx
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import disk_cache
-from plekstender.config import Settings
-from plekstender.db.models import Track, TrackIntro
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
+from humpback import disk_cache
+from humpback.config import Settings
+from humpback.db.models import Track, TrackIntro
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 

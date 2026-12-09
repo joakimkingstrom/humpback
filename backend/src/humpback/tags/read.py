@@ -9,7 +9,7 @@ from mutagen.flac import FLAC
 from mutagen.id3 import ID3
 from mutagen.mp4 import MP4
 
-from plekstender.tags.keys import open_easy  # also registers the extra keys
+from humpback.tags.keys import open_easy  # also registers the extra keys
 
 AUDIO_EXTENSIONS = {
     ".flac", ".mp3", ".m4a", ".mp4", ".aac", ".alac", ".ogg", ".oga", ".opus",

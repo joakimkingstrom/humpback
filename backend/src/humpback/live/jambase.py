@@ -15,8 +15,8 @@ from typing import Any
 
 import httpx
 
-from plekstender import __version__
-from plekstender.live.events import Event, Performer, prices
+from humpback import __version__
+from humpback.live.events import Event, Performer, prices
 
 USER_AGENT = f"Humpback/{__version__} (self-hosted music library tool)"
 TIMEOUT = 30.0

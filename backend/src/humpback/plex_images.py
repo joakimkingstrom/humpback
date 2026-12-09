@@ -13,9 +13,9 @@ import re
 import time
 from pathlib import Path
 
-from plekstender import disk_cache
-from plekstender.config import Settings
-from plekstender.plex.server import PlexServerClient
+from humpback import disk_cache
+from humpback.config import Settings
+from humpback.plex.server import PlexServerClient
 
 log = logging.getLogger(__name__)
 

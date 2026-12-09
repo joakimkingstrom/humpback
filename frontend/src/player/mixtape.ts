@@ -4,7 +4,7 @@ import type { Schemas } from '../api/client'
  * Mix tapes and burned CDs (as in the Play mockup): made from a playlist, as many tracks as
  * a 90-minute cassette (45 minutes a side, side A filled first) or a 74-minute CD-R holds;
  * written on by hand, in the colours picked. The same rules as the server's
- * (plekstender.sharing), and the look's choices, named here in one place.
+ * (humpback.sharing), and the look's choices, named here in one place.
  */
 
 export type MixKind = 'tape' | 'cd'

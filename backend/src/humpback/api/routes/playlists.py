@@ -12,11 +12,11 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select
 
-from plekstender import tidal
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback import tidal
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     PlaylistAddIn,
     PlaylistDetail,
     PlaylistImportIn,
@@ -36,12 +36,12 @@ from plekstender.api.schemas import (
     SeedTrack,
     SpotifyImportIn,
 )
-from plekstender.db.instance import get_spotify_app, get_tidal_client
-from plekstender.db.models import Album, Artist, Playlist, Track, UserServer
-from plekstender.library.queries import visible
-from plekstender.playlists import builder, images, imports, spotify
-from plekstender.playlists.definition import Definition
-from plekstender.playlists.service import (
+from humpback.db.instance import get_spotify_app, get_tidal_client
+from humpback.db.models import Album, Artist, Playlist, Track, UserServer
+from humpback.library.queries import visible
+from humpback.playlists import builder, images, imports, spotify
+from humpback.playlists.definition import Definition
+from humpback.playlists.service import (
     BATCH,
     PlaylistError,
     _client,
@@ -51,8 +51,8 @@ from plekstender.playlists.service import (
     summarise,
     utcnow,
 )
-from plekstender.plex.tv import PlexError
-from plekstender.worker import ACTIVE, enqueue_playlist_build
+from humpback.plex.tv import PlexError
+from humpback.worker import ACTIVE, enqueue_playlist_build
 
 router = APIRouter(prefix="/api/servers/{server_id}/playlists", tags=["playlists"])
 

@@ -8,7 +8,7 @@ from typing import Any
 import httpcore
 import pytest
 
-from plekstender.artwork import fetch as fetch_mod
+from humpback.artwork import fetch as fetch_mod
 
 
 class Recorder(httpcore.AsyncNetworkBackend):

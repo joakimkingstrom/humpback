@@ -1,7 +1,7 @@
 """playlist images
 
 Presets for playlist images, per server (made by its owner), and each playlist's choice of
-image (plekstender.playlists.artwork, plekstender.playlists.images).
+image (humpback.playlists.artwork, humpback.playlists.images).
 
 Revision ID: 8d2e4b6a1c93
 Revises: 6a1f3c9e2b47

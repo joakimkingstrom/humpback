@@ -1,6 +1,6 @@
 """Duplicate music files (server owners): found by a worker job (same recording, compared
 by sound), then the extra copies moved out of the library as one edit (undo moves them
-back). See plekstender.tags.duplicates."""
+back). See humpback.tags.duplicates."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from dataclasses import asdict
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import _editable, _queue, _scan_out
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import _editable, _queue, _scan_out
+from humpback.api.schemas import (
     AlbumSoundOut,
     DupeGroupOut,
     DuplicatesApplyIn,
@@ -22,10 +22,10 @@ from plekstender.api.schemas import (
     SoundQualityOut,
     TagChangeSetOut,
 )
-from plekstender.db.models import FileScan, PlexServer, TagChange, TagChangeSet
-from plekstender.tags import sound_quality as quality
-from plekstender.tags.duplicates import TRASH, DuplicatesError, moves_for
-from plekstender.worker import enqueue_duplicates
+from humpback.db.models import FileScan, PlexServer, TagChange, TagChangeSet
+from humpback.tags import sound_quality as quality
+from humpback.tags.duplicates import TRASH, DuplicatesError, moves_for
+from humpback.worker import enqueue_duplicates
 
 router = APIRouter(prefix="/api/servers/{server_id}/files/duplicates", tags=["files"])
 # A check older than this is done again before moving anything.

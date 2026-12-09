@@ -11,10 +11,10 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, insert, or_, select
 
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import _editable, _queue, _sets_out
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import _editable, _queue, _sets_out
+from humpback.api.schemas import (
     AlbumArtworkOut,
     ArtworkSummaryOut,
     EmbedCoverIn,
@@ -24,9 +24,9 @@ from plekstender.api.schemas import (
     ShrinkCoversIn,
     TagChangeSetOut,
 )
-from plekstender.db.models import Album, FolderImage, MediaFile, TagChange, TagChangeSet, Track
-from plekstender.tags.pictures import EMBEDDABLE, MAX_BYTES, MAX_PX, needs_shrinking, thumbnail_path
-from plekstender.worker import enqueue_tag_changes
+from humpback.db.models import Album, FolderImage, MediaFile, TagChange, TagChangeSet, Track
+from humpback.tags.pictures import EMBEDDABLE, MAX_BYTES, MAX_PX, needs_shrinking, thumbnail_path
+from humpback.worker import enqueue_tag_changes
 
 router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
 

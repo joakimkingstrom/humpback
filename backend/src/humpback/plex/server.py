@@ -13,12 +13,12 @@ import httpx
 from PIL import ImageFile
 from pydantic import BaseModel, Field
 
-from plekstender.config import Settings
-from plekstender.plex.tv import Connection, PlexAuthError, PlexError, Resource, plex_headers
-from plekstender.security.crypto import TokenCipher, token_cipher
+from humpback.config import Settings
+from humpback.plex.tv import Connection, PlexAuthError, PlexError, Resource, plex_headers
+from humpback.security.crypto import TokenCipher, token_cipher
 
 if TYPE_CHECKING:
-    from plekstender.db.models import UserServer
+    from humpback.db.models import UserServer
 
 log = logging.getLogger(__name__)
 
@@ -691,9 +691,9 @@ def client_for(
     """A client for a person's connection to a Plex server, with their own token. Raises
     DecryptionError if the token can't be read (APP_SECRET_KEY changed): the server has to
     be connected again. For a library of Humpback's own there's no Plex to talk to: what
-    stands in for it (plekstender.own_client)."""
+    stands in for it (humpback.own_client)."""
     if us.connection_kind == "own":
-        from plekstender.own_client import OwnClient
+        from humpback.own_client import OwnClient
 
         return OwnClient(settings, http, us.server_id, us.user_id)
     token = (cipher or token_cipher(settings)).decrypt(

@@ -1,17 +1,17 @@
-name: plekstender
+name: humpback
 
 # The three services that run the Humpback image (db-init, frontend, worker) use the
-# published one: `latest` unless PLEKSTENDER_IMAGE in .env names another (see .env.example).
-# It's updated by `docker compose pull`, or on every `up` with PLEKSTENDER_PULL_POLICY=always.
+# published one: `latest` unless HUMPBACK_IMAGE in .env names another (see .env.example).
+# It's updated by `docker compose pull`, or on every `up` with HUMPBACK_PULL_POLICY=always.
 
 services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-plekstender}
+      POSTGRES_USER: ${POSTGRES_USER:-humpback}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-plekstender}
+      POSTGRES_DB: ${POSTGRES_DB:-humpback}
     # Postgres's own defaults are for a very small machine with spinning disks. These suit
     # one with 2 GB of memory or more and an SSD; each can be changed in .env (see
     # .env.example), for example more memory for a large library.
@@ -38,14 +38,14 @@ services:
 
   # Applies database migrations, then exits. The app services wait for it.
   db-init:
-    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
-    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
+    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
     restart: "no"
     env_file: .env
     environment:
       POSTGRES_HOST: db
       TZ: ${TZ:-UTC}
-    command: ["plekstender", "migrate"]
+    command: ["humpback", "migrate"]
     read_only: true
     tmpfs:
       - /tmp
@@ -63,14 +63,14 @@ services:
 
   # Web app: serves the API under /api and the frontend for everything else.
   frontend:
-    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
-    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
+    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
     restart: unless-stopped
     env_file: .env
     environment:
       POSTGRES_HOST: db
       TZ: ${TZ:-UTC}
-    command: ["plekstender", "web"]
+    command: ["humpback", "web"]
     read_only: true
     tmpfs:
       - /tmp
@@ -79,9 +79,9 @@ services:
     security_opt:
       - no-new-privileges:true
     # Published on every interface by default; behind a reverse proxy on this host, set
-    # PLEKSTENDER_LISTEN=127.0.0.1:8080 so only the proxy can reach it.
+    # HUMPBACK_LISTEN=127.0.0.1:8080 so only the proxy can reach it.
     ports:
-      - "${PLEKSTENDER_LISTEN:-${PLEKSTENDER_PORT:-8080}}:8080"
+      - "${HUMPBACK_LISTEN:-${HUMPBACK_PORT:-8080}}:8080"
     networks:
       - db
       - default
@@ -97,28 +97,28 @@ services:
       db-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "plekstender", "healthcheck", "web"]
+      test: ["CMD", "humpback", "healthcheck", "web"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
     labels:
       - "traefik.enable=${TRAEFIK_ENABLE:-false}"
-      - "traefik.http.routers.plekstender.rule=Host(`${PLEKSTENDER_HOST:-plekstender.localhost}`)"
-      - "traefik.http.routers.plekstender.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.plekstender.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
-      - "traefik.http.services.plekstender.loadbalancer.server.port=8080"
+      - "traefik.http.routers.humpback.rule=Host(`${HUMPBACK_HOST:-humpback.localhost}`)"
+      - "traefik.http.routers.humpback.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.humpback.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.services.humpback.loadbalancer.server.port=8080"
 
   # Background jobs (library sync, bulk artwork, playlist refreshes...).
   worker:
-    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
-    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
+    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
     restart: unless-stopped
     env_file: .env
     environment:
       POSTGRES_HOST: db
       TZ: ${TZ:-UTC}
-    command: ["plekstender", "worker"]
+    command: ["humpback", "worker"]
     read_only: true
     tmpfs:
       - /tmp
@@ -145,7 +145,7 @@ services:
       db-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "plekstender", "healthcheck", "worker"]
+      test: ["CMD", "humpback", "healthcheck", "worker"]
       interval: 60s
       timeout: 10s
       retries: 3
@@ -157,14 +157,14 @@ services:
   # way out to the internet). It only answers requests the web app signed, so of .env it's
   # given APP_SECRET_KEY alone: not the database's password or any service's key.
   media:
-    image: ${PLEKSTENDER_IMAGE:-ghcr.io/joakimkingstrom/plekstender:latest}
-    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    image: ${HUMPBACK_IMAGE:-ghcr.io/joakimkingstrom/humpback:latest}
+    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
     restart: unless-stopped
     environment:
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       TZ: ${TZ:-UTC}
-    command: ["plekstender", "media"]
+    command: ["humpback", "media"]
     read_only: true
     tmpfs:
       - /tmp
@@ -177,32 +177,32 @@ services:
     volumes:
       - ${MUSIC_MOUNT:-no-music}:/music:ro
     healthcheck:
-      test: ["CMD", "plekstender", "healthcheck", "media"]
+      test: ["CMD", "humpback", "healthcheck", "media"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
 
-  # Optional: sonic analysis of the music folder (plek-sonic, in analyser/), in a container of
+  # Optional: sonic analysis of the music folder (humpback-sonic, in analyser/), in a container of
   # its own: `docker compose --profile sonic up -d`, or COMPOSE_PROFILES=sonic in .env. Needs
   # MUSIC_MOUNT, which it only reads. The first run looks through the folder, downloads its
   # models (90 MB, and 500 MB more for the instruments' words) and takes days for a large
   # library; after that it looks for new music every hour. It never talks to Humpback or
   # the database: it writes one file, /sonic/sonic.db, which the worker reads every hour.
   sonic:
-    image: ${PLEK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/plek-sonic:latest}
-    pull_policy: ${PLEKSTENDER_PULL_POLICY:-missing}
+    image: ${HUMPBACK_SONIC_IMAGE:-ghcr.io/joakimkingstrom/humpback-sonic:latest}
+    pull_policy: ${HUMPBACK_PULL_POLICY:-missing}
     profiles: ["sonic"]
     restart: unless-stopped
     environment:
       TZ: ${TZ:-UTC}
       # Tracks analysed at once (a core and about a gigabyte of memory each): half the
       # machine's cores unless set, or fewer when memory is short.
-      PLEK_SONIC_JOBS: ${SONIC_JOBS:-}
+      HUMPBACK_SONIC_JOBS: ${SONIC_JOBS:-}
       # How much of each track is heard: quick, good or thorough (thorough unless set), and
       # whether everything gets the quick level first. See analyser/README.md.
-      PLEK_SONIC_LEVEL: ${SONIC_LEVEL:-}
-      PLEK_SONIC_QUICK_FIRST: ${SONIC_QUICK_FIRST:-}
+      HUMPBACK_SONIC_LEVEL: ${SONIC_LEVEL:-}
+      HUMPBACK_SONIC_QUICK_FIRST: ${SONIC_QUICK_FIRST:-}
     read_only: true
     tmpfs:
       - /tmp
@@ -258,13 +258,13 @@ services:
     image: tailscale/tailscale:stable
     profiles: ["tailscale"]
     restart: unless-stopped
-    hostname: ${TAILSCALE_HOSTNAME:-plekstender}
+    hostname: ${TAILSCALE_HOSTNAME:-humpback}
     # As Humpback's user (uid 1000): tailscaled lets its own user change it, so the web app
     # can disconnect, connect and sign it out. Its state is in the folder it shares with the
     # web app (owned by that user), and a restart doesn't sign it in again (TS_AUTH_ONCE).
     user: "1000:1000"
     environment:
-      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-plekstender}
+      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-humpback}
       TS_AUTHKEY: ${TAILSCALE_AUTHKEY:-}
       TS_AUTH_ONCE: "true"
       TS_STATE_DIR: /config/state
@@ -286,7 +286,7 @@ services:
 
   # Optional reverse proxy with Let's Encrypt, for setups without one:
   # `docker compose --profile traefik up -d`, or COMPOSE_PROFILES=traefik in .env (and set
-  # PLEKSTENDER_HOST, TRAEFIK_ACME_EMAIL).
+  # HUMPBACK_HOST, TRAEFIK_ACME_EMAIL).
   # It only serves Humpback, so it's told the route in a file (traefik-routes, below)
   # instead of being given the Docker socket to discover containers.
   # Already run Traefik? See compose.override.example.yaml instead.
@@ -316,19 +316,19 @@ services:
       - no-new-privileges:true
 
 configs:
-  # The bundled Traefik's one route: PLEKSTENDER_HOST to the web app, over https.
+  # The bundled Traefik's one route: HUMPBACK_HOST to the web app, over https.
   traefik-routes:
     content: |
       http:
         routers:
-          plekstender:
-            rule: Host(`${PLEKSTENDER_HOST:-plekstender.localhost}`)
+          humpback:
+            rule: Host(`${HUMPBACK_HOST:-humpback.localhost}`)
             entryPoints: [websecure]
-            service: plekstender
+            service: humpback
             tls:
               certResolver: letsencrypt
         services:
-          plekstender:
+          humpback:
             loadBalancer:
               servers:
                 - url: http://frontend:8080

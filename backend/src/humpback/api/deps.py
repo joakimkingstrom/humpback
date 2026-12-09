@@ -8,12 +8,12 @@ import httpx
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.auth.sessions import SESSION_COOKIE, load_session, set_session_cookie
-from plekstender.config import Settings, get_settings
-from plekstender.db import get_db
-from plekstender.db.models import User
-from plekstender.plex.tv import PlexTvClient
-from plekstender.security.crypto import Signer, TokenCipher, token_cipher
+from humpback.auth.sessions import SESSION_COOKIE, load_session, set_session_cookie
+from humpback.config import Settings, get_settings
+from humpback.db import get_db
+from humpback.db.models import User
+from humpback.plex.tv import PlexTvClient
+from humpback.security.crypto import Signer, TokenCipher, token_cipher
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 # The session closes when the handler returns, before the response is sent: a track being

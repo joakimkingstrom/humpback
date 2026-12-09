@@ -7,8 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from plekstender.playlists.definition import Definition
-from plekstender.playlists.images import PlaylistArt
+from humpback.playlists.definition import Definition
+from humpback.playlists.images import PlaylistArt
 
 Schedule = Literal["manual", "daily", "weekly", "monthly"]
 

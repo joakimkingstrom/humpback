@@ -25,13 +25,13 @@ from sqlalchemy import case, delete, or_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import origins
-from plekstender.config import Settings
-from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.db.models import ShareLink, SharePlayStart, ShareVisitor
-from plekstender.history.geo import geo_lookup
-from plekstender.player.transcode import Quality
-from plekstender.security.crypto import TokenCipher, hash_session_token
+from humpback import origins
+from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.db.models import ShareLink, SharePlayStart, ShareVisitor
+from humpback.history.geo import geo_lookup
+from humpback.player.transcode import Quality
+from humpback.security.crypto import TokenCipher, hash_session_token
 
 KEY = "sharing"
 Expiry = Literal["never", "1", "7", "30"]

@@ -57,7 +57,7 @@ class Plex:
                 "X-Plex-Token": token,
                 "Accept": "application/json",
                 "X-Plex-Product": "Humpback spike",
-                "X-Plex-Client-Identifier": "plekstender-spike",
+                "X-Plex-Client-Identifier": "humpback-spike",
             },
             timeout=30,
         )

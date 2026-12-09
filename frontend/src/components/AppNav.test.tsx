@@ -20,7 +20,7 @@ describe('the header’s back, forward and reload', () => {
   afterEach(() => {
     cleanup()
     stop()
-    delete (window as { plekstender?: unknown }).plekstender
+    delete (window as { humpback?: unknown }).humpback
   })
 
   it('aren’t there in a browser (it has its own)', () => {
@@ -38,7 +38,7 @@ describe('the header’s back, forward and reload', () => {
         return () => undefined
       },
     }
-    ;(window as { plekstender?: unknown }).plekstender = { native }
+    ;(window as { humpback?: unknown }).humpback = { native }
     stop = connectAppNavigation(native)
     show()
     act(() => tell({ back: true, forward: false }))

@@ -9,10 +9,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import FolderVideo, MediaFile, PlexServer, User, UserServer
-from plekstender.tags.read import is_video_cover
-from plekstender.tags.scan import scan_videos, video_folder, walk_all
+from humpback.db import get_sessionmaker
+from humpback.db.models import FolderVideo, MediaFile, PlexServer, User, UserServer
+from humpback.tags.read import is_video_cover
+from humpback.tags.scan import scan_videos, video_folder, walk_all
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 
@@ -37,7 +37,7 @@ def test_video_covers_by_name(tmp_path: Path) -> None:
 async def test_video_covers(
     app: FastAPI, plex: FakePlex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
 
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
     owner, sid = await owner_with_library(app, plex)

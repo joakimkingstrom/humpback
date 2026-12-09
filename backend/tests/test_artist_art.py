@@ -8,10 +8,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import set_fanart_api_key
-from plekstender.db.models import Artist
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.instance import set_fanart_api_key
+from humpback.db.models import Artist
 from tests.fakes import FakePlex
 from tests.test_discover import FANART, picture
 from tests.test_sync import owner_with_library
@@ -22,7 +22,7 @@ RADIOHEAD = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
 
 
 async def test_artist_fanart(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender.artwork import fetch as fetch_mod
+    from humpback.artwork import fetch as fetch_mod
 
     async def resolve(host: str) -> list[str]:
         return ["93.184.216.34"]

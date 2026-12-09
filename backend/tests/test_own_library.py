@@ -11,9 +11,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from plekstender import own_library
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import FileScan
+from humpback import own_library
+from humpback.db import get_sessionmaker
+from humpback.db.models import FileScan
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -67,7 +67,7 @@ def folder(tmp_path: Path) -> Path:
 
 async def _scanned(owner: Any) -> dict[str, Any]:
     """What the worker does with the queued scan."""
-    from plekstender.worker import scan_music_files
+    from humpback.worker import scan_music_files
 
     async with get_sessionmaker()() as db:
         queued = list(await db.scalars(select(FileScan.id).where(FileScan.status == "queued")))
@@ -356,8 +356,8 @@ async def test_everyone_sees_it_with_the_covers_from_the_files(
 
 @pytest.mark.db
 async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folder: Path) -> None:
-    from plekstender import sonic
-    from plekstender.worker import capture_connections, schedule_due_syncs
+    from humpback import sonic
+    from humpback.worker import capture_connections, schedule_due_syncs
 
     owner, _ = await owner_with_library(app, plex)
     await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
@@ -435,8 +435,8 @@ async def test_ratings_and_plays_come_over_from_plex(
 
 
 def test_tracks_pair_by_their_files_first() -> None:
-    from plekstender import own_import
-    from plekstender.db.models import PlexServer
+    from humpback import own_import
+    from humpback.db.models import PlexServer
 
     plex = PlexServer(plex_path_prefix="/data/music", local_path_prefix="/music")
     theirs = [

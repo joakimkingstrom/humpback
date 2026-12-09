@@ -9,9 +9,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     DayArtistOut,
     DayGigOut,
     DayTrackOut,
@@ -23,8 +23,8 @@ from plekstender.api.schemas import (
     ShareOut,
     TasteOut,
 )
-from plekstender.history import insights
-from plekstender.history.stats import StatsError, zone
+from humpback.history import insights
+from humpback.history.stats import StatsError, zone
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 

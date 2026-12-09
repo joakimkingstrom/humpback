@@ -7,10 +7,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import text
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     RatedItemOut,
     RatedPage,
     RateItemOut,
@@ -18,10 +18,10 @@ from plekstender.api.schemas import (
     RatingIn,
     RatingOut,
 )
-from plekstender.db.models import UserItemState
-from plekstender.plex.tv import PlexError
-from plekstender.ratings.queue import build_queue
-from plekstender.ratings.service import NotRateable, set_rating, undo_last
+from humpback.db.models import UserItemState
+from humpback.plex.tv import PlexError
+from humpback.ratings.queue import build_queue
+from humpback.ratings.service import NotRateable, set_rating, undo_last
 
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["ratings"])
 

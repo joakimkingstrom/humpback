@@ -16,7 +16,7 @@ export class ApiError extends Error {
 const csrf: Middleware = {
   onRequest({ request }) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
-      request.headers.set('X-Plekstender', '1')
+      request.headers.set('X-Humpback', '1')
     }
     return request
   },
@@ -60,7 +60,7 @@ export async function postRaw<T>(path: string, body: BodyInit, contentType: stri
   const res = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'content-type': contentType, 'X-Plekstender': '1' },
+    headers: { 'content-type': contentType, 'X-Humpback': '1' },
     body,
   })
   const data = await res.json().catch(() => null)

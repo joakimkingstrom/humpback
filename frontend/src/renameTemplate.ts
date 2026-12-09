@@ -1,7 +1,7 @@
 import { DEFAULT_TEMPLATE } from './api/files'
 
 /** The rename template last used (per browser), shared by the album dialog and bulk renames. */
-const STORED = 'plekstender.renameTemplate'
+const STORED = 'humpback.renameTemplate'
 
 export function storedTemplate(): string {
   try {

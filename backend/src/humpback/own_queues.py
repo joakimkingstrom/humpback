@@ -2,11 +2,11 @@
 
 The player's routes ask "the server" for a queue and get back what Plex would send (a
 container of tracks, each with its item id in the queue), so for a library of our own
-(plekstender.own_client) these make the same answers from the database: the queue's order is
+(humpback.own_client) these make the same answers from the database: the queue's order is
 one row (`own_queues`), and each track is described from what the scan and the sonic analysis
 know of it.
 
-A track's level (for loudness levelling) is from plek-sonic's measurement of its loudness: the
+A track's level (for loudness levelling) is from humpback-sonic's measurement of its loudness: the
 gain to ReplayGain's reference, -18 LUFS. An album's is its tracks' loudness together, by
 their lengths. Peaks aren't measured, so nothing here says how far a track can be turned up
 before it clips: the player's limiter catches that.
@@ -23,8 +23,8 @@ from typing import Any
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import own_playlists
-from plekstender.db.models import (
+from humpback import own_playlists
+from humpback.db.models import (
     Album,
     Artist,
     MediaFile,
@@ -33,8 +33,8 @@ from plekstender.db.models import (
     TrackAnalysis,
     UserItemState,
 )
-from plekstender.db.models.base import utcnow
-from plekstender.plex.tv import PlexError
+from humpback.db.models.base import utcnow
+from humpback.plex.tv import PlexError
 
 REFERENCE_LUFS = -18.0
 KEEP_DAYS = 30  # a queue nobody has played from for this long is forgotten

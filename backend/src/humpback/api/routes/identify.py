@@ -9,10 +9,10 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
-from plekstender.api.routes.artwork import owner_server
-from plekstender.api.routes.files import ACTIVE, _editable, _queue, _scan_out
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.routes.artwork import owner_server
+from humpback.api.routes.files import ACTIVE, _editable, _queue, _scan_out
+from humpback.api.schemas import (
     FileScanOut,
     IdentifyApplyIn,
     IdentifyFileChanges,
@@ -28,13 +28,13 @@ from plekstender.api.schemas import (
     UnknownFolder,
     UnknownKind,
 )
-from plekstender.db.instance import get_acoustid_api_key
-from plekstender.db.models import FileScan, MediaFile, TagChange, TagChangeSet, Track
-from plekstender.tags.identify import file_key, find, suggest, values
-from plekstender.tags.mbapply import plan_file
-from plekstender.tags.read import unread_fields
-from plekstender.tags.write import clean
-from plekstender.worker import enqueue_identify
+from humpback.db.instance import get_acoustid_api_key
+from humpback.db.models import FileScan, MediaFile, TagChange, TagChangeSet, Track
+from humpback.tags.identify import file_key, find, suggest, values
+from humpback.tags.mbapply import plan_file
+from humpback.tags.read import unread_fields
+from humpback.tags.write import clean
+from humpback.worker import enqueue_identify
 
 router = APIRouter(prefix="/api/servers/{server_id}/files", tags=["files"])
 LISTED = 200

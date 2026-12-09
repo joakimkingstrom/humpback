@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from plekstender.sync.parse import normalise_artist
+from humpback.sync.parse import normalise_artist
 
 # Between names in a credit. Always a guest or another act: "A feat. B", "A with B", "A vs. B".
 _GUEST = re.compile(

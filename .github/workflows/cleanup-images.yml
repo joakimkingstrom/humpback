@@ -1,6 +1,6 @@
 name: Clean up old images
 
-# Weekly (and by hand): old versions of ghcr.io/<owner>/plekstender out of the registry.
+# Weekly (and by hand): old versions of ghcr.io/<owner>/humpback out of the registry.
 # Every build adds versions (each multi-architecture image is an index plus one untagged image
 # per platform), so they pile up. Kept, always:
 # - `latest`, `stable` and `staging`, and the image of every GitHub release (its version);
@@ -49,7 +49,7 @@ jobs:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ github.token }}
-          package: plekstender
+          package: humpback
           exclude-tags: ${{ steps.keep.outputs.tags }}
           keep-n-tagged: 30
           delete-untagged: true
@@ -63,7 +63,7 @@ jobs:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ github.token }}
-          package: plek-sonic
+          package: humpback-sonic
           exclude-tags: ${{ steps.keep.outputs.tags }}
           keep-n-tagged: 30
           delete-untagged: true

@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from plekstender import kept
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import GameRound
+from humpback import kept
+from humpback.db import get_sessionmaker
+from humpback.db.models import GameRound
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

@@ -66,7 +66,7 @@ export function reportListened(token: string, seconds: number, leaving = false):
     void fetch(`/api/s/${encodeURIComponent(token)}/listened`, {
       method: 'POST',
       keepalive: true,
-      headers: { 'Content-Type': 'application/json', 'X-Plekstender': '1' },
+      headers: { 'Content-Type': 'application/json', 'X-Humpback': '1' },
       body: JSON.stringify({ seconds }),
     }).catch(() => undefined)
     return

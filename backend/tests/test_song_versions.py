@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from plekstender.sync.parse import core_title
+from humpback.sync.parse import core_title
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

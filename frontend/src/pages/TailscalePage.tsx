@@ -95,7 +95,7 @@ export function TailscalePage() {
       <Card title="Tailscale isn’t running">
         <div className="space-y-3 text-sm">
           <p>
-            With Tailscale, Humpback is on your tailnet at <code>https://plekstender.&lt;your tailnet&gt;.ts.net</code>, with a proper HTTPS
+            With Tailscale, Humpback is on your tailnet at <code>https://humpback.&lt;your tailnet&gt;.ts.net</code>, with a proper HTTPS
             certificate (Tailscale gets and renews it; no reverse proxy needed). It runs in Tailscale’s own container, next to Humpback’s:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
@@ -104,7 +104,7 @@ export function TailscalePage() {
             </li>
             <li>
               Optionally, make an auth key (Settings → Keys) and set <code>TAILSCALE_AUTHKEY</code> in <code>.env</code>, so it signs in by
-              itself. <code>TAILSCALE_HOSTNAME</code> changes its name (plekstender).
+              itself. <code>TAILSCALE_HOSTNAME</code> changes its name (humpback).
             </li>
             <li>
               Start it: <code>docker compose --profile tailscale up -d</code>. Then come back here.

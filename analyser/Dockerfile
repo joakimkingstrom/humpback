@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# plek-sonic by itself: the analyser, and nothing of Humpback's server. Built from this
+# humpback-sonic by itself: the analyser, and nothing of Humpback's server. Built from this
 # folder (`docker build analyser`). The models aren't in the image: they're downloaded on the
 # first run into /models, which wants a volume.
 FROM python:3.14-slim
@@ -18,19 +18,19 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
 # The same user as Humpback's image (uid 1000), so the two can share the results' volume.
-RUN useradd --system --uid 1000 --no-create-home --home-dir /app plekstender \
+RUN useradd --system --uid 1000 --no-create-home --home-dir /app humpback \
     && mkdir -p /sonic /models /music \
-    && chown plekstender /sonic /models
+    && chown humpback /sonic /models
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PLEK_SONIC_DB=/sonic/sonic.db \
-    PLEK_SONIC_MODELS=/models
-USER plekstender
+    HUMPBACK_SONIC_DB=/sonic/sonic.db \
+    HUMPBACK_SONIC_MODELS=/models
+USER humpback
 
 # Fail the build if the analyser can't start (a missing library, say).
-RUN plek-sonic --version && python -c "import av, onnxruntime, tokenizers"
+RUN humpback-sonic --version && python -c "import av, onnxruntime, tokenizers"
 
 # Analyse /music, then look again every hour for what's new.
-CMD ["plek-sonic", "watch", "/music"]
+CMD ["humpback-sonic", "watch", "/music"]

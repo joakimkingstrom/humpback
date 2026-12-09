@@ -35,7 +35,7 @@ import { Button } from './ui'
  * per browser.
  */
 
-const UI_KEY = 'plekstender-play-sidebar'
+const UI_KEY = 'humpback-play-sidebar'
 type RowSize = 's' | 'm' | 'l'
 /** `rows`: how big its rows are. (`size` was the sizes before 5 Dec, a step smaller each.) */
 type Ui = { rail: boolean; shut: Record<string, boolean>; rows?: RowSize }

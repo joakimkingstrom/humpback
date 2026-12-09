@@ -1,7 +1,7 @@
 """saved sessions
 
 Sessions saved for later in Play ("Save this session"): what was playing, kept a week
-(plekstender.api.routes.saved_sessions).
+(humpback.api.routes.saved_sessions).
 
 Revision ID: c4a8e2f61d07
 Revises: b7e3d1f8a254

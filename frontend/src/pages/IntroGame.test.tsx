@@ -49,8 +49,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   game = {}
-  localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'swipe', game: true, kind: 'track' }))
-  localStorage.setItem('plekstender.rate.swiped', '1')
+  localStorage.setItem('humpback.rate', JSON.stringify({ layout: 'swipe', game: true, kind: 'track' }))
+  localStorage.setItem('humpback.rate.swiped', '1')
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
     const path = url.pathname
@@ -240,7 +240,7 @@ describe('Guess the intro settings', () => {
 
 describe('Play tracks (while rating)', () => {
   it("plays each card's track as it comes up and prepares the next one", async () => {
-    localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'swipe', autoplay: true, kind: 'album' }))
+    localStorage.setItem('humpback.rate', JSON.stringify({ layout: 'swipe', autoplay: true, kind: 'album' }))
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -263,7 +263,7 @@ describe('Play tracks (while rating)', () => {
 
 describe('Playing tracks from a card', () => {
   it('keeps playing the next cards until stopped', async () => {
-    localStorage.setItem('plekstender.rate', JSON.stringify({ layout: 'swipe', kind: 'track' }))
+    localStorage.setItem('humpback.rate', JSON.stringify({ layout: 'swipe', kind: 'track' }))
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter>
@@ -287,7 +287,7 @@ describe('Playing tracks from a card', () => {
     // Stop: it stays stopped.
     fireEvent.click(screen.getByRole('button', { name: 'Stop Paranoid Android' }))
     expect(await screen.findByRole('button', { name: 'Play a preview of Paranoid Android' })).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem('plekstender.rate')!).autoplay).toBe(false)
+    expect(JSON.parse(localStorage.getItem('humpback.rate')!).autoplay).toBe(false)
   })
 })
 

@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from plekstender.auth import passwords
+from humpback.auth import passwords
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import sign_in
 

@@ -13,8 +13,8 @@ far apart). The Plex DJs, as Plexamp has them:
 
 The tracks come from Plex's sonic analysis (nearest and the sonic path), or from our own
 where the person has chosen that and the track has been analysed
-(plekstender.player.own_ears), and the mirrored
-library, only those the person's own Plex account can see; spread out (plekstender.player.variety):
+(humpback.player.own_ears), and the mirrored
+library, only those the person's own Plex account can see; spread out (humpback.player.variety):
 not always the very closest, what was heard lately less likely, artists already in the queue
 less likely, and hits not overwhelming the rest.
 """
@@ -30,12 +30,12 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.schemas import GuestDj, RadioSong
-from plekstender.db.models import Album, Track, UserItemState, UserServer
-from plekstender.player.own_ears import OwnEars
-from plekstender.player.variety import along, closest, draw, heard_lately, popularity_weight
-from plekstender.plex.server import PlexServerClient
-from plekstender.plex.tv import PlexError
+from humpback.api.schemas import GuestDj, RadioSong
+from humpback.db.models import Album, Track, UserItemState, UserServer
+from humpback.player.own_ears import OwnEars
+from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
+from humpback.plex.server import PlexServerClient
+from humpback.plex.tv import PlexError
 
 FREEZE = 2  # tracks like each one, for freeze
 STRETCH_MOST = 3  # tracks on a stretch's path

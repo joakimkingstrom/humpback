@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import (
+from humpback import (
     sonic,
     sonic_dials,
     sonic_file,
@@ -23,8 +23,8 @@ from plekstender import (
     sonic_rounds,
     sonic_tracks,
 )
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, FakePlex
 from tests.test_sonic_file import SOUNDS, _folder, results_file
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in

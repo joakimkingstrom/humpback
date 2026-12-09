@@ -7,7 +7,7 @@ numbers as the library's items (`own_items`), so nothing mistakes a playlist for
 Its image is a file under DATA_DIR (`own-playlists/<key>.jpg`), at the path Plex would
 have it at (`/playlists/<key>/composite/<when it changed>`).
 
-The own library's client (plekstender.own_client) answers the playlist calls from these, in
+The own library's client (humpback.own_client) answers the playlist calls from these, in
 the shapes Plex answers in.
 """
 
@@ -20,9 +20,9 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import OwnItem, OwnPlaylist, Track
-from plekstender.db.models.base import utcnow
-from plekstender.plex.tv import PlexError
+from humpback.db.models import OwnItem, OwnPlaylist, Track
+from humpback.db.models.base import utcnow
+from humpback.plex.tv import PlexError
 
 
 def poster_path(data_dir: Path, key: int) -> Path:

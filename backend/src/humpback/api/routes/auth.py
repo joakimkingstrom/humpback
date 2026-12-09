@@ -9,8 +9,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select, text
 
-from plekstender import origins
-from plekstender.api.deps import (
+from humpback import origins
+from humpback.api.deps import (
     CipherDep,
     DbDep,
     PlexTvDep,
@@ -18,8 +18,8 @@ from plekstender.api.deps import (
     SignerDep,
     UserDep,
 )
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.schemas import (
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
     AccountIn,
     InviteStateOut,
     LoginIn,
@@ -34,9 +34,9 @@ from plekstender.api.schemas import (
     SetupOut,
     UserOut,
 )
-from plekstender.auth import invites, passwords, setup
-from plekstender.auth.access import AccessDecision, decide_access, decide_bootstrap
-from plekstender.auth.sessions import (
+from humpback.auth import invites, passwords, setup
+from humpback.auth.access import AccessDecision, decide_access, decide_bootstrap
+from humpback.auth.sessions import (
     PIN_COOKIE,
     SESSION_COOKIE,
     clear_session_cookie,
@@ -44,9 +44,9 @@ from plekstender.auth.sessions import (
     delete_session,
     set_session_cookie,
 )
-from plekstender.config import AccessMode
-from plekstender.db.instance import get_access_settings
-from plekstender.db.models import (
+from humpback.config import AccessMode
+from humpback.db.instance import get_access_settings
+from humpback.db.models import (
     Gig,
     Listen,
     PlexServer,
@@ -55,8 +55,8 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
-from plekstender.plex.tv import PlexAccount, PlexError, PlexTvClient
-from plekstender.security.crypto import hash_session_token
+from humpback.plex.tv import PlexAccount, PlexError, PlexTvClient
+from humpback.security.crypto import hash_session_token
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])

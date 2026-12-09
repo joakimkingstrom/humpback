@@ -17,9 +17,9 @@ from sqlalchemy import Text, and_, case, func, literal, or_, select, update
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import (
+from humpback.api.routes.tracks import LYRICS_OF, _covers_filter, _has_lyrics
+from humpback.db import get_sessionmaker
+from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
@@ -31,10 +31,10 @@ from plekstender.db.models import (
     UserItemState,
     UserServer,
 )
-from plekstender.library.queries import VARIOUS, like_pattern, plays_of, visible
-from plekstender.sync.parse import core_title, normalise_artist
-from plekstender.sync.runner import RELEASE_TYPE
-from plekstender.tags.read import LYRICS_READER
+from humpback.library.queries import VARIOUS, like_pattern, plays_of, visible
+from humpback.sync.parse import core_title, normalise_artist
+from humpback.sync.runner import RELEASE_TYPE
+from humpback.tags.read import LYRICS_READER
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

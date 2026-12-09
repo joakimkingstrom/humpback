@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from plekstender.config import get_settings
+from humpback.config import get_settings
 
 _statement_timeout_s = 0
 _processes = 1

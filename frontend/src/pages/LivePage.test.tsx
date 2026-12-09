@@ -145,7 +145,11 @@ beforeEach(() => {
       case '/api/live/calendar':
         if (request?.method === 'POST') {
           calendarMade = '2026-11-23T10:00:00Z'
-          return json({ exists: true, created_at: calendarMade, url: 'https://plek.example/api/live/calendar/secret-token-1234567890.ics' })
+          return json({
+            exists: true,
+            created_at: calendarMade,
+            url: 'https://humpback.example/api/live/calendar/secret-token-1234567890.ics',
+          })
         }
         return json({ exists: calendarMade !== null, created_at: calendarMade, url: null })
       case '/api/live/feeds':
@@ -339,11 +343,11 @@ describe('LivePage', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Make calendar address' }))
     expect(await screen.findByRole('textbox', { name: 'Calendar address' })).toHaveValue(
-      'https://plek.example/api/live/calendar/secret-token-1234567890.ics',
+      'https://humpback.example/api/live/calendar/secret-token-1234567890.ics',
     )
     expect(screen.getByRole('link', { name: 'Subscribe' })).toHaveAttribute(
       'href',
-      'webcal://plek.example/api/live/calendar/secret-token-1234567890.ics',
+      'webcal://humpback.example/api/live/calendar/secret-token-1234567890.ics',
     )
     expect(screen.getByText(/only shown this once/)).toBeInTheDocument()
   })

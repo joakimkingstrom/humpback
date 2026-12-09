@@ -12,10 +12,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender import disk_cache, plex_images
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer
+from humpback import disk_cache, plex_images
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexServer
 from tests.fakes import FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 

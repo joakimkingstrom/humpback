@@ -11,9 +11,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text, update
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import (
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import (
     Album,
     ItemTag,
     MediaFile,
@@ -24,9 +24,9 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.playlists.service import build
-from plekstender.tags.read import LYRICS_READER
-from plekstender.worker import schedule_due_playlists
+from humpback.playlists.service import build
+from humpback.tags.read import LYRICS_READER
+from humpback.worker import schedule_due_playlists
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import owner_with_library
 

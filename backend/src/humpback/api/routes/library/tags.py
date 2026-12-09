@@ -8,12 +8,12 @@ from fastapi import HTTPException, Query, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library.base import artist_summary, router
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import TagAlbum, TagDetail, TagOut
-from plekstender.db.models import Album, Artist, ItemTag, Tag, UserItemState, UserServer
-from plekstender.library.queries import album_count, artist_has_tag, plays_of, visible
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.library.base import artist_summary, router
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import TagAlbum, TagDetail, TagOut
+from humpback.db.models import Album, Artist, ItemTag, Tag, UserItemState, UserServer
+from humpback.library.queries import album_count, artist_has_tag, plays_of, visible
 
 TagKind = Literal["genre", "mood", "style", "country"]
 TAG_KINDS: tuple[str, ...] = ("genre", "style", "mood", "country")

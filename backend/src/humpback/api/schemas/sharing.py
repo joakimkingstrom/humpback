@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from plekstender.player.transcode import Quality
+from humpback.player.transcode import Quality
 
 
 class SharingAddress(BaseModel):

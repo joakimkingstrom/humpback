@@ -16,11 +16,11 @@ import httpx
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from plekstender import tailscale
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.schemas import ConnectionStatus
-from plekstender.config import Settings
-from plekstender.db.instance import (
+from humpback import tailscale
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.schemas import ConnectionStatus
+from humpback.config import Settings
+from humpback.db.instance import (
     DataThistleTokens,
     DataThistleUsage,
     get_acoustid_api_key,
@@ -37,8 +37,8 @@ from plekstender.db.instance import (
     get_ticketmaster_usage,
     get_tidal_client,
 )
-from plekstender.db.models import ListenBrainzLink, LiveFeed, ScrobbleTarget, SyncRun, UserServer
-from plekstender.history.scrobblers import service_label
+from humpback.db.models import ListenBrainzLink, LiveFeed, ScrobbleTarget, SyncRun, UserServer
+from humpback.history.scrobblers import service_label
 
 router = APIRouter(prefix="/api/status", tags=["health"])
 

@@ -15,8 +15,8 @@ from typing import Any, cast
 import av
 import numpy as np
 
-from plek_sonic.measure import BLOCKS_PER_S, StreamStats, block_power, bounds_of
-from plek_sonic.mel import Floats
+from humpback_sonic.measure import BLOCKS_PER_S, StreamStats, block_power, bounds_of
+from humpback_sonic.mel import Floats
 
 EXTENSIONS = frozenset(
     {

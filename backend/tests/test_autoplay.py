@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

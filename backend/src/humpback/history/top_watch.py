@@ -16,9 +16,9 @@ from typing import Any, Literal
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Listen, Notification, NotificationState, TopSeen, User
-from plekstender.history import stats
-from plekstender.notifications import Problem, raise_problem
+from humpback.db.models import Listen, Notification, NotificationState, TopSeen, User
+from humpback.history import stats
+from humpback.notifications import Problem, raise_problem
 
 Kind = Literal["artist", "album", "track"]
 KINDS: tuple[Kind, ...] = ("artist", "album", "track")

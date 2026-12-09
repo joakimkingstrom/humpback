@@ -11,8 +11,8 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException, Query, status
 from sqlalchemy import and_, func, select
 
-from plekstender.api.deps import DbDep
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep
+from humpback.api.schemas import (
     AlbumLyricsOut,
     AlbumSummary,
     CoverOf,
@@ -22,8 +22,8 @@ from plekstender.api.schemas import (
     TrackOut,
     YearListens,
 )
-from plekstender.cover_songs import settled
-from plekstender.db.models import (
+from humpback.cover_songs import settled
+from humpback.db.models import (
     Album,
     Artist,
     FolderVideo,
@@ -35,12 +35,12 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.gigs.seen_live import seen_live, times_seen
-from plekstender.history import stats
-from plekstender.library.queries import plays_of, visible
-from plekstender.sync.parse import core_title, normalise_artist
-from plekstender.tags.lyrics_kinds import Kind, best
-from plekstender.tags.read import LYRICS_READER
+from humpback.gigs.seen_live import seen_live, times_seen
+from humpback.history import stats
+from humpback.library.queries import plays_of, visible
+from humpback.sync.parse import core_title, normalise_artist
+from humpback.tags.lyrics_kinds import Kind, best
+from humpback.tags.read import LYRICS_READER
 
 RELEASE_KINDS = ("format", "subformat")
 

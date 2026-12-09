@@ -15,9 +15,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol
 
-from plek_sonic import models
-from plek_sonic.mel import Floats
-from plek_sonic.store import Store
+from humpback_sonic import models
+from humpback_sonic.mel import Floats
+from humpback_sonic.store import Store
 
 KIND = "instrument"
 # name → the phrase CLAP is asked. Names are what's shown; a changed phrase is worked out

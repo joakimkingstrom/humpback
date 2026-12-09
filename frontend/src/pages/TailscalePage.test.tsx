@@ -6,7 +6,7 @@ import { TailscalePage } from './TailscalePage'
 const base = {
   available: true,
   state: 'Running',
-  url: 'https://plekstender.example.ts.net',
+  url: 'https://humpback.example.ts.net',
   login_url: null,
   https: true,
   funnel_allowed: false,
@@ -55,7 +55,7 @@ it('links to signing the machine in', async () => {
 
 it('serves on the tailnet, and Funnel only once the tailnet allows it, with a warning', async () => {
   renderWith({})
-  expect(await screen.findByRole('link', { name: 'https://plekstender.example.ts.net' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'https://humpback.example.ts.net' })).toBeInTheDocument()
   const funnel = screen.getByRole('checkbox', { name: /Also on the internet/ })
   expect(funnel).toBeDisabled()
   cleanup()

@@ -14,16 +14,16 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import AlbumColour, PlexServer, SongCover, Track
-from plekstender.player.queues import _in_order, parse_ramp
+from humpback.db import get_sessionmaker
+from humpback.db.models import AlbumColour, PlexServer, SongCover, Track
+from humpback.player.queues import _in_order, parse_ramp
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
 pytestmark = pytest.mark.db
 
 PLAYER = "test-player-0001"
-HEAD = {**CSRF, "X-Plekstender-Player": PLAYER}
+HEAD = {**CSRF, "X-Humpback-Player": PLAYER}
 
 
 def test_ramps_and_order_checks() -> None:
@@ -182,7 +182,7 @@ async def test_the_end_of_a_long_queue(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The end is found in steps when the queue's longer than a window."""
-    from plekstender.player import queues
+    from humpback.player import queues
 
     monkeypatch.setattr(queues, "END_STEP", 1)
     owner, sid = await owner_with_library(app, plex)
@@ -533,7 +533,7 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
     Plex doesn't read); Plex's only when the files have nothing timed."""
     from sqlalchemy import update
 
-    from plekstender.db.models import MediaFile
+    from humpback.db.models import MediaFile
 
     owner, sid = await owner_with_library(app, plex)
     (tmp_path / "a").mkdir()
@@ -645,8 +645,8 @@ async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
 
     from sqlalchemy import select
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import Listen, PlexServer, User
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import Listen, PlexServer, User
 
     owner, sid = await owner_with_library(app, plex)
     now = dt.datetime.now(dt.UTC)

@@ -1,4 +1,4 @@
-"""Library → Explore → Discover: artists to add (see plekstender.artist_suggestions)."""
+"""Library → Explore → Discover: artists to add (see humpback.artist_suggestions)."""
 
 from __future__ import annotations
 
@@ -10,20 +10,20 @@ from fastapi.responses import Response as RawResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from plekstender import discover_art, musicbrainz
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback import discover_art, musicbrainz
+from humpback.api.deps import DbDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     ArtistSuggestionOut,
     ArtistSuggestionsOut,
     HideSuggestionIn,
     SuggestionArtOut,
     SuggestionSourceOut,
 )
-from plekstender.artist_suggestions import SOURCES_SHOWN, suggestions
-from plekstender.db.models import DiscoverArt, HiddenSuggestion
-from plekstender.worker import enqueue_discover_art
+from humpback.artist_suggestions import SOURCES_SHOWN, suggestions
+from humpback.db.models import DiscoverArt, HiddenSuggestion
+from humpback.worker import enqueue_discover_art
 
 router = APIRouter(prefix="/api/servers/{server_id}/library/discover", tags=["library"])
 art_router = APIRouter(prefix="/api/discover-art", tags=["library"])

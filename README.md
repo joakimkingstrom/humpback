@@ -56,7 +56,7 @@ Services:
 | `searxng` | Optional (`--profile search`): image search for artist logos, internal only |
 | `traefik` | Optional (`--profile traefik`): HTTPS reverse proxy with Let's Encrypt |
 | `tailscale` | Optional (`--profile tailscale`): Humpback on your tailnet over HTTPS, and on the internet with Funnel |
-| `sonic` | Optional (`--profile sonic`): sonic analysis of the music folder (`plek-sonic`, see `analyser/`), which it only reads. Its results are measured against Plex’s in Settings → Sonic analysis (for the server’s owner); nothing else in the app uses them yet |
+| `sonic` | Optional (`--profile sonic`): sonic analysis of the music folder (`humpback-sonic`, see `analyser/`), which it only reads. Its results are measured against Plex’s in Settings → Sonic analysis (for the server’s owner); nothing else in the app uses them yet |
 
 The optional ones start with `--profile <name>` (`search`, `traefik`, `tailscale`, `sonic`). To have a plain `docker compose up -d` start them too, list them in `.env`:
 
@@ -68,13 +68,28 @@ Already running Traefik? Copy `compose.override.example.yaml` to `compose.overri
 
 ### The image
 
-Compose runs the published image, `ghcr.io/joakimkingstrom/plekstender:latest` (amd64 and arm64). It's published after each successful CI run on `main` (`latest`, `sha-<commit>`, and version tags), and `stable` follows releases. Pushes to `staging` that pass CI are published as `staging` (and `staging-<commit>`), for trying changes before they reach `main`. To run another tag, or your own build (`docker build -t plekstender:local .`), set `PLEKSTENDER_IMAGE` in `.env`:
+Compose runs the published image, `ghcr.io/joakimkingstrom/humpback:latest` (amd64 and arm64). It's published after each successful CI run on `main` (`latest`, `sha-<commit>`, and version tags), and `stable` follows releases. Pushes to `staging` that pass CI are published as `staging` (and `staging-<commit>`), for trying changes before they reach `main`. To run another tag, or your own build (`docker build -t humpback:local .`), set `HUMPBACK_IMAGE` in `.env`:
 
 ```bash
-PLEKSTENDER_IMAGE=ghcr.io/joakimkingstrom/plekstender:staging
+HUMPBACK_IMAGE=ghcr.io/joakimkingstrom/humpback:staging
 ```
 
 `docker compose pull && docker compose up -d` updates it.
+
+### Coming from Plekstender
+
+Humpback used to be called Plekstender. An install from then keeps everything (the database, artwork, settings), with a few changes by hand, once:
+
+1. Take the new `compose.yaml` (and `.env.example`, to compare).
+2. In `.env`:
+   - add `COMPOSE_PROJECT_NAME=plekstender`, so Compose keeps using the volumes it made under the old name. Without it, Humpback starts empty (the old volumes are still there: add the line and start again);
+   - make sure `POSTGRES_USER` and `POSTGRES_DB` are there, with what they were (`plekstender` unless you chose otherwise);
+   - rename the settings that started with `PLEKSTENDER_` to `HUMPBACK_` (`PLEKSTENDER_PORT` is now `HUMPBACK_PORT`, and so on), and `PLEK_SONIC_IMAGE` to `HUMPBACK_SONIC_IMAGE`;
+   - if you named an image, it's now `ghcr.io/joakimkingstrom/humpback` (and `humpback-sonic`), with the same tags;
+   - with the `tailscale` profile, add `TAILSCALE_HOSTNAME=plekstender` to keep the address it has.
+3. `docker compose pull && docker compose up -d`.
+
+Everyone signs in once more, and the desktop app is a new one to install (it takes its settings from the old one).
 
 ### On a phone
 
@@ -93,14 +108,14 @@ Back up regularly, and before every update:
 - **The database** (ratings, history, playlists, settings): with the stack running,
 
   ```bash
-  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > plekstender.dump
+  docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > humpback.dump
   ```
 
-  To restore it, stop the app (`docker compose stop frontend worker`), then run `docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < plekstender.dump` and start it again.
+  To restore it, stop the app (`docker compose stop frontend worker`), then run `docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < humpback.dump` and start it again.
 - **The `data` volume** (fonts, uploads, logo packs, previews, video covers), for example:
 
   ```bash
-  docker run --rm -v plekstender_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/plekstender-data.tgz -C /data .
+  docker run --rm -v humpback_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/humpback-data.tgz -C /data .
   ```
 
 - **Your music files**, if you've allowed Humpback to change them (Settings → Music files → Folder scan). Every change can be undone from Tag history, but that isn't a backup.
@@ -124,10 +139,10 @@ Requirements: Python 3.14+ with [uv](https://docs.astral.sh/uv/), Node 24+, and 
 cd backend
 uv sync
 export APP_SECRET_KEY=$(openssl rand -hex 32) APP_URL=http://localhost:5173 \
-       DATABASE_URL=postgresql://plekstender:plekstender@localhost:5432/plekstender
-uv run plekstender migrate
-uv run plekstender web          # API
-uv run plekstender worker       # background jobs (separate terminal)
+       DATABASE_URL=postgresql://humpback:humpback@localhost:5432/humpback
+uv run humpback migrate
+uv run humpback web          # API
+uv run humpback worker       # background jobs (separate terminal)
 
 # Frontend (http://localhost:5173, proxies /api to the backend)
 cd frontend
@@ -139,7 +154,7 @@ Checks:
 
 ```bash
 cd backend && uv run ruff check . && uv run mypy && \
-  TEST_DATABASE_URL=postgresql://…/plekstender_test uv run pytest   # wipes that database
+  TEST_DATABASE_URL=postgresql://…/humpback_test uv run pytest   # wipes that database
   # (quicker: add -n auto; each worker then makes and wipes a database of its own, …_test_gw0 and so on)
 cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test
 ```

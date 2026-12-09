@@ -1,4 +1,4 @@
-"""Play's "Today in music" (plekstender.today): what happened on a day, in your library and in
+"""Play's "Today in music" (humpback.today): what happened on a day, in your library and in
 music, for its widgets (released, births and deaths, number ones, and the rest), each newest
 first. The day is the browser's own (its time zone); what isn't fetched yet is asked of the
 worker, and the answer says so (`pending`)."""
@@ -12,10 +12,10 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import and_, func, select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import Preferences, TodayLibraryOut, TodayOut, TodayWorldOut
-from plekstender.db.models import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import Preferences, TodayLibraryOut, TodayOut, TodayWorldOut
+from humpback.db.models import (
     Album,
     Artist,
     ArtistDay,
@@ -25,10 +25,10 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
-from plekstender.library.queries import visible
-from plekstender.playlists.imports import Entry, match, split_artists
-from plekstender.sync.parse import normalise_artist
-from plekstender.today import CHARTS, month_day, on_day
+from humpback.library.queries import visible
+from humpback.playlists.imports import Entry, match, split_artists
+from humpback.sync.parse import normalise_artist
+from humpback.today import CHARTS, month_day, on_day
 
 router = APIRouter(prefix="/api/today", tags=["today"])
 
@@ -223,7 +223,7 @@ async def today(
     )
     pending = events is None or films_checked is None or pages_checked < len(pages)
     if pending:
-        from plekstender.worker import enqueue_today_refresh
+        from humpback.worker import enqueue_today_refresh
 
         await enqueue_today_refresh([day])
 

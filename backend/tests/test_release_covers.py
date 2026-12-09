@@ -11,10 +11,10 @@ import pytest
 from fastapi import FastAPI
 from PIL import Image
 
-from plekstender import release_covers
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import ReleaseGroup
+from humpback import release_covers
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import ReleaseGroup
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

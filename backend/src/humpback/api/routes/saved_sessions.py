@@ -12,16 +12,16 @@ import datetime as dt
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     QueueCreate,
     SavedSessionIn,
     SavedSessionOut,
     SavedStation,
     SessionSong,
 )
-from plekstender.db.models import SavedSession, utcnow
+from humpback.db.models import SavedSession, utcnow
 
 router = APIRouter(prefix="/api/servers/{server_id}/player/sessions", tags=["player"])
 

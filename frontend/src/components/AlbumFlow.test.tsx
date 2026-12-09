@@ -260,7 +260,7 @@ function click(el: Element) {
 const front = (mode = 'on a stage') => stage(mode).querySelector('[data-index="0"]')!
 
 it('explains the first click: a click opens the album, a double click flips it', async () => {
-  localStorage.removeItem('plekstender.album-flip-hint')
+  localStorage.removeItem('humpback.album-flip-hint')
   renderFlow()
   click(front())
   const dialog = await screen.findByRole('dialog', {}, { timeout: 2000 })
@@ -270,11 +270,11 @@ it('explains the first click: a click opens the album, a double click flips it',
   )
   fireEvent.click(screen.getByRole('button', { name: 'Open the album' }))
   expect(screen.getByText('the album page')).toBeInTheDocument()
-  expect(localStorage.getItem('plekstender.album-flip-hint')).toBe('1')
+  expect(localStorage.getItem('humpback.album-flip-hint')).toBe('1')
 })
 
 it('opens the album on a click once that has been explained, after a moment for a second click', async () => {
-  localStorage.setItem('plekstender.album-flip-hint', '1')
+  localStorage.setItem('humpback.album-flip-hint', '1')
   renderFlow()
   click(front())
   expect(screen.queryByText('the album page')).toBeNull() // waiting to see if it's a double click
@@ -283,7 +283,7 @@ it('opens the album on a click once that has been explained, after a moment for 
 })
 
 it('flips the album on a double click, with its record, and back with Escape or another album', async () => {
-  localStorage.setItem('plekstender.album-flip-hint', '1')
+  localStorage.setItem('humpback.album-flip-hint', '1')
   renderFlow('stage')
   expect(document.querySelector('.flow-lp')).toBeNull()
   click(front())
@@ -424,7 +424,7 @@ it('stands smaller sleeves on the same floor in the crate (scaled about the foot
 })
 
 it('turns a flipped album back to its front with a click on its back (its tracks still play)', async () => {
-  localStorage.setItem('plekstender.album-flip-hint', '1')
+  localStorage.setItem('humpback.album-flip-hint', '1')
   renderFlow('stage')
   fireEvent.keyDown(document.body, { key: 'f' })
   await vi.waitFor(() => expect(lpShown()).toBe(true), { timeout: 3000 })

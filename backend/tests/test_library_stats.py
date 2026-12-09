@@ -8,9 +8,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album, Track
-from plekstender.library_stats import words
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album, Track
+from humpback.library_stats import words
 from tests.fakes import SERVER_URI, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
 
@@ -96,7 +96,7 @@ async def test_where_artists_are_from(
 ) -> None:
     import httpx
 
-    from plekstender import artist_countries, musicbrainz
+    from humpback import artist_countries, musicbrainz
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     monkeypatch.setattr(artist_countries, "PAUSE", 0.0)
@@ -144,8 +144,8 @@ async def test_where_artists_are_from(
 
 
 def test_country_names_and_areas() -> None:
-    from plekstender.countries import country_code
-    from plekstender.musicbrainz import artist_country_of
+    from humpback.countries import country_code
+    from humpback.musicbrainz import artist_country_of
 
     assert [country_code(n) for n in ("United Kingdom", "USA", "Côte d'Ivoire", "gb")] == [
         "GB",
@@ -178,7 +178,7 @@ def _cover(*parts: tuple[tuple[int, int, int], float]) -> bytes:
 
 
 def test_main_colours() -> None:
-    from plekstender.cover_colours import family, main_colour
+    from humpback.cover_colours import family, main_colour
 
     def fam(data: bytes) -> str:
         c = main_colour(data)
@@ -234,8 +234,8 @@ def test_main_colours() -> None:
 async def test_cover_colours(app: FastAPI, plex: FakePlex) -> None:
     import httpx
 
-    from plekstender.config import get_settings
-    from plekstender.cover_colours import colour_covers
+    from humpback.config import get_settings
+    from humpback.cover_colours import colour_covers
 
     # OK Computer and its reissue blue, Dummy red, Secret Album unreadable.
     def photo(request: httpx.Request) -> httpx.Response:

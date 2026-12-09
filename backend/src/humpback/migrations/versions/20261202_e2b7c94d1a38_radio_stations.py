@@ -1,7 +1,7 @@
 """radio stations
 
 Each person's radio stations (Play → Radios), and when the ready-made ones were given out
-(plekstender.api.routes.radio).
+(humpback.api.routes.radio).
 
 Revision ID: e2b7c94d1a38
 Revises: d81f3a6c2e95

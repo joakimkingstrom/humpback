@@ -5,8 +5,8 @@ from __future__ import annotations
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from plekstender.config import get_settings
-from plekstender.db.models import Base
+from humpback.config import get_settings
+from humpback.db.models import Base
 
 config = context.config
 target_metadata = Base.metadata
@@ -15,7 +15,7 @@ target_metadata = Base.metadata
 def include_object(
     obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
 ) -> bool:
-    """Only manage Humpback's own tables; procrastinate's are handled by plekstender.migrate."""
+    """Only manage Humpback's own tables; procrastinate's are handled by humpback.migrate."""
     if type_ == "table" and reflected and compare_to is None:
         return False
     return True

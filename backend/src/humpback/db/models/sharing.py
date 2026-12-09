@@ -18,11 +18,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
-from plekstender.db.models.base import Base, utcnow
+from humpback.db.models.base import Base, utcnow
 
 
 class ShareLink(Base):
-    """A public link to an album or a song, or a mix tape or a CD (plekstender.sharing): its
+    """A public link to an album or a song, or a mix tape or a CD (humpback.sharing): its
     token, whose it is, what it shares (with its name, as it was), when it ends, and how often
     it's been played. A mix tape or a CD (made from a playlist: rating_key is the playlist's id)
     has its songs, its look (a MixLook) and maybe a picture. The token is kept as its SHA-256

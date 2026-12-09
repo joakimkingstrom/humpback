@@ -17,12 +17,12 @@ import httpx
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import Listen, PlaySession, PlexServer, User, UserServer
-from plekstender.history import stats
-from plekstender.history.geo import GeoLookup, Place, geo_lookup
-from plekstender.plex.tv import PlexError, PlexTvClient
-from plekstender.security.crypto import DecryptionError, token_cipher
+from humpback.config import Settings
+from humpback.db.models import Listen, PlaySession, PlexServer, User, UserServer
+from humpback.history import stats
+from humpback.history.geo import GeoLookup, Place, geo_lookup
+from humpback.plex.tv import PlexError, PlexTvClient
+from humpback.security.crypto import DecryptionError, token_cipher
 
 log = logging.getLogger(__name__)
 

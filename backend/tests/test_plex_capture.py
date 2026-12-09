@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Listen, UserServer
-from plekstender.worker import capture_connections, capture_plex_plays, schedule_play_capture
+from humpback.db import get_sessionmaker
+from humpback.db.models import Listen, UserServer
+from humpback.worker import capture_connections, capture_plex_plays, schedule_play_capture
 from tests.fakes import CSRF, LASTFM_KEY, FakeLastFm, FakePlex, sign_in
 from tests.test_listens import run_queued_imports
 from tests.test_sync import connect, owner_with_library, run_queued_syncs

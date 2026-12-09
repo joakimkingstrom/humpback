@@ -15,7 +15,7 @@ import time
 
 import httpx
 
-from plekstender.playlists.imports import MAX_SONGS, Entry
+from humpback.playlists.imports import MAX_SONGS, Entry
 
 ACCOUNTS_URL = "https://accounts.spotify.com/api/token"
 API_URL = "https://api.spotify.com/v1"

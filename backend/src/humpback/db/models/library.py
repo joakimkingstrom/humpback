@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base
+from humpback.db.models.base import Base
 
 
 class LibrarySection(Base):
@@ -75,13 +75,13 @@ class _LibraryItem:
     added_at: Mapped[dt.datetime | None]
     plex_updated_at: Mapped[dt.datetime | None]
     # Tracks: Plex `ratingCount` (Last.fm listeners). Albums / artists: derived from
-    # their tracks, see plekstender.sync.popularity.
+    # their tracks, see humpback.sync.popularity.
     popularity: Mapped[int | None] = mapped_column(BigInteger)
     last_seen_at: Mapped[dt.datetime]
 
 
 class OwnItem(Base):
-    """An item's key in a library of Humpback's own (plekstender.own_library): given once,
+    """An item's key in a library of Humpback's own (humpback.own_library): given once,
     by what the item is (`identity`: a MusicBrainz id, or its names), never by where its file
     is, and kept when the item goes, so what hangs on the key survives renaming, moving and
     coming back. One run of numbers for artists, albums and tracks, as Plex's keys are."""
@@ -100,7 +100,7 @@ class Artist(_LibraryItem, Base):
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)
 
     country: Mapped[str | None] = mapped_column(String(128))
-    # Normalised name, to match listens (see plekstender.sync.parse.normalise_artist).
+    # Normalised name, to match listens (see humpback.sync.parse.normalise_artist).
     name_key: Mapped[str | None] = mapped_column(Text)
 
 
@@ -203,7 +203,7 @@ class BandMembers(Base):
     """A band's members, as MusicBrainz lists them (its "member of band" relations), with a
     short Wikipedia summary and photo of each where Wikidata links one (artist pages). Shared by
     every server, by the band's MusicBrainz ID. A solo artist is kept as `is_group` False, so
-    it isn't looked up again soon (see plekstender.band_members)."""
+    it isn't looked up again soon (see humpback.band_members)."""
 
     __tablename__ = "band_members"
 
@@ -355,7 +355,7 @@ class SongCover(Base):
 
 class SonicNeighbour(Base):
     """An artist Plex's sonic analysis says sounds like another, on a server (scanned weekly by
-    plekstender.sonic, for Play's Islands and Hubs)."""
+    humpback.sonic, for Play's Islands and Hubs)."""
 
     __tablename__ = "sonic_neighbours"
     __table_args__ = (
@@ -382,8 +382,8 @@ class SonicScan(Base):
 
 
 class TrackAnalysis(Base):
-    """What plek-sonic (analyser/) worked out about a track's sound, copied from its results
-    file by the worker (plekstender.sonic_file): which audio the track is, its measurements
+    """What humpback-sonic (analyser/) worked out about a track's sound, copied from its results
+    file by the worker (humpback.sonic_file): which audio the track is, its measurements
     and its likeliest styles. The numbers for comparing tracks stay out of the database."""
 
     __tablename__ = "track_analyses"
@@ -397,18 +397,18 @@ class TrackAnalysis(Base):
     # [["Rock---Doom Metal", 0.62], ...], the likeliest first.
     styles: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     # Its place on each dial, from -1 (the softest, the calmest of the library's tracks) to 1
-    # (plekstender.sonic_dials); none until the dial has been taught well enough.
+    # (humpback.sonic_dials); none until the dial has been taught well enough.
     heavy: Mapped[float | None] = mapped_column(Float)
     energy: Mapped[float | None] = mapped_column(Float)
     # ...and on the server's own dials (SonicOwnDial), by their slugs: {"d3fa91c20": 0.42}.
     own: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Each dial along the track, a digit (0-9) for every ten seconds of it
-    # (plekstender.sonic_dials.draw): {"heavy": "0013468", "energy": "1124577"}.
+    # (humpback.sonic_dials.draw): {"heavy": "0013468", "energy": "1124577"}.
     curves: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class SonicImport(Base):
-    """The worker's last look at plek-sonic's results file for a server: how much of the
+    """The worker's last look at humpback-sonic's results file for a server: how much of the
     library it covers, or why it couldn't be read."""
 
     __tablename__ = "sonic_imports"
@@ -427,7 +427,7 @@ class SonicImport(Base):
     matched: Mapped[int] = mapped_column(default=0)  # ...of which analysed
     problem: Mapped[str | None] = mapped_column(Text)
     # How each dial stood when the tracks' places were last worked out
-    # (plekstender.sonic_dials): {"heavy": {"answers": 240, "tracks": 9000, ...}}.
+    # (humpback.sonic_dials): {"heavy": {"answers": 240, "tracks": 9000, ...}}.
     dials: Mapped[dict[str, Any]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
@@ -436,7 +436,7 @@ class SonicImport(Base):
 class PlexSonicTrack(Base):
     """A track as it was when Plex was asked what sounds like it (or named it as an answer):
     what's needed to find it again without Plex, whose keys mean nothing once it's gone
-    (plekstender.sonic_tracks)."""
+    (humpback.sonic_tracks)."""
 
     __tablename__ = "plex_sonic_tracks"
     __table_args__ = (UniqueConstraint("server_id", "rating_key"),)
@@ -487,7 +487,7 @@ class PlexTrackHarvest(Base):
 
 
 class SonicFollowRound(Base):
-    """A "which follows better?" round (plekstender.sonic_rounds): a track and two that could
+    """A "which follows better?" round (humpback.sonic_rounds): a track and two that could
     come next, one that Plex's analysis picked and one that ours did, shown in an order the
     listener can't tell them by. Unanswered until `choice` is set."""
 
@@ -511,7 +511,7 @@ class SonicFollowRound(Base):
 
 
 class TrackInstrument(Base):
-    """An instrument heard in a track (plekstender.sonic_instruments): in what share of it,
+    """An instrument heard in a track (humpback.sonic_instruments): in what share of it,
     how clearly at its clearest, and where. Kept by the audio, as the analysis is; only
     tracks where it's heard at all have a row."""
 
@@ -533,7 +533,7 @@ class SonicOwnDial(Base):
     """A dial the server's owner made up: two ends with names of their own ("dark" to
     "bright"), taught by the same rounds as soft-to-heavy and calm-to-energetic
     (SonicHeavierRound, by its slug), and optionally started off from a few artists that
-    stand for each end. See plekstender.sonic_own."""
+    stand for each end. See humpback.sonic_own."""
 
     __tablename__ = "sonic_own_dials"
     __table_args__ = (UniqueConstraint("server_id", "slug"),)
@@ -550,7 +550,7 @@ class SonicOwnDial(Base):
     high_artists: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     low_examples: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     high_examples: Mapped[list[Any]] = mapped_column(JSONB, default=list)
-    # How it stood when the tracks' places were last worked out (plekstender.sonic_dials).
+    # How it stood when the tracks' places were last worked out (humpback.sonic_dials).
     state: Mapped[dict[str, Any]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
@@ -560,7 +560,7 @@ class SonicOwnDial(Base):
 
 class SonicHearRound(Base):
     """A round that checks what the analysis hears: ten seconds of a track, an instrument,
-    and whether the listener heard it there (plekstender.sonic_hear). Kept by the audio and
+    and whether the listener heard it there (humpback.sonic_hear). Kept by the audio and
     the stretch, which outlive Plex's keys, with what the analysis said of that stretch at
     the time."""
 

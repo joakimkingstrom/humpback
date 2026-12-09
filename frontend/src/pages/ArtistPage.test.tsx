@@ -462,7 +462,7 @@ describe('Artist page', () => {
   })
 
   it('in Play: Plex’s picture first in the header, fanart.tv’s only without one', async () => {
-    localStorage.setItem('plekstender-play-mode', '1')
+    localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
@@ -479,7 +479,7 @@ describe('Artist page', () => {
   })
 
   it('in Play: a picture header (decided at once), the name only in it, no …, the flag by the rating', async () => {
-    localStorage.setItem('plekstender-play-mode', '1')
+    localStorage.setItem('humpback-play-mode', '1')
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input) => {
       const path = new URL((input as Request).url).pathname
@@ -502,6 +502,6 @@ describe('Artist page', () => {
     expect(
       within(sounds.closest('section') ?? sounds.parentElement!.parentElement!).getByRole('link', { name: 'Massive Attack' }),
     ).toHaveAttribute('href', '/library/artists/140')
-    localStorage.removeItem('plekstender-play-mode')
+    localStorage.removeItem('humpback-play-mode')
   })
 })

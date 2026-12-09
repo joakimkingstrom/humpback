@@ -20,8 +20,8 @@ import secrets
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.db.models import InstanceSetting, User
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.db.models import InstanceSetting, User
 
 log = logging.getLogger(__name__)
 

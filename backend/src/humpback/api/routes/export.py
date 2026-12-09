@@ -26,10 +26,10 @@ from sqlalchemy import Select, and_, func, literal, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.db import get_sessionmaker
+from humpback.db.models import (
     Album,
     Artist,
     ItemTag,
@@ -40,7 +40,7 @@ from plekstender.db.models import (
     User,
     UserServer,
 )
-from plekstender.library.queries import visible
+from humpback.library.queries import visible
 
 router = APIRouter(prefix="/api/servers/{server_id}/export", tags=["export"])
 
@@ -97,7 +97,7 @@ async def _scope(db: DbDep, user: User, server_id: int) -> Scope:
 
 def _filename(scope: Scope, name: str, ext: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", scope.server_name.lower()).strip("-") or "plex"
-    return f"plekstender-{slug}-{name}-{dt.date.today().isoformat()}.{ext}"
+    return f"humpback-{slug}-{name}-{dt.date.today().isoformat()}.{ext}"
 
 
 def _iso(value: dt.datetime | None) -> str | None:
@@ -241,7 +241,7 @@ def _base(item: Artist | Album | Track) -> dict[str, Any]:
 async def _json_chunks(scope: Scope) -> AsyncIterator[str]:
     us = scope.as_user_server()
     header = {
-        "format": "plekstender-library",
+        "format": "humpback-library",
         "version": 1,
         "exported_at": dt.datetime.now(dt.UTC).isoformat(),
         "server": scope.server_name,

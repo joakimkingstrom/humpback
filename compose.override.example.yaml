@@ -2,11 +2,11 @@
 # Docker network (here called "proxy"). Copy to compose.override.yaml and adjust;
 # Docker Compose merges it automatically. In .env, set:
 #   TRAEFIK_ENABLE=true
-#   PLEKSTENDER_HOST=plekstender.example.com
+#   HUMPBACK_HOST=humpback.example.com
 #   TRAEFIK_ENTRYPOINT=websecure            # your entrypoint name
 #   TRAEFIK_CERTRESOLVER=myresolver         # your cert resolver name
 #   FORWARDED_ALLOW_IPS=*                   # safe here: the port isn't published (below)
-#   APP_URL=https://plekstender.example.com
+#   APP_URL=https://humpback.example.com
 services:
   frontend:
     ports: !reset []

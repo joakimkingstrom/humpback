@@ -1,4 +1,4 @@
-"""Spreading what the DJs and the stations pick (plekstender.player.variety)."""
+"""Spreading what the DJs and the stations pick (humpback.player.variety)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import User, UserItemState, UserServer
-from plekstender.player.variety import along, closest, draw, heard_lately, popularity_weight
+from humpback.db import get_sessionmaker
+from humpback.db.models import User, UserItemState, UserServer
+from humpback.player.variety import along, closest, draw, heard_lately, popularity_weight
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

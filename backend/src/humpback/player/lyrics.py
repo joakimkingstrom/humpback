@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from plekstender.tags import embedded_lyrics
-from plekstender.tags.lyrics_kinds import LYRICSFILE, MAX_BYTES, parse_lyricsfile, sidecar_path
+from humpback.tags import embedded_lyrics
+from humpback.tags.lyrics_kinds import LYRICSFILE, MAX_BYTES, parse_lyricsfile, sidecar_path
 
 TIME = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
 WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")

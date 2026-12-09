@@ -16,8 +16,8 @@ export type Panels = {
 }
 export type Sizer = 'queue' | 'info' | 'np' | 'sidebar'
 
-const KEY = 'plekstender.side-panels'
-const WIDTHS_KEY = 'plekstender.side-widths'
+const KEY = 'humpback.side-panels'
+const WIDTHS_KEY = 'humpback.side-widths'
 /** Each panel's width: as it starts, and the least and most it can be dragged to. */
 export const WIDTHS: Record<Sizer, { start: number; min: number; max: () => number }> = {
   queue: { start: 340, min: 260, max: () => 560 },

@@ -1,4 +1,4 @@
-"""Lidarr: connecting it (admins) and adding albums and artists to it (see plekstender.lidarr)."""
+"""Lidarr: connecting it (admins) and adding albums and artists to it (see humpback.lidarr)."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from plekstender import lidarr, music_requests
-from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.schemas import (
+from humpback import lidarr, music_requests
+from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
     LidarrAdminOut,
     LidarrAlbumIn,
     LidarrAlbumOut,
@@ -137,7 +137,7 @@ async def delete_lidarr(db: DbDep, _: AdminDep, settings: SettingsDep) -> Respon
 @router.get("", response_model=LidarrStatusOut)
 async def lidarr_status(db: DbDep, user: UserDep, settings: SettingsDep) -> LidarrStatusOut:
     """Whether Lidarr's own buttons show for you (connected, and you're an admin; others
-    request or add music through plekstender.music_requests, within their limits)."""
+    request or add music through humpback.music_requests, within their limits)."""
     found = await lidarr.load(db, settings)
     return LidarrStatusOut(available=found is not None and user.is_admin)
 

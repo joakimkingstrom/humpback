@@ -11,14 +11,14 @@ from urllib.parse import quote
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__
-from plekstender.config import Settings
-from plekstender.db.models import ListenImport
-from plekstender.history.duplicates import mark_duplicates
-from plekstender.history.lastfm import Scrobble, clean_mbid
-from plekstender.history.lastfm_import import Sleep, utcnow
-from plekstender.history.store import insert_listens, scrobble_row, stopped_import
-from plekstender.jobs import JobStopped, check_stop
+from humpback import __version__
+from humpback.config import Settings
+from humpback.db.models import ListenImport
+from humpback.history.duplicates import mark_duplicates
+from humpback.history.lastfm import Scrobble, clean_mbid
+from humpback.history.lastfm_import import Sleep, utcnow
+from humpback.history.store import insert_listens, scrobble_row, stopped_import
+from humpback.jobs import JobStopped, check_stop
 
 log = logging.getLogger(__name__)
 

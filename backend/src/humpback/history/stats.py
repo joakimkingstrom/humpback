@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import ColumnElement, and_, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import (
+from humpback.db.models import (
     Album,
     Artist,
     Listen,
@@ -20,7 +20,7 @@ from plekstender.db.models import (
     Track,
     UserItemState,
 )
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.sync.parse import normalise_artist, normalise_title
 
 # Last.fm listens have no duration; listening time counts them at a typical song length.
 ASSUMED_DURATION_MS = 215_000

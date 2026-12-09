@@ -10,8 +10,8 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # The version the image is published as (empty for a local build): the page compares it with
 # the server's to offer a reload after an update.
-ARG PLEKSTENDER_VERSION=""
-RUN VITE_APP_VERSION="$PLEKSTENDER_VERSION" npm run build
+ARG HUMPBACK_VERSION=""
+RUN VITE_APP_VERSION="$HUMPBACK_VERSION" npm run build
 
 # --- fpcalc (Chromaprint) for identifying files by sound ----------------------------
 # The official static builds (a couple of MB), checked against their published digests.
@@ -49,9 +49,9 @@ COPY --from=web /web/dist /app/static
 
 # The folders shared with Tailscale's container (compose's `tailscale` profile) are made here,
 # owned by the app, so the volumes mounted on them start out writable for it.
-RUN useradd --system --uid 1000 --no-create-home --home-dir /app plekstender \
+RUN useradd --system --uid 1000 --no-create-home --home-dir /app humpback \
     && mkdir -p /data /tailscale-config /var/run/tailscale \
-    && chown plekstender /data /tailscale-config /var/run/tailscale
+    && chown humpback /data /tailscale-config /var/run/tailscale
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
@@ -63,13 +63,13 @@ EXPOSE 8080
 
 # Last, so a new version doesn't invalidate the layers above. Set by the publish workflow;
 # left empty, the app reports its package version marked -dev. In a file, not the
-# environment: a deployment's own PLEKSTENDER_VERSION (the image tag it pulls, say "latest")
+# environment: a deployment's own HUMPBACK_VERSION (the image tag it pulls, say "latest")
 # must not change which version the image says it is.
-ARG PLEKSTENDER_VERSION=""
-ARG PLEKSTENDER_COMMIT=""
-RUN printf '{"version": "%s", "commit": "%s"}\n' "$PLEKSTENDER_VERSION" "$PLEKSTENDER_COMMIT" \
+ARG HUMPBACK_VERSION=""
+ARG HUMPBACK_COMMIT=""
+RUN printf '{"version": "%s", "commit": "%s"}\n' "$HUMPBACK_VERSION" "$HUMPBACK_COMMIT" \
     > /app/build.json
-USER plekstender
+USER humpback
 
 # The same image runs every service; compose picks the command (web | worker | migrate).
-CMD ["plekstender", "web"]
+CMD ["humpback", "web"]

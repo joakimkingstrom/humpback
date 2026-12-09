@@ -13,20 +13,20 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from plekstender import origins
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.schemas import (
+from humpback import origins
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
     LastFmScrobblingOut,
     ScrobbleService,
     ScrobbleTargetIn,
     ScrobbleTargetOut,
 )
-from plekstender.db.instance import get_lastfm_api_key, get_lastfm_shared_secret
-from plekstender.db.models import ScrobbleTarget, User
-from plekstender.history import scrobblers
-from plekstender.history.listenbrainz import ScrobbleServiceError, count_pending
-from plekstender.worker import enqueue_listenbrainz
+from humpback.db.instance import get_lastfm_api_key, get_lastfm_shared_secret
+from humpback.db.models import ScrobbleTarget, User
+from humpback.history import scrobblers
+from humpback.history.listenbrainz import ScrobbleServiceError, count_pending
+from humpback.worker import enqueue_listenbrainz
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/scrobblers", tags=["listens"])

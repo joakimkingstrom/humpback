@@ -1,7 +1,7 @@
 """moar added
 
 The songs MOAR! has added for each person, left out of its picks for 30 days
-(plekstender.player.moar).
+(humpback.player.moar).
 
 Revision ID: d81f3a6c2e95
 Revises: c4a8e2f61d07

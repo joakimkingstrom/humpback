@@ -22,10 +22,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import lidarr, notifications
-from plekstender.config import Settings
-from plekstender.db.instance import get_instance_value, put_instance_value
-from plekstender.db.models import MusicRequest, Notification, User
+from humpback import lidarr, notifications
+from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
+from humpback.db.models import MusicRequest, Notification, User
 
 DEFAULT_KEY = "music_requests"
 WAITING_KEY = "requests:waiting"  # the admins' notification

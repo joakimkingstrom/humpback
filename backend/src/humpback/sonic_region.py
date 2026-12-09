@@ -1,7 +1,7 @@
 """A sound of your own: the tracks that sound like a handful of artists you choose, for the
 playlist builder (and so the stations that play from a playlist).
 
-The chosen artists' analysed tracks mark out a region of the sound (plek-sonic's numbers);
+The chosen artists' analysed tracks mark out a region of the sound (humpback-sonic's numbers);
 a track is in when it sits about as close to them as to its own nearest tracks, and "how far
 astray" loosens that. Artists you don't want push the edge away: a track nearer to theirs
 than to the chosen ones is out. It's a rule, not a list, so it's worked out again whenever
@@ -17,8 +17,8 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file
-from plekstender.db.models import Track, TrackAnalysis
+from humpback import sonic_file
+from humpback.db.models import Track, TrackAnalysis
 
 KIND = "effnet_track"
 # How close a track must sit to the chosen artists' tracks, for each step astray (see

@@ -13,10 +13,10 @@ import respx
 from fastapi import FastAPI
 from mutagen.flac import FLAC
 
-from plekstender.tags import embedded_lyrics, lrclib
-from plekstender.tags import lyrics as lyrics_mod
-from plekstender.tags import lyrics_kinds as kinds
-from plekstender.tags.scan import lyrics_beside
+from humpback.tags import embedded_lyrics, lrclib
+from humpback.tags import lyrics as lyrics_mod
+from humpback.tags import lyrics_kinds as kinds
+from humpback.tags.scan import lyrics_beside
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import make_audio, music  # noqa: F401 - the music folder fixture
 from tests.test_sync import owner_with_library
@@ -77,8 +77,8 @@ async def test_lrclib_requests_are_spaced(
     database's, so every process keeps to the limit together)."""
     from sqlalchemy import text
 
-    from plekstender import shared
-    from plekstender.db import get_sessionmaker
+    from humpback import shared
+    from humpback.db import get_sessionmaker
 
     async with get_sessionmaker()() as db:
         await db.execute(text("DELETE FROM rate_gates WHERE name = 'lrclib'"))
@@ -178,7 +178,7 @@ async def test_looking_up_and_writing_lyrics(
     music: Path,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from plekstender.worker import apply_tag_changes, look_up_lyrics, scan_music_files
+    from humpback.worker import apply_tag_changes, look_up_lyrics, scan_music_files
 
     monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
 
@@ -332,9 +332,9 @@ async def test_a_library_bigger_than_a_query_can_list(
     """70,000 files: more than Postgres takes parameters in one query (65,535)."""
     from sqlalchemy import select, text, update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import FileScan, PlexServer
-    from plekstender.worker import look_up_lyrics
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import FileScan, PlexServer
+    from humpback.worker import look_up_lyrics
 
     await owner_with_library(app, plex)
     async with get_sessionmaker()() as db:
@@ -383,10 +383,10 @@ async def test_jobs_of_a_stopped_worker_are_closed(monkeypatch: pytest.MonkeyPat
 
     from procrastinate.jobs import Status
 
-    from plekstender import worker
+    from humpback import worker
 
     closed: list[tuple[int, Status]] = []
-    stalled = [SimpleNamespace(id=7, task_name="plekstender.worker.look_up_lyrics")]
+    stalled = [SimpleNamespace(id=7, task_name="humpback.worker.look_up_lyrics")]
 
     async def get_stalled_jobs(seconds_since_heartbeat: float) -> list[Any]:
         assert seconds_since_heartbeat == worker.STALLED_WORKER_SECONDS
@@ -414,7 +414,7 @@ async def test_writing_lyrics_as_they_are_found(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A long lookup writes as it goes (one edit), so stopping halfway loses nothing."""
-    from plekstender.worker import look_up_lyrics, scan_music_files
+    from humpback.worker import look_up_lyrics, scan_music_files
 
     monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
     monkeypatch.setattr(lyrics_mod, "WRITE_BATCH", 1)  # a batch per song
@@ -491,7 +491,7 @@ async def test_writing_lyrics_as_they_are_found(
 async def _library_with_lyrics(app: FastAPI, plex: FakePlex, folder: Path) -> tuple[Any, str]:
     """Owner client and files base URL: LRCLIB has Paranoid Android (synced) and Karma Police
     (plain); the music folder is scanned and may be written to."""
-    from plekstender.worker import scan_music_files
+    from humpback.worker import scan_music_files
 
     def get(request: httpx.Request) -> httpx.Response:
         if request.url.params["track_name"] == "Paranoid Android":
@@ -527,9 +527,9 @@ async def test_stopping_and_cancelling_a_lookup(
 ) -> None:
     from sqlalchemy import func, select, update
 
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import FileScan, TrackLyrics
-    from plekstender.worker import apply_tag_changes, look_up_lyrics
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import FileScan, TrackLyrics
+    from humpback.worker import apply_tag_changes, look_up_lyrics
 
     monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
     monkeypatch.setattr(lyrics_mod, "WRITE_BATCH", 1)
@@ -653,10 +653,10 @@ async def test_an_interrupted_lookup_closes_its_edit(
 ) -> None:
     from sqlalchemy import func, update
 
-    from plekstender import worker
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.models import FileScan, TagChangeSet
-    from plekstender.worker import look_up_lyrics
+    from humpback import worker
+    from humpback.db import get_sessionmaker
+    from humpback.db.models import FileScan, TagChangeSet
+    from humpback.worker import look_up_lyrics
 
     monkeypatch.setattr(lrclib, "INTERVAL", 0.0)
     owner, base = await _library_with_lyrics(app, plex, music)
@@ -690,7 +690,7 @@ async def test_an_interrupted_lookup_closes_its_edit(
 def test_which_songs_a_lookup_asks_about() -> None:
     import datetime as dt
 
-    from plekstender.tags.lyrics import _due, lookup_mode
+    from humpback.tags.lyrics import _due, lookup_mode
 
     now = dt.datetime(2026, 11, 27, tzinfo=dt.UTC)
     yesterday = now - dt.timedelta(days=1)

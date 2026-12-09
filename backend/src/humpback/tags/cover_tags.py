@@ -1,6 +1,6 @@
 """Writing whose song a cover is into the music files: the "original artist" tag (ID3's
 TOPE frame; ORIGINALARTIST in FLAC, Ogg and MP4), from the cover songs found (see
-plekstender.cover_songs). Only files matched to a Plex track whose song is a cover with a
+humpback.cover_songs). Only files matched to a Plex track whose song is a cover with a
 known original artist, and whose tag says something else; recorded as one edit, so it can
 be undone.
 """
@@ -10,10 +10,10 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import MediaFile, SongCover, Track
-from plekstender.tags.plexsync import Planned
-from plekstender.tags.read import unread_fields
-from plekstender.tags.write import clean
+from humpback.db.models import MediaFile, SongCover, Track
+from humpback.tags.plexsync import Planned
+from humpback.tags.read import unread_fields
+from humpback.tags.write import clean
 
 FIELD = "originalartist"
 

@@ -13,10 +13,10 @@ from fastapi import FastAPI
 from PIL import Image
 from sqlalchemy import select, update
 
-from plekstender import musicbrainz, releases
-from plekstender.artwork import fetch as fetch_mod
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Album, Artist, ArtistReleaseCheck
+from humpback import musicbrainz, releases
+from humpback.artwork import fetch as fetch_mod
+from humpback.db import get_sessionmaker
+from humpback.db.models import Album, Artist, ArtistReleaseCheck
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
@@ -277,7 +277,7 @@ async def test_a_huge_discography_and_a_failing_artist_dont_stop_the_rest(
     MusicBrainz fails on: the others are still read, and the run doesn't get stuck."""
     from sqlalchemy import func
 
-    from plekstender.db.models import ReleaseGroup
+    from humpback.db.models import ReleaseGroup
 
     monkeypatch.setattr(musicbrainz, "INTERVAL", 0.0)
     monkeypatch.setattr(releases, "PAUSE", 0.0)
@@ -320,7 +320,7 @@ async def test_a_huge_discography_and_a_failing_artist_dont_stop_the_rest(
 
 
 async def test_musicbrainz_busy_waits_and_tries_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
 
     waits: list[float] = []
 
@@ -368,7 +368,7 @@ async def test_musicbrainz_busy_waits_and_tries_again(monkeypatch: pytest.Monkey
 async def test_the_musicbrainz_contact_is_set_on_the_settings_page(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender.config import get_settings
+    from humpback.config import get_settings
     from tests.fakes import sign_in
 
     owner, _ = await owner_with_library(app, plex)  # the first account: an admin

@@ -6,16 +6,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from plekstender import achievements
-from plekstender.api.deps import AdminDep, DbDep, UserDep
-from plekstender.api.routes.auth import load_preferences
-from plekstender.api.schemas import (
+from humpback import achievements
+from humpback.api.deps import AdminDep, DbDep, UserDep
+from humpback.api.routes.auth import load_preferences
+from humpback.api.schemas import (
     AchievementOut,
     AchievementsOut,
     AchievementsSeenIn,
     AchievementsSettings,
 )
-from plekstender.history import stats
+from humpback.history import stats
 
 router = APIRouter(prefix="/api", tags=["achievements"])
 

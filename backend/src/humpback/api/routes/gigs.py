@@ -11,11 +11,11 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.deps import DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.live import _show
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.live import _show
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     GigArtistOut,
     GigFromLiveIn,
     GigImportOut,
@@ -36,21 +36,21 @@ from plekstender.api.schemas import (
     SetlistSearchItem,
     SetlistSearchOut,
 )
-from plekstender.db.instance import get_setlistfm_api_key
-from plekstender.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist
-from plekstender.gigs import imports
-from plekstender.gigs.places import PlaceError, search_places
-from plekstender.gigs.service import (
+from humpback.db.instance import get_setlistfm_api_key
+from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist
+from humpback.gigs import imports
+from humpback.gigs.places import PlaceError, search_places
+from humpback.gigs.service import (
     gig_from_live,
     library_matcher,
     link_artists,
     live_refs,
     place_key,
 )
-from plekstender.gigs.stats import gig_stats
-from plekstender.live.merge import merge
-from plekstender.sync.parse import normalise_artist
-from plekstender.worker import enqueue_gig_places
+from humpback.gigs.stats import gig_stats
+from humpback.live.merge import merge
+from humpback.sync.parse import normalise_artist
+from humpback.worker import enqueue_gig_places
 
 router = APIRouter(prefix="/api/gigs", tags=["gigs"])
 
@@ -68,7 +68,7 @@ def _same(a: str | None, b: str | None) -> bool:
 
 async def _popularity(db: DbDep, gigs: list[Gig]) -> dict[tuple[int, int], int]:
     """How popular each library artist on these gigs is (Humpback's score from Last.fm
-    listeners, see plekstender.sync.popularity)."""
+    listeners, see humpback.sync.popularity)."""
     refs = {
         (a["server_id"], a["rating_key"])
         for g in gigs
@@ -384,7 +384,7 @@ async def gig_playlists(db: DbDep, user: UserDep, settings: SettingsDep) -> GigP
 async def check_gig_playlists(user: UserDep) -> None:
     """Make the gig playlists that are due now, rather than within the hour (after turning
     them on)."""
-    from plekstender.worker import enqueue_gig_playlists
+    from humpback.worker import enqueue_gig_playlists
 
     await enqueue_gig_playlists(user.id)
 
@@ -414,7 +414,7 @@ async def from_live(
             db.add(gig)
             await db.flush()
             # "I went": no more "Did you go?" for it.
-            from plekstender.notifications import ask_did_you_go
+            from humpback.notifications import ask_did_you_go
 
             await ask_did_you_go(db, user.id, dt.datetime.now(dt.UTC))
             await db.commit()

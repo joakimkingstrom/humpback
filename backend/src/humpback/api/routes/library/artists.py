@@ -12,11 +12,11 @@ import httpx
 from fastapi import HTTPException, Query, Response, status
 from sqlalchemy import ColumnElement, and_, func, literal, or_, select, text, tuple_
 
-from plekstender import band_members, musicbrainz
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
-from plekstender.api.routes.library.parts import (
+from humpback import band_members, musicbrainz
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.library.base import ArtistSort, artist_summary, photos_router, router
+from humpback.api.routes.library.parts import (
     TzQuery,
     _albums,
     _albums_with_lyrics,
@@ -32,8 +32,8 @@ from plekstender.api.routes.library.parts import (
     _with_seen_live,
     _zone,
 )
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import (
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import (
     AppearsOnAlbum,
     AppearsOnOut,
     AppearsOnSong,
@@ -50,12 +50,12 @@ from plekstender.api.schemas import (
     CoveredSong,
     SimilarArtistOut,
 )
-from plekstender.appears_on import credits
-from plekstender.artist_countries import ArtistKey, artist_country, countries_for
-from plekstender.countries import NAMES as COUNTRY_NAMES
-from plekstender.cover_songs import settled
-from plekstender.db.instance import get_fanart_api_key
-from plekstender.db.models import (
+from humpback.appears_on import credits
+from humpback.artist_countries import ArtistKey, artist_country, countries_for
+from humpback.countries import NAMES as COUNTRY_NAMES
+from humpback.cover_songs import settled
+from humpback.db.instance import get_fanart_api_key
+from humpback.db.models import (
     Album,
     Artist,
     ArtistArtwork,
@@ -65,11 +65,11 @@ from plekstender.db.models import (
     Track,
     UserServer,
 )
-from plekstender.history import stats
-from plekstender.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
-from plekstender.plex.tv import PlexError
-from plekstender.sync.parse import normalise_artist
-from plekstender.worker import enqueue_band_members
+from humpback.history import stats
+from humpback.library.queries import album_count, artist_has_tag, like_pattern, plays_of, visible
+from humpback.plex.tv import PlexError
+from humpback.sync.parse import normalise_artist
+from humpback.worker import enqueue_band_members
 
 
 @router.get("/library/artists", response_model=ArtistPage)
@@ -602,7 +602,7 @@ async def get_artist(
     summary = artist_summary(row)
     summary.plays = max(summary.plays, listens.listens)
     # What fanart.tv has for it, as far as is known (Play's header: drawn only with a picture).
-    from plekstender import artist_art  # (here: it imports the artwork code, which imports this)
+    from humpback import artist_art  # (here: it imports the artwork code, which imports this)
 
     fanart: ArtistFanartOut | None
     if not (await get_fanart_api_key(db, settings))[0]:

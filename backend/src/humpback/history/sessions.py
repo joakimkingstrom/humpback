@@ -16,13 +16,13 @@ import httpx
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.config import Settings
-from plekstender.db.models import PlaySession, UserServer
-from plekstender.history.geo import geo_lookup
-from plekstender.history.places import Placer
-from plekstender.history.plex_capture import account_map
-from plekstender.plex.server import PlexServerClient, client_for
-from plekstender.plex.tv import PlexError
+from humpback.config import Settings
+from humpback.db.models import PlaySession, UserServer
+from humpback.history.geo import geo_lookup
+from humpback.history.places import Placer
+from humpback.history.plex_capture import account_map
+from humpback.plex.server import PlexServerClient, client_for
+from humpback.plex.tv import PlexError
 
 log = logging.getLogger(__name__)
 

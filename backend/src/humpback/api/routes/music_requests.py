@@ -10,11 +10,11 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from plekstender import lidarr, musicbrainz
-from plekstender import music_requests as mr
-from plekstender.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.db.models import MusicRequest, User
+from humpback import lidarr, musicbrainz
+from humpback import music_requests as mr
+from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.db.models import MusicRequest, User
 
 router = APIRouter(prefix="/api/requests", tags=["requests"])
 admin_router = APIRouter(prefix="/api/admin/music-permissions", tags=["admin"])

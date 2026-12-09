@@ -13,12 +13,12 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text, update
 
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.instance import get_jambase_usage
-from plekstender.db.models import Artist, LiveSettings, User
-from plekstender.live import jambase
-from plekstender.live.refresh import (
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.instance import get_jambase_usage
+from humpback.db.models import Artist, LiveSettings, User
+from humpback.live import jambase
+from humpback.live.refresh import (
     Followed,
     batches,
     due_users,
@@ -501,7 +501,7 @@ def tm_event(event_id: str, day: str, attractions: list[str], venue: str, **extr
 
 @pytest.fixture(autouse=True)
 def no_ticketmaster_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    from plekstender.live import ticketmaster
+    from humpback.live import ticketmaster
 
     monkeypatch.setattr(ticketmaster, "INTERVAL", 0.0)
 
@@ -545,11 +545,11 @@ class FakeTicketmaster:
 
 
 def test_geohash_and_calendar_lines() -> None:
-    from plekstender.live import ical, ticketmaster
+    from humpback.live import ical, ticketmaster
 
     assert ticketmaster.geohash(57.64911, 10.40744, 11) == "u4pruydqqvj"
     show = ical.CalendarShow(
-        uid="x@plekstender",
+        uid="x@humpback",
         title="Radiohead, with friends; live",
         start_date=dt.date(2027, 3, 4),
         start_time="19:30",
@@ -718,7 +718,7 @@ async def test_ticketmaster_merging_stars_and_calendar(app: FastAPI, plex: FakeP
 @pytest.mark.db
 async def test_listening_period(app: FastAPI, plex: FakePlex) -> None:
     """ "Top artists of the past N months" ranks by the listens in that time."""
-    from plekstender.db.models import Listen
+    from humpback.db.models import Listen
 
     owner, user_id = await owner_listening(app, plex)
     now = dt.datetime.now(dt.UTC)
@@ -739,7 +739,7 @@ async def test_listening_period(app: FastAPI, plex: FakePlex) -> None:
     preview = await owner.get("/api/live/listened", params={"period_months": 24})
     assert preview.json() == {"listened_artists": 2}  # Radiohead's listen 400 days ago counts
     async with get_sessionmaker()() as db:
-        from plekstender.live.refresh import followed_artists, period_start
+        from humpback.live.refresh import followed_artists, period_start
 
         artists, _ = await followed_artists(db, user_id, 100, period_start(6))
         assert [(a.name, a.plays) for a in artists] == [("Portishead", 2)]
@@ -785,7 +785,7 @@ FEED = "\r\n".join([
 
 
 def test_reading_a_calendar_link() -> None:
-    from plekstender.live import feeds
+    from humpback.live import feeds
 
     assert feeds.normalise_url("webcal://example.com/a.ics") == "https://example.com/a.ics"
     with pytest.raises(feeds.FeedError):
@@ -812,7 +812,7 @@ def test_reading_a_calendar_link() -> None:
 async def test_calendar_links(
     app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from plekstender.artwork import fetch as fetch_mod
+    from humpback.artwork import fetch as fetch_mod
 
     async def resolve(host: str) -> list[str]:
         return ["10.0.0.9"] if host == "intranet.example" else ["151.101.1.1"]
@@ -981,8 +981,8 @@ class FakeDataThistle:
 
 @pytest.mark.db
 async def test_data_thistle(app: FastAPI, plex: FakePlex) -> None:
-    from plekstender.live import datathistle
-    from plekstender.worker import renew_datathistle_tokens
+    from humpback.live import datathistle
+    from humpback.worker import renew_datathistle_tokens
 
     fake = FakeDataThistle(plex)
     owner, user_id = await owner_listening(app, plex)
@@ -1063,7 +1063,7 @@ async def test_data_thistle(app: FastAPI, plex: FakePlex) -> None:
 
     # Renewal: a few days before the access token runs out, both tokens are replaced.
     async with get_sessionmaker()() as db:
-        from plekstender.db.instance import get_datathistle_tokens, set_datathistle_tokens
+        from humpback.db.instance import get_datathistle_tokens, set_datathistle_tokens
 
         tokens = await get_datathistle_tokens(db, get_settings())
         assert tokens
@@ -1100,8 +1100,8 @@ async def test_data_thistle(app: FastAPI, plex: FakePlex) -> None:
 
 
 def test_ticket_prices() -> None:
-    from plekstender.live import datathistle, ticketmaster
-    from plekstender.live.events import prices
+    from humpback.live import datathistle, ticketmaster
+    from humpback.live.events import prices
 
     assert prices([(10, 25, "GBP"), (5, None, "gbp"), (99, 120, "EUR")]) == (5.0, 25.0, "GBP")
     assert prices([(None, None, None)]) == (None, None, None)
@@ -1236,7 +1236,7 @@ async def test_new_shows(app: FastAPI, plex: FakePlex) -> None:
 
 
 def test_only_web_links_are_kept() -> None:
-    from plekstender.live.refresh import web_link
+    from humpback.live.refresh import web_link
 
     assert (
         web_link("https://www.ticketmaster.se/event/A1") == "https://www.ticketmaster.se/event/A1"

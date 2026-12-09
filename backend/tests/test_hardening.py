@@ -11,10 +11,10 @@ from fastapi import FastAPI
 from starlette.responses import PlainTextResponse
 from starlette.types import Receive, Scope, Send
 
-from plekstender.api.middleware import SecurityHeadersMiddleware
-from plekstender.auth import setup
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
+from humpback.api.middleware import SecurityHeadersMiddleware
+from humpback.auth import setup
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
 from tests.fakes import CSRF, SETUP_CODE, FakePlex, client_for
 
 
@@ -36,10 +36,10 @@ async def test_claiming_needs_the_setup_code_from_the_log(
     clean_db: None, plex: FakePlex, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Whoever signs in first becomes the admin, so they need the code only the log shows."""
-    from plekstender.api.app import create_app
+    from humpback.api.app import create_app
 
     application: FastAPI = create_app(get_settings())
-    with caplog.at_level(logging.WARNING, logger="plekstender.auth.setup"):
+    with caplog.at_level(logging.WARNING, logger="humpback.auth.setup"):
         async with application.router.lifespan_context(application):
             logged = "\n".join(r.getMessage() for r in caplog.records)
             assert SETUP_CODE in logged and "hasn't been set up yet" in logged
@@ -75,7 +75,7 @@ async def test_a_new_setup_code_replaces_the_old_one(
 ) -> None:
     """A restart before anyone has signed in makes a new code; a sign-in started with the
     old one can't claim the instance."""
-    from plekstender.api.app import create_app
+    from humpback.api.app import create_app
 
     application: FastAPI = create_app(get_settings())
     async with application.router.lifespan_context(application):
@@ -110,7 +110,7 @@ async def test_a_code_is_made_if_start_up_couldnt(clean_db: None, app: FastAPI) 
 async def test_the_api_docs_load_from_the_app(built: bool, tmp_path: Path) -> None:
     """FastAPI's own docs page loads Swagger UI from a CDN, which the CSP blocks (a blank page):
     ours is the frontend's api-docs.html; in development, Vite's copy."""
-    from plekstender.api.app import create_app
+    from humpback.api.app import create_app
 
     (tmp_path / "index.html").write_text("<p>app</p>")
     if built:

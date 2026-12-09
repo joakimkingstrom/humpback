@@ -32,18 +32,18 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from plekstender import origins
-from plekstender.api.deps import DbDep, SettingsDep, SignerDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.auth import _signed_in
-from plekstender.api.schemas import PasskeyAnswer, PasskeyOut, UserOut
-from plekstender.config import Settings
-from plekstender.db.models import Passkey, User
+from humpback import origins
+from humpback.api.deps import DbDep, SettingsDep, SignerDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.auth import _signed_in
+from humpback.api.schemas import PasskeyAnswer, PasskeyOut, UserOut
+from humpback.config import Settings
+from humpback.db.models import Passkey, User
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth/passkeys", tags=["auth"])
 
-COOKIE = "plekstender_passkey"
+COOKIE = "humpback_passkey"
 MAX_AGE = 5 * 60
 MAX_EACH = 20  # passkeys one account can have
 

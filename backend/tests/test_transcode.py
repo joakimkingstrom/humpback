@@ -11,12 +11,12 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
 
-from plekstender import casting, origins
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import Track
-from plekstender.player import transcode
-from plekstender.previews import ffmpeg_exe
+from humpback import casting, origins
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import Track
+from humpback.player import transcode
+from humpback.previews import ffmpeg_exe
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_sync import owner_with_library
 

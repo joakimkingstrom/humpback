@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Integer, and_, case, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import (
+from humpback.db.models import (
     Album,
     AlbumColour,
     AppTime,
@@ -24,8 +24,8 @@ from plekstender.db.models import (
     Listen,
     Tag,
 )
-from plekstender.history import stats
-from plekstender.history.stats import ASSUMED_DURATION_MS, Top, in_period
+from humpback.history import stats
+from humpback.history.stats import ASSUMED_DURATION_MS, Top, in_period
 
 TOP = 5
 # Played at least this often in the period to count as a new obsession.

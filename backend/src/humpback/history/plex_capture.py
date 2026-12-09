@@ -13,12 +13,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender.config import Settings
-from plekstender.db.models import Album, Artist, HistoryCursor, Listen, Track, User, UserServer
-from plekstender.history.duplicates import mark_duplicates
-from plekstender.plex.server import client_for
-from plekstender.plex.tv import PlexError
-from plekstender.sync.parse import epoch, normalise_artist, normalise_title
+from humpback.config import Settings
+from humpback.db.models import Album, Artist, HistoryCursor, Listen, Track, User, UserServer
+from humpback.history.duplicates import mark_duplicates
+from humpback.plex.server import client_for
+from humpback.plex.tv import PlexError
+from humpback.sync.parse import epoch, normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
 

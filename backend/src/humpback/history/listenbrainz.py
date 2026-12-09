@@ -11,10 +11,10 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import __version__
-from plekstender.config import Settings
-from plekstender.db.models import Listen, ListenBrainzLink
-from plekstender.security.crypto import token_cipher
+from humpback import __version__
+from humpback.config import Settings
+from humpback.db.models import Listen, ListenBrainzLink
+from humpback.security.crypto import token_cipher
 
 log = logging.getLogger(__name__)
 

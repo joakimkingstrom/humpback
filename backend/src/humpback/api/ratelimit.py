@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import Depends, HTTPException, Request, status
 
-from plekstender.api.middleware import RateLimiter
+from humpback.api.middleware import RateLimiter
 
 
 def _client_key(request: Request) -> str:

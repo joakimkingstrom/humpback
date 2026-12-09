@@ -25,8 +25,8 @@ from typing import Literal
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 from pydantic import BaseModel, Field, field_validator
 
-from plekstender.artwork.images import ImageError, hex_rgb, open_image
-from plekstender.artwork.text import FONT_NAME, FontError
+from humpback.artwork.images import ImageError, hex_rgb, open_image
+from humpback.artwork.text import FONT_NAME, FontError
 
 log = logging.getLogger(__name__)
 

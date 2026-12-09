@@ -16,7 +16,7 @@ from pathlib import Path
 
 import httpx
 
-from plekstender import __version__
+from humpback import __version__
 
 log = logging.getLogger(__name__)
 

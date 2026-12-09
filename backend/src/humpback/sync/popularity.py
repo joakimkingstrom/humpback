@@ -7,7 +7,7 @@ Plex only has popularity (`ratingCount`, Last.fm listeners) on tracks, so:
 
 Summing the top tracks (rather than all) keeps artists with huge discographies or many
 compilations from outranking artists with a few very popular songs. N is set by admins
-on the Settings page (see plekstender.db.instance.LibrarySettings).
+on the Settings page (see humpback.db.instance.LibrarySettings).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.instance import LibrarySettings, get_library_settings
+from humpback.db.instance import LibrarySettings, get_library_settings
 
 _ALBUMS = text(
     """

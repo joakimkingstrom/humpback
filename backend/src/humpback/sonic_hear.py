@@ -1,4 +1,4 @@
-"""Is it there? Rounds that check what the analysis hears (plekstender.sonic_instruments).
+"""Is it there? Rounds that check what the analysis hears (humpback.sonic_instruments).
 
 A round is ten seconds of a track and an instrument; the listener says whether they hear it
 there. The stretches are picked as contrasts, so the answers say where the analysis is right
@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_instruments
-from plekstender.db.models import SonicHearRound, Track, TrackAnalysis, TrackInstrument
+from humpback import sonic_instruments
+from humpback.db.models import SonicHearRound, Track, TrackAnalysis, TrackInstrument
 
 # A stretch is ten seconds, as the analyser cuts them.
 STRETCH_S = 10

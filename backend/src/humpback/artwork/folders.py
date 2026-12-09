@@ -19,8 +19,8 @@ from pathlib import Path, PurePosixPath
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Artist, PlexServer, Track
-from plekstender.sync.parse import normalise_artist
+from humpback.db.models import Artist, PlexServer, Track
+from humpback.sync.parse import normalise_artist
 
 FILE_NAME = "artist.jpg"
 
@@ -97,7 +97,7 @@ def _write(folder: Path, data: bytes) -> Path:
     if not folder.is_dir():
         raise FolderError(f"{folder} doesn't exist in Humpback's container (is it mounted?).")
     target = folder / FILE_NAME
-    tmp = folder / f".{FILE_NAME}.plekstender"
+    tmp = folder / f".{FILE_NAME}.humpback"
     try:
         tmp.write_bytes(data)
         tmp.replace(target)
@@ -172,7 +172,7 @@ async def check_mapping(
 async def write_queued(db: AsyncSession, data_dir: Path, server_id: int, rating_key: int) -> None:
     """Worker side: write a queued image as the artist's artist.jpg, and record the outcome
     on the artist's artwork row."""
-    from plekstender.db.models import ArtistArtwork
+    from humpback.db.models import ArtistArtwork
 
     image = queued_image(data_dir, server_id, rating_key)
     if not await asyncio.to_thread(image.exists):

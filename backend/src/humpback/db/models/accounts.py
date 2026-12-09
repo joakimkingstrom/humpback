@@ -21,7 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from plekstender.db.models.base import Base, TimestampMixin, utcnow
+from humpback.db.models.base import Base, TimestampMixin, utcnow
 
 
 class User(TimestampMixin, Base):
@@ -32,7 +32,7 @@ class User(TimestampMixin, Base):
     plex_account_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     plex_uuid: Mapped[str | None] = mapped_column(String(64))
     username: Mapped[str] = mapped_column(String(255))
-    # To sign in with the name and a password instead of plex.tv (plekstender.auth.passwords);
+    # To sign in with the name and a password instead of plex.tv (humpback.auth.passwords);
     # None: no password set.
     password_hash: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(String(320))
@@ -44,7 +44,7 @@ class User(TimestampMixin, Base):
     # Per-user settings (see api.schemas.Preferences), e.g. the accent colour.
     preferences: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     # What they may do with music requests, where it differs from the default (see
-    # plekstender.music_requests); None: the default.
+    # humpback.music_requests); None: the default.
     music_permission: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     sessions: Mapped[list[Session]] = relationship(
@@ -56,7 +56,7 @@ class User(TimestampMixin, Base):
 
 
 class Invite(Base):
-    """An invite link (plekstender.auth.invites): a new account for whoever opens it, or, made
+    """An invite link (humpback.auth.invites): a new account for whoever opens it, or, made
     for an account, a new password for it. Good once, until it runs out."""
 
     __tablename__ = "invites"
@@ -113,7 +113,7 @@ class PlexServer(TimestampMixin, Base):
     machine_identifier: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(255))
     # plex: a Plex server's library, mirrored. own: a library of Humpback's own, from the
-    # music folder's files (plekstender.own_library; the table's name is from before that).
+    # music folder's files (humpback.own_library; the table's name is from before that).
     kind: Mapped[str] = mapped_column(String(8), default="plex", server_default="plex")
     # Approved servers: in "servers" access mode, users need access to one of these.
     approved: Mapped[bool] = mapped_column(default=False)
@@ -207,7 +207,7 @@ class NotificationState(Base):
 
 
 class UserAchievement(Base):
-    """An achievement a person unlocked (see plekstender.achievements), and when they saw
+    """An achievement a person unlocked (see humpback.achievements), and when they saw
     its celebration."""
 
     __tablename__ = "user_achievements"

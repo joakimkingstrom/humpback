@@ -10,12 +10,12 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import TrackAnalysis, UserServer
-from plekstender.player.mixing import MOST, Mix, follows, key_fit, mix, mixes, tempo_fit
-from plekstender.player.radio import _choose
-from plekstender.playlists.builder import Song
-from plekstender.playlists.definition import Dials
+from humpback.db import get_sessionmaker
+from humpback.db.models import TrackAnalysis, UserServer
+from humpback.player.mixing import MOST, Mix, follows, key_fit, mix, mixes, tempo_fit
+from humpback.player.radio import _choose
+from humpback.playlists.builder import Song
+from humpback.playlists.definition import Dials
 from tests.fakes import FakePlex
 from tests.test_sync import owner_with_library
 

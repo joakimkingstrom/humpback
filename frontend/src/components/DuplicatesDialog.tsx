@@ -61,7 +61,7 @@ export function DuplicatesDialog({ serverId, canWrite, onClose }: { serverId: nu
   return (
     <Dialog
       title="Duplicate files"
-      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .plekstender-duplicates, in the music folder, which Plex doesn't look in. Undo moves them back."
+      subtitle="Tracks kept more than once: the same recording (compared by sound), whatever the files are called. The copies you don't keep move to a hidden folder, .humpback-duplicates, in the music folder, which Plex doesn't look in. Undo moves them back."
       onClose={() => {
         void refresh()
         onClose()
@@ -159,8 +159,8 @@ function Results({
   if (moved !== null) {
     return (
       <Notice>
-        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .plekstender-duplicates. Delete that folder when you're sure, or
-        undo from the edit history on{' '}
+        Moving {formatCount(moved)} {moved === 1 ? 'file' : 'files'} into .humpback-duplicates. Delete that folder when you're sure, or undo
+        from the edit history on{' '}
         <Link to="/settings/files/history" className="underline">
           Settings → Music files → Tag history
         </Link>

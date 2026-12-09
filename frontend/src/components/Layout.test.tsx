@@ -36,7 +36,7 @@ function phone(matches: boolean) {
 }
 
 // (These have no server: Get started is put off, as if they'd said Later.)
-beforeEach(() => sessionStorage.setItem('plekstender-get-started-later', '1'))
+beforeEach(() => sessionStorage.setItem('humpback-get-started-later', '1'))
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

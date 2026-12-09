@@ -8,9 +8,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-from plekstender import sonic_hear
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer, Track, TrackAnalysis, TrackInstrument
+from humpback import sonic_hear
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexServer, Track, TrackAnalysis, TrackInstrument
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 

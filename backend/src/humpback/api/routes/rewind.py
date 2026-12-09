@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import (
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import (
     AppTimeIn,
     RewindGame,
     RewindGenre,
@@ -21,10 +21,10 @@ from plekstender.api.schemas import (
     RewindOut,
     RewindRepeat,
 )
-from plekstender.db.models import AppTime, Artist, Track
-from plekstender.history import rewind, stats
-from plekstender.history.stats import Top
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback.db.models import AppTime, Artist, Track
+from humpback.history import rewind, stats
+from humpback.history.stats import Top
+from humpback.sync.parse import normalise_artist, normalise_title
 
 router = APIRouter(prefix="/api", tags=["stats"])
 MAX_DAYS = 366 * 10

@@ -8,10 +8,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Artist, Gig, LiveShow, UserServer
-from plekstender.library.queries import visible
-from plekstender.live.refresh import SKIP_NAMES, Followed, Matcher
-from plekstender.sync.parse import fold, normalise_artist
+from humpback.db.models import Artist, Gig, LiveShow, UserServer
+from humpback.library.queries import visible
+from humpback.live.refresh import SKIP_NAMES, Followed, Matcher
+from humpback.sync.parse import fold, normalise_artist
 
 MAX_ARTISTS = 50
 

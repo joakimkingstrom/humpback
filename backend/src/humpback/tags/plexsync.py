@@ -17,9 +17,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track, UserItemState
-from plekstender.tags.read import unread_fields
-from plekstender.tags.write import clean
+from humpback.db.models import Album, Artist, ItemTag, MediaFile, Tag, Track, UserItemState
+from humpback.tags.read import unread_fields
+from humpback.tags.write import clean
 
 Scope = Literal["library", "artist", "album"]
 

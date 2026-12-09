@@ -94,7 +94,7 @@ it('folds a section, and narrows (kept in the browser)', async () => {
   expect(within(pinned).queryByText('OK Computer')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
   expect(screen.getByRole('button', { name: 'Widen the sidebar' })).toBeTruthy()
-  expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar')!)).toEqual({ rail: true, shut: { pinned: true } })
+  expect(JSON.parse(localStorage.getItem('humpback-play-sidebar')!)).toEqual({ rail: true, shut: { pinned: true } })
 })
 
 it('slides shut showing what it shows wide, then the pictures; widened, it can be made wider', async () => {
@@ -116,7 +116,7 @@ it('slides shut showing what it shows wide, then the pictures; widened, it can b
   const edge = screen.getByRole('separator', { name: "The sidebar's width" })
   fireEvent.keyDown(edge, { key: 'ArrowRight' })
   expect(aside.style.width).toBe('264px')
-  expect(JSON.parse(localStorage.getItem('plekstender.side-widths')!)).toEqual({ sidebar: 264 })
+  expect(JSON.parse(localStorage.getItem('humpback.side-widths')!)).toEqual({ sidebar: 264 })
   fireEvent.doubleClick(edge)
   expect(aside.style.width).toBe('240px')
 })
@@ -283,7 +283,7 @@ it('has small, medium and large rows while editing (kept in the browser), narrow
   fireEvent.click(within(bar).getByRole('button', { name: 'Large' }))
   expect(within(bar).getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
-  expect(JSON.parse(localStorage.getItem('plekstender-play-sidebar') ?? '{}')).toMatchObject({ rows: 'l' })
+  expect(JSON.parse(localStorage.getItem('humpback-play-sidebar') ?? '{}')).toMatchObject({ rows: 'l' })
   // Narrowed, the pictures stay as big, and the rail's as wide as they need.
   fireEvent.click(screen.getByRole('button', { name: 'Narrow the sidebar' }))
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('60px')
@@ -291,7 +291,7 @@ it('has small, medium and large rows while editing (kept in the browser), narrow
 })
 
 it('takes the sizes from before as the ones that look the same', async () => {
-  localStorage.setItem('plekstender-play-sidebar', JSON.stringify({ rail: true, shut: {}, size: 'l' }))
+  localStorage.setItem('humpback-play-sidebar', JSON.stringify({ rail: true, shut: {}, size: 'l' }))
   await show()
   const aside = await screen.findByRole('complementary', { name: 'Sidebar' })
   expect(aside.style.getPropertyValue('--sb-pic')).toBe('46px')

@@ -5,8 +5,8 @@ from __future__ import annotations
 import httpx
 from fastapi import FastAPI
 
-from plekstender import __version__
-from plekstender.api.routes import about
+from humpback import __version__
+from humpback.api.routes import about
 from tests.fakes import FakePlex, sign_in
 
 

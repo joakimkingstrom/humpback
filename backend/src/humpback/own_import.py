@@ -23,8 +23,8 @@ from typing import Any
 from sqlalchemy import and_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import Album, PlexServer, Track, UserItemState
-from plekstender.sync.parse import normalise_title
+from humpback.db.models import Album, PlexServer, Track, UserItemState
+from humpback.sync.parse import normalise_title
 
 CHUNK = 20000
 _COPY = text(

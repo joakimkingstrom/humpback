@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from plekstender.config import Settings
+from humpback.config import Settings
 
 SERVE_FILE = "serve.json"
 DOWN_FILE = "disconnected"
@@ -41,7 +41,7 @@ class TailscaleError(Exception):
 @dataclass(frozen=True)
 class Status:
     state: str  # NeedsLogin, NeedsMachineAuth, Starting, Running, Stopped...
-    name: str | None  # the node's address: plekstender.example.ts.net
+    name: str | None  # the node's address: humpback.example.ts.net
     login_url: str | None
     # The tailnet gives it certificate domains, so it can have HTTPS certificates: that needs
     # both MagicDNS and HTTPS certificates on (the "https" capability alone isn't enough).

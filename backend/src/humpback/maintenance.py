@@ -17,7 +17,7 @@ from procrastinate import App
 from sqlalchemy import delete, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.db.models import TagChangeSet
+from humpback.db.models import TagChangeSet
 
 log = logging.getLogger(__name__)
 

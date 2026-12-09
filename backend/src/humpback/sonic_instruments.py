@@ -2,7 +2,7 @@
 playlists, instrument radios, and checking by ear (the Sonic page).
 
 The analyser keeps CLAP's numbers for every ten seconds of a track, and the numbers of each
-instrument's phrase ("a Hammond organ"; plek-sonic's `words` table). A stretch and a phrase
+instrument's phrase ("a Hammond organ"; humpback-sonic's `words` table). A stretch and a phrase
 that point the same way match. But a phrase's score alone says little: some phrases score
 high on everything. So each stretch's score for an instrument is measured against how
 stretches usually score for it, across the library: an instrument "plays" in a stretch that
@@ -23,8 +23,8 @@ import numpy as np
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file
-from plekstender.db.models import SonicImport, TrackAnalysis, TrackInstrument
+from humpback import sonic_file
+from humpback.db.models import SonicImport, TrackAnalysis, TrackInstrument
 
 KIND = "instrument"
 # A stretch has the instrument when it scores this many spreads above the library's middle.

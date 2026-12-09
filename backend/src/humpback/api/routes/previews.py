@@ -7,13 +7,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
-from plekstender.api.ratelimit import rate_limit
-from plekstender.api.routes.servers import get_user_server, server_client
-from plekstender.api.schemas import PreviewOut
-from plekstender.db.models import Track, User, UserServer
-from plekstender.library.queries import visible
-from plekstender.previews import Clip, PreviewError, get_clip
+from humpback.api.deps import CipherDep, DbDep, HttpDep, SettingsDep, UserDep
+from humpback.api.ratelimit import rate_limit
+from humpback.api.routes.servers import get_user_server, server_client
+from humpback.api.schemas import PreviewOut
+from humpback.db.models import Track, User, UserServer
+from humpback.library.queries import visible
+from humpback.previews import Clip, PreviewError, get_clip
 
 router = APIRouter(prefix="/api/servers/{server_id}/tracks", tags=["previews"])
 

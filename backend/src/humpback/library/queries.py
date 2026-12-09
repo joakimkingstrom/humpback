@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import aliased
 
-from plekstender.db.models import Album, Artist, ItemTag, Track, UserItemState, UserServer
+from humpback.db.models import Album, Artist, ItemTag, Track, UserItemState, UserServer
 
 
 def visible(model: type[Artist] | type[Album] | type[Track], user_id: int, us: UserServer) -> Any:

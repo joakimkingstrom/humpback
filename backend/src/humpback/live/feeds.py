@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
-from plekstender.artwork.fetch import FetchError, fetch
-from plekstender.live.events import Event, Performer
+from humpback.artwork.fetch import FetchError, fetch
+from humpback.live.events import Event, Performer
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_EVENTS = 2000

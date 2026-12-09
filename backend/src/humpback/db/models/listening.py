@@ -22,7 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from plekstender.db.models.base import Base, TimestampMixin
+from humpback.db.models.base import Base, TimestampMixin
 
 
 class ListenImport(Base):
@@ -212,7 +212,7 @@ class PlaySession(Base):
 
 class TopSeen(Base):
     """A person's all-time top 10 artists, albums or songs as last seen, to tell them when
-    one enters it or there's a new #1 (see plekstender.history.top_watch)."""
+    one enters it or there's a new #1 (see humpback.history.top_watch)."""
 
     __tablename__ = "top_seen"
     __table_args__ = (PrimaryKeyConstraint("user_id", "kind"),)
@@ -285,7 +285,7 @@ class ScrobbleTarget(Base):
 
 
 class TodayPage(Base):
-    """Today in music (plekstender.today): what's kept for a day of the year ("12-04"), by
+    """Today in music (humpback.today): what's kept for a day of the year ("12-04"), by
     source: Wikipedia's music events ("events") or Wikidata's music films ("films"). Shared by
     every server."""
 

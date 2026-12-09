@@ -9,12 +9,12 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import aliased
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.library.base import router
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.schemas import LibrarySearchOut, SearchHit
-from plekstender.db.models import Album, Artist, Track
-from plekstender.library.queries import like_pattern, visible
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.library.base import router
+from humpback.api.routes.servers import get_user_server
+from humpback.api.schemas import LibrarySearchOut, SearchHit
+from humpback.db.models import Album, Artist, Track
+from humpback.library.queries import like_pattern, visible
 
 SEARCH_EACH = 6  # results of each kind
 

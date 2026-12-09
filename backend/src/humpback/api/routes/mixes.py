@@ -11,13 +11,13 @@ from fastapi.responses import Response as RawResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
-from plekstender.api.routes.sharing import mix_picture, mix_songs
-from plekstender.api.schemas import MixDetail, MixIn, MixLook, MixOut, MixSongOut, SeedTrack
-from plekstender.db.models import Album, Artist, Mix, Playlist, Track, UserServer
-from plekstender.library.queries import visible
-from plekstender.playlists import builder
+from humpback.api.deps import DbDep, UserDep
+from humpback.api.routes.servers import get_user_server
+from humpback.api.routes.sharing import mix_picture, mix_songs
+from humpback.api.schemas import MixDetail, MixIn, MixLook, MixOut, MixSongOut, SeedTrack
+from humpback.db.models import Album, Artist, Mix, Playlist, Track, UserServer
+from humpback.library.queries import visible
+from humpback.playlists import builder
 
 router = APIRouter(prefix="/api/servers/{server_id}/mixes", tags=["mixes"])
 MOST_MIXES = 200

@@ -9,10 +9,10 @@ from fastapi import APIRouter, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from plekstender import __commit__, __version__
-from plekstender.api.deps import DbDep
-from plekstender.api.schemas import HealthOut, WorkerHealth
-from plekstender.db.instance import get_worker_heartbeat
+from humpback import __commit__, __version__
+from humpback.api.deps import DbDep
+from humpback.api.schemas import HealthOut, WorkerHealth
+from humpback.db.instance import get_worker_heartbeat
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["health"])

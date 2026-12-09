@@ -30,16 +30,16 @@ import httpx
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import shared
-from plekstender.config import Settings
-from plekstender.db.instance import get_setlistfm_api_key
-from plekstender.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
-from plekstender.gigs.imports import ImportError_, setlistfm_search
-from plekstender.live.merge import merge
-from plekstender.playlists.definition import Definition
-from plekstender.playlists.images import PlaylistArt
-from plekstender.playlists.service import PlaylistError, remove_from_plex
-from plekstender.sync.parse import normalise_artist, normalise_title
+from humpback import shared
+from humpback.config import Settings
+from humpback.db.instance import get_setlistfm_api_key
+from humpback.db.models import Artist, Gig, GigPlaylist, LiveShow, Playlist, User, UserServer
+from humpback.gigs.imports import ImportError_, setlistfm_search
+from humpback.live.merge import merge
+from humpback.playlists.definition import Definition
+from humpback.playlists.images import PlaylistArt
+from humpback.playlists.service import PlaylistError, remove_from_plex
+from humpback.sync.parse import normalise_artist, normalise_title
 
 log = logging.getLogger(__name__)
 

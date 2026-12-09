@@ -11,11 +11,11 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from plekstender.player.guest_dj import evenly
-from plekstender.player.radio import _choose, arc_energy, bridge_length
-from plekstender.playlists import images
-from plekstender.playlists.builder import Song
-from plekstender.playlists.definition import Dials
+from humpback.player.guest_dj import evenly
+from humpback.player.radio import _choose, arc_energy, bridge_length
+from humpback.playlists import images
+from humpback.playlists.builder import Song
+from humpback.playlists.definition import Dials
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
 from tests.test_sync import owner_with_library
@@ -215,8 +215,8 @@ async def test_not_heard_in_ten_years(
     with enough songs for it, and playing those songs."""
     from sqlalchemy import text
 
-    from plekstender.api.routes import radio as routes
-    from plekstender.db import get_sessionmaker
+    from humpback.api.routes import radio as routes
+    from humpback.db import get_sessionmaker
 
     owner, sid = await owner_with_library(app, plex)
     user_id = (await owner.get("/api/auth/me")).json()["id"]

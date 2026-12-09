@@ -9,11 +9,11 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy import func, select, text
 
-from plekstender import sonic, sonic_tracks
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexSonicTrack, PlexTrackHarvest, PlexTrackNeighbour
-from plekstender.sonic_tracks import first_batch, novelty, spread
+from humpback import sonic, sonic_tracks
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
+from humpback.db.models import PlexSonicTrack, PlexTrackHarvest, PlexTrackNeighbour
+from humpback.sonic_tracks import first_batch, novelty, spread
 from tests.fakes import FakePlex, _track
 from tests.test_sync import owner_with_library
 

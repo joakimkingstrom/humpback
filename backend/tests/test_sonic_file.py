@@ -1,4 +1,4 @@
-"""Our own sonic analysis, read from plek-sonic's results file: matched to Plex's tracks by
+"""Our own sonic analysis, read from humpback-sonic's results file: matched to Plex's tracks by
 where the files are, and asked what sounds like what."""
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ import numpy as np
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from plekstender import sonic_file
-from plekstender.config import get_settings
-from plekstender.db import get_sessionmaker
+from humpback import sonic_file
+from humpback.config import get_settings
+from humpback.db import get_sessionmaker
 from tests.fakes import FakePlex
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 
@@ -36,7 +36,7 @@ CREATE TABLE vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL, model TEXT NOT
     PRIMARY KEY (audio_id, kind));
 CREATE TABLE failures (path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime REAL NOT NULL,
     error TEXT NOT NULL, at TEXT NOT NULL);
-INSERT INTO meta VALUES ('format', '1'), ('made_by', 'plek-sonic');
+INSERT INTO meta VALUES ('format', '1'), ('made_by', 'humpback-sonic');
 """
 
 # Each track's numbers: Paranoid Android and Glory Box point the same way, Lucky another.
@@ -167,7 +167,7 @@ async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path
     kept = sorted(p.name for p in (get_settings().data_dir / "sonic").iterdir())
     assert len(kept) == 5 and "current.json" in kept
 
-    # A file from a newer plek-sonic than this can read: left alone, and the status says so.
+    # A file from a newer humpback-sonic than this can read: left alone, and the status says so.
     db = sqlite3.connect(path)
     db.execute("UPDATE meta SET value = '99' WHERE key = 'format'")
     db.commit()
@@ -201,7 +201,7 @@ async def test_compared_with_plex(app: FastAPI, plex: FakePlex, tmp_path: Path) 
     """Of Plex's nearest tracks, how many are ours too."""
     import httpx
 
-    from plekstender import sonic, sonic_compare, sonic_tracks
+    from humpback import sonic, sonic_compare, sonic_tracks
 
     owner, sid = await owner_with_library(app, plex)
     server_id = await _folder()

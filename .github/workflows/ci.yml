@@ -30,13 +30,13 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: plekstender
-          POSTGRES_PASSWORD: plekstender
-          POSTGRES_DB: plekstender_test
+          POSTGRES_USER: humpback
+          POSTGRES_PASSWORD: humpback
+          POSTGRES_DB: humpback_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U plekstender" --health-interval 5s
+          --health-cmd "pg_isready -U humpback" --health-interval 5s
           --health-timeout 5s --health-retries 10
     defaults:
       run:
@@ -54,16 +54,16 @@ jobs:
       # each takes a moment, so this is most of the job's time.
       - run: uv run pytest -n auto
         env:
-          TEST_DATABASE_URL: postgresql://plekstender:plekstender@localhost:5432/plekstender_test
+          TEST_DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test
       # Every model change has its migration: migrate the (test) database, then compare.
       - name: Migrations match the models
         run: uv run alembic upgrade head && uv run alembic check
         env:
           APP_SECRET_KEY: ci-only-secret-key-ci-only-secret-key-0123
           APP_URL: http://localhost:8080
-          DATABASE_URL: postgresql://plekstender:plekstender@localhost:5432/plekstender_test
+          DATABASE_URL: postgresql://humpback:humpback@localhost:5432/humpback_test
 
-  # plek-sonic, the sonic analyser: a program of its own (its own dependencies and Python), so
+  # humpback-sonic, the sonic analyser: a program of its own (its own dependencies and Python), so
   # a job of its own. Its tests make their own sounds: no music and no models are downloaded.
   analyser:
     runs-on: ubuntu-latest

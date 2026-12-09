@@ -1,7 +1,7 @@
 """mix tapes
 
 A public link can be a mix tape or a burned CD: its songs, its look and its picture
-(plekstender.sharing).
+(humpback.sharing).
 
 Revision ID: a7c3e91b4d58
 Revises: f5c1a8e3b276

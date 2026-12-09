@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from plekstender import __version__, shared
+from humpback import __version__, shared
 
 URL = "https://musicbrainz.org/ws/2"
 COVER_URL = "https://coverartarchive.org/release/{id}/front-250"
@@ -117,9 +117,9 @@ async def contact() -> str | None:
     global _contact
     if _contact is not None and time.monotonic() - _contact[0] < CONTACT_FOR:
         return _contact[1]
-    from plekstender.config import get_settings
-    from plekstender.db import get_sessionmaker
-    from plekstender.db.instance import get_musicbrainz_contact
+    from humpback.config import get_settings
+    from humpback.db import get_sessionmaker
+    from humpback.db.instance import get_musicbrainz_contact
 
     settings = get_settings()
     try:

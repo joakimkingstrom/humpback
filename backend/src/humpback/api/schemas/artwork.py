@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from plekstender.api.schemas.settings import BestCoverSource
+from humpback.api.schemas.settings import BestCoverSource
 
 ArtworkStatus = Literal["none", "custom", "done"]
 

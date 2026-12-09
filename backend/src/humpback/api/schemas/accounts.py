@@ -9,8 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from plekstender.api.schemas.settings import Preferences
-from plekstender.config import AccessMode
+from humpback.api.schemas.settings import Preferences
+from humpback.config import AccessMode
 
 
 class UserOut(BaseModel):

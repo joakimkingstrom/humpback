@@ -22,9 +22,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender.db.models import Album, Artist, Track, UserServer
-from plekstender.library.queries import visible
-from plekstender.sync.parse import fold, normalise_artist, normalise_title
+from humpback.db.models import Album, Artist, Track, UserServer
+from humpback.library.queries import visible
+from humpback.sync.parse import fold, normalise_artist, normalise_title
 
 MAX_SONGS = 5000
 LENGTH_SLACK_MS = 4000

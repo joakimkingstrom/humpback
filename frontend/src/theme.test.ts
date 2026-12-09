@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 let useStyleChoose: (id: string) => void = () => {}
-const sheet = () => document.getElementById('plek-style')?.textContent ?? ''
+const sheet = () => document.getElementById('humpback-style')?.textContent ?? ''
 
 function render() {
   const hook = renderHook(() => useStyle())
@@ -26,7 +26,7 @@ describe('the style', () => {
     const { result } = render()
     expect(result.current[0]).toBe('soft')
     expect(document.documentElement.dataset.style).toBeUndefined()
-    expect(document.getElementById('plek-style')).toBeNull()
+    expect(document.getElementById('humpback-style')).toBeNull()
   })
 
   it('goes on the page as it’s chosen, and is kept in this browser', () => {
@@ -39,7 +39,7 @@ describe('the style', () => {
     expect(localStorage.getItem('style')).toBe('pop')
     act(() => result.current[1]('soft'))
     expect(document.documentElement.dataset.style).toBeUndefined()
-    expect(document.getElementById('plek-style')).toBeNull()
+    expect(document.getElementById('humpback-style')).toBeNull()
   })
 
   it('ignores a style it doesn’t know (one since removed, say)', () => {
