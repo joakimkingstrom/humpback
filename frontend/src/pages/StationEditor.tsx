@@ -25,7 +25,7 @@ import { Tooltip } from '../components/Tooltip'
 import { Button, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { dialGrid, NO_DIALS, useDials } from '../dials'
+import { dialGrid, NO_DIALS, turnedOwnDials, useDials, useOwnDials } from '../dials'
 import { startStation } from '../player/engine'
 import { DJ_ABOUT, DJ_NAMES, OUR_DJS, PLEX_DJS, rulesText, SOURCE_ABOUT, SOURCE_NAMES, sourceText } from '../player/stations'
 
@@ -77,6 +77,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
     dj: start.dj,
     left_out: start.left_out,
     dials: start.dials,
+    own_dials: start.own_dials ?? {},
     instrument: instrumentOf(start.instrument),
     without: (start.without ?? []).map((w) => ({ name: w.name, much: w.much ?? 1 })),
     rules: start.rules,
@@ -86,6 +87,8 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
   const [deleting, setDeleting] = useState(false)
   const put = (patch: Partial<RadioStationIn>) => setD((x) => ({ ...x, ...patch }))
   const { dials } = useDials(serverId, d.dials)
+  const ownDials = useOwnDials(serverId)
+  const own = d.own_dials ?? {}
   const instruments = useHasInstruments(serverId, instrumentOf(d.instrument))
   const needsPick = ['playlist', 'artist', 'album', 'song'].includes(d.source.kind) && d.source.ref == null
 
@@ -191,7 +194,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
             <Without serverId={serverId} value={d.without ?? []} onChange={(without) => put({ without })} />
           </Field>
           <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
-            <div className={dialGrid(dials.length)}>
+            <div className={dialGrid(dials.length + ownDials.length)}>
               {dials.map((x) => (
                 <Dial
                   key={x.name}
@@ -200,6 +203,16 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
                   value={d.dials[x.name] ?? 0}
                   disabled={d.dj === 'arc' && x.name === 'energy'}
                   onChange={(v) => put({ dials: { ...d.dials, [x.name]: v } })}
+                />
+              ))}
+              {ownDials.map((x) => (
+                <Dial
+                  key={x.slug}
+                  label={x.label}
+                  positions={x.positions}
+                  value={own[x.slug] ?? 0}
+                  disabled={false}
+                  onChange={(v) => put({ own_dials: turnedOwnDials({ ...own, [x.slug]: v }) })}
                 />
               ))}
             </div>
