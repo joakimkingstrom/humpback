@@ -4,6 +4,7 @@ them), and the Plex DJs on a station."""
 from __future__ import annotations
 
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -119,3 +120,43 @@ async def test_the_plex_djs_on_a_station(app: FastAPI, plex: FakePlex) -> None:
         for before, s in pairwise(songs):
             if s["bridge"]:
                 assert s["artist"] == before["artist"]
+
+
+async def test_the_djs_by_our_own_analysis(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
+    """With the setting on, what sounds alike and the path between two come from our own
+    analysis; from Plex's as before for a track that hasn't been analysed, and with it off."""
+    from plekstender import sonic_file
+    from plekstender.config import get_settings
+    from tests.test_sonic_file import ON_THE_WAY, _folder, results_file
+
+    owner, sid = await owner_with_library(app, plex)
+    await _folder()
+    # Everything analysed but Secret Band's track (305).
+    results_file(tmp_path / "sonic.db", {k: v for k, v in ON_THE_WAY.items() if k != 305})
+    async with get_sessionmaker()() as db:
+        await sonic_file.read(db, tmp_path / "sonic.db", get_settings().data_dir)
+    url = f"/api/servers/{sid}/radio/dj"
+
+    async def dj(name: str, after: int, **more: Any) -> list[int]:
+        got = await owner.post(url, json={"dj": name, "after": after, **more}, headers=CSRF)
+        assert got.status_code == 200, got.text
+        return [s["rating_key"] for s in got.json()["songs"]]
+
+    # Plex: Paranoid Android's nearest is Lucky, and it knows a way to Karma Police.
+    plex.library.nearest[300] = [303]
+    plex.library.nearest[305] = [300]
+    plex.library.paths[(300, 303)] = [300, 302, 303]
+    assert await dj("freeze", 300) == [303]
+    assert await dj("stretch", 300, next=303) == [302]
+
+    me = (await owner.get("/api/auth/me")).json()["preferences"]
+    ours = me | {"player": me["player"] | {"own_ears": True}}
+    assert (await owner.put("/api/auth/me/preferences", json=ours, headers=CSRF)).status_code == 200
+    # Ours: only Karma Police sounds like it (Lucky is the furthest of all), and Lucky is
+    # reached by way of Glory Box (Karma Police is on the way too, but it's on Paranoid
+    # Android's own album: a path doesn't linger there).
+    assert await dj("freeze", 300) == [301]
+    assert await dj("stretch", 300, next=303) == [304]
+    assert await dj("bridge", 300, next=303) == [304]
+    # A track that hasn't been analysed: Plex's, as before.
+    assert await dj("freeze", 305) == [300]

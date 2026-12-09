@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import json
 import time
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -31,6 +32,7 @@ from plekstender.api.schemas import (
 from plekstender.db.models import PlaylistArtPreset, RadioStation, User, UserServer
 from plekstender.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
 from plekstender.player import guest_dj, radio
+from plekstender.player.own_ears import OwnEars
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
 from plekstender.playlists.definition import Dials
@@ -298,6 +300,7 @@ async def next_songs(
         body.count,
         body.elapsed_s,
         bridge=_bridge(user),
+        own=_own(user, db, settings.data_dir, us.server_id),
     )
     return RadioNextOut(songs=songs)
 
@@ -317,7 +320,16 @@ async def dj_songs(
     us = await get_user_server(db, user, server_id)
     client = server_client(us, cipher, settings, http)
     answer = await guest_dj.guest_songs(
-        db, client, us, user.id, body.dj, body.after, body.next, body.avoid, bridge=_bridge(user)
+        db,
+        client,
+        us,
+        user.id,
+        body.dj,
+        body.after,
+        body.next,
+        body.avoid,
+        bridge=_bridge(user),
+        own=_own(user, db, settings.data_dir, us.server_id),
     )
     return RadioNextOut(songs=answer.songs, close=answer.close)
 
@@ -326,3 +338,9 @@ def _bridge(user: User) -> tuple[int, int]:
     """The fewest and most tracks the person has the bridge put in (Settings → Player)."""
     prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
     return prefs.bridge_min, prefs.bridge_max
+
+
+def _own(user: User, db: AsyncSession, data_dir: Path, server_id: int) -> OwnEars | None:
+    """Our own analysis for the DJs, when the person has chosen it (Settings → Player)."""
+    prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
+    return OwnEars(db, data_dir, server_id) if prefs.own_ears else None

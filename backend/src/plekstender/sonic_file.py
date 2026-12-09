@@ -293,6 +293,74 @@ def _surroundings(folder: str, name: str, kind: str) -> tuple[Any, Any]:
     return mean, around
 
 
+# A path between two tracks: how many tracks it has says how far apart they are, as Plex's
+# sonic path does (plekstender.player.guest_dj.bridge_length reads it that way). Two tracks
+# this alike (with the library's mean taken away) are neighbours, with next to nothing
+# between them; each step less alike is this many more tracks, up to the most. (On a real
+# library a track's 40th nearest is about 0.6 alike, and two taken at random about 0.)
+PATH_CLOSE = 0.65
+PATH_PER = 40
+PATH_MOST = 32
+
+
+@functools.lru_cache(maxsize=len(KINDS))
+def _lengths(folder: str, name: str, kind: str) -> Any:
+    """Each track's length once the library's mean is taken away (kept: every path needs it)."""
+    _ids, _index, matrix = _load(folder, name, kind)
+    mean, _around = _surroundings(folder, name, kind)
+    out = np.empty(len(matrix), dtype=np.float32)
+    for start in range(0, len(matrix), 20_000):
+        block = np.asarray(matrix[start : start + 20_000], dtype=np.float32) - mean
+        out[start : start + len(block)] = np.maximum(np.linalg.norm(block, axis=1), 1e-9)
+    return out
+
+
+def between(data_dir: Path, kind: str, start: str, end: str) -> list[str] | None:
+    """The tracks on the way from one track's sound to another's, in order, without the two:
+    for each point along the line between them, the track nearest it (when one is like it
+    at all). The further apart the two are, the more tracks (PATH_CLOSE, PATH_PER,
+    PATH_MOST). None when either track, or
+    the kind, isn't there."""
+    current = _current(data_dir)
+    if not current or kind not in current.get("kinds", {}):
+        return None
+    folder = str(_folder(data_dir))
+    try:
+        ids, index, matrix = _load(folder, current["name"], kind)
+        mean, _around = _surroundings(folder, current["name"], kind)
+        lengths = _lengths(folder, current["name"], kind)
+    except OSError, ValueError:
+        return None
+    a, b = index.get(start), index.get(end)
+    if a is None or b is None or a == b:
+        return None
+    ends = _centred(np.stack([matrix[a], matrix[b]]), mean)
+    alike = float(ends[0] @ ends[1])
+    count = min(PATH_MOST, max(1, round((PATH_CLOSE - alike) * PATH_PER)), len(ids) - 2)
+    if count <= 0:
+        return []
+    shares = (np.arange(count, dtype=np.float32) + 1) / (count + 1)
+    points = (1 - shares)[:, None] * ends[0] + shares[:, None] * ends[1]
+    points /= np.maximum(np.linalg.norm(points, axis=1, keepdims=True), 1e-9)
+    # How alike every track is to every point (each track with the mean taken away).
+    offset = points @ mean
+    scores = np.empty((len(ids), count), dtype=np.float32)
+    for at in range(0, len(ids), 20_000):
+        block = np.asarray(matrix[at : at + 20_000], dtype=np.float32)
+        scores[at : at + len(block)] = (block @ points.T - offset) / lengths[
+            at : at + len(block), None
+        ]
+    scores[[a, b]] = -2
+    out: list[str] = []
+    for step in range(count):
+        row = int(np.argmax(scores[:, step]))
+        if scores[row, step] <= 0:
+            continue  # (nothing left that's more like this point than any track is)
+        out.append(ids[row])
+        scores[row] = -2  # (each track once)
+    return out
+
+
 def surroundings(data_dir: Path, kind: str) -> bool:
     """Make sure a kind's surroundings are worked out (the worker does, after copying the
     numbers, so nobody waits for them). False when the kind isn't there."""

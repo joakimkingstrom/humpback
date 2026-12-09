@@ -13238,6 +13238,12 @@ export interface components {
              */
             sound_curve: boolean;
             /**
+             * Own Ears
+             * @description Beta. The DJs and stations go by our own analysis of the sound in place of Plex's (which tracks sound like one, and the path between two), for the tracks that have been analysed; Plex's for the rest.
+             * @default false
+             */
+            own_ears: boolean;
+            /**
              * Moar Mode
              * @description MOAR!: another song by the playing artist, or one that sounds like it.
              * @default artist
