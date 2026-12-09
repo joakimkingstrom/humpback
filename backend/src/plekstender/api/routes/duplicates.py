@@ -5,6 +5,7 @@ back). See plekstender.tags.duplicates."""
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -13,13 +14,16 @@ from plekstender.api.deps import DbDep, UserDep
 from plekstender.api.routes.artwork import owner_server
 from plekstender.api.routes.files import _editable, _queue, _scan_out
 from plekstender.api.schemas import (
+    AlbumSoundOut,
     DupeGroupOut,
     DuplicatesApplyIn,
     DuplicatesOut,
     FileScanOut,
+    SoundQualityOut,
     TagChangeSetOut,
 )
 from plekstender.db.models import FileScan, PlexServer, TagChange, TagChangeSet
+from plekstender.tags import sound_quality as quality
 from plekstender.tags.duplicates import TRASH, DuplicatesError, moves_for
 from plekstender.worker import enqueue_duplicates
 
@@ -131,3 +135,19 @@ async def remove_duplicates(
     job.params = {**job.params, "applied_set_id": out.id}
     await db.commit()
     return out
+
+
+quality_router = APIRouter(prefix="/api/servers/{server_id}/files/sound-quality", tags=["files"])
+
+
+@quality_router.get("", response_model=SoundQualityOut)
+async def sound_quality(server_id: int, db: DbDep, user: UserDep) -> SoundQualityOut:
+    """Albums that don't sound as good as their format says, by our own analysis: lossless
+    ones that may have been made from lossy files, and clipped ones. Nothing changes."""
+    us = await owner_server(db, user, server_id)
+    found = await quality.sound_quality(db, us.server_id)
+    return SoundQualityOut(
+        tracks=found.tracks,
+        lossy=[AlbumSoundOut(**asdict(a)) for a in found.lossy],
+        clipped=[AlbumSoundOut(**asdict(a)) for a in found.clipped],
+    )

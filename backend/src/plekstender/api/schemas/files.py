@@ -119,6 +119,30 @@ class DupeGroupOut(BaseModel):
     )
 
 
+class AlbumSoundOut(BaseModel):
+    rating_key: int
+    title: str
+    artist: str | None
+    year: int | None
+    tracks: int = Field(description="How many of its tracks have been measured.")
+    cutoff_hz: int = Field(description="The highest any of its tracks reaches.")
+    clipped_share: float = Field(description="How much of it is clipped, on average (0-1).")
+
+
+class SoundQualityOut(BaseModel):
+    """Albums that don't sound as good as their format says, by our own analysis."""
+
+    tracks: int = Field(description="Tracks measured so far, of the whole library.")
+    lossy: list[AlbumSoundOut] = Field(
+        description="Lossless albums that may have been made from lossy files: no track "
+        "reaches past where lossy files stop, and all stop at about the same height. The "
+        "lowest reaching first."
+    )
+    clipped: list[AlbumSoundOut] = Field(
+        description="Albums mastered so loud that the peaks are cut off, the most clipped first."
+    )
+
+
 class DuplicatesOut(BaseModel):
     job: FileScanOut
     groups: list[DupeGroupOut]

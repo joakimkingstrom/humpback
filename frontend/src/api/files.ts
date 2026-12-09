@@ -618,6 +618,14 @@ export function useDuplicates(serverId: number) {
   })
 }
 
+/** Albums that don't sound as good as their format says, by Plekstender's own analysis. */
+export function useSoundQuality(serverId: number) {
+  return useQuery({
+    queryKey: [...filesKeys.all(serverId), 'sound-quality'],
+    queryFn: () => unwrap(api.GET('/api/servers/{server_id}/files/sound-quality', { params: { path: { server_id: serverId } } })),
+  })
+}
+
 /** How many of the music folder's songs have which kind of lyrics. */
 export function useLyricsCoverage(serverId: number) {
   return useQuery({

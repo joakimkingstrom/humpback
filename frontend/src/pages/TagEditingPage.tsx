@@ -15,6 +15,7 @@ import {
 } from '../api/files'
 import { Dialog } from '../components/Dialog'
 import { DuplicatesDialog } from '../components/DuplicatesDialog'
+import { SoundQualityDialog } from '../components/SoundQualityDialog'
 import { LyricsDialog } from '../components/LyricsDialog'
 import { Artwork } from '../components/library'
 import { Select } from '../components/Select'
@@ -48,7 +49,7 @@ const FIELD_NAMES: Record<string, string> = {
   genre: 'genre',
 }
 
-type Action = 'musicbrainz' | 'plex' | 'rename' | 'lyrics' | 'duplicates'
+type Action = 'musicbrainz' | 'plex' | 'rename' | 'lyrics' | 'duplicates' | 'quality'
 
 /** Library → Edit → Tags (server owners): albums whose files need a look, fixed in bulk. */
 export function TagEditingPage() {
@@ -149,6 +150,9 @@ function TagEditing({ serverId }: { serverId: number }) {
         </Link>
         <Button size="sm" onClick={() => setAction('duplicates')}>
           Duplicate files
+        </Button>
+        <Button size="sm" onClick={() => setAction('quality')}>
+          Sound quality (beta)
         </Button>
       </div>
       {!canWrite && (
@@ -298,6 +302,7 @@ function TagEditing({ serverId }: { serverId: number }) {
       {action === 'lyrics' && (
         <LyricsDialog serverId={serverId} albums={chosen.map((a) => a.rating_key)} canWrite={canWrite} onClose={() => setAction(null)} />
       )}
+      {action === 'quality' && <SoundQualityDialog serverId={serverId} onClose={() => setAction(null)} />}
       {action === 'duplicates' && <DuplicatesDialog serverId={serverId} canWrite={canWrite} onClose={() => setAction(null)} />}
     </div>
   )
