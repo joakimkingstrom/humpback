@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
+import { useMe } from '../api/hooks'
 import { useActiveServer } from '../api/library'
 import { streamUrl, useLevels } from '../api/player'
 import { usePlaylistSearch } from '../api/playlists'
@@ -20,6 +21,8 @@ import {
   useNextHeavier,
   useOwnDials,
   useSonicCompare,
+  useAnalyser,
+  useChooseAnalyser,
   useSonicStatus,
   useSoundCurves,
   useStartOver,
@@ -40,6 +43,7 @@ import { fieldClass, iconButton } from '../components/looks'
 import { Removable } from '../components/Removable'
 import { SearchPick } from '../components/SearchPick'
 import { Segmented } from '../components/Segmented'
+import { Switch } from '../components/Switch'
 import { Select } from '../components/Select'
 import { Tooltip } from '../components/Tooltip'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
@@ -66,6 +70,100 @@ const PROBLEMS: Record<string, string> = {
   unreadable: 'The analyser’s results file couldn’t be read.',
   'newer-format': 'The analyser’s results file is from a newer plek-sonic than this Plekstender can read.',
 }
+type Level = 'quick' | 'good' | 'thorough'
+const LEVELS: [Level, string][] = [
+  ['quick', 'Quick'],
+  ['good', 'Good'],
+  ['thorough', 'Thorough'],
+]
+const LEVEL_TIPS: Record<Level, string> = {
+  quick:
+    'Where each track starts and ends, how loud it is, and a first idea of what it sounds like, from its loudest half-minute. About a quarter of the time.',
+  good: 'The whole track, with every other ten seconds through the slower model. About four-fifths of the time.',
+  thorough: 'Everything, every ten seconds: what the sound curve and the instruments need.',
+}
+/** As many tracks at once as can be asked for here (a core and about a gigabyte each). */
+const MOST_JOBS = 16
+const JOBS = [
+  { value: 0, label: 'As many as fit' },
+  ...Array.from({ length: MOST_JOBS }, (_, i) => ({ value: i + 1, label: String(i + 1) })),
+]
+
+/** What's asked of the analyser (admins): how much of each track it hears, whether everything
+ * gets the quick level first, how many tracks at once; and how many tracks are at each level.
+ * The worker writes the choices beside the analyser's results, where it looks before each
+ * round, with the most played tracks to do first. */
+function Analyser() {
+  const found = useAnalyser(true)
+  const choose = useChooseAnalyser()
+  if (found.isPending) return null
+  if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
+  const now = found.data
+  const set = (patch: Partial<Pick<typeof now, 'level' | 'quick_first' | 'jobs'>>) =>
+    choose.mutate({ level: now.level, quick_first: now.quick_first, jobs: now.jobs, ...patch })
+  const levels = now.levels ?? {}
+  const counted = LEVELS.filter(([level]) => levels[level])
+  return (
+    <Card title="The analyser">
+      <div className="space-y-4 text-sm">
+        {now.problem === 'read-only' && (
+          <Notice tone="warn">
+            The worker can’t write to the analyser’s folder, so these choices don’t reach it: mount the <code>sonic</code> volume without{' '}
+            <code>:ro</code> in the worker (as <code>compose.yaml</code> has it now).
+          </Notice>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            <span className="block font-medium">How much of each track it hears</span>
+            <span className="block text-muted">
+              {now.level
+                ? 'Tracks already analysed at a lower level are done again.'
+                : 'Not chosen here yet: it goes by how it was started.'}
+            </span>
+          </span>
+          <Segmented<Level | ''>
+            value={now.level ?? ''}
+            options={LEVELS}
+            tips={LEVEL_TIPS}
+            onChange={(level) => level && set({ level })}
+            label="How much of each track the analyser hears"
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4">
+          <span>
+            <span id="sonic-quick-first" className="block font-medium">
+              Quick first
+            </span>
+            <span className="block text-muted">
+              Everything gets the quick level before anything gets a better one, so the whole library has starts, ends and a first idea of
+              its sound early.
+            </span>
+          </span>
+          <Switch on={now.quick_first === true} onChange={(on) => set({ quick_first: on })} labelledBy="sonic-quick-first" />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            <span id="sonic-jobs" className="block font-medium">
+              Tracks at once
+            </span>
+            <span className="block text-muted">A core and about a gigabyte of memory each.</span>
+          </span>
+          <Select value={now.jobs ?? 0} options={JOBS} onChange={(jobs) => set({ jobs: jobs || null })} labelledBy="sonic-jobs" size="sm" />
+        </div>
+        <p className="text-muted">
+          {counted.length > 0
+            ? `Analysed so far: ${counted.map(([level, name]) => `${formatCount(levels[level])} ${name.toLowerCase()}`).join(' · ')}.`
+            : 'Nothing analysed yet.'}{' '}
+          {(now.first ?? 0) > 0 && `The most played go first: ${formatCount(now.first ?? 0)} tracks are on its list. `}
+          {now.looked_at && `Counted ${formatRelative(now.looked_at)}. `}A change reaches the analyser within a minute or two: it finishes
+          the tracks in hand and starts again.
+        </p>
+        {choose.isError && <Notice tone="error">{errorMessage(choose.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}
+
 /** The dial's sets of numbers, in words. */
 const SETS: Record<string, string> = {
   measures: 'Measurements (loudness, bass, tempo, moods…)',
@@ -230,6 +328,7 @@ function percent(share: number): string {
 export function SonicPage() {
   const { active } = useActiveServer()
   const status = useSonicStatus(active?.id)
+  const me = useMe()
   const [by, setBy] = useState<SonicKind>('effnet_track')
   useEffect(() => () => stopAudio(), [])
   if (!active || status.isPending) return <Spinner />
@@ -264,6 +363,7 @@ export function SonicPage() {
           </p>
         )}
       </Card>
+      {me.data?.is_admin && <Analyser />}
       {found.available && (
         <>
           <div className="flex flex-wrap items-center gap-3">

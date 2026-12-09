@@ -354,6 +354,39 @@ def test_what_is_wanted_first_is_analysed_first(
     s.close()
 
 
+def test_watching_takes_up_changed_settings_at_once(
+    music: Path,
+    tmp_path: Path,
+    analyser: FakeAnalyser,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A look is cut short when the settings file changes, and the next goes by it."""
+    db = tmp_path / "out" / "sonic.db"
+    db.parent.mkdir()
+    levels: list[str] = []
+
+    def analysing(*a: object, **k: object) -> object:
+        levels.append(str(k["level"]))
+
+        def report(p: object, what: str) -> None:
+            # (Mid-look, after the first track: someone chooses another level.)
+            if len(levels) == 1 and not (db.parent / "settings.json").exists():
+                (db.parent / "settings.json").write_text('{"level": "quick"}')
+
+        return analyse_folder(*a, **k | {"analyser": analyser, "report": report})  # type: ignore[arg-type]
+
+    monkeypatch.setattr(cli, "analyse_folder", analysing)
+    monkeypatch.setattr(cli.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt))
+    argv = ["--db", str(db), "watch", str(music), "--quiet", "--no-words"]
+    assert cli.main(argv) == 0
+    assert levels == ["thorough", "quick"]
+    assert "looking again" in capsys.readouterr().out
+    s = store.Store(db, readonly=True)
+    assert s.levels() == {"thorough": 1, "quick": 1}
+    s.close()
+
+
 def test_a_file_from_before_levels_is_all_thorough(
     music: Path, tmp_path: Path, analyser: FakeAnalyser
 ) -> None:

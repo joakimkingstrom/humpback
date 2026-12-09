@@ -16,11 +16,14 @@ from plekstender import (
     sonic_instruments,
     sonic_own,
     sonic_rounds,
+    sonic_settings,
 )
-from plekstender.api.deps import DbDep, SettingsDep, UserDep
+from plekstender.api.deps import AdminDep, DbDep, SettingsDep, UserDep
 from plekstender.api.ratelimit import rate_limit
 from plekstender.api.routes.servers import get_user_server
 from plekstender.api.schemas import (
+    SonicAnalyserIn,
+    SonicAnalyserOut,
     SonicCompareOut,
     SonicDialArtistOut,
     SonicDialSetOut,
@@ -67,7 +70,42 @@ from plekstender.library.queries import visible
 
 router = APIRouter(prefix="/api/servers/{server_id}/sonic", tags=["sonic"])
 
+# What's asked of the analyser: one for the instance (admins), whichever server it's read for.
+analyser = APIRouter(prefix="/api/sonic/analyser", tags=["sonic"])
+
 Kind = Literal["effnet_track", "effnet", "clap"]
+
+
+async def _analyser_out(db: AsyncSession) -> SonicAnalyserOut:
+    found = await sonic_settings.found(db)
+    return SonicAnalyserOut(
+        **await sonic_settings.chosen(db),
+        looked_at=found.get("at"),
+        levels=found.get("levels") or {},
+        first=found.get("first") or 0,
+        problem=found.get("problem"),
+    )
+
+
+@analyser.get("", response_model=SonicAnalyserOut)
+async def analyser_settings(db: DbDep, _: AdminDep) -> SonicAnalyserOut:
+    """How much of each track the analyser hears, whether everything gets the quick level
+    first, and how many tracks it does at once; with how many tracks are at each level."""
+    return await _analyser_out(db)
+
+
+@analyser.put("", response_model=SonicAnalyserOut)
+async def choose_analyser_settings(
+    body: SonicAnalyserIn, db: DbDep, _: AdminDep
+) -> SonicAnalyserOut:
+    """Choose them: the worker writes them beside the analyser's results, where it looks
+    before each round."""
+    from plekstender.worker import enqueue_sonic_settings
+
+    await sonic_settings.choose(db, **body.model_dump())
+    await db.commit()
+    await enqueue_sonic_settings()
+    return await _analyser_out(db)
 
 
 @router.get("", response_model=SonicStatusOut)

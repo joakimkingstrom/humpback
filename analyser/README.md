@@ -95,6 +95,11 @@ A `first.txt` beside it, if there is one, lists the files to analyse before the 
 a line, as the analyser sees them, the most wanted first (the most played, say). Files not
 on the list follow in the folder's order. It's read at every look too.
 
+While it runs as a service, a change to either file is taken up at once: it finishes the
+tracks in hand and looks again, so a new level doesn't wait for a first pass that can take
+days. (Plekstender writes both from Settings → Sonic analysis: the choices made there, and
+the most played tracks.)
+
 Plekstender's `compose.yaml` has the analyser as the optional `sonic` service
 (`docker compose --profile sonic up -d`).
 
