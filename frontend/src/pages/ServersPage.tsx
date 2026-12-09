@@ -18,6 +18,7 @@ import { fieldClass } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
+import { Select } from '../components/Select'
 
 const KIND_LABEL: Record<string, string> = {
   local: 'Local network',
@@ -128,6 +129,16 @@ function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   )
 }
 
+type CoverPx = NonNullable<Schemas['OwnLibraryIn']['cover_px']>
+const COVER_SIZES: { value: CoverPx; label: string }[] = [
+  { value: 600, label: '600 pixels' },
+  { value: 1000, label: '1000 pixels' },
+  { value: 1500, label: '1500 pixels' },
+  { value: 2000, label: '2000 pixels' },
+  { value: 3000, label: '3000 pixels' },
+  { value: 0, label: 'As large as they are' },
+]
+
 /** Plekstender's own library: the music folder's files, by their tags, with no Plex in
  * between. An admin points it at the folder and has it read; everyone here sees it. */
 function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
@@ -168,7 +179,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
-                read.mutate(typed === now?.folder ? null : typed)
+                read.mutate(typed === now?.folder ? null : { folder: typed })
               }}
             >
               <label className="min-w-0 flex-1">
@@ -201,6 +212,26 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
                   ['Tracks', now.tracks],
                 ]}
               />
+            )}
+            {now?.folder && (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span id="own-cover-size">
+                  <span className="block font-medium">Covers kept at</span>
+                  <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
+                </span>
+                {busy ? (
+                  // (Changed once the folder's been read: the scan under way makes them.)
+                  <span className="text-muted">{COVER_SIZES.find((s) => s.value === now.cover_px)?.label}</span>
+                ) : (
+                  <Select
+                    value={(now.cover_px ?? 1000) as CoverPx}
+                    options={COVER_SIZES}
+                    onChange={(cover_px) => read.mutate({ folder: now.folder!, cover_px })}
+                    labelledBy="own-cover-size"
+                    size="sm"
+                  />
+                )}
+              </div>
             )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
           </>

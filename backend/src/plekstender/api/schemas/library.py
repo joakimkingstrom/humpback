@@ -590,6 +590,12 @@ class OwnLibraryIn(BaseModel):
         min_length=2, max_length=1024, description="The music folder, as the worker sees it."
     )
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    cover_px: Literal[0, 600, 1000, 1500, 2000, 3000] | None = Field(
+        default=None,
+        description="The size covers are kept at for showing large, in pixels on the longest "
+        "side; 0: as large as the pictures are. Another size than before: they're all made "
+        "again by the scan this starts. None: as it is.",
+    )
 
 
 class OwnLibraryOut(BaseModel):
@@ -600,6 +606,7 @@ class OwnLibraryOut(BaseModel):
     artists: int = 0
     albums: int = 0
     tracks: int = 0
+    cover_px: int = Field(default=1000, description="The size covers are kept at; 0: as they are.")
     scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
     scan_error: str | None = None
     scanned_at: dt.datetime | None = None

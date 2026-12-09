@@ -457,6 +457,9 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
         if server.kind == own_library.KIND:
             # A library of our own: the files just read are the library.
             stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
+            stats["covers_kept"] = await own_library.keep_covers(
+                db, server, get_settings().data_dir
+            )
         scan.stats = stats
         scan.status = "succeeded"
     except JobStopped:

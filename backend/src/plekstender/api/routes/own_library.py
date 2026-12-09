@@ -18,7 +18,7 @@ ACTIVE = ("queued", "running")
 
 async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
     if server is None:
-        return OwnLibraryOut()
+        return OwnLibraryOut(cover_px=await own_library.cover_px(db))
     scan = await db.scalar(
         select(FileScan)
         .where(FileScan.server_id == server.id, FileScan.kind == "scan")
@@ -29,6 +29,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
         folder=server.local_path_prefix,
         name=server.name,
         **await own_library.counts(db, server.id),
+        cover_px=await own_library.cover_px(db),
         scan_status=scan.status if scan else None,
         scan_error=scan.error if scan else None,
         scanned_at=scan.finished_at if scan else None,
@@ -67,6 +68,8 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
         server = await own_library.ensure(db, body.folder, body.name)
     except own_library.NotAFolder as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if body.cover_px is not None:
+        await own_library.set_cover_px(db, body.cover_px)
     await db.commit()
     await _scan(db, server)
     return await _out(db, server)

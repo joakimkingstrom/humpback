@@ -78,12 +78,13 @@ export function useOwnLibrary(enabled: boolean) {
   })
 }
 
-/** Set the library up for a folder (and read it), or with nothing: read the folder again. */
+/** Set the library up for a folder or choose the size its covers are kept at (and read the
+ * folder), or with nothing: read the folder again. */
 export function useReadOwnLibrary() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (folder: string | null) =>
-      unwrap(folder === null ? api.POST('/api/own-library/scan') : api.PUT('/api/own-library', { body: { folder } })),
+    mutationFn: (to: Schemas['OwnLibraryIn'] | null) =>
+      unwrap(to === null ? api.POST('/api/own-library/scan') : api.PUT('/api/own-library', { body: to })),
     onSuccess: (data) => {
       qc.setQueryData(keys.ownLibrary, data)
       void qc.invalidateQueries({ queryKey: keys.servers })

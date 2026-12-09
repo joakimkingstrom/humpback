@@ -13179,6 +13179,11 @@ export interface components {
             folder: string;
             /** Name */
             name?: string | null;
+            /**
+             * Cover Px
+             * @description The size covers are kept at for showing large, in pixels on the longest side; 0: as large as the pictures are. Another size than before: they're all made again by the scan this starts. None: as it is.
+             */
+            cover_px?: (0 | 600 | 1000 | 1500 | 2000 | 3000) | null;
         };
         /**
          * OwnLibraryOut
@@ -13207,6 +13212,12 @@ export interface components {
              * @default 0
              */
             tracks: number;
+            /**
+             * Cover Px
+             * @description The size covers are kept at; 0: as they are.
+             * @default 1000
+             */
+            cover_px: number;
             /**
              * Scan Status
              * @description queued|running|succeeded|failed

@@ -16,7 +16,9 @@ renaming or moving files loses nothing that hangs on a key (ratings, plays, play
 
 The tags are taken as they are: nothing is looked up. Covers are the pictures the scan found
 (embedded in the files, or cover.jpg and artist.jpg beside them), by their SHA-1
-(plekstender.own_client).
+(plekstender.own_client). A copy of each is kept for showing large (`keep_covers`), at the
+size the admin chose (`cover_px`: 1000 pixels unless they say otherwise, up to "as they
+are"); choosing another size makes them again at the next scan.
 
 Everyone on the instance sees all of it: each person has a connection to it (`connect`, as
 they'd have to a Plex server) and a row of their own per item (`show`), which is what says
@@ -25,6 +27,7 @@ they can see an item everywhere else, and where their ratings and plays of it ar
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import re
 from dataclasses import dataclass, field
@@ -35,6 +38,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender.db.instance import get_instance_value, put_instance_value
 from plekstender.db.models import (
     Album,
     Artist,
@@ -53,6 +57,7 @@ from plekstender.db.models import (
 from plekstender.own_client import CONNECTION, thumb
 from plekstender.sync.parse import core_title, normalise_artist, normalise_title
 from plekstender.sync.runner import upsert_items
+from plekstender.tags import pictures as kept
 
 KIND = "own"
 MACHINE = "own"
@@ -61,6 +66,9 @@ NAME = "Your music"
 UNKNOWN_ARTIST = "Unknown artist"
 UNKNOWN_ALBUM = "Unknown album"
 CHUNK = 1000
+# The sizes a cover's kept at, in pixels on its longest side. 0: as large as the picture is.
+COVER_SIZES = (600, 1000, 1500, 2000, 3000, 0)
+SETTINGS = "own_library"
 _MBID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 
@@ -480,6 +488,69 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         "doubles": found.doubles,
         "removed": removed,
     }
+
+
+async def cover_px(db: AsyncSession) -> int:
+    """The size covers are kept at (0: as they are)."""
+    found = (await get_instance_value(db, SETTINGS) or {}).get("cover_px")
+    return found if found in COVER_SIZES else kept.COVER_PX
+
+
+async def set_cover_px(db: AsyncSession, px: int) -> None:
+    assert px in COVER_SIZES
+    await put_instance_value(
+        db, SETTINGS, (await get_instance_value(db, SETTINGS) or {}) | {"cover_px": px}
+    )
+
+
+def _keep(
+    root: Path, data_dir: Path, todo: list[tuple[str, str, bool]], px: int, again: bool
+) -> int:
+    made = 0
+    for sha1, path, embedded in todo:
+        if not again and kept.cover_file(data_dir, sha1).exists():
+            continue
+        try:
+            found = kept.embedded(root / path) if embedded else None
+            data = found[0] if found else None if embedded else (root / path).read_bytes()
+        except OSError, kept.PictureError:
+            continue
+        if data is not None and kept.keep_cover(data_dir, data, sha1, px):
+            made += 1
+    return made
+
+
+async def keep_covers(db: AsyncSession, server: PlexServer, data_dir: Path) -> int:
+    """A copy of each picture the scan found, kept for showing large, at the chosen size:
+    those not kept yet, or all of them again when another size was chosen since. How many
+    were made."""
+    assert server.local_path_prefix
+    px = await cover_px(db)
+    settings = await get_instance_value(db, SETTINGS) or {}
+    again = settings.get("covers_at") != px
+    todo: dict[str, tuple[str, str, bool]] = {}
+    for sha1, path in await db.execute(
+        select(MediaFile.cover["sha1"].astext, MediaFile.path).where(
+            MediaFile.server_id == server.id, MediaFile.cover.is_not(None)
+        )
+    ):
+        if sha1:
+            todo.setdefault(sha1, (sha1, path, True))
+    for sha1, path in await db.execute(
+        select(FolderImage.sha1, FolderImage.path).where(
+            FolderImage.server_id == server.id,
+            FolderImage.sha1.is_not(None),
+            FolderImage.error.is_(None),
+        )
+    ):
+        if sha1:
+            todo.setdefault(sha1, (sha1, path, False))
+    await db.commit()  # (the connection goes back while the pictures are read)
+    root = Path(server.local_path_prefix)
+    made = await asyncio.to_thread(_keep, root, data_dir, list(todo.values()), px, again)
+    await put_instance_value(db, SETTINGS, settings | {"cover_px": px, "covers_at": px})
+    await db.commit()
+    return made
 
 
 async def connect(

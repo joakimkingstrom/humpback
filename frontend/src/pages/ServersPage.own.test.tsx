@@ -22,7 +22,17 @@ let asked: { method: string; path: string; body: unknown }[]
 
 beforeEach(() => {
   admin = true
-  library = { folder: null, name: null, artists: 0, albums: 0, tracks: 0, scan_status: null, scan_error: null, scanned_at: null }
+  library = {
+    folder: null,
+    name: null,
+    artists: 0,
+    albums: 0,
+    tracks: 0,
+    cover_px: 1000,
+    scan_status: null,
+    scan_error: null,
+    scanned_at: null,
+  }
   asked = []
   vi.stubGlobal(
     'fetch',
@@ -35,7 +45,7 @@ beforeEach(() => {
         if (input.method !== 'GET') {
           const body = input.method === 'PUT' ? await input.json() : null
           asked.push({ method: input.method, path: url.pathname, body })
-          library = { ...library, folder: body?.folder ?? library.folder, name: 'Your music', scan_status: 'queued' }
+          library = { ...library, ...(body ?? {}), name: 'Your music', scan_status: 'queued' }
         }
         return json(library)
       }
@@ -84,4 +94,15 @@ it('tells everyone else it’s there, with nothing to set up', async () => {
   expect(await screen.findByText(/Everyone here sees it/)).toBeTruthy()
   expect(screen.queryByLabelText('The music folder, as the worker sees it')).toBeNull()
   expect(asked).toEqual([])
+})
+
+it('keeps the covers at the size an admin picks, made again as the folder is read', async () => {
+  library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'succeeded' }
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: /Covers kept at/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'As large as they are' }))
+  await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library', body: { folder: '/music', cover_px: 0 } }]))
+  // (While it reads, the size is said, not changed.)
+  expect(await screen.findByText('As large as they are')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Covers kept at/ })).toBeNull()
 })

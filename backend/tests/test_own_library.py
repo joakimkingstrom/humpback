@@ -315,6 +315,20 @@ async def test_everyone_sees_it_with_the_covers_from_the_files(
             from PIL import Image
 
             assert Image.open(BytesIO(got.content)).size == (side, side)
+    # Kept as large as they are, when the admin says so: made again by the scan that starts.
+    assert (await owner.get(URL)).json()["cover_px"] == 1000
+    bad = await owner.put(URL, json={"folder": str(folder), "cover_px": 1234}, headers=CSRF)
+    assert bad.status_code == 422
+    put = await owner.put(URL, json={"folder": str(folder), "cover_px": 0}, headers=CSRF)
+    assert put.json()["cover_px"] == 0
+    await _scanned(owner)
+    full = await friend.get(image, params={"path": albums["OK Computer"]["thumb"], "size": 1000})
+    assert Image.open(BytesIO(full.content)).size == (1600, 1600)
+    for size, side in ((128, 300), (600, 600)):  # (smaller where less is asked for)
+        less = await friend.get(
+            image, params={"path": albums["OK Computer"]["thumb"], "size": size}
+        )
+        assert Image.open(BytesIO(less.content)).size == (side, side)
     missing = await friend.get(image, params={"path": "/own/" + "0" * 40})
     assert missing.status_code == 404
     assert (await friend.get(image, params={"path": "/own/../x"})).status_code == 400

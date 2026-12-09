@@ -22,10 +22,11 @@ from PIL import Image
 from plekstender.config import Settings
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
-from plekstender.tags.pictures import COVER_PX, cover_path
+from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
 
 CONNECTION = "own"  # a connection's `connection_kind` to a library of our own
 PICTURE = re.compile(r"^/own/([0-9a-f]{40})$")
+FULL = 1000  # from this size up, a picture is given as large as it's kept
 
 
 def thumb(sha1: str) -> str:
@@ -47,11 +48,18 @@ class OwnClient(PlexServerClient):
         return file
 
     async def photo(self, path: str, size: int) -> tuple[bytes, str]:
+        """The picture at about `size` pixels: the small copy when that's enough; at the
+        largest size asked for anywhere (FULL and up), the kept copy as it is, however large
+        the admin has them kept; in between, the kept copy made smaller, so a page of covers
+        isn't a page of full-size pictures."""
         file = self._picture(path, size)
-        return await asyncio.to_thread(file.read_bytes), "image/jpeg"
+        data = await asyncio.to_thread(file.read_bytes)
+        if THUMB_PX < size < FULL:
+            data = await asyncio.to_thread(prepare, data, size)
+        return data, "image/jpeg"
 
     async def image(self, path: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:
-        return await asyncio.to_thread(self._picture(path, COVER_PX).read_bytes)
+        return await asyncio.to_thread(self._picture(path, FULL).read_bytes)
 
     async def image_size(self, path: str, max_bytes: int = 4 * 1024 * 1024) -> tuple[int, int]:
         data = await self.image(path)
