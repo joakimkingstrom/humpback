@@ -22,10 +22,12 @@ let fetchMock: ReturnType<typeof vi.fn<(input: Request) => Promise<Response>>>
 let playlists: unknown[] = []
 let taught: string[] = []
 let analysed = false
+let instruments: { name: string; tracks: number }[] = []
 
 beforeEach(() => {
   taught = []
   analysed = false
+  instruments = []
   playlists = []
   fetchMock = vi.fn<(input: Request) => Promise<Response>>(async (input: Request) => {
     const url = new URL(input.url)
@@ -54,6 +56,7 @@ beforeEach(() => {
         full_days: 7,
       })
     if (path === '/api/servers/1/library/tags') return json([])
+    if (path === '/api/servers/1/sonic/instruments') return json(instruments)
     if (path === '/api/servers/1/sonic') return json({ available: analysed || taught.length > 0, dials: taught })
     if (path === '/api/servers/1/playlists/search') return json({ artists: [radiohead], tracks: [gloryBox] })
     if (path === '/api/servers/1/playlists/suggestions') return json({ similar: [portishead], sonic_artists: [], sonic_tracks: [] })
@@ -295,7 +298,16 @@ describe('Playlists', () => {
             whole_library: false,
             sound: null,
             dials: { popularity: 0, rating: 0, energy: 0, heavy: 0 },
-            rules: { min_rating: null, include_unrated: true, top_percent: null, op: 'AND', tags: [], covers: 'any', lyrics: 'any' },
+            rules: {
+              min_rating: null,
+              include_unrated: true,
+              top_percent: null,
+              op: 'AND',
+              tags: [],
+              covers: 'any',
+              lyrics: 'any',
+              instrument: null,
+            },
             limit: 100,
             order: 'random',
           },
@@ -373,6 +385,29 @@ describe('Playlists', () => {
     await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
     const [saved] = await posted('/api/servers/1/playlists')
     expect(saved.definition.rules).toMatchObject({ covers: 'only', lyrics: 'synced' })
+  })
+
+  it('keeps only tracks with an instrument, once the analysis has listened for them', async () => {
+    instruments = [
+      { name: 'Hammond organ', tracks: 1234 },
+      { name: 'Saxophone', tracks: 80 },
+    ]
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: 'The best of new albums' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Instrument/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Hammond organ (1,234)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'All through' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Plex' }))
+    await vi.waitFor(async () => expect(await posted('/api/servers/1/playlists')).toHaveLength(1))
+    const [saved] = await posted('/api/servers/1/playlists')
+    expect(saved.definition.rules.instrument).toEqual({ name: 'Hammond organ', much: 4 })
+  })
+
+  it('has no instrument rule before then', async () => {
+    renderAt('/playlists/new')
+    fireEvent.click(await screen.findByRole('button', { name: 'The best of new albums' }))
+    expect(await screen.findByRole('button', { name: /^Lyrics/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Instrument/ })).not.toBeInTheDocument()
   })
 
   it('makes a playlist of every cover, with no artist chosen', async () => {

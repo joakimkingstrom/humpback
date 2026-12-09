@@ -1,5 +1,5 @@
-"""Which instruments are heard in each track, and where: for instrument filters and radios
-to come, and first for checking by ear (the Sonic page).
+"""Which instruments are heard in each track, and where: for the instrument rule in
+playlists, instrument radios, and checking by ear (the Sonic page).
 
 The analyser keeps CLAP's numbers for every ten seconds of a track, and the numbers of each
 instrument's phrase ("a Hammond organ"; plek-sonic's `words` table). A stretch and a phrase
@@ -33,6 +33,9 @@ PLAYS = 2.0
 KEPT = 0.1
 # A track "has" it (counts, lists) from this share.
 HAS = 0.2
+# "How much" of a track, for filters and radios: the share of its stretches, from a touch
+# to all through (Instrument.much, 0-4).
+MUCH = (KEPT, HAS, 0.35, 0.5, 0.7)
 # The top of the digits' scale, in spreads.
 MOST = 4.5
 
@@ -154,6 +157,25 @@ async def instruments(db: AsyncSession, server_id: int) -> list[tuple[str, int]]
         ).all()
     )
     return [(name, int(counts.get(name, 0))) for name in names]
+
+
+async def having(db: AsyncSession, server_id: int, name: str, much: int) -> dict[int, float]:
+    """Every track the instrument is heard in at least that much (MUCH), each copy of it:
+    {rating key: the share of the track it's heard in}."""
+    rows = await db.execute(
+        select(TrackAnalysis.rating_key, TrackInstrument.share)
+        .join(
+            TrackInstrument,
+            (TrackAnalysis.server_id == TrackInstrument.server_id)
+            & (TrackAnalysis.audio_id == TrackInstrument.audio_id),
+        )
+        .where(
+            TrackInstrument.server_id == server_id,
+            TrackInstrument.name == name,
+            TrackInstrument.share >= MUCH[much],
+        )
+    )
+    return {int(key): float(share) for key, share in rows}
 
 
 async def tracks(

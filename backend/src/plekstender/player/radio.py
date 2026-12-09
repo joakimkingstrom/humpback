@@ -16,6 +16,10 @@ dials say (the playlist builder's dials, the same weights), and has a DJ:
   like each), contempo (one from the same era after each) or groupie (another by the same
   artist after each).
 
+An instrument radio ("Hammond radio") plays only the source's tracks our own analysis hears
+the instrument in (plekstender.sonic_instruments), at least as much as its "how much" dial
+says, tracks with more of it likelier.
+
 Whatever the DJ, a pick whose key fits the last track's, or whose tempo is about the same,
 is likelier (plekstender.player.mixing: from our own analysis, for the tracks that have it).
 
@@ -35,6 +39,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import sonic_instruments
 from plekstender.api.schemas import RadioSong, StationSpec
 from plekstender.db.models import Album, Playlist, UserServer
 from plekstender.player.guest_dj import (
@@ -59,6 +64,7 @@ ARC_UP_S = 30 * 60
 ARC_DOWN_S = 15 * 60
 
 _pools: dict[tuple[Any, ...], tuple[float, list[Song], dict[int, Mix]]] = {}
+_instruments: dict[tuple[int, str], tuple[float, dict[int, float]]] = {}
 
 
 def arc_energy(elapsed_s: float) -> int:
@@ -102,6 +108,18 @@ async def _pool(
     if len(_pools) > 64:  # (an old one goes)
         _pools.pop(next(iter(_pools)))
     return songs, found
+
+
+async def _having(db: AsyncSession, server_id: int, name: str) -> dict[int, float]:
+    """The tracks an instrument is heard in at all, and how much, kept a few minutes."""
+    hit = _instruments.get((server_id, name))
+    if hit and time.monotonic() - hit[0] < POOL_TTL:
+        return hit[1]
+    found = await sonic_instruments.having(db, server_id, name, 0)
+    _instruments[(server_id, name)] = (time.monotonic(), found)
+    if len(_instruments) > 64:
+        _instruments.pop(next(iter(_instruments)))
+    return found
 
 
 async def _left_out(
@@ -158,6 +176,13 @@ async def next_songs(
     `bridge`: the fewest and most the bridge puts in, the person's setting)."""
     rng = rng or random.Random()  # noqa: S311 - picking songs, not secrets
     songs, mix = await _pool(db, us, user_id, spec)
+    more: dict[int, float] = {}
+    if spec.instrument:
+        has = await _having(db, us.server_id, spec.instrument.name)
+        least = sonic_instruments.MUCH[spec.instrument.much]
+        songs = [s for s in songs if has.get(s.rating_key, 0.0) >= least]
+        # More of the instrument, likelier: twice as likely all through as with a touch.
+        more = {s.rating_key: 1.0 + has[s.rating_key] for s in songs}
     artists_out, tagged = await _left_out(db, us, spec)
     allowed = [
         s
@@ -190,6 +215,8 @@ async def next_songs(
 
     years = await _years(db, us, songs) if spec.dj == "contempo" else {}
     lately = await heard_lately(db, us, user_id)
+    if more:  # (the two leans travel together: each is how likely a track is, of its own)
+        lately = {key: lean * lately.get(key, 1.0) for key, lean in more.items()}
 
     def heard(s: Song) -> float:
         return lately.get(s.rating_key, 1.0)

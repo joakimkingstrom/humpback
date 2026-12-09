@@ -12,7 +12,7 @@ from sqlalchemy import text
 from plekstender import sonic_file, sonic_instruments
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
-from tests.fakes import FakePlex
+from tests.fakes import CSRF, FakePlex
 from tests.test_sonic_file import _folder, results_file
 from tests.test_sync import connect, owner_with_library, run_queued_syncs, sign_in
 
@@ -95,5 +95,35 @@ async def test_instruments_are_heard_where_they_stand_out(
     ]
     assert found[0]["track"]["title"] == "Lucky"
     assert (await owner.get(f"{url}/Theremin")).json() == []
-    # For the server's owner, as the rounds are.
-    assert (await friend.get(f"/api/servers/{friend_sid}/sonic/instruments")).status_code == 403
+    # Which tracks is for the server's owner, as the rounds are; the list is for everyone.
+    theirs = f"/api/servers/{friend_sid}/sonic/instruments"
+    assert (await friend.get(f"{theirs}/Hammond organ")).status_code == 403
+    assert [i["name"] for i in (await friend.get(theirs)).json()] == ["Hammond organ", "Saxophone"]
+
+    # As a rule in a playlist: only the tracks it's heard in, as much as asked (a touch lets
+    # Glory Box in). A track not analysed is left out; one chosen by hand stays.
+    async def preview(**rule: object) -> set[int]:
+        got = await friend.post(
+            f"/api/servers/{friend_sid}/playlists/preview",
+            json={"whole_library": True, "limit": None, "rules": {"instrument": rule}},
+            headers=CSRF,
+        )
+        assert got.status_code == 200, got.text
+        return {s["rating_key"] for s in got.json()["songs"]}
+
+    assert await preview(name="Hammond organ") == {303}
+    assert await preview(name="Hammond organ", much=0) == {303, 304}
+    assert await preview(name="Hammond organ", much=4) == set()
+    assert await preview(name="Theremin") == set()
+
+    # An instrument radio plays nothing else, however long it goes on.
+    station = {"source": {"kind": "library"}, "dj": "none", "instrument": {"name": "Saxophone"}}
+    got = await friend.post(
+        f"/api/servers/{friend_sid}/radio/next", json={"station": station, "count": 5}, headers=CSRF
+    )
+    assert [s["rating_key"] for s in got.json()["songs"]] == [301]
+    station["instrument"] = {"name": "Hammond organ", "much": 0}
+    got = await friend.post(
+        f"/api/servers/{friend_sid}/radio/next", json={"station": station, "count": 5}, headers=CSRF
+    )
+    assert {s["rating_key"] for s in got.json()["songs"]} == {303, 304}

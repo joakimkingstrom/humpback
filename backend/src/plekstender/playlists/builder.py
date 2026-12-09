@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_region
+from plekstender import sonic_instruments, sonic_region
 from plekstender.config import get_settings
 from plekstender.db.models.library import TrackAnalysis
 from plekstender.history.insights import forgotten_keys, long_unheard_keys
@@ -241,6 +241,10 @@ async def matching_songs(
                 d.sound.astray,
             ),
         ]
+    wanted = d.rules.instrument
+    has = (
+        await sonic_instruments.having(db, server_id, wanted.name, wanted.much) if wanted else None
+    )
     rows = await db.execute(
         text(_SONGS),
         {
@@ -271,7 +275,7 @@ async def matching_songs(
             pct=float(r.pct),
         )
         for r in rows.all()
-        if _passes(r, d)
+        if _passes(r, d) and (has is None or r.chosen or r.rating_key in has)
     ]
     if (d.dials.energy or d.dials.heavy) and d.order == "random":
         await add_sound(db, server_id, songs)

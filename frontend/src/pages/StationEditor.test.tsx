@@ -56,6 +56,7 @@ beforeEach(() => {
         ])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/servers/1/radio/stations') return json([station])
+      if (url.pathname === '/api/servers/1/sonic/instruments') return json([{ name: 'Hammond organ', tracks: 321 }])
       if (url.pathname === '/api/servers/1/radio/stations/4' && input.method === 'PUT') {
         const body = await input.json()
         put.push(body)
@@ -133,4 +134,14 @@ it('leaves out what you pick from the search (Safari too: the field keeps its fo
   fireEvent.click(option)
   expect(await screen.findByRole('button', { name: 'Stop leaving out Christmas' })).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Christmas' })).toBeNull()
+})
+
+it('makes it an instrument radio: the instrument, and how much of it', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: /^Instrument/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Hammond organ (321)' }))
+  expect(screen.getByText('Only with Hammond organ (some or more)')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'A fair bit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.instrument).toEqual({ name: 'Hammond organ', much: 2 }))
 })
