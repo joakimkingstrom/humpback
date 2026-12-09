@@ -145,6 +145,10 @@ services:
       # Tracks analysed at once (a core and about a gigabyte of memory each): half the
       # machine's cores unless set, or fewer when memory is short.
       PLEK_SONIC_JOBS: ${SONIC_JOBS:-}
+      # How much of each track is heard: quick, good or thorough (thorough unless set), and
+      # whether everything gets the quick level first. See analyser/README.md.
+      PLEK_SONIC_LEVEL: ${SONIC_LEVEL:-}
+      PLEK_SONIC_QUICK_FIRST: ${SONIC_QUICK_FIRST:-}
     read_only: true
     tmpfs:
       - /tmp

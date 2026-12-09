@@ -8,6 +8,8 @@ two, the key by a fifth or its relative).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -201,13 +203,25 @@ def key(mono16: Floats) -> dict[str, float | str]:
 def bounds(mono: Floats) -> dict[str, float]:
     """Where the sound really starts and ends, and how long it takes to die away at the end
     (a long fade-out, or under a second for a cold ending)."""
-    block = RATE // 20  # 50 ms
+    return bounds_of(block_power(mono, RATE // BLOCKS_PER_S))
+
+
+# Where the sound starts and ends is told to this fineness: 50 ms.
+BLOCKS_PER_S = 20
+
+
+def block_power(mono: Floats, block: int) -> Any:
+    """The mean power of each whole block of this many samples."""
     whole = len(mono) // block
-    if whole < 4:
-        return {}
     # (Summed block by block: squaring the whole track at once takes hundreds of megabytes.)
     blocks = mono[: whole * block].reshape(whole, block)
-    power = np.einsum("ij,ij->i", blocks, blocks, dtype=np.float64) / block
+    return np.einsum("ij,ij->i", blocks, blocks, dtype=np.float64) / block
+
+
+def bounds_of(power: Any) -> dict[str, float]:
+    """The same from the track's power, 50 ms at a time."""
+    if len(power) < 4:
+        return {}
     level = 10.0 * np.log10(np.maximum(power, 1e-12))
     sounding = np.nonzero(level > -60.0)[0]
     if not len(sounding):
@@ -217,9 +231,9 @@ def bounds(mono: Floats) -> dict[str, float]:
     full = np.nonzero(level[start:end] >= usual - 6.0)[0]
     last_full = start + int(full[-1]) + 1 if len(full) else end
     return {
-        "start_s": start * block / RATE,
-        "end_s": end * block / RATE,
-        "fade_out_s": (end - last_full) * block / RATE,
+        "start_s": start / BLOCKS_PER_S,
+        "end_s": end / BLOCKS_PER_S,
+        "fade_out_s": (end - last_full) / BLOCKS_PER_S,
     }
 
 

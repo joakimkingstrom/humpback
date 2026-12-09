@@ -8,6 +8,7 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
     "av>=14",
     "numpy>=2",
+    "onnx>=1.17",
     "onnxruntime>=1.20",
     "tokenizers>=0.20",
 ]
@@ -45,7 +46,7 @@ packages = ["plek_sonic"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["av.*", "onnxruntime.*", "tokenizers.*"]
+module = ["av.*", "onnx.*", "onnxruntime.*", "tokenizers.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

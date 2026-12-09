@@ -45,6 +45,31 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
   carry on.
 - **Tracks over 30 minutes** are analysed on their first 30.
 
+### Three levels
+
+How much of each track is heard is yours to choose (`--level`):
+
+| Level | What's heard | What you get | Time |
+|---|---|---|---|
+| `quick` | The whole track is skimmed; its loudest half-minute goes through the models | Where the sound starts and ends, the loudness, and a first idea of what the track sounds like: the numbers for comparing, styles, moods. Key, tempo and the rest from that half-minute alone | About a quarter |
+| `good` | The whole track, with every other ten seconds described | Everything, with half the detail along the track | About four fifths |
+| `thorough` (the default) | Everything | Everything, every ten seconds | 1 |
+
+Measured on 59 tracks averaging just under four minutes. Against `thorough`, a track's
+"sounds alike" numbers at `good` are the same to three decimals. At `quick` they're 0.99
+alike (0.93 at worst), with three in five of a track's five nearest neighbours the same:
+a first idea, not the last word. Starts, ends and fades come out the same as at any level,
+and the loudness within a third of a dB. The key is where `quick` is weakest: it came out
+the same for two tracks in three.
+
+Numbers from different levels can be compared, so a library can be partly one and partly
+another. A track is analysed again when a better level is asked for, never for a lower one.
+
+`--quick-first` does everything at `quick` before anything at the level asked for: the whole
+library is usable in a quarter of the time, and gets better behind your back. As a service the
+better level is done 500 tracks at a time, with a look for new music (at `quick`) in between,
+so a new album never waits for the second round to finish.
+
 ### As a service
 
 `plek-sonic watch FOLDER` analyses the folder and then looks again every hour (`--every`
@@ -58,8 +83,20 @@ docker run -d --read-only --tmpfs /tmp \
 ```
 
 The results are in `/sonic/sonic.db`, the downloaded models in `/models`;
-`PLEK_SONIC_JOBS` sets how many tracks it does at once. Plekstender's `compose.yaml` has
-it as the optional `sonic` service (`docker compose --profile sonic up -d`).
+`PLEK_SONIC_JOBS` sets how many tracks it does at once, `PLEK_SONIC_LEVEL` the level, and
+`PLEK_SONIC_QUICK_FIRST=1` the quick level first.
+
+A `settings.json` beside the results file is read at every look, and has the last word over
+those (the command line has it over both), so the service can be changed while it runs, by
+hand or by another program: `{"jobs": 4, "level": "thorough", "quick_first": true}`, each
+one optional.
+
+A `first.txt` beside it, if there is one, lists the files to analyse before the rest: a path
+a line, as the analyser sees them, the most wanted first (the most played, say). Files not
+on the list follow in the folder's order. It's read at every look too.
+
+Plekstender's `compose.yaml` has the analyser as the optional `sonic` service
+(`docker compose --profile sonic up -d`).
 
 ### How long it takes
 

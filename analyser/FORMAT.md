@@ -28,6 +28,7 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 | `recording_mbid`, `track_mbid`, `release_mbid`, `acoustid` | From the file's tags, when it has them. |
 | `analysis_version` | Which version of the analysis made these numbers. Numbers from different versions shouldn't be compared; plek-sonic analyses older ones again. |
 | `analysed_at` | UTC, ISO 8601. |
+| `level` | How much of the track was heard: `quick` (the whole track skimmed for its start, end and loudness; its loudest half-minute for the rest), `good` (all of it, CLAP on every other ten seconds) or `thorough` (everything). Numbers from different levels can be compared. A file made before there were levels has no such column: all of it is `thorough`. |
 
 **`audio_id`** doesn't change when a file is renamed, moved or retagged:
 
@@ -64,7 +65,9 @@ the same audio. Paths are only a way back to the files: on another machine, matc
 | `start_s`, `end_s` | Where the sound rises above and last falls below -60 dBFS. |
 | `fade_out_s` | From the last moment at the track's usual level to `end_s`: under a second for a cold ending. |
 
-A measure that couldn't be worked out (silence, a very short track) is simply absent.
+A measure that couldn't be worked out (silence, a very short track) is simply absent. At the
+`quick` level the measures are of the stretch that was heard, so they're close rather than
+exact, and `start_s`, `end_s` and `fade_out_s` are absent.
 
 ### `styles`: the ten likeliest styles
 `audio_id`, `style` (Discogs's `Genre---Style`, e.g. `Rock---Doom Metal`), `score` (0–1).
@@ -80,7 +83,7 @@ A measure that couldn't be worked out (silence, a very short track) is simply ab
 | `effnet` | 1280 | 1 | What kind of music it is; what the classifiers read. |
 | `styles` | 400 | 1 | All 400 style scores, in the order of the model's label file. |
 | `clap` | 512 | 1 | CLAP for the whole track (the windows' mean, length 1). |
-| `clap_windows` | 512 | one per 10 s | CLAP for each ten seconds, each of length 1. Compare with a phrase's text embedding from the same CLAP model (`laion/clap-htsat-unfused`) to ask what's in each part of the track. |
+| `clap_windows` | 512 | one per 10 s | Not at the `quick` level; at `good`, every other row repeats the one before it. CLAP for each ten seconds, each of length 1. Compare with a phrase's text embedding from the same CLAP model (`laion/clap-htsat-unfused`) to ask what's in each part of the track. |
 
 Only compare vectors whose `model` is the same.
 
