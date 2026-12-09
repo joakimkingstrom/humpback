@@ -3,9 +3,11 @@ import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
 import {
+  useAdminServers,
   useAvailableServers,
   useConnectServer,
   useDisconnectServer,
+  useImportFromPlex,
   useMe,
   useOwnLibrary,
   useReadOwnLibrary,
@@ -166,8 +168,8 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
     >
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          A library read straight from the music folder, by the files&rsquo; tags, with no Plex in between. Everyone here sees it. For now
-          it can be looked through; playing it comes next.
+          A library read straight from the music folder, by the files&rsquo; tags, with no Plex in between. Everyone here sees it, plays
+          from it, and has their own ratings and plays on it.
         </p>
         {library.isPending ? (
           <Spinner small />
@@ -234,10 +236,51 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
               </div>
             )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+            {now && now.tracks > 0 && !busy && <FromPlex />}
           </>
         )}
       </div>
     </Card>
+  )
+}
+
+/** The own library's card: bringing over everyone's ratings and play counts from a Plex
+ * server's library (the same music, as Plekstender last synced it). */
+function FromPlex() {
+  const servers = useAdminServers()
+  const bring = useImportFromPlex()
+  const plex = servers.data?.filter((s) => s.machine_identifier !== 'own') ?? []
+  if (plex.length === 0) return null
+  const got = bring.data
+  return (
+    <div className="space-y-2 border-t border-border pt-4 text-sm">
+      <p className="font-medium">Bring over from Plex</p>
+      <p className="text-muted">
+        Everyone&rsquo;s ratings and play counts from a Plex library with the same music, as it was last synced. Tracks are matched by their
+        files, or by artist, album and title. Nothing is taken away on either side, and a rating made here since is kept, so it can be done
+        again.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {plex.map((s) => (
+          <Button
+            key={s.id}
+            busy={bring.isPending && bring.variables === s.id}
+            disabled={bring.isPending}
+            onClick={() => bring.mutate(s.id)}
+          >
+            From {s.name}
+          </Button>
+        ))}
+      </div>
+      {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
+      {got && (
+        <Notice>
+          {got.matched.toLocaleString()} of its {got.tracks.toLocaleString()} tracks are here too. {got.ratings.toLocaleString()}{' '}
+          {got.ratings === 1 ? 'rating' : 'ratings'} and {got.played.toLocaleString()} play {got.played === 1 ? 'count' : 'counts'} came
+          over.
+        </Notice>
+      )}
+    </div>
   )
 }
 

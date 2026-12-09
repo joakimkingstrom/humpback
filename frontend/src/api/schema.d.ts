@@ -5697,6 +5697,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/import/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import From Plex
+         * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
+         *     synced) to the library of Plekstender's own. Takes nothing away, so it can be run again.
+         */
+        post: operations["import_from_plex_api_own_library_import__server_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -13447,6 +13468,32 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /**
+         * OwnImportOut
+         * @description What came over from a Plex library to the library of Plekstender's own.
+         */
+        OwnImportOut: {
+            /**
+             * Tracks
+             * @description Tracks in the Plex library.
+             */
+            tracks: number;
+            /**
+             * Matched
+             * @description ...that are a track here too.
+             */
+            matched: number;
+            /**
+             * Ratings
+             * @description Ratings that came over (everyone's; tracks, albums, artists).
+             */
+            ratings: number;
+            /**
+             * Played
+             * @description Items that got their play count.
+             */
+            played: number;
         };
         /** OwnLibraryIn */
         OwnLibraryIn: {
@@ -28714,6 +28761,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    import_from_plex_api_own_library_import__server_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

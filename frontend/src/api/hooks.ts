@@ -92,6 +92,16 @@ export function useReadOwnLibrary() {
   })
 }
 
+/** Bring ratings and play counts over from a Plex server's library to the own one. */
+export function useImportFromPlex() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (serverId: number) =>
+      unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } } })),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
 export function useAvailableServers() {
   return useQuery({
     queryKey: keys.available,

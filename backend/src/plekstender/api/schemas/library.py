@@ -598,6 +598,17 @@ class OwnLibraryIn(BaseModel):
     )
 
 
+class OwnImportOut(BaseModel):
+    """What came over from a Plex library to the library of Plekstender's own."""
+
+    tracks: int = Field(description="Tracks in the Plex library.")
+    matched: int = Field(description="...that are a track here too.")
+    ratings: int = Field(
+        description="Ratings that came over (everyone's; tracks, albums, artists)."
+    )
+    played: int = Field(description="Items that got their play count.")
+
+
 class OwnLibraryOut(BaseModel):
     """A library of Plekstender's own (from the music folder's files, by their tags)."""
 
