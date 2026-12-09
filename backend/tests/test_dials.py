@@ -53,6 +53,12 @@ def test_dials_weigh_songs() -> None:
     songs = [song(1, heavy=1.0), song(2, heavy=-1.0), song(3)]
     heavy = weights(songs, Dials(heavy=2))
     assert heavy[0] > heavy[2] > heavy[1] and 20 < heavy[0] / heavy[1] < 30
+    # One of the server's own dials too (by its slug), and with the others.
+    songs = [song(1), song(2), song(3)]
+    songs[0].own, songs[1].own = {"d1": 1.0}, {"d1": -1.0, "d2": 1.0}
+    assert weights(songs, Dials(), {"d1": 0, "gone": 2}) == [1.0, 1.0, 1.0]
+    dark = weights(songs, Dials(), {"d1": -2})
+    assert dark[1] > dark[2] > dark[0] and 20 < dark[1] / dark[0] < 30
 
 
 def test_a_dialled_pick_leans_but_still_mixes() -> None:

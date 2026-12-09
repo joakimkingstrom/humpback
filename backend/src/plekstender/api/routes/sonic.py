@@ -44,6 +44,7 @@ from plekstender.api.schemas import (
     SonicInstrumentTrackOut,
     SonicOddPickOut,
     SonicOwnDialIn,
+    SonicOwnDialNameOut,
     SonicOwnDialOut,
     SonicPairOut,
     SonicRoundTrackOut,
@@ -123,6 +124,11 @@ async def sonic_status(server_id: int, db: DbDep, user: UserDep) -> SonicStatusO
         unreadable=found.unreadable,
         problem=found.problem,
         dials=[d for d in sonic_rounds.DIALS if ((found.dials or {}).get(d) or {}).get("placed")],
+        own_dials=[
+            SonicOwnDialNameOut(slug=d.slug, low=d.low, high=d.high)
+            for d in await sonic_own.dials(db, us.server_id)
+            if (d.state or {}).get("placed")
+        ],
     )
 
 

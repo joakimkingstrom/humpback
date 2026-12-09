@@ -9738,6 +9738,13 @@ export interface components {
             whole_library: boolean;
             /** @description How a shuffled pick leans (not the other orders). */
             dials?: components["schemas"]["Dials"];
+            /**
+             * Own Dials
+             * @description The same for the server's own dials (made on the Sonic page), by their slugs: -2 very much the first end ... 2 very much the second. Like heavy: by the song's place among the library's, songs without one in the middle, and at the far ends songs clearly the other way are left out. A dial that's gone does nothing.
+             */
+            own_dials?: {
+                [key: string]: number;
+            };
             rules?: components["schemas"]["Rules"];
             /**
              * Limit
@@ -16377,6 +16384,18 @@ export interface components {
             /** High Artists */
             high_artists?: number[];
         };
+        /**
+         * SonicOwnDialNameOut
+         * @description One of the server's own dials that's in use: what a rule knows it by, and its ends.
+         */
+        SonicOwnDialNameOut: {
+            /** Slug */
+            slug: string;
+            /** Low */
+            low: string;
+            /** High */
+            high: string;
+        };
         /** SonicOwnDialOut */
         SonicOwnDialOut: {
             /**
@@ -16479,6 +16498,11 @@ export interface components {
              * @default []
              */
             dials: ("heavy" | "energy")[];
+            /**
+             * Own Dials
+             * @default []
+             */
+            own_dials: components["schemas"]["SonicOwnDialNameOut"][];
         };
         /**
          * Sound

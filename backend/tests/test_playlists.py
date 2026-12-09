@@ -416,6 +416,37 @@ async def test_the_dials_go_by_the_tracks_own_sound(app: FastAPI, plex: FakePlex
     assert await dialled(heavy=-2) == everything == await dialled(heavy=1)
 
 
+async def test_a_dial_of_the_servers_own_leans_the_pick(app: FastAPI, plex: FakePlex) -> None:
+    """One of the server's own dials (made on the Sonic page) in a playlist: like heavy, by
+    the tracks' places on it."""
+    owner, sid = await owner_with_library(app, plex)
+    everything = keys(await preview(owner, sid, whole_library=True, order="popular"))
+    dark, bright = everything[0], everything[1]
+    async with get_sessionmaker()() as db:
+        plex_id = await db.scalar(select(UserServer.server_id).where(UserServer.id == sid))
+        for key, place in ((dark, -0.9), (bright, 0.9)):
+            db.add(
+                TrackAnalysis(
+                    server_id=plex_id, rating_key=key, audio_id=str(key), own={"d1": place}
+                )
+            )
+        await db.commit()
+
+    async def dialled(turn: int, slug: str = "d1") -> list[int]:
+        return keys(await preview(owner, sid, whole_library=True, own_dials={slug: turn}))
+
+    # The far ends leave out what's clearly the other way; tracks without a place stay.
+    assert set(await dialled(2)) == set(everything) - {dark}
+    assert set(await dialled(-2)) == set(everything) - {bright}
+    assert set(await dialled(1)) == set(everything) == set(await dialled(0))
+    # A dial that's gone does nothing; more than eight, or past the ends, isn't taken.
+    assert set(await dialled(2, slug="gone")) == set(everything)
+    url = f"/api/servers/{sid}/playlists/preview"
+    for own in ({"d1": 3}, {f"d{i}": 1 for i in range(9)}):
+        bad = await owner.post(url, json={"own_dials": own}, headers=CSRF)
+        assert bad.status_code == 422
+
+
 async def test_a_playlists_songs(app: FastAPI, plex: FakePlex) -> None:
     """The songs of the last build, in the playlist's order, for its page."""
     owner, sid = await owner_with_library(app, plex)

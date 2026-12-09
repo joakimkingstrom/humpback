@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import null, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from plekstender import sonic_instruments, sonic_region
@@ -180,6 +180,8 @@ class Song:
     energy: float | None = None
     # -1 very soft ... 1 very heavy; None for a song without a place (as above).
     heavy: float | None = None
+    # The same on the server's own dials that are turned, by slug (those it has a place on).
+    own: dict[str, float] = field(default_factory=dict)
 
 
 # The best lyrics a song's files must have for each choice (0 word-synced, 1 synced, 2 plain).
@@ -277,9 +279,10 @@ async def matching_songs(
         for r in rows.all()
         if _passes(r, d) and (has is None or r.chosen or r.rating_key in has)
     ]
-    if (d.dials.energy or d.dials.heavy) and d.order == "random":
-        await add_sound(db, server_id, songs)
-        songs = [s for s in songs if not other_way(s, d.dials)]
+    turned = {slug: turn for slug, turn in d.own_dials.items() if turn}
+    if (d.dials.energy or d.dials.heavy or turned) and d.order == "random":
+        await add_sound(db, server_id, songs, own=bool(turned))
+        songs = [s for s in songs if not other_way(s, d.dials, turned)]
     if d.order == "listed":  # as the tracks are listed (the rest after them)
         place = {key: i for i, key in enumerate(d.tracks)}
         songs.sort(key=lambda s: (place.get(s.rating_key, len(place)), -s.popularity))
@@ -288,22 +291,35 @@ async def matching_songs(
     return songs
 
 
-async def add_sound(db: AsyncSession, server_id: int, songs: list[Song]) -> None:
+async def add_sound(
+    db: AsyncSession, server_id: int, songs: list[Song], *, own: bool = False
+) -> None:
     """Give the songs their energy and how heavy they are. Both are a song's place among the
     library's, from our own analysis of its sound (plekstender.sonic_dials), where it has
     one. Energy without a place comes from Plex's words for the song, its album and its
-    artist, as it always did; heavy has nothing else to go on."""
+    artist, as it always did; heavy has nothing else to go on. `own`: their places on the
+    server's own dials too."""
     placed: dict[int, tuple[float | None, float | None]] = {}
+    places: dict[int, dict[str, float]] = {}
     keys = [s.rating_key for s in songs]
     for start in range(0, len(keys), 20_000):
+        has = [TrackAnalysis.energy.is_not(None), TrackAnalysis.heavy.is_not(None)]
         rows = await db.execute(
-            select(TrackAnalysis.rating_key, TrackAnalysis.energy, TrackAnalysis.heavy).where(
+            select(
+                TrackAnalysis.rating_key,
+                TrackAnalysis.energy,
+                TrackAnalysis.heavy,
+                TrackAnalysis.own if own else null(),
+            ).where(
                 TrackAnalysis.server_id == server_id,
                 TrackAnalysis.rating_key.in_(keys[start : start + 20_000]),
-                or_(TrackAnalysis.energy.is_not(None), TrackAnalysis.heavy.is_not(None)),
+                or_(*has, TrackAnalysis.own.is_not(None)) if own else or_(*has),
             )
         )
-        placed.update({key: (energy, heavy) for key, energy, heavy in rows.all()})
+        for key, energy, heavy, theirs in rows.all():
+            placed[key] = (energy, heavy)
+            if theirs:
+                places[key] = theirs
     rest = [s for s in songs if placed.get(s.rating_key, (None, None))[0] is None]
     words = await energies(
         db,
@@ -312,6 +328,7 @@ async def add_sound(db: AsyncSession, server_id: int, songs: list[Song]) -> None
     )
     for s in songs:
         energy, s.heavy = placed.get(s.rating_key, (None, None))
+        s.own = places.get(s.rating_key, {})
         s.energy = (
             energy
             if energy is not None
@@ -323,10 +340,12 @@ async def add_sound(db: AsyncSession, server_id: int, songs: list[Song]) -> None
         )
 
 
-def other_way(song: Song, dials: Dials) -> bool:
-    """Whether a far end of the energy or the heavy dial leaves the song out: it's clearly
-    the other way."""
-    for turned, value in ((dials.energy, song.energy), (dials.heavy, song.heavy)):
+def other_way(song: Song, dials: Dials, own: dict[str, int] | None = None) -> bool:
+    """Whether a far end of the energy or the heavy dial, or of one of the server's own
+    (`own`, by slug), leaves the song out: it's clearly the other way."""
+    turns = [(dials.energy, song.energy), (dials.heavy, song.heavy)]
+    turns += [(turn, song.own.get(slug)) for slug, turn in (own or {}).items()]
+    for turned, value in turns:
         if abs(turned) == 2 and value is not None and value * (1 if turned > 0 else -1) <= -FAR_END:
             return True
     return False
@@ -339,13 +358,15 @@ FAR_END = 0.15
 LEAN = 0.8
 
 
-def weights(songs: list[Song], dials: Dials) -> list[float]:
+def weights(songs: list[Song], dials: Dials, own: dict[str, int] | None = None) -> list[float]:
     """How likely each song is to be picked, by the dials (1 each when they're all at 0).
 
     Each dial scores a song from -1 to 1: popularity half by its rank among its artist's
     songs (the hits or the deep cuts) and half among all of them; rating from your stars
-    (unrated in the middle); energy and heavy from its sound (unknown in the middle)."""
-    if not dials.any():
+    (unrated in the middle); energy, heavy and the server's own (`own`, by slug) from its
+    sound (unknown in the middle)."""
+    own = {slug: turn for slug, turn in (own or {}).items() if turn}
+    if not dials.any() and not own:
         return [1.0] * len(songs)
     overall: dict[int, float] = {}
     if dials.popularity and len(songs) > 1:
@@ -363,6 +384,8 @@ def weights(songs: list[Song], dials: Dials) -> list[float]:
             lean += dials.energy * (s.energy or 0.0)
         if dials.heavy:
             lean += dials.heavy * (s.heavy or 0.0)
+        for slug, turn in own.items():
+            lean += turn * s.own.get(slug, 0.0)
         out.append(math.exp(LEAN * lean))
     return out
 
@@ -372,10 +395,12 @@ def pick(songs: list[Song], d: Definition, rng: Any) -> list[Song]:
     in random order (leaning the way the dials say)."""
     if d.order in ("popular", "listed"):
         return songs[: d.limit] if d.limit else songs
-    if d.limit and d.dials.any() and len(songs) > d.limit:
+    if d.limit and d.leans() and len(songs) > d.limit:
         # A weighted sample without replacement (Efraimidis and Spirakis): each song's key
         # is u^(1/w), and the highest keys win.
-        keyed = [(rng.random() ** (1 / w), i) for i, w in enumerate(weights(songs, d.dials))]
+        keyed = [
+            (rng.random() ** (1 / w), i) for i, w in enumerate(weights(songs, d.dials, d.own_dials))
+        ]
         keyed.sort(reverse=True)
         chosen = [songs[i] for _, i in keyed[: d.limit]]
     else:
