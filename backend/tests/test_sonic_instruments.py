@@ -132,3 +132,24 @@ async def test_instruments_are_heard_where_they_stand_out(
         f"/api/servers/{friend_sid}/radio/next", json={"station": station, "count": 5}, headers=CSRF
     )
     assert {s["rating_key"] for s in got.json()["songs"]} == {303, 304}
+
+    # And any station can leave out what something is heard in, from that much up: Lucky
+    # (half of it) goes at "some"; Glory Box (a tenth) only at "a touch".
+    async def without(much: int) -> set[int]:
+        station = {
+            "source": {"kind": "library"},
+            "dj": "none",
+            "without": [{"name": "Hammond organ", "much": much}, {"name": "Theremin"}],
+        }
+        got = await friend.post(
+            f"/api/servers/{friend_sid}/radio/next",
+            json={"station": station, "count": 9},
+            headers=CSRF,
+        )
+        assert got.status_code == 200, got.text
+        return {s["rating_key"] for s in got.json()["songs"]}
+
+    everything = await without(4)
+    assert {303, 304} < everything
+    assert await without(1) == everything - {303}
+    assert await without(0) == everything - {303, 304}

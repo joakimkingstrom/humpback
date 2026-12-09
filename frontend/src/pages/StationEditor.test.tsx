@@ -56,7 +56,11 @@ beforeEach(() => {
         ])
       if (url.pathname === '/api/servers/1/sync') return json({ active: null, last: { status: 'succeeded' }, counts: {} })
       if (url.pathname === '/api/servers/1/radio/stations') return json([station])
-      if (url.pathname === '/api/servers/1/sonic/instruments') return json([{ name: 'Hammond organ', tracks: 321 }])
+      if (url.pathname === '/api/servers/1/sonic/instruments')
+        return json([
+          { name: 'Hammond organ', tracks: 321 },
+          { name: 'Talking', tracks: 12 },
+        ])
       if (url.pathname === '/api/servers/1/radio/stations/4' && input.method === 'PUT') {
         const body = await input.json()
         put.push(body)
@@ -144,4 +148,20 @@ it('makes it an instrument radio: the instrument, and how much of it', async () 
   fireEvent.click(screen.getByRole('button', { name: 'A fair bit' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put[0]?.instrument).toEqual({ name: 'Hammond organ', much: 2 }))
+})
+
+it('leaves out tracks something is heard in, from how much of the track up', async () => {
+  show()
+  const add = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Leave out tracks with/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Talking' }))
+  }
+  await add()
+  expect(screen.getByText('Leaves out tracks with Talking')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop leaving out tracks with Talking' }))
+  expect(screen.queryByText('Leaves out tracks with Talking')).toBeNull()
+  await add()
+  fireEvent.click(screen.getByRole('button', { name: 'All through' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(put[0]?.without).toEqual([{ name: 'Talking', much: 4 }]))
 })

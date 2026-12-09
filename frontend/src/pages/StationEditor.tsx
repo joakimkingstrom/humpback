@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client'
 import { useLibraryAlbums, useTags } from '../api/library'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylists, usePlaylistSearch } from '../api/playlists'
+import { useInstruments } from '../api/sonic'
 import {
   createStation,
   deleteStation,
@@ -16,7 +17,7 @@ import {
 } from '../api/radio'
 import { ColorPicker } from '../components/controls'
 import { Dial } from '../components/DjDials'
-import { InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
+import { HowMuch, InstrumentPick, instrumentOf, muchText, useHasInstruments } from '../components/InstrumentPick'
 import { Segmented } from '../components/Segmented'
 import { SearchPick, type Found } from '../components/SearchPick'
 import { Select } from '../components/Select'
@@ -46,6 +47,7 @@ const BLANK: RadioStationIn = {
   left_out: [],
   dials: NO_DIALS,
   instrument: null,
+  without: [],
   rules: { queue: 'shown', skip: true, back: true },
 }
 
@@ -76,6 +78,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
     left_out: start.left_out,
     dials: start.dials,
     instrument: instrumentOf(start.instrument),
+    without: (start.without ?? []).map((w) => ({ name: w.name, much: w.much ?? 1 })),
     rules: start.rules,
   }))
   const [busy, setBusy] = useState(false)
@@ -185,6 +188,7 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
           )}
           <Field title="Leave out" about="It never plays these.">
             <LeaveOut serverId={serverId} value={d.left_out} onChange={(left_out) => put({ left_out })} />
+            <Without serverId={serverId} value={d.without ?? []} onChange={(without) => put({ without })} />
           </Field>
           <Field title="Dials" about="Which way it leans (you can turn them while it plays, too).">
             <div className={dialGrid(dials.length)}>
@@ -269,6 +273,9 @@ function Editor({ serverId, id, start }: { serverId: number; id: number | null; 
               </li>
             )}
             {d.left_out.length > 0 && <li className="text-muted">Leaves out {d.left_out.map((x) => x.name).join(', ')}</li>}
+            {(d.without ?? []).length > 0 && (
+              <li className="text-muted">Leaves out tracks with {(d.without ?? []).map((w) => w.name).join(', ')}</li>
+            )}
             {rulesText(d.rules) && <li className="text-muted">{rulesText(d.rules)}</li>}
           </ul>
           <Button
@@ -533,6 +540,53 @@ const OUT_KINDS: [LeftOut['kind'], string][] = [
   ['style', 'Styles'],
   ['mood', 'Moods'],
 ]
+
+type Heard = { name: string; much: number }
+
+/** What's heard in the tracks it never plays: an instrument, talking (skits, introductions)
+ * or a live audience, from how much of the track up. From Plekstender's own analysis, so
+ * there's nothing to choose until it has listened for them. */
+function Without({ serverId, value, onChange }: { serverId: number; value: Heard[]; onChange: (v: Heard[]) => void }) {
+  const known = useInstruments(serverId).data ?? []
+  if (known.length === 0 && value.length === 0) return null
+  const left = known.filter((i) => !value.some((w) => w.name === i.name))
+  return (
+    <div className="space-y-2 border-t border-border pt-2.5">
+      <p className="text-xs text-muted">
+        Or what’s heard in a track (Plekstender’s own guess): Talking for skits and introductions, Live audience for live recordings, or any
+        instrument.
+      </p>
+      {value.length > 0 && (
+        <ul className="space-y-1.5">
+          {value.map((w) => (
+            <li key={w.name} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{w.name}</span>
+              <span className="text-xs text-muted">from</span>
+              <HowMuch value={w} onChange={(to) => onChange(value.map((x) => (x.name === w.name ? to : x)))} />
+              <button
+                type="button"
+                aria-label={`Stop leaving out tracks with ${w.name}`}
+                onClick={() => onChange(value.filter((x) => x.name !== w.name))}
+                className="flex size-5 items-center justify-center rounded-full text-muted hover:bg-border hover:text-text"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {left.length > 0 && value.length < 10 && (
+        <Select
+          label="Leave out tracks with"
+          value=""
+          options={[{ value: '', label: 'Leave out tracks with…' }, ...left.map((i) => ({ value: i.name, label: i.name }))]}
+          // (Half the track by default: a skit or a live recording is that all through.)
+          onChange={(name) => name && onChange([...value, { name, much: 3 }])}
+        />
+      )}
+    </div>
+  )
+}
 
 function LeaveOut({ serverId, value, onChange }: { serverId: number; value: LeftOut[]; onChange: (v: LeftOut[]) => void }) {
   const [kind, setKind] = useState<LeftOut['kind']>('artist')

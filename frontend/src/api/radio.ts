@@ -6,7 +6,9 @@ import { api, unwrap, type Schemas } from './client'
 // (Fields with defaults are optional in the generated types; the server always sends them.)
 type Source = Required<Pick<Schemas['StationSource'], 'kind'>> & Schemas['StationSource']
 export type StationRules = Required<Schemas['StationRules']>
-export type StationSpec = Required<Omit<Schemas['StationSpec'], 'source' | 'dials' | 'instrument'>> & {
+export type StationSpec = Required<Omit<Schemas['StationSpec'], 'source' | 'dials' | 'instrument' | 'without'>> & {
+  /** Never plays tracks these are heard in. */
+  without?: Schemas['Instrument'][]
   source: Source
   dials: Required<Schemas['Dials']>
   /** An instrument radio: only tracks it's heard in. */
@@ -105,5 +107,5 @@ export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Prom
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */
 export function specOf(s: StationSpec): StationSpec {
-  return { source: s.source, dj: s.dj, left_out: s.left_out, dials: s.dials, instrument: s.instrument ?? null }
+  return { source: s.source, dj: s.dj, left_out: s.left_out, dials: s.dials, instrument: s.instrument ?? null, without: s.without ?? [] }
 }

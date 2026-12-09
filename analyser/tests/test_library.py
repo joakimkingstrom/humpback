@@ -227,12 +227,13 @@ def test_watching_looks_again_and_says_only_what_is_new(
     assert numbers[asked[0].index("a Hammond organ")] == 1 and numbers.sum() == 1
     s.close()
     # A phrase that changes is worked out again; an instrument off the list is taken out.
+    listed = len(instruments.INSTRUMENTS)
     monkeypatch.setitem(instruments.INSTRUMENTS, "Piano", "a grand piano")
     monkeypatch.delitem(instruments.INSTRUMENTS, "Banjo")
     assert cli.main(["--db", str(db), "words"]) == 0
     assert asked[-1] == ["a grand piano"]
     s = store.Store(db, readonly=True)
-    assert "Banjo" not in s.words("instrument") and len(s.words("instrument")) == 20
+    assert "Banjo" not in s.words("instrument") and len(s.words("instrument")) == listed - 1
     s.close()
 
     # No music there (the folder isn't mounted): it says so, and keeps waiting.

@@ -14252,6 +14252,11 @@ export interface components {
             dials?: components["schemas"]["Dials"];
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
+            /**
+             * Without
+             * @description Never plays tracks the analysis hears these in, from that much of the track up ("Talking" for skits and introductions, "Live audience" for live recordings, or any instrument). Tracks not analysed yet still play.
+             */
+            without?: components["schemas"]["Instrument"][];
             /** Name */
             name: string;
             /**
@@ -14287,6 +14292,11 @@ export interface components {
             dials?: components["schemas"]["Dials"];
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
+            /**
+             * Without
+             * @description Never plays tracks the analysis hears these in, from that much of the track up ("Talking" for skits and introductions, "Live audience" for live recordings, or any instrument). Tracks not analysed yet still play.
+             */
+            without?: components["schemas"]["Instrument"][];
             /** Name */
             name: string;
             /**
@@ -16293,6 +16303,11 @@ export interface components {
             dials?: components["schemas"]["Dials"];
             /** @description An instrument radio: only tracks the analysis hears this instrument in (how much of each is a dial of its own; tracks with more of it are likelier). */
             instrument?: components["schemas"]["Instrument"] | null;
+            /**
+             * Without
+             * @description Never plays tracks the analysis hears these in, from that much of the track up ("Talking" for skits and introductions, "Live audience" for live recordings, or any instrument). Tracks not analysed yet still play.
+             */
+            without?: components["schemas"]["Instrument"][];
         };
         /** StatsActivityOut */
         StatsActivityOut: {
