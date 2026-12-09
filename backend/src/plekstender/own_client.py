@@ -12,11 +12,11 @@ music folder, in byte ranges as Plex gives its files. So playing, converting and
 read it as they read a file from Plex.
 
 And it has the play queues (plekstender.own_queues), answered in the shape Plex answers in.
-What the player tells it (the timeline) only says which item is playing so far: counting
-plays is still to come.
+What the player tells it (the timeline) is where plays are counted (plekstender.own_plays).
+A rating needs nothing sent anywhere: Plekstender's own record of it is the rating.
 
-Everything else Plex would be asked (rating, playlists on the server, its stations and mixes,
-what sounds alike) answers as a server that doesn't have it, which every caller already
+Everything else Plex would be asked (playlists on the server, its stations and mixes, what
+sounds alike) answers as a server that doesn't have it, which every caller already
 copes with: it's what a Plex server that's away looks like."""
 
 from __future__ import annotations
@@ -30,9 +30,10 @@ from typing import Any
 import httpx
 from PIL import Image
 
-from plekstender import media, own_queues
+from plekstender import media, own_plays, own_queues
 from plekstender.config import Settings
 from plekstender.db import get_sessionmaker
+from plekstender.history.duplicates import mark_duplicates
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 from plekstender.tags.pictures import THUMB_PX, cover_path, prepare
@@ -166,10 +167,31 @@ class OwnClient(PlexServerClient):
             await db.commit()
 
     async def timeline(self, params: dict[str, Any], *, player: str) -> None:
-        """What the player is doing. So far only which item is playing is taken from it."""
+        """What the player is doing: which item is playing, and a play once it's one."""
         queue_id, item_id = params.get("playQueueID"), params.get("playQueueItemID")
         if not isinstance(queue_id, int) or not isinstance(item_id, int):
             return
         async with get_sessionmaker()() as db:
-            await own_queues.select_item(db, self._server_id, self._user_id, queue_id, item_id)
+            started = await own_plays.told(
+                db,
+                self._server_id,
+                self._user_id,
+                queue_id,
+                item_id,
+                time_ms=int(params.get("time") or 0),
+                duration_ms=int(params.get("duration") or 0),
+            )
             await db.commit()
+            if started is None:
+                return
+            await mark_duplicates(db, self._user_id, started)
+            await db.commit()
+        from plekstender.worker import enqueue_listen_counts, enqueue_listenbrainz
+
+        await enqueue_listenbrainz([self._user_id])
+        await enqueue_listen_counts([self._user_id])
+
+    # --- ratings ----------------------------------------------------------------------------
+
+    async def rate(self, rating_key: int, rating: float | None) -> None:
+        """Nothing to tell anyone: the caller's own record of the rating is the rating."""

@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-ListenSource = Literal["lastfm", "plex", "listenbrainz"]
+ListenSource = Literal["lastfm", "plex", "listenbrainz", "own"]
 
 
 class ListenOut(BaseModel):

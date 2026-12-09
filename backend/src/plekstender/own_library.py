@@ -459,9 +459,15 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         await db.execute(
             delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
         )
+        # (What someone has on it stays: a rating and plays are kept nowhere else, and the
+        # item is the same item if its file comes back.)
         await db.execute(
             delete(UserItemState).where(
-                UserItemState.server_id == sid, UserItemState.rating_key.in_(stale)
+                UserItemState.server_id == sid,
+                UserItemState.rating_key.in_(stale),
+                UserItemState.user_rating.is_(None),
+                UserItemState.view_count == 0,
+                UserItemState.skip_count == 0,
             )
         )
         gone = await db.execute(

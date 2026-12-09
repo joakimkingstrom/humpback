@@ -95,7 +95,7 @@ async def tracks_of(db: AsyncSession, server_id: int, uri: str) -> list[int]:
 # --- the queue's row ----------------------------------------------------------------------
 
 
-async def _queue(
+async def queue_row(
     db: AsyncSession, server_id: int, user_id: int, queue_id: int, *, change: bool = False
 ) -> OwnQueue:
     stmt = select(OwnQueue).where(
@@ -175,7 +175,7 @@ async def read(
     center: int | None = None,
     window: int = 30,
 ) -> dict[str, Any]:
-    queue = await _queue(db, server_id, user_id, queue_id)
+    queue = await queue_row(db, server_id, user_id, queue_id)
     return await container(db, queue, user_id, center=center, window=window)
 
 
@@ -186,7 +186,7 @@ async def add(
     keys = await tracks_of(db, server_id, uri)
     if not keys:
         raise PlexError("Nothing to add", 404)
-    queue = await _queue(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
     new = [[queue.next_item_id + i, key] for i, key in enumerate(keys)]
     queue.next_item_id += len(new)
     items = list(queue.items)
@@ -216,7 +216,7 @@ async def move(
     after: int | None,
 ) -> dict[str, Any]:
     """An item after another, or (None) to the start."""
-    queue = await _queue(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
     items = list(queue.items)
     item = items.pop(_place(queue, item_id))
     at = [int(i) for i, _ in items].index(after) + 1 if after is not None else 0
@@ -230,7 +230,7 @@ async def shuffle(
 ) -> dict[str, Any]:
     """Shuffle what's after the playing track (what's played stays as it was), or put the
     queue back in the order it had."""
-    queue = await _queue(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
     items = list(queue.items)
     if on:
         if queue.unshuffled is None:
@@ -251,7 +251,7 @@ async def shuffle(
 async def remove(
     db: AsyncSession, server_id: int, user_id: int, queue_id: int, item_id: int
 ) -> None:
-    queue = await _queue(db, server_id, user_id, queue_id, change=True)
+    queue = await queue_row(db, server_id, user_id, queue_id, change=True)
     at = _place(queue, item_id)
     items = list(queue.items)
     del items[at]
@@ -260,18 +260,6 @@ async def remove(
     if queue.selected_item_id == item_id:  # (the next one, or the one before at the end)
         queue.selected_item_id = items[min(at, len(items) - 1)][0] if items else None
     _changed(queue, items)
-
-
-async def select_item(
-    db: AsyncSession, server_id: int, user_id: int, queue_id: int, item_id: int
-) -> None:
-    """Which item is playing, as the player tells it while it plays (where a shuffle starts
-    from, and where another player picks the queue up)."""
-    queue = await _queue(db, server_id, user_id, queue_id)
-    if queue.selected_item_id == item_id or item_id not in _ids(queue):
-        return
-    queue.selected_item_id = item_id
-    queue.used_at = utcnow()
 
 
 # --- what's sent ----------------------------------------------------------------------------
