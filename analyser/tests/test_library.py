@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
@@ -234,6 +235,27 @@ def test_watching_looks_again_and_says_only_what_is_new(
     assert asked[-1] == ["a grand piano"]
     s = store.Store(db, readonly=True)
     assert "Banjo" not in s.words("instrument") and len(s.words("instrument")) == listed - 1
+    s.close()
+
+    # Words someone else asks for (a `words.json` beside the results): worked out and kept
+    # under their kind; changed ones again; the ones no longer asked for taken out.
+    wanted = db.parent / "words.json"
+    wanted.write_text(json.dumps({"dial": {"heavy|high|0": "heavy music", "x": 3}, "other": {}}))
+    assert cli.main(["--db", str(db), "words"]) == 0
+    assert asked[-1] == ["heavy music"]
+    assert "Worked out 1 phrases that were asked for." in capsys.readouterr().out
+    assert cli.main(["--db", str(db), "words"]) == 0 and asked[-1] == ["heavy music"]  # (kept)
+    wanted.write_text(json.dumps({"dial": {"heavy|low|0": "soft music"}}))
+    assert cli.main(["--db", str(db), "words"]) == 0
+    s = store.Store(db, readonly=True)
+    assert {n: w[0] for n, w in s.words("dial").items()} == {"heavy|low|0": "soft music"}
+    assert len(s.words("instrument")) == listed - 1  # (the analyser's own are left alone)
+    s.close()
+    # A file that makes no sense changes nothing.
+    wanted.write_text("{")
+    assert cli.main(["--db", str(db), "words"]) == 0
+    s = store.Store(db, readonly=True)
+    assert len(s.words("dial")) == 1
     s.close()
 
     # No music there (the folder isn't mounted): it says so, and keeps waiting.

@@ -14,6 +14,8 @@ import numpy as np
 
 from plek_sonic import __version__, instruments, models
 from plek_sonic.analyse import Progress, WorkersKeepDying, analyse_folder
+from plek_sonic.asked import ASKED_FILE
+from plek_sonic.asked import learn as learn_asked
 from plek_sonic.search import ask, similar
 from plek_sonic.store import LEVELS, Store
 
@@ -87,7 +89,7 @@ def _stamp(args: argparse.Namespace) -> tuple[float | None, ...]:
     """When the settings and the list of what's first were last written."""
     folder = Path(args.folder).resolve()
     out: list[float | None] = []
-    for name in (SETTINGS_FILE, FIRST_FILE):
+    for name in (SETTINGS_FILE, FIRST_FILE, ASKED_FILE):
         try:
             out.append((_db(args, folder).parent / name).stat().st_mtime)
         except OSError:
@@ -194,7 +196,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     left = max(0, p.todo - p.analysed - p.failed) if most is not None else 0
     args.more = left > 0 or p.interrupted
     if p.interrupted:
-        print("The settings or the list of what's first changed: looking again.", flush=True)
+        print("What's asked of the analyser changed: looking again.", flush=True)
     print(
         f"{'Stopped' if p.stopped else 'Done'} in {_time(p.seconds)}: {p.found} files, "
         f"{p.analysed} analysed ({level}), {p.known} already known, {p.moved} moved or "
@@ -205,16 +207,27 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
 
 
 def _words(args: argparse.Namespace) -> int:
-    """Work out the instruments' words (see plek_sonic.instruments), if any lack them."""
+    """Work out the instruments' words (see plek_sonic.instruments), if any lack them, and
+    the words asked for in `words.json` beside the results (see plek_sonic.asked)."""
     if not _db(args).exists():
         return 0  # (nothing analysed yet: nothing to ask)
+    loaded: list[models.Words] = []
+
+    def words() -> models.Words:
+        if not loaded:
+            loaded.append(models.Words(_models(args)))
+        return loaded[0]
+
     store = Store(_db(args))
     try:
-        done = instruments.learn(store, lambda: models.Words(_models(args)))
+        done = instruments.learn(store, words)
+        more = learn_asked(store, _db(args).parent / ASKED_FILE, words)
     finally:
         store.close()
     if done:
         print(f"Worked out the words for {done} instruments.")
+    if more:
+        print(f"Worked out {more} phrases that were asked for.")
     return 0
 
 
