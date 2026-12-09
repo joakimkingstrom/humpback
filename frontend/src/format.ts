@@ -87,6 +87,15 @@ const TIME_UNITS: [string, number][] = [
 /** Listening time in its two biggest units: 5,400,000 ms → "1 h 30 m"; past a day "3 d 4 h",
  * then weeks, months and years ("2 w 3 d", "4 mo 1 w", "1 y 2 mo"). A zero second unit is
  * left out ("2 d"). */
+/** How long something will take, roughly: "about 40 minutes", "about 9 hours", "about 2 days". */
+export function formatAbout(seconds: number): string {
+  const minutes = seconds / 60
+  if (minutes < 90) return `about ${Math.max(1, Math.round(minutes))} ${Math.round(minutes) === 1 ? 'minute' : 'minutes'}`
+  const hours = minutes / 60
+  if (hours < 48) return `about ${Math.round(hours)} hours`
+  return `about ${Math.round(hours / 24)} days`
+}
+
 export function formatListeningTime(ms: number): string {
   const minutes = Math.round(ms / 60_000)
   const first = TIME_UNITS.findIndex(([, size]) => minutes >= size)

@@ -84,6 +84,7 @@ async def _analyser_out(db: AsyncSession) -> SonicAnalyserOut:
         looked_at=found.get("at"),
         levels=found.get("levels") or {},
         first=found.get("first") or 0,
+        benchmark=found.get("benchmark"),
         problem=found.get("problem"),
     )
 
