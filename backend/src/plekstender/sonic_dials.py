@@ -21,7 +21,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import sonic_file, sonic_own, sonic_rounds
+from plekstender import sonic_file, sonic_own, sonic_rounds, sonic_words
 from plekstender.db.models import SonicHeavierRound, SonicImport, TrackAnalysis
 
 # A dial is used once it agrees with this share of the answers it wasn't taught with. (The
@@ -76,12 +76,19 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
     for dial in sonic_rounds.DIALS:
         answers = await _answers(db, server_id, dial)
         before = state.get(dial) or {}
-        if (before.get("answers"), before.get("tracks")) == (answers, len(audio_ids)):
+        # (The words at its ends, once the analyser has worked them out: a first guess.)
+        words = sonic_words.start(data_dir, dial) is not None
+        if (before.get("answers"), before.get("tracks"), bool(before.get("words"))) == (
+            answers,
+            len(audio_ids),
+            words,
+        ):
             continue
         known = await sonic_rounds.taught(db, data_dir, None, server_id, dial)
         agreement = dict(known.sets).get(known.best or "", 0.0)
         column = getattr(TrackAnalysis, dial)
-        if not known.taught or agreement < GOOD_ENOUGH or len(audio_ids) < 2:
+        good = known.guess or agreement >= GOOD_ENOUGH
+        if not known.taught or not good or len(audio_ids) < 2:
             await db.execute(
                 update(TrackAnalysis)
                 .where(TrackAnalysis.server_id == server_id, column.is_not(None))
@@ -111,6 +118,8 @@ async def place(db: AsyncSession, data_dir: Path, server_id: int) -> dict[str, i
             "placed": placed,
             "agreement": agreement,
             "set": known.best,
+            "guess": known.guess,
+            "words": words,
         }
         done[dial] = placed
     if done:
@@ -143,7 +152,12 @@ async def _place_own(
     for own in await sonic_own.dials(db, server_id):
         answers = await _answers(db, server_id, own.slug)
         before = own.state or {}
-        if (before.get("answers"), before.get("tracks")) == (answers, len(audio_ids)):
+        words = sonic_words.start(data_dir, own.slug) is not None
+        if (before.get("answers"), before.get("tracks"), bool(before.get("words"))) == (
+            answers,
+            len(audio_ids),
+            words,
+        ):
             continue
         known = await sonic_rounds.taught(db, data_dir, None, server_id, own.slug)
         agreement = dict(known.sets).get(known.best or "", 0.0)
@@ -181,6 +195,7 @@ async def _place_own(
             "agreement": agreement,
             "set": known.best,
             "guess": known.guess,
+            "words": words,
         }
         done[own.slug] = len(audio_ids) if use else 0
     return done

@@ -16311,6 +16311,8 @@ export interface components {
              * @default false
              */
             guess: boolean;
+            /** Guess From */
+            guess_from?: ("artists" | "words") | null;
             /** Placed */
             placed: number;
             /** Answers */
@@ -16433,7 +16435,7 @@ export interface components {
             agreement: number | null;
             /**
              * Guess
-             * @description From its examples alone so far: not yet checked by answers.
+             * @description From its examples or the words at its ends alone so far: not yet checked by answers.
              */
             guess: boolean;
         };

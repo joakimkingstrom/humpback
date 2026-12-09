@@ -170,6 +170,7 @@ const SETS: Record<string, string> = {
   clap: 'CLAP',
   effnet: 'EffNet, by track',
   all: 'All of them together',
+  words: 'Not taught: the words at its two ends',
 }
 /** The dials taught by rounds, in words. */
 type DialWords = { question: string; about: string; name: string; more: string; top: string; bottom: string }
@@ -772,7 +773,7 @@ function Heavier({
         ) : dial?.guess ? (
           <>
             <p className="text-muted">
-              A first guess, from the artists you gave it
+              A first guess, from {dial.guess_from === 'words' ? 'the words at its two ends' : 'the artists you gave it'}
               {dial.placed > 0
                 ? `: ${formatCount(dial.placed)} tracks have their place on it.`
                 : ': the tracks get their places on it within the hour.'}{' '}
@@ -911,8 +912,9 @@ function OwnDials({ serverId }: { serverId: number }) {
     <>
       <Card title="Dials of your own">
         <p className="mb-3 text-sm text-muted">
-          Make up a dial: name its two ends, and give each a few artists that sound like it. With artists at both ends it has a first guess
-          straight away; your answers then teach it properly, as with the two above.
+          Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a
+          first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly,
+          as with the two above.
         </p>
         {dials.isError && <Notice tone="error">{errorMessage(dials.error)}</Notice>}
         {made.length >= MOST_DIALS ? (

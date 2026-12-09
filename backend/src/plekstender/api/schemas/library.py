@@ -637,7 +637,10 @@ class SonicOwnDialOut(BaseModel):
         description="How often it agrees with answers it wasn't taught with (0-1); none while "
         "it's a first guess."
     )
-    guess: bool = Field(description="From its examples alone so far: not yet checked by answers.")
+    guess: bool = Field(
+        description="From its examples or the words at its ends alone so far: not yet checked "
+        "by answers."
+    )
 
 
 class SonicHeavierResultOut(BaseModel):
@@ -648,6 +651,8 @@ class SonicHeavierResultOut(BaseModel):
     # Taught from its examples alone so far (one of the server's own dials): the lists below
     # are a first guess, with nothing yet to say how good it is.
     guess: bool = False
+    # What a first guess is from: the artists given for its ends, or the words at its ends.
+    guess_from: Literal["artists", "words"] | None = None
     # The library's tracks that have their place on the dial (worked out hourly from
     # everyone's answers, once the dial is good enough); 0 when it isn't in use.
     placed: int

@@ -28,7 +28,7 @@ from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from plekstender import sonic_file
+from plekstender import sonic_file, sonic_words
 from plekstender.db.models import (
     ItemTag,
     PlexSonicTrack,
@@ -308,6 +308,8 @@ SETS: dict[str, tuple[str, ...]] = {
     "effnet": ("effnet_track",),
     "all": ("measures", "clap", "effnet_track"),
 }
+# ...and one that isn't taught: the dial's direction from the words at its ends.
+WORDS = "words"
 # How strongly the weights are held back from fitting the answers too closely; the best of
 # these is used.
 HOLDS = (0.03, 0.3, 3.0)
@@ -434,9 +436,10 @@ class Dial:
     # The dial by CLAP's numbers alone (its agreement, and a weight for each of its numbers):
     # those are kept for every ten seconds of a track, so this one can be read along it.
     clap: tuple[float, Any] | None = None
-    # Taught from its examples alone so far, with too few answers to say how good it is: a
-    # first guess.
+    # Taught from its examples alone so far, or going by the words at its ends, with too few
+    # answers to say how good it is: a first guess, and what it's from (artists | words).
     guess: bool = False
+    guess_from: str | None = None
 
     @property
     def taught(self) -> bool:
@@ -454,21 +457,30 @@ def teach(
     measures: dict[str, list[float]],
     vectors: dict[str, dict[str, Any]],
     given: list[tuple[str, str, str]] | None = None,
+    start: Any = None,
 ) -> Dial:
     """The dial from these answers: (one track, the other, which was heavier: a, b or same),
     with the tracks' measurements and numbers.
 
     `given`: pairs the dial is taught with besides, and never scored by (a dial's examples).
     With those and too few answers, it's a first guess: taught, but with nothing to say how
-    good it is."""
+    good it is.
+
+    `start`: the dial's direction from the words at its ends (CLAP's numbers;
+    plekstender.sonic_words). With too few answers and no examples, that is the first guess.
+    With answers it's one more thing tried ("words"), scored by all of them (it was taught
+    with none), and used while nothing taught does better."""
     real = len(pairs)
     every = [*pairs, *(given or [])]
     wanted = np.array([{"a": 1.0, "b": -1.0}.get(choice, 0.0) for _, _, choice in every])
     dial = Dial(answers=real, decided=int(np.sum(wanted[:real] != 0)))
     if dial.decided < LEAST:
         if not given:
+            if start is not None:
+                dial.guess, dial.guess_from, dial.best = True, "words", WORDS
+                dial.shape, dial.weights = Shape(("clap",)), np.asarray(start, np.float64)
             return dial
-        dial.guess = True
+        dial.guess, dial.guess_from = True, "artists"
     ids = sorted({a for a, _, _ in every} | {b for _, b, _ in every})
     place = {a: i for i, a in enumerate(ids)}
     first = np.array([place[a] for a, _, _ in every])
@@ -497,6 +509,16 @@ def teach(
         if best is None or agreement > best[0]:
             best = (agreement, shape, apart.T @ _fit(kernel, wanted, hold))
             dial.best = name
+    if start is not None and not dial.guess and vectors.get("clap"):
+        shape = Shape(("clap",))
+        tracks = _features(shape, measures, vectors, ids)
+        said = (tracks[first[:real]] - tracks[second[:real]]) @ np.asarray(start, np.float64)
+        decided = wanted[:real] != 0
+        agreement = float(np.mean(np.sign(said[decided]) == wanted[:real][decided]))
+        dial.sets.append((WORDS, round(agreement, 4)))
+        if best is None or agreement > best[0]:
+            best = (agreement, shape, np.asarray(start, np.float64))
+            dial.best = WORDS
     if best is not None:
         _, dial.shape, dial.weights = best
     return dial
@@ -522,7 +544,8 @@ async def taught(
     given = await examples(db, server_id, dial)
     ids = sorted({x for a, b, _ in [*pairs, *given] for x in (a, b)})
     measures, vectors = await numbers(db, data_dir, server_id, ids)
-    return await asyncio.to_thread(teach, pairs, measures, vectors, given)
+    start = await asyncio.to_thread(sonic_words.start, data_dir, dial)
+    return await asyncio.to_thread(teach, pairs, measures, vectors, given, start)
 
 
 async def examples(db: AsyncSession, server_id: int, dial: str) -> list[tuple[str, str, str]]:
