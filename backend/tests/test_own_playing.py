@@ -15,9 +15,9 @@ from sqlalchemy import select
 from plekstender import media
 from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
-from plekstender.db.models import PlexServer, Track, TrackAnalysis
+from plekstender.db.models import PlexServer, Track, TrackAnalysis, UserItemState
 from tests.fakes import CSRF, FakePlex
-from tests.test_own_library import URL, _scanned, folder  # noqa: F401 - a fixture
+from tests.test_own_library import URL, _rows, _scanned, folder  # noqa: F401 - a fixture
 from tests.test_sync import owner_with_library, sign_in
 
 PLAYER = "player-0001"
@@ -255,3 +255,97 @@ async def test_play_queues_are_kept_here(
     theirs = next(s["id"] for s in (await friend.get("/api/servers")).json() if s["kind"] == "own")
     other = await friend.get(f"/api/servers/{theirs}/player/queues/{qid}", headers=HEAD)
     assert other.status_code == 404
+
+
+def _at(qid: int, item: dict[str, Any], time_ms: int, duration_ms: int = 60000) -> dict[str, Any]:
+    return {
+        "queue_id": qid,
+        "item_id": item["item_id"],
+        "rating_key": item["rating_key"],
+        "state": "playing",
+        "time_ms": time_ms,
+        "duration_ms": duration_ms,
+    }
+
+
+@pytest.mark.db
+async def test_plays_and_ratings_are_kept_here(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    base = f"/api/servers/{mine}/player"
+    made = await owner.post(
+        f"{base}/queues",
+        json={"kind": "songs", "rating_keys": [keys["Glory Box"], keys["Mysterons"]]},
+        headers=HEAD,
+    )
+    qid = made.json()["queue_id"]
+    first, second = made.json()["items"]
+
+    async def state(title: str) -> tuple[Any, ...]:
+        async with get_sessionmaker()() as db:
+            row = await db.execute(
+                select(
+                    UserItemState.user_rating, UserItemState.view_count, UserItemState.skip_count
+                ).where(UserItemState.server_id == sid, UserItemState.rating_key == keys[title])
+            )
+            return tuple(row.one())
+
+    async def tell(item: dict[str, Any], time_ms: int) -> None:
+        told = await owner.post(f"{base}/timeline", json=_at(qid, item, time_ms), headers=HEAD)
+        assert told.status_code == 204, told.text
+
+    # Not a play until it's half heard; then one play, however often the player reports.
+    await tell(first, 1000)
+    await tell(first, 16000)
+    assert await _rows("SELECT 1 FROM listens") == []
+    await tell(first, 31000)
+    await tell(first, 46000)
+    listens = await _rows(
+        "SELECT source, track_name, artist_name, album_name, rating_key FROM listens"
+    )
+    assert [tuple(row) for row in listens] == [
+        ("own", "Glory Box", "Portishead", "Dummy", keys["Glory Box"])
+    ]
+    assert await state("Glory Box") == (None, 1, 0)
+
+    # Left after a few seconds: a skip, not a play. Then the first again, from the start: a
+    # second play of it.
+    await tell(second, 5000)
+    await tell(first, 0)
+    assert await state("Mysterons") == (None, 0, 1)
+    await tell(first, 40000)
+    assert len(await _rows("SELECT 1 FROM listens")) == 2
+    assert await state("Glory Box") == (None, 2, 0)
+    history = (await owner.get("/api/listens")).json()
+    assert {(i["source"], i["track_name"]) for i in history["items"]} == {("own", "Glory Box")}
+
+    # A rating is Plekstender's own to keep, and to undo.
+    ratings = f"/api/servers/{mine}/ratings"
+    rated = await owner.post(
+        ratings, json={"rating_key": keys["Glory Box"], "rating": 8}, headers=CSRF
+    )
+    assert rated.status_code == 200, rated.text
+    assert await state("Glory Box") == (8.0, 2, 0)
+    assert (await owner.post(f"{ratings}/undo", headers=CSRF)).status_code == 200
+    assert await state("Glory Box") == (None, 2, 0)
+    await owner.post(ratings, json={"rating_key": keys["Glory Box"], "rating": 10}, headers=CSRF)
+
+    # The file goes and comes back: its rating and plays are still its own.
+    file = folder / "Portishead" / "Dummy" / "11 Glory Box.flac"
+    copy = folder / "Portishead" / "Dummy" / "11 Glory Box (copy).flac"
+    away = folder.parent / "away.flac"
+    file.rename(away)
+    copy.unlink()
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    assert (await _scanned(owner))["tracks"] == 4
+    assert await state("Glory Box") == (10.0, 2, 0)
+    assert (await _keys(sid)).get("Glory Box") is None
+    away.rename(file)
+    assert (await owner.post(f"{URL}/scan", headers=CSRF)).status_code == 200
+    assert (await _scanned(owner))["tracks"] == 5
+    assert (await _keys(sid))["Glory Box"] == keys["Glory Box"]
+    assert await state("Glory Box") == (10.0, 2, 0)

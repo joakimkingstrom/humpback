@@ -144,4 +144,7 @@ class OwnQueue(Base):
     items: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     # While shuffled: the item ids in the order they were in before, to put it back.
     unshuffled: Mapped[list[Any] | None] = mapped_column(JSONB)
+    # What the player last said it was playing (plekstender.own_plays): {"item", "track",
+    # "started", "at_ms", "counted"}.
+    playing: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
