@@ -18,6 +18,9 @@ import { BUILD_VERSION, isStaging } from '../version'
 import { imageUrl } from '../api/library'
 import { useLevels, type QueueItem } from '../api/player'
 import { heights, rise } from '../player/levels'
+import { soundBars, type SoundBar } from '../player/soundCurve'
+import { useSoundCurves } from '../api/sonic'
+import { SoundBars } from './SoundBars'
 import { useEqualiser } from '../player/equaliser'
 import {
   browserPlays,
@@ -147,6 +150,9 @@ function Frame({
   // plain line, as in the mini player's ring, and while there's no curve).
   const levels = useLevels(player.serverId, item.rating_key)
   const curve = useMemo(() => rise(heights(levels.data ?? []), 1000), [levels.data])
+  // (Beta, when it's turned on and the track's been analysed: the sound curve's bars.)
+  const sound = useSoundCurves(player.serverId, item.rating_key)
+  const bars = useMemo(() => soundBars(levels.data ?? [], sound), [levels.data, sound])
   // (Not while the bar grows out of the mini player: the curve is drawn for the whole bar.)
   const curvable = Boolean(curve) && !isMini && !mini && !moving
   const curved = curvable && hot
@@ -307,7 +313,7 @@ function Frame({
         <path ref={track} className="np-track" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path ref={played} className="np-played" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {curvable && curve && <BarCurve key={item.item_id} curve={curve} done={frac} hot={hot} />}
+      {curvable && curve && <BarCurve key={item.item_id} curve={curve} bars={bars} done={frac} hot={hot} />}
       {!isMini && !mini && <Progress player={player} onHot={setHot} />}
       {player.error ? (
         <ErrorLine text={player.error} mini={Boolean(mini)} />
@@ -733,8 +739,9 @@ function Icon({ d, className = 'size-[18px]' }: { d: string; className?: string 
 
 /** The song's curve rising from the bar's top edge (one way: now playing's is mirrored):
  * played in the accent colour. It grows out of the line as the pointer comes onto it, and
- * sinks back into it the same way as the pointer leaves. */
-function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: boolean }) {
+ * sinks back into it the same way as the pointer leaves. With the sound curve (beta) on and
+ * the track analysed, its bars in place of the plain curve, as in now playing. */
+export function BarCurve({ curve, bars = [], done, hot }: { curve: string; bars?: SoundBar[]; done: number; hot: boolean }) {
   const clip = useId()
   return (
     <svg
@@ -750,8 +757,14 @@ function BarCurve({ curve, done, hot }: { curve: string; done: number; hot: bool
           <rect width={Math.min(1, done) * 1000} height={1} />
         </clipPath>
       </defs>
-      <path d={curve} className="fill-text/25" />
-      <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+      {bars.length > 0 ? (
+        <SoundBars bars={bars} done={done} />
+      ) : (
+        <>
+          <path d={curve} className="fill-text/25" />
+          <path d={curve} clipPath={`url(#${clip})`} className="fill-accent" />
+        </>
+      )}
     </svg>
   )
 }
