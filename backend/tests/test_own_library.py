@@ -375,3 +375,86 @@ async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folde
         " WHERE us.connection_kind = 'own'"
     )
     assert runs[0][0] == 0
+
+
+@pytest.mark.db
+async def test_ratings_and_plays_come_over_from_plex(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    assert (await _scanned(owner))["scan_status"] == "succeeded"
+    servers = dict(await _rows("SELECT kind, id FROM plex_servers"))
+    theirs, ours = servers["plex"], servers["own"]
+
+    carried = (
+        "SELECT t.title, s.user_rating, s.view_count FROM user_item_state s"
+        " JOIN tracks t ON t.server_id = s.server_id AND t.rating_key = s.rating_key"
+        " WHERE s.server_id = :sid AND (s.user_rating IS NOT NULL OR s.view_count > 0)"
+    )
+
+    async def had(sid: int) -> dict[str, tuple[Any, ...]]:
+        async with get_sessionmaker()() as db:
+            rows = await db.execute(text(carried), {"sid": sid})
+            return {title: (rating, plays) for title, rating, plays in rows}
+
+    there = await had(theirs)
+    # (What the fake Plex has that the folder has too, by its names: nothing ties the paths.)
+    here = {r[0] for r in await _rows(f"SELECT title FROM tracks WHERE server_id = {ours}")}  # noqa: S608
+    shared = {title: on for title, on in there.items() if title in here}
+    assert shared and await had(ours) == {}
+
+    assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
+    done = await owner.post(f"{URL}/import/{theirs}", headers=CSRF)
+    assert done.status_code == 200, done.text
+    found = done.json()
+    assert found["matched"] == 3 and found["tracks"] == 6
+    assert await had(ours) == shared
+    assert found["ratings"] >= sum(1 for rating, _ in shared.values() if rating is not None)
+
+    # A rating made here since stays; running it again changes nothing else.
+    key = (
+        await _rows(
+            "SELECT rating_key FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            " WHERE s.kind = 'own' AND t.title = 'Karma Police'"
+        )
+    )[0][0]
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET user_rating = 3"
+                " WHERE server_id = :s AND rating_key = :k"
+            ),
+            {"s": ours, "k": key},
+        )
+        await db.commit()
+    again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
+    assert (again["ratings"], again["played"]) == (0, 0)
+    assert (await had(ours))["Karma Police"][0] == 3
+    assert await had(theirs) == there
+
+
+def test_tracks_pair_by_their_files_first() -> None:
+    from plekstender import own_import
+    from plekstender.db.models import PlexServer
+
+    plex = PlexServer(plex_path_prefix="/data/music", local_path_prefix="/music")
+    theirs = [
+        (1, "/data/music/A/One.flac", "a", "one", "Album", 10, 20),
+        (2, "/data/music/A/Two.flac", "a", "two", "Album", 10, 20),
+        (3, "/elsewhere/Three.flac", "a", "three", "Album", 10, 20),
+        (4, "/elsewhere/Live.flac", "a", "live", "Album", 10, 20),
+        (5, "/elsewhere/Live (2).flac", "a", "live", "Album", 10, 20),
+    ]
+    ours = [
+        (101, "/music/A/One.flac", "a", "renamed since", "Album", 110, 120),
+        (102, "/music/A/Two.flac", "a", "two", "Album", 110, 120),
+        (103, "/music/A/Three.flac", "a", "three", "Album", 110, 120),
+        (104, "/music/A/Live.flac", "a", "live", "Album", 110, 120),
+    ]
+    pairs = own_import.pair(plex, theirs, ours)
+    # By the file where the folders map; by the names where that's one track on each side
+    # (two "live" there could be either, so neither).
+    assert pairs == {1: 101, 2: 102, 3: 103}
+    assert own_import._parents(pairs, theirs, ours, 5) == {10: 110}
+    assert own_import._parents(pairs, theirs, ours, 6) == {20: 120}

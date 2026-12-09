@@ -20,6 +20,7 @@ let admin: boolean
 let library: Record<string, unknown>
 let asked: { method: string; path: string; body: unknown }[]
 
+let plexServers: { id: number; machine_identifier: string; name: string; approved: boolean; user_count: number }[] = []
 beforeEach(() => {
   admin = true
   library = {
@@ -34,6 +35,7 @@ beforeEach(() => {
     scanned_at: null,
   }
   asked = []
+  plexServers = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -41,6 +43,11 @@ beforeEach(() => {
       if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin, preferences: {} })
       if (url.pathname === '/api/servers') return json(library.folder || !admin ? [own] : [])
       if (url.pathname === '/api/servers/available') return json([])
+      if (url.pathname === '/api/admin/servers') return json(plexServers)
+      if (url.pathname === '/api/own-library/import/7') {
+        asked.push({ method: input.method, path: url.pathname, body: null })
+        return json({ tracks: 6, matched: 3, ratings: 2, played: 1 })
+      }
       if (url.pathname.startsWith('/api/own-library')) {
         if (input.method !== 'GET') {
           const body = input.method === 'PUT' ? await input.json() : null
@@ -105,4 +112,17 @@ it('keeps the covers at the size an admin picks, made again as the folder is rea
   // (While it reads, the size is said, not changed.)
   expect(await screen.findByText('As large as they are')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Covers kept at/ })).toBeNull()
+})
+
+it('brings ratings and play counts over from a Plex server', async () => {
+  library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'succeeded' }
+  plexServers = [
+    { id: 7, machine_identifier: 'home-machine', name: 'Home', approved: true, user_count: 1 },
+    { id: 8, machine_identifier: 'own', name: 'Your music', approved: true, user_count: 1 },
+  ]
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'From Home' }))
+  expect(screen.queryByRole('button', { name: 'From Your music' })).toBeNull()
+  expect(await screen.findByText(/3 of its 6 tracks are here too. 2 ratings and 1 play count came over/)).toBeTruthy()
+  expect(asked).toEqual([{ method: 'POST', path: '/api/own-library/import/7', body: null }])
 })

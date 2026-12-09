@@ -7,10 +7,10 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from plekstender import own_library
+from plekstender import own_import, own_library
 from plekstender.api.deps import AdminDep, DbDep
-from plekstender.api.schemas import OwnLibraryIn, OwnLibraryOut
-from plekstender.db.models import FileScan, PlexServer
+from plekstender.api.schemas import OwnImportOut, OwnLibraryIn, OwnLibraryOut
+from plekstender.db.models import FileScan, PlexServer, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
 ACTIVE = ("queued", "running")
@@ -83,3 +83,24 @@ async def scan(db: DbDep, _: AdminDep) -> OwnLibraryOut:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No library of its own yet")
     await _scan(db, server)
     return await _out(db, server)
+
+
+@router.post("/import/{server_id}", response_model=OwnImportOut)
+async def import_from_plex(server_id: int, db: DbDep, _: AdminDep) -> OwnImportOut:
+    """Bring over everyone's ratings and play counts from a Plex server's library (as last
+    synced) to the library of Plekstender's own. Takes nothing away, so it can be run again."""
+    own = await own_library.find(db)
+    plex = await db.get(PlexServer, server_id)
+    if own is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Set the music folder up first")
+    if plex is None or plex.kind != "plex":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Plex server")
+    found = await own_import.from_plex(db, own, plex)
+    people = list(
+        await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
+    )
+    await db.commit()
+    from plekstender.worker import enqueue_listen_counts
+
+    await enqueue_listen_counts(people)
+    return OwnImportOut(**found)
