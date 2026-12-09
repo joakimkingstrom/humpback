@@ -70,6 +70,9 @@ class PlexServer(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     machine_identifier: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(255))
+    # plex: a Plex server's library, mirrored. own: a library of Plekstender's own, from the
+    # music folder's files (plekstender.own_library; the table's name is from before that).
+    kind: Mapped[str] = mapped_column(String(8), default="plex", server_default="plex")
     # Approved servers: in "servers" access mode, users need access to one of these.
     approved: Mapped[bool] = mapped_column(default=False)
     # Saving artist images as artist.jpg in the artist folders (owner setting): Plex's

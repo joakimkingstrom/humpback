@@ -585,6 +585,26 @@ class SonicDialSetOut(BaseModel):
 SonicDialName = Literal["heavy", "energy"]
 
 
+class OwnLibraryIn(BaseModel):
+    folder: str = Field(
+        min_length=2, max_length=1024, description="The music folder, as the worker sees it."
+    )
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+
+
+class OwnLibraryOut(BaseModel):
+    """A library of Plekstender's own (from the music folder's files, by their tags)."""
+
+    folder: str | None = Field(default=None, description="None: not set up.")
+    name: str | None = None
+    artists: int = 0
+    albums: int = 0
+    tracks: int = 0
+    scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
+    scan_error: str | None = None
+    scanned_at: dt.datetime | None = None
+
+
 class SonicAnalyserIn(BaseModel):
     """What's asked of the analyser. None: not chosen here (it goes by how it was started)."""
 

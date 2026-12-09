@@ -23,6 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from plekstender import own_library
 from plekstender.artwork.folders import MOUNT_HINT, is_empty
 from plekstender.config import get_settings
 from plekstender.db.models import (
@@ -453,6 +454,9 @@ async def run_scan(db: AsyncSession, scan_id: int) -> None:
             raise ScanError(f"{root} is empty in the worker container. {MOUNT_HINT}")
         resolved = await asyncio.to_thread(root.resolve)
         stats = await _scan(db, scan, server, resolved)
+        if server.kind == own_library.KIND:
+            # A library of our own: the files just read are the library.
+            stats |= {f"library_{k}": v for k, v in (await own_library.build(db, server)).items()}
         scan.stats = stats
         scan.status = "succeeded"
     except JobStopped:
