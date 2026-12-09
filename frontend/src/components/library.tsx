@@ -118,6 +118,20 @@ function SyncProgress({ run }: { run: Schemas['SyncRunOut'] }) {
   )
 }
 
+/** How much a library holds: three numbers side by side. */
+export function CountTiles({ counts }: { counts: [string, number][] }) {
+  return (
+    <dl className="grid grid-cols-3 gap-3 text-center">
+      {counts.map(([label, value]) => (
+        <div key={label} className={`${statTile} px-2 py-3`}>
+          <dt className="text-xs text-muted">{label}</dt>
+          <dd className="font-display text-lg font-bold tabular-nums">{formatCount(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /** Sync status for one server, with "sync now" controls. */
 export function SyncPanel({ serverId, compact = false }: { serverId: number; compact?: boolean }) {
   const status = useSyncStatus(serverId)
@@ -148,25 +162,21 @@ export function SyncPanel({ serverId, compact = false }: { serverId: number; com
       )}
       {!active && last?.status === 'failed' && <Notice tone="error">Last sync failed: {last.error ?? 'unknown error'}</Notice>}
       {counts.tracks > 0 && (
-        <dl className="grid grid-cols-3 gap-3 text-center">
-          {(own
-            ? ([
-                ['Tracks', counts.tracks],
-                ['Rated by you', counts.rated_tracks],
-                ['Your plays', counts.plays],
-              ] as const)
-            : ([
-                ['Artists', counts.artists],
-                ['Albums', counts.albums],
-                ['Tracks', counts.tracks],
-              ] as const)
-          ).map(([label, value]) => (
-            <div key={label} className={`${statTile} px-2 py-3`}>
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="font-display text-lg font-bold tabular-nums">{formatCount(value)}</dd>
-            </div>
-          ))}
-        </dl>
+        <CountTiles
+          counts={
+            own
+              ? [
+                  ['Tracks', counts.tracks],
+                  ['Rated by you', counts.rated_tracks],
+                  ['Your plays', counts.plays],
+                ]
+              : [
+                  ['Artists', counts.artists],
+                  ['Albums', counts.albums],
+                  ['Tracks', counts.tracks],
+                ]
+          }
+        />
       )}
       {!active && own && (
         <Tooltip content="Read your latest ratings and plays from Plex now">

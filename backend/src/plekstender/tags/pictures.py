@@ -30,6 +30,7 @@ FRONT = 3  # the picture type for a front cover (ID3 / FLAC)
 MAX_PX = 1000
 MAX_BYTES = 500_000
 THUMB_PX = 300
+COVER_PX = 1000  # the bigger copy kept for a library of our own (its covers come from here)
 
 
 class PictureError(Exception):
@@ -288,17 +289,19 @@ def kept(data_dir: Path, digest: str) -> bytes:
 
 
 def thumbnail(data_dir: Path, data: bytes, digest: str | None = None) -> str:
-    """A small JPEG of a picture for pages (made once per picture); its SHA-1 (the full
-    picture's)."""
+    """A small JPEG of a picture for pages, and a bigger one for where a cover is shown large
+    (each made once per picture); its SHA-1 (the full picture's)."""
     digest = digest or sha1(data)
-    path = data_dir / "thumbs" / digest[:2] / f"{digest}.jpg"
-    if not path.exists():
+    for folder, px, most in (("thumbs", THUMB_PX, 60_000), ("covers", COVER_PX, 300_000)):
+        path = data_dir / folder / digest[:2] / f"{digest}.jpg"
+        if path.exists():
+            continue
         try:
-            small = prepare(data, THUMB_PX, 60_000)
+            made = prepare(data, px, most)
         except PictureError:
             return digest
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_whole(path, small)
+        write_whole(path, made)
     return digest
 
 
@@ -307,3 +310,14 @@ def thumbnail_path(data_dir: Path, digest: str) -> Path | None:
         return None
     path = data_dir / "thumbs" / digest[:2] / f"{digest}.jpg"
     return path if path.exists() else None
+
+
+def cover_path(data_dir: Path, digest: str, size: int) -> Path | None:
+    """The copy of a picture to show at `size` pixels: the small one when it's enough, else
+    the bigger (the small one again when there's no bigger)."""
+    if len(digest) != 40 or not all(c in "0123456789abcdef" for c in digest):
+        return None
+    big = data_dir / "covers" / digest[:2] / f"{digest}.jpg"
+    if size > THUMB_PX and big.exists():
+        return big
+    return thumbnail_path(data_dir, digest)

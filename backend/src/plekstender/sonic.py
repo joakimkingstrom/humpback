@@ -38,7 +38,11 @@ async def _connection(db: AsyncSession, server_id: int) -> UserServer | None:
 
 async def due(db: AsyncSession, now: dt.datetime) -> list[int]:
     """The servers whose artists haven't been asked about for a week (or ever)."""
-    servers = {us.server_id for us in await db.scalars(select(UserServer)) if us.music_section_keys}
+    servers = {
+        us.server_id
+        for us in await db.scalars(select(UserServer))
+        if us.music_section_keys and us.connection_kind != "own"  # (Plex's: nothing to ask)
+    }
     scanned = {
         s.server_id: s.scanned_at
         for s in await db.scalars(select(SonicScan).where(SonicScan.server_id.in_(servers)))

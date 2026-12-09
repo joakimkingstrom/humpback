@@ -201,7 +201,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Servers */
+        /**
+         * List Servers
+         * @description The servers the person is connected to. A library of Plekstender's own is everyone's:
+         *     someone who came after its last scan is connected to it here.
+         */
         get: operations["list_servers_api_servers_get"];
         put?: never;
         /**
@@ -15699,6 +15703,12 @@ export interface components {
             approved: boolean;
             /** Connection Kind */
             connection_kind: string;
+            /**
+             * Kind
+             * @description "plex": a Plex server; "own": the library of Plekstender's own, read from the music folder, which everyone on the instance sees.
+             * @default plex
+             */
+            kind: string;
             /** Music Section Keys */
             music_section_keys: string[];
             /** Last Connected At */

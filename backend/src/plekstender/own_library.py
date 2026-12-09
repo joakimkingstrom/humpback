@@ -14,8 +14,14 @@ renaming or moving files loses nothing that hangs on a key (ratings, plays, play
 - a track: its MusicBrainz track id (the track on that release), else its album, disc,
   number and title.
 
-The tags are taken as they are: nothing is looked up, and nobody's shown the library yet
-(seeing it, playing it, and ratings and plays of its own are the next steps)."""
+The tags are taken as they are: nothing is looked up. Covers are the pictures the scan found
+(embedded in the files, or cover.jpg and artist.jpg beside them), by their SHA-1
+(plekstender.own_client).
+
+Everyone on the instance sees all of it: each person has a connection to it (`connect`, as
+they'd have to a Plex server) and a row of their own per item (`show`), which is what says
+they can see an item everywhere else, and where their ratings and plays of it are kept.
+(Playing it, and ratings and plays of its own, are the next steps.)"""
 
 from __future__ import annotations
 
@@ -32,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from plekstender.db.models import (
     Album,
     Artist,
+    FolderImage,
     ItemTag,
     LibrarySection,
     MediaFile,
@@ -39,8 +46,11 @@ from plekstender.db.models import (
     PlexServer,
     Tag,
     Track,
+    User,
     UserItemState,
+    UserServer,
 )
+from plekstender.own_client import CONNECTION, thumb
 from plekstender.sync.parse import core_title, normalise_artist, normalise_title
 from plekstender.sync.runner import upsert_items
 
@@ -118,6 +128,7 @@ class _Album:
     genres: set[str] = field(default_factory=set)
     tracks: int = 0
     added: float = 0.0
+    thumb: str | None = None
 
 
 @dataclass
@@ -127,6 +138,7 @@ class _Artist:
     mbid: str | None
     genres: set[str] = field(default_factory=set)
     added: float = 0.0
+    thumb: str | None = None
 
 
 @dataclass
@@ -150,11 +162,30 @@ class Read:
     doubles: int = 0
 
 
-def read(files: list[tuple[int, str, int, float, int | None, dict[str, Any]]], root: str) -> Read:
+@dataclass
+class Pictures:
+    """The pictures the scan found, by SHA-1: each file's embedded cover (by the file's id),
+    and the cover and the artist pictures in the folders (by the folder's path)."""
+
+    embedded: dict[int, str] = field(default_factory=dict)
+    covers: dict[str, str] = field(default_factory=dict)
+    artists: dict[str, str] = field(default_factory=dict)
+
+
+def read(
+    files: list[tuple[int, str, int, float, int | None, dict[str, Any]]],
+    root: str,
+    pictures: Pictures | None = None,
+) -> Read:
     """Artists, albums and tracks from the files (id, path under the folder, size, mtime,
     duration, tags), each by its identity. Files in the order of their paths, so which of two
-    copies of a track is kept doesn't change from scan to scan."""
+    copies of a track is kept doesn't change from scan to scan.
+
+    An album's cover is the first there is, going through its files: the one in the file,
+    else the one in its folder. A track's is its own file's, else its album's. An artist's is
+    an artist.jpg beside the file or one folder up (Artist/Album/track, or Artist/track)."""
     out = Read()
+    pictures = pictures or Pictures()
     for file_id, path, size, mtime, duration_ms, tags in sorted(files, key=lambda f: f[1]):
         album_artist = str(tags.get("albumartist") or tags.get("artist") or UNKNOWN_ARTIST)
         track_artist = str(tags.get("artist") or album_artist)
@@ -187,6 +218,14 @@ def read(files: list[tuple[int, str, int, float, int | None, dict[str, Any]]], r
             ),
         )
         album.added = min(album.added, mtime)
+        folder = PurePosixPath(path).parent
+        own_cover = pictures.embedded.get(file_id)
+        cover = own_cover or pictures.covers.get(str(folder))
+        if album.thumb is None and cover:
+            album.thumb = thumb(cover)
+        if artist.thumb is None:
+            portrait = pictures.artists.get(str(folder)) or pictures.artists.get(str(folder.parent))
+            artist.thumb = thumb(portrait) if portrait else None
         genres = {str(g) for g in tags.get("genre") or []}
         album.genres |= genres
         artist.genres |= genres
@@ -223,6 +262,7 @@ def read(files: list[tuple[int, str, int, float, int | None, dict[str, Any]]], r
                 "artist_key": normalise_artist(track_artist),
                 "file_path": str(Path(root) / path),
                 "file_size": size,
+                "thumb": thumb(own_cover) if own_cover else None,
             },
         )
     return out
@@ -308,8 +348,28 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             ).where(MediaFile.server_id == server.id, MediaFile.error.is_(None))
         )
     ]
-    found = read(files, server.local_path_prefix)
     sid = server.id
+    pictures = Pictures(
+        embedded={
+            file_id: str(cover["sha1"])
+            for file_id, cover in await db.execute(
+                select(MediaFile.id, MediaFile.cover).where(
+                    MediaFile.server_id == sid, MediaFile.cover.is_not(None)
+                )
+            )
+            if cover.get("sha1")
+        }
+    )
+    for path, kind, sha1 in await db.execute(
+        select(FolderImage.path, FolderImage.kind, FolderImage.sha1)
+        .where(
+            FolderImage.server_id == sid, FolderImage.sha1.is_not(None), FolderImage.error.is_(None)
+        )
+        .order_by(FolderImage.path)
+    ):
+        into = pictures.artists if kind == "artist" else pictures.covers
+        into.setdefault(str(PurePosixPath(path).parent), str(sha1))
+    found = read(files, server.local_path_prefix, pictures)
     artist_keys = await _keys(db, sid, "artist", list(found.artists))
     album_keys = await _keys(db, sid, "album", list(found.albums))
     track_keys = await _keys(db, sid, "track", list(found.tracks))
@@ -327,7 +387,7 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
 
     artists = [
         common(artist_keys[a.identity], a.title, a.mbid, a.added)
-        | {"name_key": normalise_artist(a.title)}
+        | {"name_key": normalise_artist(a.title), "thumb": a.thumb}
         for a in found.artists.values()
     ]
     albums = [
@@ -339,6 +399,7 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             "studio": a.label,
             "track_count": a.tracks,
             "title_norm": normalise_title(a.title),
+            "thumb": a.thumb,
         }
         for a in found.albums.values()
     ]
@@ -352,6 +413,7 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             "artist_rating_key": artist_keys[t.artist],
         }
         | t.row
+        | {"thumb": t.row["thumb"] or found.albums[t.album].thumb}
         for t in found.tracks.values()
     ]
     for model, rows in ((Artist, artists), (Album, albums), (Track, tracks)):
@@ -406,6 +468,10 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             set_={"title": server.name, "last_owner_full_sync_at": started},
         )
     )
+    # Everyone sees it: a connection each, and what's new shown to all of them.
+    for user in await db.scalars(select(User)):
+        await connect(db, server, user, shown=False)
+    await show(db, sid)
     await db.commit()
     return {
         "artists": len(artists),
@@ -414,6 +480,68 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         "doubles": found.doubles,
         "removed": removed,
     }
+
+
+async def connect(
+    db: AsyncSession, server: PlexServer, user: User, *, shown: bool = True
+) -> UserServer:
+    """The person's connection to the library, made if they have none (and, unless `shown`
+    is off, the library shown to them). An admin's is the owner's: the folder is theirs to
+    look after."""
+    us: UserServer | None = await db.scalar(
+        select(UserServer).where(UserServer.user_id == user.id, UserServer.server_id == server.id)
+    )
+    if us is not None:
+        us.is_owner = user.is_admin
+        return us
+    us = UserServer(
+        user_id=user.id,
+        server_id=server.id,
+        access_token_enc="",  # (no Plex to have a token for)
+        connection_uri="",
+        connection_kind=CONNECTION,
+        is_owner=user.is_admin,
+        music_section_keys=[SECTION],
+        last_connected_at=dt.datetime.now(dt.UTC),
+    )
+    us.server = server
+    db.add(us)
+    await db.flush()
+    if shown:
+        await show(db, server.id, user.id)
+    return us
+
+
+async def connected(db: AsyncSession, server_id: int, user_id: int) -> bool:
+    return (
+        await db.scalar(
+            select(UserServer.id).where(
+                UserServer.server_id == server_id, UserServer.user_id == user_id
+            )
+        )
+    ) is not None
+
+
+async def show(db: AsyncSession, server_id: int, user_id: int | None = None) -> None:
+    """Every item of the library shown to everyone connected to it (or to one of them): a
+    row of theirs for each item they've none for yet."""
+    for table, kind in (("artists", "artist"), ("albums", "album"), ("tracks", "track")):
+        await db.execute(
+            text(
+                f"""
+                INSERT INTO user_item_state
+                    (user_id, server_id, rating_key, item_type, section_key, view_count,
+                     skip_count, seen_at)
+                SELECT us.user_id, i.server_id, i.rating_key, :kind, i.section_key, 0, 0, now()
+                FROM {table} i
+                JOIN user_servers us ON us.server_id = i.server_id
+                WHERE i.server_id = :sid
+                  AND (CAST(:uid AS integer) IS NULL OR us.user_id = :uid)
+                ON CONFLICT DO NOTHING
+                """  # noqa: S608 - (the table is one of the three named here)
+            ),
+            {"sid": server_id, "uid": user_id, "kind": kind},
+        )
 
 
 async def counts(db: AsyncSession, server_id: int) -> dict[str, int]:

@@ -31,6 +31,18 @@ export function useLibraryServer() {
         </Button>
       </Card>
     )
+  else if (sync.data && sync.data.counts.tracks === 0 && active.kind === 'own')
+    blocker = (
+      <Card title="Setting up your library">
+        <p className="text-sm text-muted">
+          The music folder is being read: the library shows up here once that&rsquo;s done. (An admin can see how it&rsquo;s going in{' '}
+          <Link to="/settings" className="underline">
+            Settings
+          </Link>
+          .)
+        </p>
+      </Card>
+    )
   else if (sync.data && sync.data.counts.tracks === 0)
     blocker = (
       <Card title="Setting up your library">

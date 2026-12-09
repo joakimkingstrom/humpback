@@ -245,3 +245,119 @@ def test_reading_identities() -> None:
     assert found.tracks and all(
         t.row["file_path"].startswith("/music/") for t in found.tracks.values()
     )
+
+
+@pytest.mark.db
+async def test_everyone_sees_it_with_the_covers_from_the_files(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Each person has a connection to the library and sees all of it, like a Plex library
+    of their own; covers are the pictures in the files and beside them."""
+    from mutagen.flac import FLAC, Picture
+
+    from tests.fakes import sign_in
+    from tests.test_files import picture_bytes
+
+    # An embedded cover on one OK Computer track, a cover.jpg for Dummy, and an artist.jpg.
+    audio = FLAC(folder / "Radiohead" / "OK Computer" / "02 Paranoid Android.flac")
+    front = Picture()
+    front.type, front.mime, front.data = 3, "image/png", picture_bytes(1600, 1600)
+    audio.add_picture(front)
+    audio.save()
+    (folder / "Portishead" / "Dummy" / "cover.jpg").write_bytes(
+        picture_bytes(200, 200, "JPEG", "blue")
+    )
+    (folder / "Portishead" / "artist.jpg").write_bytes(picture_bytes(120, 120, "JPEG", "green"))
+
+    owner, plex_sid = await owner_with_library(app, plex)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    assert [s["kind"] for s in (await owner.get("/api/servers")).json()] == ["plex"]
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+
+    # The owner (an admin) and the friend each have it, beside Plex's; it can't be left.
+    servers = (await owner.get("/api/servers")).json()
+    assert [(s["kind"], s["is_owner"]) for s in servers] == [("plex", True), ("own", True)]
+    theirs = (await friend.get("/api/servers")).json()
+    assert [(s["kind"], s["is_owner"], s["music_section_keys"]) for s in theirs] == [
+        ("own", False, ["1"])
+    ]
+    sid = theirs[0]["id"]
+    assert (await friend.delete(f"/api/servers/{sid}", headers=CSRF)).status_code == 409
+    sections = (await friend.get(f"/api/servers/{sid}/sections")).json()
+    assert [(s["key"], s["selected"]) for s in sections] == [("1", True)]
+    # (It's read from the folder, not synced from Plex.)
+    sync = await friend.post(f"/api/servers/{sid}/sync", json={"kind": "full"}, headers=CSRF)
+    assert sync.status_code == 409
+    counts = (await friend.get(f"/api/servers/{sid}/sync")).json()["counts"]
+    assert (counts["artists"], counts["albums"], counts["tracks"]) == (3, 3, 5)
+
+    artists = (await friend.get(f"/api/servers/{sid}/library/artists")).json()["items"]
+    assert [a["title"] for a in artists] == ["Portishead", "Radiohead", "Unknown artist"]
+    albums = {
+        a["title"]: a
+        for a in (await friend.get(f"/api/servers/{sid}/library/albums")).json()["items"]
+    }
+    assert set(albums) == {"Dummy", "OK Computer", "Unknown album"}
+    # Covers: the embedded one, the folder's, and none; the artist's picture from artist.jpg.
+    assert albums["Unknown album"]["thumb"] is None
+    by_name = {a["title"]: a["thumb"] for a in artists}
+    assert by_name["Radiohead"] is None and by_name["Portishead"].startswith("/own/")
+    image = f"/api/servers/{sid}/image"
+    for title, small, big in (("OK Computer", 300, 1000), ("Dummy", 200, 200)):
+        thumb = albums[title]["thumb"]
+        assert thumb.startswith("/own/")
+        for size, side in ((128, small), (1000, big)):
+            got = await friend.get(image, params={"path": thumb, "size": size})
+            assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
+            from io import BytesIO
+
+            from PIL import Image
+
+            assert Image.open(BytesIO(got.content)).size == (side, side)
+    missing = await friend.get(image, params={"path": "/own/" + "0" * 40})
+    assert missing.status_code == 404
+    assert (await friend.get(image, params={"path": "/own/../x"})).status_code == 400
+    # A track has its file's cover, else its album's.
+    tracks = dict(
+        await _rows(
+            "SELECT t.title, t.thumb FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
+            " WHERE s.kind = 'own'"
+        )
+    )
+    assert tracks["Karma Police"] == tracks["Paranoid Android"] == albums["OK Computer"]["thumb"]
+    assert tracks["A demo"] is None
+
+    # Someone who comes after the scan is connected when they first look; what a later scan
+    # finds is shown to everyone.
+    make_audio(folder / "Portishead" / "Dummy" / "02 Sour Times.flac")
+    tag_flac(folder / "Portishead" / "Dummy" / "02 Sour Times.flac", title="Sour Times", **DUMMY)
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    await _scanned(owner)
+    counts = (await friend.get(f"/api/servers/{sid}/sync")).json()["counts"]
+    assert counts["tracks"] == 6
+    # Plex's library is the owner's still, and nothing of Plex's is asked about this one.
+    assert (await owner.get(f"/api/servers/{plex_sid}/sync")).json()["counts"]["tracks"] == 6
+
+
+@pytest.mark.db
+async def test_plex_only_jobs_leave_it_alone(app: FastAPI, plex: FakePlex, folder: Path) -> None:
+    from plekstender import sonic
+    from plekstender.worker import capture_connections, schedule_due_syncs
+
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    import datetime as dt
+
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        assert own.id not in await sonic.due(db, dt.datetime.now(dt.UTC))
+        assert all(us.server_id != own.id for us in await capture_connections(db))
+    await schedule_due_syncs(dt.datetime.now(dt.UTC) + dt.timedelta(days=30))
+    runs = await _rows(
+        "SELECT count(*) FROM sync_runs r JOIN user_servers us ON us.id = r.user_server_id"
+        " WHERE us.connection_kind = 'own'"
+    )
+    assert runs[0][0] == 0
