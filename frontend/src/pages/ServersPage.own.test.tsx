@@ -116,9 +116,8 @@ it('keeps the covers at the size an admin picks, made again as the folder is rea
   fireEvent.click(await screen.findByRole('button', { name: /Covers kept at/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'As large as they are' }))
   await waitFor(() => expect(asked).toEqual([{ method: 'PUT', path: '/api/own-library', body: { folder: '/music', cover_px: 0 } }]))
-  // (While it reads, the size is said, not changed.)
-  expect(await screen.findByText('As large as they are')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: /Covers kept at/ })).toBeNull()
+  // (While it reads, the size is shown, dimmed, and not changed.)
+  await waitFor(() => expect(screen.getByRole('button', { name: /Covers kept at.*As large as they are/ })).toBeDisabled())
 })
 
 it('brings ratings and play counts over from a Plex server', async () => {

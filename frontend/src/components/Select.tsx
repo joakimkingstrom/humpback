@@ -38,6 +38,7 @@ export function Select<T extends string | number>({
   labelledBy,
   className = '',
   size = 'md',
+  disabled = false,
 }: {
   value: T
   options: SelectOption<T>[]
@@ -47,6 +48,8 @@ export function Select<T extends string | number>({
   labelledBy?: string
   className?: string
   size?: 'sm' | 'md'
+  /** Shown, dimmed, and not to be changed for now. */
+  disabled?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -152,7 +155,8 @@ export function Select<T extends string | number>({
         aria-labelledby={labelledBy ? `${labelledBy} ${id}-value` : undefined}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onButtonKey}
-        className={`pop-outline flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 text-left hover:border-muted ${padding}`}
+        disabled={disabled}
+        className={`pop-outline flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 text-left hover:border-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border ${padding}`}
       >
         <span id={`${id}-value`} className="truncate">
           {selected?.label ?? ''}

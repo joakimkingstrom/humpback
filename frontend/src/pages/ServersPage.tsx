@@ -224,22 +224,19 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
                   <span className="block font-medium">Covers kept at</span>
                   <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
                 </span>
-                {busy ? (
-                  // (Changed once the folder's been read: the scan under way makes them.)
-                  <span className="text-muted">{COVER_SIZES.find((s) => s.value === now.cover_px)?.label}</span>
-                ) : (
-                  <Select
-                    value={(now.cover_px ?? 1000) as CoverPx}
-                    options={COVER_SIZES}
-                    onChange={(cover_px) => read.mutate({ folder: now.folder!, cover_px })}
-                    labelledBy="own-cover-size"
-                    size="sm"
-                  />
-                )}
+                {/* (Changed once the folder's been read: the scan under way makes them.) */}
+                <Select
+                  value={(now.cover_px ?? 1000) as CoverPx}
+                  options={COVER_SIZES}
+                  onChange={(cover_px) => read.mutate({ folder: now.folder!, cover_px })}
+                  labelledBy="own-cover-size"
+                  size="sm"
+                  disabled={busy}
+                />
               </div>
             )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
-            {now && now.tracks > 0 && <FromPlex waiting={busy} />}
+            {now?.folder && <FromPlex waiting={busy || now.tracks === 0} />}
           </>
         )}
       </div>
