@@ -144,6 +144,11 @@ const COVER_SIZES: { value: CoverPx; label: string }[] = [
   { value: 0, label: 'As large as they are' },
 ]
 
+const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['artist_pictures']>; label: string }[] = [
+  { value: 'folder', label: 'The folder\u2019s first' },
+  { value: 'plex', label: 'Plex\u2019s first' },
+]
+
 /** Humpback's own library: the music folder's files, by their tags, with no Plex in
  * between. An admin points it at the folder and has it read; everyone here sees it. */
 function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
@@ -235,6 +240,24 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
                 />
               </div>
             )}
+            {now?.folder && (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span id="own-artist-pictures">
+                  <span className="block font-medium">Artists&rsquo; pictures</span>
+                  <span className="block text-muted">
+                    Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
+                  </span>
+                </span>
+                <Select
+                  value={now.artist_pictures ?? 'folder'}
+                  options={ARTIST_PICTURES}
+                  onChange={(artist_pictures) => read.mutate({ folder: now.folder!, artist_pictures })}
+                  labelledBy="own-artist-pictures"
+                  size="sm"
+                  disabled={busy}
+                />
+              </div>
+            )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
             {now?.folder && <FromPlex waiting={busy || now.tracks === 0} />}
           </>
@@ -265,7 +288,8 @@ export function FromPlex({ alone = false, waiting = false }: { alone?: boolean; 
         artists (their own, and the large one on their page). Tracks are matched by their files, or by artist, album and title. Ratings and
         play counts are as Plex was last synced; playlists are read from Plex now, with the tracks that are here too. Nothing is taken away
         on either side, a rating made here since is kept, and a playlist whose name someone already has here is left alone, so it can be
-        done again. The pictures are kept with Humpback&rsquo;s data, not in the music folder; an artist.jpg there still comes first.
+        done again. The pictures are kept with Humpback&rsquo;s data, not in the music folder; which comes first when the folder has an
+        artist.jpg too is yours to choose (Artists&rsquo; pictures, with the music folder).
       </p>
       <div className="flex flex-wrap gap-2">
         {plex.map((s) => (

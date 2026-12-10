@@ -408,7 +408,9 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         }
 
     # Pictures brought over from Plex (humpback.own_import): an artist.jpg in the folder comes
-    # first, and the large picture behind an artist's page is only ever a brought one.
+    # first unless Plex's were chosen to, and the large picture behind an artist's page is
+    # only ever a brought one.
+    plex_first = await plex_pictures_first(db)
     brought = {
         key: (portrait, art)
         for key, portrait, art in await db.execute(
@@ -421,7 +423,9 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
         common(key, a.title, a.mbid, a.added)
         | {
             "name_key": normalise_artist(a.title),
-            "thumb": a.thumb or brought.get(key, (None, None))[0],
+            "thumb": (plex_first and brought.get(key, (None, None))[0])
+            or a.thumb
+            or brought.get(key, (None, None))[0],
             "art": brought.get(key, (None, None))[1],
         }
         for a in found.artists.values()
@@ -534,6 +538,19 @@ async def cover_px(db: AsyncSession) -> int:
     """The size covers are kept at (0: as they are)."""
     found = (await get_instance_value(db, SETTINGS) or {}).get("cover_px")
     return found if found in COVER_SIZES else kept.COVER_PX
+
+
+async def plex_pictures_first(db: AsyncSession) -> bool:
+    """Whether an artist's picture brought over from Plex (humpback.own_import) comes before
+    an artist.jpg in the music folder, when there are both. (The folder's, unless chosen.)"""
+    return (await get_instance_value(db, SETTINGS) or {}).get("artist_pictures") == "plex"
+
+
+async def set_artist_pictures(db: AsyncSession, first: str) -> None:
+    assert first in ("folder", "plex")
+    await put_instance_value(
+        db, SETTINGS, (await get_instance_value(db, SETTINGS) or {}) | {"artist_pictures": first}
+    )
 
 
 async def set_cover_px(db: AsyncSession, px: int) -> None:

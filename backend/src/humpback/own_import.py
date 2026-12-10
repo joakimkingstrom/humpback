@@ -365,7 +365,8 @@ async def pictures_from_plex(
 ) -> int:
     """Bring over artists' pictures from Plex: each artist's own picture and the large one
     behind their page, for the artists that are here too. They're kept with Humpback's data
-    (never in the music folder), and an artist.jpg in the folder still comes first. Only what
+    (never in the music folder), and an artist.jpg in the folder still comes first unless
+    Plex's were chosen to (own_library.plex_pictures_first). Only what
     hasn't been brought before is fetched, so it can be run again. How many artists got one."""
     from humpback import own_library
 
@@ -381,6 +382,7 @@ async def pictures_from_plex(
         log.info("%s: its pictures can't be fetched (%s)", plex.name, exc)
         return 0
     px = await own_library.cover_px(db)
+    plex_first = await own_library.plex_pictures_first(db)
     keeping = asyncio.Lock()
 
     async def fetch(path: str | None, size: int, keep_px: int) -> str | None:
@@ -432,7 +434,10 @@ async def pictures_from_plex(
                 update(Artist)
                 .where(Artist.server_id == own.id, Artist.rating_key == key)
                 .values(
-                    thumb=func.coalesce(Artist.thumb, thumb), art=func.coalesce(Artist.art, art)
+                    thumb=func.coalesce(thumb, Artist.thumb)
+                    if plex_first
+                    else func.coalesce(Artist.thumb, thumb),
+                    art=func.coalesce(Artist.art, art),
                 )
             )
         await db.commit()

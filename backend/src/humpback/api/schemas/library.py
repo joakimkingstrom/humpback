@@ -596,6 +596,11 @@ class OwnLibraryIn(BaseModel):
         "side; 0: as large as the pictures are. Another size than before: they're all made "
         "again by the scan this starts. None: as it is.",
     )
+    artist_pictures: Literal["folder", "plex"] | None = Field(
+        default=None,
+        description="Which picture of an artist is shown when there's both an artist.jpg in the "
+        "music folder and one brought over from Plex. None: as it is.",
+    )
 
 
 class OwnImportOut(BaseModel):
@@ -624,6 +629,9 @@ class OwnLibraryOut(BaseModel):
     albums: int = 0
     tracks: int = 0
     cover_px: int = Field(default=1000, description="The size covers are kept at; 0: as they are.")
+    artist_pictures: Literal["folder", "plex"] = Field(
+        default="folder", description="Whose picture of an artist comes first."
+    )
     scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
     scan_error: str | None = None
     scanned_at: dt.datetime | None = None

@@ -550,6 +550,22 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert sorted(map(tuple, await _rows(pictures.format(ours)))) == sorted(map(tuple, shown))
     assert (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()["pictures"] == 0
 
+    # An artist.jpg in the music folder comes first, unless Plex's pictures are chosen to.
+    from tests.fakes import sample_image
+
+    for name in ("Radiohead", "Portishead"):
+        (folder / name / "artist.jpg").write_bytes(sample_image("JPEG", (200, 200)))
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    assert (await _scanned(owner))["artist_pictures"] == "folder"
+    from_plex = {thumb for thumb, _ in shown}
+    assert not from_plex & {thumb for thumb, _ in await _rows(pictures.format(ours))}
+    chosen = await owner.put(
+        URL, json={"folder": str(folder), "artist_pictures": "plex"}, headers=CSRF
+    )
+    assert chosen.status_code == 200, chosen.text
+    assert (await _scanned(owner))["artist_pictures"] == "plex"
+    assert {thumb for thumb, _ in await _rows(pictures.format(ours))} == from_plex
+
 
 def test_tracks_pair_by_their_files_first() -> None:
     from humpback import own_import

@@ -30,6 +30,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
         name=server.name,
         **await own_library.counts(db, server.id),
         cover_px=await own_library.cover_px(db),
+        artist_pictures="plex" if await own_library.plex_pictures_first(db) else "folder",
         scan_status=scan.status if scan else None,
         scan_error=scan.error if scan else None,
         scanned_at=scan.finished_at if scan else None,
@@ -70,6 +71,8 @@ async def set_up(body: OwnLibraryIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if body.cover_px is not None:
         await own_library.set_cover_px(db, body.cover_px)
+    if body.artist_pictures is not None:
+        await own_library.set_artist_pictures(db, body.artist_pictures)
     await db.commit()
     await _scan(db, server)
     return await _out(db, server)
