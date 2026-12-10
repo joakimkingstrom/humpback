@@ -35,7 +35,11 @@ The name and the artwork here are under [their own terms](../LICENSE.md), not th
 | `loaders.py` | Regenerates the animated loaders below from the same shapes. |
 | `loaders/humpback-loader*.svg` | **Tail loader** (5 s loop): a tail fin rises out of the waves, hangs while drops fall from its tips, then slowly sinks. For everyday loading. Full colour, navy and white. |
 | `loaders/humpback-loader-dive*.svg` | **Dive loader** (8 s loop): the logo's flipper dives, the tail comes up and dives, and the flipper rises again. For splash and empty screens, where it's on screen long enough to play through. |
-| `loaders/*.gif` | Both loaders as GIFs, 128 and 256 px, on dark (full colour) and light (navy), for places that can't play SVG animation. |
+| `loaders/humpback-loader-swim*.svg` | **Swim loader** (6 s loop): the logo's flipper swims forward, turns round, swims back past its start, turns again and settles where it began. Full colour, navy and white. |
+| `lockup_fill.py` | Regenerates the filling logo below. |
+| `loaders/humpback-lockup-fill*.svg` | **Filling logo** (9 s loop): the logo with "humpback" filling with water in three goes, sloshing at each stop, then draining. `-on-dark` for dark backgrounds, the other for light. |
+| `loaders/humpback-lockup-fill-*-transparent-800.webp`, `.png` | The filling logo on a transparent background, as animated WebP and animated PNG (soft edges; GIF can't do that). |
+| `loaders/*.gif` | Every animation as GIFs (loaders at 128 and 256 px, the filling logo at 400 and 800 px), on dark and on light, for places that can't play SVG animation. |
 
 ## Colours
 
@@ -69,6 +73,7 @@ The animated SVGs are CSS keyframes inside the SVG, so they play when used as an
 pip install skia-pathops uharfbuzz fonttools pillow
 python3 branding/humpback/generate.py
 python3 branding/humpback/loaders.py
+python3 branding/humpback/lockup_fill.py
 ```
 
 The PNGs and `favicon.ico` also need `rsvg-convert` (librsvg). The wave and fin settings at the top of the build section match what was tuned in the design playground; the outlines' wobble is seeded, so a run reproduces the same shapes.
