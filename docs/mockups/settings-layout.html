@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings layout</title>
+<meta name="claude:search" content="A planning board for rearranging an app's settings. It shows tabs, pages, subpages and sections as they are today; you drag them around, rename, add and delete tabs, pages and subpages, and set each section to full or half width. Changes are saved, and the result can be copied as a text outline. A settings information architecture editor, like a sitemap or card sorting tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Faculty+Glyphic&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the settings screen itself, made editable. Tabs across the top, the chosen tab's
+   pages down the left, the chosen page's sections as cards in a two-column grid on the right. */
+:root {
+  --bg: #eaf4f4;         /* Foam */
+  --surface: #ffffff;
+  --surface-2: #dbe9ea;
+  --line: #b9cfd2;
+  --text: #0b1c2c;       /* Abyss */
+  --muted: #4d6473;
+  --accent: #c9482b;     /* Krill, deepened for light backgrounds */
+  --accent-soft: #fde3db;
+  --water: #1c6f6c;      /* Sonar deep */
+  --water-soft: #d3efeb;
+  --warn: #9a5b00;
+  --warn-soft: #fbe9c8;
+  --shadow: 0 1px 2px rgb(11 28 44 / .08), 0 6px 18px rgb(11 28 44 / .06);
+  --display: 'Faculty Glyphic', Georgia, serif;
+  --body: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b1c2c; --surface: #12283b; --surface-2: #1a3449; --line: #2b4a61; --text: #eaf4f4;
+    --muted: #9db4c0; --accent: #ff8f75; --accent-soft: #4a2a25; --water: #4fd1c5; --water-soft: #15403f;
+    --warn: #f3c267; --warn-soft: #473712; --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 22px rgb(0 0 0 / .25);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1c2c; --surface: #12283b; --surface-2: #1a3449; --line: #2b4a61; --text: #eaf4f4;
+  --muted: #9db4c0; --accent: #ff8f75; --accent-soft: #4a2a25; --water: #4fd1c5; --water-soft: #15403f;
+  --warn: #f3c267; --warn-soft: #473712; --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 22px rgb(0 0 0 / .25);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--body); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 20px 80px; }
+
+header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--water); border-color: var(--water); color: var(--bg); }
+.btn.danger { color: var(--accent); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+.status { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.status.ok i { background: var(--water); }
+.status.local i { background: var(--warn); }
+
+.counts { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+.counts li { background: var(--surface-2); border-radius: 999px; padding: 3px 11px; }
+.counts li b { font-weight: 700; }
+.counts li.attn { background: var(--warn-soft); color: var(--warn); }
+.counts li.moved { background: var(--accent-soft); color: var(--accent); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch; margin-top: 22px; border-bottom: 1px solid var(--line); }
+.tab { position: relative; display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; padding: 0 4px 0 0; margin-bottom: -1px; }
+.tab > .name { background: none; border: 0; padding: 9px 4px 9px 14px; font-weight: 600; font-size: 16px; color: var(--muted); }
+.tab.on { background: var(--surface); border-color: var(--line); }
+.tab.on > .name { color: var(--text); }
+.tab .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tab.add { border: 0; }
+.tab.add button { background: none; border: 1px dashed var(--line); border-radius: 8px; padding: 5px 12px; margin: 4px 0 6px 6px; color: var(--muted); font-weight: 600; }
+.tab.add button:hover { color: var(--text); border-color: var(--muted); }
+
+.board { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; padding: 20px; min-width: 0; }
+@media (max-width: 820px) { .board { grid-template-columns: minmax(0, 1fr); } }
+
+.side h2, .tray h2 { font: 700 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.pages { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.row { display: flex; align-items: center; gap: 4px; border-radius: 8px; padding: 1px 2px 1px 0; border: 1px solid transparent; min-width: 0; }
+.row > .name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 7px; overflow-wrap: anywhere; }
+.row.on { background: var(--surface-2); }
+.row.on > .name { font-weight: 600; }
+.row .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 2px; }
+.subs { list-style: none; margin: 0 0 4px 14px; padding: 0 0 0 8px; border-left: 1px solid var(--line); display: grid; gap: 1px; }
+.subs .row > .name { padding: 4px 8px; font-size: 14px; }
+.grip { cursor: grab; color: var(--line); padding: 0 1px 0 4px; user-select: none; font-size: 13px; line-height: 1; }
+.row:hover .grip, .card:hover .grip, .tab:hover .grip { color: var(--muted); }
+.who { font-size: 11px; font-weight: 700; letter-spacing: .03em; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.who.owner { background: var(--water-soft); color: var(--water); }
+.who.admin { background: var(--accent-soft); color: var(--accent); }
+.kebab { background: none; border: 0; border-radius: 6px; padding: 2px 7px; color: var(--muted); font-weight: 700; letter-spacing: .05em; }
+.kebab:hover { background: var(--surface-2); color: var(--text); }
+.addline { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ghost { background: none; border: 1px dashed var(--line); border-radius: 8px; padding: 5px 10px; color: var(--muted); font-weight: 600; font-size: 13px; }
+.ghost:hover { color: var(--text); border-color: var(--muted); }
+
+.drop { outline: 2px dashed var(--water); outline-offset: -2px; background: var(--water-soft); }
+.dragging { opacity: .4; }
+
+.main { min-width: 0; }
+.crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 4px; }
+.crumb h2 { font: 400 22px/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
+.crumb .path { color: var(--muted); font-size: 13px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; min-height: 80px; border-radius: 12px; padding: 2px; }
+@media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 10px 10px 6px; box-shadow: var(--shadow); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: start; min-width: 0; }
+.card.full { grid-column: 1 / -1; }
+.card h3 { font: 600 15px/1.3 var(--body); margin: 2px 0 0; overflow-wrap: anywhere; }
+.card .was { grid-column: 2 / -1; font-size: 12px; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
+.card .new { grid-column: 2 / -1; font-size: 12px; color: var(--water); margin: 0; }
+.card .foot { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 2px 9px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--water); color: var(--bg); }
+.skeleton { grid-column: 2 / -1; display: grid; gap: 5px; margin-top: 4px; }
+.skeleton i { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.skeleton i:nth-child(2) { width: 72%; }
+.empty { grid-column: 1 / -1; border: 1px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+
+.tray { margin-top: 22px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 12px; padding: 12px; }
+.tray h2 { color: var(--warn); }
+.tray p { margin: 0 0 8px; font-size: 13px; color: var(--warn); }
+.tray ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tray li { display: flex; gap: 4px; align-items: center; background: var(--surface); border-radius: 8px; padding: 4px 4px 4px 2px; min-width: 0; }
+.tray li span.t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+
+.menu { position: absolute; z-index: 30; min-width: 220px; max-width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
+.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 10px; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu button.danger { color: var(--accent); }
+.menu button:disabled { opacity: .4; cursor: default; background: none; }
+.menu .head { font: 700 11px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 10px 4px; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.menu .sure { padding: 8px 10px; font-size: 13px; color: var(--muted); }
+
+input.edit { width: 100%; min-width: 60px; border: 1px solid var(--water); border-radius: 6px; padding: 4px 7px; background: var(--surface); }
+.note { margin-top: 10px; font-size: 13px; color: var(--muted); }
+textarea.copy { width: 100%; height: 220px; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; }
+@media (prefers-reduced-motion: no-preference) { .row, .card, .tab { transition: background-color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Settings layout</h1>
+      <p class="lede">Humpback's settings as they are today. Drag tabs, pages, subpages and sections to where they should go, or use each one's ⋯ menu. Nothing here changes the app.</p>
+    </div>
+    <div class="actions">
+      <span class="status" id="status"><i></i><span>Opening…</span></span>
+      <button class="btn" id="undo" type="button" disabled>Undo</button>
+      <button class="btn" id="copy" type="button">Copy as text</button>
+      <button class="btn danger" id="reset" type="button">Start again</button>
+    </div>
+  </header>
+  <ul class="counts" id="counts"></ul>
+  <nav class="tabs" id="tabs" aria-label="Tabs"></nav>
+  <div class="board">
+    <aside class="side" id="side"></aside>
+    <section class="main" id="main"></section>
+  </div>
+  <div id="after"></div>
+</div>
+
+<script>
+'use strict'
+/* ---------- today's layout ---------- */
+// Sections: "Name", then optional "|full" and "|owner" / "|admin" where it differs from its page.
+const TODAY = [
+  ['explore', 'Explore', [
+    ['scrobbling', 'Scrobbling', '', ['ListenBrainz', 'Other scrobble services', 'Last.fm API key|admin']],
+    ['listening', 'Listening history', '', ['Plays from Plex', 'Import from Last.fm', 'Import from ListenBrainz', 'Your history', 'Skips']],
+    ['game', 'Guess the intro', '', ['Rounds', 'Playlist']],
+    ['export', 'Export & import', '', [
+      ['export-history', 'History', ['Import from Last.fm (history)', 'Import from ListenBrainz (history)', 'Export listening history']],
+      ['export-library', 'Library', ['Library, with your ratings and plays|full']],
+      ['export-gigs', 'Gigs', ['Import gigs', 'Export gigs']],
+      ['export-logos', 'Artist logos', ['Logo packs|full|owner']],
+    ]],
+    ['jobs', 'Jobs', '', ['Running and waiting|full', 'Finished|full']],
+    ['files', 'Music files', 'owner', [
+      ['files-main', 'Folder and tools', ['Music folder', "Plex's metadata into the files", 'Covers into the files', 'Artwork in the files']],
+      ['files-scan', 'Folder scan', ['Folder scan|full']],
+      ['files-unknown', 'Unknown files', ['Unknown files|full']],
+      ['files-history', 'Tag history', ['Tag history|full']],
+    ]],
+    ['new-music', 'New music', 'owner', ['New music|full']],
+    ['playlist-images', 'Playlist images', 'owner', ['Presets', 'Preset editor', 'Preview']],
+    ['users', 'Users & access', 'admin', ['Who can sign in with Plex', 'Servers', 'Users|full', 'Achievements', 'Music requests']],
+    ['library', 'Library tuning', 'admin', ['Popularity', 'Sync schedule', 'Top artists preview']],
+    ['tailscale', 'Tailscale', 'admin', ['Tailscale', 'Serve and Funnel']],
+    ['other-servers', 'Other servers', 'admin', ['This server', 'Pair with a server', 'Paired servers|full']],
+    ['metadata', 'Metadata', 'admin', ["What's taken in|full", 'Suggestions to review|full', 'Paired servers (metadata)|full']],
+    ['sonic', 'Sonic analysis', 'admin', ['The analyser', 'The analysis', 'How much they agree', 'Which sounds more like it?', 'Dials of your own', 'Which instruments does it hear?', 'Is it there?']],
+    ['fonts', 'Text logo fonts', 'admin', [
+      ['fonts-offered', 'Offered', ['Offered fonts|full']],
+      ['fonts-add', 'Add from Google Fonts', ['Add fonts|full']],
+    ]],
+    ['services', 'Services', 'admin', [
+      ['services-gigs', 'Gigs', ['JamBase API key', 'Ticketmaster API key', 'Data Thistle', 'setlist.fm API key']],
+      ['services-playlists', 'Playlists', ['Spotify app', 'Tidal (playlists)', 'Unsplash']],
+      ['services-artwork', 'Artwork', ['Cover sources', 'fanart.tv API key', 'Tidal (artwork)']],
+      ['services-lidarr', 'Lidarr', ['Lidarr|full']],
+      ['services-news', 'News', ['Music news|full']],
+      ['services-covers', 'Covers', ['Cover tracks (SecondHandSongs)|full']],
+      ['services-files', 'Identifying files', ['AcoustID application key|full']],
+      ['services-musicbrainz', 'MusicBrainz', ['MusicBrainz contact|full']],
+    ]],
+  ]],
+  ['player', 'Player', [
+    ['playing', 'Playing', '', [
+      ['playing-taps', 'Tapping and holding', ['Tapping a cover', 'Click and hold']],
+      ['playing-autoplay', 'Autoplay and history', ['Autoplay', 'Listening history (recording)']],
+      ['playing-sound', 'Sound', ['Quality', 'Loudness levelling', 'Equaliser|full']],
+    ]],
+    ['fades', 'Fades and skipping', '', ['Between tracks', 'When you skip']],
+    ['radios', 'Radios and MOAR!', '', ['Radios', 'The bridge DJ', 'MOAR!']],
+    ['layout', 'Layout', '', ['Play mode', 'Now playing', 'The mini player']],
+    ['casting', 'Casting', '', ['Casting|full']],
+    ['links', 'Public links', '', ['Public links|half|admin', 'Your public links']],
+    ['shortcuts', 'Keyboard shortcuts', '', ['Keyboard shortcuts|full']],
+  ]],
+  ['common', 'Common', [
+    ['look', 'Theme and appearance', '', ['Theme', 'Accent colour', 'On your phone']],
+    ['music', 'Your music', '', ['Music folder’s library (covers, artists’ pictures, bring over from Plex)|half|admin', 'Connected Plex servers', 'Your Plex servers']],
+    ['news', 'Your news feeds', '', ['Your news feeds|full']],
+  ]],
+  ['about', 'About', [
+    ['about-page', 'About', '', ['Version|full']],
+  ]],
+  ['profile', 'Profile (not in Settings today)', [
+    ['profile-page', 'Your profile', '', ['Servers (yours)', 'Theme and appearance (a link to Common)', 'Notifications', 'Lyrics icons', 'Track previews', 'Achievements (yours)']],
+  ]],
+]
+
+const slug = (text) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
+function build() {
+  const section = (text, where, who, at) => {
+    const [name, width, own] = text.split('|')
+    const w = width === 'full' ? 'full' : 'half'
+    return { id: `s-${where}-${slug(name)}`, name, width: w, was: { at, name, width: w }, who: own || (width === 'owner' || width === 'admin' ? width : '') || who || '' }
+  }
+  return {
+    v: 1,
+    unplaced: [],
+    tabs: TODAY.map(([tid, tname, pages]) => ({
+      id: tid, name: tname,
+      pages: pages.map(([pid, pname, who, inside]) => {
+        const subs = Array.isArray(inside[0])
+        return {
+          id: pid, name: pname, who,
+          sections: subs ? [] : inside.map((s) => section(s, pid, who, [tid, pid, null])),
+          subs: subs ? inside.map(([sid, sname, list]) => ({ id: sid, name: sname, sections: list.map((s) => section(s, sid, who, [tid, pid, sid])) })) : [],
+        }
+      }),
+    })),
+  }
+}
+const START = JSON.stringify(build())
+const NAMES = (() => { // what each original place was called, for "was in …"
+  const out = {}
+  for (const t of JSON.parse(START).tabs) for (const p of t.pages) {
+    out[`${t.id}/${p.id}/`] = `${t.name} → ${p.name}`
+    for (const s of p.subs) out[`${t.id}/${p.id}/${s.id}`] = `${t.name} → ${p.name} → ${s.name}`
+  }
+  return out
+})()
+
+/* ---------- state ---------- */
+let state = JSON.parse(START)
+let sel = { tab: state.tabs[0].id, page: state.tabs[0].pages[0].id, sub: null }
+let history = []
+let editing = null // id of the thing being renamed
+let drag = null
+let seq = Date.now() % 100000
+
+const $ = (id) => document.getElementById(id)
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === false || v == null) continue
+    if (k === 'class') node.className = v
+    else if (k === 'text') node.textContent = v
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+    else node.setAttribute(k, v === true ? '' : v)
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid)
+  return node
+}
+const tabOf = (id) => state.tabs.find((t) => t.id === id)
+function find(id) { // any tab, page, subpage or section, with where it sits
+  for (const t of state.tabs) {
+    if (t.id === id) return { kind: 'tab', item: t, list: state.tabs }
+    for (const p of t.pages) {
+      if (p.id === id) return { kind: 'page', item: p, list: t.pages, tab: t }
+      for (const s of p.sections) if (s.id === id) return { kind: 'section', item: s, list: p.sections, tab: t, page: p }
+      for (const u of p.subs) {
+        if (u.id === id) return { kind: 'sub', item: u, list: p.subs, tab: t, page: p }
+        for (const s of u.sections) if (s.id === id) return { kind: 'section', item: s, list: u.sections, tab: t, page: p, sub: u }
+      }
+    }
+  }
+  for (const s of state.unplaced) if (s.id === id) return { kind: 'section', item: s, list: state.unplaced }
+  return null
+}
+const sectionsOf = (page) => (page.subs.length ? page.subs.flatMap((u) => u.sections) : page.sections)
+const count = (node) => node.sections.length
+function moved(s, tab, page, sub) {
+  if (!s.was) return false
+  const [t, p, u] = s.was.at
+  return !(tab && page && t === tab.id && p === page.id && (u || null) === (sub ? sub.id : null))
+}
+function current() { // the tab, page and subpage on show, mended if they've gone
+  let tab = tabOf(sel.tab) || state.tabs[0]
+  if (!tab) return {}
+  let page = tab.pages.find((p) => p.id === sel.page) || tab.pages[0] || null
+  let sub = null
+  if (page && page.subs.length) sub = page.subs.find((u) => u.id === sel.sub) || page.subs[0]
+  sel = { tab: tab.id, page: page ? page.id : null, sub: sub ? sub.id : null }
+  return { tab, page, sub }
+}
+
+/* ---------- changing things ---------- */
+function change(fn) {
+  history.push(JSON.stringify(state))
+  if (history.length > 80) history.shift()
+  fn()
+  closeMenu()
+  render()
+  save()
+}
+const fresh = (prefix) => `${prefix}-new-${++seq}`
+function place(list, item, before) {
+  const i = before ? list.indexOf(before) : -1
+  if (i < 0) list.push(item)
+  else list.splice(i, 0, item)
+}
+function take(found) { found.list.splice(found.list.indexOf(found.item), 1); return found.item }
+function nudge(id, by) {
+  const f = find(id); const i = f.list.indexOf(f.item); const j = i + by
+  if (j < 0 || j >= f.list.length) return
+  change(() => { f.list.splice(i, 1); f.list.splice(j, 0, f.item) })
+}
+/** Where a section dropped on a page lands: the page, or its first subpage when it has some. */
+const holder = (page) => (page.subs.length ? page.subs[0] : page)
+function moveSection(id, toId, beforeId) {
+  const f = find(id); const to = find(toId)
+  if (!f || !to) return
+  const target = to.kind === 'page' ? holder(to.item) : to.item
+  const before = beforeId ? target.sections.find((s) => s.id === beforeId) : null
+  if (before === f.item) return
+  change(() => { take(f); place(target.sections, f.item, before) })
+}
+function movePage(id, tabId, beforeId) {
+  const f = find(id); const tab = tabOf(tabId)
+  if (!f || !tab) return
+  const before = beforeId ? tab.pages.find((p) => p.id === beforeId) : null
+  if (before === f.item) return
+  change(() => { take(f); place(tab.pages, f.item, before); if (sel.page === id) sel.tab = tab.id })
+}
+/** A page that gets its first subpage keeps its own sections in one called General. */
+function makeRoom(page) {
+  if (!page.subs.length && page.sections.length) {
+    page.subs.push({ id: fresh('u'), name: 'General', sections: page.sections })
+    page.sections = []
+  }
+}
+function moveSub(id, pageId, beforeId) {
+  const f = find(id); const to = find(pageId)
+  if (!f || !to || to.kind !== 'page') return
+  const before = beforeId ? to.item.subs.find((u) => u.id === beforeId) : null
+  if (before === f.item) return
+  change(() => {
+    take(f)
+    if (f.page !== to.item) makeRoom(to.item)
+    place(to.item.subs, f.item, before)
+    if (sel.sub === id) { sel.tab = to.tab.id; sel.page = to.item.id }
+  })
+}
+function pageUnder(id, pageId) { // a page becomes a subpage of another
+  const f = find(id); const to = find(pageId)
+  if (!f || !to || f.item === to.item || f.item.subs.length) return
+  change(() => {
+    take(f); makeRoom(to.item)
+    to.item.subs.push({ id: f.item.id, name: f.item.name, sections: f.item.sections })
+    sel = { tab: to.tab.id, page: to.item.id, sub: f.item.id }
+  })
+}
+function subToPage(id) {
+  const f = find(id)
+  change(() => {
+    take(f)
+    const page = { id: f.item.id, name: f.item.name, who: f.page.who, sections: f.item.sections, subs: [] }
+    f.tab.pages.splice(f.tab.pages.indexOf(f.page) + 1, 0, page)
+    sel = { tab: f.tab.id, page: page.id, sub: null }
+  })
+}
+function remove(id) {
+  const f = find(id)
+  change(() => {
+    const lost = f.kind === 'tab' ? f.item.pages.flatMap(sectionsOf) : f.kind === 'page' ? sectionsOf(f.item) : f.kind === 'sub' ? f.item.sections : []
+    take(f)
+    if (f.kind === 'section') { if (f.item.was) state.unplaced.push(f.item) } // one of today's is kept aside; a new one just goes
+    else state.unplaced.push(...lost.filter((s) => s.was))
+  })
+}
+function rename(id, name) {
+  const f = find(id); const to = name.trim()
+  editing = null
+  if (!f || !to || to === f.item.name) return render()
+  change(() => { f.item.name = to })
+}
+function addTab() {
+  change(() => { const t = { id: fresh('t'), name: 'New tab', pages: [] }; state.tabs.push(t); sel = { tab: t.id, page: null, sub: null }; editing = t.id })
+}
+function addPage(tab) {
+  change(() => { const p = { id: fresh('p'), name: 'New page', who: '', sections: [], subs: [] }; tab.pages.push(p); sel = { tab: tab.id, page: p.id, sub: null }; editing = p.id })
+}
+function addSub(page) {
+  change(() => { makeRoom(page); const u = { id: fresh('u'), name: 'New subpage', sections: [] }; page.subs.push(u); sel.page = page.id; sel.sub = u.id; editing = u.id })
+}
+function addSection(node) {
+  change(() => { const s = { id: fresh('s'), name: 'New section', width: 'half', who: '' }; node.sections.push(s); editing = s.id })
+}
+function undo() {
+  if (!history.length) return
+  state = JSON.parse(history.pop()); closeMenu(); render(); save()
+}
+
+/* ---------- saving ---------- */
+// Kept with the page when it's opened on claude.ai (so it's the same on every device, and Claude
+// can read the result); otherwise in this browser.
+const KEY = 'humpback-settings-layout'
+let store = null, storeRead = false, saving = null, lastSaved = ''
+function status(kind, text) { const s = $('status'); s.className = `status ${kind}`; s.lastChild.textContent = text }
+function load(json) {
+  try {
+    const got = typeof json === 'string' ? JSON.parse(json) : json
+    if (got && Array.isArray(got.tabs)) { state = got; state.unplaced = state.unplaced || []; history = []; lastSaved = JSON.stringify(state); render(); return true }
+  } catch (e) { /* not ours */ }
+  return false
+}
+function local() { try { return localStorage.getItem(KEY) } catch (e) { return null } }
+function save() {
+  const json = JSON.stringify(state)
+  if (json === lastSaved) return
+  try { localStorage.setItem(KEY, json) } catch (e) { /* no room, or not allowed */ }
+  if (!store || !storeRead) { lastSaved = json; return status('local', 'Saved in this browser') }
+  clearTimeout(saving)
+  status('', 'Saving…')
+  saving = setTimeout(async () => {
+    try { await store.set({ json, savedAt: new Date().toISOString() }); lastSaved = json; status('ok', 'Saved') }
+    catch (e) { status('local', 'Saved in this browser (the page couldn’t keep it)') }
+  }, 500)
+}
+async function open() {
+  const mine = local()
+  if (mine) load(mine)
+  status('local', mine ? 'Saved in this browser' : 'Today’s layout')
+  let db = null
+  try { db = window.claude && window.claude.use ? await Promise.race([window.claude.use('db'), new Promise((r) => setTimeout(() => r(null), 10000))]) : null } catch (e) { db = null }
+  if (!db) return
+  try {
+    store = db.doc('layout/current')
+    const snap = await store.get()
+    const cached = snap.metadata && snap.metadata.fromCache
+    if (snap.exists) { const data = snap.data(); if (data && data.json) { load(data.json); try { localStorage.setItem(KEY, data.json) } catch (e) { /* fine */ } } }
+    if (snap.exists || !cached) { storeRead = true; status('ok', snap.exists ? 'Saved' : 'Today’s layout'); if (!snap.exists && mine) { lastSaved = ''; save() } }
+  } catch (e) { store = null }
+}
+
+/* ---------- menus ---------- */
+let menu = null
+function closeMenu() { if (menu) { menu.remove(); menu = null } }
+function openMenu(anchor, items) {
+  closeMenu()
+  menu = el('div', { class: 'menu', role: 'menu' })
+  fill(items)
+  document.body.append(menu)
+  const r = anchor.getBoundingClientRect()
+  const left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - menu.offsetWidth - 8))
+  menu.style.left = `${left}px`
+  menu.style.top = `${r.bottom + window.scrollY + 4}px`
+  const first = menu.querySelector('button:not(:disabled)'); if (first) first.focus()
+  function fill(list) {
+    menu.replaceChildren(...list.map((it) => {
+      if (it === '-') return el('hr')
+      if (it.head) return el('div', { class: 'head', text: it.head })
+      if (it.note) return el('div', { class: 'sure', text: it.note })
+      return el('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', disabled: it.off, text: it.label + (it.more ? ' ›' : ''), onclick: (e) => { e.stopPropagation(); if (it.more) { fill([{ label: '‹ Back', run: () => fill(list), stay: true }, '-', ...it.more()]); const b = menu.querySelector('button'); if (b) b.focus() } else if (it.stay) it.run(); else { closeMenu(); it.run() } } })
+    }))
+  }
+}
+document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu() })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+
+const WHO = [['', 'Everyone'], ['owner', 'The library’s owner'], ['admin', 'Admins']]
+const sure = (what, run) => [{ note: what }, { label: 'Yes, delete it', danger: true, run }]
+function places(skip) { // everywhere a section can go
+  const out = []
+  for (const t of state.tabs) for (const p of t.pages) {
+    if (p.subs.length) for (const u of p.subs) { if (u !== skip) out.push({ label: `${t.name} → ${p.name} → ${u.name}`, id: u.id }) }
+    else if (p !== skip) out.push({ label: `${t.name} → ${p.name}`, id: p.id })
+  }
+  return out
+}
+function tabMenu(t) {
+  const i = state.tabs.indexOf(t); const n = t.pages.flatMap(sectionsOf).length
+  return [
+    { label: 'Rename', run: () => { editing = t.id; render() } },
+    { label: 'Move left', off: i === 0, run: () => nudge(t.id, -1) },
+    { label: 'Move right', off: i === state.tabs.length - 1, run: () => nudge(t.id, 1) },
+    '-',
+    { label: 'Delete the tab', danger: true, more: () => sure(`Its ${t.pages.length} ${t.pages.length === 1 ? 'page goes' : 'pages go'}${n ? `, and ${n} ${n === 1 ? 'section is' : 'sections are'} put aside under “Not placed yet”` : ''}.`, () => remove(t.id)) },
+  ]
+}
+function pageMenu(p, t) {
+  const i = t.pages.indexOf(p); const n = sectionsOf(p).length
+  return [
+    { label: 'Rename', run: () => { editing = p.id; render() } },
+    { label: 'Add a subpage', run: () => addSub(p) },
+    { label: 'Move up', off: i === 0, run: () => nudge(p.id, -1) },
+    { label: 'Move down', off: i === t.pages.length - 1, run: () => nudge(p.id, 1) },
+    { label: 'Move to another tab', off: state.tabs.length < 2, more: () => state.tabs.filter((x) => x !== t).map((x) => ({ label: x.name, run: () => movePage(p.id, x.id) })) },
+    { label: 'Make it a subpage of', off: p.subs.length > 0, more: () => state.tabs.flatMap((x) => x.pages.filter((y) => y !== p).map((y) => ({ label: `${x.name} → ${y.name}`, run: () => pageUnder(p.id, y.id) }))) },
+    { label: 'Who sees it', more: () => WHO.map(([v, label]) => ({ label: (p.who === v ? '✓ ' : '') + label, run: () => change(() => { p.who = v }) })) },
+    '-',
+    { label: 'Delete the page', danger: true, more: () => sure(n ? `Its ${n} ${n === 1 ? 'section is' : 'sections are'} put aside under “Not placed yet”.` : 'It has no sections.', () => remove(p.id)) },
+  ]
+}
+function subMenu(u, p, t) {
+  const i = p.subs.indexOf(u); const n = u.sections.length
+  return [
+    { label: 'Rename', run: () => { editing = u.id; render() } },
+    { label: 'Move up', off: i === 0, run: () => nudge(u.id, -1) },
+    { label: 'Move down', off: i === p.subs.length - 1, run: () => nudge(u.id, 1) },
+    { label: 'Move under another page', more: () => state.tabs.flatMap((x) => x.pages.filter((y) => y !== p).map((y) => ({ label: `${x.name} → ${y.name}`, run: () => moveSub(u.id, y.id) }))) },
+    { label: 'Make it a page of its own', run: () => subToPage(u.id) },
+    '-',
+    { label: 'Delete the subpage', danger: true, more: () => sure(n ? `Its ${n} ${n === 1 ? 'section is' : 'sections are'} put aside under “Not placed yet”.` : 'It has no sections.', () => remove(u.id)) },
+  ]
+}
+function sectionMenu(s, node) {
+  const list = node ? node.sections : state.unplaced; const i = list.indexOf(s)
+  return [
+    { label: 'Rename', off: !node, run: () => { editing = s.id; render() } },
+    { label: 'Move earlier', off: !node || i === 0, run: () => nudge(s.id, -1) },
+    { label: 'Move later', off: !node || i === list.length - 1, run: () => nudge(s.id, 1) },
+    { label: 'Move to', more: () => [{ head: 'Pages and subpages' }, ...places(node).map((d) => ({ label: d.label, run: () => moveSection(s.id, d.id) }))] },
+    { label: 'Who sees it', off: !node, more: () => WHO.map(([v, label]) => ({ label: ((s.who || '') === v ? '✓ ' : '') + label, run: () => change(() => { s.who = v }) })) },
+    ...(node ? ['-', { label: s.was ? 'Take it off this page' : 'Delete the section', danger: true, more: () => sure(s.was ? 'It’s one of today’s sections, so it’s put aside under “Not placed yet”.' : 'It’s one you added here.', () => remove(s.id)) }] : []),
+  ]
+}
+
+/* ---------- dragging ---------- */
+function draggable(node, kind, id) {
+  node.setAttribute('draggable', 'true')
+  node.addEventListener('dragstart', (e) => { if (editing) return e.preventDefault(); drag = { kind, id }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id) } catch (x) { /* fine */ } ; e.stopPropagation(); setTimeout(() => node.classList.add('dragging'), 0) })
+  node.addEventListener('dragend', () => { drag = null; node.classList.remove('dragging'); document.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop')) })
+}
+function droppable(node, takes, onDrop) {
+  node.addEventListener('dragover', (e) => { if (drag && takes.includes(drag.kind) && drag.id !== node.dataset.id) { e.preventDefault(); e.stopPropagation(); node.classList.add('drop') } })
+  node.addEventListener('dragleave', (e) => { if (!node.contains(e.relatedTarget)) node.classList.remove('drop') })
+  node.addEventListener('drop', (e) => { if (!drag || !takes.includes(drag.kind)) return; e.preventDefault(); e.stopPropagation(); node.classList.remove('drop'); const d = drag; drag = null; onDrop(d) })
+}
+
+/* ---------- drawing ---------- */
+function nameOrEdit(item, tag, props) {
+  if (editing !== item.id) return el(tag, { ...props, text: item.name })
+  const input = el('input', { class: 'edit', id: `edit-${item.id}`, value: item.name, 'aria-label': 'Name', onkeydown: (e) => { if (e.key === 'Enter') rename(item.id, input.value); if (e.key === 'Escape') { editing = null; render() } e.stopPropagation() }, onblur: () => { if (editing === item.id) rename(item.id, input.value) }, onclick: (e) => e.stopPropagation() })
+  setTimeout(() => { input.focus(); input.select() }, 0)
+  return input
+}
+const kebab = (label, items) => el('button', { type: 'button', class: 'kebab', 'aria-label': label, 'aria-haspopup': 'menu', text: '⋯', onclick: (e) => { e.stopPropagation(); openMenu(e.currentTarget, items()) } })
+const whoBadge = (who) => (who ? el('span', { class: `who ${who}`, text: who === 'admin' ? 'Admins' : 'Owner' }) : null)
+const grip = () => el('span', { class: 'grip', 'aria-hidden': 'true', text: '⠿' })
+
+function render() {
+  const { tab, page, sub } = current()
+  // The numbers
+  const all = state.tabs.flatMap((t) => t.pages.flatMap((p) => (p.subs.length ? p.subs.map((u) => [t, p, u]) : [[t, p, null]])))
+  const sections = all.flatMap(([t, p, u]) => (u || p).sections.map((s) => [s, t, p, u]))
+  const nMoved = sections.filter(([s, t, p, u]) => moved(s, t, p, u)).length
+  const nNew = sections.filter(([s]) => !s.was).length
+  const nWidth = sections.filter(([s]) => s.was && s.was.width !== s.width).length
+  const nSubs = state.tabs.reduce((n, t) => n + t.pages.reduce((m, p) => m + p.subs.length, 0), 0)
+  const stat = (n, label, cls) => el('li', { class: cls || '' }, el('b', { text: String(n) }), ` ${label}`)
+  $('counts').replaceChildren(...[
+    stat(state.tabs.length, state.tabs.length === 1 ? 'tab' : 'tabs'),
+    stat(state.tabs.reduce((n, t) => n + t.pages.length, 0), 'pages'),
+    stat(nSubs, 'subpages'),
+    stat(sections.length, 'sections'),
+    nMoved ? stat(nMoved, 'moved', 'moved') : null,
+    nWidth ? stat(nWidth, nWidth === 1 ? 'width changed' : 'widths changed', 'moved') : null,
+    nNew ? stat(nNew, 'new', 'moved') : null,
+    state.unplaced.length ? stat(state.unplaced.length, 'not placed yet', 'attn') : null,
+  ].filter(Boolean))
+  $('undo').disabled = !history.length
+
+  // Tabs
+  $('tabs').replaceChildren(
+    ...state.tabs.map((t) => {
+      const node = el('div', { class: `tab${t === tab ? ' on' : ''}`, 'data-id': t.id },
+        grip(),
+        editing === t.id ? nameOrEdit(t, 'span') : el('button', { type: 'button', class: 'name', 'aria-current': t === tab ? 'page' : null, text: t.name, onclick: () => { sel = { tab: t.id, page: null, sub: null }; render() }, ondblclick: () => { editing = t.id; render() } }),
+        el('span', { class: 'n', text: String(t.pages.length) }),
+        kebab(`${t.name}: more`, () => tabMenu(t)),
+      )
+      draggable(node, 'tab', t.id)
+      droppable(node, ['tab', 'page'], (d) => {
+        if (d.kind === 'page') return movePage(d.id, t.id)
+        const f = find(d.id); if (!f || f.item === t) return
+        change(() => { take(f); place(state.tabs, f.item, t) })
+      })
+      return node
+    }),
+    el('div', { class: 'tab add' }, el('button', { type: 'button', text: '+ Tab', onclick: addTab })),
+  )
+
+  // Pages
+  const side = $('side'), main = $('main')
+  if (!tab) { side.replaceChildren(); main.replaceChildren(el('p', { class: 'empty', text: 'No tabs. Add one to begin.' })); return tray() }
+  const rows = tab.pages.map((p) => {
+    const row = el('div', { class: `row${p === page && !p.subs.length ? ' on' : ''}`, 'data-id': p.id },
+      grip(),
+      editing === p.id ? nameOrEdit(p, 'span') : el('button', { type: 'button', class: 'name', text: p.name, 'aria-current': p === page ? 'page' : null, onclick: () => { sel = { tab: tab.id, page: p.id, sub: null }; render() }, ondblclick: () => { editing = p.id; render() } }),
+      whoBadge(p.who),
+      el('span', { class: 'n', text: String(sectionsOf(p).length) }),
+      kebab(`${p.name}: more`, () => pageMenu(p, tab)),
+    )
+    draggable(row, 'page', p.id)
+    droppable(row, ['page', 'section', 'sub'], (d) => {
+      if (d.kind === 'page') movePage(d.id, tab.id, p.id)
+      else if (d.kind === 'section') moveSection(d.id, p.id)
+      else moveSub(d.id, p.id)
+    })
+    const subs = p.subs.length ? el('ul', { class: 'subs' }, p.subs.map((u) => {
+      const line = el('div', { class: `row${p === page && u === sub ? ' on' : ''}`, 'data-id': u.id },
+        grip(),
+        editing === u.id ? nameOrEdit(u, 'span') : el('button', { type: 'button', class: 'name', text: u.name, 'aria-current': p === page && u === sub ? 'page' : null, onclick: () => { sel = { tab: tab.id, page: p.id, sub: u.id }; render() }, ondblclick: () => { editing = u.id; render() } }),
+        el('span', { class: 'n', text: String(count(u)) }),
+        kebab(`${u.name}: more`, () => subMenu(u, p, tab)),
+      )
+      draggable(line, 'sub', u.id)
+      droppable(line, ['sub', 'section'], (d) => (d.kind === 'sub' ? moveSub(d.id, p.id, u.id) : moveSection(d.id, u.id)))
+      return el('li', null, line)
+    })) : null
+    return el('li', null, row, subs)
+  })
+  side.replaceChildren(
+    el('h2', { text: `Pages in ${tab.name}` }),
+    el('ul', { class: 'pages' }, rows),
+    el('div', { class: 'addline' },
+      el('button', { type: 'button', class: 'ghost', text: '+ Page', onclick: () => addPage(tab) }),
+      page ? el('button', { type: 'button', class: 'ghost', text: `+ Subpage of ${page.name}`, onclick: () => addSub(page) }) : null,
+    ),
+  )
+
+  // Sections
+  if (!page) { main.replaceChildren(el('p', { class: 'empty', text: 'This tab has no pages yet. Add one, or drag a page onto the tab.' })); return tray() }
+  const node = sub || page
+  const cards = node.sections.map((s) => {
+    const was = moved(s, tab, page, sub)
+    const card = el('article', { class: `card ${s.width}`, 'data-id': s.id },
+      grip(),
+      editing === s.id ? nameOrEdit(s, 'span') : el('h3', { text: s.name, ondblclick: () => { editing = s.id; render() } }),
+      kebab(`${s.name}: more`, () => sectionMenu(s, node)),
+      was ? el('p', { class: 'was', text: `Was in ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`] || 'another place'}` }) : null,
+      !s.was ? el('p', { class: 'new', text: 'New: not in the app today' }) : null,
+      el('div', { class: 'skeleton', 'aria-hidden': 'true' }, el('i'), el('i')),
+      el('div', { class: 'foot' },
+        el('div', { class: 'seg', role: 'group', 'aria-label': `Width of ${s.name}` },
+          ...['half', 'full'].map((w) => el('button', { type: 'button', 'aria-pressed': String(s.width === w), text: w === 'half' ? 'Half' : 'Full', onclick: () => { if (s.width !== w) change(() => { s.width = w }) } })),
+        ),
+        whoBadge(s.who !== page.who ? s.who : ''),
+      ),
+    )
+    draggable(card, 'section', s.id)
+    droppable(card, ['section'], (d) => moveSection(d.id, node.id, s.id))
+    return card
+  })
+  const grid = el('div', { class: 'grid' }, cards.length ? cards : el('p', { class: 'empty', text: 'Nothing here yet. Drag a section in, or use a section’s ⋯ menu and “Move to”.' }))
+  droppable(grid, ['section'], (d) => moveSection(d.id, node.id))
+  main.replaceChildren(
+    el('div', { class: 'crumb' },
+      el('h2', { text: sub ? sub.name : page.name }),
+      el('span', { class: 'path', text: sub ? `${tab.name} → ${page.name}` : tab.name }),
+      whoBadge(page.who),
+    ),
+    el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Double-click a name to change it.' }),
+    grid,
+    el('div', { class: 'addline' }, el('button', { type: 'button', class: 'ghost', text: '+ Section', onclick: () => addSection(node) })),
+  )
+  tray()
+}
+function tray() {
+  const after = $('after')
+  const keep = after.querySelector('textarea.copy')
+  const parts = []
+  if (state.unplaced.length) {
+    parts.push(el('div', { class: 'tray' },
+      el('h2', { text: 'Not placed yet' }),
+      el('p', { text: 'Sections whose page was deleted. Drag each to a page on the left, or use its ⋯ menu, so nothing in the app is left without a home.' }),
+      el('ul', null, state.unplaced.map((s) => {
+        const li = el('li', { 'data-id': s.id }, grip(), el('span', { class: 't', text: `${s.name}${s.was ? ` (was in ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`] || 'another place'})` : ''}` }), kebab(`${s.name}: more`, () => sectionMenu(s, null)))
+        draggable(li, 'section', s.id)
+        return li
+      })),
+    ))
+  }
+  after.replaceChildren(...parts, ...(keep ? [keep] : []))
+}
+
+/* ---------- the result as text ---------- */
+function outline() {
+  const lines = []
+  const sec = (s, t, p, u, pad) => {
+    const notes = [s.width === 'full' ? 'full width' : 'half width']
+    if (!s.was) notes.push('NEW')
+    else {
+      if (moved(s, t, p, u)) notes.push(`moved from ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`]}`)
+      if (s.was.name !== s.name) notes.push(`renamed from “${s.was.name}”`)
+      if (s.was.width !== s.width) notes.push(`was ${s.was.width} width`)
+    }
+    if (s.who) notes.push(s.who === 'admin' ? 'admins only' : 'owner only')
+    lines.push(`${pad}- ${s.name} [${notes.join('; ')}]`)
+  }
+  for (const t of state.tabs) {
+    lines.push(`# ${t.name}`)
+    for (const p of t.pages) {
+      lines.push(`  ${p.name}${p.who ? ` (${p.who === 'admin' ? 'admins' : 'owner'})` : ''}`)
+      if (p.subs.length) for (const u of p.subs) { lines.push(`    ${u.name}`); u.sections.forEach((s) => sec(s, t, p, u, '      ')) }
+      else p.sections.forEach((s) => sec(s, t, p, null, '    '))
+    }
+    lines.push('')
+  }
+  if (state.unplaced.length) { lines.push('# NOT PLACED YET'); state.unplaced.forEach((s) => lines.push(`  - ${s.name}`)) }
+  return lines.join('\n')
+}
+
+$('undo').addEventListener('click', undo)
+$('copy').addEventListener('click', async () => {
+  const text = outline()
+  try { await navigator.clipboard.writeText(text); const b = $('copy'); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy as text' }, 1600) }
+  catch (e) {
+    // The clipboard was refused: show it to copy by hand.
+    const area = el('textarea', { class: 'copy', readonly: true, 'aria-label': 'The layout as text', id: 'copy-text' }); area.value = text
+    const old = $('after').querySelector('textarea.copy'); if (old) old.remove()
+    $('after').append(area); area.focus(); area.select()
+  }
+})
+$('reset').addEventListener('click', (e) => {
+  e.stopPropagation()
+  openMenu(e.currentTarget, sure('Everything goes back to how the app is today. Undo brings your layout back.', () => change(() => { state = JSON.parse(START); sel = { tab: state.tabs[0].id, page: null, sub: null } })))
+})
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !editing && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo() } })
+
+render()
+open()
+</script>
+</body>
+</html>
