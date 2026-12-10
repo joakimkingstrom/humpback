@@ -249,15 +249,19 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
 
 /** The own library's card: bringing over everyone's ratings and play counts from a Plex
  * server's library (the same music, as Humpback last synced it). */
-function FromPlex() {
+/** Bringing ratings, play counts and playlists over from a Plex server. `alone`: by itself (in
+ * Get started), not under the music folder's own choices; then it says so when there's no
+ * Plex server to bring anything from. */
+export function FromPlex({ alone = false }: { alone?: boolean }) {
   const servers = useAdminServers()
   const bring = useImportFromPlex()
   const plex = servers.data?.filter((s) => s.machine_identifier !== 'own') ?? []
-  if (plex.length === 0) return null
+  if (plex.length === 0)
+    return alone ? <p className="text-sm text-muted">Connect the Plex server your music was on first: it then shows here.</p> : null
   const got = bring.data
   return (
-    <div className="space-y-2 border-t border-border pt-4 text-sm">
-      <p className="font-medium">Bring over from Plex</p>
+    <div className={alone ? 'space-y-2 text-sm' : 'space-y-2 border-t border-border pt-4 text-sm'}>
+      {!alone && <p className="font-medium">Bring over from Plex</p>}
       <p className="text-muted">
         Everyone&rsquo;s ratings, play counts and playlists from a Plex library with the same music. Tracks are matched by their files, or
         by artist, album and title. Ratings and play counts are as Plex was last synced; playlists are read from Plex now, with the tracks
@@ -326,7 +330,7 @@ function ConnectPlex() {
   )
 }
 
-function AvailableServers() {
+export function AvailableServers() {
   const me = useMe().data
   const available = useAvailableServers()
   const connect = useConnectServer()

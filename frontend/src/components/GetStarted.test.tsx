@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GetStarted } from './GetStarted'
@@ -7,15 +7,19 @@ import { closeGetStarted, openGetStarted } from '../getStarted'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let servers: unknown[]
+let me: unknown
 
 beforeEach(() => {
   sessionStorage.clear()
   servers = []
+  me = { is_admin: false, plex: true }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
       if (url.pathname === '/api/servers') return json(servers)
+      if (url.pathname === '/api/auth/me') return json(me)
+      if (url.pathname === '/api/own-library') return json({ folder: null, cover_px: 1000 })
       return json([])
     }),
   )
@@ -47,6 +51,42 @@ it('asks a new person to connect a server and pick its library, once a visit', a
   // A library page's button opens it again.
   act(() => openGetStarted())
   expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
+})
+
+it('is a run of steps, each one skippable: an admin has them all', async () => {
+  me = { is_admin: true, plex: false }
+  show()
+  const steps = () => screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)
+  expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
+  await waitFor(() =>
+    expect(steps()).toEqual(['1. Your music', '2. Bring it with you', '3. Your history', '4. The analysis', '5. Off you go']),
+  )
+  expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+
+  // Bringing things over is for a music folder's library: none yet, so it says so.
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
+  expect(screen.getByText(/set the folder up in the first step/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByRole('button', { name: '1. Your music' }).getAttribute('aria-current')).toBe('step')
+
+  // Straight to the end, where Done closes it.
+  fireEvent.click(screen.getByRole('button', { name: '5. Off you go' }))
+  expect(screen.getByText('Where things are')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('has only their own steps for someone who isn’t an admin', async () => {
+  show()
+  expect(await screen.findByRole('dialog', { name: 'Get started' })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)).toEqual([
+    '1. Your music',
+    '2. Your history',
+    '3. Off you go',
+  ])
 })
 
 it('leaves people with a library alone', async () => {

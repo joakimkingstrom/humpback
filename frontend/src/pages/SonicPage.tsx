@@ -93,7 +93,7 @@ const JOBS = [
  * gets the quick level first, how many tracks at once; and how many tracks are at each level.
  * The worker writes the choices beside the analyser's results, where it looks before each
  * round, with the most played tracks to do first. */
-function Analyser() {
+export function Analyser() {
   const found = useAnalyser(true)
   const choose = useChooseAnalyser()
   if (found.isPending) return null

@@ -1,56 +1,172 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { useServers } from '../api/hooks'
+import { useMe, useServers } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked } from '../getStarted'
-import { ServersPage } from '../pages/ServersPage'
+import { AvailableServers, FromPlex, ServersPage } from '../pages/ServersPage'
 import { Dialog } from './Dialog'
-import { Button, Notice } from './ui'
+import { pillClass } from './looks'
+import { TourButtons } from './Tour'
+import { Button, Card, Notice, Spinner } from './ui'
 
 /**
- * Get started: until someone has a Plex server connected with a music library picked, a window
- * asks them to, with the same choices as Settings (connect a server, tick its music
- * libraries). It opens by itself once a visit (Later puts it off till the next), and from the
- * library pages' "Get started" button.
+ * Get started: a short run of steps for a new Humpback, each one skippable and all of them
+ * in Settings afterwards. Where your music is; what to bring with you from Plex; your
+ * listening history from Last.fm or ListenBrainz; how the sound is analysed; and where to go
+ * from there. The order matters: the analysis starts with what's played most, so the history
+ * comes before it.
+ *
+ * It opens by itself, once a visit, until there's a library (Later puts it off till the next
+ * visit), and from the library pages' "Get started" button. Someone who isn't an admin has
+ * only the steps that are theirs: the library, where there's a Plex server of their own to
+ * connect, and their history.
  */
 
 const LATER = 'humpback-get-started-later'
 
+// (Loaded when their step is opened: they're parts of Settings pages.)
+const LastFmImportCard = lazy(() => import('../pages/ListeningSettingsPage').then((m) => ({ default: m.LastFmImportCard })))
+const ListenBrainzImportCard = lazy(() => import('../pages/ListeningSettingsPage').then((m) => ({ default: m.ListenBrainzImportCard })))
+const Analyser = lazy(() => import('../pages/SonicPage').then((m) => ({ default: m.Analyser })))
+
+type Step = { id: string; name: string; about: string; body: ReactNode }
+
+function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
+  const all: (Step | false)[] = [
+    {
+      id: 'music',
+      name: 'Your music',
+      about: admin
+        ? 'Point Humpback at your music folder, or connect a Plex server and pick its music library: everything works from that.'
+        : 'Connect a Plex server and pick its music library: everything works from that.',
+      body: (
+        <>
+          <ServersPage bare />
+          {ready && <Notice>Your library is being read now: it fills in as it goes.</Notice>}
+        </>
+      ),
+    },
+    admin && {
+      id: 'bring',
+      name: 'Bring it with you',
+      about: 'Coming from Plex? Everyone’s ratings, play counts and playlists can come over to the music folder’s library.',
+      body: own ? (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Card title="Your Plex servers">
+            <AvailableServers />
+          </Card>
+          <Card title="Bring over from Plex">
+            <FromPlex alone />
+          </Card>
+        </div>
+      ) : (
+        <Notice>This is for a library read from a music folder: set the folder up in the first step, and come back here.</Notice>
+      ),
+    },
+    {
+      id: 'history',
+      name: 'Your history',
+      about:
+        'What you’ve played before, from Last.fm or ListenBrainz: for your stats, and for the analysis to start with what you play most.',
+      body: (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <LastFmImportCard isAdmin={admin} />
+          <ListenBrainzImportCard />
+        </div>
+      ),
+    },
+    admin && {
+      id: 'analysis',
+      name: 'The analysis',
+      about:
+        'Humpback’s analyser listens to every track, for the DJs, the radios and what sounds alike. It’s a container of its own (started with the sonic profile), and takes its time: a quick pass first gets it useful soonest.',
+      body: <Analyser />,
+    },
+    {
+      id: 'done',
+      name: 'Off you go',
+      about: 'That’s the setting up. All of it is in Settings too, whenever you want to change it.',
+      body: (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Card title="Where things are">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+              <li>Your music and Plex servers: Settings → Servers.</li>
+              <li>Your history, in and out: Settings → Export &amp; import.</li>
+              {admin && <li>The analysis, and teaching the dials your ear: Settings → Sonic analysis.</li>}
+              <li>Other apps (Symfonium, Feishin and the like), and passkeys: your profile.</li>
+            </ul>
+          </Card>
+          <TourButtons />
+        </div>
+      ),
+    },
+  ]
+  return all.filter((s): s is Step => Boolean(s))
+}
+
 export function GetStarted() {
   const servers = useServers()
+  const me = useMe()
   const { pathname } = useLocation()
   const asked = useGetStartedAsked()
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
+  const own = Boolean(servers.data?.some((s) => s.kind === 'own'))
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
   // Open by itself once the servers are known and none has a library (unless put off this
   // visit; not on Settings, where the same choices are), or when asked; then it stays open,
-  // saying so when a library's picked, till it's closed.
+  // through its steps, till it's closed.
   const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(0)
   const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings' && !later)
   if (wanted && !open) setOpen(true)
   if (!open) return null
-  const done = ready
+  const all = steps(Boolean(me.data?.is_admin), ready, own)
+  const step = all[Math.min(at, all.length - 1)]
+  const last = step === all[all.length - 1]
   const close = () => {
     closeGetStarted()
     setOpen(false)
+    setAt(0)
     if (!ready) {
       sessionStorage.setItem(LATER, '1')
       setLater(true)
     }
   }
   return (
-    <Dialog
-      title="Get started"
-      subtitle="Point Humpback at your music folder, or connect a Plex server and pick its music library: everything works from that."
-      onClose={close}
-      panelClassName="max-h-[90dvh] w-full max-w-4xl"
-    >
+    <Dialog title="Get started" subtitle={step.about} onClose={close} panelClassName="max-h-[90dvh] w-full max-w-4xl">
       <div className="space-y-4">
-        <ServersPage bare />
-        {done && <Notice>All set. Your library is being read now: it fills in as it goes.</Notice>}
-        <div className="flex justify-end">
-          <Button variant={done ? 'primary' : 'ghost'} onClick={close}>
-            {done ? 'Done' : 'Later'}
-          </Button>
+        <ol className="flex flex-wrap gap-2 text-sm" aria-label="The steps">
+          {all.map((s, i) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                aria-current={s === step ? 'step' : undefined}
+                onClick={() => setAt(i)}
+                className={pillClass(s === step ? 'accent' : 'plain', 'md')}
+              >
+                {i + 1}. {s.name}
+              </button>
+            </li>
+          ))}
+        </ol>
+        <Suspense fallback={<Spinner />}>{step.body}</Suspense>
+        <div className="flex flex-wrap justify-between gap-2">
+          <span>{at > 0 && <Button onClick={() => setAt(at - 1)}>Back</Button>}</span>
+          <span className="flex gap-2">
+            {!ready && !last && (
+              <Button variant="ghost" onClick={close}>
+                Later
+              </Button>
+            )}
+            {last ? (
+              <Button variant="primary" onClick={close}>
+                Done
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => setAt(at + 1)}>
+                Next
+              </Button>
+            )}
+          </span>
         </div>
       </div>
     </Dialog>
