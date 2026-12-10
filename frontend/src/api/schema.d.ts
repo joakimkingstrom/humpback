@@ -17086,6 +17086,16 @@ export interface components {
              * @description Why the last look at it failed, if it did.
              */
             problem: string | null;
+            /**
+             * Analysed
+             * @description Its tracks whose sound analysis is here too.
+             */
+            analysed: number;
+            /**
+             * Analysis Note
+             * @description Why none of its analysis is here, if so.
+             */
+            analysis_note: string | null;
         };
         /** SharingAddress */
         SharingAddress: {

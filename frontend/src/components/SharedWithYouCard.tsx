@@ -15,6 +15,13 @@ function about(library: SharedLibrary): string {
   return `${formatCount(library.tracks)} tracks on ${formatCount(library.albums)} albums${own} · checked ${formatRelative(library.synced_at)}`
 }
 
+/** Whether its tracks are in what goes by sound here (radios, the bridge, sounds like). */
+function sound(library: SharedLibrary): string | null {
+  if (library.analysis_note) return library.analysis_note
+  if (!library.synced_at || library.analysed === 0) return null
+  return `${formatCount(library.analysed)} with their sound analysed: they’re in your radios and what sounds alike.`
+}
+
 /** Profile: libraries that servers paired with this one share with the person. Nothing
  * while there are none: an offer shows here when another server's admin names them. */
 export function SharedWithYouCard() {
@@ -50,6 +57,7 @@ export function SharedWithYouCard() {
               <span className={`block text-xs ${library.accepted && library.problem ? 'text-danger' : 'text-muted'}`}>
                 {about(library)}
               </span>
+              {library.accepted && sound(library) && <span className="block text-xs text-muted">{sound(library)}</span>}
             </span>
             {library.accepted ? (
               <Button

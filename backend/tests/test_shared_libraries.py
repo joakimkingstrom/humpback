@@ -5,25 +5,33 @@ doubles, who sees it, playing straight from Away)."""
 
 from __future__ import annotations
 
+import base64
 import json
+import shutil
+import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from humpback import sonic_file
 from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import Peer, PeerGrant
-from humpback.federation import serving, shared, signing
+from humpback.db.models import Peer, PeerGrant, TrackAnalysis
+from humpback.federation import analysis, serving, shared, signing
 from humpback.federation.signing import key_id
+from humpback.player.own_ears import OwnEars
 from tests.fakes import CSRF, FakePlex, client_for, sign_in
 from tests.test_federation import URL, Away
 from tests.test_files import picture_bytes
 from tests.test_own_library import folder  # noqa: F401 - a fixture
 from tests.test_own_playing import PLAYER, _keys, _library
+from tests.test_sonic_file import SCHEMA
 
 pytestmark = pytest.mark.db
 MINE = "/api/shared-libraries"
@@ -232,6 +240,10 @@ class Library:
         plex.router.get(url__startswith=f"{at}/federation/catalogue").mock(side_effect=self._page)
         plex.router.post(f"{at}/federation/stream").mock(side_effect=self._link)
         plex.router.get(f"{at}/federation/picture/{COVER}").mock(side_effect=self._picture)
+        # (Nothing of its is analysed, unless a test says so: `_with_analysis`.)
+        plex.router.get(url__startswith=f"{at}/federation/analysis").mock(
+            return_value=httpx.Response(200, json={"version": 0, "items": []})
+        )
 
     def _shares(self, request: httpx.Request) -> httpx.Response:
         assert self.away.home is not None
@@ -462,3 +474,233 @@ async def test_a_server_with_no_music_of_its_own_can_have_a_friends(
     (has,) = (await owner.get(MINE)).json()["libraries"]
     assert has["doubles"] == 0
     assert (await owner.get(URL)).json()["has_library"] is False
+
+
+# --- the sound analysis comes with it -------------------------------------------------------
+
+
+@pytest.fixture
+def sonic_dir() -> Iterator[Path]:
+    """DATA_DIR/sonic, empty before and after (the numbers kept there outlive a test)."""
+    kept = get_settings().data_dir / "sonic"
+    shutil.rmtree(kept, ignore_errors=True)
+    sonic_file._load.cache_clear()
+    yield kept
+    shutil.rmtree(kept, ignore_errors=True)
+    sonic_file._load.cache_clear()
+
+
+def _results(path: Path, sounds: dict[str, list[float]], version: int = 1) -> None:
+    """A results file with these files analysed (by their paths)."""
+    path.unlink(missing_ok=True)
+    db = sqlite3.connect(path)
+    db.executescript(SCHEMA)
+    for n, (file, numbers) in enumerate(sounds.items()):
+        audio = f"flac-md5:{n:032x}"
+        db.execute(
+            "INSERT INTO tracks (audio_id, duration_s, sample_rate, channels, codec,"
+            " analysis_version, analysed_at) VALUES (?, 240, 44100, 2, 'flac', ?, '')",
+            (audio, version),
+        )
+        db.execute("INSERT INTO files VALUES (?, 1, 1, ?)", (file, audio))
+        db.execute("INSERT INTO measures VALUES (?, 'loudness_lufs', ?, NULL)", (audio, -9.5))
+        db.execute("INSERT INTO styles VALUES (?, 'Rock---Indie', 0.8)", (audio,))
+        for kind in ("effnet_track", "effnet", "clap"):
+            data = np.asarray(numbers, dtype="<f2").tobytes()
+            db.execute("INSERT INTO vectors VALUES (?, ?, 'm', 4, 1, ?)", (audio, kind, data))
+    db.commit()
+    db.close()
+
+
+async def _analysed(path: Path) -> dict[int, int]:
+    async with get_sessionmaker()() as db:
+        return await sonic_file.read(db, path, get_settings().data_dir)
+
+
+async def test_the_analysis_is_given_with_a_shared_library(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    tmp_path: Path,
+    sonic_dir: Path,
+) -> None:
+    owner, _, sid = await _library(app, plex, folder)
+    keys = await _keys(sid)
+    karma = str(folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
+    first = str(folder / "Portishead" / "Dummy" / "01 Mysterons.flac")
+    _results(tmp_path / "sonic.db", {karma: [1, 0, 0, 0], first: [0, 1, 0, 0]}, version=3)
+    assert (await _analysed(tmp_path / "sonic.db"))[sid] == 2
+    away, peer = await _pair(owner, plex)
+    await owner.post(f"{URL}/pairings/{peer}/grants", json={"person": "anna"}, headers=CSRF)
+
+    # For the person it's shared with: which tracks are analysed, by which version.
+    assert (await _get(away, "/federation/analysis", "", "bob")).status_code == 403
+    said = (await _get(away, "/federation/analysis", "", "anna")).json()
+    assert said["version"] == 3
+    assert sorted(key for key, _ in said["items"]) == sorted(
+        [keys["Karma Police"], keys["Mysterons"]]
+    )
+    after = min(key for key, _ in said["items"])
+    more = (await _get(away, "/federation/analysis", f"after={after}", "anna")).json()
+    assert len(more["items"]) == 1
+
+    # And those tracks' measurements, styles and the numbers they're compared by.
+    wanted = f"keys={keys['Karma Police']},{keys['Glory Box']}"
+    (item,) = (await _get(away, "/federation/analysis", wanted, "anna")).json()["items"]
+    assert item["key"] == keys["Karma Police"] and item["audio_id"].startswith("flac-md5:")
+    assert item["measures"] == {"loudness_lufs": -9.5}
+    assert item["styles"] == [["Rock---Indie", 0.8]]
+    assert sorted(item["numbers"]) == ["clap", "effnet_track"]  # (not the classifiers' set)
+    numbers = np.frombuffer(base64.b64decode(item["numbers"]["effnet_track"]), dtype="<f2")
+    assert numbers.tolist() == [1, 0, 0, 0]
+
+
+def _f2(numbers: list[float]) -> str:
+    return base64.b64encode(np.asarray(numbers, dtype="<f2").tobytes()).decode()
+
+
+def _with_analysis(library: Library, plex: FakePlex) -> dict[str, Any]:
+    """Away's analysis of its tracks: Airbag and Everything… sound alike, Human Behaviour
+    doesn't; Karma Police (which the app has itself) is analysed there too."""
+    sounds = {30: [0, 0, 0, 1], 31: [1, 0, 0, 0], 32: [0.9, 0.1, 0, 0], 33: [0, 0, 1, 0]}
+    state: dict[str, Any] = {"version": 1, "asked": [], "sounds": sounds}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert library.away.home is not None
+        library.away._read(request, library.away.home)
+        params = request.url.params
+        if "keys" in params:
+            wanted = [int(key) for key in params["keys"].split(",")]
+            state["asked"].append(wanted)
+            items: list[Any] = [
+                {
+                    "key": key,
+                    "audio_id": f"away:{key}",
+                    "measures": {"loudness_lufs": -8.0, "key": "C major", "nan": float("inf")},
+                    "styles": [["Rock---Art Rock", 0.7]],
+                    "numbers": {"effnet_track": _f2(sounds[key]), "clap": _f2(sounds[key])},
+                }
+                for key in wanted
+                if key in sounds
+            ]
+            return httpx.Response(200, content=json.dumps({"version": 1, "items": items}))
+        after = int(params.get("after", 0))
+        listed = [[key, f"away:{key}"] for key in sorted(sounds) if key > after][:2]
+        return httpx.Response(200, json={"version": state["version"], "items": listed})
+
+    plex.router.get(url__startswith=f"{library.away.address}/federation/analysis").mock(
+        side_effect=answer
+    )
+    return state
+
+
+async def test_a_friends_tracks_join_what_goes_by_sound(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+    tmp_path: Path,
+    sonic_dir: Path,
+) -> None:
+    owner, mine, sid = await _library(app, plex, folder)
+    friend, _ = await sign_in(app, plex, "friend-token")
+    away, peer = await _pair(owner, plex)
+    library = Library(away, plex)
+    theirs = _with_analysis(library, plex)
+    await library.changed()
+    (offer,) = (await owner.get(MINE)).json()["libraries"]
+    await owner.post(f"{MINE}/{offer['id']}/accept", headers=CSRF)
+    await _job(peer)
+
+    # The tracks played from Away have Away's analysis here; the one we have ourselves doesn't.
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert (has["analysed"], has["analysis_note"]) == (3, None)
+    assert theirs["asked"] == [[31, 32, 33]]
+    keys = await _keys(sid)
+    async with get_sessionmaker()() as db:
+        rows = {
+            row.rating_key: row
+            for row in await db.scalars(select(TrackAnalysis).where(TrackAnalysis.server_id == sid))
+        }
+    assert set(rows) == {
+        keys["Airbag"],
+        keys["Everything in Its Right Place"],
+        keys["Human Behaviour"],
+    }
+    airbag = rows[keys["Airbag"]]
+    assert airbag.audio_id == "away:31"
+    assert airbag.measures == {"loudness_lufs": -8.0, "key": "C major"}  # (no infinities)
+    assert airbag.styles == [["Rock---Art Rock", 0.7]]
+
+    # Copied in with our own numbers (there are none here: it works without an analyser),
+    # they answer what sounds alike, across what's Away's.
+    assert await _analysed(tmp_path / "none.db") == {}
+    async with get_sessionmaker()() as db:
+        data_dir = get_settings().data_dir
+        near = await sonic_file.sounds_like(db, data_dir, sid, keys["Airbag"], "effnet_track", 5)
+        assert near[0][0] == keys["Everything in Its Right Place"]
+        me = (await owner.get("/api/auth/me")).json()["id"]
+        other = (await friend.get("/api/auth/me")).json()["id"]
+        # The DJs' ears answer only with what the listener can see.
+        assert keys["Everything in Its Right Place"] in await OwnEars(
+            db, data_dir, sid, me
+        ).nearest(keys["Airbag"])
+        assert await OwnEars(db, data_dir, sid, other).nearest(keys["Airbag"]) == []
+    shown = await owner.get(f"/api/servers/{mine}/sonic/tracks/{keys['Airbag']}/sounds-like")
+    if shown.status_code == 200:
+        assert shown.json()[0]["rating_key"] == keys["Everything in Its Right Place"]
+
+    # Nothing new at Away: nothing asked for again. A track that goes takes its analysis.
+    await _job(peer)
+    assert theirs["asked"] == [[31, 32, 33]]
+    library.version = "v2"
+    library.tracks = [t for t in library.tracks if t["key"] != 33]
+    del theirs["sounds"][33]
+    await _job(peer)
+    async with get_sessionmaker()() as db:
+        left = set(
+            await db.scalars(select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == sid))
+        )
+    assert left == {keys["Airbag"], keys["Everything in Its Right Place"]}
+    assert sonic_file.peer_has(sonic_file.peer_file(get_settings().data_dir, peer)) == {
+        "effnet_track": {"away:31", "away:32"},
+        "clap": {"away:31", "away:32"},
+    }
+
+    # Our own music analysed by another version than Away's: Away's numbers aren't kept.
+    karma = str(folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
+    _results(tmp_path / "sonic.db", {karma: [0, 0, 0, 1]}, version=2)
+    assert (await _analysed(tmp_path / "sonic.db"))[sid] == 1
+    await _job(peer)
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert has["analysed"] == 0 and "another version" in has["analysis_note"]
+    async with get_sessionmaker()() as db:
+        left = set(
+            await db.scalars(select(TrackAnalysis.rating_key).where(TrackAnalysis.server_id == sid))
+        )
+    assert left == {keys["Karma Police"]}  # (our own, from our own file)
+    # The same version: taken again.
+    theirs["version"] = 2
+    await _job(peer)
+    (has,) = (await owner.get(MINE)).json()["libraries"]
+    assert (has["analysed"], has["analysis_note"]) == (2, None)
+    # ...and our own look at our own file leaves Away's alone.
+    assert (await _analysed(tmp_path / "sonic.db"))[sid] == 1
+    async with get_sessionmaker()() as db:
+        assert (
+            await db.scalar(
+                select(func.count())
+                .select_from(TrackAnalysis)
+                .where(TrackAnalysis.server_id == sid)
+            )
+        ) == 3
+        near = await sonic_file.sounds_like(
+            db, get_settings().data_dir, sid, keys["Airbag"], "effnet_track", 5
+        )
+    assert [key for key, _ in near] == [keys["Everything in Its Right Place"], keys["Karma Police"]]
+
+    # The pairing ended: its numbers go at the worker's next look.
+    plex.router.delete(f"{away.address}/federation/pairing").mock(side_effect=away._signed)
+    await owner.delete(f"{URL}/pairings/{peer}", headers=CSRF)
+    async with get_sessionmaker()() as db:
+        await analysis.tidy(db, get_settings().data_dir)
+    assert sonic_file.peer_files(get_settings().data_dir) == []

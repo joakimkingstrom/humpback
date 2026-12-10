@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import functools
+import hashlib
 import json
 import logging
 import math
@@ -38,6 +39,8 @@ STYLES_KEPT = 5
 CHUNK = 500
 # The results file's layout this can read (its `meta.format`).
 FORMAT = 1
+# The library section of what paired servers share (humpback.federation.shared.SECTION).
+SHARED_SECTION = "shared"
 
 
 class Unreadable(Exception):
@@ -84,53 +87,208 @@ def _current(data_dir: Path) -> dict[str, Any] | None:
     return found if isinstance(found, dict) else None
 
 
-def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
-    """Copy each kind's numbers out of the results file, one row a track, unless it's been
-    done since the file last changed. Returns how many tracks each kind has."""
-    stamp = changed(path)
+# --- numbers a paired server gave for the tracks it shares (humpback.federation.analysis) --
+#
+# One file a pairing, DATA_DIR/sonic/peers/<pairing>.db: the results file's `meta` and
+# `vectors` tables and nothing else, so it's read as the results file is.
+
+PEER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vectors (audio_id TEXT NOT NULL, kind TEXT NOT NULL,
+    model TEXT NOT NULL, dims INTEGER NOT NULL, rows INTEGER NOT NULL, data BLOB NOT NULL,
+    PRIMARY KEY (audio_id, kind));
+"""
+
+
+def peer_file(data_dir: Path, peer_id: int) -> Path:
+    return _folder(data_dir) / "peers" / f"{peer_id}.db"
+
+
+def peer_files(data_dir: Path) -> list[Path]:
+    try:
+        return sorted((_folder(data_dir) / "peers").glob("*.db"))
+    except OSError:
+        return []
+
+
+def peer_version(path: Path) -> int | None:
+    """Which version of the analysis a pairing's numbers were made by; None: it has none."""
+    try:
+        db = _open(path)
+    except Unreadable:
+        return None
+    try:
+        found = db.execute("SELECT value FROM meta WHERE key = 'analysis_version'").fetchone()
+        return int(found[0]) if found else None
+    except sqlite3.Error, ValueError:
+        return None
+    finally:
+        db.close()
+
+
+def peer_has(path: Path) -> dict[str, set[str]]:
+    """The audio ids a pairing's file has numbers for, by kind."""
+    out: dict[str, set[str]] = {}
+    try:
+        db = _open(path)
+    except Unreadable:
+        return out
+    try:
+        for audio_id, kind in db.execute("SELECT audio_id, kind FROM vectors"):
+            out.setdefault(kind, set()).add(audio_id)
+    except sqlite3.Error:
+        pass
+    finally:
+        db.close()
+    return out
+
+
+def peer_write(path: Path, version: int, rows: list[tuple[str, str, bytes]]) -> None:
+    """Add tracks' numbers (audio id, kind, 16-bit floats) to a pairing's file, made if it
+    isn't there. Numbers from another version of the analysis than the file's replace it all."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        db.executescript(PEER_SCHEMA)
+        before = db.execute("SELECT value FROM meta WHERE key = 'analysis_version'").fetchone()
+        if before is not None and int(before[0]) != version:
+            db.execute("DELETE FROM vectors")
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('format', ?)", (str(FORMAT),))
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('analysis_version', ?)", (str(version),))
+        db.executemany(
+            "INSERT OR REPLACE INTO vectors VALUES (?, ?, 'shared', ?, 1, ?)",
+            [(audio_id, kind, len(data) // 2, data) for audio_id, kind, data in rows],
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def peer_keep(path: Path, audio_ids: set[str]) -> None:
+    """Take out of a pairing's file the numbers of tracks it no longer shares (the file is
+    left alone, and so not copied out again, when there are none)."""
+    have = set().union(*peer_has(path).values()) if path.exists() else set()
+    gone = sorted(have - audio_ids)
+    if not gone:
+        return
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        for start in range(0, len(gone), 500):
+            part = gone[start : start + 500]
+            db.execute(
+                f"DELETE FROM vectors WHERE audio_id IN ({','.join('?' * len(part))})",  # noqa: S608
+                part,
+            )
+        db.commit()
+    finally:
+        db.close()
+
+
+def raw(data_dir: Path, kind: str, audio_ids: list[str]) -> dict[str, bytes]:
+    """These tracks' numbers of one kind as they're kept (little-endian 16-bit floats), to
+    hand to a paired server; a track that has none is left out."""
     current = _current(data_dir)
-    if stamp is None:
+    if not current or kind not in current.get("kinds", {}):
         return {}
+    try:
+        _ids, index, matrix = _load(str(_folder(data_dir)), current["name"], kind)
+    except OSError, ValueError:
+        return {}
+    return {
+        audio_id: np.asarray(matrix[index[audio_id]], dtype="<f2").tobytes()
+        for audio_id in audio_ids
+        if audio_id in index
+    }
+
+
+def export_vectors(path: Path, data_dir: Path) -> dict[str, int]:
+    """Copy each kind's numbers out of the results file, and out of what paired servers gave
+    for the tracks they share, one row a track, unless it's been done since any of them last
+    changed. Returns how many tracks each kind has."""
+    own = changed(path)
+    peers = peer_files(data_dir)
+    current = _current(data_dir)
+    if own is None and not peers:
+        return {}
+    # (With nothing from paired servers, exactly as it was before there could be.)
+    stamp: Any = own if not peers else [own, [[file.name, changed(file)] for file in peers]]
     if current and current.get("stamp") == stamp:
         return dict(current["kinds"])
     folder = _folder(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    name = f"{int(stamp * 1000)}"
+    if peers or own is None:
+        name = hashlib.sha256(json.dumps(stamp).encode()).hexdigest()[:16]
+    else:
+        name = f"{int(own * 1000)}"
+    sources = ([path] if own is not None else []) + peers
     kinds: dict[str, int] = {}
-    db = _open(path)
-    try:
-        for kind in KINDS:
-            # (Each statement on its own: the file is never held for long.)
-            count, dims = db.execute(
-                "SELECT count(*), max(dims) FROM vectors WHERE kind = ? AND rows = 1", (kind,)
-            ).fetchone()
-            if not count:
+    for kind in KINDS:
+        # Which tracks each file brings: ours first, and a track once.
+        dims: int | None = None
+        seen: set[str] = set()
+        brings: list[tuple[Path, set[str]]] = []
+        for source in sources:
+            try:
+                db = _open(source)
+            except Unreadable:
+                if source == path:
+                    raise
+                continue  # (a paired server's numbers that can't be read are left out)
+            try:
+                # (Each statement on its own: the file is never held for long.)
+                if dims is None:
+                    (dims,) = db.execute(
+                        "SELECT max(dims) FROM vectors WHERE kind = ? AND rows = 1", (kind,)
+                    ).fetchone()
+                if dims is None:
+                    continue
+                ids = {
+                    audio_id
+                    for (audio_id,) in db.execute(
+                        "SELECT audio_id FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?",
+                        (kind, dims),
+                    )
+                } - seen
+            except sqlite3.Error as exc:
+                if source == path:
+                    raise Unreadable("unreadable") from exc
                 continue
-            matrix = np.lib.format.open_memmap(
-                folder / f"{kind}-{name}.npy", mode="w+", dtype="<f2", shape=(count, dims)
-            )
-            ids: list[str] = []
-            after = ""
-            while len(ids) < count:
-                rows = db.execute(
-                    "SELECT audio_id, data FROM vectors WHERE kind = ? AND rows = 1 AND dims = ?"
-                    " AND audio_id > ? ORDER BY audio_id LIMIT ?",
-                    (kind, dims, after, min(2000, count - len(ids))),
-                ).fetchall()
-                if not rows:
-                    break
-                for audio_id, data in rows:
-                    matrix[len(ids)] = np.frombuffer(data, dtype="<f2")
-                    ids.append(audio_id)
-                after = rows[-1][0]
-            matrix.flush()
-            del matrix
-            (folder / f"{kind}-{name}.json").write_text(json.dumps(ids))
-            kinds[kind] = len(ids)
-    except sqlite3.Error as exc:
-        raise Unreadable("unreadable") from exc
-    finally:
-        db.close()
+            finally:
+                db.close()
+            seen |= ids
+            brings.append((source, ids))
+        if not seen or dims is None:
+            continue
+        matrix = np.lib.format.open_memmap(
+            folder / f"{kind}-{name}.npy", mode="w+", dtype="<f2", shape=(len(seen), dims)
+        )
+        ids_out: list[str] = []
+        try:
+            for source, wanted in brings:
+                db = _open(source)
+                try:
+                    after = ""
+                    while True:
+                        rows = db.execute(
+                            "SELECT audio_id, data FROM vectors WHERE kind = ? AND rows = 1"
+                            " AND dims = ? AND audio_id > ? ORDER BY audio_id LIMIT 2000",
+                            (kind, dims, after),
+                        ).fetchall()
+                        if not rows:
+                            break
+                        for audio_id, data in rows:
+                            if audio_id in wanted and len(ids_out) < len(seen):
+                                matrix[len(ids_out)] = np.frombuffer(data, dtype="<f2")
+                                ids_out.append(audio_id)
+                        after = rows[-1][0]
+                finally:
+                    db.close()
+        except sqlite3.Error as exc:
+            raise Unreadable("unreadable") from exc
+        matrix.flush()
+        del matrix
+        (folder / f"{kind}-{name}.json").write_text(json.dumps(ids_out))
+        kinds[kind] = len(ids_out)
     pointer = folder / "current.json.new"
     pointer.write_text(json.dumps({"stamp": stamp, "name": name, "kinds": kinds}))
     pointer.replace(folder / "current.json")
@@ -499,9 +657,17 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
 
     wanted: dict[int, str] = {}
     tracks = 0
-    for key, file_path in await db.execute(
-        select(Track.rating_key, Track.file_path).where(Track.server_id == server.id)
+    # (A track a paired server shares has no file here: its analysis comes from that server,
+    # humpback.federation.analysis, and is left alone here.)
+    shared: set[int] = set()
+    for key, file_path, section in await db.execute(
+        select(Track.rating_key, Track.file_path, Track.section_key).where(
+            Track.server_id == server.id
+        )
     ):
+        if section == SHARED_SECTION:
+            shared.add(key)
+            continue
         tracks += 1
         local = (
             map_path(file_path, server.plex_path_prefix, server.local_path_prefix)
@@ -519,7 +685,7 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
             )
         ).all()
     )
-    gone = [key for key in have if key not in wanted]
+    gone = [key for key in have if key not in wanted and key not in shared]
     for i in range(0, len(gone), 5000):
         await db.execute(
             delete(TrackAnalysis).where(
@@ -572,14 +738,17 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
 
 async def read(db: AsyncSession, path: Path, data_dir: Path) -> dict[int, int]:
     """The worker's hourly look: the comparing numbers out to DATA_DIR, then each server's
-    tracks. Returns how many tracks each server has analysed. Nothing without a results file."""
-    if changed(path) is None:
+    tracks. Returns how many tracks each server has analysed. Nothing without a results file
+    (but what paired servers gave for the tracks they share is still copied out)."""
+    if changed(path) is None and not peer_files(data_dir):
         return {}
     try:
         await asyncio.to_thread(export_vectors, path, data_dir)
     except Unreadable:
         log.warning("sonic: %s can't be read", path)
     done: dict[int, int] = {}
+    if changed(path) is None:
+        return done
     for server in list(await db.scalars(select(PlexServer).order_by(PlexServer.id))):
         matched = await import_server(db, path, server)
         if matched is not None:

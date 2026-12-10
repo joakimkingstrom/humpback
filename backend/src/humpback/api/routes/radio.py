@@ -343,4 +343,4 @@ def _bridge(user: User) -> tuple[int, int]:
 def _own(user: User, db: AsyncSession, data_dir: Path, server_id: int) -> OwnEars | None:
     """Our own analysis for the DJs, when the person has chosen it (Settings → Player)."""
     prefs = PlayerSettings.model_validate((user.preferences or {}).get("player") or {})
-    return OwnEars(db, data_dir, server_id) if prefs.own_ears else None
+    return OwnEars(db, data_dir, server_id, user.id) if prefs.own_ears else None

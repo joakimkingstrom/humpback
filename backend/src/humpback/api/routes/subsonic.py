@@ -714,7 +714,7 @@ async def sonic_path(c: Call) -> dict[str, Any]:
     _, start = parse(c.need("startSongId"), "track")
     _, end = parse(c.need("endSongId"), "track")
     count = max(2, c.number("count", 25, MOST))
-    way = await OwnEars(c.db, c.settings.data_dir, c.server_id).path(start, end)
+    way = await OwnEars(c.db, c.settings.data_dir, c.server_id, c.user.id).path(start, end)
     if way is None:
         raise Failed(70, "Humpback hasn't analysed both of those tracks' sound (yet).")
     keys = [start, *evenly(way, count - 2), end]

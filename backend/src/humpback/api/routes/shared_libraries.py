@@ -29,7 +29,7 @@ from humpback.api.routes.federation import FromDep, LightDep
 from humpback.api.schemas import SharedLibrariesOut, SharedLibraryOut
 from humpback.db import get_sessionmaker, release
 from humpback.db.models import Peer, PeerGrant, PeerLibrary, PeerShare, Track, User
-from humpback.federation import keys, serving, shared
+from humpback.federation import analysis, keys, serving, shared
 from humpback.federation.pairing import PairingError
 from humpback.own_client import FULL, OwnClient
 from humpback.player import transcode
@@ -79,6 +79,29 @@ async def catalogue(
     await _granted(db, who)
     own = await own_library.find(db)
     return {"items": await serving.page(db, own, kind, after) if own else []}
+
+
+@serve.get("/analysis")
+async def analysed(
+    who: FromDep,
+    db: DbDep,
+    settings: SettingsDep,
+    after: Annotated[int, Query(ge=0)] = 0,
+    keys: Annotated[str | None, Query(max_length=4000, pattern=r"^\d+(,\d+)*$")] = None,
+) -> dict[str, Any]:
+    """The library's tracks' sound analysis, for one of the asking server's people it's
+    shared with: which tracks are analysed (their audio ids, from `after` on), or, with
+    `keys`, those tracks' measurements and the numbers they're compared by."""
+    await _granted(db, who)
+    own = await own_library.find(db)
+    if own is None:
+        return {"version": 0, "items": []}
+    if keys is not None:
+        wanted = [int(key) for key in keys.split(",")]
+        items: list[Any] = await analysis.full(db, settings.data_dir, own, wanted)
+    else:
+        items = await analysis.listed(db, own, after)
+    return {"version": await analysis.version(db, own), "items": items}
 
 
 @serve.get("/picture/{sha1}")
@@ -289,6 +312,8 @@ async def _listed(db: AsyncSession, user: User) -> SharedLibrariesOut:
                 doubles=library.doubles if library else 0,
                 synced_at=library.synced_at if library else None,
                 problem=library.problem if library else None,
+                analysed=library.analysed if library else 0,
+                analysis_note=library.analysis_note if library else None,
             )
             for share, peer, library in rows
         ],

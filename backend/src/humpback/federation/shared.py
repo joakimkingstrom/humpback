@@ -27,6 +27,7 @@ import datetime as dt
 import logging
 import re
 import time
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -47,6 +48,7 @@ from humpback.db.models import (
     PlexServer,
     SharedItem,
     Track,
+    TrackAnalysis,
     User,
     UserItemState,
     UserServer,
@@ -303,6 +305,12 @@ async def settle(db: AsyncSession) -> None:
         await db.execute(
             delete(ItemTag).where(ItemTag.server_id == sid, ItemTag.rating_key.in_(stale))
         )
+        if model is Track:  # (its sound analysis came from that server too)
+            await db.execute(
+                delete(TrackAnalysis).where(
+                    TrackAnalysis.server_id == sid, TrackAnalysis.rating_key.in_(stale)
+                )
+            )
         await db.execute(
             delete(UserItemState).where(
                 UserItemState.server_id == sid,
@@ -560,10 +568,13 @@ async def refresh(
     peer: Peer,
     *,
     always: bool = False,
+    data_dir: Path | None = None,
 ) -> dict[str, int] | None:
     """One paired server, brought up to date: who it's shared with, then its catalogue if
-    someone here has accepted it and it has changed (or `always`). Commits. None: nothing
-    was fetched."""
+    someone here has accepted it and it has changed (or `always`), then its tracks' sound
+    analysis (with `data_dir`: where the numbers are kept; asked for each time, since tracks
+    go on being analysed without the library changing). Commits. None: no catalogue was
+    fetched."""
     peer_id, name = peer.id, peer.name
     try:
         await offers(db, http, me, peer)
@@ -578,9 +589,20 @@ async def refresh(
         own = await own_library.find(db)
         if person is None or library is None or own is None:
             return None
-        if not always and library.version == library.synced_version:
-            return None
-        return await sync(db, http, me, peer, own, person)
+        done = None
+        if always or library.version != library.synced_version:
+            done = await sync(db, http, me, peer, own, person)
+        if data_dir is not None:
+            from humpback.federation import analysis
+
+            try:
+                await analysis.fetch(db, http, me, peer, own, person, data_dir)
+            except PairingError as exc:
+                # (The library itself is fine: what's been fetched stays, the rest is asked
+                # for again at the next look.)
+                await db.rollback()
+                log.info("%s's analysis: %s", name, exc)
+        return done
     except PairingError as exc:
         await db.rollback()
         library = await db.get(PeerLibrary, peer_id)

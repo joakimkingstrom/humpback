@@ -122,6 +122,10 @@ class PeerLibrary(Base):
     # Tracks of theirs left out because this server has them itself.
     doubles: Mapped[int] = mapped_column(default=0, server_default="0")
     problem: Mapped[str | None] = mapped_column(Text)
+    # Tracks of theirs whose sound analysis is here too (humpback.federation.analysis), and
+    # why none is, when that's for a reason worth telling.
+    analysed: Mapped[int] = mapped_column(default=0, server_default="0")
+    analysis_note: Mapped[str | None] = mapped_column(Text)
 
 
 class PeerShare(Base):

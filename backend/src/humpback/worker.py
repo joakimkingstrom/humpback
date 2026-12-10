@@ -246,11 +246,13 @@ async def read_sonic_file(timestamp: int | None = None) -> None:
         sonic_settings,
     )
     from humpback.db.models import SonicImport
+    from humpback.federation import analysis as shared_analysis
 
     settings = get_settings()
     async with get_sessionmaker()() as db:
         # (What's most played changes too: the analyser's list of what to do first is kept up.)
         await sonic_settings.write(db, settings.sonic_db, settings.data_dir)
+        await shared_analysis.tidy(db, settings.data_dir)
         done = await sonic_file.read(db, settings.sonic_db, settings.data_dir)
         for server_id, matched in done.items():
             log.info("server %s: %s tracks with our own sonic analysis", server_id, matched)
@@ -308,7 +310,12 @@ async def refresh_shared_library(peer_id: int, always: bool = False) -> None:
             return
         me = await keys.ours(db, token_cipher(settings))
         await db.commit()
-        await shared.refresh(db, http, me, peer, always=always)
+        await shared.refresh(db, http, me, peer, always=always, data_dir=settings.data_dir)
+    # (What it gave of its tracks' sound is copied in with ours, and placed on the dials.)
+    try:
+        await read_sonic_file.defer_async()
+    except AlreadyEnqueued:
+        pass
 
 
 async def enqueue_shared_library(peer_id: int, *, always: bool = False) -> None:

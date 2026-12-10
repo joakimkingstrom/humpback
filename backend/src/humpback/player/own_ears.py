@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import sonic_file
-from humpback.db.models import Track, TrackAnalysis
+from humpback.db.models import Track, TrackAnalysis, UserItemState
 
 # The numbers made for "sounds alike" (the ones the likeness rounds judge by default).
 KIND = "effnet_track"
@@ -33,6 +33,23 @@ class OwnEars:
     db: AsyncSession
     data_dir: Path
     server_id: int
+    # Whose listening it's for: only tracks they can see are answered with (a track a
+    # paired server shares is seen by those it's shared with). None: any of the server's.
+    user_id: int | None = None
+
+    async def _seen(self, keys: list[int]) -> list[int]:
+        if self.user_id is None or not keys:
+            return keys
+        can = set(
+            await self.db.scalars(
+                select(UserItemState.rating_key).where(
+                    UserItemState.user_id == self.user_id,
+                    UserItemState.server_id == self.server_id,
+                    UserItemState.rating_key.in_(keys),
+                )
+            )
+        )
+        return [key for key in keys if key in can]
 
     async def nearest(self, key: int) -> list[int]:
         """The tracks that sound most like one, the closest first; none when it hasn't
@@ -40,7 +57,7 @@ class OwnEars:
         found = await sonic_file.sounds_like(
             self.db, self.data_dir, self.server_id, key, KIND, NEAREST
         )
-        return [other for other, alike in found if alike >= ALIKE]
+        return await self._seen([other for other, alike in found if alike >= ALIKE])
 
     async def path(self, start: int, end: int) -> list[int] | None:
         """The tracks on the way from one to the other (the two left out, and one track an
@@ -67,6 +84,7 @@ class OwnEars:
         )
         by_audio = dict(keys.all())
         way = [by_audio[a] for a in found if a in by_audio and by_audio[a] not in (start, end)]
+        way = await self._seen(way)
         # One track an album, and none from the two's own albums: what's nearest a track is
         # mostly the rest of its album, and a path that lingers there leads nowhere.
         albums = await self.db.execute(

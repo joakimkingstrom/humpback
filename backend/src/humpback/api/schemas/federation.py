@@ -118,6 +118,8 @@ class SharedLibraryOut(BaseModel):
     doubles: int = Field(description="Tracks of theirs this server has itself (ours are played).")
     synced_at: dt.datetime | None
     problem: str | None = Field(description="Why the last look at it failed, if it did.")
+    analysed: int = Field(description="Its tracks whose sound analysis is here too.")
+    analysis_note: str | None = Field(description="Why none of its analysis is here, if so.")
 
 
 class SharedLibrariesOut(BaseModel):

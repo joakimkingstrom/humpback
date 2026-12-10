@@ -18,8 +18,19 @@ const offered = {
   doubles: 0,
   synced_at: null,
   problem: null,
+  analysed: 0,
+  analysis_note: null,
 }
-const fetched = { ...offered, accepted: true, artists: 40, albums: 120, tracks: 1500, doubles: 30, synced_at: new Date().toISOString() }
+const fetched = {
+  ...offered,
+  accepted: true,
+  artists: 40,
+  albums: 120,
+  tracks: 1500,
+  doubles: 30,
+  analysed: 1400,
+  synced_at: new Date().toISOString(),
+}
 
 function serve(first: unknown[]) {
   let libraries = first
@@ -68,6 +79,8 @@ it('adds an offered library, shows it once fetched, and takes it out again', asy
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
   expect(await screen.findByText(/1,500 tracks on 120 albums \(30 you have yourself: yours are played\)/)).toBeInTheDocument()
 
+  expect(screen.getByText(/1,400 with their sound analysed/)).toBeInTheDocument()
+
   fireEvent.click(screen.getByRole('button', { name: 'Take out' }))
   const dialog = await screen.findByRole('dialog', { name: 'Take Away’s music out of your library?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Take it out' }))
@@ -78,8 +91,9 @@ it('adds an offered library, shows it once fetched, and takes it out again', asy
 it('says why a library couldn’t be added or reached', async () => {
   serve([
     { ...offered, id: 9 },
-    { ...fetched, id: 3, name: 'Bo’s music', problem: 'Away couldn’t be reached.' },
+    { ...fetched, id: 3, name: 'Bo’s music', problem: 'Away couldn’t be reached.', analysed: 0, analysis_note: 'Another version.' },
   ])
+  expect(await screen.findByText('Another version.')).toBeInTheDocument()
   expect(await screen.findByText('Away couldn’t be reached.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Add to my library' }))
   expect(await screen.findByText(/10 shared libraries, the most/)).toBeInTheDocument()
