@@ -287,7 +287,6 @@ MEASURES = (
     "danceable",
     "acoustic",
     "electronic",
-    "bright",
     "voice",
     "loudness_lufs",
     "loudness_range_lu",

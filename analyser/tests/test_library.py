@@ -509,3 +509,47 @@ def test_watching_does_the_better_level_a_round_at_a_time(
     assert out.count("2 analysed (quick)") == 1 and out.count("1 analysed (thorough)") == 2
     assert "1 still to do at this level" in out and len(naps) == 1
     assert _levels(db) == {"thorough": 2}
+
+
+def test_results_from_before_are_put_right_where_they_stand(tmp_path: Path) -> None:
+    db = tmp_path / "sonic.db"
+    s = store.Store(db)
+    numbers = np.zeros((1, 4), np.float32)
+    for audio_id, tempo in (("a", 250.0), ("b", 40.32), ("c", 120.0)):
+        s.save(
+            store.Analysis(
+                audio_id=audio_id,
+                duration_s=1,
+                sample_rate=44100,
+                channels=2,
+                codec="flac",
+                measures={"bright": 0.5, "happy": 0.2, "tempo_bpm": tempo, "tempo_strength": 0.3},
+                styles=[("Pop---K-pop", 0.4), ("Rock---Punk", 0.2)],
+                vectors={"clap": ("m", numbers)},
+            )
+        )
+    s.fail("/music/a/cover.mp4", 1, 1.0, "unreadable: no audio stream")
+    s.fail("/music/a/broken.mp3", 1, 1.0, "unreadable: Invalid data")
+    s.db.execute("DELETE FROM meta WHERE key = 'revision'")  # as an older one left it
+    s.commit()
+    s.close()
+
+    s = store.Store(db)
+    one = lambda sql: [row[0] for row in s.db.execute(sql)]  # noqa: E731
+    assert one("SELECT DISTINCT style FROM styles ORDER BY 1") == [
+        "Pop---Modern Pop",
+        "Rock---Punk",
+    ]
+    assert one("SELECT DISTINCT name FROM measures ORDER BY 1") == [
+        "happy",
+        "tempo_bpm",
+        "tempo_strength",
+    ]
+    assert one("SELECT audio_id FROM measures WHERE name = 'tempo_bpm'") == ["c"]
+    assert one("SELECT audio_id FROM measures WHERE name = 'tempo_strength'") == ["c"]
+    # The video cover isn't a failure, and isn't tried again even when the others are.
+    assert s.counts()["failures"] == 1
+    assert set(s.failed_files()) == {"/music/a/broken.mp3", "/music/a/cover.mp4"}
+    assert list(s.failed_files(retry=True)) == ["/music/a/cover.mp4"]
+    assert one("SELECT value FROM meta WHERE key = 'revision'") == [str(store.REVISION)]
+    s.close()

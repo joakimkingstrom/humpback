@@ -16,7 +16,10 @@ SELECT name, value, text FROM measures JOIN tracks USING (audio_id) WHERE record
 ## Tables
 
 ### `meta`
-`key`, `value`. `format` is this layout's number; `made_by` is `humpback-sonic`.
+`key`, `value`. `format` is this layout's number; `made_by` is `humpback-sonic`. `revision` goes
+up when humpback-sonic has put right results already in the file (a style's name, a measure
+dropped) without analysing anything again: if you keep a copy of the results, read them again
+when it changes.
 
 ### `tracks`: one row per piece of audio
 
@@ -47,11 +50,11 @@ the same audio. Paths are only a way back to the files: on another machine, matc
 
 | Name | |
 |---|---|
-| `aggressive`, `relaxed`, `happy`, `sad`, `party`, `danceable`, `acoustic`, `electronic`, `bright` | 0–1, from Essentia's classifiers on Discogs-EffNet. |
+| `aggressive`, `relaxed`, `happy`, `sad`, `party`, `danceable`, `acoustic`, `electronic` | 0–1, from Essentia's classifiers on Discogs-EffNet. |
 | `voice` | 0–1: near 1 is sung, near 0 instrumental. |
 | `loudness_lufs` | Integrated loudness (ITU-R BS.1770, gated). |
 | `loudness_range_lu` | Loudness range (EBU Tech 3342): small for music squashed flat. |
-| `peak_dbfs`, `crest_db` | Sample peak, and peak over RMS. |
+| `peak_dbfs`, `crest_db` | The peak of the sound brought to 48 kHz, and that peak over RMS. Bringing a 44.1 kHz file to 48 kHz fills in what's between its samples, so this is near its true peak and can be over 0 for a loud master, even a lossless one. |
 | `clipped_share` | Share of samples at full scale. |
 | `stereo_correlation` | 1 mono, 0 unrelated channels, negative out of phase. |
 | `stereo_width` | Side energy over mid plus side: 0 mono, about 0.5 unrelated channels. |
@@ -60,7 +63,7 @@ the same audio. Paths are only a way back to the files: on another machine, matc
 | `flatness` | 0–1, median spectral flatness at 300 Hz–8 kHz: high for noise and distortion. |
 | `cutoff_hz` | The highest frequency still within 65 dB of the 1–4 kHz level. Around 16–20 kHz in a file from a lossy source. |
 | `key` (text), `mode` (text: `major`/`minor`), `key_strength` | Krumhansl–Kessler profiles; strength is the fit, up to 1. |
-| `tempo_bpm`, `tempo_strength` | From the autocorrelation of onsets. May be half or double. |
+| `tempo_bpm`, `tempo_strength` | From the autocorrelation of onsets, between 40 and 250. May be half or double; absent when nothing repeats in that range. |
 | `onsets_per_s` | How busy the music is. |
 | `start_s`, `end_s` | Where the sound rises above and last falls below -60 dBFS. |
 | `fade_out_s` | From the last moment at the track's usual level to `end_s`: under a second for a cold ending. |
@@ -70,7 +73,9 @@ A measure that couldn't be worked out (silence, a very short track) is simply ab
 exact, and `start_s`, `end_s` and `fade_out_s` are absent.
 
 ### `styles`: the ten likeliest styles
-`audio_id`, `style` (Discogs's `Genre---Style`, e.g. `Rock---Doom Metal`), `score` (0–1).
+`audio_id`, `style` (Discogs's `Genre---Style`, e.g. `Rock---Doom Metal`), `score` (0–1). One
+name isn't Discogs's: the model's `Pop---K-pop` is kept as `Pop---Modern Pop`, since that's what
+it hears it in (modern chart pop, in any language).
 
 ### `vectors`: numbers for comparing
 
@@ -98,4 +103,5 @@ each with how windows usually score for it.
 
 ### `failures`
 Files that couldn't be read (`path`, `size`, `mtime`, `error`, `at`), so they aren't tried
-again until they change.
+again until they change. An `error` of `not audio` is a file with no sound in it at all (a
+video cover beside the music): nothing went wrong with it, and it isn't counted as a failure.

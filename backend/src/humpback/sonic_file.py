@@ -583,9 +583,10 @@ def near_these(
 # --- what's known about each track: the database -----------------------------------------
 
 
-def _read_files(path: Path) -> tuple[dict[str, str], int, int, int]:
+def _read_files(path: Path) -> tuple[dict[str, str], int, int, int, int]:
     """Every analysed file's audio id by its path, how many tracks and unreadable files the
-    results file has, and its newest analysis."""
+    results file has, its newest analysis, and its revision (raised when the analyser has put
+    results right where they stand: they're all read again then)."""
     db = _open(path)
     try:
         files = {
@@ -594,12 +595,17 @@ def _read_files(path: Path) -> tuple[dict[str, str], int, int, int]:
         tracks, version = db.execute(
             "SELECT count(*), coalesce(max(analysis_version), 0) FROM tracks"
         ).fetchone()
-        (failures,) = db.execute("SELECT count(*) FROM failures").fetchone()
-    except sqlite3.Error as exc:
+        # (A file with no sound in it at all, a video cover, isn't one that couldn't be read.)
+        (failures,) = db.execute(
+            "SELECT count(*) FROM failures WHERE error != 'not audio'"
+        ).fetchone()
+        found = db.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
+        revision = int(found[0]) if found else 0
+    except (sqlite3.Error, ValueError) as exc:
         raise Unreadable("unreadable") from exc
     finally:
         db.close()
-    return files, tracks, failures, version
+    return files, tracks, failures, version, revision
 
 
 def _read_tracks(path: Path, audio_ids: list[str]) -> dict[str, tuple[dict[str, Any], list[Any]]]:
@@ -648,12 +654,12 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
         await _note(db, server.id, problem="no-folder")
         return None
     try:
-        files, in_file, unreadable, version = await asyncio.to_thread(_read_files, path)
+        files, in_file, unreadable, version, revision = await asyncio.to_thread(_read_files, path)
     except Unreadable as exc:
         await _note(db, server.id, problem=str(exc))
         return None
     before = await db.get(SonicImport, server.id)
-    again = before is None or before.analysis_version != version
+    again = before is None or (before.analysis_version, before.revision) != (version, revision)
 
     wanted: dict[int, str] = {}
     tracks = 0
@@ -728,6 +734,7 @@ async def import_server(db: AsyncSession, path: Path, server: PlexServer) -> int
         problem=None,
         file_changed=changed(path),
         analysis_version=version,
+        revision=revision,
         in_file=in_file,
         unreadable=unreadable,
         tracks=tracks,

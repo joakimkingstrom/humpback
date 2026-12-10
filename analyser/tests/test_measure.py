@@ -120,6 +120,16 @@ def test_tempo_of_a_click_track(bpm: int) -> None:
     assert r["onsets_per_s"] == pytest.approx(bpm / 60, rel=0.15)
 
 
+def test_no_tempo_when_nothing_repeats() -> None:
+    # A steady hiss has no beat: the best "repeat" is an end of what's looked for, which
+    # used to come out as a tempo of 250 (or 40).
+    hiss = np.random.default_rng(1).normal(0, 0.1, 16000 * 30).astype(np.float32)
+    swell = hiss * np.linspace(0.05, 1.0, len(hiss), dtype=np.float32)
+    for audio in (hiss, swell):
+        r = measure.rhythm(mel.effnet_mel(audio))
+        assert "tempo_bpm" not in r or 41 < r["tempo_bpm"] < 249
+
+
 def test_bounds_and_fade_out() -> None:
     silence = np.zeros(RATE, np.float32)
     cold = np.concatenate([silence, tone(440, 4, RATE), silence * 2])

@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 
 from humpback_sonic import audio, measure, mel, models
-from humpback_sonic.store import LEVELS, Analysis, Store
+from humpback_sonic.store import LEVELS, NOT_AUDIO, Analysis, Store
 
 TOP_STYLES = 10
 # The quick level's stretch: the loudest this long.
@@ -118,6 +118,8 @@ def _work(path: str, level: str = "thorough") -> Analysis | str:
     assert _analyser is not None
     try:
         return analyse_file(Path(path), _analyser, level)
+    except audio.NotAudio:
+        return NOT_AUDIO
     except audio.Unreadable as e:
         return f"unreadable: {e}"
     except Exception as e:
@@ -146,6 +148,8 @@ class Progress:
     moved: int = 0
     analysed: int = 0
     failed: int = 0
+    # Files with no sound in them (a video cover): looked at once and left alone after.
+    not_audio: int = 0
     removed: int = 0
     seconds: float = 0.0
     # ...of which analysing (not looking through the folder): what "time left" goes by.
@@ -187,7 +191,7 @@ def analyse_folder(
     progress = Progress()
     started = time.monotonic()
     known = store.known_files(level)
-    failed = {} if retry_failed else store.failed_files()
+    failed = store.failed_files(retry=retry_failed)
     seen: set[str] = set()
     todo: list[tuple[Path, int, float]] = []
     for path in music_files(folder):
@@ -226,7 +230,10 @@ def analyse_folder(
         path, size, mtime = item
         if isinstance(result, str):
             store.fail(str(path), size, mtime, result)
-            progress.failed += 1
+            if result == NOT_AUDIO:
+                progress.not_audio += 1
+            else:
+                progress.failed += 1
         else:
             store.save(result)
             store.link(str(path), size, mtime, result.audio_id)

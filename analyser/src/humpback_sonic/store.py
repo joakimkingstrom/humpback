@@ -19,6 +19,17 @@ FORMAT = 1
 # Raised whenever the numbers an analysis gives would change (a model, a measurement): tracks
 # analysed with an older one are analysed again.
 ANALYSIS_VERSION = 1
+# Raised when results already in a file are put right where they stand (Store._tidy), with
+# nothing analysed again: a reader that keeps a copy takes it as a sign to read them again.
+REVISION = 1
+
+# Discogs's "K-pop" is what the styles model calls modern chart pop in any language (it gave it
+# to Lady Gaga, Robyn and Taylor Swift), so that's what it's stored as: (the name kept, the
+# model's).
+MODERN_POP = ("Pop---Modern Pop", "Pop---K-pop")
+# A file with no sound in it at all (a video cover): remembered, so it isn't opened again, and
+# not counted among the files that couldn't be read.
+NOT_AUDIO = "not audio"
 
 # How much of a track an analysis heard (see humpback_sonic.analyse): each level gives everything
 # the one before it does, so a track analysed at one needn't be done again for a lower one.
@@ -148,6 +159,7 @@ class Store:
                 "INSERT OR IGNORE INTO meta VALUES ('format', ?), ('made_by', 'humpback-sonic')",
                 (str(FORMAT),),
             )
+            self._tidy()
             self.db.commit()
         self.db.execute("PRAGMA foreign_keys = ON")
         found = self.db.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
@@ -155,6 +167,28 @@ class Store:
             raise RuntimeError(
                 f"{path}: made by a newer humpback-sonic (format {found and found[0]})"
             )
+
+    def _tidy(self) -> None:
+        """Put right, where they stand, results an earlier humpback-sonic got wrong, so nothing
+        has to be analysed again for them. Each is done once (`revision` in `meta`)."""
+        found = self.db.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
+        revision = int(found[0]) if found else 0
+        if revision >= REVISION:
+            return
+        if revision < 1:
+            self.db.execute("UPDATE OR REPLACE styles SET style = ? WHERE style = ?", MODERN_POP)
+            self.db.execute("DELETE FROM measures WHERE name = 'bright'")
+            # A tempo at either end of what's looked for was no tempo found, only the end.
+            self.db.execute(
+                "DELETE FROM measures WHERE name IN ('tempo_bpm', 'tempo_strength') "
+                "AND audio_id IN (SELECT audio_id FROM measures WHERE name = 'tempo_bpm' "
+                "AND (value >= 249.9 OR value <= 40.4))"
+            )
+            self.db.execute(
+                "UPDATE failures SET error = ? WHERE error = 'unreadable: no audio stream'",
+                (NOT_AUDIO,),
+            )
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES ('revision', ?)", (str(REVISION),))
 
     def close(self) -> None:
         self.db.close()
@@ -172,11 +206,13 @@ class Store:
         )
         return {path: (size, mtime) for path, size, mtime, at in rows if at in good}
 
-    def failed_files(self) -> dict[str, tuple[int, float]]:
-        return {
-            path: (size, mtime)
-            for path, size, mtime in self.db.execute("SELECT path, size, mtime FROM failures")
-        }
+    def failed_files(self, *, retry: bool = False) -> dict[str, tuple[int, float]]:
+        """The files not to try again: all that failed, or with `retry` only the ones with no
+        sound in them (which another try wouldn't change)."""
+        rows = self.db.execute(
+            "SELECT path, size, mtime FROM failures WHERE error = ? OR NOT ?", (NOT_AUDIO, retry)
+        )
+        return {path: (size, mtime) for path, size, mtime in rows}
 
     def is_current(self, audio_id: str, level: str = "quick") -> bool:
         found = self.db.execute(
@@ -341,13 +377,13 @@ class Store:
         self.db.execute("DELETE FROM words WHERE name = ?", (name,))
 
     def counts(self) -> dict[str, int]:
-        def one(sql: str) -> int:
-            return int(self.db.execute(sql).fetchone()[0])
+        def one(sql: str, *values: str) -> int:
+            return int(self.db.execute(sql, values).fetchone()[0])
 
         return {
             "tracks": one("SELECT count(*) FROM tracks"),
             "files": one("SELECT count(*) FROM files"),
-            "failures": one("SELECT count(*) FROM failures"),
+            "failures": one("SELECT count(*) FROM failures WHERE error != ?", NOT_AUDIO),
         }
 
     def levels(self) -> dict[str, int]:

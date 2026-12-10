@@ -55,6 +55,10 @@ class Unreadable(Exception):
     """The file has no audio that can be decoded."""
 
 
+class NotAudio(Unreadable):
+    """The file has no sound in it at all (a video cover beside the music)."""
+
+
 @dataclass
 class Decoded:
     audio_id: str
@@ -203,7 +207,7 @@ def _skim(path: Path) -> _Skimmed:
     with container:
         stream = next((s for s in container.streams if s.type == "audio"), None)
         if stream is None:
-            raise Unreadable("no audio stream")
+            raise NotAudio("no audio stream")
         context: Any = stream.codec_context
         rate = int(context.sample_rate or 0)
         if rate <= 0:
@@ -255,7 +259,7 @@ def _decode(path: Path, skimmed: _Skimmed | None, loudest: float | None) -> Deco
     with container:
         stream = next((s for s in container.streams if s.type == "audio"), None)
         if stream is None:
-            raise Unreadable("no audio stream")
+            raise NotAudio("no audio stream")
         context: Any = stream.codec_context
         rate = int(context.sample_rate or 0)
         channels = int(context.channels or 0)

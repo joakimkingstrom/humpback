@@ -20,7 +20,7 @@ For every track:
 - **What kind of music it is**: scores for 400 styles (Doom Metal, Trip Hop, Celtic…), and
   numbers for comparing tracks ("sounds alike").
 - **Moods and character**, each from 0 to 1: aggressive, relaxed, happy, sad, party,
-  danceable, acoustic, electronic, bright, and voice (sung, or instrumental).
+  danceable, acoustic, electronic, and voice (sung, or instrumental).
 - **Measurements**: loudness (LUFS) and loudness range, peak, clipping, stereo width, how much
   of the energy is sub-bass and bass, tempo, key, where the sound really starts and ends, how
   long the ending fades, and where the frequencies stop (which gives away a "lossless" file

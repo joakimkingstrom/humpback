@@ -426,6 +426,9 @@ class SonicImport(Base):
     file_changed: Mapped[float | None]
     # The newest analysis in the file: when it goes up, every track's numbers are read again.
     analysis_version: Mapped[int] = mapped_column(default=0)
+    # ...and the file's revision: raised when the analyser has put results right where they
+    # stand (a style's name, a measure dropped), and they're all read again then too.
+    revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     in_file: Mapped[int] = mapped_column(default=0)  # tracks analysed, whoever's they are
     unreadable: Mapped[int] = mapped_column(default=0)  # files the analyser couldn't read
     tracks: Mapped[int] = mapped_column(default=0)  # the library's tracks

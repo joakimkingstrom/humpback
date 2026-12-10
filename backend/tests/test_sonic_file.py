@@ -176,6 +176,40 @@ async def test_changes_in_the_file_follow(app: FastAPI, plex: FakePlex, tmp_path
     assert (await owner.get(url)).json()["problem"] == "newer-format"
 
 
+async def test_results_put_right_in_the_file_are_read_again(
+    app: FastAPI, plex: FakePlex, tmp_path: Path
+) -> None:
+    owner, sid = await owner_with_library(app, plex)
+    server_id = await _folder()
+    path = tmp_path / "sonic.db"
+    url = f"/api/servers/{sid}/sonic"
+    results_file(path, SOUNDS)
+    assert await _read(path) == {server_id: 4}
+
+    def put_right(revision: int | None) -> None:
+        db = sqlite3.connect(path)
+        db.execute("UPDATE styles SET style = 'Pop---Modern Pop' WHERE style = 'Rock---Style 6'")
+        db.execute("DELETE FROM measures WHERE name = 'aggressive'")
+        # (A video cover: no sound in it, so not a file that couldn't be read.)
+        db.execute(
+            "INSERT OR REPLACE INTO failures VALUES ('/music/cover.mp4', 1, 1, 'not audio', '')"
+        )
+        if revision is not None:
+            db.execute("INSERT OR REPLACE INTO meta VALUES ('revision', ?)", (str(revision),))
+        db.commit()
+        db.close()
+
+    # The analyser put results right where they stood, and raised the file's revision: every
+    # track's are read again, though nothing was analysed again.
+    put_right(1)
+    os.utime(path, (2_000_000_000, 2_000_000_000))
+    assert await _read(path) == {server_id: 4}
+    sound = (await owner.get(f"{url}/tracks/300")).json()
+    assert sound["styles"][0]["style"] == "Pop---Modern Pop"
+    assert "aggressive" not in sound["measures"]
+    assert (await owner.get(url)).json()["unreadable"] == 1
+
+
 async def test_only_what_you_can_see(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
     """Someone the library is shared with doesn't get tracks Plex hides from them."""
     owner, owner_sid = await owner_with_library(app, plex)

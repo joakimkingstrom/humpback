@@ -269,11 +269,15 @@ def rhythm(mel: Floats) -> dict[str, float]:
     bpm = EFFNET_FPS * 60.0 / lags
     prior = np.exp(-0.5 * (np.log2(bpm / 120.0) / 0.9) ** 2)
     i = int(np.argmax(auto[lags] * prior))
+    if i in (0, len(lags) - 1):
+        # The best is an end of what's looked for: the envelope repeats nowhere in between
+        # (it only falls away, or climbs), so there's no tempo to give, only the end itself.
+        return out
     lag = float(lags[i])
-    if 0 < i < len(lags) - 1:  # between the frames, by a parabola through the neighbours
-        a, b, c = auto[lags[i] - 1], auto[lags[i]], auto[lags[i] + 1]
-        if a - 2 * b + c != 0:
-            lag += 0.5 * (a - c) / (a - 2 * b + c)
+    # Between the frames, by a parabola through the neighbours.
+    a, b, c = auto[lags[i] - 1], auto[lags[i]], auto[lags[i] + 1]
+    if a - 2 * b + c != 0:
+        lag += 0.5 * (a - c) / (a - 2 * b + c)
     out["tempo_bpm"] = float(EFFNET_FPS * 60.0 / lag)
     out["tempo_strength"] = float(auto[lags[i]])
     return out

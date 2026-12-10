@@ -24,6 +24,7 @@ import onnxruntime as ort
 
 from humpback_sonic import mel
 from humpback_sonic.mel import Floats
+from humpback_sonic.store import MODERN_POP
 
 _ESSENTIA = "https://essentia.upf.edu/models"
 _CLAP = "https://huggingface.co/Xenova/clap-htsat-unfused/resolve/main"
@@ -70,7 +71,6 @@ ANALYSIS_FILES = (
     _head("mood_electronic", "4cc09140d5b078cf39e55975a23cba813e6bd4014092b78e8c415fa32a382149"),
     _head("danceability", "9ce9b8c44f1dd5df5ffc124e5d41d67acf254232c1b90c7e057e079ab7cead73"),
     _head("voice_instrumental", "20155e4c439714b0c45c08644b73c8e12d9dccb173bd4ab9934bf1e5aee837ca"),
-    _head("timbre", "3fbeacb0006b6ca3445b8696dcd5d89917a608ab29074f935dfa68816b23b44e"),
     # The 8-bit version: twice as fast as the full one, and its numbers agree to 0.998.
     File(
         "clap-audio-q8.onnx",
@@ -103,8 +103,9 @@ HEADS = (
     ("electronic", "mood_electronic", 0),
     ("danceable", "danceability", 0),
     ("voice", "voice_instrumental", 1),
-    ("bright", "timbre", 0),
 )
+# (Essentia's timbre classifier, "bright", was tried and dropped: across 100,000 tracks nine in
+# ten scored between 0.44 and 0.53, and it told albums apart more than sounds.)
 
 PATCH = 128  # EffNet looks at 128 frames at a time: about two seconds
 
@@ -199,7 +200,8 @@ class Analyser:
         ]
         self._clap = _session(self.folder / "clap-audio-q8.onnx", threads)
         labels = json.loads((self.folder / "genre_discogs400-discogs-effnet-1.json").read_text())
-        self.style_names: list[str] = labels["classes"]
+        renamed = dict([MODERN_POP[::-1]])
+        self.style_names: list[str] = [renamed.get(name, name) for name in labels["classes"]]
 
     def effnet(self, frames: Floats) -> EffnetResult:
         """From the log-mel spectrogram (mel.effnet_mel): the two-second patches, one after

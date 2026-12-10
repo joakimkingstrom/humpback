@@ -156,7 +156,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     limit = args.limit if most is None else most
 
     def report(p: Progress, what: str) -> None:
-        done = p.analysed + p.failed
+        done = p.analysed + p.failed + p.not_audio
         left = (p.todo - done) * p.working / done if done else 0
         if not args.quiet:
             print(f"[{done}/{p.todo}, about {_time(left)} left] {what}", flush=True)
@@ -193,7 +193,7 @@ def _analyse_at(args: argparse.Namespace, level: str, most: int | None) -> int:
     args.more = p.interrupted
     if getattr(args, "only_news", False) and not (p.analysed or p.moved or p.failed or p.removed):
         return 0  # (watching: a look that found nothing new says nothing)
-    left = max(0, p.todo - p.analysed - p.failed) if most is not None else 0
+    left = max(0, p.todo - p.analysed - p.failed - p.not_audio) if most is not None else 0
     args.more = left > 0 or p.interrupted
     if p.interrupted:
         print("What's asked of the analyser changed: looking again.", flush=True)
