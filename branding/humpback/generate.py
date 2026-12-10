@@ -155,7 +155,7 @@ word=pathops.op(word,emb,pathops.PathOp.UNION)
 k=150/230
 asc=font['OS/2'].sTypoAscender; desc=-font['OS/2'].sTypoDescender
 baseline=75-SIZE/2+(SIZE-(asc+desc)*PX)/2+asc*PX
-TX=150+0-36
+TX=150+0-17
 markp=lambda body: f'<g transform="translate({f(15*k)} 0) scale({f(k)})">{body}</g>'
 wordd=d(xf(word,1,0,0,1,TX,baseline)); wordd_light=d(xf(word_light,1,0,0,1,TX,baseline))
 wb=xf(word,1,0,0,1,TX,baseline).bounds
@@ -172,8 +172,9 @@ files['humpback-lockup-white.svg']=lockup(mark(single=WHITE),WHITE,light=True)
 wbb=word.bounds; p2=(wbb[3]-wbb[1])*0.1
 for c,n in ((NAVY,'navy'),(WHITE,'white'),(FOAM,'foam')):
     files[f'humpback-wordmark-{n}.svg']=svg((wbb[0]-p2,wbb[1]-p2,wbb[2]-wbb[0]+2*p2,wbb[3]-wbb[1]+2*p2),f'<path fill="{c}" d="{d(word if n=="navy" else word_light)}"/>')
-for n,c in files.items(): open(f'{OUT}/svg/{n}','w').write(c)
-print('wrote',len(files),'SVGs')
+if __name__ == '__main__':   # loaders.py imports this file for its shapes without writing anything
+    for n,c in files.items(): open(f'{OUT}/svg/{n}','w').write(c)
+    print('wrote',len(files),'SVGs')
 
 
 # ---------- PNG + ICO exports ----------
@@ -183,7 +184,9 @@ def png(svg_name, out_name, w=None, h=None):
     if h: args += ['-h', str(h)]
     subprocess.run(args + [f'{OUT}/svg/{svg_name}', '-o', f'{OUT}/png/{out_name}'], check=True)
 
-if shutil.which('rsvg-convert'):
+if __name__ != '__main__':
+    pass
+elif shutil.which('rsvg-convert'):
     for n in (16, 32, 48, 64, 180, 192, 512, 1024):
         png('humpback-app-icon.svg', f'app-icon-{n}.png', n, n)
     for n in (180, 512, 1024):

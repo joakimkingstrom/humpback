@@ -28,6 +28,10 @@ Every file is plain filled shapes: no fonts, strokes, gradients or effects, so i
 | `svg/humpback-app-icon-light.svg` | Light variant of the icon. |
 | `svg/favicon.svg`, `favicon.ico` | Browser favicon (the .ico holds 16, 32 and 48 px). |
 | `png/` | PNG exports of all of the above (180 = apple-touch-icon, 192/512 = web manifest). |
+| `loaders.py` | Regenerates the animated loaders below from the same shapes. |
+| `loaders/humpback-loader*.svg` | **Tail loader** (5 s loop): a tail fin rises out of the waves, hangs while drops fall from its tips, then slowly sinks. For everyday loading. Full colour, navy and white. |
+| `loaders/humpback-loader-dive*.svg` | **Dive loader** (8 s loop): the logo's flipper dives, the tail comes up and dives, and the flipper rises again. For splash and empty screens, where it's on screen long enough to play through. |
+| `loaders/*.gif` | Both loaders as GIFs, 128 and 256 px, on dark (full colour) and light (navy), for places that can't play SVG animation. |
 
 ## Colours
 
@@ -51,11 +55,16 @@ Every file is plain filled shapes: no fonts, strokes, gradients or effects, so i
 - **Minimum size:** mark 24 px tall on screen, 8 mm in print; lockup 120 px wide. Below 24 px use the favicon, which fills its square more.
 - **Don't** recolour the full-colour mark beyond the variants here, stretch it, add effects, or put the full-colour mark on a light background without checking the front wave still stands out (the navy one-colour version is the safe choice).
 
+## Loaders
+
+The animated SVGs are CSS keyframes inside the SVG, so they play when used as an `<img>` or inlined, and stand still when the viewer has reduce motion turned on (the tail loader shows the tail up, the dive loader shows the logo). The waves are the logo's, 15% larger and centred.
+
 ## Regenerating
 
 ```bash
 pip install skia-pathops uharfbuzz fonttools pillow
 python3 branding/humpback/generate.py
+python3 branding/humpback/loaders.py
 ```
 
 The PNGs and `favicon.ico` also need `rsvg-convert` (librsvg). The wave and fin settings at the top of the build section match what was tuned in the design playground; the outlines' wobble is seeded, so a run reproduces the same shapes.
