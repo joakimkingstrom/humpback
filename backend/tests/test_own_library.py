@@ -494,6 +494,10 @@ async def test_ratings_and_plays_come_over_from_plex(
         " ON t.server_id = p.server_id AND t.rating_key = (p.track_keys->>0)::bigint"
     )
     assert [tuple(row) for row in made] == [("Road trip", "For the car", one_here)]
+    # (With its picture, as Plex had it.)
+    [(playlist, pictured)] = await _rows("SELECT id, pictured_at FROM own_playlists")
+    poster = get_settings().data_dir / "own-playlists" / f"{playlist}.jpg"
+    assert pictured is not None and poster.read_bytes()[:2] == b"\xff\xd8"
     assert await had(ours) == shared
     assert found["ratings"] >= sum(1 for rating, _ in shared.values() if rating is not None)
 
@@ -520,6 +524,14 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert last["pictures_done"] is (done.json()["pictures"] == 0)
     again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
     assert (again["ratings"], again["played"], again["playlists"]) == (0, 0, 0)
+    # A playlist that came before pictures did gets its picture when the import is run again.
+    poster.unlink()
+    async with get_sessionmaker()() as db:
+        await db.execute(text("UPDATE own_playlists SET pictured_at = NULL"))
+        await db.commit()
+    late = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["playlists"]}, headers=CSRF)
+    assert late.json()["playlists"] == 0 and poster.is_file()
+    assert (await _rows("SELECT pictured_at FROM own_playlists"))[0][0] is not None
     # Only the parts asked for come: with just the stations named, nothing else is looked at.
     some = await owner.post(f"{URL}/import/{theirs}", json={"parts": ["stations"]}, headers=CSRF)
     assert some.status_code == 200, some.text

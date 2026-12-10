@@ -67,7 +67,9 @@ from humpback.plex.server import client_for
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import normalise_title
-from humpback.tags.pictures import PictureError, keep_cover, thumbnail
+from humpback.tags.pictures import PictureError, keep_cover, prepare, thumbnail
+
+PLAYLIST_PX = 1000  # a playlist's picture, as it's brought over
 
 log = logging.getLogger(__name__)
 
@@ -212,6 +214,33 @@ async def from_plex(
     return counts, tracks, matched
 
 
+async def _playlist_picture(
+    db: AsyncSession,
+    settings: Settings,
+    client: Any,
+    own: PlexServer,
+    user_id: int,
+    key: int,
+    playlist: dict[str, Any],
+) -> bool:
+    """A Plex playlist's picture, kept as the one here's: the one chosen for it in Plex, else
+    the one Plex made of its covers. Whether there was one (none is no reason to stop)."""
+    path = str(playlist.get("thumb") or playlist.get("composite") or "")
+    if not path:
+        return False
+    try:
+        data, _ = await client.photo(path, PLAYLIST_PX)
+        jpeg = await asyncio.to_thread(prepare, data, PLAYLIST_PX, 2_000_000)
+    except (PlexError, httpx.HTTPError, PictureError) as exc:
+        log.info("no picture for playlist %s from Plex: %s", key, exc)
+        return False
+    file = own_playlists.poster_path(settings.data_dir, key)
+    await asyncio.to_thread(file.parent.mkdir, parents=True, exist_ok=True)
+    await asyncio.to_thread(file.write_bytes, jpeg)
+    await own_playlists.pictured(db, own.id, user_id, key)
+    return True
+
+
 async def playlists_from_plex(
     db: AsyncSession,
     settings: Settings,
@@ -232,10 +261,11 @@ async def playlists_from_plex(
     for us in list(theirs):
         if us.user_id not in here:
             continue
+        # (Title → the playlist here, and whether it has a picture.)
         have = {
-            title.casefold()
-            for title in await db.scalars(
-                select(OwnPlaylist.title).where(
+            title.casefold(): (key, pictured is not None)
+            for title, key, pictured in await db.execute(
+                select(OwnPlaylist.title, OwnPlaylist.id, OwnPlaylist.pictured_at).where(
                     OwnPlaylist.server_id == own.id, OwnPlaylist.user_id == us.user_id
                 )
             )
@@ -244,7 +274,14 @@ async def playlists_from_plex(
             client = client_for(settings, http, us)
             for playlist in await client.audio_playlists():
                 title = str(playlist.get("title") or "").strip()
-                if not title or title[:200].casefold() in have:
+                if not title:
+                    continue
+                if here_already := have.get(title[:200].casefold()):
+                    # (One that came before pictures did: it gets its picture now.)
+                    if not here_already[1]:
+                        await _playlist_picture(
+                            db, settings, client, own, us.user_id, here_already[0], playlist
+                        )
                     continue
                 keys = await client.playlist_rating_keys(int(playlist["ratingKey"]))
                 ours = [tracks[k] for k in keys if k in tracks]
@@ -254,7 +291,10 @@ async def playlists_from_plex(
                 summary = str(playlist.get("summary") or "").strip()
                 if summary:
                     await own_playlists.rename(db, own.id, us.user_id, key, title, summary)
-                have.add(title[:200].casefold())
+                pictured = await _playlist_picture(
+                    db, settings, client, own, us.user_id, key, playlist
+                )
+                have[title[:200].casefold()] = (key, pictured)
                 made += 1
         except (PlexError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
             log.warning("playlists of user %s not read from Plex: %s", us.user_id, exc)
