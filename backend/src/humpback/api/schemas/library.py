@@ -688,6 +688,11 @@ class OwnLibraryOut(BaseModel):
     artist_pictures: Literal["folder", "plex"] = Field(
         default="folder", description="Whose picture of an artist comes first."
     )
+    artist_jpg: dict[str, Any] = Field(
+        default_factory=dict,
+        description="The last writing of artists' current pictures as artist.jpg: at, "
+        "written, same, skipped; requested_at alone while one waits or runs.",
+    )
     scan_status: str | None = Field(default=None, description="queued|running|succeeded|failed")
     scan_error: str | None = None
     scanned_at: dt.datetime | None = None

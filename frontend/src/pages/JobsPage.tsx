@@ -27,8 +27,8 @@ function duration(from: string | null | undefined, to: string | null | undefined
 function more(job: Job): { to: string; label: string } | null {
   if (job.kind === 'edits') return { to: '/settings/common/library/history', label: 'Tag history' }
   if (job.kind === 'files' && job.subkind === 'lyrics') return { to: '/library/edit/lyrics', label: 'Lyrics' }
-  if (job.kind === 'files' && job.subkind === 'identify') return { to: '/settings/common/library/scans', label: 'Unknown files' }
-  if (job.kind === 'files' && job.subkind === 'scan') return { to: '/settings/common/library/scans', label: 'Folder scan' }
+  if (job.kind === 'files' && job.subkind === 'identify') return { to: '/settings/common/library/unknown', label: 'Unknown files' }
+  if (job.kind === 'files' && job.subkind === 'scan') return { to: '/settings/common/library/folders', label: 'Folder scan' }
   if (job.kind === 'artwork') return { to: '/library/edit/artist-pics', label: 'Artwork' }
   if (job.kind === 'sync') return { to: '/settings/common/library/folders', label: 'Servers' }
   if (job.kind === 'imports') return { to: '/settings/you/data/scrobbles', label: 'Listening history' }

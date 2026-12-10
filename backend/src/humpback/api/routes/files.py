@@ -258,7 +258,10 @@ async def files_settings(
     us = await owner_server(db, user, server_id)
     server = await db.get(PlexServer, us.server_id)
     assert server is not None
-    server.tag_editing = body.tag_editing
+    if server.kind == "own":  # (each folder has its own: Settings → Library → Folders)
+        await music_folders.allow_all(db, server, body.tag_editing)
+    else:
+        server.tag_editing = body.tag_editing
     await db.commit()
     return await files_summary(server_id, db, user)
 

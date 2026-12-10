@@ -1,0 +1,154 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { FoldersCard, PicturesCard } from './FoldersPage'
+
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
+let folders: { id: number; name: string; path: string; files: number; tag_editing: boolean }[]
+let status: string
+let asked: string[]
+let artistJpg: Record<string, unknown>
+let saving: boolean
+
+const library = () => ({
+  folder: folders[0]?.path ?? null,
+  folders,
+  name: 'Your music',
+  artists: 1,
+  albums: 2,
+  tracks: folders.length ? 6 : 0,
+  cover_px: 1000,
+  artist_jpg: artistJpg,
+  scan_status: status,
+})
+const folder = () => ({ enabled: saving, plex_prefix: '/music', local_prefix: '/music', checking: false })
+
+beforeEach(() => {
+  folders = [{ id: 1, name: 'music', path: '/music', files: 6, tag_editing: false }]
+  status = 'succeeded'
+  asked = []
+  artistJpg = {}
+  saving = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url)
+      const last = url.pathname.split('/').pop()
+      if (input.method === 'GET') {
+        if (url.pathname === '/api/own-library') return json(library())
+        if (url.pathname.endsWith('/artwork/folder')) return json(folder())
+        if (url.pathname.endsWith('/files/summary'))
+          return json({ mapped: true, tag_editing: false, files: 6, matched: 6, errors: 2, active: null, last: null })
+        return json([])
+      }
+      asked.push(`${input.method} ${url.pathname}`)
+      if (url.pathname.endsWith('/artwork/folder')) {
+        saving = ((await input.json()) as { enabled: boolean }).enabled
+        return json(folder())
+      }
+      if (url.pathname === '/api/own-library/artist-pictures') {
+        artistJpg = { at: new Date().toISOString(), written: 3, same: 4, skipped: 1 }
+        return json(library(), 202)
+      }
+      if (input.method === 'POST' && url.pathname === '/api/own-library/folders') {
+        const { path } = (await input.json()) as { path: string }
+        if (path === '/music/inside') return json({ detail: 'That folder and /music are inside one another.' }, 422)
+        folders = [...folders, { id: 2, name: 'more', path, files: 0, tag_editing: false }]
+        return json(library(), 201)
+      }
+      if (input.method === 'PUT' && url.pathname.includes('/folders/')) {
+        const { tag_editing } = (await input.json()) as { tag_editing: boolean }
+        folders = folders.map((f) => (`${f.id}` === last ? { ...f, tag_editing } : f))
+      }
+      if (input.method === 'DELETE') folders = folders.filter((f) => `${f.id}` !== last)
+      return json(library())
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const show = (card: 'folders' | 'pictures' = 'folders') =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {card === 'folders' ? <FoldersCard serverId={7} /> : <PicturesCard serverId={7} />}
+    </QueryClientProvider>,
+  )
+
+it('lists the folders, adds one, reads one again and takes one out', async () => {
+  show()
+  expect(await screen.findByText('/music')).toBeTruthy()
+  expect(screen.getByText('6 files · read only')).toBeTruthy()
+  expect(await screen.findByText(/2 files couldn’t be read/)).toBeTruthy()
+  // The only folder can't be taken out.
+  expect(screen.queryByRole('button', { name: /Take .* out of the library/ })).toBeNull()
+
+  const field = screen.getByLabelText('Another folder, as the worker sees it')
+  const add = screen.getByRole('button', { name: 'Add folder' })
+  expect(add).toBeDisabled()
+  fireEvent.change(field, { target: { value: '/music/inside' } })
+  fireEvent.click(add)
+  expect(await screen.findByText('That folder and /music are inside one another.')).toBeTruthy()
+  fireEvent.change(field, { target: { value: ' /more ' } })
+  fireEvent.click(add)
+  expect(await screen.findByText('/more')).toBeTruthy()
+  expect(screen.getByText('6 files · the first · read only')).toBeTruthy()
+  expect((field as HTMLInputElement).value).toBe('')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Read /more again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Read them all again' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Take /more out of the library' }))
+  const sure = await screen.findByRole('dialog', { name: 'Take /more out of the library?' })
+  fireEvent.click(within(sure).getByRole('button', { name: 'Take it out' }))
+  await vi.waitFor(() => expect(screen.queryByText('/more')).toBeNull())
+  expect(asked).toEqual([
+    'POST /api/own-library/folders',
+    'POST /api/own-library/folders',
+    'POST /api/own-library/folders/2/scan',
+    'POST /api/own-library/scan',
+    'DELETE /api/own-library/folders/2',
+  ])
+})
+
+it('allows changing a folder’s files from its settings', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings for /music' }))
+  const settings = await screen.findByRole('dialog', { name: 'Settings for /music' })
+  const allow = within(settings).getByRole('switch', { name: /Allow changing files/ })
+  expect(allow).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(allow)
+  await vi.waitFor(() =>
+    expect(within(settings).getByRole('switch', { name: /Allow changing files/ })).toHaveAttribute('aria-checked', 'true'),
+  )
+  expect(screen.getByText('6 files · files can be changed')).toBeTruthy()
+  expect(asked).toEqual(['PUT /api/own-library/folders/1'])
+})
+
+it('asks for the first folder when there is none', async () => {
+  folders = []
+  show()
+  fireEvent.change(await screen.findByLabelText('The music folder, as the worker sees it'), { target: { value: '/music' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Read the folder' }))
+  await vi.waitFor(() => expect(asked).toEqual(['PUT /api/own-library']))
+})
+
+it('waits while a folder is being read', async () => {
+  status = 'running'
+  show()
+  expect(await screen.findByText(/Reading: the library fills in/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Read /music again' })).toBeDisabled()
+})
+
+it('saves chosen pictures as artist.jpg, and writes the current ones', async () => {
+  show('pictures')
+  expect(await screen.findByText('Album covers kept at')).toBeTruthy()
+  const save = await screen.findByRole('switch', { name: /Save chosen pictures as artist.jpg/ })
+  await vi.waitFor(() => expect(save).not.toBeDisabled())
+  fireEvent.click(save)
+  await vi.waitFor(() => expect(save).toHaveAttribute('aria-checked', 'true'))
+  fireEvent.click(screen.getByRole('button', { name: 'Write now' }))
+  expect(await screen.findByText(/3 written, 4 already there, 1 skipped/)).toBeTruthy()
+  expect(asked).toEqual(['PUT /api/servers/7/artwork/folder', 'POST /api/own-library/artist-pictures'])
+})

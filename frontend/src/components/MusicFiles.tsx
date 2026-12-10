@@ -1,6 +1,6 @@
 import { PlexOnly } from './PlexOnly'
 import { Link } from 'react-router'
-import { errorMessage } from '../api/client'
+import { errorMessage, type Schemas } from '../api/client'
 import { useState } from 'react'
 import { useAlbumFiles, useFilesSummary, useSetTagEditing, useStartScan, type TrackFile } from '../api/files'
 import { MusicBrainzLookup } from './MusicBrainzLookup'
@@ -14,6 +14,37 @@ import { formatCount, formatDuration, formatRelative } from '../format'
 import { Tooltip } from './Tooltip'
 import { Button, Card, Notice, Spinner } from './ui'
 
+/** A scan of the music folder under way: how far it's got, and stopping it. */
+export function ScanProgress({ active }: { active: NonNullable<Schemas['FilesSummaryOut']['active']> }) {
+  const { done = 0, total = 0, step } = (active.progress ?? {}) as { done?: number; total?: number; step?: string }
+  return (
+    <div className="space-y-2" aria-live="polite">
+      <p>
+        {active.status === 'queued' ? 'Waiting for the worker…' : 'Scanning…'}{' '}
+        {active.status === 'running' && step && <span className="text-muted">{step} </span>}
+        {total > 0 && (
+          <span className="text-muted tabular-nums">
+            {formatCount(done)} / {formatCount(total)}
+          </span>
+        )}
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+        <div
+          className={`h-full rounded-full bg-accent ${total ? '' : 'w-1/4 animate-pulse'}`}
+          style={total ? { width: `${(done / total) * 100}%` } : undefined}
+        />
+      </div>
+      <JobStop
+        kind="files"
+        jobId={active.id}
+        requested={active.stop_requested}
+        what="the scan"
+        keeps="Stop keeps the files read so far; the next scan reads the rest."
+      />
+    </div>
+  )
+}
+
 /** Scanning the music folder's tags (in the worker), with progress and the last result. */
 export function ScanCard({ serverId }: { serverId: number }) {
   const summary = useFilesSummary(serverId)
@@ -23,7 +54,6 @@ export function ScanCard({ serverId }: { serverId: number }) {
   if (summary.isError) return <Notice tone="error">{errorMessage(summary.error)}</Notice>
   const s = summary.data
   const active = s.active
-  const { done = 0, total = 0, step } = (active?.progress ?? {}) as { done?: number; total?: number; step?: string }
   return (
     <Card title="Folder scans">
       <div className="space-y-3 text-sm">
@@ -34,30 +64,7 @@ export function ScanCard({ serverId }: { serverId: number }) {
         {!s.mapped ? (
           <Notice>Set up the music folder first.</Notice>
         ) : active ? (
-          <div className="space-y-2" aria-live="polite">
-            <p>
-              {active.status === 'queued' ? 'Waiting for the worker…' : 'Scanning…'}{' '}
-              {active.status === 'running' && step && <span className="text-muted">{step} </span>}
-              {total > 0 && (
-                <span className="text-muted tabular-nums">
-                  {formatCount(done)} / {formatCount(total)}
-                </span>
-              )}
-            </p>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className={`h-full rounded-full bg-accent ${total ? '' : 'w-1/4 animate-pulse'}`}
-                style={total ? { width: `${(done / total) * 100}%` } : undefined}
-              />
-            </div>
-            <JobStop
-              kind="files"
-              jobId={active.id}
-              requested={active.stop_requested}
-              what="the scan"
-              keeps="Stop keeps the files read so far; the next scan reads the rest."
-            />
-          </div>
+          <ScanProgress active={active} />
         ) : (
           <>
             {s.files > 0 && (
@@ -204,8 +211,8 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
         ) : !scanned ? (
           <p className="text-sm text-muted">
             Scan your music folder (
-            <Link to="/settings/common/library/scans" className="text-accent underline">
-              Settings → Library → Scans
+            <Link to="/settings/common/library/folders" className="text-accent underline">
+              Settings → Library → Folders
             </Link>
             ) to see the tags in these tracks' files.
           </p>
@@ -271,8 +278,8 @@ export function AlbumFiles({ serverId, albumKey }: { serverId: number; albumKey:
                 <>
                   {' '}
                   To edit tags, allow it in{' '}
-                  <Link to="/settings/common/library/scans" className="underline">
-                    Settings → Library → Scans
+                  <Link to="/settings/common/library/folders" className="underline">
+                    Settings → Library → Folders
                   </Link>
                   .
                 </>

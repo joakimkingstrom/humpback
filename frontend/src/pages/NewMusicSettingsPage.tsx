@@ -25,7 +25,7 @@ export function NewMusicCard({ serverId }: { serverId: number }) {
   const set = (change: Partial<NewMusicChoice>) => save.mutate({ ...choice, ...change })
   const write = choice.lyrics_write ?? NO_WRITE
   return (
-    <Card title="Actions">
+    <Card title="Actions on import">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
           After each library sync, Humpback can do these for artists and albums new in your library. Only what’s added from the moment you

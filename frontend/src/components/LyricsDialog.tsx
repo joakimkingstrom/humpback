@@ -179,8 +179,8 @@ export function LyricsPanel({
   const writeOff = !canWrite && (
     <Notice tone="warn">
       Writing to the files is off. Turn on tag editing on{' '}
-      <Link to="/settings/common/library/scans" className="underline">
-        Settings → Library → Scans
+      <Link to="/settings/common/library/folders" className="underline">
+        Settings → Library → Folders
       </Link>
       .
     </Notice>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useMe } from '../api/hooks'
+import { useListenBrainz } from '../api/listens'
 import { useActiveServer, usePlexConnected } from '../api/library'
 import { useMyNews } from '../api/news'
 import { AcoustIdKeyCard } from '../components/AcoustIdKeyCard'
@@ -66,7 +67,8 @@ import { NewMusicCard } from './NewMusicSettingsPage'
 import { OtherServersPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
-import { AvailableServers, ConnectedServer, ImportEntry, MusicFoldersCard, OwnFolderCard, OwnLibraryCard } from './ServersPage'
+import { FoldersCard, PicturesCard } from './FoldersPage'
+import { AvailableServers, ConnectedServer, ImportEntry, OwnFolderCard } from './ServersPage'
 import {
   AddFonts,
   ArtworkCard,
@@ -100,8 +102,9 @@ function Stack({ children }: { children: ReactNode }) {
   return <div className="space-y-4">{children}</div>
 }
 
-/** Common → Library → Folders: the music folder, then how often it's looked at again beside
- * what its library keeps. (From a Plex server: where Plex's paths are, for the worker.) */
+/** Common → Library → Folders: the music folders (each read, set and taken out there), then
+ * how often the library's looked at again and its pictures, beside what's done with new
+ * music. (From a Plex server: where Plex's paths are, for the worker, and its scan.) */
 function Folders() {
   const { active } = useActiveServer()
   const admin = Boolean(useMe().data?.is_admin)
@@ -109,30 +112,32 @@ function Folders() {
   const own = active.kind === 'own'
   return (
     <Stack>
-      {own ? <OwnFolderCard server={active} title="Folders" /> : <FolderSettings serverId={active.id} title="Folders" />}
+      {own && admin ? (
+        <FoldersCard serverId={active.id} />
+      ) : own ? (
+        <OwnFolderCard server={active} title="Folders" />
+      ) : (
+        <FolderSettings serverId={active.id} title="Folders" />
+      )}
       <Columns
-        left={admin && <LibrarySettings part="schedule" />}
-        right={
+        left={
           <>
-            {own && <MusicFoldersCard />}
-            <OwnLibraryCard />
-            {own && <FolderSettings serverId={active.id} own title="Artists’ pictures in the folder" />}
+            {/* (A Plex server's folder is scanned, and its files allowed to change, here.) */}
+            {!own && <ScanCard serverId={active.id} />}
+            {admin && <LibrarySettings part="schedule" />}
+            {own && admin && <PicturesCard serverId={active.id} />}
           </>
         }
+        right={<NewMusicCard serverId={active.id} />}
       />
     </Stack>
   )
 }
 
-function Scans() {
+function Unknown() {
   const { active } = useActiveServer()
   if (!active) return null
-  return (
-    <Stack>
-      <Columns left={<ScanCard serverId={active.id} />} right={<NewMusicCard serverId={active.id} />} />
-      <UnknownFilesCard serverId={active.id} />
-    </Stack>
-  )
+  return <UnknownFilesCard serverId={active.id} />
 }
 
 function Tools() {
@@ -143,9 +148,9 @@ function Tools() {
       <Columns left={<ArtworkCard serverId={active.id} />} right={<CoverTagsCard serverId={active.id} />} />
       <Card title="Logo packs">
         <p className="mb-4 text-sm text-muted">The artist logos you’ve picked, to move to another server or to share.</p>
-        <div className={`${cardGrid} [&>section]:border-0 [&>section]:p-0`}>
-          <LogoPackImport serverId={active.id} />
-          <LogoPackExport serverId={active.id} />
+        <div className={`${cardGrid} gap-6`}>
+          <LogoPackImport serverId={active.id} plain />
+          <LogoPackExport serverId={active.id} plain />
         </div>
       </Card>
     </Stack>
@@ -224,19 +229,23 @@ function Scrobbling() {
   const result = LASTFM_RESULT[params.get('lastfm') ?? '']
   const plex = usePlexConnected()
   const [again, setAgain] = useState<ScrobbleAgain['again']>(null)
+  // ListenBrainz's card is there once it's connected, or picked under "Add scrobble service".
+  const listenBrainz = useListenBrainz().data
+  const [added, setAdded] = useState(false)
+  const shown = added || Boolean(listenBrainz?.connected)
   return (
     <Stack>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
       <Columns
         left={
           <>
-            <ListenBrainzCard />
+            {shown && <ListenBrainzCard />}
             <ScrobbleTargetsCard again={again} setAgain={setAgain} />
             {/* (Telling skips from plays is only for what Plex played: a music folder's plays are recorded as they play.) */}
             {plex && <SkipsCard />}
           </>
         }
-        right={<AddScrobbleServiceCard again={again} setAgain={setAgain} />}
+        right={<AddScrobbleServiceCard again={again} setAgain={setAgain} onListenBrainz={shown ? undefined : () => setAdded(true)} />}
       />
     </Stack>
   )
@@ -277,7 +286,7 @@ function OtherServices() {
 /** Each page's content, by its address after /settings/. */
 const VIEWS: Record<string, () => ReactNode> = {
   'common/library/folders': () => <Folders />,
-  'common/library/scans': () => <Scans />,
+  'common/library/unknown': () => <Unknown />,
   'common/library/tuning': () => <LibrarySettings part="popularity" />,
   'common/library/tools': () => <Tools />,
   'common/library/history': () => <History />,

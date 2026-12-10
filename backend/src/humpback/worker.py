@@ -940,6 +940,26 @@ async def save_artist_folder(server_id: int, rating_key: int) -> None:
         await write_queued_folder(db, get_settings().data_dir, server_id, rating_key)
 
 
+@app.task(queue="artwork", queueing_lock="artist-jpg")
+async def write_artist_pictures(server_id: int) -> None:
+    """Every artist's current picture as artist.jpg in their folder (humpback.artist_jpg)."""
+    from humpback import artist_jpg
+
+    async with get_sessionmaker()() as db:
+        server = await db.get(PlexServer, server_id)
+        if server is not None:
+            await artist_jpg.write_all(db, server, get_settings().data_dir)
+
+
+async def enqueue_artist_pictures(server_id: int) -> None:
+    try:
+        await write_artist_pictures.configure(lock=f"folders-{server_id}").defer_async(
+            server_id=server_id
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 async def enqueue_folder_save(server_id: int, rating_key: int) -> None:
     """Write a queued image as artist.jpg (a newer image for the same artist replaces it)."""
     try:

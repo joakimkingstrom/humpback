@@ -146,6 +146,27 @@ async def allow_changes(db: AsyncSession, server: PlexServer, folder_id: int, on
         raise NotAFolder("No such folder.")
     folder.tag_editing = on
     await db.flush()
+    await _any_allowed(db, server)
+
+
+async def _any_allowed(db: AsyncSession, server: PlexServer) -> None:
+    """The library's own row says whether any of its folders' files may be changed (what
+    asks "can anything be edited here at all" goes by it)."""
+    server.tag_editing = any(f.tag_editing for f in await of(db, server.id))
+    await db.flush()
+
+
+async def allow_all(db: AsyncSession, server: PlexServer, on: bool) -> None:
+    """The library's switch as it was before folders had their own: on allows the first
+    folder (the one there was), off shuts every folder."""
+    folders = await of(db, server.id)
+    for i, folder in enumerate(folders):
+        if not on:
+            folder.tag_editing = False
+        elif i == 0:
+            folder.tag_editing = True
+    server.tag_editing = on and bool(folders)
+    await db.flush()
 
 
 def folder_of(change: Any, media: Any = None) -> int | None:
@@ -180,6 +201,7 @@ async def remove(db: AsyncSession, server: PlexServer, folder_id: int) -> None:
     # (The server's own row names the first folder.)
     server.plex_path_prefix = server.local_path_prefix = left[0].path
     await db.flush()
+    await _any_allowed(db, server)
 
 
 def name_of(path: str) -> str:

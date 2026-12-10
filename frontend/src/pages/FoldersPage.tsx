@@ -1,0 +1,339 @@
+import { useState } from 'react'
+import { useFolderSettings, useSetFolderSettings } from '../api/artwork'
+import { errorMessage, type Schemas } from '../api/client'
+import { useFilesSummary } from '../api/files'
+import { useMusicFolder, useOwnLibrary, useReadOwnLibrary, useWriteArtistPictures } from '../api/hooks'
+import { useConfirm } from '../components/Confirm'
+import { Dialog } from '../components/Dialog'
+import { CountTiles } from '../components/library'
+import { fieldClass, iconButton } from '../components/looks'
+import { ScanProgress } from '../components/MusicFiles'
+import { Select } from '../components/Select'
+import { Switch } from '../components/Switch'
+import { Tooltip } from '../components/Tooltip'
+import { Button, Card, Notice, Spinner } from '../components/ui'
+import { formatCount, formatRelative } from '../format'
+import { ARTIST_PICTURES, COVER_SIZES, type CoverPx } from './ServersPage'
+
+type Folder = Schemas['MusicFolderOut']
+
+const Icon = ({ d }: { d: string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    className="size-4"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d={d} />
+  </svg>
+)
+const READ_AGAIN = 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'
+const TAKE_OUT = 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3'
+const SETTINGS = 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4'
+
+const MOUNT =
+  'The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2 or MUSIC_MOUNT_3 in .env: they’re mounted at /music2 and /music3.'
+
+/** One folder's own settings, in a dialog: whether its files may be changed. */
+function FolderDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
+  const change = useMusicFolder()
+  return (
+    <Dialog title={`Settings for ${folder.path}`} onClose={onClose} panelClassName="max-h-[90dvh] w-full max-w-lg">
+      <div className="space-y-3 text-sm">
+        <div className="flex items-start justify-between gap-4">
+          <span id="folder-allow-changes">
+            <span className="block font-medium">Allow changing files (tags, names, and folders)</span>
+            <span className="block text-muted">
+              Lets Humpback change the music files in this folder: edit tags, write a MusicBrainz release into them, rename or move them,
+              and save pictures and lyrics beside them. Changes are made by the worker after you’ve reviewed them; every change is recorded
+              and can be undone. Off, the folder is only ever read.
+            </span>
+          </span>
+          <Switch
+            on={folder.tag_editing}
+            labelledBy="folder-allow-changes"
+            disabled={change.isPending}
+            onChange={(on) => change.mutate({ allow: folder.id, on })}
+          />
+        </div>
+        {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
+      </div>
+    </Dialog>
+  )
+}
+
+/** Common → Library → Folders (admins, a library of Humpback's own): the music folders, each
+ * with how many files were read from it, its settings, reading it again and taking it out;
+ * adding another; and how the last reading went. They make one library. */
+export function FoldersCard({ serverId }: { serverId: number }) {
+  const library = useOwnLibrary(true)
+  const summary = useFilesSummary(serverId).data
+  const read = useReadOwnLibrary()
+  const change = useMusicFolder()
+  const [path, setPath] = useState('')
+  const [open, setOpen] = useState<number | null>(null)
+  const [ask, confirm] = useConfirm()
+  const now = library.data
+  const folders = now?.folders ?? []
+  const busy = now?.scan_status === 'queued' || now?.scan_status === 'running'
+  const typed = path.trim()
+  const fits = typed.startsWith('/') && typed.length > 1
+  const settings = folders.find((f) => f.id === open)
+  return (
+    <Card title="Folders">
+      <div className="space-y-4 text-sm">
+        <p className="text-muted">
+          The library is read straight from the music folders, by the files’ tags. Everyone here sees it, plays from it, and has their own
+          ratings and plays on it. Several folders make one library: an artist with albums in two is one artist, and when two have the same
+          track of the same release, the earlier folder’s file is the one played.
+        </p>
+        {library.isPending ? (
+          <Spinner small />
+        ) : library.isError ? (
+          <Notice tone="error">{errorMessage(library.error)}</Notice>
+        ) : (
+          <>
+            {folders.length > 0 && (
+              <ul className="divide-y divide-border">
+                {folders.map((f, i) => (
+                  <li key={f.id} className="flex items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-mono">{f.path}</span>
+                      <span className="block text-muted">
+                        {formatCount(f.files)} {f.files === 1 ? 'file' : 'files'}
+                        {i === 0 && folders.length > 1 ? ' · the first' : ''}
+                        {f.tag_editing ? ' · files can be changed' : ' · read only'}
+                      </span>
+                    </span>
+                    <Tooltip content="This folder’s settings">
+                      <button type="button" aria-label={`Settings for ${f.path}`} onClick={() => setOpen(f.id)} className={iconButton}>
+                        <Icon d={SETTINGS} />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Read this folder again">
+                      <button
+                        type="button"
+                        aria-label={`Read ${f.path} again`}
+                        disabled={busy || change.isPending}
+                        onClick={() => change.mutate({ scan: f.id })}
+                        className={iconButton}
+                      >
+                        <Icon d={READ_AGAIN} />
+                      </button>
+                    </Tooltip>
+                    {folders.length > 1 && (
+                      <Tooltip content="Take this folder out of the library">
+                        <button
+                          type="button"
+                          aria-label={`Take ${f.path} out of the library`}
+                          disabled={busy || change.isPending}
+                          onClick={() =>
+                            ask({
+                              title: `Take ${f.path} out of the library?`,
+                              body: 'Its files stay where they are. Its tracks leave the library; their ratings and play counts are kept, and come back if the folder does.',
+                              yes: 'Take it out',
+                              danger: true,
+                              then: () => change.mutate({ remove: f.id }),
+                            })
+                          }
+                          className={iconButton}
+                        >
+                          <Icon d={TAKE_OUT} />
+                        </button>
+                      </Tooltip>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!fits) return
+                if (folders.length === 0) read.mutate({ folder: typed }, { onSuccess: () => setPath('') })
+                else change.mutate({ path: typed }, { onSuccess: () => setPath('') })
+              }}
+            >
+              <label className="min-w-0 flex-1">
+                <span className="mb-1 block font-medium">
+                  {folders.length === 0 ? 'The music folder, as the worker sees it' : 'Another folder, as the worker sees it'}
+                </span>
+                <Tooltip content={MOUNT} className="w-full">
+                  <input
+                    type="text"
+                    value={path}
+                    placeholder={folders.length === 0 ? '/music' : '/music2'}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(e) => setPath(e.target.value)}
+                    className={`w-full font-mono ${fieldClass}`}
+                  />
+                </Tooltip>
+              </label>
+              <Tooltip content={MOUNT}>
+                <Button
+                  type="submit"
+                  variant={folders.length === 0 ? 'primary' : undefined}
+                  disabled={!fits || busy}
+                  busy={change.isPending || (folders.length === 0 && read.isPending)}
+                >
+                  {folders.length === 0 ? 'Read the folder' : 'Add folder'}
+                </Button>
+              </Tooltip>
+            </form>
+            {busy ? (
+              summary?.active ? (
+                <ScanProgress active={summary.active} />
+              ) : (
+                <p className="flex items-center gap-2 text-muted">
+                  <Spinner small /> Reading: the library fills in as it goes, and this page follows.
+                </p>
+              )
+            ) : (
+              folders.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-muted">
+                    {now?.scan_status === 'failed' ? (
+                      <span className="text-danger">The last reading stopped: {now.scan_error ?? 'unknown error'}</span>
+                    ) : now?.scanned_at ? (
+                      `Read ${formatRelative(now.scanned_at)}.`
+                    ) : (
+                      'Not read yet.'
+                    )}
+                    {summary && summary.errors > 0 && (
+                      <span className="text-danger">
+                        {' '}
+                        {formatCount(summary.errors)} {summary.errors === 1 ? 'file' : 'files'} couldn’t be read.
+                      </span>
+                    )}
+                  </span>
+                  <Button variant="primary" busy={read.isPending} onClick={() => read.mutate(null)}>
+                    {folders.length > 1 ? 'Read them all again' : 'Read it again'}
+                  </Button>
+                </div>
+              )
+            )}
+            {now && now.tracks > 0 && (
+              <CountTiles
+                counts={[
+                  ['Artists', now.artists],
+                  ['Albums', now.albums],
+                  ['Tracks', now.tracks],
+                ]}
+              />
+            )}
+            {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+            {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
+          </>
+        )}
+      </div>
+      {settings && <FolderDialog folder={settings} onClose={() => setOpen(null)} />}
+      {confirm}
+    </Card>
+  )
+}
+
+/** Common → Library → Folders (admins, a library of Humpback's own): how large album covers
+ * are kept, which of an artist's pictures comes first, and artist.jpg in the artists'
+ * folders: saved as pictures are chosen, and written for every artist's current one. */
+export function PicturesCard({ serverId }: { serverId: number }) {
+  const library = useOwnLibrary(true)
+  const read = useReadOwnLibrary()
+  const saving = useFolderSettings(serverId)
+  const setSaving = useSetFolderSettings(serverId)
+  const write = useWriteArtistPictures()
+  const now = library.data
+  const folder = now?.folder
+  if (!folder) return null
+  const busy = now.scan_status === 'queued' || now.scan_status === 'running'
+  const last = (now.artist_jpg ?? {}) as { at?: string; requested_at?: string; written?: number; same?: number; skipped?: number }
+  const writing = Boolean(last.requested_at && !last.at)
+  return (
+    <Card title="Pictures">
+      <div className="space-y-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span id="own-cover-size">
+            <span className="block font-medium">Album covers kept at</span>
+            <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
+          </span>
+          {/* (Changed once the folder's been read: the scan under way makes them.) */}
+          <Select
+            value={(now.cover_px ?? 1000) as CoverPx}
+            options={COVER_SIZES}
+            onChange={(cover_px) => read.mutate({ folder, cover_px })}
+            labelledBy="own-cover-size"
+            size="sm"
+            disabled={busy}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span id="own-artist-pictures">
+            <span className="block font-medium">Artists’ pictures</span>
+            <span className="block text-muted">
+              Which comes first when an artist has both an artist.jpg in the folder and a picture brought over from Plex.
+            </span>
+          </span>
+          <Select
+            value={now.artist_pictures ?? 'folder'}
+            options={ARTIST_PICTURES}
+            onChange={(artist_pictures) => read.mutate({ folder, artist_pictures })}
+            labelledBy="own-artist-pictures"
+            size="sm"
+            disabled={busy}
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4">
+          <span id="own-artist-jpg">
+            <span className="block font-medium">Save chosen pictures as artist.jpg</span>
+            <span className="block text-muted">A picture you pick for an artist is also saved as artist.jpg in the artist’s folder.</span>
+          </span>
+          <Switch
+            on={Boolean(saving.data?.enabled)}
+            labelledBy="own-artist-jpg"
+            disabled={!saving.data || setSaving.isPending}
+            onChange={(enabled) =>
+              saving.data &&
+              setSaving.mutate({
+                enabled,
+                plex_prefix: saving.data.plex_prefix ?? null,
+                local_prefix: saving.data.local_prefix ?? null,
+              })
+            }
+          />
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Write current pictures as artist.jpg</span>
+            <span className="block text-muted">
+              Writes the picture each artist is shown with now into their folder as artist.jpg, where it isn’t that picture already.
+              Read-only folders are left alone.
+            </span>
+            {writing ? (
+              <span className="mt-1 flex items-center gap-2 text-muted" role="status">
+                <Spinner small /> Writing…
+              </span>
+            ) : (
+              last.at && (
+                <span className="mt-1 block text-muted">
+                  Last time, {formatRelative(last.at)}: {formatCount(last.written ?? 0)} written, {formatCount(last.same ?? 0)} already
+                  there, {formatCount(last.skipped ?? 0)} skipped.
+                </span>
+              )
+            )}
+          </span>
+          <Button busy={write.isPending} disabled={writing} onClick={() => write.mutate()}>
+            Write now
+          </Button>
+        </div>
+        {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
+        {setSaving.isError && <Notice tone="error">{errorMessage(setSaving.error)}</Notice>}
+        {write.isError && <Notice tone="error">{errorMessage(write.error)}</Notice>}
+      </div>
+    </Card>
+  )
+}

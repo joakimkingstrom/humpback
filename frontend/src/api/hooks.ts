@@ -57,6 +57,7 @@ export function useServers() {
   })
 }
 
+const writing = (d?: Schemas['OwnLibraryOut']) => Boolean(d?.artist_jpg?.requested_at && !d.artist_jpg.at)
 const reading = (data: Schemas['OwnLibraryOut'] | undefined) => data?.scan_status === 'queued' || data?.scan_status === 'running'
 
 /** The library of Humpback's own (admins): its folder, how much it holds, how its last
@@ -75,7 +76,16 @@ export function useOwnLibrary(enabled: boolean) {
       }
       return data
     },
-    refetchInterval: (query) => (reading(query.state.data) ? 3000 : false),
+    refetchInterval: (query) => (reading(query.state.data) || writing(query.state.data) ? 3000 : false),
+  })
+}
+
+/** Write every artist's current picture as artist.jpg in their folder (the worker does it). */
+export function useWriteArtistPictures() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/own-library/artist-pictures')),
+    onSuccess: (data) => qc.setQueryData(keys.ownLibrary, data),
   })
 }
 

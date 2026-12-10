@@ -32,13 +32,12 @@ export const TABS: Tab[] = [
                 slug: 'folders',
                 label: 'Folders',
                 keywords:
-                  'music folder path mount read again artist.jpg covers kept at artists pictures sync schedule music library tracks albums',
+                  'music folder path mount read again scan artist.jpg pictures album covers kept at artists pictures sync schedule music library tracks albums allow changing files tag editing rename read only new music albums added automatic actions on import playlist',
               },
               {
-                slug: 'scans',
-                label: 'Scans',
-                keywords:
-                  'folder scan tags lyrics nfo video covers allow changing files tag editing rename new music albums added automatic actions playlist unknown files identify AcoustID fingerprint untagged',
+                slug: 'unknown',
+                label: 'Unknown files',
+                keywords: 'unknown files identify AcoustID fingerprint untagged',
               },
               {
                 slug: 'tuning',
@@ -61,12 +60,12 @@ export const TABS: Tab[] = [
             who: 'owner-admin',
             parts: [
               { slug: 'general', label: 'General', keywords: 'humpback-sonic analyser level jobs analysis analysed tracks' },
+              { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               {
                 slug: 'training',
                 label: 'Model training',
                 keywords: 'which sounds more like it follows better which is heavier more energetic dial survey',
               },
-              { slug: 'dials', label: 'Custom dials', keywords: 'dials of your own how much they agree Plex compare' },
               { slug: 'instruments', label: 'Instruments', keywords: 'instruments is it there which instruments does it hear test' },
             ],
           },
@@ -79,7 +78,7 @@ export const TABS: Tab[] = [
             slug: 'users',
             label: 'Users & access',
             who: 'admin',
-            keywords: 'admins users invites invite link achievements music requests add limits quota Lidarr',
+            keywords: 'admins users invites invite user link achievements music requests add limits quota Lidarr',
           },
           {
             slug: 'network',
@@ -179,9 +178,9 @@ export const TABS: Tab[] = [
           },
           {
             slug: 'fonts',
-            label: 'Text logo fonts',
+            label: 'Fonts',
             who: 'admin',
-            keywords: 'fonts artist logos',
+            keywords: 'text logo fonts artist logos',
             parts: [
               { slug: 'installed', label: 'Installed', keywords: 'offered fonts list remove' },
               { slug: 'google', label: 'Google Fonts', keywords: 'add fonts Google' },
@@ -251,19 +250,6 @@ export const TABS: Tab[] = [
     ],
   },
   {
-    slug: 'about',
-    label: 'About',
-    groups: [
-      {
-        name: '',
-        pages: [
-          { slug: 'about', label: 'About', keywords: 'version release notes update check newer show me around tour' },
-          { slug: 'jobs', label: 'Jobs', keywords: 'active queued running waiting finished queue stop worker' },
-        ],
-      },
-    ],
-  },
-  {
     slug: 'you',
     label: 'You',
     groups: [
@@ -320,6 +306,19 @@ export const TABS: Tab[] = [
               },
             ],
           },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'about',
+    label: 'About',
+    groups: [
+      {
+        name: '',
+        pages: [
+          { slug: 'about', label: 'About', keywords: 'version release notes update check newer show me around tour' },
+          { slug: 'jobs', label: 'Jobs', keywords: 'active queued running waiting finished queue stop worker' },
         ],
       },
     ],
@@ -430,10 +429,11 @@ const MOVED: Record<string, string> = {
   'fonts/offered': 'explore/fonts/installed',
   'fonts/add': 'explore/fonts/google',
   files: 'common/library/folders',
-  'files/scan': 'common/library/scans',
-  'files/unknown': 'common/library/scans',
+  'files/scan': 'common/library/folders',
+  'files/unknown': 'common/library/unknown',
+  'common/library/scans': 'common/library/unknown',
   'files/history': 'common/library/history',
-  'new-music': 'common/library/scans',
+  'new-music': 'common/library/folders',
   'playlist-images': 'explore/playlist-images/general',
   game: 'explore/games/intro',
   jobs: 'about/jobs',

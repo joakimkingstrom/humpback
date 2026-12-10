@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import music_folders, own_import, own_library
+from humpback import artist_jpg, music_folders, own_import, own_library
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.schemas import (
     MusicFolderIn,
@@ -60,6 +60,7 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
         **await own_library.counts(db, server.id),
         cover_px=await own_library.cover_px(db),
         artist_pictures="plex" if await own_library.plex_pictures_first(db) else "folder",
+        artist_jpg=await artist_jpg.last(db),
         scan_status=scan.status if scan else None,
         scan_error=scan.error if scan else None,
         scanned_at=scan.finished_at if scan else None,
@@ -130,6 +131,19 @@ async def _library(db: AsyncSession) -> PlexServer:
     if server is None or not server.local_path_prefix:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No library of its own yet")
     return server
+
+
+@router.post("/artist-pictures", response_model=OwnLibraryOut, status_code=status.HTTP_202_ACCEPTED)
+async def write_artist_pictures(db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """Write every artist's current picture as artist.jpg in their folder (the worker does
+    it; artists whose artist.jpg is that picture already are left alone)."""
+    from humpback.worker import enqueue_artist_pictures
+
+    server = await _library(db)
+    await artist_jpg.asked(db)
+    await db.commit()
+    await enqueue_artist_pictures(server.id)
+    return await _out(db, server)
 
 
 @router.post("/folders", response_model=OwnLibraryOut, status_code=status.HTTP_201_CREATED)

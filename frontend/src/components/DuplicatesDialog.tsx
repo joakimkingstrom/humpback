@@ -258,8 +258,8 @@ function Results({
           {!canWrite && (
             <Notice tone="warn">
               Moving files is off. Turn on tag editing on{' '}
-              <Link to="/settings/common/library/scans" className="underline">
-                Settings → Library → Scans
+              <Link to="/settings/common/library/folders" className="underline">
+                Settings → Library → Folders
               </Link>
               .
             </Notice>

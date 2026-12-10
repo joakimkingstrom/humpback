@@ -5697,6 +5697,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/artist-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Artist Pictures
+         * @description Write every artist's current picture as artist.jpg in their folder (the worker does
+         *     it; artists whose artist.jpg is that picture already are left alone).
+         */
+        post: operations["write_artist_pictures_api_own_library_artist_pictures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/folders": {
         parameters: {
             query?: never;
@@ -9878,9 +9899,14 @@ export interface components {
             without_cover: number;
             /**
              * Oversized
-             * @description Embedded covers over 1000 px or about 1 MB.
+             * @description Embedded covers bigger than album covers are kept at.
              */
             oversized: number;
+            /**
+             * Oversized Px
+             * @description The size over which one counts (None: none does).
+             */
+            oversized_px?: number | null;
             /**
              * Folders Without Cover
              * @description Folders with songs and no cover image.
@@ -10539,6 +10565,18 @@ export interface components {
         CoverSourcesOut: {
             /** Sources */
             sources: ("coverartarchive" | "deezer" | "itunes" | "tidal" | "fanart" | "plex" | "search")[];
+            /**
+             * Upload
+             * @description A picture of one's own can be uploaded.
+             * @default true
+             */
+            upload: boolean;
+            /**
+             * Search
+             * @description An admin hasn't turned the web search off.
+             * @default true
+             */
+            search: boolean;
         };
         /**
          * CoverSourcesSettings
@@ -10560,6 +10598,16 @@ export interface components {
              * @default true
              */
             coverartarchive: boolean;
+            /**
+             * Search
+             * @default true
+             */
+            search: boolean;
+            /**
+             * Upload
+             * @default true
+             */
+            upload: boolean;
         };
         /** CoverStatArtist */
         CoverStatArtist: {
@@ -14928,6 +14976,13 @@ export interface components {
              * @enum {string}
              */
             artist_pictures: "folder" | "plex";
+            /**
+             * Artist Jpg
+             * @description The last writing of artists' current pictures as artist.jpg: at, written, same, skipped; requested_at alone while one waits or runs.
+             */
+            artist_jpg?: {
+                [key: string]: unknown;
+            };
             /**
              * Scan Status
              * @description queued|running|succeeded|failed
@@ -30405,6 +30460,26 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    write_artist_pictures_api_own_library_artist_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

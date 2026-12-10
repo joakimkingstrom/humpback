@@ -78,7 +78,7 @@ describe('Settings', () => {
       within(tabs)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Common', 'Explore', 'Play', 'About', 'You'])
+    ).toEqual(['Common', 'Explore', 'Play', 'You', 'About'])
     expect(within(tabs).getByRole('link', { name: 'Play' })).toHaveAttribute('aria-current', 'page')
     expect(within(tabs).getByRole('link', { name: 'You' })).toHaveAttribute('href', '/settings/you')
     expect(findSettings(settingsTabs(all), 'you')).toEqual({ to: '/settings/you/profile' })
@@ -112,7 +112,7 @@ describe('Settings', () => {
       within(tabs)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Explore', 'Play', 'About', 'You'])
+    ).toEqual(['Explore', 'Play', 'You', 'About'])
     expect(screen.getByTestId('where')).toHaveTextContent('/settings/explore/games/intro')
     const nav = screen.getByRole('navigation', { name: 'Explore settings' })
     expect(within(nav).queryByRole('link', { name: 'Playlist images' })).toBeNull()
@@ -121,7 +121,7 @@ describe('Settings', () => {
     const mine = settingsTabs({ owner: true, admin: false, plex: false, news: false })
     const common = mine[0].groups.flatMap((g) => g.pages)
     expect(common.map((p) => p.slug)).toEqual(['library'])
-    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'scans', 'tools', 'history'])
+    expect(common[0].parts!.map((p) => p.slug)).toEqual(['folders', 'unknown', 'tools', 'history'])
     expect(settingsTabs({ owner: false, admin: false, plex: true, news: false })[0].groups[0].pages.map((p) => p.slug)).toEqual(['plex'])
   })
 
@@ -160,7 +160,8 @@ describe('Settings', () => {
       ['player/playing/sound', 'play/player/audio'],
       ['services/musicbrainz', 'common/services/music'],
       ['export/logos', 'common/library/tools'],
-      ['files/unknown', 'common/library/scans'],
+      ['files/unknown', 'common/library/unknown'],
+      ['common/library/scans', 'common/library/unknown'],
       ['other-servers', 'common/network/general'],
       ['about', 'about/about'],
       ['jobs', 'about/jobs'],

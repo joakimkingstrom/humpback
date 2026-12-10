@@ -238,8 +238,8 @@ function FolderFiles({ serverId, kind, folder, canWrite }: { serverId: number; k
         ) : (
           <Notice>
             Allow changing files (
-            <Link to="/settings/common/library/scans" className="underline">
-              Settings → Library → Scans
+            <Link to="/settings/common/library/folders" className="underline">
+              Settings → Library → Folders
             </Link>
             ) to write the matches into the files.
           </Notice>

@@ -744,6 +744,7 @@ async def test_changing_files_in_a_second_folder(
         own = await own_library.find(db)
         assert own is not None
         second = (await music_folders.add(db, own, str(more))).id
+        first = await music_folders.first_id(db, own)
         await db.commit()
     await owner.post(f"{URL}/scan", headers=CSRF)
     assert (await _scanned(owner))["tracks"] == 6
@@ -780,6 +781,15 @@ async def test_changing_files_in_a_second_folder(
         await db.execute(text("DELETE FROM tag_change_sets"))
         await db.commit()
     await owner.put(f"{URL}/folders/{second}", json={"tag_editing": True}, headers=CSRF)
+
+    # The library's own row says whether any folder's files may be changed at all.
+    summary = f"{base}/summary"
+    for folder_id in (first, second):
+        await owner.put(f"{URL}/folders/{folder_id}", json={"tag_editing": False}, headers=CSRF)
+    assert (await owner.get(summary)).json()["tag_editing"] is False
+    assert (await owner.post(f"{base}/edits", json=title, headers=CSRF)).status_code == 403
+    await owner.put(f"{URL}/folders/{second}", json={"tag_editing": True}, headers=CSRF)
+    assert (await owner.get(summary)).json()["tag_editing"] is True
 
     # A tag: written to the second folder's file, and undone there.
     edit = await owner.post(
@@ -837,3 +847,47 @@ async def test_changing_files_in_a_second_folder(
     await apply_tag_changes.func(set_id=late.json()["id"])
     assert FLAC(there / "Karma Police.flac")["title"] == ["Karma Police"]
     assert FLAC(folder / same)["title"] == ["Karma Police"]
+
+
+@pytest.mark.db
+async def test_artists_current_pictures_are_written_as_artist_jpg(
+    app: FastAPI, plex: FakePlex, folder: Path
+) -> None:
+    """Every artist's current picture goes into their folder as artist.jpg: not where it's
+    that picture already, and not into a read-only music folder."""
+    from humpback.tags.pictures import sha1
+    from humpback.worker import write_artist_pictures
+    from tests.test_files import picture_bytes
+
+    green = picture_bytes(120, 120, "JPEG", "green")
+    (folder / "Portishead" / "artist.jpg").write_bytes(green)
+    owner, _ = await owner_with_library(app, plex)
+    await owner.put(URL, json={"folder": str(folder)}, headers=CSRF)
+    await _scanned(owner)
+    assert (await owner.get(URL)).json()["artist_jpg"] == {}
+    # Radiohead is shown with a picture that isn't in its folder (one brought over, say).
+    async with get_sessionmaker()() as db:
+        own = await own_library.find(db)
+        assert own is not None
+        await db.execute(
+            text("UPDATE artists SET thumb = :t WHERE server_id = :s AND title = 'Radiohead'"),
+            {"t": f"/own/{sha1(green)}", "s": own.id},
+        )
+        await db.commit()
+        server_id, first = own.id, (await _rows("SELECT id FROM music_folders"))[0][0]
+    target = folder / "Radiohead" / "artist.jpg"
+
+    asked = await owner.post(f"{URL}/artist-pictures", headers=CSRF)
+    assert asked.status_code == 202 and "requested_at" in asked.json()["artist_jpg"]
+    await write_artist_pictures.func(server_id=server_id)
+    # (The folder is read only: nothing is written.)
+    assert not target.exists()
+    last = (await owner.get(URL)).json()["artist_jpg"]
+    assert (last["written"], last["same"], last["skipped"]) == (0, 1, 1)
+
+    await owner.put(f"{URL}/folders/{first}", json={"tag_editing": True}, headers=CSRF)
+    await write_artist_pictures.func(server_id=server_id)
+    assert target.is_file() and target.read_bytes()[:2] == b"\xff\xd8"
+    last = (await owner.get(URL)).json()["artist_jpg"]
+    assert (last["written"], last["same"], last["skipped"]) == (1, 1, 0)
+    assert (folder / "Portishead" / "artist.jpg").read_bytes() == green

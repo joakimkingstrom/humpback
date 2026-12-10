@@ -187,9 +187,9 @@ describe('Music files', () => {
     renderWith(<AlbumFiles serverId={1} albumKey={200} />, {
       'GET /api/servers/1/files/albums/200': { scanned: false, tracks: [] },
     })
-    expect(await screen.findByRole('link', { name: 'Settings → Library → Scans' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Settings → Library → Folders' })).toHaveAttribute(
       'href',
-      '/settings/common/library/scans',
+      '/settings/common/library/folders',
     )
   })
 })

@@ -14,7 +14,9 @@ import { Select } from './Select'
 import { Button, Card, Notice, Spinner } from './ui'
 import { buttonClass, fieldClass } from './looks'
 
-type Choice = ScrobbleService | ''
+/** Picked in the list, it shows ListenBrainz's own card (it isn't one of the services added here). */
+const LISTENBRAINZ = 'listenbrainz' as const
+type Choice = ScrobbleService | typeof LISTENBRAINZ | ''
 
 const SERVICES: { value: ScrobbleService; label: string; group: string; url?: string; token?: string }[] = [
   {
@@ -76,7 +78,14 @@ export function ScrobbleTargetsCard({ setAgain }: ScrobbleAgain) {
 }
 
 /** Adding another place to scrobble to, from a list. */
-export function AddScrobbleServiceCard({ again, setAgain }: ScrobbleAgain) {
+export function AddScrobbleServiceCard({
+  again,
+  setAgain,
+  onListenBrainz,
+}: ScrobbleAgain & {
+  /** ListenBrainz has a card of its own: offered here until it's been added (None: it has). */
+  onListenBrainz?: () => void
+}) {
   const [choice, setChoice] = useState<Choice>('')
   const adding = (again?.service ?? choice) as Choice
   const done = () => {
@@ -86,20 +95,23 @@ export function AddScrobbleServiceCard({ again, setAgain }: ScrobbleAgain) {
   return (
     <Card title="Add scrobble service">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">Send your new plays to other services too, like Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.</p>
+        <p className="text-muted">
+          Send your new plays to other services too, like ListenBrainz, Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.
+        </p>
         {adding === 'lastfm' ? (
           <LastFmConnect onDone={done} />
         ) : adding ? (
-          <AddForm key={`${adding}-${again?.id ?? ''}`} service={adding} url={again?.url} onDone={done} />
+          <AddForm key={`${adding}-${again?.id ?? ''}`} service={adding as ScrobbleService} url={again?.url} onDone={done} />
         ) : (
           <Select<Choice>
             label="Add a scrobble service"
             value=""
             options={[
               { value: '', label: 'Add a scrobble service…' },
+              ...(onListenBrainz ? [{ value: LISTENBRAINZ, label: 'ListenBrainz', group: 'ListenBrainz' }] : []),
               ...SERVICES.map((s) => ({ value: s.value, label: s.label, group: s.group })),
             ]}
-            onChange={setChoice}
+            onChange={(to) => (to === LISTENBRAINZ ? onListenBrainz?.() : setChoice(to))}
           />
         )}
       </div>

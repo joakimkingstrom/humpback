@@ -11,7 +11,6 @@ import {
   useDisconnectServer,
   useLastImport,
   useMe,
-  useMusicFolder,
   useOwnLibrary,
   useReadOwnLibrary,
   useSections,
@@ -20,7 +19,7 @@ import {
 } from '../api/hooks'
 import { formatRelative } from '../format'
 import { openImportWizard } from '../importWizard'
-import { fieldClass, cardGrid, iconButton } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
@@ -135,8 +134,8 @@ export function ConnectedServer({ server }: { server: Schemas['ServerOut'] }) {
   )
 }
 
-type CoverPx = NonNullable<Schemas['OwnLibraryIn']['cover_px']>
-const COVER_SIZES: { value: CoverPx; label: string }[] = [
+export type CoverPx = NonNullable<Schemas['OwnLibraryIn']['cover_px']>
+export const COVER_SIZES: { value: CoverPx; label: string }[] = [
   { value: 600, label: '600 pixels' },
   { value: 1000, label: '1000 pixels' },
   { value: 1500, label: '1500 pixels' },
@@ -233,149 +232,6 @@ export function OwnFolderCard({ server, title }: { server?: Schemas['ServerOut']
   )
 }
 
-const FolderIcon = ({ d }: { d: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    className="size-4"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d={d} />
-  </svg>
-)
-const READ_AGAIN = 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'
-const LOCKED = 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'
-const UNLOCKED = 'M4 11h12v9H4zM13.5 11V7.5a3.5 3.5 0 0 1 7 0V9'
-const TAKE_OUT = 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3'
-
-/** The library's music folders (admins), once it has its first: each with how many files
- * were read from it, read again or taken out with a click, and another added below. They
- * make one library. */
-export function MusicFoldersCard() {
-  const admin = Boolean(useMe().data?.is_admin)
-  const library = useOwnLibrary(admin)
-  const change = useMusicFolder()
-  const [path, setPath] = useState('')
-  const [ask, confirm] = useConfirm()
-  const now = library.data
-  if (!admin || !now?.folder) return null
-  const busy = now.scan_status === 'queued' || now.scan_status === 'running'
-  const typed = path.trim()
-  const folders = now.folders ?? []
-  return (
-    <Card title="More folders">
-      <div className="space-y-4 text-sm">
-        <p className="text-muted">
-          The library can be read from several folders. They make one library: an artist with albums in two folders is one artist. When two
-          folders have the same track of the same release, the earlier folder&rsquo;s file is the one played. A folder added is read only
-          until its padlock is opened: tags, renaming, and pictures and lyrics beside the music leave its files alone.
-        </p>
-        <ul className="divide-y divide-border">
-          {folders.map((f, i) => (
-            <li key={f.id} className="flex items-center gap-3 py-2">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono">{f.path}</span>
-                <span className="block text-muted">
-                  {f.files.toLocaleString()} {f.files === 1 ? 'file' : 'files'}
-                  {i === 0 && folders.length > 1 ? ' · the first' : ''}
-                  {f.tag_editing ? '' : ' · read only'}
-                </span>
-              </span>
-              {/* (A library with one folder goes by "Allow changing files" alone.) */}
-              {(folders.length > 1 || !f.tag_editing) && (
-                <Tooltip
-                  content={
-                    f.tag_editing
-                      ? 'Its files can be changed, when “Allow changing files” is on. Click to make it read only'
-                      : 'Read only: its files are never changed. Click to allow changing them'
-                  }
-                >
-                  <button
-                    type="button"
-                    aria-label={f.tag_editing ? `Make ${f.path} read only` : `Allow changing files in ${f.path}`}
-                    aria-pressed={!f.tag_editing}
-                    disabled={change.isPending}
-                    onClick={() => change.mutate({ allow: f.id, on: !f.tag_editing })}
-                    className={iconButton}
-                  >
-                    <FolderIcon d={f.tag_editing ? UNLOCKED : LOCKED} />
-                  </button>
-                </Tooltip>
-              )}
-              <Tooltip content="Read this folder again">
-                <button
-                  type="button"
-                  aria-label={`Read ${f.path} again`}
-                  disabled={busy || change.isPending}
-                  onClick={() => change.mutate({ scan: f.id })}
-                  className={iconButton}
-                >
-                  <FolderIcon d={READ_AGAIN} />
-                </button>
-              </Tooltip>
-              {folders.length > 1 && (
-                <Tooltip content="Take this folder out of the library">
-                  <button
-                    type="button"
-                    aria-label={`Take ${f.path} out of the library`}
-                    disabled={busy || change.isPending}
-                    onClick={() =>
-                      ask({
-                        title: `Take ${f.path} out of the library?`,
-                        body: 'Its files stay where they are. Its tracks leave the library; their ratings and play counts are kept, and come back if the folder does.',
-                        yes: 'Take it out',
-                        danger: true,
-                        then: () => change.mutate({ remove: f.id }),
-                      })
-                    }
-                    className={iconButton}
-                  >
-                    <FolderIcon d={TAKE_OUT} />
-                  </button>
-                </Tooltip>
-              )}
-            </li>
-          ))}
-        </ul>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            change.mutate({ path: typed }, { onSuccess: () => setPath('') })
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block font-medium">Another folder, as the worker sees it</span>
-            <input
-              type="text"
-              value={path}
-              placeholder="/music2"
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(e) => setPath(e.target.value)}
-              className={`w-full font-mono ${fieldClass}`}
-            />
-          </label>
-          <Button type="submit" disabled={!typed.startsWith('/') || typed.length < 2 || busy} busy={change.isPending}>
-            Add folder
-          </Button>
-        </form>
-        <p className="text-muted">
-          The folder has to be mounted in the worker (and in the media service, to play from it) at this path. In Docker, set MUSIC_MOUNT_2
-          or MUSIC_MOUNT_3 in .env: they&rsquo;re mounted at /music2 and /music3.
-        </p>
-        {busy && <p className="text-muted">A folder is being read: folders can be added and taken out once it&rsquo;s done.</p>}
-        {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}
-      </div>
-      {confirm}
-    </Card>
-  )
-}
-
 /** The music folder's library (admins): how large its covers are kept, and which of an
  * artist's pictures comes first. Nothing until the folder's been chosen. */
 export function OwnLibraryCard({ children }: { children?: ReactNode }) {
@@ -392,7 +248,7 @@ export function OwnLibraryCard({ children }: { children?: ReactNode }) {
         {
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span id="own-cover-size">
-              <span className="block font-medium">Covers kept at</span>
+              <span className="block font-medium">Album covers kept at</span>
               <span className="block text-muted">For where a cover is shown large. Another size makes them all again.</span>
             </span>
             {/* (Changed once the folder's been read: the scan under way makes them.) */}
