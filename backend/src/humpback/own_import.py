@@ -18,6 +18,13 @@ Playlists are the one thing asked of Plex itself, since they're kept there and n
 mirror: each person's audio playlists are read with their own connection, and made here with
 the tracks that are here too, in the same order. One whose name the person already has here
 is left alone, so this too can be run again. Someone whose Plex can't be reached is skipped.
+
+Radio stations people made for the Plex library come over as well: the same station on
+this library, with what it plays from (an artist, an album, a track) and what it leaves out
+(artists, genres, styles, moods) pointed at the same things here. One that plays from
+something that isn't here, or from one of Humpback's playlists (those are each library's
+own), is left behind; so is one whose name the person already has here. The ready-made
+stations aren't copied: every library gets its own.
 """
 
 from __future__ import annotations
@@ -32,7 +39,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_playlists
 from humpback.config import Settings
-from humpback.db.models import Album, OwnPlaylist, PlexServer, Track, UserItemState, UserServer
+from humpback.db.models import (
+    Album,
+    OwnPlaylist,
+    PlexServer,
+    RadioStation,
+    Tag,
+    Track,
+    UserItemState,
+    UserServer,
+)
 from humpback.plex.server import client_for
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError
@@ -122,10 +138,11 @@ def _parents(
 
 async def from_plex(
     db: AsyncSession, own: PlexServer, plex: PlexServer
-) -> tuple[dict[str, int], dict[int, int]]:
+) -> tuple[dict[str, int], dict[int, int], dict[int, int]]:
     """Bring over what people have on `plex`'s library. Returns how much matched and how many
-    ratings and play counts came over, and which track there is which here (for the
-    playlists). The caller commits."""
+    ratings and play counts came over; which track there is which here (for the playlists);
+    and the same for every item, albums and artists too (for the stations). The caller
+    commits."""
     theirs, ours = await _tracks(db, plex.id), await _tracks(db, own.id)
     tracks = pair(plex, theirs, ours)
     matched = {
@@ -153,7 +170,7 @@ async def from_plex(
         "ratings": after[0] - before[0],
         "played": after[1] - before[1],
     }
-    return counts, tracks
+    return counts, tracks, matched
 
 
 async def playlists_from_plex(
@@ -202,6 +219,80 @@ async def playlists_from_plex(
                 made += 1
         except (PlexError, httpx.HTTPError, DecryptionError, KeyError, ValueError) as exc:
             log.warning("playlists of user %s not read from Plex: %s", us.user_id, exc)
+    return made
+
+
+async def stations_from_plex(
+    db: AsyncSession, own: PlexServer, plex: PlexServer, matched: dict[int, int]
+) -> int:
+    """Each person's own radio stations on the Plex library, made on this one (`matched`:
+    an item's key there → its key here). Returns how many were made. The caller commits."""
+    tags = {
+        (kind, name.casefold()): tag_id
+        for tag_id, kind, name in await db.execute(
+            select(Tag.id, Tag.kind, Tag.name).where(Tag.server_id == own.id)
+        )
+    }
+    mine = {
+        us.user_id: us
+        for us in await db.scalars(select(UserServer).where(UserServer.server_id == own.id))
+    }
+    theirs = await db.execute(
+        select(RadioStation, UserServer.user_id)
+        .join(UserServer, UserServer.id == RadioStation.user_server_id)
+        .where(UserServer.server_id == plex.id, RadioStation.ready_made.is_(None))
+        .order_by(RadioStation.position, RadioStation.id)
+    )
+    have: dict[int, set[str]] = {}
+    last: dict[int, int] = {}
+    made = 0
+    for station, user_id in theirs.all():
+        us = mine.get(user_id)
+        if us is None:
+            continue
+        if user_id not in have:
+            rows = (
+                await db.execute(
+                    select(RadioStation.name, RadioStation.position).where(
+                        RadioStation.user_server_id == us.id
+                    )
+                )
+            ).all()
+            have[user_id] = {name.casefold() for name, _ in rows}
+            last[user_id] = max((position for _, position in rows), default=-1)
+        if station.name.casefold() in have[user_id]:
+            continue
+        spec = dict(station.spec)
+        source = dict(spec.get("source") or {})
+        if source.get("kind") in ("artist", "album", "song"):
+            here = matched.get(int(source.get("ref") or 0))
+            if here is None:
+                continue
+            source["ref"] = here
+        elif source.get("kind") == "playlist":
+            continue
+        left_out = []
+        for item in spec.get("left_out") or []:
+            if item.get("kind") == "artist":
+                key = matched.get(int(item.get("key") or 0))
+            else:
+                key = tags.get((item.get("kind"), str(item.get("name") or "").casefold()))
+            if key is not None:
+                left_out.append({**item, "key": key})
+        last[user_id] += 1
+        db.add(
+            RadioStation(
+                user_server_id=us.id,
+                name=station.name,
+                picture=station.picture,
+                picture_colours=station.picture_colours,
+                spec={**spec, "source": source, "left_out": left_out},
+                rules=dict(station.rules),
+                position=last[user_id],
+            )
+        )
+        have[user_id].add(station.name.casefold())
+        made += 1
     return made
 
 

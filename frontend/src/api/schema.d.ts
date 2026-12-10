@@ -5709,8 +5709,8 @@ export interface paths {
         /**
          * Import From Plex
          * @description Bring over everyone's ratings and play counts from a Plex server's library (as last
-         *     synced) to the library of Humpback's own, and their playlists (read from Plex now). Takes
-         *     nothing away, so it can be run again.
+         *     synced) to the library of Humpback's own, their playlists (read from Plex now) and the
+         *     radio stations they made. Takes nothing away, so it can be run again.
          */
         post: operations["import_from_plex_api_own_library_import__server_id__post"];
         delete?: never;
@@ -13696,6 +13696,12 @@ export interface components {
              * @description Playlists made here from people's Plex playlists.
              */
             playlists: number;
+            /**
+             * Stations
+             * @description Radio stations people made, made here too.
+             * @default 0
+             */
+            stations: number;
         };
         /** OwnLibraryIn */
         OwnLibraryIn: {

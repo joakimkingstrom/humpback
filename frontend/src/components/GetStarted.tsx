@@ -48,7 +48,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
     admin && {
       id: 'bring',
       name: 'Bring it with you',
-      about: 'Coming from Plex? Everyone’s ratings, play counts and playlists can come over to the music folder’s library.',
+      about: 'Coming from Plex? Everyone’s ratings, play counts, playlists and radio stations can come over to the music folder’s library.',
       body: own ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card title="Your Plex servers">

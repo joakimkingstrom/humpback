@@ -90,16 +90,17 @@ async def import_from_plex(
     server_id: int, db: DbDep, settings: SettingsDep, http: HttpDep, _: AdminDep
 ) -> OwnImportOut:
     """Bring over everyone's ratings and play counts from a Plex server's library (as last
-    synced) to the library of Humpback's own, and their playlists (read from Plex now). Takes
-    nothing away, so it can be run again."""
+    synced) to the library of Humpback's own, their playlists (read from Plex now) and the
+    radio stations they made. Takes nothing away, so it can be run again."""
     own = await own_library.find(db)
     plex = await db.get(PlexServer, server_id)
     if own is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Set the music folder up first")
     if plex is None or plex.kind != "plex":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Plex server")
-    found, tracks = await own_import.from_plex(db, own, plex)
+    found, tracks, matched = await own_import.from_plex(db, own, plex)
     playlists = await own_import.playlists_from_plex(db, settings, http, own, plex, tracks)
+    stations = await own_import.stations_from_plex(db, own, plex, matched)
     people = list(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
@@ -107,4 +108,4 @@ async def import_from_plex(
     from humpback.worker import enqueue_listen_counts
 
     await enqueue_listen_counts(people)
-    return OwnImportOut(**found, playlists=playlists)
+    return OwnImportOut(**found, playlists=playlists, stations=stations)

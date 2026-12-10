@@ -53,7 +53,7 @@ beforeEach(() => {
       if (url.pathname === '/api/admin/servers') return json(plexServers)
       if (url.pathname === '/api/own-library/import/7') {
         asked.push({ method: input.method, path: url.pathname, body: null })
-        return json({ tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4 })
+        return json({ tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2 })
       }
       if (url.pathname.startsWith('/api/own-library')) {
         if (input.method !== 'GET') {

@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from humpback import own_library
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan
+from humpback.db.models import FileScan, RadioStation
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -424,10 +424,66 @@ async def test_ratings_and_plays_come_over_from_plex(
         "items": [plex_keys[not_here]],
     }
 
+    # Stations the owner made for the Plex library: one from an artist that's here too (and
+    # never playing a track that's here, nor a genre that isn't), one from a track that isn't
+    # here, one from a playlist, and a ready-made one.
+    artist = (
+        await _rows(
+            f"SELECT artist_rating_key FROM tracks WHERE server_id = {theirs}"  # noqa: S608
+            f" AND rating_key = {plex_keys[one_here]}"
+        )
+    )[0][0]
+
+    def spec(kind: str, ref: int | None, left_out: list[dict[str, Any]] | None = None) -> Any:
+        return {"source": {"kind": kind, "ref": ref, "name": "It"}, "left_out": left_out or []}
+
+    async with get_sessionmaker()() as db:
+        connection = await db.scalar(
+            text("SELECT id FROM user_servers WHERE server_id = :s"), {"s": theirs}
+        )
+        left_out = [
+            {"kind": "artist", "key": artist, "name": "Them"},
+            {"kind": "artist", "key": 999999, "name": "Not here"},
+            {"kind": "mood", "key": 1, "name": "A mood only Plex has"},
+        ]
+        for name, kind, ref, ready in (
+            ("From an artist", "artist", artist, None),
+            ("From nowhere", "song", plex_keys[not_here], None),
+            ("From a playlist", "playlist", 1, None),
+            ("Rediscover", "rediscover", None, "rediscover"),
+        ):
+            db.add(
+                RadioStation(
+                    user_server_id=connection,
+                    name=name,
+                    spec=spec(kind, ref, left_out if kind == "artist" else None),
+                    rules={},
+                    ready_made=ready,
+                )
+            )
+        await db.commit()
+
     assert (await owner.post(f"{URL}/import/{ours}", headers=CSRF)).status_code == 404
     done = await owner.post(f"{URL}/import/{theirs}", headers=CSRF)
     assert done.status_code == 200, done.text
     found = done.json()
+    assert found["stations"] == 1
+    came = await _rows(
+        "SELECT r.name, r.spec, a.title, r.ready_made FROM radio_stations r"
+        " JOIN user_servers us ON us.id = r.user_server_id"
+        " JOIN plex_servers s ON s.id = us.server_id AND s.kind = 'own'"
+        " JOIN artists a ON a.server_id = us.server_id"
+        " AND a.rating_key = (r.spec->'source'->>'ref')::bigint"
+    )
+    their_artist = (
+        await _rows(
+            f"SELECT title FROM artists WHERE server_id = {theirs} AND rating_key = {artist}"  # noqa: S608
+        )
+    )[0][0]
+    assert [(row[0], row[2], row[3]) for row in came] == [("From an artist", their_artist, None)]
+    assert [(item["kind"], item["key"]) for item in came[0][1]["left_out"]] == [
+        ("artist", came[0][1]["source"]["ref"])
+    ]
     assert found["matched"] == 3 and found["tracks"] == 6
     assert found["playlists"] == 1
     made = await _rows(
@@ -456,6 +512,7 @@ async def test_ratings_and_plays_come_over_from_plex(
         await db.commit()
     again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
     assert (again["ratings"], again["played"], again["playlists"]) == (0, 0, 0)
+    assert again["stations"] == 0
     assert (await had(ours))["Karma Police"][0] == 3
     assert await had(theirs) == there
 
