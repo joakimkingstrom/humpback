@@ -1,3 +1,4 @@
+import loaderUrl from '../assets/loader-swim.svg'
 import {
   BRAND,
   FIN_FOOT,
@@ -29,8 +30,7 @@ function Shapes() {
 
 /**
  * The Humpback mark (branding/humpback): a flipper rising out of three waves, in its own
- * colours on any background. Add the `mark-wave` class to keep the flipper waving (the
- * loading animation).
+ * colours on any background. (Loading has its own, moving: `Loader`.)
  */
 export function Mark({ className = 'size-6' }: { className?: string }) {
   return (
@@ -38,6 +38,16 @@ export function Mark({ className = 'size-6' }: { className?: string }) {
       <Shapes />
     </svg>
   )
+}
+
+/**
+ * The loading animation (branding/humpback/loaders, the swim loader): the flipper swims off,
+ * turns round, swims back past where it began and settles there, over six seconds. It's a
+ * picture with its animation inside, so it stands still by itself with reduced motion. Whoever
+ * shows it says that something's loading (it has no name of its own).
+ */
+export function Loader({ className = 'size-7' }: { className?: string }) {
+  return <img src={loaderUrl} alt="" draggable={false} className={className} />
 }
 
 /** Mark and word together, as the brand sets them; the word takes the text colour. As tall
@@ -54,3 +64,6 @@ export function Wordmark({ size = 'text-lg' }: { size?: string }) {
     </span>
   )
 }
+
+// Fetched with the app, so the first thing that loads has it to show.
+if (typeof Image !== 'undefined') new Image().src = loaderUrl

@@ -1,5 +1,5 @@
 import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
-import { Mark } from './Mark'
+import { Loader } from './Mark'
 import { buttonClass, type ButtonSize, type Variant } from './looks'
 
 /** A pill that's on or off: one of a row of filters or periods. */
@@ -151,12 +151,13 @@ export function Card({
   )
 }
 
-/** Loading: the brand's flipper, waving (the same wave as clicking the logo). */
+/** Loading: the brand's flipper, swimming. */
 export function Spinner({ small = false, large = false }: { small?: boolean; large?: boolean }) {
   const size = large ? 'size-14' : small ? 'size-4' : 'size-7'
   return (
     <span role="status" aria-label="Loading" className={`inline-flex shrink-0 ${size}`}>
-      <Mark className="mark-wave size-full" />
+      {/* (Small, it's drawn half as large again: the picture has room round it for the swim.) */}
+      <Loader className={small ? 'size-full scale-150' : 'size-full'} />
     </span>
   )
 }

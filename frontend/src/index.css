@@ -422,31 +422,6 @@ input[type='number']::-webkit-outer-spin-button {
   filter: invert(1);
 }
 
-/* The brand's flipper, waving for as long as something loads: the same wave as clicking the
-   logo (src/brand.ts). With reduced motion, a gentle pulse instead. */
-@keyframes mark-wave {
-  0%, 100% { transform: rotate(0deg); }
-  20% { transform: rotate(7deg); }
-  40% { transform: rotate(-4deg); }
-  60% { transform: rotate(5deg); }
-  80% { transform: rotate(-2deg); }
-}
-@keyframes mark-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
-}
-.mark-wave .mark-fin {
-  animation: mark-wave 1.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mark-wave .mark-fin {
-    animation: none;
-  }
-  .mark-wave {
-    animation: mark-pulse 1.6s ease-in-out infinite;
-  }
-}
-
 /* The word in the logo is drawn a little bolder on a light background, as the brand's own
    files do (dark text on light looks thinner than it is). */
 :root[data-theme='light'] .mark-word {

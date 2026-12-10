@@ -20,7 +20,7 @@ import { HeaderSearch } from './HeaderSearch'
 import { iconButton } from './looks'
 import { usePageKey } from '../reload'
 import { FIN_WAVE, WAVE_MS } from '../brand'
-import { Mark, Wordmark } from './Mark'
+import { Loader, Mark, Wordmark } from './Mark'
 import { Avatar, Button, Spinner } from './ui'
 import { useAppTime } from '../appTime'
 import { NotificationBell } from './NotificationBell'
@@ -90,7 +90,7 @@ function waveFin(link: HTMLElement) {
 function PageLoader() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
-      <Mark className="mark-wave size-16" />
+      <Loader className="size-24" />
     </div>
   )
 }
