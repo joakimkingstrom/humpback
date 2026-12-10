@@ -120,6 +120,14 @@ h1 { font: 400 30px/1.1 var(--display); margin: 0; text-wrap: balance; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; min-height: 80px; border-radius: 12px; padding: 2px; }
 @media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 10px 10px 6px; box-shadow: var(--shadow); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: start; min-width: 0; }
+/* Placed: sections go in the left or the right column, as chosen, each as tall as what's in
+   it; a full-width one runs across both, and the columns start again under it. */
+.flow { display: grid; gap: 12px; min-height: 80px; border-radius: 12px; padding: 2px; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+@media (max-width: 560px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 48px; border-radius: 12px; min-width: 0; }
+.col:empty { border: 1px dashed var(--line); }
+.col:empty::after { content: attr(data-empty); margin: auto; padding: 10px; font-size: 13px; color: var(--muted); }
 /* Packed: each card is as tall as what's in it, and the next one goes under the shorter column. */
 .grid.packed { grid-auto-rows: 2px; gap: 0 12px; }
 .grid.packed .card { margin-bottom: 12px; }
@@ -478,7 +486,16 @@ function regroup(st) {
     }
     for (const pg of t.pages) if (pg.group && !t.groups.some((g) => g.id === pg.group)) delete pg.group
   }
-  st.v = 2
+  const lists = [st.unplaced || [], ...st.tabs.flatMap((t) => t.pages.flatMap((pg) => [pg.sections, ...pg.subs.map((u) => u.sections)]))]
+  for (const list of lists) {
+    let i = 0
+    for (const sec of list) {
+      if (sec.width === 'full') { i = 0; continue }
+      if (!sec.col) sec.col = i % 2 ? 'right' : 'left'
+      i++
+    }
+  }
+  st.v = 3
   return st
 }
 /** A tab's pages as they're listed: those in no group first, then each group's. */
@@ -599,13 +616,16 @@ function nudge(id, by) {
 }
 /** Where a section dropped on a page lands: the page, or its first subpage when it has some. */
 const holder = (page) => (page.subs.length ? page.subs[0] : page)
-function moveSection(id, toId, beforeId) {
+function moveSection(id, toId, beforeId, col) { // col: the column it lands in (a full-width one stays full)
   const f = find(id); const to = find(toId)
   if (!f || !to) return
   const target = to.kind === 'page' ? holder(to.item) : to.item
   const before = beforeId ? target.sections.find((s) => s.id === beforeId) : null
-  if (before === f.item) return
-  change(() => { take(f); place(target.sections, f.item, before) })
+  if (before === f.item && (!col || f.item.col === col)) return
+  change(() => {
+    if (before !== f.item) { take(f); place(target.sections, f.item, before) }
+    if (col && f.item.width !== 'full') f.item.col = col
+  })
 }
 function movePage(id, tabId, beforeId, groupId) { // before a page (into its group), into a group, or into no group
   const f = find(id); const tab = tabOf(tabId)
@@ -692,7 +712,7 @@ function addSub(page) {
   change(() => { makeRoom(page); const u = { id: fresh('u'), name: 'New subpage', sections: [] }; page.subs.push(u); sel.page = page.id; sel.sub = u.id; editing = u.id })
 }
 function addSection(node) {
-  change(() => { const s = { id: fresh('s'), name: 'New section', width: 'half', who: '' }; node.sections.push(s); editing = s.id })
+  change(() => { const s = { id: fresh('s'), name: 'New section', width: 'half', col: 'left', who: '' }; node.sections.push(s); editing = s.id })
 }
 function undo() {
   if (!history.length) return
@@ -983,17 +1003,38 @@ function render() {
       !s.was ? el('p', { class: 'new', text: 'New: not in the app today' }) : null,
       peek ? sketch(s) : el('div', { class: 'skeleton', 'aria-hidden': 'true' }, el('i'), el('i')),
       el('div', { class: 'foot' },
-        el('div', { class: 'seg', role: 'group', 'aria-label': `Width of ${s.name}` },
-          ...['half', 'full'].map((w) => el('button', { type: 'button', 'aria-pressed': String(s.width === w), text: w === 'half' ? 'Half' : 'Full', onclick: () => { if (s.width !== w) change(() => { s.width = w }) } })),
+        el('div', { class: 'seg', role: 'group', 'aria-label': `Where ${s.name} goes` },
+          ...[['left', 'Left'], ['right', 'Right'], ['full', 'Full']].map(([w, label]) => {
+            const on = w === 'full' ? s.width === 'full' : s.width !== 'full' && (s.col || 'left') === w
+            return el('button', { type: 'button', 'aria-pressed': String(on), text: label, onclick: () => { if (!on) change(() => { if (w === 'full') s.width = 'full'; else { s.width = 'half'; s.col = w } }) } })
+          }),
         ),
         whoBadge(s.who !== page.who ? s.who : ''),
       ),
     )
     draggable(card, 'section', s.id)
-    droppable(card, ['section'], (d) => moveSection(d.id, node.id, s.id))
+    droppable(card, ['section'], (d) => moveSection(d.id, node.id, s.id, s.width === 'full' ? null : s.col || 'left'))
     return card
   })
-  const grid = el('div', { class: `grid${cards.length ? ' packed' : ''}`, id: 'grid' }, cards.length ? cards : el('p', { class: 'empty', text: 'Nothing here yet. Drag a section in, or use a section’s ⋯ menu and “Move to”.' }))
+  // Runs of half-width sections sit in two columns, left and right as each one says; a
+  // full-width section goes across, and the columns start again under it.
+  const placed = []
+  let run = null
+  node.sections.forEach((s, i) => {
+    if (s.width === 'full') { placed.push(cards[i]); run = null; return }
+    if (!run) {
+      const made = { left: el('div', { class: 'col', 'data-empty': 'Left column' }), right: el('div', { class: 'col', 'data-empty': 'Right column' }), last: s }
+      for (const side of ['left', 'right']) droppable(made[side], ['section'], (d) => { // at the end of this column
+        const after = node.sections[node.sections.indexOf(made.last) + 1]
+        moveSection(d.id, node.id, after && after.id !== d.id ? after.id : null, side)
+      })
+      placed.push(el('div', { class: 'cols' }, made.left, made.right))
+      run = made
+    }
+    run.last = s
+    run[s.col === 'right' ? 'right' : 'left'].append(cards[i])
+  })
+  const grid = el('div', { class: 'flow', id: 'grid' }, cards.length ? placed : el('p', { class: 'empty', text: 'Nothing here yet. Drag a section in, or use a section’s ⋯ menu and “Move to”.' }))
   droppable(grid, ['section'], (d) => moveSection(d.id, node.id))
   main.replaceChildren(
     el('div', { class: 'crumb' },
@@ -1001,7 +1042,7 @@ function render() {
       el('span', { class: 'path', text: sub ? `${tab.name} → ${page.name}` : tab.name }),
       whoBadge(page.who),
     ),
-    el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Double-click a name to change it. Every section is as tall as what’s in it.' }),
+    el('p', { class: 'hint', text: 'Drag a section by its handle onto another section, or onto a page or subpage on the left. Drop it on the left or the right column to put it there, or use Left, Right and Full on the section. Double-click a name to change it.' }),
     grid,
     el('div', { class: 'addline' }, el('button', { type: 'button', class: 'ghost', text: '+ Section', onclick: () => addSection(node) })),
   )
@@ -1041,7 +1082,7 @@ function tray() {
 function outline() {
   const lines = []
   const sec = (s, t, p, u, pad) => {
-    const notes = [s.width === 'full' ? 'full width' : 'half width']
+    const notes = [s.width === 'full' ? 'full width' : s.col === 'right' ? 'right column' : 'left column']
     if (!s.was) notes.push('NEW')
     else {
       if (moved(s, t, p, u)) notes.push(`moved from ${NAMES[`${s.was.at[0]}/${s.was.at[1]}/${s.was.at[2] || ''}`]}`)
