@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -161,3 +163,42 @@ async def test_invite_links_and_passwords(app: FastAPI, plex: FakePlex) -> None:
     ).status_code == 204
     async with _visitor(app) as nobody:
         assert (await nobody.get(f"/api/auth/invite/{spare['token']}")).status_code == 404
+
+
+@pytest.mark.db
+async def test_a_plex_account_is_connected_to_an_account_with_a_password(
+    app: FastAPI, plex: FakePlex
+) -> None:
+    admin, _ = await sign_in(app, plex, "owner-token")
+    invite = (await admin.post("/api/admin/invites", json={}, headers=CSRF)).json()["token"]
+
+    async with _visitor(app) as kim:
+        # Only for someone signed in.
+        early = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+        assert early.status_code == 401
+        await kim.post(
+            f"/api/auth/invite/{invite}/account",
+            json={"username": "kim", "password": PASSWORD},
+            headers=CSRF,
+        )
+        assert (await kim.get("/api/servers/available")).json() == []
+
+        async def connect(token: str) -> dict[str, Any]:
+            started = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+            assert started.status_code == 200, started.text
+            plex.approved[plex.next_pin] = token
+            return dict((await kim.post("/api/auth/plex/check", headers=CSRF)).json())
+
+        # A Plex account that's someone else's here stays theirs.
+        theirs = await connect("owner-token")
+        assert theirs["status"] == "denied" and "sign in with Plex" in theirs["detail"]
+        assert (await kim.get("/api/auth/me")).json()["plex"] is False
+
+        mine = await connect("friend-token")
+        assert mine["status"] == "ok", mine
+        me = (await kim.get("/api/auth/me")).json()
+        # Still the same account, by its own name, now with Plex's servers to connect.
+        assert (me["username"], me["plex"], me["has_password"]) == ("kim", True, True)
+        assert (await kim.get("/api/servers/available")).json() != []
+        again = await kim.post("/api/auth/plex/pin", json={"link": True}, headers=CSRF)
+        assert again.status_code == 409

@@ -42,6 +42,7 @@ from humpback.auth.sessions import (
     clear_session_cookie,
     create_session,
     delete_session,
+    load_session,
     set_session_cookie,
 )
 from humpback.config import AccessMode
@@ -112,7 +113,14 @@ async def start_plex_pin(
     """Start signing in with Plex. While nobody has signed in, the setup code from the log
     is checked first; its hash goes along in the sign-in cookie for the claim."""
     setup_hash = ""
-    if not await setup.is_claimed(db):
+    if body and body.link:
+        me = await _session_user(request, db, settings)
+        if me is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+        if me.plex_account_id is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This account has a Plex account")
+        setup_hash = f"{LINK}{me.id}"
+    elif not await setup.is_claimed(db):
         if await setup.current_hash(db) is None:  # none made at start-up (e.g. no database yet)
             await setup.issue(db, settings.app_url)
             raise HTTPException(
@@ -173,6 +181,9 @@ async def check_plex_pin(
             return PinCheckOut(status="pending")
         token = pin.auth_token
         account = await plex.get_account(token)
+        if setup_hash.startswith(LINK):
+            response.delete_cookie(PIN_COOKIE, path="/api/auth")
+            return await _link(request, db, cipher, settings, account, token, setup_hash)
         decision, user = await _admit(
             db, plex, account, token, settings.initial_admin, setup_hash or None
         )
@@ -208,6 +219,47 @@ async def check_plex_pin(
     set_session_cookie(response, session_token, settings)
     log.info("user %s signed in (admin=%s)", user.id, user.is_admin)
     return PinCheckOut(status="ok", user=user_out(user))
+
+
+LINK = "link-"
+
+
+async def _session_user(request: Request, db: DbDep, settings: SettingsDep) -> User | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    loaded = await load_session(db, token, settings) if token else None
+    return loaded[0].user if loaded else None
+
+
+async def _link(
+    request: Request,
+    db: DbDep,
+    cipher: CipherDep,
+    settings: SettingsDep,
+    account: PlexAccount,
+    token: str,
+    marked: str,
+) -> PinCheckOut:
+    """Attach the Plex account that approved to the account that asked (one with a name and
+    a password, and no Plex yet), so its Plex servers can be connected. The account keeps its
+    name; nobody is signed in or out."""
+    me = await _session_user(request, db, settings)
+    if me is None or marked != f"{LINK}{me.id}":
+        return PinCheckOut(status="expired", detail="Sign in again, then connect Plex.")
+    taken = await db.scalar(select(User.id).where(User.plex_account_id == account.id))
+    if taken is not None and taken != me.id:
+        return PinCheckOut(
+            status="denied",
+            detail="That Plex account already has an account of its own here: "
+            "sign in with Plex to use it.",
+        )
+    me.plex_account_id = account.id
+    me.plex_uuid = account.uuid
+    me.email = me.email or account.email
+    me.thumb_url = me.thumb_url or account.thumb
+    me.plex_token_enc = cipher.encrypt(token, purpose="user.plex_token")
+    await db.commit()
+    log.info("user %s connected a Plex account", me.id)
+    return PinCheckOut(status="ok", user=user_out(me))
 
 
 async def _admit(

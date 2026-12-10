@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { Tooltip } from '../components/Tooltip'
 import { errorMessage, type Schemas } from '../api/client'
+import { usePlexSignIn } from '../auth/plexSignIn'
 import {
+  keys,
   useAdminServers,
   useAvailableServers,
   useConnectServer,
@@ -285,11 +288,51 @@ function FromPlex() {
   )
 }
 
+/** For an account with a name and a password and no Plex: attaching a Plex account, to
+ * connect its servers (and bring things over from them). */
+function ConnectPlex() {
+  const qc = useQueryClient()
+  const done = useCallback(() => void qc.invalidateQueries({ queryKey: keys.available }), [qc])
+  const { state, start, cancel } = usePlexSignIn(done)
+  if (state.phase === 'waiting') {
+    return (
+      <div className="space-y-3 text-sm">
+        <div className="flex items-center gap-3 text-muted">
+          <Spinner small /> Waiting for Plex…
+        </div>
+        <p className="text-xs text-muted">
+          {state.where === 'browser'
+            ? 'Finish signing in to Plex in your browser, then come back here.'
+            : 'Finish signing in in the Plex window.'}
+        </p>
+        <Button variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">
+        Your account here has no Plex account. Connect one to add its servers, and to bring your ratings, play counts and playlists over
+        from them. You keep signing in with your name and password.
+      </p>
+      {state.phase === 'denied' && <Notice tone="warn">{state.message}</Notice>}
+      {state.phase === 'error' && <Notice tone="error">{state.message}</Notice>}
+      <Button variant="primary" onClick={() => void start(undefined, true)}>
+        Connect a Plex account
+      </Button>
+    </div>
+  )
+}
+
 function AvailableServers() {
+  const me = useMe().data
   const available = useAvailableServers()
   const connect = useConnectServer()
   const [connecting, setConnecting] = useState<string | null>(null)
 
+  if (me && !me.plex) return <ConnectPlex />
   if (available.isPending) return <Spinner />
   if (available.isError) return <Notice tone="error">{errorMessage(available.error)}</Notice>
 

@@ -59,7 +59,7 @@ describe('LoginPage', () => {
     fireEvent.click(button)
     expect(await screen.findByText('That isn’t this Humpback’s setup code.')).toBeInTheDocument()
     const pin = requests.find((r) => new URL(r.url).pathname === '/api/auth/plex/pin')!
-    expect(await pin.clone().json()).toEqual({ setup_code: 'k7qf-2mxa-9wrt', in_browser: false })
+    expect(await pin.clone().json()).toEqual({ setup_code: 'k7qf-2mxa-9wrt', in_browser: false, link: false })
   })
 
   it('signs in in the browser in the desktop app, and waits', async () => {
@@ -94,7 +94,7 @@ describe('LoginPage', () => {
     expect(open).toHaveBeenCalledTimes(1)
     expect(open).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=x', '_blank')
     const pin = requests.find((r) => new URL(r.url).pathname === '/api/auth/plex/pin')!
-    expect(await pin.clone().json()).toEqual({ in_browser: true })
+    expect(await pin.clone().json()).toEqual({ in_browser: true, link: false })
   })
 
   it('tells the browser to go back to the app', () => {

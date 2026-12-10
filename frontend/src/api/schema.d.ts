@@ -13775,6 +13775,12 @@ export interface components {
              * @default false
              */
             in_browser: boolean;
+            /**
+             * Link
+             * @description Signed in already, to an account without Plex: the Plex account that approves is attached to it (to connect its servers), not signed in with.
+             * @default false
+             */
+            link: boolean;
         };
         /** PinStartOut */
         PinStartOut: {

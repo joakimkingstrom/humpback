@@ -37,6 +37,11 @@ class PinStartIn(BaseModel):
         description="Signing in in the browser for the desktop app: Plex sends the browser to a "
         "page that says to go back to the app, which finishes the sign-in itself.",
     )
+    link: bool = Field(
+        default=False,
+        description="Signed in already, to an account without Plex: the Plex account that "
+        "approves is attached to it (to connect its servers), not signed in with.",
+    )
 
 
 class PinStartOut(BaseModel):

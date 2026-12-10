@@ -116,14 +116,15 @@ export function usePlexSignIn(onSignedIn: () => void) {
     }
   }, [finish, stop])
 
-  /** `setupCode`: while nobody has signed in, the code from the web app's log. */
+  /** `setupCode`: while nobody has signed in, the code from the web app's log. `link`: signed
+   * in already, to an account without Plex: the Plex account is attached to it. */
   const start = useCallback(
-    async (setupCode?: string) => {
+    async (setupCode?: string, link = false) => {
       stop()
       if (nativeBridge()) {
         setState({ phase: 'waiting', where: 'browser' })
         try {
-          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: true } }))
+          const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: true, link } }))
           // (The app opens Plex's address in the browser.)
           window.open(auth_url, '_blank')
           startPolling()
@@ -136,7 +137,7 @@ export function usePlexSignIn(onSignedIn: () => void) {
       // Open the popup synchronously in the click handler so it isn't blocked.
       const popup = window.open('', 'plex-auth', 'popup,width=600,height=760')
       try {
-        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: false } }))
+        const { auth_url } = await unwrap(api.POST('/api/auth/plex/pin', { body: { setup_code: setupCode, in_browser: false, link } }))
         if (popup && !popup.closed) {
           popup.location.href = auth_url
           startPolling()

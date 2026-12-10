@@ -17,12 +17,14 @@ const own = {
   last_connected_at: null,
 }
 let admin: boolean
+let withPlex: boolean
 let library: Record<string, unknown>
 let asked: { method: string; path: string; body: unknown }[]
 
 let plexServers: { id: number; machine_identifier: string; name: string; approved: boolean; user_count: number }[] = []
 beforeEach(() => {
   admin = true
+  withPlex = true
   library = {
     folder: null,
     name: null,
@@ -40,7 +42,12 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin, preferences: {} })
+      if (url.pathname === '/api/auth/me') return json({ id: 1, username: 'me', is_admin: admin, plex: withPlex, preferences: {} })
+      if (url.pathname === '/api/auth/plex/pin') {
+        asked.push({ method: input.method, path: url.pathname, body: await input.json() })
+        return json({ auth_url: 'https://app.plex.tv/auth#x' })
+      }
+      if (url.pathname === '/api/auth/plex/check') return json({ status: 'pending' })
       if (url.pathname === '/api/servers') return json(library.folder || !admin ? [own] : [])
       if (url.pathname === '/api/servers/available') return json([])
       if (url.pathname === '/api/admin/servers') return json(plexServers)
@@ -125,4 +132,15 @@ it('brings ratings and play counts over from a Plex server', async () => {
   expect(screen.queryByRole('button', { name: 'From Your music' })).toBeNull()
   expect(await screen.findByText(/3 of its 6 tracks are here too. 2 ratings and 1 play count came over/)).toBeTruthy()
   expect(asked).toEqual([{ method: 'POST', path: '/api/own-library/import/7', body: null }])
+})
+
+it('offers an account without Plex to connect one, where its servers would be', async () => {
+  withPlex = false
+  vi.stubGlobal('open', () => ({ closed: false, location: { href: '' } }))
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect a Plex account' }))
+  expect(await screen.findByText('Waiting for Plex…')).toBeTruthy()
+  await waitFor(() => expect(asked).toEqual([{ method: 'POST', path: '/api/auth/plex/pin', body: { in_browser: false, link: true } }]))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByRole('button', { name: 'Connect a Plex account' })).toBeTruthy()
 })
