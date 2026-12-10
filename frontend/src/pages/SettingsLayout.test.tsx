@@ -95,7 +95,6 @@ describe('Settings', () => {
     // Services is open: its parts are listed; Library's aren't.
     expect(within(nav).getByRole('link', { name: 'Artwork' })).toHaveAttribute('href', '/settings/common/services/artwork')
     expect(within(nav).queryByRole('link', { name: 'Tag history' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: /^Services · ?Gigs$/ })).toBeInTheDocument()
   })
 
   it('keeps the owner’s and the admins’ pages to them', async () => {

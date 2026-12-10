@@ -463,11 +463,7 @@ export function SettingsLayout() {
               onChange={(to) => navigate(to)}
             />
           </div>
-          <h2 className="mb-4 hidden text-lg font-semibold lg:block">
-            {part && <span className="font-normal text-muted">{page.label} · </span>}
-            {part?.label ?? page.label}
-          </h2>
-          {about && <p className="-mt-2 mb-4 text-sm text-muted">{about}</p>}
+          {about && <p className="mb-4 text-sm text-muted">{about}</p>}
           {view ? view() : null}
         </div>
       </div>
