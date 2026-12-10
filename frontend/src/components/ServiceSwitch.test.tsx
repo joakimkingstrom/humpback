@@ -66,8 +66,9 @@ it('shows the sources that are set up, and offers the rest under Add new source'
   expect(within(add).getByText('Covers.')).toBeInTheDocument()
   fireEvent.click(within(add).getByRole('button', { name: 'Add Tidal' }))
   expect(screen.getByRole('heading', { name: 'Tidal' })).toBeInTheDocument()
-  // Nothing left to add: the card goes.
-  expect(screen.queryByRole('heading', { name: 'Add new source' })).toBeNull()
+  // Nothing left to add: the card stays, and says so.
+  expect(screen.getByRole('heading', { name: 'Add new source' })).toBeInTheDocument()
+  expect(screen.getByText('Every source there is has been added.')).toBeInTheDocument()
 })
 
 it('switches a source off without removing what’s set for it', async () => {

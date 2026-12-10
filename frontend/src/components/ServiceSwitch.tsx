@@ -41,9 +41,10 @@ export function Sources({ sources, fixed, what }: { sources: Source[]; fixed?: R
   const has = (s: Source) => added.includes(s.id) || Boolean(services.data?.find((x) => x.id === s.id)?.configured)
   const shown = sources.filter(has)
   const rest = sources.filter((s) => !has(s))
-  const add = rest.length > 0 && (
+  const add = (
     <Card title="Add new source">
       <p className="mb-3 text-sm text-muted">More places {what}. Each needs a key or an app of your own, which its card explains.</p>
+      {rest.length === 0 && <p className="text-sm text-muted">Every source there is has been added.</p>}
       <ul className="divide-y divide-border">
         {rest.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">

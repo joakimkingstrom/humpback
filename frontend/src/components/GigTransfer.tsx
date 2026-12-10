@@ -32,7 +32,7 @@ export function GigImportCard() {
             />
           </label>
           <Button type="submit" disabled={!username.trim()} busy={importer.isPending && 'setlistfm' in (importer.variables ?? {})}>
-            Import the concerts I went to
+            Import
           </Button>
         </form>
         <FilePicker

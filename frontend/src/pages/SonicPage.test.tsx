@@ -48,7 +48,8 @@ let put: unknown[]
 
 beforeEach(() => {
   // (The cards that start closed, open.)
-  localStorage.setItem('card-open:sonic-own-dials', '1')
+  // (Model training's cards start closed; these tests are about what's in them.)
+  for (const card of ['like', 'heavy', 'energy']) localStorage.setItem(`card-open:sonic-train-${card}`, '1')
   localStorage.setItem('card-open:sonic-agree', '1')
   owner = true
   posted = []

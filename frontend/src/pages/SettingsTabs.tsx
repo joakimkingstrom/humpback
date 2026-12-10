@@ -709,9 +709,9 @@ export function Appearance() {
   const [style] = useStyle()
   const prefs = me.data?.preferences
   return (
-    <Columns
-      left={
-        <>
+    <div className="space-y-4">
+      <Columns
+        left={
           <Card title="Theme">
             <ThemeOptions about />
             <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">
@@ -735,10 +735,10 @@ export function Appearance() {
               </span>
             </label>
           </Card>
-          <FontsCard />
-        </>
-      }
-      right={<AccentCard />}
-    />
+        }
+        right={<AccentCard />}
+      />
+      <FontsCard />
+    </div>
   )
 }

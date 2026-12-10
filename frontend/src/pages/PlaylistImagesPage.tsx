@@ -3,7 +3,7 @@ import { errorMessage, type Schemas } from '../api/client'
 import { useArtPresets, useArtPreview, useEditArtPresets, type ArtPreset, type ArtStyle } from '../api/playlistArt'
 import { fitText, useSettled } from '../artStyles'
 import { ArtStyleEditor } from '../components/ArtStyleEditor'
-import { Button, Card, Columns, Notice, Spinner } from '../components/ui'
+import { Button, Card, Notice, Spinner } from '../components/ui'
 import { fieldClass } from '../components/looks'
 import { useLibraryServer } from '../components/useLibraryServer'
 
@@ -91,111 +91,107 @@ function Presets({ serverId }: { serverId: number }) {
         covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
-      {/* The presets (a new one first) beside the chosen one's settings; its preview below. */}
-      <Columns
-        left={
-          <Card title="Presets">
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-              <li className="min-w-0">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="aspect-square h-full w-full border border-dashed border-border"
-                  busy={edit.add.isPending}
-                  onClick={() =>
-                    edit.add.mutate(
-                      { name: `${current.name} (copy)`, style: current.style },
-                      {
-                        onSuccess: (made) => {
-                          setChosenId(made.id)
-                          setDraft(null)
-                        },
+      {/* The presets (a new one first), then the chosen one's settings, then its preview. */}
+      <>
+        <Card title="Presets">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
+            <li className="min-w-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="aspect-square h-full w-full border border-dashed border-border"
+                busy={edit.add.isPending}
+                onClick={() =>
+                  edit.add.mutate(
+                    { name: `${current.name} (copy)`, style: current.style },
+                    {
+                      onSuccess: (made) => {
+                        setChosenId(made.id)
+                        setDraft(null)
                       },
-                    )
-                  }
+                    },
+                  )
+                }
+              >
+                + New preset
+              </Button>
+            </li>
+            {list.map((p) => (
+              <li key={p.id} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={p.id === chosen.id}
+                  onClick={() => pick(p)}
+                  className={`flex w-full flex-col gap-1.5 rounded-lg border p-1.5 text-left ${
+                    p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
+                  }`}
                 >
-                  + New preset
-                </Button>
-              </li>
-              {list.map((p) => (
-                <li key={p.id} className="min-w-0">
-                  <button
-                    type="button"
-                    aria-pressed={p.id === chosen.id}
-                    onClick={() => pick(p)}
-                    className={`flex w-full flex-col gap-1.5 rounded-lg border p-1.5 text-left ${
-                      p.id === chosen.id ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'
-                    }`}
-                  >
-                    <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={320} className="aspect-square w-full" />
-                    <span className="min-w-0 space-y-0.5 px-0.5">
-                      <span className="block truncate text-sm font-medium" title={p.name}>
-                        {p.name}
-                      </span>
-                      <span className="flex flex-wrap gap-1">
-                        {p.is_default && (
-                          <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>
-                        )}
-                        {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
-                      </span>
+                  <Preview serverId={serverId} style={p.style} title="Daily mix" seed={0} size={320} className="aspect-square w-full" />
+                  <span className="min-w-0 space-y-0.5 px-0.5">
+                    <span className="block truncate text-sm font-medium" title={p.name}>
+                      {p.name}
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        }
-        right={
-          <Card title="Preset editor">
-            <div className="space-y-5">
-              <label className="block space-y-1.5">
-                <span className="block text-sm font-medium">Name</span>
-                <input
-                  type="text"
-                  value={current.name}
-                  maxLength={80}
-                  onChange={(e) => setDraft({ ...current, name: e.target.value })}
-                  className={`w-full ${fieldClass}`}
-                />
-              </label>
-              <ArtStyleEditor style={current.style} onChange={(style) => setDraft({ ...current, style })} />
-              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                <Button
-                  variant="primary"
-                  disabled={!changed || !current.name.trim()}
-                  busy={edit.save.isPending}
-                  onClick={() => edit.save.mutate(current, { onSuccess: () => setDraft(null) })}
-                >
-                  Save
+                    <span className="flex flex-wrap gap-1">
+                      {p.is_default && (
+                        <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Default</span>
+                      )}
+                      {p.for_gigs && <span className="rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent">Gigs</span>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Preset editor">
+          <div className="space-y-5">
+            <label className="block space-y-1.5">
+              <span className="block text-sm font-medium">Name</span>
+              <input
+                type="text"
+                value={current.name}
+                maxLength={80}
+                onChange={(e) => setDraft({ ...current, name: e.target.value })}
+                className={`w-full ${fieldClass}`}
+              />
+            </label>
+            <ArtStyleEditor style={current.style} onChange={(style) => setDraft({ ...current, style })} />
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <Button
+                variant="primary"
+                disabled={!changed || !current.name.trim()}
+                busy={edit.save.isPending}
+                onClick={() => edit.save.mutate(current, { onSuccess: () => setDraft(null) })}
+              >
+                Save
+              </Button>
+              {changed && (
+                <Button variant="ghost" onClick={() => setDraft(null)}>
+                  Undo changes
                 </Button>
-                {changed && (
-                  <Button variant="ghost" onClick={() => setDraft(null)}>
-                    Undo changes
-                  </Button>
-                )}
-                <span className="ml-auto flex flex-wrap gap-2">
-                  <Button size="sm" disabled={chosen.is_default} onClick={() => edit.role.mutate({ id: chosen.id, role: 'default' })}>
-                    {chosen.is_default ? 'The default' : 'Make the default'}
-                  </Button>
-                  <Button size="sm" disabled={chosen.for_gigs} onClick={() => edit.role.mutate({ id: chosen.id, role: 'gigs' })}>
-                    {chosen.for_gigs ? 'Used for gigs' : 'Use for gig playlists'}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={chosen.is_default || chosen.for_gigs}
-                    title={chosen.is_default || chosen.for_gigs ? 'Make another preset the default first' : undefined}
-                    busy={edit.remove.isPending}
-                    onClick={() => edit.remove.mutate(chosen.id, { onSuccess: () => setChosenId(null) })}
-                  >
-                    Delete
-                  </Button>
-                </span>
-              </div>
+              )}
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Button size="sm" disabled={chosen.is_default} onClick={() => edit.role.mutate({ id: chosen.id, role: 'default' })}>
+                  {chosen.is_default ? 'The default' : 'Make the default'}
+                </Button>
+                <Button size="sm" disabled={chosen.for_gigs} onClick={() => edit.role.mutate({ id: chosen.id, role: 'gigs' })}>
+                  {chosen.for_gigs ? 'Used for gigs' : 'Use for gig playlists'}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={chosen.is_default || chosen.for_gigs}
+                  title={chosen.is_default || chosen.for_gigs ? 'Make another preset the default first' : undefined}
+                  busy={edit.remove.isPending}
+                  onClick={() => edit.remove.mutate(chosen.id, { onSuccess: () => setChosenId(null) })}
+                >
+                  Delete
+                </Button>
+              </span>
             </div>
-          </Card>
-        }
-      />
+          </div>
+        </Card>
+      </>
 
       <Card title="Preview">
         <div className="space-y-4">

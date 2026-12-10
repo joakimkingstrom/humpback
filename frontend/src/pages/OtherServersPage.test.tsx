@@ -96,7 +96,7 @@ it('shows this server, makes a link once, and says why a link from elsewhere did
   expect(screen.queryByText(/isn’t https/)).not.toBeInTheDocument()
 
   fireEvent.change(screen.getByLabelText('A link for (only you see this)'), { target: { value: 'Anna’s server' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Make a link' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }))
   expect(await screen.findByText('https://home.example/pair/tok.abc')).toBeInTheDocument()
   expect(await screen.findByText('Anna’s server')).toBeInTheDocument()
   expect(calls.find((c) => c.call === 'POST /api/federation/invites')?.body).toEqual({ note: 'Anna’s server' })

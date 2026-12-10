@@ -24,12 +24,12 @@ function JobProgress({ job, label }: { job: Schemas['ArtworkJobOut']; label: str
 }
 
 /** Export the images of artists marked Done or Custom as a zip (server owners only). */
-export function LogoPackExport({ serverId }: { serverId: number }) {
+export function LogoPackExport({ serverId, plain }: { serverId: number; plain?: boolean }) {
   const jobs = useArtworkJobs(serverId)
   const exportJob = useStartExport(serverId)
   const latestExport = jobs.data?.find((j) => j.kind === 'export')
   return (
-    <Card title="Export artist logos">
+    <Card title="Export artist logos" plain={plain}>
       <div className="space-y-4 text-sm">
         <div className="space-y-2">
           <p className="text-xs text-muted">
@@ -58,7 +58,7 @@ export function LogoPackExport({ serverId }: { serverId: number }) {
 }
 
 /** Import a logo pack: preview the matches, then apply the chosen ones (server owners only). */
-export function LogoPackImport({ serverId }: { serverId: number }) {
+export function LogoPackImport({ serverId, plain }: { serverId: number; plain?: boolean }) {
   const jobs = useArtworkJobs(serverId)
   const upload = useUploadPack(serverId)
   const applyPack = useApplyPack(serverId)
@@ -72,7 +72,7 @@ export function LogoPackImport({ serverId }: { serverId: number }) {
     })
 
   return (
-    <Card title="Import artist logos">
+    <Card title="Import artist logos" plain={plain}>
       <div className="space-y-4 text-sm">
         <p className="text-xs text-muted">
           A pack exported from Humpback (here or on another server). Artists are matched by MusicBrainz ID, then by name; you choose which

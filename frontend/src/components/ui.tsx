@@ -84,7 +84,10 @@ export function Card({
   className = '',
   collapsible,
   summary,
+  plain = false,
 }: {
+  /** A part of another card: its title and contents with no frame of their own. */
+  plain?: boolean
   title?: ReactNode
   action?: ReactNode
   children: ReactNode
@@ -108,15 +111,15 @@ export function Card({
   return (
     <section
       onClick={closedCard ? clicked : undefined}
-      className={`pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5 ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
+      className={`${plain ? '' : 'pop-card rounded-2xl border border-border bg-surface p-4 sm:p-5'} ${closedCard ? 'group cursor-pointer' : ''} ${className}`}
     >
       {(title || action || summary) && (
         <header
           onClick={collapsible && open ? clicked : undefined}
-          className={`flex items-center justify-between gap-3 ${open ? 'mb-4' : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
+          className={`flex items-center justify-between gap-3 ${open ? (plain ? 'mb-2' : 'mb-4') : ''} ${collapsible && open ? 'group cursor-pointer' : ''}`}
         >
           {title && (
-            <h2 className="text-base font-semibold">
+            <h2 className={plain ? 'text-sm font-semibold' : 'text-base font-semibold'}>
               {collapsible ? (
                 <button
                   type="button"

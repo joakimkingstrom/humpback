@@ -401,7 +401,7 @@ describe('Gig import and export (Settings → Import & Export → Gigs)', () => 
       </QueryClientProvider>,
     )
     fireEvent.change(await screen.findByLabelText('setlist.fm username'), { target: { value: ' joakim ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Import the concerts I went to' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
     expect(await screen.findByText(/Added 12, updated 3, 1 already there\./)).toBeInTheDocument()
     expect(await calls('/api/gigs/import/setlistfm')[0].clone().json()).toEqual({ username: 'joakim' })
     expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute('href', '/api/gigs/export.csv')

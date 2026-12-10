@@ -32,10 +32,10 @@ export function InvitesCard() {
   const remove = useRemoveInvite()
   const [note, setNote] = useState('')
   return (
-    <Card title="Invite links" className="lg:col-span-2">
+    <Card title="Invite user" className="lg:col-span-2">
       <p className="mb-3 text-sm text-muted">
-        A link lets one person make an account with a name and a password, no Plex account needed. It works once, for a week. They see this
-        Humpback’s own library; Plex servers still need a Plex sign-in.
+        A link lets one person make an account with a name and a password. It works once, for a week. They see this Humpback’s own library;
+        Plex servers still need a Plex sign-in.
       </p>
       <form
         className="mb-3 flex flex-wrap items-end gap-2"
@@ -49,7 +49,7 @@ export function InvitesCard() {
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} className={`w-full ${fieldClass}`} />
         </label>
         <Button type="submit" variant="primary" busy={create.isPending}>
-          Make a link
+          Create link
         </Button>
       </form>
       {(create.isError || remove.isError) && <Notice tone="error">{errorMessage(create.error ?? remove.error)}</Notice>}

@@ -65,7 +65,7 @@ function Rules({ now }: { now: Metadata }) {
                 <th className="py-1 pr-3 font-normal">Field</th>
                 <th className="py-1 pr-3 font-normal">This server’s lookups</th>
                 <th className="py-1 pr-3 font-normal">Paired servers</th>
-                <th className="py-1 font-normal">Taken in</th>
+                <th className="py-1 font-normal">Ingested</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -91,7 +91,7 @@ function Rules({ now }: { now: Metadata }) {
             <b className="font-medium text-text">Replace</b> keeps the field in step with MusicBrainz.
           </li>
           <li>Titles are never changed by themselves: the most any choice does is suggest a whole album’s titles at once.</li>
-          <li>What’s taken in is kept in Humpback’s database. Your music files aren’t changed.</li>
+          <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed.</li>
         </ul>
         <p className="text-muted">
           {formatCount(now.held)} {now.held === 1 ? 'release' : 'releases'} asked about on MusicBrainz

@@ -403,7 +403,7 @@ export function SonicPart({ part }: { part: SonicPartName }) {
         {compare}
         {!own && <Follow key={`follow-${by}`} serverId={active.id} by={by} />}
         {(['heavy', 'energy'] as const).map((d) => (
-          <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} />
+          <Heavier key={d} serverId={active.id} dial={d} words={DIALS[d]} title={DIALS[d].question} collapsible={`sonic-train-${d}`} />
         ))}
       </div>
     )
@@ -528,7 +528,11 @@ function Follow({ serverId, by }: { serverId: number; by: SonicKind }) {
   const decided = mine ? mine.ours + mine.plex + mine.both : 0
   const who = (which: 'first' | 'second') => (ours === null ? null : ours === which ? 'Ours' : 'Plex’s')
   return (
-    <Card title="Which sounds more like it?" action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}>
+    <Card
+      title="Which sounds more like it?"
+      collapsible="sonic-train-like"
+      action={mine ? <Badge>{formatCount(decided + mine.neither)} answered</Badge> : undefined}
+    >
       <p className="mb-3 text-sm text-muted">
         A track, then two that should sound like it: one picked by Plex, one by ours. Judge the likeness, not which track you like more. You
         aren’t told which is which, or what they are, until you’ve answered. Never by the first track’s own artist. Tracks you’ve played and
@@ -696,6 +700,7 @@ function Heavier({
   words,
   title,
   extra,
+  collapsible,
 }: {
   serverId: number
   dial: SonicDial
@@ -703,6 +708,8 @@ function Heavier({
   title: string
   /** More for the card's corner (taking one of the server's own dials away). */
   extra?: ReactNode
+  /** Closed until opened (Model training's cards), remembered under this name. */
+  collapsible?: string
 }) {
   const qc = useQueryClient()
   const next = useNextHeavier(serverId, which)
@@ -742,6 +749,7 @@ function Heavier({
   return (
     <Card
       title={title}
+      collapsible={collapsible}
       action={
         answered > 0 || extra ? (
           <span className="flex items-center gap-2">
@@ -949,7 +957,7 @@ function OwnDials({ serverId }: { serverId: number }) {
   ]
   return (
     <>
-      <Card title="Dials of your own" collapsible="sonic-own-dials">
+      <Card title="Dials of your own">
         <p className="mb-3 text-sm text-muted">
           Make up a dial: name its two ends, and give each a few artists that sound like it if you like. With artists at both ends it has a
           first guess straight away; without, it gets one from the two names within a couple of hours. Your answers then teach it properly,
@@ -1137,15 +1145,17 @@ function IsItThere({ serverId }: { serverId: number }) {
         and are kept to teach it with.
       </p>
       <div className="space-y-3 text-sm">
-        <Select
-          label="Instrument to listen for"
-          value={chosen}
-          options={instruments.map((i) => ({ value: i.name, label: i.name }))}
-          onChange={(to) => {
-            stopAudio()
-            setPicked(to)
-          }}
-        />
+        <div>
+          <Select
+            label="Instrument to listen for"
+            value={chosen}
+            options={instruments.map((i) => ({ value: i.name, label: i.name }))}
+            onChange={(to) => {
+              stopAudio()
+              setPicked(to)
+            }}
+          />
+        </div>
         <HearRounds key={chosen} serverId={serverId} instrument={chosen} />
       </div>
     </Card>

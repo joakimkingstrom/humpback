@@ -51,12 +51,12 @@ function ThisServer({ name, address, keyId, reachable }: { name: string; address
         </form>
         <dl className="space-y-1 text-muted">
           <div className="flex flex-wrap gap-2">
-            <dt className="w-24 shrink-0">Address</dt>
+            <dt className="w-16 shrink-0">Address</dt>
             <dd className="min-w-0 break-all text-text">{address}</dd>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <dt className="w-24 shrink-0">Key</dt>
-            <dd className="min-w-0 break-all font-mono text-xs text-text">{inFours(keyId)}</dd>
+          <div className="flex items-baseline gap-2">
+            <dt className="w-16 shrink-0">Key</dt>
+            <dd className="min-w-0 font-mono text-xs text-text">{inFours(keyId)}</dd>
           </div>
         </dl>
         {!reachable && (
@@ -125,7 +125,7 @@ function Pair({ invites }: { invites: { id: number; note?: string | null; expire
             />
           </label>
           <Button type="submit" variant="primary" busy={make.isPending}>
-            Make a link
+            Create link
           </Button>
         </form>
         {make.data?.link && (
