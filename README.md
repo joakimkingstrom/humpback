@@ -1,6 +1,6 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="branding/humpback/png/lockup-white-2000.png">
+    <source media="(prefers-color-scheme: dark)" srcset="branding/humpback/png/lockup-on-dark-transparent-2000.png">
     <img src="branding/humpback/png/lockup-2000.png" alt="Humpback" width="450">
   </picture>
 </h1>
