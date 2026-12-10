@@ -42,7 +42,7 @@ describe('.nfo cards', () => {
     expect(onApply).toHaveBeenCalledWith(RELEASE)
   })
 
-  it('says when Plex has another artist ID than the artist.nfo', async () => {
+  it('says when the library has another artist ID than the artist.nfo', async () => {
     vi.stubGlobal('fetch', async () =>
       json({
         path: 'Radiohead/artist.nfo',
@@ -58,7 +58,7 @@ describe('.nfo cards', () => {
     const title = await screen.findByRole('button', { expanded: false })
     expect(screen.queryByText('An English rock band.')).toBeNull()
     fireEvent.click(title)
-    expect(await screen.findByText('Plex has another one (ffffffff…).')).toBeInTheDocument()
+    expect(await screen.findByText('The library has another one (ffffffff…).')).toBeInTheDocument()
     expect(screen.getByText('An English rock band.')).toBeInTheDocument()
     expect(screen.getByText('1985')).toBeInTheDocument()
   })

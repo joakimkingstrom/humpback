@@ -1,3 +1,4 @@
+import { usePlexConnected } from '../api/library'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { errorMessage, type Schemas } from '../api/client'
@@ -30,10 +31,13 @@ const BEFORE_LASTFM_PRO = Date.now() < Date.UTC(2026, 11, 1)
 const inputClass = `w-full ${fieldClass}`
 
 export function ListeningSettingsPage() {
+  // Reading Plex's history, and telling its skips from its plays, are only for a Plex server:
+  // what plays from a music folder is recorded as it plays.
+  const plex = usePlexConnected()
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <PlexPlaysCard />
-      <SkipsCard />
+      {plex && <PlexPlaysCard />}
+      {plex && <SkipsCard />}
       <DeleteHistoryCard />
     </div>
   )
@@ -188,8 +192,8 @@ export function LastFmImportCard({ isAdmin }: { isAdmin: boolean }) {
     <Card title="Import from Last.fm">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Copies your scrobbles into your listening history here. Nothing is changed on Last.fm or in Plex. Running it again only fetches
-          scrobbles added since the last import.
+          Copies your scrobbles into your listening history here. Nothing is changed on Last.fm. Running it again only fetches scrobbles
+          added since the last import.
         </p>
         {BEFORE_LASTFM_PRO && (
           <Notice tone="warn">
@@ -275,7 +279,7 @@ export function ListenBrainzImportCard() {
       <div className="space-y-4">
         <p className="text-sm text-muted">
           Copies a ListenBrainz user's public listens into your history. Useful after 1 December if you've moved your Last.fm history to
-          ListenBrainz with its own importer. Listens you also have from Last.fm or Plex count once.
+          ListenBrainz with its own importer. Listens you also have from Last.fm or from playing your library count once.
         </p>
         {active ? (
           <ImportProgress job={active} />
@@ -343,12 +347,12 @@ export function ListenBrainzCard() {
     <Card title="Scrobble to ListenBrainz">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Sends your new Plex plays to{' '}
+          Sends your new plays to{' '}
           <a href="https://listenbrainz.org" target="_blank" rel="noreferrer" className="text-accent underline">
             ListenBrainz
           </a>{' '}
-          a few minutes after they finish. If another app already scrobbles your Plex plays to ListenBrainz, leave this off to avoid
-          doubles. Older plays and imported Last.fm scrobbles can be sent once connected.
+          a few minutes after they finish. If another app already scrobbles your plays to ListenBrainz, leave this off to avoid doubles.
+          Older plays and imported Last.fm scrobbles can be sent once connected.
         </p>
         {status.isPending ? (
           <Spinner small />
@@ -387,7 +391,7 @@ export function ListenBrainzCard() {
   )
 }
 
-/** Send every listen (Plex plays and imported Last.fm scrobbles) to ListenBrainz. */
+/** Send every listen (plays and imported Last.fm scrobbles) to ListenBrainz. */
 function SendHistory() {
   const status = useListenBrainzSend()
   const start = useStartListenBrainzSend()
@@ -403,7 +407,7 @@ function SendHistory() {
       ) : (
         <>
           <p className="text-sm text-muted">
-            Sends every listen in Humpback (Plex plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
+            Sends every listen in Humpback (your plays and imported Last.fm scrobbles, each play once). Listens already on ListenBrainz,
             including ones from its own Last.fm import, are left out, so it's safe to run again later.
           </p>
           {last?.status === 'succeeded' && (
@@ -515,7 +519,7 @@ function DeleteHistoryCard() {
     <Card title="Your history">
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Deleting removes listens from Humpback only. Last.fm, ListenBrainz, and Plex keep their own copies.
+          Deleting removes listens from Humpback only. Last.fm, ListenBrainz and Plex keep their own copies.
         </p>
         <div className="flex flex-wrap gap-4">
           <ConfirmDelete label="Delete imported Last.fm listens" source="lastfm" />
@@ -539,9 +543,9 @@ function SkipsCard() {
     <Card title="Skips">
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          While something plays in Plex, Humpback notes how far each track gets. A play counts as skipped when less than this much of the
-          track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after, isn’t a
-          skip. Used for "Most skipped" on History.
+          While something plays from a Plex server, Humpback notes how far each track gets. A play counts as skipped when less than this
+          much of the track was heard and another track started straight after on the same player. Pausing, or stopping with nothing after,
+          isn’t a skip. Used for "Most skipped" on History.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Stepper label="Skip threshold" value={current} min={10} max={95} onChange={setValue} invalid={!valid} />

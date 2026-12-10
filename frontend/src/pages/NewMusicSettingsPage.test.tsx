@@ -58,7 +58,7 @@ it('turns on what happens to new music, and says what it needs', async () => {
   fireEvent.click(await screen.findByRole('checkbox', { name: /Logos for new artists/ }))
   expect(await screen.findByText(/Needs fanart.tv/)).toBeInTheDocument()
   expect(puts.at(-1)).toEqual({ logos: true, covers: false, lyrics: false, lyrics_write: null })
-  expect(await screen.findByText(/Counting music added to Plex since/)).toBeInTheDocument()
+  expect(await screen.findByText(/Counting music added since/)).toBeInTheDocument()
 
   // Lyrics: written next to the songs unless changed (and only once tag editing is on).
   fireEvent.click(screen.getByRole('checkbox', { name: /Lyrics for new albums/ }))

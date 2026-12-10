@@ -103,8 +103,8 @@ export function ProfilePage() {
           }
         >
           <p className="text-sm text-muted">
-            The theme, the accent colour and the covers behind the pages are in Settings → Common, with the Plex server: what both Play and
-            Explore use.
+            The theme, the accent colour and the covers behind the pages are in Settings → Common, with where your music is: what both Play
+            and Explore use.
           </p>
         </Card>
         <PasswordCard />

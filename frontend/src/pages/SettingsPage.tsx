@@ -548,7 +548,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
       <div className="space-y-4">
         <Card title="Popularity">
           <p className="mb-4 text-sm text-muted">
-            Plex only knows how popular <em>tracks</em> are (their Last.fm listener counts). Albums and artists are scored by adding up
+            Only <em>tracks</em> have a popularity of their own (their Last.fm listener counts). Albums and artists are scored by adding up
             their most popular tracks. Counting only the top few stops artists with huge discographies or lots of compilations from
             outranking artists with a handful of big hits.
           </p>
@@ -810,9 +810,9 @@ export function FilesSettingsPage() {
   if (part === 'history') return <TagHistory serverId={active.id} />
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <FolderSettings serverId={active.id} />
+      <FolderSettings serverId={active.id} own={active.kind === 'own'} />
       <div className="space-y-4">
-        <PlexSyncCard serverId={active.id} />
+        {active.kind !== 'own' && <PlexSyncCard serverId={active.id} />}
         <CoverTagsCard serverId={active.id} />
         <ArtworkCard serverId={active.id} />
       </div>

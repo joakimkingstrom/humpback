@@ -156,7 +156,7 @@ export function ArtistNfo({ serverId, artistKey }: { serverId: number; artistKey
             </span>
             {plex && (
               <span className={`text-xs ${plex.toLowerCase() === mbid ? 'text-ok' : 'text-warn'}`}>
-                {plex.toLowerCase() === mbid ? 'The same as Plex.' : `Plex has another one (${short(plex)}).`}
+                {plex.toLowerCase() === mbid ? 'The same as the library’s.' : `The library has another one (${short(plex)}).`}
               </span>
             )}
           </p>

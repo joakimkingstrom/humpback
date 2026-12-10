@@ -25,7 +25,7 @@ const MODES: { value: Mode; label: string; text: string }[] = [
   {
     value: 'servers',
     label: 'Approved servers',
-    text: 'Anyone with access to a server you approve below (e.g. friends you share your Plex server with).',
+    text: 'Anyone with access to a Plex server you approve below (e.g. friends you share your Plex server with).',
   },
   { value: 'allowlist', label: 'Allowlist', text: 'Only the Plex usernames or emails you list.' },
   { value: 'open', label: 'Open', text: 'Any Plex account. Only use this if you know who can reach this site.' },
@@ -35,7 +35,7 @@ function AccessCard() {
   const access = useAdminAccess()
   if (access.isPending)
     return (
-      <Card title="Who can sign in">
+      <Card title="Who can sign in with Plex">
         <Spinner small />
       </Card>
     )
@@ -61,8 +61,12 @@ function AccessForm({ initial }: { initial: Schemas['AccessSettingsOut'] }) {
     )
 
   return (
-    <Card title="Who can sign in">
+    <Card title="Who can sign in with Plex">
       <div className="space-y-3">
+        <p className="text-sm text-muted">
+          For people signing in with a Plex account. An account with a name and a password is made from an invite link (below), whatever is
+          chosen here.
+        </p>
         {MODES.map((m) => (
           <label key={m.value} className="pop-pick flex gap-3 rounded-lg border border-border p-3 has-checked:border-accent">
             <input type="radio" name="mode" className="mt-1 accent-accent" checked={mode === m.value} onChange={() => setMode(m.value)} />

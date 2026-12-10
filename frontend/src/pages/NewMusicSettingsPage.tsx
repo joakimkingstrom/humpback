@@ -15,7 +15,7 @@ const WRITES: [keyof Write, string][] = [
 ]
 
 /** Settings → New music (server owners): what's done when new artists and albums arrive in
- * Plex, after each library sync. */
+ * the library, after each library sync. */
 export function NewMusicSettingsPage() {
   const { active, servers } = useActiveServer()
   if (servers.isPending) return <Spinner />
@@ -40,8 +40,8 @@ function NewMusicCard({ serverId }: { serverId: number }) {
     <Card title="New music">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          After each library sync, Humpback can do these for artists and albums new in Plex. Only what’s added from the moment you turn one
-          on counts as new; you’re told what was done, and the jobs show on{' '}
+          After each library sync, Humpback can do these for artists and albums new in your library. Only what’s added from the moment you
+          turn one on counts as new; you’re told what was done, and the jobs show on{' '}
           <Link to="/settings/jobs" className="underline hover:text-text">
             Jobs
           </Link>
@@ -51,7 +51,7 @@ function NewMusicCard({ serverId }: { serverId: number }) {
           <legend className="sr-only">For new music</legend>
           <Choice
             label="Logos for new artists"
-            hint="fanart.tv’s most liked logo, as Plex’s artist image."
+            hint="fanart.tv’s most liked logo, as the artist’s image."
             checked={choice.logos}
             onChange={(logos) => set({ logos })}
             problem={!now.fanart_ready ? 'Needs fanart.tv: an admin can add its key on Settings → Library tuning.' : null}
@@ -120,5 +120,5 @@ function Choice({
 
 function Since({ now }: { now: NewMusic }) {
   if (!now.since) return null
-  return <p className="text-xs text-muted">Counting music added to Plex since {formatRelative(now.since)}.</p>
+  return <p className="text-xs text-muted">Counting music added since {formatRelative(now.since)}.</p>
 }

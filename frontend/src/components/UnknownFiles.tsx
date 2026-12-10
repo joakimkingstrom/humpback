@@ -21,12 +21,12 @@ import { Button, Card, Notice, Spinner } from './ui'
 
 const KINDS: [UnknownKind, string][] = [
   ['missing', 'Missing tags'],
-  ['unmatched', 'Not in Plex'],
+  ['unmatched', 'Not in the library'],
   ['no_mbid', 'No MusicBrainz ID'],
 ]
 const EMPTY: Record<UnknownKind, string> = {
   missing: 'Every file has a title, artist, and album.',
-  unmatched: 'Plex has every file.',
+  unmatched: 'The library has every file.',
   no_mbid: 'Every file has a MusicBrainz recording ID.',
 }
 const MAX_FILES = 5000
@@ -281,7 +281,7 @@ function FileRow({ file, value, onChange }: { file: UnknownFile; value: string; 
         </p>
         <p className="truncate text-xs text-muted">
           {tags}
-          {!file.in_plex && ' · not in Plex'}
+          {!file.in_plex && ' · not in the library'}
         </p>
       </div>
       {file.status === 'identified' ? (

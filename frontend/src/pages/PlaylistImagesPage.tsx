@@ -54,7 +54,7 @@ function Preview({
 }
 
 /** Settings → Library → Playlist images (server owners): the looks people choose from for
- * their playlists' images in Plex, with live previews. */
+ * their playlists' images, with live previews. */
 export function PlaylistImagesPage() {
   const { active, blocker } = useLibraryServer()
   if (blocker) return blocker
@@ -87,8 +87,8 @@ function Presets({ serverId }: { serverId: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        The looks people choose from for their playlists’ images in Plex. The default is used for playlists made in one click (the word
-        cloud, covers), and one is used for pre- and post-gig playlists.
+        The looks people choose from for their playlists’ images. The default is used for playlists made in one click (the word cloud,
+        covers), and one is used for pre- and post-gig playlists.
       </p>
       {error && <Notice tone="error">{errorMessage(error)}</Notice>}
       {/* The presets across the top (a new one first); the chosen one's settings and its preview below. */}
@@ -216,7 +216,7 @@ function Presets({ serverId }: { serverId: number }) {
               ↻ New background
             </Button>
             <div className="flex items-end gap-3 border-t border-border pt-3">
-              <p className="flex-1 text-xs text-muted">As small as Plexamp’s lists show it: still readable?</p>
+              <p className="flex-1 text-xs text-muted">As small as a list shows it: still readable?</p>
               {/* (The big one, shown small: the same picture, no more asked of the server.) */}
               <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-[72px]" />
               <Preview serverId={serverId} style={current.style} title={sample} seed={seed} size={600} className="size-11" />

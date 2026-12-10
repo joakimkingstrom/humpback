@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
-import { useActiveServer } from '../api/library'
+import { useActiveServer, useIsOwn } from '../api/library'
 import { Select } from '../components/Select'
 import { QUALITIES, type Quality } from '../player/quality'
 import { useMe, usePlayerSettings, useSetPreferences, type PlayerSettings } from '../api/hooks'
@@ -256,9 +256,9 @@ function History({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <span>
           <span className="font-medium">Record what plays</span>
           <span className="block text-muted">
-            What you play goes into Plex&rsquo;s history, and from there into Humpback&rsquo;s and any scrobbling (ListenBrainz, Last.fm).
-            Off: nothing played is recorded, for trying things out (a staging build) or listening privately. While it&rsquo;s off, the play
-            bar says so.
+            What you play goes into your listening history, and from there to any scrobbling (ListenBrainz, Last.fm). From a Plex server it
+            goes into Plex&rsquo;s history too. Off: nothing played is recorded, for trying things out (a staging build) or listening
+            privately. While it&rsquo;s off, the play bar says so.
           </span>
         </span>
       </label>
@@ -327,7 +327,7 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
         <p className="text-muted">
           How tracks are sent to you. A file above the quality chosen is converted by Humpback on its way (to AAC, or hi-res to CD quality),
           and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Humpback converts each track once, a second
-          or two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+          or two&rsquo;s work, and keeps it for a while; otherwise the file is sent as it is.
         </p>
         {(
           [
@@ -380,7 +380,7 @@ function Levelling({ settings, put }: { settings: PlayerSettings; put: (patch: P
         {row(
           'lv-on',
           'Loudness levelling',
-          'Every track at the same loudness, from Plex’s analysis of it. An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.',
+          'Every track at the same loudness, from the analysis of it (Humpback’s own for a music folder, Plex’s for a Plex server). An album’s tracks played together keep the album’s levels, so its quiet songs stay quiet.',
           <Switch on={on} onChange={(loudness) => put({ loudness })} labelledBy="lv-on" />,
         )}
         {row(
@@ -492,9 +492,9 @@ function Fades() {
             <span>
               <span className="font-medium">Sweet fades</span>
               <span className="block text-muted">
-                Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from Plex's loudness
-                analysis), so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that
-                follow each other on an album stay gapless.
+                Each track fades into the next, overlapping its quiet ending with the next one's quiet intro (from the loudness analysis),
+                so the music hardly dips and nothing loud is cut off. Without that analysis it's a plain crossfade. Tracks that follow each
+                other on an album stay gapless.
               </span>
             </span>
           </label>
@@ -554,38 +554,44 @@ function Fades() {
 
 function Radios() {
   const [settings, put] = usePut()
+  // A music folder has no Plex radios to tune, and only Humpback's own analysis to go by.
+  const own = useIsOwn()
   return (
     <div className="space-y-6">
-      <Card title="Radios">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span>
-              <span className="block font-medium">How far Plex's radios roam</span>
-              <span className="block text-muted">Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.</span>
-            </span>
-            <Segmented
-              label="How far Plex's radios roam"
-              value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
-              options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
-              onChange={(n) => put({ radio_degrees: Number(n) })}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span>
-              <span className="block font-medium">Go by Humpback's own analysis (beta)</span>
-              <span className="block text-muted">
-                The DJs and stations pick what sounds alike, and what lies between two tracks, from Humpback's own analysis of the sound in
-                place of Plex's. Only for tracks it has analysed; Plex's for the rest.
+      {!own && (
+        <Card title="Radios">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span>
+                <span className="block font-medium">How far Plex's radios roam</span>
+                <span className="block text-muted">
+                  Degrees of separation from where they start: 1 stays close by, 6 goes far and wide.
+                </span>
               </span>
-            </span>
-            <Switch
-              on={settings.own_ears ?? false}
-              onChange={(own_ears) => put({ own_ears })}
-              label="Go by Humpback's own analysis (beta)"
-            />
+              <Segmented
+                label="How far Plex's radios roam"
+                value={String(settings.radio_degrees) as '1' | '2' | '3' | '4' | '5' | '6'}
+                options={(['1', '2', '3', '4', '5', '6'] as const).map((n) => [n, n])}
+                onChange={(n) => put({ radio_degrees: Number(n) })}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span>
+                <span className="block font-medium">Go by Humpback's own analysis (beta)</span>
+                <span className="block text-muted">
+                  The DJs and stations pick what sounds alike, and what lies between two tracks, from Humpback's own analysis of the sound
+                  in place of Plex's. Only for tracks it has analysed; Plex's for the rest.
+                </span>
+              </span>
+              <Switch
+                on={settings.own_ears ?? false}
+                onChange={(own_ears) => put({ own_ears })}
+                label="Go by Humpback's own analysis (beta)"
+              />
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
       <Card title="The bridge DJ">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span>
@@ -782,8 +788,8 @@ function FadeLength({
   )
 }
 
-/** Settings → Common: what both Play and Explore use: the theme and the look, and the Plex
- * server. (Public links and casting are the Player's.) */
+/** Settings → Common: what both Play and Explore use: the theme and the look, and where the
+ * music is (the music folder, Plex servers). (Public links and casting are the Player's.) */
 export function CommonSettingsPage() {
   const me = useMe()
   const save = useSetPreferences()
@@ -827,7 +833,7 @@ export function CommonSettingsPage() {
       {/* (Only while news is on.) */}
       <YourNewsFeedsCard />
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Plex server</h2>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Your music</h2>
         <ServersPage />
       </section>
     </div>

@@ -31,6 +31,8 @@ const finished = {
 function renderPage(responses: Record<string, unknown>, page: ReactNode = <ListeningSettingsPage />, path = '/') {
   responses = {
     'GET /api/listens/plex': [],
+    // (A Plex server is connected: its plays and skips have settings here.)
+    'GET /api/servers': [{ id: 1, kind: 'plex', name: 'Home', machine_identifier: 'home', music_section_keys: ['1'] }],
     'GET /api/listens/imports/listenbrainz': { available: true, username: null, active: null, last: null },
     'GET /api/listens/listenbrainz': {
       connected: false,

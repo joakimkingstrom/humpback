@@ -50,7 +50,7 @@ const SERVICES: { value: ScrobbleService; label: string; group: string; url?: st
 ]
 const field = `w-full ${fieldClass}`
 
-/** Other places your new Plex plays are scrobbled to: listed compactly, added from a list. */
+/** Other places your new plays are scrobbled to: listed compactly, added from a list. */
 export function ScrobbleServicesCard() {
   const targets = useScrobblers()
   const [choice, setChoice] = useState<Choice>('')
@@ -59,9 +59,7 @@ export function ScrobbleServicesCard() {
   return (
     <Card title="More scrobble services">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Send your new Plex plays to other services too, like Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.
-        </p>
+        <p className="text-muted">Send your new plays to other services too, like Last.fm, Maloja, Koito, Multi-Scrobbler or Libre.fm.</p>
         {targets.isPending ? (
           <Spinner small />
         ) : targets.isError ? (

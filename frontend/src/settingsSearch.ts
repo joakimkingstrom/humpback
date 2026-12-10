@@ -52,7 +52,7 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
         {
           to: '/settings/listening',
           label: 'Listening history',
-          keywords: 'plays from Plex skips import Last.fm ListenBrainz history delete',
+          keywords: 'plays from Plex skips history delete',
         },
         { to: '/settings/game', label: 'Guess the intro', keywords: 'game rounds guesses seconds playlist popularity' },
         {
@@ -180,10 +180,10 @@ export const PLAYER_SEARCH: Section[] = [
 const OTHERS: Section[] = [
   {
     to: '/settings',
-    label: 'Common: theme, appearance, Plex server',
+    label: 'Common: theme, appearance, your music',
     end: true,
     keywords:
-      'theme light dark appearance background album covers blur accent colour Plex server connect reconnect disconnect music library',
+      'theme light dark appearance background album covers blur accent colour music folder read again covers Plex server connect reconnect disconnect bring over import music library',
   },
   { to: '/settings/about', label: 'About', keywords: 'version release notes update check newer' },
   {

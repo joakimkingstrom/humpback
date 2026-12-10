@@ -74,7 +74,7 @@ describe('Music files', () => {
         finished_at: null,
       },
     })
-    expect(await screen.findByText(/4,210 files, 4,188 of them Plex tracks/)).toBeInTheDocument()
+    expect(await screen.findByText(/4,210 files, 4,188 of them tracks in the library/)).toBeInTheDocument()
     expect(screen.getByText(/3 couldn't be read/)).toBeInTheDocument()
     expect(screen.getByText(/Last scanned .*, with 3 video covers\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Scan again' }))

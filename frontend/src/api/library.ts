@@ -49,6 +49,17 @@ function setStored(id: number) {
 }
 
 /** The server the library pages show: the last one picked, else the first with a library. */
+/** Whether the library in use is one of Humpback's own (a music folder), not a Plex server:
+ * pages say and offer different things for the two. */
+export function useIsOwn() {
+  return useActiveServer().active?.kind === 'own'
+}
+
+/** Whether a Plex server is connected at all (Plex's own settings show only then). */
+export function usePlexConnected() {
+  return (useServers().data ?? []).some((s) => s.kind !== 'own')
+}
+
 export function useActiveServer() {
   const servers = useServers()
   const stored = useSyncExternalStore(subscribeServer, () => storedServer)

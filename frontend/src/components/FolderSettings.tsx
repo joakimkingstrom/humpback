@@ -7,9 +7,10 @@ import { fieldFrame } from './looks'
 /**
  * The music folder (server owners): where Plex's music paths are in the worker container,
  * for tag scans and saving artist.jpg into artist folders. Only the worker touches music
- * files, so the worker checks the mapping.
+ * files, so the worker checks the mapping. For a library of Humpback's own (`own`) there's
+ * nothing to map: only the artist images' setting.
  */
-export function FolderSettings({ serverId }: { serverId: number }) {
+export function FolderSettings({ serverId, own = false }: { serverId: number; own?: boolean }) {
   const current = useFolderSettings(serverId)
   const save = useSetFolderSettings(serverId)
   const [form, setForm] = useState<{ plex: string; local: string; artistJpg: boolean } | null>(null)
@@ -26,18 +27,28 @@ export function FolderSettings({ serverId }: { serverId: number }) {
   return (
     <Card title="Music folder">
       <div className="space-y-3 text-sm">
-        <p className="text-muted">
-          Set <code>MUSIC_MOUNT</code> in <code>.env</code> to your music folder: it's mounted read-write at <code>/music</code> in the{' '}
-          <strong>worker</strong> container (only the worker touches music files). Then say where Plex's paths are there.
-        </p>
-        <label className="block">
-          <span className="mb-1 block font-medium">Music folder as Plex sees it</span>
-          <input value={plex} onChange={(e) => set({ plex: e.target.value })} className={field} placeholder="/music" />
-        </label>
-        <label className="block">
-          <span className="mb-1 block font-medium">Same folder in the worker container</span>
-          <input value={local} onChange={(e) => set({ local: e.target.value })} className={field} placeholder="/music" />
-        </label>
+        {own ? (
+          <p className="text-muted">
+            This library is read from the music folder itself (<code>MUSIC_MOUNT</code> in <code>.env</code>, at <code>/music</code> in the{' '}
+            <strong>worker</strong> container: only the worker touches music files). Which folder, and reading it again, are in Settings →
+            Common, under Your music.
+          </p>
+        ) : (
+          <>
+            <p className="text-muted">
+              Set <code>MUSIC_MOUNT</code> in <code>.env</code> to your music folder: it's mounted at <code>/music</code> in the{' '}
+              <strong>worker</strong> container (only the worker touches music files). Then say where Plex's paths are there.
+            </p>
+            <label className="block">
+              <span className="mb-1 block font-medium">Music folder as Plex sees it</span>
+              <input value={plex} onChange={(e) => set({ plex: e.target.value })} className={field} placeholder="/music" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-medium">Same folder in the worker container</span>
+              <input value={local} onChange={(e) => set({ local: e.target.value })} className={field} placeholder="/music" />
+            </label>
+          </>
+        )}
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={artistJpg} onChange={(e) => set({ artistJpg: e.target.checked })} />
           Also save artist images as <code>artist.jpg</code> in each artist's folder
@@ -49,14 +60,16 @@ export function FolderSettings({ serverId }: { serverId: number }) {
             busy={save.isPending}
             onClick={() =>
               save.mutate(
-                { enabled: artistJpg, plex_prefix: plex.trim() || null, local_prefix: local.trim() || null },
+                own
+                  ? { enabled: artistJpg, plex_prefix: data.plex_prefix ?? null, local_prefix: data.local_prefix ?? null }
+                  : { enabled: artistJpg, plex_prefix: plex.trim() || null, local_prefix: local.trim() || null },
                 { onSuccess: () => setForm(null) },
               )
             }
           >
             Save
           </Button>
-          {mapped && (
+          {mapped && !own && (
             <Button
               variant="ghost"
               busy={save.isPending}

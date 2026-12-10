@@ -192,8 +192,8 @@ export function TailscalePage() {
           )}
           {t.funnel && (
             <Notice tone="warn">
-              Humpback’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the Plex accounts allowed in Settings → Users
-              &amp; access can sign in.
+              Humpback’s sign-in page is on the internet now{t.url ? ` (${t.url})` : ''}. Only the people allowed in Settings → Users &amp;
+              access can sign in.
             </Notice>
           )}
           {change.isError && <Notice tone="error">{errorMessage(change.error)}</Notice>}

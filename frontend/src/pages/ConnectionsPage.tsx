@@ -23,7 +23,7 @@ import { FanartKeyCard } from './SettingsPage'
 
 /** What came back from connecting Last.fm (`?lastfm=` on return from last.fm). */
 const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
-  connected: { text: 'Last.fm is connected. Your new Plex plays will be scrobbled there.' },
+  connected: { text: 'Last.fm is connected. Your new plays will be scrobbled there.' },
   refused: { tone: 'error', text: 'Last.fm didn’t confirm the sign-in. Try connecting again.' },
   expired: { tone: 'error', text: 'That Last.fm sign-in had expired or wasn’t started here. Try connecting again.' },
   unavailable: {
@@ -34,7 +34,7 @@ const LASTFM_RESULT: Record<string, { tone?: 'error'; text: string }> = {
   full: { tone: 'error', text: 'You already have the most scrobble services allowed. Remove one to add Last.fm.' },
 }
 
-/** Settings → Scrobbling: where your new Plex plays are sent (and, for admins, the Last.fm key). */
+/** Settings → Scrobbling: where your new plays are sent (and, for admins, the Last.fm key). */
 export function ScrobblingPage() {
   const me = useMe()
   const [params] = useSearchParams()
