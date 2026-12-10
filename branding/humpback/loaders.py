@@ -1,9 +1,11 @@
-"""Generate the two animated Humpback loaders (animated SVG + GIF) into loaders/.
+"""Generate the animated Humpback loaders (animated SVG + GIF) into loaders/.
 
 - humpback-loader*: a tail fin rises out of the three waves, hangs while drops fall
   from its tips, then slowly sinks (5 s loop).
 - humpback-loader-dive*: the logo's flipper dives, the tail fin comes up and dives,
   then the flipper rises back up (8 s loop).
+- humpback-loader-swim*: the logo's flipper swims forward, turns round, swims the
+  other way, turns again and settles where it started (6 s loop).
 
 The shapes come from generate.py (same fin, waves and colours as the logo). The
 animated SVGs are plain CSS keyframes sampled from the same motion as the GIF
@@ -150,6 +152,25 @@ class Dive(Tail):
         return 175, 7, 0.88
     def waves(self, i, t): return wave_at(i, (t * self.dur / 5.0) % 1)   # same wave speed as the tail loader
 
+def edge(sx):
+    """Mid-turn the fin is seen edge-on: keep a little width instead of a hairline."""
+    return math.copysign(max(abs(sx), 0.14), sx)
+
+class Swim(Dive):
+    """The logo's flipper swims forward, turns round, swims back past its start, turns
+    again and settles where it began. No tail."""
+    dur = 6.0; drop_t0 = [9] * 5; drop_len = 0.1
+    X = 26   # how far it swims each way, in the logo's measures
+    def fin(self, t):
+        X = self.X
+        if t < 0.08: return 0, 0, 0, 1
+        if t < 0.32: u = (t - 0.08) / 0.24; return 0, 4 * math.sin(math.pi * u), X * smooth(u), 1
+        if t < 0.44: u = (t - 0.32) / 0.12; return 18 * math.sin(math.pi * u), 0, X, edge(math.cos(math.pi * smooth(u)))
+        if t < 0.76: u = (t - 0.44) / 0.32; return 0, 4 * math.sin(math.pi * u), X - 2 * X * smooth(u), -1
+        if t < 0.88: u = (t - 0.76) / 0.12; return 18 * math.sin(math.pi * u), 0, -X, edge(-math.cos(math.pi * smooth(u)))
+        u = (t - 0.88) / 0.12; return 0, 3 * math.sin(math.pi * u), -X + X * smooth(u), 1
+    def tail(self, t): return 175, 0, 0.92   # stays under water
+
 def drop_at(m, i, t):
     x, y, r = DROPS[i]; dt = t - m.drop_t0[i]
     if dt < 0 or dt > m.drop_len: return None
@@ -160,10 +181,12 @@ def tail_tf(m, t, px=''):
     return (f'translate({CX}{px}{"," if px else " "}{f(BASEY + dy)}{px}) rotate({f(rot)}{"deg" if px else ""}) '
             f'scale({f(S * sx)}{"," if px else " "}{S}) translate(-101{px}{"," if px else " "}-180{px})')
 def fin_tf(m, t, px=''):
-    dy, rot = m.fin(t); c = ',' if px else ' '; dg = 'deg' if px else ''
+    r = m.fin(t); dy, rot = r[0], r[1]
+    dx = r[2] if len(r) > 2 else 0; sx = r[3] if len(r) > 3 else 1   # sideways move, and turning (mirroring) round
+    c = ',' if px else ' '; dg = 'deg' if px else ''
     return (f'translate({f(WTX)}{px}{c}{f(WTY)}{px}) scale({WK}) translate({PIV[0]}{px}{c}{PIV[1]}{px}) scale({m.FS}) '
-            f'translate(-{PIV[0]}{px}{c}-{PIV[1]}{px}) translate(0{px}{c}{f(dy)}{px}) '
-            f'translate({PIV[0]}{px}{c}{PIV[1]}{px}) rotate({f(rot)}{dg}) translate(-{PIV[0]}{px}{c}-{PIV[1]}{px})')
+            f'translate(-{PIV[0]}{px}{c}-{PIV[1]}{px}) translate({f(dx)}{px}{c}{f(dy)}{px}) '
+            f'translate({PIV[0]}{px}{c}{PIV[1]}{px}) scale({f(sx)}{c}1) rotate({f(rot)}{dg}) translate(-{PIV[0]}{px}{c}-{PIV[1]}{px})')
 
 def shapes(mono):
     fin = f'<path fill="{mono}" d="{FIN_KNOCK}"/>' if mono else f'<path fill="#FF7A5C" d="{FIN}"/><path fill="#FFB49F" d="{FIN_HL}"/>'
@@ -225,7 +248,7 @@ def gifs(m, name):
                 fs = [x.resize((size, size), Image.LANCZOS).convert('P', palette=Image.ADAPTIVE, colors=64) for x in frames]
                 fs[0].save(OUT / f'{name}-{theme}-{size}.gif', save_all=True, append_images=fs[1:], duration=50, loop=0, optimize=True, disposal=2)
 
-for m, name in ((Tail(), 'humpback-loader'), (Dive(), 'humpback-loader-dive')):
+for m, name in ((Tail(), 'humpback-loader'), (Dive(), 'humpback-loader-dive'), (Swim(), 'humpback-loader-swim')):
     (OUT / f'{name}.svg').write_text(animated(m, cid=name))
     (OUT / f'{name}-navy.svg').write_text(animated(m, '#0B1C2C', cid=name + '-navy'))
     (OUT / f'{name}-white.svg').write_text(animated(m, '#FFFFFF', cid=name + '-white'))
