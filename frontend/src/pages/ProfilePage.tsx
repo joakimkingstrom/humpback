@@ -1,3 +1,4 @@
+import { cardGrid } from '../components/looks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, errorMessage, unwrap } from '../api/client'
@@ -77,7 +78,7 @@ export function ProfilePage() {
         <p className="-mt-3 mb-6 text-xs text-muted">Your listening history goes back to {formatDate(p.first_listen_at)}.</p>
       )}
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className={`mb-4 ${cardGrid}`}>
         <Card
           title="Servers"
           action={
@@ -116,7 +117,7 @@ export function ProfilePage() {
         <GigPlaylistsCard />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cardGrid}>
         <Card title="Notifications">
           <div className="space-y-3">
             <p className="text-sm text-muted">

@@ -58,3 +58,7 @@ export const fieldClass = `${fieldFrame} px-3 py-2 text-sm`
 /** A number in a tile on a card (Your listening, the library's counts, lyrics found): tinted,
  * outlined in Pop. Add its padding. */
 export const statTile = 'pop-outline rounded-xl bg-surface-2/60'
+
+/** A page of settings cards, two across on a wide window: each card as tall as what's in it,
+ * never stretched to the height of the one beside it. */
+export const cardGrid = 'grid items-start gap-4 lg:grid-cols-2'

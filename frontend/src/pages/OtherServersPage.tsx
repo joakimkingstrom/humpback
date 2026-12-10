@@ -16,7 +16,7 @@ import {
   type Peer,
 } from '../api/federation'
 import { useConfirm } from '../components/Confirm'
-import { fieldClass } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { ToCopy } from '../components/ToCopy'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
 import { formatBytes, formatCount, formatRelative } from '../format'
@@ -385,7 +385,7 @@ export function OtherServersPage() {
           each has played, and this server sees which tracks.
         </Notice>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className={cardGrid}>
         <ThisServer name={now.name} address={now.address} keyId={now.key_id} reachable={now.reachable} />
         <Pair invites={now.invites} />
         <Card title="Paired servers" className="lg:col-span-2">

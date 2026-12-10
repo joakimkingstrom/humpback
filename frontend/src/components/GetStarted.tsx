@@ -4,7 +4,7 @@ import { useMe, useServers } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked } from '../getStarted'
 import { AvailableServers, FromPlex, ServersPage } from '../pages/ServersPage'
 import { Dialog } from './Dialog'
-import { pillClass } from './looks'
+import { pillClass, cardGrid } from './looks'
 import { TourButtons } from './Tour'
 import { Button, Card, Notice, Spinner } from './ui'
 
@@ -50,7 +50,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       name: 'Bring it with you',
       about: 'Coming from Plex? Everyone’s ratings, play counts, playlists and radio stations can come over to the music folder’s library.',
       body: own ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={cardGrid}>
           <Card title="Your Plex servers">
             <AvailableServers />
           </Card>
@@ -68,7 +68,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       about:
         'What you’ve played before, from Last.fm or ListenBrainz: for your stats, and for the analysis to start with what you play most.',
       body: (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={cardGrid}>
           <LastFmImportCard isAdmin={admin} />
           <ListenBrainzImportCard />
         </div>
@@ -86,7 +86,7 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
       name: 'Off you go',
       about: 'That’s the setting up. All of it is in Settings too, whenever you want to change it.',
       body: (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={cardGrid}>
           <Card title="Where things are">
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Your music and Plex servers: Settings → Servers.</li>

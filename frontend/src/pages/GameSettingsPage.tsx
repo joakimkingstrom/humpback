@@ -6,7 +6,7 @@ import { useActiveServer } from '../api/library'
 import { Segmented } from '../components/Segmented'
 import { Select } from '../components/Select'
 import { Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldClass } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { DEFAULT_GAME, type GameSettings } from '../game'
 
 const LENGTHS: GameSettings['round_seconds'][] = [15, 20, 25, 30]
@@ -33,7 +33,7 @@ function GameSettingsForm({ initial }: { initial: GameSettings }) {
   const valid = form.playlist.trim().length > 0
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={cardGrid}>
       <Card title="Rounds">
         <div className="space-y-5 text-sm">
           <Row label="Round length" note="How long you have to guess. The artwork sharpens over the round.">

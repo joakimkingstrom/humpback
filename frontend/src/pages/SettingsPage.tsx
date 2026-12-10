@@ -20,7 +20,7 @@ import { TagHistory } from '../components/TagEditor'
 import { UnknownFiles } from '../components/UnknownFiles'
 import { useFilesSummary } from '../api/files'
 import { Button, Card, Chip, Notice, PageTitle, Spinner } from '../components/ui'
-import { fieldClass } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { formatCompact } from '../format'
 import { useConfirm } from '../components/Confirm'
 
@@ -551,7 +551,7 @@ function LibrarySettingsForm({ initial }: { initial: Settings }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={cardGrid}>
       <div className="space-y-4">
         <Card title="Popularity">
           <p className="mb-4 text-sm text-muted">
@@ -675,7 +675,7 @@ export function AppearancePage() {
   const set = (hex: string) => save.mutate({ accent: hex === BRAND ? null : hex })
   const isPreset = PRESETS.some(([, hex]) => hex === current)
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={cardGrid}>
       <Card title="Accent colour">
         <p className="mb-4 text-sm text-muted">
           Used for buttons, links, stars and charts. It's saved to your account, so it follows you to other devices. Very light or dark
@@ -816,7 +816,7 @@ export function FilesSettingsPage() {
     )
   if (part === 'history') return <TagHistory serverId={active.id} />
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className={cardGrid}>
       <FolderSettings serverId={active.id} own={active.kind === 'own'} />
       <div className="space-y-4">
         {active.kind !== 'own' && <PlexSyncCard serverId={active.id} />}

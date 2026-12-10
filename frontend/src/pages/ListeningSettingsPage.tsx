@@ -21,7 +21,7 @@ import {
 import { Stepper } from '../components/controls'
 import { JobStop } from '../components/JobStop'
 import { Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldClass } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { formatCount, formatRelative } from '../format'
 
 /** From 1 Dec 2026 Last.fm only lets Last.fm Pro subscribers' keys read scrobbles (imports);
@@ -35,7 +35,7 @@ export function ListeningSettingsPage() {
   // what plays from a music folder is recorded as it plays.
   const plex = usePlexConnected()
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className={cardGrid}>
       {plex && <PlexPlaysCard />}
       {plex && <SkipsCard />}
       <DeleteHistoryCard />

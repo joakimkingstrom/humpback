@@ -12,7 +12,7 @@ import {
   useUpdateUser,
 } from '../api/hooks'
 import { Avatar, Badge, Button, Card, Notice, Spinner } from '../components/ui'
-import { fieldFrame } from '../components/looks'
+import { fieldFrame, cardGrid } from '../components/looks'
 import { useAchievementSettings, useSetAchievementSettings } from '../api/achievements'
 import { MusicPermissionsCard } from '../components/MusicPermissionsCard'
 import { useConfirm } from '../components/Confirm'
@@ -205,7 +205,7 @@ function AdminSettings() {
       <p id="admin-heading" className="text-sm text-muted">
         Who can sign in, which servers they can use, and users. For admins only.
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cardGrid}>
         <AccessCard />
         <ServersCard />
         <UsersCard selfId={me.id} />

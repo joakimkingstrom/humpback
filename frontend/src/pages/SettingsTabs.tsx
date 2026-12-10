@@ -1,3 +1,4 @@
+import { cardGrid } from '../components/looks'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
 import { useActiveServer, useIsOwn } from '../api/library'
@@ -865,7 +866,7 @@ function Look() {
   const prefs = me.data?.preferences
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cardGrid}>
         <Card title="Theme">
           <ThemeOptions about />
           <label className="mt-4 flex items-start gap-2 border-t border-border pt-3 text-sm">

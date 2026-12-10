@@ -19,7 +19,7 @@ import {
   useServers,
 } from '../api/hooks'
 import { formatRelative } from '../format'
-import { fieldClass } from '../components/looks'
+import { fieldClass, cardGrid } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
 import { useConfirm } from '../components/Confirm'
@@ -422,7 +422,7 @@ export function ServersPage({ firstRun = false, bare = false }: { firstRun?: boo
       ) : (
         <p className="mb-4 text-sm text-muted">Plex servers connected to Humpback.</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cardGrid}>
         <div className="space-y-4">
           {servers.isPending && <Spinner />}
           {servers.isError && <Notice tone="error">{errorMessage(servers.error)}</Notice>}
