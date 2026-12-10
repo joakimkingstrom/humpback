@@ -8309,6 +8309,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The rules, what's been taken in, what's waiting for review, and each paired server.
+         */
+        get: operations["overview_api_metadata_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Rules
+         * @description Choose a starting point, or a rule for single fields (those given; the rest stay).
+         *     The library is gone through again with the new rules.
+         */
+        put: operations["change_rules_api_metadata_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/servers/{peer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take From
+         * @description Take a paired server's metadata, or stop (what it gave is taken out). Turning it on
+         *     again after it was stopped for answers that didn't match is a fresh start.
+         */
+        put: operations["take_from_api_metadata_servers__peer_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description The suggestions waiting, an album's or an artist's at a time.
+         */
+        get: operations["suggestions_api_metadata_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/suggestions/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide
+         * @description Accept or refuse suggestions. Accepted ones are applied at once, and after every
+         *     scan from then on; a refused one isn't offered again unless what's offered changes.
+         */
+        post: operations["decide_api_metadata_suggestions_decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13389,6 +13492,202 @@ export interface components {
             artist: string;
             /** Length Ms */
             length_ms: number | null;
+        };
+        /**
+         * MetadataDecideIn
+         * @description Accept or refuse suggestions: the ones named, or every open one of a field.
+         */
+        MetadataDecideIn: {
+            /** Accept */
+            accept: boolean;
+            /** Ids */
+            ids?: number[] | null;
+            /** Field */
+            field?: string | null;
+        };
+        /**
+         * MetadataOut
+         * @description What this server does with metadata it looks up or is given, field by field.
+         */
+        MetadataOut: {
+            /** Has Library */
+            has_library: boolean;
+            /**
+             * Start
+             * @description add, leave or keep (the starting points), or custom.
+             */
+            start: string;
+            /**
+             * Own
+             * @description Each field's rule for this server's own lookups.
+             */
+            own: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            };
+            /**
+             * Friends
+             * @description Each field's rule for paired servers.
+             */
+            friends: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            };
+            /**
+             * Choices
+             * @description The rules each field can have, by source (own, friends).
+             */
+            choices: {
+                [key: string]: {
+                    [key: string]: ("never" | "fill" | "suggest" | "replace")[];
+                };
+            };
+            /**
+             * Applied
+             * @description Albums (artists) with something taken in.
+             */
+            applied: {
+                [key: string]: number;
+            };
+            /** Applied At */
+            applied_at: string | null;
+            /**
+             * Open
+             * @description Suggestions waiting, by field.
+             */
+            open: {
+                [key: string]: number;
+            };
+            /**
+             * Held
+             * @description Releases this server asked MusicBrainz about itself.
+             */
+            held: number;
+            /**
+             * Given
+             * @description Answers held from paired servers.
+             */
+            given: number;
+            /**
+             * Waiting
+             * @description Releases still to ask about.
+             */
+            waiting: number;
+            /** Servers */
+            servers: components["schemas"]["MetadataServerOut"][];
+        };
+        /** MetadataRulesIn */
+        MetadataRulesIn: {
+            /** Start */
+            start?: ("add" | "leave" | "keep") | null;
+            /** Own */
+            own?: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            } | null;
+            /** Friends */
+            friends?: {
+                [key: string]: "never" | "fill" | "suggest" | "replace";
+            } | null;
+        };
+        /** MetadataServerIn */
+        MetadataServerIn: {
+            /** Take */
+            take: boolean;
+        };
+        /**
+         * MetadataServerOut
+         * @description Taking metadata from one paired server.
+         */
+        MetadataServerOut: {
+            /** Peer Id */
+            peer_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Take
+             * @description Its metadata is taken (off until an admin turns it on).
+             */
+            take: boolean;
+            /**
+             * Taken
+             * @description Answers of its held here.
+             */
+            taken: number;
+            /** Taken At */
+            taken_at: string | null;
+            /**
+             * Checked
+             * @description Answers of its checked against the source.
+             */
+            checked: number;
+            /**
+             * Mismatches
+             * @description Those that weren't what the source says.
+             */
+            mismatches: number;
+            /**
+             * Stopped At
+             * @description When too many didn't match: what it gave was taken out.
+             */
+            stopped_at: string | null;
+            /** Problem */
+            problem: string | null;
+            /**
+             * Evidence
+             * @description The answers that didn't match: key, said, found, pack (its hash), at.
+             */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** MetadataSuggestionOut */
+        MetadataSuggestionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "album" | "artist";
+            /** Field */
+            field: string;
+            /** Server Id */
+            server_id: number;
+            /** Rating Key */
+            rating_key: number;
+            /** Title */
+            title: string;
+            /**
+             * Artist
+             * @description An album's artist.
+             */
+            artist: string | null;
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Value
+             * @description What's offered.
+             */
+            value: {
+                [key: string]: unknown;
+            };
+            /**
+             * Was
+             * @description What it is now.
+             */
+            was: {
+                [key: string]: unknown;
+            };
+            /**
+             * By
+             * @description The paired server it came from (None: MusicBrainz).
+             */
+            by: string | null;
+        };
+        /** MetadataSuggestionsOut */
+        MetadataSuggestionsOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["MetadataSuggestionOut"][];
         };
         /** MissingArtistOut */
         MissingArtistOut: {
@@ -34293,6 +34592,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedLibrariesOut"];
+                };
+            };
+        };
+    };
+    overview_api_metadata_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataOut"];
+                };
+            };
+        };
+    };
+    change_rules_api_metadata_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataRulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_from_api_metadata_servers__peer_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataServerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_metadata_suggestions_get: {
+        parameters: {
+            query?: {
+                field?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataSuggestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_metadata_suggestions_decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

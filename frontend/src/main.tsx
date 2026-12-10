@@ -50,6 +50,7 @@ const { LibraryStatsPage } = pages(() => import('./pages/LibraryStatsPage'), 'Li
 const { RequestsPage } = pages(() => import('./pages/RequestsPage'), 'RequestsPage')
 const { TailscalePage } = pages(() => import('./pages/TailscalePage'), 'TailscalePage')
 const { OtherServersPage } = pages(() => import('./pages/OtherServersPage'), 'OtherServersPage')
+const { MetadataSettingsPage } = pages(() => import('./pages/MetadataSettingsPage'), 'MetadataSettingsPage')
 const { SonicPage } = pages(() => import('./pages/SonicPage'), 'SonicPage')
 const { LyricsPage } = pages(() => import('./pages/LyricsPage'), 'LyricsPage')
 const { ListeningSettingsPage } = pages(() => import('./pages/ListeningSettingsPage'), 'ListeningSettingsPage')
@@ -221,6 +222,7 @@ const router = createBrowserRouter([
           { path: 'library', element: <LibrarySettingsPage /> },
           { path: 'tailscale', element: <TailscalePage /> },
           { path: 'other-servers', element: <OtherServersPage /> },
+          { path: 'metadata', element: <MetadataSettingsPage /> },
           { path: 'sonic', element: <SonicPage /> },
           { path: 'admin', element: <Navigate to="/settings" replace /> },
         ],

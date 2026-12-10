@@ -112,6 +112,12 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
           keywords:
             'pair pairing invite link federation friends another Humpback server key revoke signed requests limit share library shared sharing',
         },
+        {
+          to: '/settings/metadata',
+          label: 'Metadata',
+          keywords:
+            'MusicBrainz genres release dates labels release types countries band members titles tags fill blanks suggest replace never review suggestions paired servers friends take metadata spot checks',
+        },
         ...(owner
           ? [
               {

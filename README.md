@@ -19,6 +19,7 @@ A self-hosted music server and player, for a folder of music of your own or alon
 - **Play**: Humpback's own player. A home page of widgets, your library as tiles and a Tracks table, now playing with lyrics and karaoke, gapless fades, your own radio stations with DJs (Humpback's and Plex's), Plex's mixes, casting, and keyboard shortcuts.
 - **Other apps**: a music folder's library also plays from any Subsonic or OpenSubsonic app (Symfonium, Feishin, …), with a password made for each in your profile.
 - **Friends' libraries**: pair two Humpback servers, and share a library with named people on the other: it becomes part of theirs, and plays straight from yours.
+- **Metadata, your way**: genres, release dates, labels, release types, countries and band members from MusicBrainz, and from friends' servers so each thing is looked up once. You choose field by field: never, fill blanks, suggest or replace. Titles are only ever suggested, and your files aren't changed.
 - **Mix tapes and CDs**: record one for someone, with a note and a picture, and send it as a link they open in the browser.
 - **Rate**: swipe cards on a phone, fifteen at a time on a computer, or play Guess the intro. Ratings go to Plex.
 - **History**: every Plex play, plus Last.fm and ListenBrainz, with stats, a map, streaks, Rediscover and Rewind; scrobbling onwards.
