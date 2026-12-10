@@ -19,6 +19,7 @@ const FIELDS: Record<string, string> = {
   dates: 'Release dates',
   labels: 'Labels',
   release_types: 'Release types',
+  original_artists: 'Original artist',
   countries: 'Countries',
   band_members: 'Band members',
   identity: 'Titles',
@@ -66,6 +67,7 @@ function brief(field: string, value: Record<string, unknown>): string {
   if (field === 'dates') return (value.date as string | null) ?? 'none'
   if (field === 'labels') return (value.label as string | null) ?? 'none'
   if (field === 'release_types') return (value.type as string | null) ?? 'none'
+  if (field === 'original_artists') return (value.artist as string | null) ?? 'none'
   if (field === 'countries') return value.code ? countryName(String(value.code)) : 'not known'
   if (field === 'band_members') {
     const members = (value.members as { name: string }[] | undefined) ?? []

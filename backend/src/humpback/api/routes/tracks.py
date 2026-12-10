@@ -138,10 +138,13 @@ def _covers_filter(which: str, server_id: int) -> ColumnElement[bool]:
     """Tracks → Covers: a track that's a cover; or the original of a cover in the library
     (the cover's original, keyed as tracks are, is this track, and the cover is a track here)."""
     if which in ("only", "none"):
-        is_cover = exists().where(
-            SongCover.artist_key == Track.artist_key,
-            SongCover.title_norm == Track.title_norm,
-            SongCover.status == "cover",
+        is_cover = or_(
+            exists().where(
+                SongCover.artist_key == Track.artist_key,
+                SongCover.title_norm == Track.title_norm,
+                SongCover.status == "cover",
+            ),
+            Track.cover_of.is_not(None),  # (the file's tag says whose song it is)
         )
         return is_cover if which == "only" else ~is_cover
     cover = aliased(Track)
@@ -524,18 +527,21 @@ async def list_tracks(
 
     # The covers among them (SecondHandSongs or MusicBrainz, when cover songs are on), with whose
     # song each is.
+    # (Whose: the file's tag and the lookups, by the Ingest rules: humpback.take_in.)
     cover_rows = await db.execute(
-        select(Track.rating_key, SongCover.original_artist, SongCover.original_title)
-        .join(
+        select(Track.rating_key, Track.cover_of, SongCover.original_title)
+        .outerjoin(
             SongCover,
             and_(
-                SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm
+                SongCover.artist_key == Track.artist_key,
+                SongCover.title_norm == Track.title_norm,
+                SongCover.status == "cover",
             ),
         )
         .where(
             Track.server_id == us.server_id,
             Track.rating_key.in_(keys),
-            SongCover.status == "cover",
+            or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
         )
     )
     cover_ofs = {key: TrackCover(artist=by, title=title) for key, by, title in cover_rows.all()}

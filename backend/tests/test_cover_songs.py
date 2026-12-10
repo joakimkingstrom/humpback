@@ -12,7 +12,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, update
 
-from humpback import cover_songs
+from humpback import cover_songs, take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import SongCover
 from tests.fakes import CSRF, FakePlex, sign_in
@@ -102,7 +102,9 @@ async def test_cover_songs(app: FastAPI, plex: FakePlex, monkeypatch: pytest.Mon
         async with get_sessionmaker()() as db, httpx.AsyncClient() as http:
             from humpback.config import get_settings
 
-            return await cover_songs.run(db, http, get_settings())
+            done = await cover_songs.run(db, http, get_settings())
+            await take_in.covers_everywhere(db)  # (as the worker does after each run)
+            return done
 
     # Off (the default): nothing asked.
     assert await run() == 0
@@ -388,6 +390,7 @@ async def test_covers_link_to_the_library(app: FastAPI, plex: FakePlex) -> None:
                 )
             )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
 
     dummy = (await owner.get(f"/api/servers/{sid}/library/albums/202")).json()
     assert dummy["tracks"][0]["cover_of"] == {
@@ -446,6 +449,7 @@ async def test_cover_stats(app: FastAPI, plex: FakePlex) -> None:
                 )
             )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
 
     stats = (await owner.get(f"/api/servers/{sid}/library/stats/covers")).json()
     assert (stats["covers"], stats["checked"]) == (3, 4)
@@ -502,6 +506,7 @@ async def test_choosing_a_covers_original(app: FastAPI, plex: FakePlex) -> None:
             )
         )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
     base = f"/api/servers/{sid}/library/tracks/304"
     listed = (await owner.get(f"{base}/originals")).json()
     assert (listed["title"], listed["can_choose"]) == ("Glory Box", True)
@@ -625,6 +630,7 @@ async def test_artist_covers_whatever_the_songs_credit(app: FastAPI, plex: FakeP
             )
         )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
     album = (await owner.get(f"/api/servers/{sid}/library/albums/200")).json()
     assert next(t for t in album["tracks"] if t["title"] == "Guest Song")["cover_of"]
     covers = (await owner.get(f"/api/servers/{sid}/library/artists/100/covers")).json()
@@ -729,6 +735,7 @@ async def test_cover_songs_from_musicbrainz(
                 )
             )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
 
     # MusicBrainz only: the songs with a recording MBID in their files.
     body = {"enabled": True, "secondhandsongs": False, "musicbrainz": True}
@@ -818,6 +825,7 @@ async def test_writing_cover_tags(app: FastAPI, plex: FakePlex, tmp_path: Path) 
             )
         )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
     preview = (await owner.post(f"{base}/cover-tags/preview", headers=CSRF)).json()
     assert (preview["files"], preview["by_field"]) == (1, {"originalartist": 1})
     assert preview["samples"][0] == {

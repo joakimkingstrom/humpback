@@ -3,13 +3,14 @@ tracks as the API gives them, which have lyrics, covers and their originals, lis
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Annotated, Any, cast
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Query, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 
 from humpback.api.deps import DbDep
 from humpback.api.schemas import (
@@ -371,13 +372,39 @@ async def _originals(
     return out
 
 
-def _cover_of(cover: SongCover, original: _Original | None) -> CoverOf:
+async def cover_rows(
+    db: DbDep, server_id: int, keys: Iterable[int]
+) -> list[tuple[int, str | None, SongCover | None]]:
+    """The covers among some tracks: each with whose song it is as it's shown (the file's
+    tag and the lookups, by the Ingest rules: humpback.take_in.apply_covers) and what Cover
+    songs found (None: only the tag says so)."""
+    rows = await db.execute(
+        select(Track.rating_key, Track.cover_of, SongCover)
+        .outerjoin(
+            SongCover,
+            and_(
+                SongCover.artist_key == Track.artist_key,
+                SongCover.title_norm == Track.title_norm,
+                SongCover.status == "cover",
+                settled(),  # not still waiting to hear whose song
+            ),
+        )
+        .where(
+            Track.server_id == server_id,
+            Track.rating_key.in_(list(keys) or [0]),
+            or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None)),
+        )
+    )
+    return [(key, by, cover) for key, by, cover in rows.all()]
+
+
+def _cover_of(by: str | None, cover: SongCover | None, original: _Original | None) -> CoverOf:
     return CoverOf(
-        artist=cover.original_artist,
-        title=cover.original_title,
-        url=cover.original_url,
-        cover_url=cover.performance_url,
-        source=cover.source,
+        artist=by,
+        title=cover.original_title if cover else None,
+        url=cover.original_url if cover else None,
+        cover_url=cover.performance_url if cover else None,
+        source=cover.source if cover else "tags",
         artist_rating_key=original.artist_rating_key if original else None,
         original_rating_key=original.rating_key if original else None,
         original_album_rating_key=original.album_rating_key if original else None,
@@ -391,36 +418,16 @@ async def _with_covers(db: DbDep, user_id: int, us: UserServer, tracks: list[Tra
     library."""
     if not tracks:
         return
-    rows = await db.execute(
-        select(Track.rating_key, SongCover)
-        .join(
-            SongCover,
-            and_(
-                SongCover.artist_key == Track.artist_key, SongCover.title_norm == Track.title_norm
-            ),
-        )
-        .where(
-            Track.server_id == us.server_id,
-            Track.rating_key.in_([t.rating_key for t in tracks]),
-            SongCover.status == "cover",
-            settled(),  # not still waiting to hear whose song
-        )
-    )
-    covers = {key: cover for key, cover in rows.all()}
+    found = await cover_rows(db, us.server_id, [t.rating_key for t in tracks])
+    covers = {key: (by, cover) for key, by, cover in found}
     originals = await _originals(
-        db,
-        user_id,
-        us,
-        {(c.original_artist, c.original_title) for c in covers.values() if c.original_artist},
+        db, user_id, us, {(by, c.original_title) for by, c in covers.values() if by and c}
     )
     for track in tracks:
-        if cover := covers.get(track.rating_key):
-            original = (
-                originals.get((cover.original_artist, cover.original_title))
-                if cover.original_artist
-                else None
-            )
-            track.cover_of = _cover_of(cover, original)
+        if (mine := covers.get(track.rating_key)) is not None:
+            by, cover = mine
+            original = originals.get((by, cover.original_title)) if by and cover else None
+            track.cover_of = _cover_of(by, cover, original)
 
 
 async def _with_seen_live(

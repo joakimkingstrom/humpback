@@ -444,6 +444,7 @@ async def get_artist_covers(
             album_title=r.album_title,
             year=r.year,
             cover_of=_cover_of(
+                r.SongCover.original_artist,
                 r.SongCover,
                 originals.get((r.SongCover.original_artist, r.SongCover.original_title))
                 if r.SongCover.original_artist

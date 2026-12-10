@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from humpback.api.routes.game import title_ok
 from humpback.config import get_settings
+from humpback.db.models import Track
 from humpback.previews import ffmpeg_exe, leading_silence_ms
 from tests.fakes import CSRF, FakePlex, sign_in
 from tests.test_sync import connect, owner_with_library, run_queued_syncs
@@ -380,7 +381,10 @@ async def test_a_compilation_version_is_right(app: FastAPI, plex: FakePlex) -> N
         )
         # (Postgres works these two out itself: they can't be given.)
         await db.execute(text("ALTER TABLE t DROP COLUMN file_format, DROP COLUMN live_title"))
-        await db.execute(text("INSERT INTO tracks SELECT * FROM t"))
+        names = ", ".join(
+            c.name for c in Track.__table__.columns if c.name not in ("file_format", "live_title")
+        )
+        await db.execute(text(f"INSERT INTO tracks ({names}) SELECT {names} FROM t"))  # noqa: S608 (column names from the model)
         await db.commit()
 
     async def check(target: int, guess: int) -> dict:

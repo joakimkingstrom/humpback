@@ -177,6 +177,13 @@ class _Artist:
     thumb: str | None = None
 
 
+def _one(value: Any) -> str | None:
+    """A tag's value as one text (the first of several), None when it says nothing."""
+    if isinstance(value, list):
+        value = value[0] if value else None
+    return str(value).strip() or None if value is not None else None
+
+
 @dataclass
 class _Track:
     identity: str
@@ -301,6 +308,7 @@ def read(
                 "title_norm": normalise_title(name),
                 "title_core": core_title(name),
                 "artist_key": normalise_artist(track_artist),
+                "cover_of_tag": _one(tags.get("originalartist")),
                 "file_path": str(Path(root) / path),
                 "part_key": part_key(str(Path(root) / path), mtime),
                 "file_size": size,

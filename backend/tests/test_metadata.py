@@ -28,6 +28,7 @@ from humpback.db.models import (
     MediaFile,
     MetadataSuggestion,
     PeerMetadata,
+    SongCover,
     Tag,
     Track,
 )
@@ -367,6 +368,121 @@ async def test_suggestions_are_offered_and_an_accepted_one_stays(
 
 
 # --- giving ---------------------------------------------------------------------------------
+
+
+async def _cover_ofs(sid: int) -> dict[str, tuple[str | None, str | None]]:
+    async with get_sessionmaker()() as db:
+        rows = await db.execute(
+            select(Track.title, Track.cover_of_tag, Track.cover_of).where(Track.server_id == sid)
+        )
+        return {title: (tag, shown) for title, tag, shown in rows}
+
+
+async def test_whose_song_a_cover_is_goes_by_the_rules_too(
+    app: FastAPI,
+    plex: FakePlex,
+    folder: Path,  # noqa: F811
+) -> None:
+    from mutagen.flac import FLAC
+
+    # One file's tag says whose song it is; Cover songs found both to be covers.
+    tagged = FLAC(folder / "Radiohead" / "OK Computer" / "06 Karma Police.flac")
+    tagged["originalartist"] = "A Band I Tagged"
+    tagged.save()
+    owner, mine, sid = await _library(app, plex, folder)
+    assert (await _cover_ofs(sid))["Karma Police"] == ("A Band I Tagged", "A Band I Tagged")
+    now = dt.datetime.now(dt.UTC)
+    async with get_sessionmaker()() as db:
+        for title, artist in (("paranoid android", "Black Sabbath"), ("karma police", "Beatles")):
+            db.add(
+                SongCover(
+                    artist_key="radiohead", title_norm=title, status="cover",
+                    original_artist=artist, original_title=title.title(),
+                    original_url="https://secondhandsongs.com/performance/1",
+                    source="secondhandsongs", tried="secondhandsongs", requests=0, checked_at=now,
+                )
+            )  # fmt: skip
+        await db.commit()
+
+    # Fill blanks (the start): the lookup where the tag says nothing; a tag stays.
+    await _retaken()
+    shown = await _cover_ofs(sid)
+    assert shown["Paranoid Android"] == (None, "Black Sabbath")
+    assert shown["Karma Police"] == ("A Band I Tagged", "A Band I Tagged")
+    assert shown["Glory Box"] == (None, None)
+    said = (await owner.get(API)).json()
+    assert said["own"]["original_artists"] == "fill"
+    assert said["friends"]["original_artists"] == "suggest"
+    assert said["applied"]["original_artists"] == 1
+    listed = (
+        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+    ).json()
+    assert {t["title"]: t["cover_of"]["artist"] for t in listed["items"]} == {
+        "Paranoid Android": "Black Sabbath",
+        "Karma Police": "A Band I Tagged",
+    }
+
+    # Replace: the lookup wins over the tag.
+    said = await _rules(owner, own={"original_artists": "replace"})
+    assert said["start"] == "custom"
+    assert (await _cover_ofs(sid))["Karma Police"] == ("A Band I Tagged", "Beatles")
+    assert (await owner.get(API)).json()["applied"]["original_artists"] == 2
+
+    # Suggest: as the tags have it, with the lookups offered a track at a time.
+    await _rules(owner, own={"original_artists": "suggest"})
+    shown = await _cover_ofs(sid)
+    assert shown["Paranoid Android"][1] is None and shown["Karma Police"][1] == "A Band I Tagged"
+    offered = (await owner.get(f"{API}/suggestions", params={"field": "original_artists"})).json()[
+        "items"
+    ]
+    by_title = {item["title"]: item for item in offered}
+    assert set(by_title) == {"Paranoid Android", "Karma Police"}
+    blank, differs = by_title["Paranoid Android"], by_title["Karma Police"]
+    assert (blank["kind"], blank["artist"], blank["change"]) == ("track", "Radiohead", "adds")
+    assert blank["value"] == {"artist": "Black Sabbath"} and blank["was"] == {"artist": None}
+    assert differs["change"] == "changes" and differs["was"] == {"artist": "A Band I Tagged"}
+    # (A track stays a cover while its original artist waits: only the name does.)
+    listed = (
+        await owner.get(f"/api/servers/{mine}/library/tracks", params={"covers": "only"})
+    ).json()
+    assert {t["title"]: t["cover_of"]["artist"] for t in listed["items"]} == {
+        "Paranoid Android": None,
+        "Karma Police": "A Band I Tagged",
+    }
+    done = await owner.post(
+        f"{API}/suggestions/decide", json={"ids": [blank["id"]], "accept": True}, headers=CSRF
+    )
+    assert done.status_code == 200, done.text
+    shown = await _cover_ofs(sid)
+    assert shown["Paranoid Android"][1] == "Black Sabbath"
+    assert shown["Karma Police"][1] == "A Band I Tagged"
+
+    # Never: the tags alone (an accepted suggestion stays, as an album's does).
+    await _rules(owner, own={"original_artists": "never"})
+    shown = await _cover_ofs(sid)
+    assert shown["Karma Police"][1] == "A Band I Tagged"
+    assert shown["Paranoid Android"][1] == "Black Sabbath"
+    # A cover marked by hand is the owner's own word, whatever the rule.
+    async with get_sessionmaker()() as db:
+        cover = await db.scalar(select(SongCover).where(SongCover.title_norm == "karma police"))
+        assert cover is not None
+        cover.source, cover.original_artist = "manual", "Easy Star All-Stars"
+        await db.commit()
+        await take_in.covers_everywhere(db)
+    assert (await _cover_ofs(sid))["Karma Police"][1] == "Easy Star All-Stars"
+    assert (await owner.get(API)).json()["applied"]["original_artists"] == 2
+
+
+def test_rules_kept_before_a_field_was_there_stay_the_starting_point_they_were() -> None:
+    keep = claims.STARTS["keep"]
+    old = {
+        source: {k: v for k, v in keep[source].items() if k != "original_artists"}
+        for source in claims.SOURCES
+    }
+    read = claims.Rules(claims._read(old, "own"), claims._read(old, "friends"))
+    assert read.start == "keep" and read.own["original_artists"] == "replace"
+    custom = {"own": old["own"] | {"labels": "never"}}
+    assert claims._read(custom, "own")["original_artists"] == "fill"
 
 
 async def test_a_paired_server_is_given_signed_packs_of_what_was_fetched_here(

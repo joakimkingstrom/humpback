@@ -159,6 +159,10 @@ class Track(_LibraryItem, Base):
     duration_ms: Mapped[int | None]
     # Track artist when it differs from the album artist (e.g. features, compilations).
     original_title: Mapped[str | None] = mapped_column(Text)
+    # Whose song a cover is: as the file's "original artist" tag has it, and as it's shown
+    # (the tag and the cover lookups, by the owner's rules: humpback.take_in.apply_covers).
+    cover_of_tag: Mapped[str | None] = mapped_column(Text)
+    cover_of: Mapped[str | None] = mapped_column(Text)
     # Lower-cased title without "(2011 Remaster)"-style suffixes; groups duplicates.
     title_norm: Mapped[str] = mapped_column(Text)
     # The title without any bracketed or dashed suffix (live, demo, acoustic...): with the

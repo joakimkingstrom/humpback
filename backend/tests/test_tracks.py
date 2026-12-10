@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
+from humpback import take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import MediaFile, User, UserServer
 from humpback.tags.read import LYRICS_READER
@@ -217,6 +218,7 @@ async def test_covers_marked(app: FastAPI, plex: FakePlex) -> None:
             )
         )  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
     rows = (await owner.get(f"/api/servers/{sid}/library/tracks", params={"sort": "title"})).json()
     marked = {r["title"]: r["cover_of"] for r in rows["items"]}
     assert marked["Glory Box"] == {"artist": "Radiohead", "title": "Karma Police"}

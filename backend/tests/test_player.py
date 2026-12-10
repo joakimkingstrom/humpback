@@ -14,6 +14,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
+from humpback import take_in
 from humpback.db import get_sessionmaker
 from humpback.db.models import AlbumColour, PlexServer, SongCover, Track
 from humpback.player.queues import _in_order, parse_ramp
@@ -631,6 +632,7 @@ async def test_a_cover_says_whose_song_it_is(app: FastAPI, plex: FakePlex) -> No
                       status="cover", original_artist=None, checked_at=now),
         ])  # fmt: skip
         await db.commit()
+        await take_in.covers_everywhere(db)
     queue = await _album_queue(owner, f"/api/servers/{sid}/player/queues")
     found = {i["rating_key"]: i["cover_of"] for i in queue["items"]}
     assert found[302]["artist"] == "Portishead" and found[302]["title"] == "Glory Box"

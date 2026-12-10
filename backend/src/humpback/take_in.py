@@ -29,11 +29,11 @@ import re
 import unicodedata
 from typing import Any, cast
 
-from sqlalchemy import Table, bindparam, delete, select, update
+from sqlalchemy import Table, and_, bindparam, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from humpback import claims, own_library
+from humpback import claims, cover_songs, own_library
 from humpback.claims import (
     ALBUM_FIELDS,
     COUNTRY,
@@ -42,12 +42,13 @@ from humpback.claims import (
     IDENTITY,
     MEMBERS,
     NEVER,
+    ORIGINAL_ARTISTS,
     OWN,
     RELEASE,
     REPLACE,
     SUGGEST,
 )
-from humpback.db.instance import put_instance_value
+from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
@@ -57,6 +58,7 @@ from humpback.db.models import (
     ItemTag,
     MetadataSuggestion,
     PlexServer,
+    SongCover,
     Tag,
     Track,
 )
@@ -95,6 +97,8 @@ def kind_of_change(name: str, was: dict[str, Any], value: dict[str, Any]) -> str
         return ADDS if (was.get("type") or NO_KIND) == NO_KIND else CHANGES
     if name in ("countries", "band_members"):
         return ADDS
+    if name == ORIGINAL_ARTISTS:
+        return CHANGES if was.get("artist") else ADDS
     return CHANGES  # titles
 
 
@@ -526,10 +530,91 @@ async def settle_lookups(db: AsyncSession, server: PlexServer) -> dict[str, int]
     return counts
 
 
+# --- whose song a cover is: the file's tag, and Cover songs' lookups ----------------------
+
+
+async def apply_covers(db: AsyncSession, server_id: int) -> int:
+    """Whose song each cover is, as it's shown (`tracks.cover_of`): the file's "original
+    artist" tag and what Cover songs found, by the rules. A cover marked by hand is the
+    owner's own word, and an accepted suggestion stays. Returns how many tracks have a
+    lookup's answer in place of what their tag says. Safe to run at any time."""
+    rule = (await claims.rules(db)).of(OWN, ORIGINAL_ARTISTS)
+    had = await _suggestions(db, server_id, "track")
+    seen: set[tuple[int, str]] = set()
+    accepted = [key for (key, _), row in had.items() if row.state == ACCEPTED]
+    found = and_(
+        SongCover.artist_key == Track.artist_key,
+        SongCover.title_norm == Track.title_norm,
+        SongCover.status == "cover",
+        SongCover.original_artist.is_not(None),
+    )
+    rows = await db.execute(
+        select(
+            Track.rating_key, Track.cover_of_tag, Track.cover_of,
+            SongCover.original_artist, SongCover.source,
+        )
+        .outerjoin(SongCover, found)
+        .where(
+            Track.server_id == server_id,
+            or_(
+                SongCover.artist_key.is_not(None),
+                Track.cover_of.is_distinct_from(Track.cover_of_tag),
+                Track.rating_key.in_(accepted or [0]),
+            ),
+        )
+    )  # fmt: skip
+    used = 0
+    changed: list[dict[str, Any]] = []
+    for key, tag, now, lookup, source in rows.all():
+        decided = had.get((key, ORIGINAL_ARTISTS))
+        new = tag
+        if lookup and source == cover_songs.MANUAL:
+            new = lookup
+        elif decided is not None and decided.state == ACCEPTED:
+            new = str(decided.value.get("artist") or "") or tag
+        elif lookup and (rule == REPLACE or (rule == FILL and not tag)):
+            new = lookup
+        elif lookup and rule == SUGGEST and _plain(lookup) != _plain(tag):
+            await _suggest(
+                db, had, seen, server_id, "track", key, ORIGINAL_ARTISTS,
+                {"artist": lookup}, {"artist": tag}, None,
+            )  # fmt: skip
+        if new and _plain(new) != _plain(tag):
+            used += 1
+        if new != now:
+            changed.append({"key": key, "new": new})
+    await _tidy(db, had, seen)
+    if changed:
+        tracks = cast(Table, Track.__table__)
+        await db.execute(
+            tracks.update()
+            .where(tracks.c.server_id == server_id, tracks.c.rating_key == bindparam("key"))
+            .values(cover_of=bindparam("new")),
+            changed,
+        )
+    await db.commit()
+    return used
+
+
+async def covers_everywhere(db: AsyncSession) -> None:
+    """`apply_covers` for every library (after Cover songs looked more up, or a cover was
+    marked by hand), with the settings page's count kept in step."""
+    own = await own_library.find(db)
+    for server_id in list(await db.scalars(select(PlexServer.id))):
+        used = await apply_covers(db, server_id)
+        if own is not None and server_id == own.id:
+            kept = dict(await get_instance_value(db, APPLIED_KEY) or {})
+            if kept:
+                kept["counts"] = dict(kept.get("counts") or {}) | {ORIGINAL_ARTISTS: used}
+                await put_instance_value(db, APPLIED_KEY, kept)
+                await db.commit()
+
+
 async def settle(db: AsyncSession, server: PlexServer) -> dict[str, int]:
     """What's taken in, put on the library as it is (after a scan has built it, or when a
     suggestion was accepted). The counts are kept for the settings page."""
     counts = await apply(db, server) | await settle_lookups(db, server)
+    counts[ORIGINAL_ARTISTS] = await apply_covers(db, server.id)
     await put_instance_value(
         db, APPLIED_KEY, {"counts": counts, "at": dt.datetime.now(dt.UTC).isoformat()}
     )

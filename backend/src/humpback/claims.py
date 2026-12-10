@@ -48,10 +48,13 @@ KEY = re.compile(r"^(release|country|members)/([0-9a-f-]{36})$")
 NEVER, FILL, SUGGEST, REPLACE = "never", "fill", "suggest", "replace"
 # What comes from the files' tags, and can be added to or kept in step.
 ALBUM_FIELDS = ("genres", "dates", "labels", "release_types")
+# A track's, from its file's tag too: whose song a cover is (the lookups are Cover songs').
+ORIGINAL_ARTISTS = "original_artists"
+TRACK_FIELDS = (ORIGINAL_ARTISTS,)
 # What only ever comes from a lookup: there's no tag to fill in or replace.
 LOOKUP_FIELDS = ("countries", "band_members")
 IDENTITY = "identity"
-FIELDS = (*ALBUM_FIELDS, *LOOKUP_FIELDS, IDENTITY)
+FIELDS = (*ALBUM_FIELDS, *TRACK_FIELDS, *LOOKUP_FIELDS, IDENTITY)
 OWN, FRIENDS = "own", "friends"
 SOURCES = (OWN, FRIENDS)
 RULES_KEY = "metadata.rules"
@@ -89,7 +92,11 @@ def cautious(rule: str) -> str:
 
 
 def _start(tags: str, identity: str) -> dict[str, dict[str, str]]:
-    own = dict.fromkeys(ALBUM_FIELDS, tags) | dict.fromkeys(LOOKUP_FIELDS, FILL)
+    own = (
+        dict.fromkeys(ALBUM_FIELDS, tags)
+        | dict.fromkeys(TRACK_FIELDS, tags)
+        | dict.fromkeys(LOOKUP_FIELDS, FILL)
+    )
     friends = {name: cautious(rule) for name, rule in own.items()}
     # A friend's word on identity is one step behind this server's own, too.
     return {
@@ -129,6 +136,12 @@ class Rules:
 def _read(kept: Any, source: str) -> dict[str, str]:
     given = kept.get(source) if isinstance(kept, dict) else None
     given = given if isinstance(given, dict) else {}
+    # Rules kept before a field was there: the field is as the starting point they are has
+    # it ("Keep everything up to date" stays that, with the new field kept up to date too).
+    for start in STARTS.values():
+        if given and all(start[source].get(name) == rule for name, rule in given.items()):
+            given = start[source]
+            break
     return {
         name: _fits(source, name, str(given.get(name, default)))
         if given.get(name, default) in (NEVER, FILL, SUGGEST, REPLACE)

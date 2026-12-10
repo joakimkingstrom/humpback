@@ -57,7 +57,7 @@ class MetadataOut(BaseModel):
     choices: dict[str, dict[str, list[Rule]]] = Field(
         description="The rules each field can have, by source (own, friends)."
     )
-    applied: dict[str, int] = Field(description="Albums (artists) with something taken in.")
+    applied: dict[str, int] = Field(description="Albums (artists, tracks) with something taken in.")
     applied_at: dt.datetime | None
     open: dict[str, int] = Field(description="Suggestions waiting, by field.")
     held: int = Field(description="Releases this server asked MusicBrainz about itself.")
@@ -102,7 +102,7 @@ class MetadataServerIn(BaseModel):
 
 class MetadataSuggestionOut(BaseModel):
     id: int
-    kind: Literal["album", "artist"]
+    kind: Literal["album", "artist", "track"]
     field: str
     change: Change = Field(
         description="adds (there's nothing there), more (detail beside what's there) or "
@@ -111,7 +111,7 @@ class MetadataSuggestionOut(BaseModel):
     server_id: int
     rating_key: int
     title: str
-    artist: str | None = Field(description="An album's artist.")
+    artist: str | None = Field(description="An album's or a track's artist.")
     thumb: str | None
     value: dict[str, Any] = Field(description="What's offered.")
     was: dict[str, Any] = Field(description="What it is now.")

@@ -8,11 +8,13 @@ import { Select } from '../components/Select'
 import { Card, Notice, Spinner } from '../components/ui'
 import { formatCount, formatRelative } from '../format'
 
-const FIELDS: { id: string; label: string; about: string }[] = [
+const FIELDS: { id: string; label: string; about: string; ownOnly?: boolean }[] = [
   { id: 'genres', label: 'Genres', about: 'An album’s genres' },
   { id: 'dates', label: 'Release dates', about: 'When an album first came out' },
   { id: 'labels', label: 'Labels', about: 'The label an album is on' },
   { id: 'release_types', label: 'Release types', about: 'Album, EP, single, live, compilation…' },
+  // (From Cover songs' lookups; paired servers don't pass those on yet.)
+  { id: 'original_artists', label: 'Original artist', about: 'Whose track a cover is', ownOnly: true },
   { id: 'countries', label: 'Countries', about: 'Where an artist is from' },
   { id: 'band_members', label: 'Band members', about: 'Who’s in a band, and when' },
   { id: 'identity', label: 'Titles', about: 'An album’s title and its tracks’ titles' },
@@ -76,7 +78,9 @@ function Rules({ now }: { now: Metadata }) {
                     <span className="block text-xs text-muted">{f.about}</span>
                   </td>
                   <td className="py-2 pr-3">{pick('own', f.id, f.label)}</td>
-                  <td className="py-2 pr-3">{pick('friends', f.id, f.label)}</td>
+                  <td className="py-2 pr-3">
+                    {f.ownOnly ? <span className="text-muted">Not passed on yet</span> : pick('friends', f.id, f.label)}
+                  </td>
                   <td className="py-2 text-muted">{now.applied[f.id] ? formatCount(now.applied[f.id]) : '–'}</td>
                 </tr>
               ))}
@@ -89,6 +93,10 @@ function Rules({ now }: { now: Metadata }) {
             <b className="font-medium text-text">Fill blanks</b> adds only where the tags say nothing.{' '}
             <b className="font-medium text-text">Suggest</b> offers a change for you to accept or refuse below.{' '}
             <b className="font-medium text-text">Replace</b> keeps the field in step with MusicBrainz.
+          </li>
+          <li>
+            The original artist of a cover comes from Cover songs (SecondHandSongs and MusicBrainz), beside your files’ “original artist”
+            tag. A cover you mark by hand always counts.
           </li>
           <li>Titles are never changed by themselves: the most any choice does is suggest a whole album’s titles at once.</li>
           <li>What’s ingested is kept in Humpback’s database. Your music files aren’t changed.</li>

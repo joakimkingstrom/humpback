@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import HTTPException, Query, status
 from sqlalchemy import and_, select, true
 
+from humpback import take_in
 from humpback.api.deps import AdminDep, DbDep, UserDep
 from humpback.api.routes.library.base import router
 from humpback.api.routes.servers import get_user_server
@@ -337,6 +338,8 @@ async def choose_cover_original(
         cover.original_artist_key = picked[0].artist_key
         cover.original_title_norm = picked[0].title_norm
     await db.commit()
+    await take_in.apply_covers(db, us.server_id)
+    await db.refresh(cover)
     return _originals_out(title, cover, songs, user)
 
 
@@ -352,6 +355,7 @@ async def forget_cover_mark(
     if cover is not None and cover.source == MANUAL:
         await db.delete(cover)
         await db.commit()
+        await take_in.apply_covers(db, us.server_id)
         cover = None
     return _originals_out(title, cover, songs, user)
 

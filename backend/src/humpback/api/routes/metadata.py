@@ -9,7 +9,7 @@ suggestions to review, and whether each paired server's metadata is taken.
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, ValidationError
@@ -32,7 +32,15 @@ from humpback.api.schemas import (
     MetadataSuggestionsOut,
 )
 from humpback.db.instance import get_instance_value
-from humpback.db.models import Album, Artist, Claim, MetadataSuggestion, Peer, PeerMetadata
+from humpback.db.models import (
+    Album,
+    Artist,
+    Claim,
+    MetadataSuggestion,
+    Peer,
+    PeerMetadata,
+    Track,
+)
 from humpback.federation import metadata
 
 serve = APIRouter(prefix="/federation", tags=["other servers"], include_in_schema=False)
@@ -256,13 +264,15 @@ def _which(field: str | None, change: str | None, peer: int | None) -> list[Any]
 
 
 async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSuggestionOut]:
-    """Suggestions with the album or artist each is about."""
+    """Suggestions with the album, artist or track each is about."""
     albums: dict[tuple[int, int], Any] = {}
     artists: dict[tuple[int, int], Any] = {}
+    tracks: dict[tuple[int, int], Any] = {}
     names = dict((await db.execute(select(Peer.id, Peer.name))).all())
     lookups: tuple[tuple[str, Any, dict[tuple[int, int], Any]], ...] = (
         ("album", Album, albums),
         ("artist", Artist, artists),
+        ("track", Track, tracks),
     )
     for kind, model, into in lookups:
         keys = [row.rating_key for row in rows if row.kind == kind]
@@ -273,26 +283,34 @@ async def _items(db: DbDep, rows: list[MetadataSuggestion]) -> list[MetadataSugg
         (a.server_id, a.rating_key): a.title
         for a in await db.scalars(
             select(Artist).where(
-                Artist.rating_key.in_([a.artist_rating_key for a in albums.values()] or [0])
+                Artist.rating_key.in_(
+                    [a.artist_rating_key for a in (*albums.values(), *tracks.values())] or [0]
+                )
             )
         )
     }
     items = []
     for row in rows:
-        item = (albums if row.kind == "album" else artists).get((row.server_id, row.rating_key))
+        held = {"album": albums, "track": tracks}.get(row.kind, artists)
+        item = held.get((row.server_id, row.rating_key))
         if item is None:
             continue
+        kind = cast(
+            'Literal["album", "artist", "track"]',
+            row.kind if row.kind in ("album", "track") else "artist",
+        )
         items.append(
             MetadataSuggestionOut(
                 id=row.id,
-                kind="album" if row.kind == "album" else "artist",
+                kind=kind,
                 field=row.field,
                 change=row.change,
                 server_id=row.server_id,
                 rating_key=row.rating_key,
                 title=item.title,
-                artist=owners.get((row.server_id, item.artist_rating_key))
-                if row.kind == "album"
+                artist=(item.original_title if kind == "track" else None)
+                or owners.get((row.server_id, item.artist_rating_key))
+                if kind != "artist"
                 else None,
                 thumb=item.thumb,
                 value=row.value,

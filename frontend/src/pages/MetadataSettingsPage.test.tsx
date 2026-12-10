@@ -14,6 +14,7 @@ const choices = {
     dates: all,
     labels: all,
     release_types: all,
+    original_artists: all,
     countries: ['never', 'fill'],
     band_members: ['never', 'fill'],
     identity: ['never', 'suggest'],
@@ -23,12 +24,21 @@ const choices = {
     dates: all,
     labels: all,
     release_types: all,
+    original_artists: all,
     countries: ['never', 'suggest', 'fill'],
     band_members: ['never', 'suggest', 'fill'],
     identity: ['never', 'suggest'],
   },
 }
-const fill = { genres: 'fill', dates: 'fill', labels: 'fill', release_types: 'fill', countries: 'fill', band_members: 'fill' }
+const fill = {
+  genres: 'fill',
+  dates: 'fill',
+  labels: 'fill',
+  release_types: 'fill',
+  original_artists: 'fill',
+  countries: 'fill',
+  band_members: 'fill',
+}
 const suggest = Object.fromEntries(Object.keys(fill).map((name) => [name, 'suggest']))
 
 const away = {
@@ -223,6 +233,10 @@ it('shows each field’s rule by source, and changes one', async () => {
   expect(screen.getByRole('button', { name: 'Genres: this server’s lookups' })).toHaveTextContent('Fill blanks')
   expect(screen.getByRole('button', { name: 'Genres: paired servers' })).toHaveTextContent('Suggest')
   expect(screen.getByRole('button', { name: 'Titles: this server’s lookups' })).toHaveTextContent('Never')
+  // Whose track a cover is: this server's own lookups only, so far.
+  expect(screen.getByRole('button', { name: 'Original artist: this server’s lookups' })).toHaveTextContent('Fill blanks')
+  expect(screen.queryByRole('button', { name: 'Original artist: paired servers' })).not.toBeInTheDocument()
+  expect(screen.getByText('Not passed on yet')).toBeInTheDocument()
   expect(screen.getByText(/1,300 releases asked about on MusicBrainz, 250 to go/)).toBeInTheDocument()
   expect(screen.getByText('412')).toBeInTheDocument()
   expect(screen.getByText(/Your music files aren’t changed/)).toBeInTheDocument()

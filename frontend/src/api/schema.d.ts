@@ -13893,7 +13893,7 @@ export interface components {
             };
             /**
              * Applied
-             * @description Albums (artists) with something taken in.
+             * @description Albums (artists, tracks) with something taken in.
              */
             applied: {
                 [key: string]: number;
@@ -14042,7 +14042,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "album" | "artist";
+            kind: "album" | "artist" | "track";
             /** Field */
             field: string;
             /**
@@ -14059,7 +14059,7 @@ export interface components {
             title: string;
             /**
              * Artist
-             * @description An album's artist.
+             * @description An album's or a track's artist.
              */
             artist: string | null;
             /** Thumb */

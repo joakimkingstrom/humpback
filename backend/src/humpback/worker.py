@@ -1325,6 +1325,10 @@ async def find_cover_songs(timestamp: int | None = None) -> None:
         httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
     ):
         done = await cover_songs.run(db, http, get_settings())
+        # (Whose song each cover is, as it's shown: the lookups by the Ingest rules.)
+        from humpback import take_in
+
+        await take_in.covers_everywhere(db)
     if done:
         log.info("Looked up whether %d songs are covers", done)
 

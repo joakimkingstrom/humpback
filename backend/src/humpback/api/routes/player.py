@@ -34,7 +34,7 @@ from humpback.api.deps import (
 )
 from humpback.api.routes import shared_libraries
 from humpback.api.routes.library.base import IMAGE_PATH
-from humpback.api.routes.library.parts import _cover_of, _originals
+from humpback.api.routes.library.parts import _cover_of, _originals, cover_rows
 from humpback.api.routes.previews import visible_track
 from humpback.api.routes.servers import get_user_server, server_client
 from humpback.api.schemas import (
@@ -61,7 +61,6 @@ from humpback.api.schemas import (
     TimelineIn,
 )
 from humpback.config import Settings
-from humpback.cover_songs import settled
 from humpback.db import release
 from humpback.db.models import (
     Album,
@@ -70,7 +69,6 @@ from humpback.db.models import (
     Listen,
     MediaFile,
     PlexServer,
-    SongCover,
     Track,
     UserServer,
 )
@@ -159,36 +157,14 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
                 years[key] = year
     covers: dict[int, CoverOf] = {}
     if queue.items:
-        found = await db.execute(
-            select(Track.rating_key, SongCover)
-            .join(
-                SongCover,
-                and_(
-                    SongCover.artist_key == Track.artist_key,
-                    SongCover.title_norm == Track.title_norm,
-                ),
-            )
-            .where(
-                Track.server_id == us.server_id,
-                Track.rating_key.in_({i.rating_key for i in queue.items}),
-                SongCover.status == "cover",
-                settled(),  # (not those whose song isn't known yet)
-            )
-        )
-        cover_rows = found.all()
+        found = await cover_rows(db, us.server_id, {i.rating_key for i in queue.items})
         # (Where the original is in the library, as album pages have it: Now playing links there.)
         originals = await _originals(
-            db,
-            us.user_id,
-            us,
-            {(c.original_artist, c.original_title) for _, c in cover_rows if c.original_artist},
+            db, us.user_id, us, {(by, c.original_title) for _, by, c in found if by and c}
         )
         covers = {
-            key: _cover_of(
-                c,
-                originals.get((c.original_artist, c.original_title)) if c.original_artist else None,
-            )
-            for key, c in cover_rows
+            key: _cover_of(by, c, originals.get((by, c.original_title)) if by and c else None)
+            for key, by, c in found
         }
     return QueueOut(
         queue_id=queue.queue_id,

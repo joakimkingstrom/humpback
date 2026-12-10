@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any, Literal
 
 from fastapi import APIRouter, Path, Query
-from sqlalchemy import and_, case, extract, func, literal, select, text
+from sqlalchemy import and_, case, extract, func, literal, or_, select, text
 
 from humpback.api.deps import DbDep, UserDep
 from humpback.api.routes.library.base import artist_summary
@@ -600,7 +600,11 @@ async def cover_stats(server_id: int, db: DbDep, user: UserDep) -> CoverStatsOut
 
     # Each song once, whichever releases have it (one row a song in song_covers).
     songs = (
-        select(Track.artist_key, func.min(SongCover.status).label("status"))
+        select(
+            Track.artist_key,
+            func.min(SongCover.status).label("status"),
+            func.bool_or(Track.cover_of.is_not(None)).label("tagged"),
+        )
         .join(state, cond)
         .outerjoin(SongCover, link)
         .where(*where, *named)
@@ -612,7 +616,7 @@ async def cover_stats(server_id: int, db: DbDep, user: UserDep) -> CoverStatsOut
             select(
                 func.count(),
                 func.count(songs.c.status),
-                func.count().filter(songs.c.status == "cover"),
+                func.count().filter(or_(songs.c.status == "cover", songs.c.tagged)),
             ).select_from(songs)
         )
     ).one()
@@ -622,17 +626,19 @@ async def cover_stats(server_id: int, db: DbDep, user: UserDep) -> CoverStatsOut
             select(
                 Track.artist_key,
                 func.min(Track.original_title),
-                SongCover.original_artist,
+                Track.cover_of,  # (the file's tag and the lookups, by the Ingest rules)
                 SongCover.original_title,
                 SongCover.original_url,
             )
             .join(state, cond)
-            .join(SongCover, link)
-            .where(*where, *named, SongCover.status == "cover")
+            .outerjoin(SongCover, and_(link, SongCover.status == "cover"))
+            .where(
+                *where, *named, or_(SongCover.artist_key.is_not(None), Track.cover_of.is_not(None))
+            )
             .group_by(
                 Track.artist_key,
                 Track.title_norm,
-                SongCover.original_artist,
+                Track.cover_of,
                 SongCover.original_title,
                 SongCover.original_url,
             )
