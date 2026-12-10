@@ -25,22 +25,33 @@ this library, with what it plays from (an artist, an album, a track) and what it
 something that isn't here, or from one of Humpback's playlists (those are each library's
 own), is left behind; so is one whose name the person already has here. The ready-made
 stations aren't copied: every library gets its own.
+
+Artists' pictures come over too, afterwards (the worker's `bring_plex_pictures`, since it's a
+request or two to Plex for every artist): the artist's own picture and the large one behind
+their page. They're kept with Humpback's data, by their SHA-1 like every other picture, and
+which artist has which is in `own_artist_pictures`, so reading the music folder again keeps
+them. An artist.jpg in the folder comes first.
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 from collections import Counter
 from typing import Any
 
 import httpx
-from sqlalchemy import and_, select, text
+from sqlalchemy import and_, func, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_playlists
 from humpback.config import Settings
 from humpback.db.models import (
     Album,
+    Artist,
+    OwnArtistPicture,
     OwnPlaylist,
     PlexServer,
     RadioStation,
@@ -49,10 +60,12 @@ from humpback.db.models import (
     UserItemState,
     UserServer,
 )
+from humpback.own_client import thumb as thumb_of
 from humpback.plex.server import client_for
 from humpback.plex.tv import PlexError
 from humpback.security.crypto import DecryptionError
 from humpback.sync.parse import normalise_title
+from humpback.tags.pictures import PictureError, keep_cover, thumbnail
 
 log = logging.getLogger(__name__)
 
@@ -306,3 +319,121 @@ async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:
         )
     ).one()
     return int(row[0]), int(row[1])
+
+
+# --- artists' pictures ------------------------------------------------------------------
+
+PORTRAIT_PX = 1500  # what Plex is asked for: the artist's picture…
+BACKDROP_PX = 2000  # …and the large one behind their page
+AT_ONCE = 4
+
+
+async def pictures_to_bring(db: AsyncSession, own: PlexServer, plex: PlexServer) -> list[Any]:
+    """The artists here whose pictures Plex has and we haven't brought yet: (our key, Plex's
+    picture or None, Plex's large picture or None), only what's still to fetch."""
+    theirs, ours = await _tracks(db, plex.id), await _tracks(db, own.id)
+    artists = _parents(pair(plex, theirs, ours), theirs, ours, 6)
+    there = {
+        key: (thumb, art)
+        for key, thumb, art in await db.execute(
+            select(Artist.rating_key, Artist.thumb, Artist.art).where(Artist.server_id == plex.id)
+        )
+    }
+    have = {
+        key: (thumb, art)
+        for key, thumb, art in await db.execute(
+            select(OwnArtistPicture.rating_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
+                OwnArtistPicture.server_id == own.id
+            )
+        )
+    }
+    out: list[Any] = []
+    taken: set[int] = set()
+    for plex_key, own_key in sorted(artists.items()):
+        thumb, art = there.get(plex_key, (None, None))
+        had_thumb, had_art = have.get(own_key, (None, None))
+        todo = (own_key, None if had_thumb else thumb, None if had_art else art)
+        # (Two of Plex's artists that are one here: the first with anything is the one.)
+        if own_key not in taken and (todo[1] or todo[2]):
+            taken.add(own_key)
+            out.append(todo)
+    return out
+
+
+async def pictures_from_plex(
+    db: AsyncSession, settings: Settings, http: httpx.AsyncClient, own: PlexServer, plex: PlexServer
+) -> int:
+    """Bring over artists' pictures from Plex: each artist's own picture and the large one
+    behind their page, for the artists that are here too. They're kept with Humpback's data
+    (never in the music folder), and an artist.jpg in the folder still comes first. Only what
+    hasn't been brought before is fetched, so it can be run again. How many artists got one."""
+    from humpback import own_library
+
+    owner = await db.scalar(
+        select(UserServer).where(UserServer.server_id == plex.id, UserServer.is_owner.is_(True))
+    ) or await db.scalar(select(UserServer).where(UserServer.server_id == plex.id))
+    todo = await pictures_to_bring(db, own, plex)
+    if owner is None or not todo:
+        return 0
+    try:
+        client = client_for(settings, http, owner)
+    except (PlexError, DecryptionError) as exc:
+        log.info("%s: its pictures can't be fetched (%s)", plex.name, exc)
+        return 0
+    px = await own_library.cover_px(db)
+    keeping = asyncio.Lock()
+
+    async def fetch(path: str | None, size: int, keep_px: int) -> str | None:
+        if not path:
+            return None
+        try:
+            data, _ = await client.photo(path, size)
+        except PlexError, httpx.HTTPError:
+            return None
+        sha1 = hashlib.sha1(data, usedforsecurity=False).hexdigest()
+
+        def keep() -> bool:
+            try:
+                thumbnail(settings.data_dir, data, sha1)
+            except PictureError:
+                return False
+            return keep_cover(settings.data_dir, data, sha1, keep_px)
+
+        # (One at a time: two artists can have the same picture, and so the same file.)
+        async with keeping:
+            return thumb_of(sha1) if await asyncio.to_thread(keep) else None
+
+    done = 0
+    for start in range(0, len(todo), AT_ONCE):
+        part = todo[start : start + AT_ONCE]
+        got = await asyncio.gather(
+            *(fetch(thumb, PORTRAIT_PX, px) for _, thumb, _ in part),
+            *(fetch(art, BACKDROP_PX, 0) for _, _, art in part),
+        )
+        for i, (key, _, _) in enumerate(part):
+            thumb, art = got[i], got[len(part) + i]
+            if not thumb and not art:
+                continue
+            done += 1
+            row = insert(OwnArtistPicture).values(
+                server_id=own.id, rating_key=key, thumb=thumb, art=art
+            )
+            await db.execute(
+                row.on_conflict_do_update(
+                    index_elements=["server_id", "rating_key"],
+                    set_={
+                        "thumb": func.coalesce(OwnArtistPicture.thumb, row.excluded.thumb),
+                        "art": func.coalesce(OwnArtistPicture.art, row.excluded.art),
+                    },
+                )
+            )
+            # Shown at once (the next read of the folder keeps them: own_library.build).
+            await db.execute(
+                update(Artist)
+                .where(Artist.server_id == own.id, Artist.rating_key == key)
+                .values(
+                    thumb=func.coalesce(Artist.thumb, thumb), art=func.coalesce(Artist.art, art)
+                )
+            )
+        await db.commit()
+    return done

@@ -261,10 +261,11 @@ export function FromPlex({ alone = false, waiting = false }: { alone?: boolean; 
     <div className={alone ? 'space-y-2 text-sm' : 'space-y-2 border-t border-border pt-4 text-sm'}>
       {!alone && <p className="font-medium">Bring over from Plex</p>}
       <p className="text-muted">
-        Everyone&rsquo;s ratings, play counts, playlists and radio stations from a Plex library with the same music. Tracks are matched by
-        their files, or by artist, album and title. Ratings and play counts are as Plex was last synced; playlists are read from Plex now,
-        with the tracks that are here too. Nothing is taken away on either side, a rating made here since is kept, and a playlist whose name
-        someone already has here is left alone, so it can be done again.
+        Everyone&rsquo;s ratings, play counts, playlists and radio stations from a Plex library with the same music, and its pictures of the
+        artists (their own, and the large one on their page). Tracks are matched by their files, or by artist, album and title. Ratings and
+        play counts are as Plex was last synced; playlists are read from Plex now, with the tracks that are here too. Nothing is taken away
+        on either side, a rating made here since is kept, and a playlist whose name someone already has here is left alone, so it can be
+        done again. The pictures are kept with Humpback&rsquo;s data, not in the music folder; an artist.jpg there still comes first.
       </p>
       <div className="flex flex-wrap gap-2">
         {plex.map((s) => (
@@ -286,6 +287,8 @@ export function FromPlex({ alone = false, waiting = false }: { alone?: boolean; 
           {got.ratings === 1 ? 'rating' : 'ratings'} and {got.played.toLocaleString()} play {got.played === 1 ? 'count' : 'counts'} came
           over, with {got.playlists.toLocaleString()} {got.playlists === 1 ? 'playlist' : 'playlists'} and {got.stations.toLocaleString()}{' '}
           radio {got.stations === 1 ? 'station' : 'stations'}.
+          {got.pictures > 0 &&
+            ` The pictures of ${got.pictures.toLocaleString()} ${got.pictures === 1 ? 'artist' : 'artists'} are being fetched from Plex now: they show up as they come.`}
         </Notice>
       )}
     </div>

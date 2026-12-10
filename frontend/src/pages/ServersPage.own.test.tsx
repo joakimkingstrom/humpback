@@ -53,7 +53,7 @@ beforeEach(() => {
       if (url.pathname === '/api/admin/servers') return json(plexServers)
       if (url.pathname === '/api/own-library/import/7') {
         asked.push({ method: input.method, path: url.pathname, body: null })
-        return json({ tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2 })
+        return json({ tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2, pictures: 5 })
       }
       if (url.pathname.startsWith('/api/own-library')) {
         if (input.method !== 'GET') {
@@ -130,6 +130,7 @@ it('brings ratings and play counts over from a Plex server', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'From Home' }))
   expect(screen.queryByRole('button', { name: 'From Your music' })).toBeNull()
   expect(await screen.findByText(/3 of its 6 tracks are here too. 2 ratings and 1 play count came over/)).toBeTruthy()
+  expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
   expect(asked).toEqual([{ method: 'POST', path: '/api/own-library/import/7', body: null }])
 })
 

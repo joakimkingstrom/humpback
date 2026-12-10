@@ -7,13 +7,15 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import select, text
 
-from humpback import own_library
+from humpback import own_import, own_library
+from humpback.config import get_settings
 from humpback.db import get_sessionmaker
-from humpback.db.models import FileScan, RadioStation
+from humpback.db.models import FileScan, PlexServer, RadioStation
 from tests.fakes import CSRF, FakePlex
 from tests.test_files import OK_COMPUTER, make_audio, tag_flac
 from tests.test_sync import owner_with_library
@@ -515,6 +517,38 @@ async def test_ratings_and_plays_come_over_from_plex(
     assert again["stations"] == 0
     assert (await had(ours))["Karma Police"][0] == 3
     assert await had(theirs) == there
+
+    # Artists' pictures come afterwards (the worker's job, done here by hand): Plex's picture
+    # of each artist that's here too, and the large one behind their page.
+    assert found["pictures"] >= 1
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text("UPDATE artists SET art = '/library/metadata/1/art/1' WHERE server_id = :s"),
+            {"s": theirs},
+        )
+        await db.commit()
+    before = plex.library.requests["photo"]
+    async with httpx.AsyncClient() as http, get_sessionmaker()() as db:
+        own, their = await db.get(PlexServer, ours), await db.get(PlexServer, theirs)
+        assert own and their
+        brought = await own_import.pictures_from_plex(db, get_settings(), http, own, their)
+        assert brought == found["pictures"]
+        assert plex.library.requests["photo"] == before + 2 * brought
+        # (Nothing is fetched twice.)
+        assert await own_import.pictures_from_plex(db, get_settings(), http, own, their) == 0
+    pictures = "SELECT thumb, art FROM artists WHERE server_id = {} AND art IS NOT NULL"
+    shown = await _rows(pictures.format(ours))
+    assert len(shown) == brought
+    assert all(thumb.startswith("/own/") and art.startswith("/own/") for thumb, art in shown)
+    mine = next(s["id"] for s in (await owner.get("/api/servers")).json() if s["kind"] == "own")
+    page = await owner.get(f"/api/servers/{mine}/image", params={"path": shown[0][1], "size": 1600})
+    assert page.status_code == 200, (page.text, shown[0])
+    assert page.headers["content-type"].startswith("image/")
+    # Reading the music folder again makes the library's rows again, and keeps the pictures.
+    await owner.post(f"{URL}/scan", headers=CSRF)
+    assert (await _scanned(owner))["scan_status"] == "succeeded"
+    assert sorted(map(tuple, await _rows(pictures.format(ours)))) == sorted(map(tuple, shown))
+    assert (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()["pictures"] == 0
 
 
 def test_tracks_pair_by_their_files_first() -> None:

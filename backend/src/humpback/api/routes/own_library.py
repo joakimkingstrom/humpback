@@ -91,7 +91,8 @@ async def import_from_plex(
 ) -> OwnImportOut:
     """Bring over everyone's ratings and play counts from a Plex server's library (as last
     synced) to the library of Humpback's own, their playlists (read from Plex now) and the
-    radio stations they made. Takes nothing away, so it can be run again."""
+    radio stations they made. Artists' pictures follow, fetched by the worker. Takes nothing
+    away, so it can be run again."""
     own = await own_library.find(db)
     plex = await db.get(PlexServer, server_id)
     if own is None:
@@ -104,8 +105,11 @@ async def import_from_plex(
     people = list(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
+    pictures = len(await own_import.pictures_to_bring(db, own, plex))
     await db.commit()
-    from humpback.worker import enqueue_listen_counts
+    from humpback.worker import enqueue_listen_counts, enqueue_plex_pictures
 
     await enqueue_listen_counts(people)
-    return OwnImportOut(**found, playlists=playlists, stations=stations)
+    if pictures:
+        await enqueue_plex_pictures(plex.id)
+    return OwnImportOut(**found, playlists=playlists, stations=stations, pictures=pictures)

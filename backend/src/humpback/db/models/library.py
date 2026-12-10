@@ -95,6 +95,22 @@ class OwnItem(Base):
     identity: Mapped[str] = mapped_column(Text)
 
 
+class OwnArtistPicture(Base):
+    """An artist's pictures brought over from Plex to the library of Humpback's own
+    (humpback.own_import): their own picture and the large one behind their page, each as
+    `/own/<sha1>`. The library's rows are made again from the files at every read of the music
+    folder, so which artist has which is kept here, by the artist's key (which stays theirs)."""
+
+    __tablename__ = "own_artist_pictures"
+
+    server_id: Mapped[int] = mapped_column(
+        ForeignKey("plex_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    rating_key: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    thumb: Mapped[str | None] = mapped_column(Text)
+    art: Mapped[str | None] = mapped_column(Text)
+
+
 class Artist(_LibraryItem, Base):
     __tablename__ = "artists"
     __table_args__ = (Index("ix_artists_server_section", "server_id", "section_key"),)

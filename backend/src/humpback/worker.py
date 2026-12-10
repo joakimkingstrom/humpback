@@ -327,6 +327,35 @@ async def enqueue_shared_library(peer_id: int, *, always: bool = False) -> None:
         pass
 
 
+# --- artists' pictures, brought over from Plex (humpback.own_import) ------------------------
+
+
+@app.task(queue="maintenance")
+async def bring_plex_pictures(plex_id: int) -> None:
+    """Fetch the pictures Plex has of the artists that are in the library of our own too."""
+    from humpback import own_import, own_library
+    from humpback.db.models import PlexServer
+
+    async with (
+        httpx.AsyncClient(headers={"User-Agent": f"Humpback/{__version__}"}) as http,
+        get_sessionmaker()() as db,
+    ):
+        own, plex = await own_library.find(db), await db.get(PlexServer, plex_id)
+        if own is None or plex is None:
+            return
+        done = await own_import.pictures_from_plex(db, get_settings(), http, own, plex)
+    log.info("server %s: pictures of %s artists brought over", plex_id, done)
+
+
+async def enqueue_plex_pictures(plex_id: int) -> None:
+    try:
+        await bring_plex_pictures.configure(queueing_lock=f"plex-pictures-{plex_id}").defer_async(
+            plex_id=plex_id
+        )
+    except AlreadyEnqueued:
+        pass
+
+
 # --- metadata: lookups, paired servers' answers and the rules (humpback.claims) -------------
 
 

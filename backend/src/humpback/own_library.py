@@ -46,6 +46,7 @@ from humpback.db.models import (
     ItemTag,
     LibrarySection,
     MediaFile,
+    OwnArtistPicture,
     OwnItem,
     PlexServer,
     Tag,
@@ -406,10 +407,25 @@ async def build(db: AsyncSession, server: PlexServer) -> dict[str, int]:
             "last_seen_at": started,
         }
 
+    # Pictures brought over from Plex (humpback.own_import): an artist.jpg in the folder comes
+    # first, and the large picture behind an artist's page is only ever a brought one.
+    brought = {
+        key: (portrait, art)
+        for key, portrait, art in await db.execute(
+            select(OwnArtistPicture.rating_key, OwnArtistPicture.thumb, OwnArtistPicture.art).where(
+                OwnArtistPicture.server_id == sid
+            )
+        )
+    }
     artists = [
-        common(artist_keys[a.identity], a.title, a.mbid, a.added)
-        | {"name_key": normalise_artist(a.title), "thumb": a.thumb}
+        common(key, a.title, a.mbid, a.added)
+        | {
+            "name_key": normalise_artist(a.title),
+            "thumb": a.thumb or brought.get(key, (None, None))[0],
+            "art": brought.get(key, (None, None))[1],
+        }
         for a in found.artists.values()
+        for key in [artist_keys[a.identity]]
     ]
     albums = [
         common(album_keys[a.identity], a.title, a.mbid, a.added)

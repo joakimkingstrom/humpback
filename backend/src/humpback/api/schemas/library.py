@@ -609,6 +609,10 @@ class OwnImportOut(BaseModel):
     played: int = Field(description="Items that got their play count.")
     playlists: int = Field(description="Playlists made here from people's Plex playlists.")
     stations: int = Field(default=0, description="Radio stations people made, made here too.")
+    pictures: int = Field(
+        default=0,
+        description="Artists whose pictures Plex has and aren't here yet: being fetched now.",
+    )
 
 
 class OwnLibraryOut(BaseModel):
