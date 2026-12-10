@@ -16,7 +16,7 @@ from humpback.api.schemas import AboutOut, LatestReleaseOut
 
 router = APIRouter(prefix="/api/about", tags=["about"])
 
-REPO = "joakimkingstrom/plekstender"
+REPO = "joakimkingstrom/humpback"
 SOURCE_URL = f"https://github.com/{REPO}"
 RELEASES_URL = f"{SOURCE_URL}/releases"
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"

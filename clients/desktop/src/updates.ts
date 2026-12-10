@@ -5,7 +5,7 @@
  * and electron-updater then updates from that release's files (latest.yml and the installers).
  */
 
-export const REPOSITORY = 'joakimkingstrom/plekstender'
+export const REPOSITORY = 'joakimkingstrom/humpback'
 export const RELEASES_API = `https://api.github.com/repos/${REPOSITORY}/releases?per_page=50`
 /** Where a release's files are: electron-updater's "generic" feed. */
 export const feedFor = (tag: string) => `https://github.com/${REPOSITORY}/releases/download/${tag}`

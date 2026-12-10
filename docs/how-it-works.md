@@ -1,7 +1,7 @@
 # How it works
 
 Notes on how Humpback's features behave and why, gathered while building them (dates mark
-when something changed). For using Humpback, see the [wiki](https://github.com/joakimkingstrom/plekstender/wiki);
+when something changed). For using Humpback, see the [wiki](https://github.com/joakimkingstrom/humpback/wiki);
 for how it's put together, [architecture.md](architecture.md); for what might come next, [ideas.md](ideas.md).
 
 ## Groundwork

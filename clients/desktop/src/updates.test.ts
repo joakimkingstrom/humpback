@@ -5,7 +5,7 @@ const release = (tag: string, extra: object = {}) => ({
   tag_name: tag,
   draft: false,
   prerelease: false,
-  html_url: `https://github.com/joakimkingstrom/plekstender/releases/tag/${tag}`,
+  html_url: `https://github.com/joakimkingstrom/humpback/releases/tag/${tag}`,
   ...extra,
 })
 
@@ -27,7 +27,7 @@ describe('updates', () => {
     expect(newerRelease(list, '0.1.0')).toEqual({
       version: '0.10.0',
       tag: 'desktop-v0.10.0',
-      page: 'https://github.com/joakimkingstrom/plekstender/releases/tag/desktop-v0.10.0',
+      page: 'https://github.com/joakimkingstrom/humpback/releases/tag/desktop-v0.10.0',
     })
   })
 
@@ -41,12 +41,12 @@ describe('updates', () => {
 
   it('only links to the repository’s own pages', () => {
     expect(newerRelease([release('desktop-v0.2.0', { html_url: 'https://example.com/evil' })], '0.1.0')?.page).toBe(
-      'https://github.com/joakimkingstrom/plekstender/releases/tag/desktop-v0.2.0',
+      'https://github.com/joakimkingstrom/humpback/releases/tag/desktop-v0.2.0',
     )
   })
 
   it('updates from the release’s own files', () => {
-    expect(feedFor('desktop-v0.2.0')).toBe('https://github.com/joakimkingstrom/plekstender/releases/download/desktop-v0.2.0')
+    expect(feedFor('desktop-v0.2.0')).toBe('https://github.com/joakimkingstrom/humpback/releases/download/desktop-v0.2.0')
   })
 
   it('says what’s happening in the menu', () => {

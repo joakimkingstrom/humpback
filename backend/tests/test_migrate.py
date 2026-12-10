@@ -42,35 +42,3 @@ def test_new_procrastinate_migrations_are_applied_once(
             conn.execute(
                 f"DELETE FROM {migrate.TRACKING_TABLE} WHERE name LIKE '99.00.00%'"  # noqa: S608
             )
-
-
-@pytest.mark.db
-def test_a_database_from_the_old_name_is_carried_over(migrated_db: None) -> None:
-    """The record of procrastinate's migrations and the waiting jobs were named after
-    Plekstender: both take the new name, and nothing is applied twice."""
-    conninfo = get_settings().libpq_url
-    old = migrate.OLD_TRACKING_TABLE
-    try:
-        with psycopg.connect(conninfo, autocommit=True) as conn:
-            conn.execute(f"ALTER TABLE {migrate.TRACKING_TABLE} RENAME TO {old}")
-            conn.execute(
-                "INSERT INTO procrastinate_jobs (queue_name, task_name) VALUES "
-                "('renamed-test', 'plekstender.worker.sync_library'), "
-                "('renamed-test', 'humpback.worker.other')"
-            )
-        assert migrate.apply_procrastinate_schema(conninfo) == []
-        with psycopg.connect(conninfo) as conn:
-            gone = conn.execute("SELECT to_regclass(%s)", (old,)).fetchone()
-            assert gone and gone[0] is None
-            names = conn.execute(
-                "SELECT task_name FROM procrastinate_jobs "
-                "WHERE queue_name = 'renamed-test' ORDER BY task_name"
-            ).fetchall()
-            assert [n[0] for n in names] == [
-                "humpback.worker.other",
-                "humpback.worker.sync_library",
-            ]
-    finally:
-        with psycopg.connect(conninfo, autocommit=True) as conn:
-            conn.execute("DELETE FROM procrastinate_jobs WHERE queue_name = 'renamed-test'")
-            conn.execute(f"ALTER TABLE IF EXISTS {old} RENAME TO {migrate.TRACKING_TABLE}")

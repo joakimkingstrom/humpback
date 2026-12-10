@@ -28,18 +28,17 @@ KEY = "casting"
 LINK_FOR = 12 * 3600  # how long a song's link works (s): a long evening's listening
 RECEIVER_PATH = "/cast/receiver.html"
 # The receiver at plekstender.com, registered (and published) with Google once for everyone.
-# (Published by the project; None would make "plekstender" Google's default receiver.)
+# (Published by the project; None would make "humpback" Google's default receiver.)
 HOSTED_RECEIVER = "https://plekstender.com/cast/receiver.html"
 HOSTED_APP_ID: str | None = "31F5A9DE"
 
-# "plekstender" is the receiver at plekstender.com: the name is kept in people's settings.
-Receiver = Literal["plekstender", "own", "google"]
+Receiver = Literal["humpback", "own", "google"]
 
 
 class CastSettings(BaseModel):
     receiver: Receiver = Field(
-        default="plekstender",
-        description="plekstender: the receiver at plekstender.com; own: the admin's own app "
+        default="humpback",
+        description="humpback: the receiver at plekstender.com; own: the admin's own app "
         "(app_id); google: Google's default receiver (audio, Google's simple screen).",
     )
     app_id: str | None = Field(
@@ -53,7 +52,7 @@ class CastSettings(BaseModel):
         """The app a Chromecast is asked to start (None: Google's default receiver)."""
         if self.receiver == "own":
             return self.app_id
-        return HOSTED_APP_ID if self.receiver == "plekstender" else None
+        return HOSTED_APP_ID if self.receiver == "humpback" else None
 
 
 async def get_settings(db: AsyncSession) -> CastSettings:

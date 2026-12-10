@@ -17,7 +17,7 @@ beforeEach(() => {
       if (path === '/api/cast')
         return json({
           app_id: 'ABCDEF01',
-          receiver: 'plekstender',
+          receiver: 'humpback',
           own_app_id: null,
           hosted: HOSTED,
           hosted_ready: true,
@@ -26,7 +26,7 @@ beforeEach(() => {
       if (path === '/api/admin/cast') {
         const body = (await input.clone().json()) as { receiver: string; app_id: string | null }
         saved.push(body)
-        const app = body.receiver === 'own' ? body.app_id : body.receiver === 'plekstender' ? 'ABCDEF01' : null
+        const app = body.receiver === 'own' ? body.app_id : body.receiver === 'humpback' ? 'ABCDEF01' : null
         return json({
           app_id: app,
           receiver: body.receiver,

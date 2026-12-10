@@ -1,6 +1,6 @@
 # Architecture
 
-How Humpback is put together. For running it, see the [wiki](https://github.com/joakimkingstrom/plekstender/wiki); for how individual features behave, [how-it-works.md](how-it-works.md).
+How Humpback is put together. For running it, see the [wiki](https://github.com/joakimkingstrom/humpback/wiki); for how individual features behave, [how-it-works.md](how-it-works.md).
 
 ```
             ┌──────────── traefik (optional, profile) ────────────┐

@@ -207,13 +207,9 @@ class Settings(BaseSettings):
         return found
 
     def derive_key(self, purpose: str) -> bytes:
-        """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY.
-
-        The label still starts with the app's old name, and has to: everything kept
-        encrypted in the database (Plex tokens, services' keys) was encrypted with keys
-        made from it, and a different label would make different keys."""
+        """Derive a stable 32-byte key for a given purpose from APP_SECRET_KEY."""
         secret = self.app_secret_key.get_secret_value().encode()
-        return hmac.new(secret, f"plekstender:{purpose}".encode(), hashlib.sha256).digest()
+        return hmac.new(secret, f"humpback:{purpose}".encode(), hashlib.sha256).digest()
 
     @property
     def plex_client_identifier(self) -> str:

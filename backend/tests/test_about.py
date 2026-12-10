@@ -16,8 +16,8 @@ async def test_about_and_the_latest_release(app: FastAPI, plex: FakePlex) -> Non
         "version": __version__,
         "channel": "dev",  # (tests run from the source)
         "commit": None,
-        "source_url": "https://github.com/joakimkingstrom/plekstender",
-        "releases_url": "https://github.com/joakimkingstrom/plekstender/releases",
+        "source_url": "https://github.com/joakimkingstrom/humpback",
+        "releases_url": "https://github.com/joakimkingstrom/humpback/releases",
     }
     about.forget()
     asked = plex.router.get(about.LATEST_API).mock(

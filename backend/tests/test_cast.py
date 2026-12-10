@@ -44,7 +44,7 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
     cast = (await owner.get("/api/cast")).json()
     assert cast == {
         "app_id": casting.HOSTED_APP_ID,
-        "receiver": "plekstender",
+        "receiver": "humpback",
         "own_app_id": None,
         "hosted": "https://plekstender.com/cast/receiver.html",
         "hosted_ready": casting.HOSTED_APP_ID is not None,

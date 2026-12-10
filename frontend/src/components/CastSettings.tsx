@@ -48,13 +48,13 @@ export function CastSettings() {
           label="The Chromecast’s receiver"
           value={showing}
           options={[
-            ['plekstender', 'Humpback’s'],
+            ['humpback', 'Humpback’s'],
             ['own', 'Your own'],
             ['google', 'Google’s'],
           ]}
           onChange={choose}
         />
-        {showing === 'plekstender' && (
+        {showing === 'humpback' && (
           <div className="space-y-2 text-muted">
             <p>
               Nothing to set up: the TV loads Humpback’s receiver from{' '}

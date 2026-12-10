@@ -22,8 +22,8 @@ beforeEach(() => {
           version: '0.2.31',
           channel: 'release',
           commit: 'abcdef0123',
-          source_url: 'https://github.com/joakimkingstrom/plekstender',
-          releases_url: 'https://github.com/joakimkingstrom/plekstender/releases',
+          source_url: 'https://github.com/joakimkingstrom/humpback',
+          releases_url: 'https://github.com/joakimkingstrom/humpback/releases',
         })
       if (path === '/api/about/latest') return json(latest)
       return json({}, 404)
@@ -47,11 +47,11 @@ it('shows the version, the release notes, and checks for a newer one', async () 
   expect(await screen.findByText('0.2.31')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
     'href',
-    'https://github.com/joakimkingstrom/plekstender/releases',
+    'https://github.com/joakimkingstrom/humpback/releases',
   )
   expect(screen.getByRole('link', { name: 'abcdef0' })).toHaveAttribute(
     'href',
-    'https://github.com/joakimkingstrom/plekstender/commit/abcdef0123',
+    'https://github.com/joakimkingstrom/humpback/commit/abcdef0123',
   )
   fireEvent.click(screen.getByRole('button', { name: 'Check for a newer version' }))
   expect(await screen.findByText('0.2.40')).toBeTruthy()

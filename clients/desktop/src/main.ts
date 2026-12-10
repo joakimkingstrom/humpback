@@ -24,7 +24,6 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
@@ -43,19 +42,6 @@ const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
 const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
-/** From when the app was called Plekstender: its settings (the server's address, the
- * shortcuts) come along the first time this one opens. */
-function carryOverSettings() {
-  const old = join(app.getPath('appData'), 'Plekstender', 'settings.json')
-  try {
-    if (!existsSync(settingsFile()) && existsSync(old)) {
-      mkdirSync(app.getPath('userData'), { recursive: true })
-      copyFileSync(old, settingsFile())
-    }
-  } catch {
-    // Not there to read, or nowhere to write: the app asks for the address again.
-  }
-}
 
 let settings: Settings
 let win: BrowserWindow | null = null
@@ -89,7 +75,6 @@ app.setName('Humpback')
 app.userAgentFallback = `${app.userAgentFallback} HumpbackDesktop/${app.getVersion()}`
 
 void app.whenReady().then(() => {
-  carryOverSettings()
   settings = loadSettings(settingsFile())
   guardPermissions()
   createWindow()

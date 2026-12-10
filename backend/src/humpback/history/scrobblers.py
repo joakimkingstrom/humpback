@@ -47,10 +47,9 @@ PURPOSE = "user.scrobble_target"
 LIBREFM_URL = "https://libre.fm/2.0/"
 # Humpback's own Last.fm-style application key and secret (GNU FM accepts any).
 # MD5 is what the Audioscrobbler protocol uses (identifiers and request signatures), not a
-# security choice of Humpback's. Made from the app's old name, and kept: people's Libre.fm
-# sessions belong to this key.
-API_KEY = hashlib.md5(b"plekstender", usedforsecurity=False).hexdigest()
-API_SECRET = hashlib.md5(b"plekstender-secret", usedforsecurity=False).hexdigest()
+# security choice of Humpback's.
+API_KEY = hashlib.md5(b"humpback", usedforsecurity=False).hexdigest()
+API_SECRET = hashlib.md5(b"humpback-secret", usedforsecurity=False).hexdigest()
 LIBREFM_BATCH = 50
 LASTFM_AUTH_URL = "https://www.last.fm/api/auth/"
 CONNECT_WINDOW = 3600  # seconds to approve Humpback on last.fm

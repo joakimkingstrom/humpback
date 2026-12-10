@@ -9386,7 +9386,7 @@ export interface components {
              * @description Whose receiver is chosen.
              * @enum {string}
              */
-            receiver: "plekstender" | "own" | "google";
+            receiver: "humpback" | "own" | "google";
             /**
              * Own App Id
              * @description The admin's own app, if they registered one.
@@ -9412,11 +9412,11 @@ export interface components {
         CastSettings: {
             /**
              * Receiver
-             * @description plekstender: the receiver at plekstender.com; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
-             * @default plekstender
+             * @description humpback: the receiver at plekstender.com; own: the admin's own app (app_id); google: Google's default receiver (audio, Google's simple screen).
+             * @default humpback
              * @enum {string}
              */
-            receiver: "plekstender" | "own" | "google";
+            receiver: "humpback" | "own" | "google";
             /**
              * App Id
              * @description The admin's own Cast app's id from Google's Cast developer console (8 characters).

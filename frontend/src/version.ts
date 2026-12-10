@@ -2,7 +2,7 @@
 export const BUILD_VERSION: string | null = import.meta.env.VITE_APP_VERSION || null
 
 /** Where the code lives, for linking a build to its commit. */
-export const SOURCE_URL = 'https://github.com/joakimkingstrom/plekstender'
+export const SOURCE_URL = 'https://github.com/joakimkingstrom/humpback'
 
 /** The server runs a different build from the one this page came with: it was updated. */
 export function wasUpdated(pageVersion: string | null, serverVersion: string | undefined): boolean {
