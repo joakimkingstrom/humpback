@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_import, own_library
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
-from humpback.api.schemas import OwnImportOut, OwnLibraryIn, OwnLibraryOut
+from humpback.api.schemas import OwnImportLastOut, OwnImportOut, OwnLibraryIn, OwnLibraryOut
 from humpback.db.models import FileScan, PlexServer, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
@@ -109,10 +109,20 @@ async def import_from_plex(
         await db.scalars(select(UserServer.user_id).where(UserServer.server_id == own.id))
     )
     pictures = len(await own_import.pictures_to_bring(db, own, plex))
+    came = OwnImportOut(**found, playlists=playlists, stations=stations, pictures=pictures)
+    await own_import.remember(db, plex, came.model_dump())
     await db.commit()
     from humpback.worker import enqueue_listen_counts, enqueue_plex_pictures
 
     await enqueue_listen_counts(people)
     if pictures:
         await enqueue_plex_pictures(plex.id)
-    return OwnImportOut(**found, playlists=playlists, stations=stations, pictures=pictures)
+    return came
+
+
+@router.get("/import", response_model=OwnImportLastOut | None)
+async def last_import(db: DbDep, _: AdminDep) -> OwnImportLastOut | None:
+    """The last time things were brought over from Plex (None: never), and whether the
+    artists' pictures have all been fetched since."""
+    last = await own_import.remembered(db)
+    return OwnImportLastOut.model_validate(last) if last else None

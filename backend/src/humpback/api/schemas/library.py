@@ -620,6 +620,19 @@ class OwnImportOut(BaseModel):
     )
 
 
+class OwnImportLastOut(OwnImportOut):
+    """The last time things were brought over from Plex, for the import's window to pick up
+    where it was left."""
+
+    server_id: int
+    server_name: str
+    at: dt.datetime
+    pictures_fetched: int = Field(default=0, description="Artists whose pictures came.")
+    pictures_done: bool = Field(
+        default=True, description="False while the worker is still fetching the pictures."
+    )
+
+
 class OwnLibraryOut(BaseModel):
     """A library of Humpback's own (from the music folder's files, by their tags)."""
 

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GetStarted } from './GetStarted'
 import { closeGetStarted, openGetStarted } from '../getStarted'
+import { closeImportWizard } from '../importWizard'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 let servers: unknown[]
@@ -105,4 +106,28 @@ it('leaves people with a library alone', async () => {
   show()
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('steps aside for the import’s window, opened from its step, and comes back after it', async () => {
+  me = { is_admin: true, plex: true }
+  servers = [
+    {
+      id: 9,
+      machine_identifier: 'own',
+      name: 'Your music',
+      is_owner: true,
+      approved: true,
+      connection_kind: 'own',
+      kind: 'own',
+      music_section_keys: ['1'],
+      last_connected_at: null,
+    },
+  ]
+  show()
+  act(() => openGetStarted())
+  fireEvent.click(await screen.findByRole('button', { name: '2. Bring it with you' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open the import' }))
+  expect(screen.queryByRole('dialog', { name: 'Get started' })).toBeNull()
+  act(() => closeImportWizard())
+  expect(screen.getByRole('button', { name: '2. Bring it with you' }).getAttribute('aria-current')).toBe('step')
 })

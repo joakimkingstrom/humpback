@@ -512,6 +512,11 @@ async def test_ratings_and_plays_come_over_from_plex(
             {"s": ours, "k": key},
         )
         await db.commit()
+    # What came is remembered, for the import's window to pick up where it was left.
+    last = (await owner.get(f"{URL}/import")).json()
+    assert last["server_id"] == theirs and last["at"]
+    assert (last["matched"], last["ratings"]) == (done.json()["matched"], done.json()["ratings"])
+    assert last["pictures_done"] is (done.json()["pictures"] == 0)
     again = (await owner.post(f"{URL}/import/{theirs}", headers=CSRF)).json()
     assert (again["ratings"], again["played"], again["playlists"]) == (0, 0, 0)
     assert again["stations"] == 0

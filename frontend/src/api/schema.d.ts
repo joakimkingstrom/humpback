@@ -5720,6 +5720,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last Import
+         * @description The last time things were brought over from Plex (None: never), and whether the
+         *     artists' pictures have all been fetched since.
+         */
+        get: operations["last_import_api_own_library_import_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app-passwords": {
         parameters: {
             query?: never;
@@ -14546,6 +14567,71 @@ export interface components {
              * @description Earlier years with listens or a gig on this date, the latest first.
              */
             years: components["schemas"]["DayYearOut"][];
+        };
+        /**
+         * OwnImportLastOut
+         * @description The last time things were brought over from Plex, for the import's window to pick up
+         *     where it was left.
+         */
+        OwnImportLastOut: {
+            /**
+             * Tracks
+             * @description Tracks in the Plex library.
+             */
+            tracks: number;
+            /**
+             * Matched
+             * @description ...that are a track here too.
+             */
+            matched: number;
+            /**
+             * Ratings
+             * @description Ratings that came over (everyone's; tracks, albums, artists).
+             */
+            ratings: number;
+            /**
+             * Played
+             * @description Items that got their play count.
+             */
+            played: number;
+            /**
+             * Playlists
+             * @description Playlists made here from people's Plex playlists.
+             */
+            playlists: number;
+            /**
+             * Stations
+             * @description Radio stations people made, made here too.
+             * @default 0
+             */
+            stations: number;
+            /**
+             * Pictures
+             * @description Artists whose pictures Plex has and aren't here yet: being fetched now.
+             * @default 0
+             */
+            pictures: number;
+            /** Server Id */
+            server_id: number;
+            /** Server Name */
+            server_name: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Pictures Fetched
+             * @description Artists whose pictures came.
+             * @default 0
+             */
+            pictures_fetched: number;
+            /**
+             * Pictures Done
+             * @description False while the worker is still fetching the pictures.
+             * @default true
+             */
+            pictures_done: boolean;
         };
         /**
          * OwnImportOut
@@ -30137,6 +30223,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_import_api_own_library_import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnImportLastOut"] | null;
                 };
             };
         };

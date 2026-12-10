@@ -32,6 +32,7 @@ import { RememberPlays } from './RememberPlays'
 import { useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
+import { ImportWizard } from './ImportWizard'
 import { TourHost, TourOffer } from './Tour'
 import { useCastSettings } from '../api/cast'
 import { initCast } from '../player/cast'
@@ -453,6 +454,7 @@ export function Layout() {
         <NowPlayingBar />
         <QuickMenu />
         <GetStarted />
+        <ImportWizard />
         {import.meta.env.MODE !== 'demo' && <TourOffer />}
         <TourHost />
         <NowPlaying />

@@ -6,11 +6,10 @@ import { errorMessage, type Schemas } from '../api/client'
 import { usePlexSignIn } from '../auth/plexSignIn'
 import {
   keys,
-  useAdminServers,
   useAvailableServers,
   useConnectServer,
   useDisconnectServer,
-  useImportFromPlex,
+  useLastImport,
   useMe,
   useOwnLibrary,
   useReadOwnLibrary,
@@ -19,6 +18,7 @@ import {
   useServers,
 } from '../api/hooks'
 import { formatRelative } from '../format'
+import { openImportWizard } from '../importWizard'
 import { fieldClass, cardGrid } from '../components/looks'
 import { CountTiles, SyncPanel } from '../components/library'
 import { Badge, Button, Card, Notice, PageTitle, Spinner } from '../components/ui'
@@ -31,7 +31,7 @@ const KIND_LABEL: Record<string, string> = {
   relay: 'Plex relay (slow)',
 }
 
-function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
+export function SectionPicker({ server }: { server: Schemas['ServerOut'] }) {
   const sections = useSections(server.id)
   const select = useSelectSections(server.id)
 
@@ -144,7 +144,7 @@ const COVER_SIZES: { value: CoverPx; label: string }[] = [
   { value: 0, label: 'As large as they are' },
 ]
 
-const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['artist_pictures']>; label: string }[] = [
+export const ARTIST_PICTURES: { value: NonNullable<Schemas['OwnLibraryIn']['artist_pictures']>; label: string }[] = [
   { value: 'folder', label: 'The folder\u2019s first' },
   { value: 'plex', label: 'Plex\u2019s first' },
 ]
@@ -259,7 +259,7 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
               </div>
             )}
             {read.isError && <Notice tone="error">{errorMessage(read.error)}</Notice>}
-            {now?.folder && <FromPlex waiting={busy || now.tracks === 0} />}
+            {now?.folder && <ImportEntry />}
           </>
         )}
       </div>
@@ -267,54 +267,21 @@ function OwnLibrary({ server }: { server?: Schemas['ServerOut'] }) {
   )
 }
 
-/** The own library's card: bringing over everyone's ratings and play counts from a Plex
- * server's library (the same music, as Humpback last synced it). */
-/** Bringing ratings, play counts and playlists over from a Plex server. `alone`: by itself (in
- * Get started), not under the music folder's own choices; then it says so when there's no
- * Plex server to bring anything from. `waiting`: the folder is being read, so it has to wait
- * (it stays where it is, with its buttons off, and says why). */
-export function FromPlex({ alone = false, waiting = false }: { alone?: boolean; waiting?: boolean }) {
-  const servers = useAdminServers()
-  const bring = useImportFromPlex()
-  const plex = servers.data?.filter((s) => s.machine_identifier !== 'own') ?? []
-  if (plex.length === 0)
-    return alone ? <p className="text-sm text-muted">Connect the Plex server your music was on first: it then shows here.</p> : null
-  const got = bring.data
+/** The way in to bringing things over from Plex (components/ImportWizard): a line under the
+ * music folder's own choices, which says when it was last done. */
+function ImportEntry() {
+  const last = useLastImport().data
   return (
-    <div className={alone ? 'space-y-2 text-sm' : 'space-y-2 border-t border-border pt-4 text-sm'}>
-      {!alone && <p className="font-medium">Bring over from Plex</p>}
-      <p className="text-muted">
-        Everyone&rsquo;s ratings, play counts, playlists and radio stations from a Plex library with the same music, and its pictures of the
-        artists (their own, and the large one on their page). Tracks are matched by their files, or by artist, album and title. Ratings and
-        play counts are as Plex was last synced; playlists are read from Plex now, with the tracks that are here too. Nothing is taken away
-        on either side, a rating made here since is kept, and a playlist whose name someone already has here is left alone, so it can be
-        done again. The pictures are kept with Humpback&rsquo;s data, not in the music folder; which comes first when the folder has an
-        artist.jpg too is yours to choose (Artists&rsquo; pictures, with the music folder).
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {plex.map((s) => (
-          <Button
-            key={s.id}
-            busy={bring.isPending && bring.variables === s.id}
-            disabled={bring.isPending || waiting}
-            onClick={() => bring.mutate(s.id)}
-          >
-            From {s.name}
-          </Button>
-        ))}
-      </div>
-      {waiting && <p className="text-muted">Once the folder has been read: only the tracks that are here by then can be matched.</p>}
-      {bring.isError && <Notice tone="error">{errorMessage(bring.error)}</Notice>}
-      {got && (
-        <Notice>
-          {got.matched.toLocaleString()} of its {got.tracks.toLocaleString()} tracks are here too. {got.ratings.toLocaleString()}{' '}
-          {got.ratings === 1 ? 'rating' : 'ratings'} and {got.played.toLocaleString()} play {got.played === 1 ? 'count' : 'counts'} came
-          over, with {got.playlists.toLocaleString()} {got.playlists === 1 ? 'playlist' : 'playlists'} and {got.stations.toLocaleString()}{' '}
-          radio {got.stations === 1 ? 'station' : 'stations'}.
-          {got.pictures > 0 &&
-            ` The pictures of ${got.pictures.toLocaleString()} ${got.pictures === 1 ? 'artist' : 'artists'} are being fetched from Plex now: they show up as they come.`}
-        </Notice>
-      )}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
+      <span>
+        <span className="block font-medium">{last ? `Brought over from ${last.server_name}` : 'Coming from Plex?'}</span>
+        <span className="block text-muted">
+          {last
+            ? `${formatRelative(last.at)}${last.pictures_done ? '' : ', and the artists’ pictures are still being fetched'}.`
+            : 'Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over.'}
+        </span>
+      </span>
+      <Button onClick={openImportWizard}>{last ? 'Do it again' : 'Import from Plex'}</Button>
     </div>
   )
 }

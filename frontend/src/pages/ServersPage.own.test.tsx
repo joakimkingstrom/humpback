@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { closeImportWizard } from '../importWizard'
 import { ServersPage } from './ServersPage'
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
@@ -19,6 +20,7 @@ const own = {
 let admin: boolean
 let withPlex: boolean
 let library: Record<string, unknown>
+let lastImport: Record<string, unknown> | null
 let asked: { method: string; path: string; body: unknown }[]
 
 let plexServers: { id: number; machine_identifier: string; name: string; approved: boolean; user_count: number }[] = []
@@ -37,6 +39,7 @@ beforeEach(() => {
     scanned_at: null,
   }
   asked = []
+  lastImport = null
   plexServers = []
   vi.stubGlobal(
     'fetch',
@@ -51,10 +54,7 @@ beforeEach(() => {
       if (url.pathname === '/api/servers') return json(library.folder || !admin ? [own] : [])
       if (url.pathname === '/api/servers/available') return json([])
       if (url.pathname === '/api/admin/servers') return json(plexServers)
-      if (url.pathname === '/api/own-library/import/7') {
-        asked.push({ method: input.method, path: url.pathname, body: null })
-        return json({ tracks: 6, matched: 3, ratings: 2, played: 1, playlists: 4, stations: 2, pictures: 5 })
-      }
+      if (url.pathname === '/api/own-library/import') return json(lastImport)
       if (url.pathname.startsWith('/api/own-library')) {
         if (input.method !== 'GET') {
           const body = input.method === 'PUT' ? await input.json() : null
@@ -120,18 +120,19 @@ it('keeps the covers at the size an admin picks, made again as the folder is rea
   await waitFor(() => expect(screen.getByRole('button', { name: /Covers kept at.*As large as they are/ })).toBeDisabled())
 })
 
-it('brings ratings and play counts over from a Plex server', async () => {
+it('offers the import from Plex as a window of its own, and says when it was last done', async () => {
   library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'succeeded' }
-  plexServers = [
-    { id: 7, machine_identifier: 'home-machine', name: 'Home', approved: true, user_count: 1 },
-    { id: 8, machine_identifier: 'own', name: 'Your music', approved: true, user_count: 1 },
-  ]
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'From Home' }))
-  expect(screen.queryByRole('button', { name: 'From Your music' })).toBeNull()
-  expect(await screen.findByText(/3 of its 6 tracks are here too. 2 ratings and 1 play count came over/)).toBeTruthy()
-  expect(screen.getByText(/The pictures of 5 artists are being fetched from Plex now/)).toBeTruthy()
-  expect(asked).toEqual([{ method: 'POST', path: '/api/own-library/import/7', body: null }])
+  expect(await screen.findByText('Coming from Plex?')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Import from Plex' }))
+  expect(localStorage.getItem('humpback-import')).toBe('open')
+  closeImportWizard()
+  cleanup()
+  lastImport = { server_id: 7, server_name: 'Home', at: new Date().toISOString(), pictures_done: false }
+  show()
+  expect(await screen.findByText('Brought over from Home')).toBeTruthy()
+  expect(screen.getByText(/the artists’ pictures are still being fetched/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Do it again' })).toBeTruthy()
 })
 
 it('offers an account without Plex to connect one, where its servers would be', async () => {
@@ -143,12 +144,4 @@ it('offers an account without Plex to connect one, where its servers would be', 
   await waitFor(() => expect(asked).toEqual([{ method: 'POST', path: '/api/auth/plex/pin', body: { in_browser: false, link: true } }]))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(await screen.findByRole('button', { name: 'Connect a Plex account' })).toBeTruthy()
-})
-
-it('keeps bringing over from Plex in sight while the folder is read, to do once it has been', async () => {
-  library = { ...library, folder: '/music', name: 'Your music', tracks: 5, scan_status: 'running' }
-  plexServers = [{ id: 7, machine_identifier: 'home-machine', name: 'Home', approved: true, user_count: 1 }]
-  show()
-  expect(await screen.findByRole('button', { name: 'From Home' })).toBeDisabled()
-  expect(screen.getByText(/Once the folder has been read/)).toBeTruthy()
 })

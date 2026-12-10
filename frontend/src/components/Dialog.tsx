@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Tooltip } from './Tooltip'
 
 /**
  * A modal dialog: Esc, the close button or a click outside closes it, the page behind
@@ -9,6 +10,7 @@ export function Dialog({
   title,
   subtitle,
   onClose,
+  onMinimise,
   children,
   panelClassName = 'max-h-[90dvh] w-full max-w-2xl',
   fill = false,
@@ -16,6 +18,9 @@ export function Dialog({
   title: string
   subtitle?: ReactNode
   onClose: () => void
+  /** It can be put away without ending what it's doing: a button for that, which is then
+   * what Esc and a click outside do too (the close button still closes). */
+  onMinimise?: () => void
   children: ReactNode
   /** The panel's size (by default up to 42rem wide, and 90% of the window's height). */
   panelClassName?: string
@@ -26,9 +31,10 @@ export function Dialog({
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
   const [previous] = useState(() => document.activeElement as HTMLElement | null)
-  const onCloseRef = useRef(onClose)
+  const away = onMinimise ?? onClose
+  const onCloseRef = useRef(away)
   useEffect(() => {
-    onCloseRef.current = onClose
+    onCloseRef.current = away
   })
 
   useEffect(() => {
@@ -62,7 +68,7 @@ export function Dialog({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => e.target === e.currentTarget && away()}
     >
       <div
         ref={panel}
@@ -78,6 +84,18 @@ export function Dialog({
             </h2>
             {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
           </div>
+          {onMinimise && (
+            <Tooltip content="Put it away: it carries on">
+              <button
+                type="button"
+                onClick={onMinimise}
+                aria-label="Minimise"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-surface-2 hover:text-text"
+              >
+                –
+              </button>
+            </Tooltip>
+          )}
           <button
             type="button"
             autoFocus

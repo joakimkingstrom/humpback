@@ -2,7 +2,8 @@ import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useMe, useServers } from '../api/hooks'
 import { closeGetStarted, useGetStartedAsked } from '../getStarted'
-import { AvailableServers, FromPlex, ServersPage } from '../pages/ServersPage'
+import { openImportWizard, useImportWizard } from '../importWizard'
+import { ServersPage } from '../pages/ServersPage'
 import { Dialog } from './Dialog'
 import { pillClass, cardGrid } from './looks'
 import { TourButtons } from './Tour'
@@ -48,16 +49,20 @@ function steps(admin: boolean, ready: boolean, own: boolean): Step[] {
     admin && {
       id: 'bring',
       name: 'Bring it with you',
-      about: 'Coming from Plex? Everyone’s ratings, play counts, playlists and radio stations can come over to the music folder’s library.',
+      about:
+        'Coming from Plex? Everyone’s ratings, play counts, playlists, radio stations and artists’ pictures can come over to the music folder’s library.',
       body: own ? (
-        <div className={cardGrid}>
-          <Card title="Your Plex servers">
-            <AvailableServers />
-          </Card>
-          <Card title="Bring over from Plex">
-            <FromPlex alone />
-          </Card>
-        </div>
+        <Card title="Import from Plex">
+          <div className="space-y-3 text-sm">
+            <p className="text-muted">
+              A few steps of its own: connect the Plex server, let it sync, and bring things over. It can be put away while it works, and
+              this comes back when it&rsquo;s closed.
+            </p>
+            <Button variant="primary" onClick={openImportWizard}>
+              Open the import
+            </Button>
+          </div>
+        </Card>
       ) : (
         <Notice>This is for a library read from a music folder: set the folder up in the first step, and come back here.</Notice>
       ),
@@ -108,6 +113,7 @@ export function GetStarted() {
   const me = useMe()
   const { pathname } = useLocation()
   const asked = useGetStartedAsked()
+  const importing = useImportWizard()
   const ready = Boolean(servers.data?.some((s) => s.music_section_keys.length > 0))
   const own = Boolean(servers.data?.some((s) => s.kind === 'own'))
   const [later, setLater] = useState(() => Boolean(sessionStorage.getItem(LATER)))
@@ -118,7 +124,8 @@ export function GetStarted() {
   const [at, setAt] = useState(0)
   const wanted = asked || (servers.isSuccess && !ready && pathname !== '/settings/common/music' && !later)
   if (wanted && !open) setOpen(true)
-  if (!open) return null
+  // (The import's window, opened from a step here, takes its place while it's up.)
+  if (!open || (importing.open && !importing.minimised)) return null
   const all = steps(Boolean(me.data?.is_admin), ready, own)
   const step = all[Math.min(at, all.length - 1)]
   const last = step === all[all.length - 1]

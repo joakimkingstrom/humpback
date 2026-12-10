@@ -12,6 +12,7 @@ export const keys = {
   adminUsers: ['admin', 'users'] as const,
   librarySettings: ['admin', 'library'] as const,
   ownLibrary: ['own-library'] as const,
+  lastImport: ['own-library', 'import'] as const,
 }
 
 /** The signed-in user, or null when signed out. */
@@ -99,6 +100,17 @@ export function useImportFromPlex() {
     mutationFn: (serverId: number) =>
       unwrap(api.POST('/api/own-library/import/{server_id}', { params: { path: { server_id: serverId } } })),
     onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+/** The last time things were brought over from Plex (null: never); asked again every few
+ * seconds while the artists' pictures are still being fetched. */
+export function useLastImport(enabled = true) {
+  return useQuery({
+    queryKey: keys.lastImport,
+    enabled,
+    queryFn: () => unwrap(api.GET('/api/own-library/import')),
+    refetchInterval: (query) => (query.state.data && !query.state.data.pictures_done ? 4000 : false),
   })
 }
 

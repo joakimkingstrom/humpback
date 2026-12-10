@@ -344,6 +344,8 @@ async def bring_plex_pictures(plex_id: int) -> None:
         if own is None or plex is None:
             return
         done = await own_import.pictures_from_plex(db, get_settings(), http, own, plex)
+        await own_import.pictures_fetched(db, plex_id, done)
+        await db.commit()
     log.info("server %s: pictures of %s artists brought over", plex_id, done)
 
 

@@ -36,6 +36,7 @@ them. An artist.jpg in the folder comes first.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import hashlib
 import logging
 from collections import Counter
@@ -48,6 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import own_playlists
 from humpback.config import Settings
+from humpback.db.instance import get_instance_value, put_instance_value
 from humpback.db.models import (
     Album,
     Artist,
@@ -326,6 +328,39 @@ async def _carried(db: AsyncSession, server_id: int) -> tuple[int, int]:
 PORTRAIT_PX = 1500  # what Plex is asked for: the artist's picture…
 BACKDROP_PX = 2000  # …and the large one behind their page
 AT_ONCE = 4
+
+
+IMPORT = "own_library.import"
+"""The last time things were brought over from Plex: what came, and how the pictures are
+doing. For the import's window, which can be left and come back to."""
+
+
+async def remember(db: AsyncSession, plex: PlexServer, came: dict[str, int]) -> None:
+    await put_instance_value(
+        db,
+        IMPORT,
+        came
+        | {
+            "server_id": plex.id,
+            "server_name": plex.name,
+            "at": dt.datetime.now(dt.UTC).isoformat(),
+            "pictures_fetched": 0,
+            "pictures_done": not came.get("pictures"),
+        },
+    )
+
+
+async def remembered(db: AsyncSession) -> dict[str, Any] | None:
+    return await get_instance_value(db, IMPORT)
+
+
+async def pictures_fetched(db: AsyncSession, plex_id: int, done: int) -> None:
+    """The worker's done fetching: how many artists' pictures came."""
+    last = await get_instance_value(db, IMPORT)
+    if last and last.get("server_id") == plex_id:
+        await put_instance_value(
+            db, IMPORT, last | {"pictures_fetched": done, "pictures_done": True}
+        )
 
 
 async def pictures_to_bring(db: AsyncSession, own: PlexServer, plex: PlexServer) -> list[Any]:
