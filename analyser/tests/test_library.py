@@ -8,13 +8,14 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+import av
 import numpy as np
 import pytest
 
 from humpback_sonic import benchmark, cli, instruments, search, store
 from humpback_sonic.analyse import analyse_folder, music_files
 
-from .conftest import FakeAnalyser, tone, write_flac
+from .conftest import FakeAnalyser, tone, write_flac, write_wav
 
 
 def run(music: Path, db: Path, analyser: FakeAnalyser, **kwargs: object):  # type: ignore[no-untyped-def]
@@ -102,6 +103,49 @@ def test_moved_retagged_and_removed_files(
     assert s.prune() == 1
     s.commit()
     assert s.counts() == {"tracks": 2, "files": 2, "failures": 1}
+
+
+def _retag(path: Path, title: str) -> None:
+    """New tags on a file, its audio left as it is: an ID3 tag put in front."""
+    text = b"\x03" + title.encode()
+    frame = b"TIT2" + len(text).to_bytes(4, "big") + b"\x00\x00" + text
+    size = bytes((len(frame) >> shift) & 0x7F for shift in (21, 14, 7, 0))
+    data = path.read_bytes()
+    if data[:3] == b"ID3":  # (the tag it had goes)
+        had = 0
+        for b in data[6:10]:
+            had = (had << 7) | (b & 0x7F)
+        data = data[10 + had :]
+    path.write_bytes(b"ID3\x04\x00\x00" + size + frame + data)
+
+
+def test_a_retagged_file_that_is_not_flac(
+    music: Path, tmp_path: Path, analyser: FakeAnalyser
+) -> None:
+    """New tags on an MP3 (no MD5 in its header to go by): known again by its packets,
+    and before anything new is analysed."""
+    album = music / "Artist" / "Album"
+    song = album / "05 F.mp3"
+    with av.open(str(song), "w") as out:
+        stream = out.add_stream("libmp3lame", rate=44100, layout="stereo")
+        mono = (np.clip(tone(700, 12, 44100), -1, 1) * 32767).astype(np.int16)
+        frame = av.AudioFrame.from_ndarray(np.stack([mono, mono]), format="s16p", layout="stereo")
+        frame.sample_rate = 44100
+        for packet in [*stream.encode(frame), *stream.encode(None)]:
+            out.mux(packet)
+    db = tmp_path / "sonic.db"
+    assert run(music, db, analyser).analysed == 3
+    was = store.Store(db).audio_id_of(str(song))
+    assert was and was.startswith("packets-sha256:")
+
+    _retag(song, "F, retagged")
+    write_wav(album / "00 New.wav", tone(300, 12, 44100))
+    said: list[str] = []
+    p = run(music, db, analyser, limit=1, report=lambda _, name: said.append(name))
+    assert (p.analysed, p.moved, said) == (0, 1, [])  # (the retagged one came first)
+    assert store.Store(db).audio_id_of(str(song)) == was
+    p = run(music, db, analyser)
+    assert (p.analysed, p.moved) == (1, 0)
 
 
 def test_an_older_analysis_is_done_again(

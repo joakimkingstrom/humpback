@@ -192,8 +192,12 @@ def analyse_folder(
     started = time.monotonic()
     known = store.known_files(level)
     failed = store.failed_files(retry=retry_failed)
+    before = store.linked_files()
     seen: set[str] = set()
     todo: list[tuple[Path, int, float]] = []
+    # Analysed before and different now: most likely new tags on the same audio. They're
+    # looked at first, by their audio alone, so retagging doesn't mean analysing again.
+    changed: set[str] = set()
     for path in music_files(folder):
         try:
             stat = path.stat()
@@ -208,11 +212,15 @@ def analyse_folder(
             progress.known += 1
         else:
             todo.append((path, stat.st_size, stat.st_mtime))
+            if key in before:
+                changed.add(key)
     progress.removed = store.forget_missing(seen, str(folder).rstrip("/") + "/")
     store.commit()
     if first:
         place = {path: i for i, path in reversed(list(enumerate(first)))}
         todo.sort(key=lambda item: place.get(str(item[0]), len(place)))  # (the rest as found)
+    if changed:
+        todo.sort(key=lambda item: str(item[0]) not in changed)
     if limit is not None:
         todo = todo[:limit]
     if not todo:
@@ -246,9 +254,12 @@ def analyse_folder(
     def moved(item: tuple[Path, int, float]) -> bool:
         """Audio that's already analysed, under a new name or with new tags: nothing to do.
         (Looked at only now, a file at a time: it means opening the file, and on a first
-        run that's every file there is.)"""
+        run that's every file there is. Only a file analysed before is read through for
+        its packets.)"""
         path, size, mtime = item
         quick = audio.quick_id(path)
+        if not quick and str(path) in changed:
+            quick = audio.packets_id(path)  # (no FLAC MD5 to go by: an MP3, say)
         if not quick or not store.is_current(quick, level):
             return False
         store.link(str(path), size, mtime, quick)

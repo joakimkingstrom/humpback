@@ -133,6 +133,29 @@ def quick_id(path: Path) -> str | None:
     return f"flac-md5:{md5}" if md5 else None
 
 
+def packets_id(path: Path) -> str | None:
+    """The audio's identity from its compressed packets, with nothing decoded: the whole
+    file is read, which is quick beside analysing it. For a file that was analysed before
+    and has changed since: new tags leave its packets as they were. (The same as an
+    analysis gives a file with no FLAC MD5; None when the file can't be read.)"""
+    try:
+        container = av.open(str(path))
+    except (av.error.FFmpegError, OSError, ValueError):
+        return None
+    with container:
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            return None
+        digest = hashlib.sha256()
+        try:
+            for packet in container.demux(stream):
+                if packet.size:
+                    digest.update(bytes(packet))
+        except (av.error.FFmpegError, ValueError):
+            pass  # (a damaged ending: an analysis hashes what could be read, too)
+    return f"packets-sha256:{digest.hexdigest()}"
+
+
 # A file must be this much longer than the stretch asked for, for only the stretch to be read.
 EXCERPT_MARGIN_S = 30.0
 

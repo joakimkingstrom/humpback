@@ -206,6 +206,10 @@ class Store:
         )
         return {path: (size, mtime) for path, size, mtime, at in rows if at in good}
 
+    def linked_files(self) -> set[str]:
+        """Every file that's been analysed before, whatever it looks like now."""
+        return {path for (path,) in self.db.execute("SELECT path FROM files")}
+
     def failed_files(self, *, retry: bool = False) -> dict[str, tuple[int, float]]:
         """The files not to try again: all that failed, or with `retry` only the ones with no
         sound in them (which another try wouldn't change)."""

@@ -36,7 +36,8 @@ The full list, and how it's stored, is in [FORMAT.md](FORMAT.md).
   go in one file (by default `.sonic/sonic.db` in the music folder; `--db` puts it elsewhere).
 - **Results belong to the audio, not the file name.** Rename, move or retag a file and it's
   recognised again without being analysed again. Two copies of the same audio share one
-  record.
+  record. (A file that isn't FLAC is recognised when it's retagged where it is; renamed and
+  retagged at once, it's analysed again.)
 - **Run it again whenever you like.** Only new and changed files are analysed. It can be
   stopped at any moment and carries on from where it was.
 - **One track per core** (`--jobs`, half the cores by default), at low priority. Each takes
