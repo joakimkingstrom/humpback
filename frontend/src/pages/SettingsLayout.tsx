@@ -66,7 +66,7 @@ import { NewMusicCard } from './NewMusicSettingsPage'
 import { OtherServersPage } from './OtherServersPage'
 import { PlaylistImagesPage } from './PlaylistImagesPage'
 import { ProfilePage } from './ProfilePage'
-import { AvailableServers, ConnectedServer, ImportEntry, OwnFolderCard, OwnLibraryCard } from './ServersPage'
+import { AvailableServers, ConnectedServer, ImportEntry, MusicFoldersCard, OwnFolderCard, OwnLibraryCard } from './ServersPage'
 import {
   AddFonts,
   ArtworkCard,
@@ -114,6 +114,7 @@ function Folders() {
         left={admin && <LibrarySettings part="schedule" />}
         right={
           <>
+            {own && <MusicFoldersCard />}
             <OwnLibraryCard />
             {own && <FolderSettings serverId={active.id} own title="Artists’ pictures in the folder" />}
           </>

@@ -5697,6 +5697,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/own-library/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Folder
+         * @description Another music folder for the library, read straight away. It joins the same library:
+         *     an artist with albums in two folders is one artist.
+         */
+        post: operations["add_folder_api_own_library_folders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/own-library/folders/{folder_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan Folder
+         * @description Scan one folder again (the library follows, as after a scan of them all).
+         */
+        post: operations["scan_folder_api_own_library_folders__folder_id__scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/own-library/folders/{folder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Folder
+         * @description Take a folder out of the library. Its files stay where they are; its tracks leave the
+         *     library (their ratings and play counts are kept, for when the folder comes back).
+         */
+        delete: operations["remove_folder_api_own_library_folders__folder_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-library/import/{server_id}": {
         parameters: {
             query?: never;
@@ -14213,6 +14275,33 @@ export interface components {
             /** Source */
             source: ("settings" | "environment") | null;
         };
+        /** MusicFolderIn */
+        MusicFolderIn: {
+            /**
+             * Path
+             * @description The folder, as the worker sees it.
+             */
+            path: string;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * MusicFolderOut
+         * @description One of the library's music folders.
+         */
+        MusicFolderOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /**
+             * Files
+             * @description Music files read from it.
+             */
+            files: number;
+        };
         /** MusicPermission */
         MusicPermission: {
             /**
@@ -14785,9 +14874,14 @@ export interface components {
         OwnLibraryOut: {
             /**
              * Folder
-             * @description None: not set up.
+             * @description The first folder. None: not set up.
              */
             folder?: string | null;
+            /**
+             * Folders
+             * @description Every music folder, the first first: they make one library, and the same track in two is the earlier folder's file.
+             */
+            folders?: components["schemas"]["MusicFolderOut"][];
             /** Name */
             name?: string | null;
             /**
@@ -30300,6 +30394,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+        };
+    };
+    add_folder_api_own_library_folders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicFolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_folder_api_own_library_folders__folder_id__scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_folder_api_own_library_folders__folder_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnLibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

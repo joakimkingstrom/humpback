@@ -603,6 +603,22 @@ class OwnLibraryIn(BaseModel):
     )
 
 
+class MusicFolderIn(BaseModel):
+    path: str = Field(
+        min_length=2, max_length=1024, description="The folder, as the worker sees it."
+    )
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+
+
+class MusicFolderOut(BaseModel):
+    """One of the library's music folders."""
+
+    id: int
+    name: str
+    path: str
+    files: int = Field(description="Music files read from it.")
+
+
 ImportPart = Literal["ratings", "plays", "playlists", "stations", "pictures"]
 IMPORT_PARTS: tuple[ImportPart, ...] = ("ratings", "plays", "playlists", "stations", "pictures")
 
@@ -650,7 +666,12 @@ class OwnImportLastOut(OwnImportOut):
 class OwnLibraryOut(BaseModel):
     """A library of Humpback's own (from the music folder's files, by their tags)."""
 
-    folder: str | None = Field(default=None, description="None: not set up.")
+    folder: str | None = Field(default=None, description="The first folder. None: not set up.")
+    folders: list[MusicFolderOut] = Field(
+        default_factory=list,
+        description="Every music folder, the first first: they make one library, and the "
+        "same track in two is the earlier folder's file.",
+    )
     name: str | None = None
     artists: int = 0
     albums: int = 0

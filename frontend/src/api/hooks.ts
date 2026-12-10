@@ -93,6 +93,26 @@ export function useReadOwnLibrary() {
   })
 }
 
+/** Add a music folder to the library ({path}), take one out ({remove}) or read one again
+ * ({scan}). */
+export function useMusicFolder() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (to: { path: string } | { remove: number } | { scan: number }) =>
+      unwrap(
+        'path' in to
+          ? api.POST('/api/own-library/folders', { body: { path: to.path } })
+          : 'remove' in to
+            ? api.DELETE('/api/own-library/folders/{folder_id}', { params: { path: { folder_id: to.remove } } })
+            : api.POST('/api/own-library/folders/{folder_id}/scan', { params: { path: { folder_id: to.scan } } }),
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.ownLibrary, data)
+      void qc.invalidateQueries({ queryKey: keys.servers })
+    },
+  })
+}
+
 export type ImportPart = NonNullable<Schemas['OwnImportIn']['parts']>[number]
 
 /** Bring things over from a Plex server's library to the own one: the parts chosen (ratings,

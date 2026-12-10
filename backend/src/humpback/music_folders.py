@@ -123,6 +123,22 @@ async def prefixes(db: AsyncSession, server: PlexServer) -> list[tuple[str, str]
     return [(folder.path, folder.path) for folder in await of(db, server.id)]
 
 
+async def remove(db: AsyncSession, server: PlexServer, folder_id: int) -> None:
+    """Take a folder out of the library: its files' rows go with it (the files stay where
+    they are), and the next scan takes its tracks out. Never the only one."""
+    folders = await of(db, server.id)
+    gone = next((f for f in folders if f.id == folder_id), None)
+    if gone is None:
+        raise NotAFolder("No such folder.")
+    left = [f for f in folders if f.id != folder_id]
+    if not left:
+        raise NotAFolder("The library's only folder can't be taken out.")
+    await db.delete(gone)
+    # (The server's own row names the first folder.)
+    server.plex_path_prefix = server.local_path_prefix = left[0].path
+    await db.flush()
+
+
 def name_of(path: str) -> str:
     return PurePosixPath(path).name or "Music"
 

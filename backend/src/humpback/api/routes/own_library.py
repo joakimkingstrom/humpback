@@ -4,12 +4,14 @@ scan of it, and how much it holds. Admins only, and nobody's shown the library i
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from humpback import music_folders, own_import, own_library
 from humpback.api.deps import AdminDep, DbDep, HttpDep, SettingsDep
 from humpback.api.schemas import (
+    MusicFolderIn,
+    MusicFolderOut,
     OwnImportIn,
     OwnImportLastOut,
     OwnImportOut,
@@ -17,7 +19,7 @@ from humpback.api.schemas import (
     OwnLibraryOut,
 )
 from humpback.api.schemas.library import IMPORT_PARTS
-from humpback.db.models import FileScan, PlexServer, UserServer
+from humpback.db.models import FileScan, MediaFile, PlexServer, UserServer
 
 router = APIRouter(prefix="/api/own-library", tags=["own library"])
 ACTIVE = ("queued", "running")
@@ -32,8 +34,21 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
         .order_by(FileScan.id.desc())
         .limit(1)
     )
+    files = dict(
+        (
+            await db.execute(
+                select(MediaFile.folder_id, func.count())
+                .where(MediaFile.server_id == server.id)
+                .group_by(MediaFile.folder_id)
+            )
+        ).all()
+    )
     return OwnLibraryOut(
         folder=server.local_path_prefix,
+        folders=[
+            MusicFolderOut(id=f.id, name=f.name, path=f.path, files=files.get(f.id, 0))
+            for f in await music_folders.of(db, server.id)
+        ],
         name=server.name,
         **await own_library.counts(db, server.id),
         cover_px=await own_library.cover_px(db),
@@ -45,17 +60,24 @@ async def _out(db: AsyncSession, server: PlexServer | None) -> OwnLibraryOut:
     )
 
 
-async def _scan(db: AsyncSession, server: PlexServer) -> None:
-    from humpback.worker import enqueue_file_scan
-
+async def _scanning(db: AsyncSession, server: PlexServer) -> bool:
     active = await db.scalar(
-        select(FileScan).where(
+        select(FileScan.id)
+        .where(
             FileScan.server_id == server.id, FileScan.kind == "scan", FileScan.status.in_(ACTIVE)
         )
+        .limit(1)
     )
-    if active is not None:
+    return active is not None
+
+
+async def _scan(db: AsyncSession, server: PlexServer, folder_id: int | None = None) -> None:
+    """Queue a scan of every folder (or of one), unless one is under way."""
+    from humpback.worker import enqueue_file_scan
+
+    if await _scanning(db, server):
         return
-    scan = FileScan(server_id=server.id, status="queued")
+    scan = FileScan(server_id=server.id, folder_id=folder_id, status="queued")
     db.add(scan)
     await db.commit()
     await db.refresh(scan)
@@ -92,6 +114,56 @@ async def scan(db: DbDep, _: AdminDep) -> OwnLibraryOut:
     server = await own_library.find(db)
     if server is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No library of its own yet")
+    await _scan(db, server)
+    return await _out(db, server)
+
+
+async def _library(db: AsyncSession) -> PlexServer:
+    server = await own_library.find(db)
+    if server is None or not server.local_path_prefix:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No library of its own yet")
+    return server
+
+
+@router.post("/folders", response_model=OwnLibraryOut, status_code=status.HTTP_201_CREATED)
+async def add_folder(body: MusicFolderIn, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """Another music folder for the library, read straight away. It joins the same library:
+    an artist with albums in two folders is one artist."""
+    server = await _library(db)
+    if await _scanning(db, server):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the scan to finish first.")
+    try:
+        folder = await music_folders.add(db, server, body.path, body.name)
+    except music_folders.NotAFolder as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    folder_id = folder.id
+    await db.commit()
+    await _scan(db, server, folder_id)
+    return await _out(db, server)
+
+
+@router.post("/folders/{folder_id}/scan", response_model=OwnLibraryOut)
+async def scan_folder(folder_id: int, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """Scan one folder again (the library follows, as after a scan of them all)."""
+    server = await _library(db)
+    if folder_id not in {f.id for f in await music_folders.of(db, server.id)}:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such folder")
+    await _scan(db, server, folder_id)
+    return await _out(db, server)
+
+
+@router.delete("/folders/{folder_id}", response_model=OwnLibraryOut)
+async def remove_folder(folder_id: int, db: DbDep, _: AdminDep) -> OwnLibraryOut:
+    """Take a folder out of the library. Its files stay where they are; its tracks leave the
+    library (their ratings and play counts are kept, for when the folder comes back)."""
+    server = await _library(db)
+    if await _scanning(db, server):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the scan to finish first.")
+    try:
+        await music_folders.remove(db, server, folder_id)
+    except music_folders.NotAFolder as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await db.commit()
     await _scan(db, server)
     return await _out(db, server)
 

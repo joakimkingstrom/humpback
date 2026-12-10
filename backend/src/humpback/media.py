@@ -67,7 +67,8 @@ async def _file(request: Request) -> Response:
         return PlainTextResponse("Not signed", status_code=403)
     if expires < time.time():
         return PlainTextResponse("Too late", status_code=403)
-    file = _inside(path, settings.media_root)
+    roots = [settings.media_root, *(Path(r) for r in settings.media_roots.split(":") if r)]
+    file = next((found for root in roots if (found := _inside(path, root)) is not None), None)
     if file is None or not file.is_file():
         return PlainTextResponse("No such file", status_code=404)
     # (Starlette's own: one byte range, or the whole file.)

@@ -648,23 +648,31 @@ async def test_a_second_folder_makes_one_library(
         title="Silence",
         **DUMMY | {"album": "Third", "date": "2008"},
     )
+    for bad in (str(folder), str(folder / "Radiohead"), str(tmp_path), "more"):
+        refused = await owner.post(f"{URL}/folders", json={"path": bad}, headers=CSRF)
+        assert refused.status_code == 422, bad
+    added = await owner.post(f"{URL}/folders", json={"path": str(more)}, headers=CSRF)
+    assert added.status_code == 201, added.text
+    # (It's being read: nothing else is added or taken out meanwhile.)
+    busy = await owner.post(f"{URL}/folders", json={"path": "/elsewhere"}, headers=CSRF)
+    assert busy.status_code == 409
     async with get_sessionmaker()() as db:
         own = await own_library.find(db)
         assert own is not None
-        for bad in (str(folder), str(folder / "Radiohead"), str(tmp_path)):
-            with pytest.raises(music_folders.NotAFolder):
-                await music_folders.add(db, own, bad)
-        second = await music_folders.add(db, own, str(more))
+        first, second = await music_folders.of(db, own.id)
         assert (second.name, second.position, second.scan_auto, second.tag_editing) == (
             "more",
             1,
             True,
             False,
         )
-        await db.commit()
-        first_id, second_id = [f.id for f in await music_folders.of(db, own.id)]
+        first_id, second_id = first.id, second.id
+        # (The scan it started is of that folder alone.)
+        assert list(await db.scalars(select(FileScan.folder_id).order_by(FileScan.id))) == [
+            None,
+            second_id,
+        ]
 
-    await owner.post(f"{URL}/scan", headers=CSRF)
     found = await _scanned(owner)
     assert (found["scan_status"], found["scan_error"]) == ("succeeded", None)
     # No new artist; two more albums (the reissue, Third); two more tracks (the same track
@@ -672,6 +680,10 @@ async def test_a_second_folder_makes_one_library(
     assert (found["artists"], found["albums"], found["tracks"]) == (3, 5, 7)
     files = "SELECT folder_id, count(*) FROM media_files GROUP BY 1 ORDER BY 1"
     assert [tuple(r) for r in await _rows(files)] == [(first_id, 7), (second_id, 3)]
+    assert [(f["id"], f["name"], f["path"], f["files"]) for f in found["folders"]] == [
+        (first_id, "music", str(folder), 7),
+        (second_id, "more", str(more), 3),
+    ]
     where = await _rows(
         "SELECT t.file_path FROM tracks t JOIN plex_servers s ON s.id = t.server_id"
         " WHERE s.kind = 'own' AND t.title IN ('Karma Police', 'Silence')"
@@ -686,11 +698,18 @@ async def test_a_second_folder_makes_one_library(
     failed = await _scanned(owner)
     assert failed["scan_status"] == "failed" and "doesn't exist" in failed["scan_error"]
     assert failed["tracks"] == 7
-    # Taken out of the library, its files' rows go, and the next scan takes its tracks out.
-    async with get_sessionmaker()() as db:
-        await db.execute(text("DELETE FROM music_folders WHERE id = :f"), {"f": second_id})
-        await db.commit()
-    await owner.post(f"{URL}/scan", headers=CSRF)
+    # Taken out of the library, its files' rows go, and the scan that follows takes its
+    # tracks out. The last folder there is can't be.
+    assert (await owner.delete(f"{URL}/folders/0", headers=CSRF)).status_code == 422
+    gone = await owner.delete(f"{URL}/folders/{second_id}", headers=CSRF)
+    assert gone.status_code == 200, gone.text
+    after = await _scanned(owner)
+    assert (after["tracks"], [f["id"] for f in after["folders"]]) == (5, [first_id])
+    last = await owner.delete(f"{URL}/folders/{first_id}", headers=CSRF)
+    assert last.status_code == 422 and "only folder" in last.json()["detail"]
+    # One folder scanned by itself.
+    assert (await owner.post(f"{URL}/folders/0/scan", headers=CSRF)).status_code == 404
+    await owner.post(f"{URL}/folders/{first_id}/scan", headers=CSRF)
     assert (await _scanned(owner))["tracks"] == 5
 
 

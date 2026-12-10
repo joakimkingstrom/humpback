@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     media_url: str = "http://media:8081"
     media_port: int = 8081
     media_root: Path = Path("/music")
+    # More folders it hands files from, for a library with several music folders: paths with
+    # ":" between them (as they're mounted in the media service, and added in Settings).
+    media_roots: str = "/music2:/music3"
     # humpback-sonic's results file (analyser/; compose's `sonic` profile writes it to a volume the
     # worker mounts read-only). Nothing is read when it isn't there.
     sonic_db: Path = Path("/sonic/sonic.db")

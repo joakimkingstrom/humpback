@@ -68,6 +68,18 @@ async def test_the_media_service_gives_only_what_was_signed(tmp_path: Path) -> N
             assert (await service.get(media.signed_url(settings, path))).status_code == 404
         assert (await service.get("/health")).status_code == 200
 
+    # A library with several music folders: files from the others too, and from nowhere else.
+    more = tmp_path / "more"
+    more.mkdir()
+    (more / "b.flac").write_bytes(b"second")
+    several = settings.model_copy(update={"media_root": root, "media_roots": f"{more}:/nowhere"})
+    transport = httpx.ASGITransport(app=media.create_app(several))
+    async with httpx.AsyncClient(transport=transport, base_url="http://media:8081") as service:
+        there = await service.get(media.signed_url(settings, str(more / "b.flac")))
+        assert (there.status_code, there.content) == (200, b"second")
+        outside = await service.get(media.signed_url(settings, str(tmp_path / "secret.txt")))
+        assert outside.status_code == 404
+
 
 async def _library(app: FastAPI, plex: FakePlex, root: Path) -> tuple[httpx.AsyncClient, int, int]:
     """An own library read from `root`, and the media service answering for its files: the

@@ -140,6 +140,9 @@ services:
     volumes:
       - data:/data
       - ${MUSIC_MOUNT:-no-music}:/music:ro
+      # (More music folders: MUSIC_MOUNT_2 and MUSIC_MOUNT_3, then added in Settings.)
+      - ${MUSIC_MOUNT_2:-no-music-2}:/music2:ro
+      - ${MUSIC_MOUNT_3:-no-music-3}:/music3:ro
       - sonic:/sonic
     depends_on:
       db-init:
@@ -176,6 +179,9 @@ services:
       - media
     volumes:
       - ${MUSIC_MOUNT:-no-music}:/music:ro
+      # (More music folders: MUSIC_MOUNT_2 and MUSIC_MOUNT_3, then added in Settings.)
+      - ${MUSIC_MOUNT_2:-no-music-2}:/music2:ro
+      - ${MUSIC_MOUNT_3:-no-music-3}:/music3:ro
     healthcheck:
       test: ["CMD", "humpback", "healthcheck", "media"]
       interval: 30s
@@ -208,6 +214,9 @@ services:
       - /tmp
     volumes:
       - ${MUSIC_MOUNT:-no-music}:/music:ro
+      # (More music folders: MUSIC_MOUNT_2 and MUSIC_MOUNT_3, then added in Settings.)
+      - ${MUSIC_MOUNT_2:-no-music-2}:/music2:ro
+      - ${MUSIC_MOUNT_3:-no-music-3}:/music3:ro
       - sonic:/sonic
       - sonic-models:/models
     networks:
@@ -350,6 +359,8 @@ volumes:
   tailscale-config:
   # Stands in for the music folder when MUSIC_MOUNT isn't set (see the worker).
   no-music:
+  no-music-2:
+  no-music-3:
   # The sonic analysis (the `sonic` profile): its results, and its downloaded models.
   sonic:
   sonic-models:
