@@ -28,6 +28,7 @@ from humpback.api.routes import (
     discover,
     duplicates,
     export,
+    federation,
     file_artwork,
     files,
     game,
@@ -255,6 +256,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sharing.public_router)
     app.include_router(cast.router)
     app.include_router(cast.public_router)
+    app.include_router(federation.router)
+    app.include_router(federation.peers)
+    app.include_router(federation.well_known)
 
     if settings.static_dir:
         _mount_spa(app, settings.static_dir)

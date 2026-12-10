@@ -1,0 +1,370 @@
+"""Servers working together (humpback.federation): what this server says of itself, what
+paired servers may ask of it, and the admin's side (Settings → Other servers).
+
+Three routers. `well_known` is for anyone: the server's name and public key. `peers` is at
+/federation, outside /api: no cookies, no CSRF header, every request signed by a paired
+server (pairing itself is signed with the key the newcomer brings, and let in by the link's
+token). `router` is the admin's, at /api/federation.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
+
+from humpback.api.deps import AdminDep, CipherDep, DbDep, HttpDep, SettingsDep
+from humpback.api.middleware import RateLimiter
+from humpback.api.ratelimit import rate_limit
+from humpback.api.schemas import (
+    FederationOut,
+    HelloOut,
+    KeyChangeOut,
+    PairIn,
+    PeerChange,
+    PeerGrantIn,
+    PeerGrantOut,
+    PeerInviteIn,
+    PeerInviteOut,
+    PeerOut,
+    ServerNameIn,
+)
+from humpback.db.models import Peer, PeerGrant, PeerInvite
+from humpback.federation import keys, pairing, signing
+from humpback.federation.keys import OurKey
+from humpback.federation.pairing import PairingError
+from humpback.federation.signing import BadSignature
+
+log = logging.getLogger(__name__)
+well_known = APIRouter(tags=["other servers"])
+peers = APIRouter(prefix="/federation", tags=["other servers"], include_in_schema=False)
+router = APIRouter(prefix="/api/federation", tags=["other servers"])
+
+MAX_BODY = 64 * 1024
+
+
+@well_known.get(pairing.WELL_KNOWN)
+async def describe(db: DbDep, settings: SettingsDep, cipher: CipherDep) -> dict[str, Any]:
+    """What this server says of itself to another: its name, where it is, and its public key
+    (with the key before it, vouching for this one, when it's been changed)."""
+    said = await pairing.described(db, settings, cipher)
+    await db.commit()  # (the key is made the first time it's asked for)
+    return said
+
+
+# --- what paired servers ask ------------------------------------------------------------
+
+
+async def _body(request: Request) -> bytes:
+    body = await request.body()
+    if len(body) > MAX_BODY:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Too much")
+    return body
+
+
+def _headers(request: Request) -> dict[str, str]:
+    return {name.lower(): value for name, value in request.headers.items()}
+
+
+def _refused(why: BadSignature) -> HTTPException:
+    """One answer whatever was wrong: nothing is given away about which pairings there are."""
+    log.info("A request signed as another server was refused: %s", why)
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, "Not a server this one is paired with")
+
+
+class From:
+    """Who a signed request is from: the paired server, and which of its people it's for."""
+
+    def __init__(self, peer: Peer, person: str | None, body: bytes, me: OurKey) -> None:
+        self.peer = peer
+        self.person = person
+        self.body = body
+        self.me = me
+
+
+async def signed_by_a_peer(request: Request, db: DbDep, cipher: CipherDep) -> From:
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        peer, person = await pairing.heard(
+            db,
+            me,
+            method=request.method,
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+        )
+    except BadSignature as exc:
+        await db.rollback()
+        raise _refused(exc) from exc
+    limiter: RateLimiter = request.app.state.rate_limiter
+    allowed = peer.requests_per_hour
+    if allowed <= 0 or not limiter.hit("peer", str(peer.id), limit=allowed, window=3600):
+        await db.commit()
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That's this hour's requests")
+    await db.commit()
+    return From(peer, person, body, me)
+
+
+FromDep = Annotated[From, Depends(signed_by_a_peer)]
+
+
+@peers.post("/pair", dependencies=[rate_limit("pair", 20, 300)])
+async def pair(
+    request: Request, db: DbDep, settings: SettingsDep, cipher: CipherDep
+) -> dict[str, Any]:
+    """Another server pairing with this one, with a link made here."""
+    body = await _body(request)
+    me = await keys.ours(db, cipher)
+    try:
+        signed = signing.read(
+            method="POST",
+            path=request.url.path,
+            query=request.url.query,
+            body=body,
+            headers=_headers(request),
+            me=me.id,
+        )
+        said = json.loads(body)
+        if not isinstance(said, dict):
+            raise ValueError
+        peer = await pairing.accept(db, me, signed, said)
+    except (BadSignature, ValueError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a pairing request") from exc
+    except PairingError as exc:
+        await db.rollback()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    await db.commit()
+    log.info("Paired with %s (%s), with a link made here", peer.name, peer.address)
+    return {"name": await keys.name(db, settings), "key_id": me.id}
+
+
+@peers.get("/hello")
+async def hello(who: FromDep, db: DbDep, settings: SettingsDep) -> dict[str, Any]:
+    """Whether this server still knows the one asking, and what the person it asks for may
+    do here."""
+    may = await pairing.grants(db, who.peer.id, who.person) if who.person else []
+    return {
+        "name": await keys.name(db, settings),
+        "you": who.peer.name,
+        "person": who.person,
+        "may": [grant.what for grant in may],
+    }
+
+
+@peers.post("/key", status_code=status.HTTP_204_NO_CONTENT)
+async def key_changed(who: FromDep, db: DbDep) -> None:
+    """The paired server's key has changed: the new one, signed with the one known here
+    (as this request is)."""
+    try:
+        said = json.loads(who.body)
+        new, proof = signing.unb64(str(said["key"])), str(said["proof"])
+    except (ValueError, KeyError, TypeError, BadSignature) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Not a key") from exc
+    peer = await db.get(Peer, who.peer.id)
+    if peer is None or not pairing.rekey(peer, new, proof):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The old key didn't sign that one")
+    await db.commit()
+    log.info("%s has a new key", peer.name)
+
+
+@peers.delete("/pairing", status_code=status.HTTP_204_NO_CONTENT)
+async def ended(who: FromDep, db: DbDep) -> None:
+    """The paired server has ended the pairing: it's ended here too."""
+    peer = await db.get(Peer, who.peer.id)
+    if peer is not None:
+        await db.delete(peer)
+        await db.commit()
+        log.info("%s ended the pairing", peer.name)
+
+
+# --- the admin's side -------------------------------------------------------------------
+
+
+def _peer_out(peer: Peer) -> PeerOut:
+    return PeerOut.model_validate(peer, from_attributes=True)
+
+
+def _invite_out(row: PeerInvite, link: str | None = None) -> PeerInviteOut:
+    return PeerInviteOut(
+        id=row.id, note=row.note, created_at=row.created_at, expires_at=row.expires_at, link=link
+    )
+
+
+def _failed(exc: PairingError) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+
+
+async def _peer(db: DbDep, peer_id: int) -> Peer:
+    peer = await db.get(Peer, peer_id)
+    if peer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pairing")
+    return peer
+
+
+@router.get("", response_model=FederationOut)
+async def overview(
+    db: DbDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> FederationOut:
+    """This server among others: its name and key, the servers it's paired with, and the
+    links waiting to be used."""
+    key = await keys.ours(db, cipher)
+    waiting = await pairing.invites(db)
+    known = list(await db.scalars(select(Peer).order_by(Peer.name, Peer.id)))
+    out = FederationOut(
+        name=await keys.name(db, settings),
+        address=settings.app_url,
+        key_id=key.id,
+        reachable=settings.app_url.startswith("https://"),
+        peers=[_peer_out(peer) for peer in known],
+        invites=[_invite_out(row) for row in waiting],
+    )
+    await db.commit()
+    return out
+
+
+@router.put("/name", status_code=status.HTTP_204_NO_CONTENT)
+async def rename(body: ServerNameIn, db: DbDep, _: AdminDep) -> None:
+    """What other servers call this one (they see it when they pair)."""
+    await keys.rename(db, body.name)
+    await db.commit()
+
+
+@router.post("/invites", response_model=PeerInviteOut, status_code=status.HTTP_201_CREATED)
+async def make_invite(
+    body: PeerInviteIn, db: DbDep, settings: SettingsDep, cipher: CipherDep, admin: AdminDep
+) -> PeerInviteOut:
+    """A link for another server's admin to pair with this one: once, within a week. It's in
+    the answer, and nowhere after."""
+    row, link = await pairing.invite(db, settings, cipher, admin.id, body.note)
+    await db.commit()
+    await db.refresh(row)
+    return _invite_out(row, link)
+
+
+@router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_invite(invite_id: int, db: DbDep, _: AdminDep) -> None:
+    row = await db.get(PeerInvite, invite_id)
+    if row is not None:
+        await db.delete(row)
+        await db.commit()
+
+
+@router.post("/pairings", response_model=PeerOut, status_code=status.HTTP_201_CREATED)
+async def pair_with(
+    body: PairIn, db: DbDep, http: HttpDep, settings: SettingsDep, cipher: CipherDep, _: AdminDep
+) -> PeerOut:
+    """Pair with the server a link came from."""
+    try:
+        peer = await pairing.redeem(db, http, settings, cipher, body.link)
+    except PairingError as exc:
+        await db.rollback()
+        raise _failed(exc) from exc
+    await db.commit()
+    await db.refresh(peer)
+    return _peer_out(peer)
+
+
+@router.patch("/pairings/{peer_id}", response_model=PeerOut)
+async def change_pairing(peer_id: int, body: PeerChange, db: DbDep, _: AdminDep) -> PeerOut:
+    """How many requests an hour the paired server is answered."""
+    peer = await _peer(db, peer_id)
+    peer.requests_per_hour = body.requests_per_hour
+    await db.commit()
+    await db.refresh(peer)
+    return _peer_out(peer)
+
+
+@router.delete("/pairings/{peer_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def end_pairing(
+    peer_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep
+) -> None:
+    """End a pairing: from now on nothing that server signs is believed here. It's told, if
+    it can be reached."""
+    peer = await _peer(db, peer_id)
+    await pairing.forget(db, http, await keys.ours(db, cipher), peer)
+    await db.commit()
+
+
+@router.post("/pairings/{peer_id}/hello", response_model=HelloOut)
+async def say_hello(
+    peer_id: int, db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep
+) -> HelloOut:
+    """Ask the paired server whether it still knows this one (a signed request it answers
+    only to a server it's paired with). If its key has changed since, that's caught up on
+    first."""
+    peer = await _peer(db, peer_id)
+    me = await keys.ours(db, cipher)
+    try:
+        if not await pairing.catch_up(db, http, peer):
+            return HelloOut(
+                ok=False,
+                detail=f"{peer.name} has a key this server can't follow from the one it knew. "
+                "End the pairing and pair again.",
+            )
+        said = await pairing.greet(http, me, peer)
+    except PairingError as exc:
+        await db.commit()
+        return HelloOut(ok=False, detail=str(exc))
+    await db.commit()
+    theirs, ours = said.get("name") or peer.name, said.get("you")
+    return HelloOut(ok=True, detail=f"{theirs} knows this server as {ours}.")
+
+
+@router.post("/key", response_model=KeyChangeOut)
+async def change_key(db: DbDep, http: HttpDep, cipher: CipherDep, _: AdminDep) -> KeyChangeOut:
+    """A new key for this server. Every paired server is told, signed with the old one; one
+    that can't be reached now follows the change when it next checks (the new key is
+    published with the old one's signature)."""
+    old, new = await keys.change(db, cipher)
+    await db.commit()
+    told: list[str] = []
+    missed: list[str] = []
+    for peer in list(await db.scalars(select(Peer).order_by(Peer.name))):
+        (told if await pairing.announce(http, old, new, peer) else missed).append(peer.name)
+    return KeyChangeOut(key_id=new.id, told=told, missed=missed)
+
+
+@router.get("/pairings/{peer_id}/grants", response_model=list[PeerGrantOut])
+async def list_grants(peer_id: int, db: DbDep, _: AdminDep) -> list[PeerGrantOut]:
+    """What that server's people may do here."""
+    await _peer(db, peer_id)
+    return [
+        PeerGrantOut.model_validate(grant, from_attributes=True)
+        for grant in await pairing.grants(db, peer_id)
+    ]
+
+
+@router.post(
+    "/pairings/{peer_id}/grants", response_model=PeerGrantOut, status_code=status.HTTP_201_CREATED
+)
+async def grant(peer_id: int, body: PeerGrantIn, db: DbDep, admin: AdminDep) -> PeerGrantOut:
+    """Let one of that server's people do something here (nothing uses these yet but the
+    hello: sharing a library will)."""
+    await _peer(db, peer_id)
+    row = await db.scalar(
+        select(PeerGrant).where(
+            PeerGrant.peer_id == peer_id,
+            PeerGrant.person == body.person,
+            PeerGrant.what == body.what,
+        )
+    )
+    if row is None:
+        row = PeerGrant(peer_id=peer_id, person=body.person, what=body.what, created_by=admin.id)
+        db.add(row)
+        await db.commit()
+        await db.refresh(row)
+    return PeerGrantOut.model_validate(row, from_attributes=True)
+
+
+@router.delete("/pairings/{peer_id}/grants/{grant_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def take_back(peer_id: int, grant_id: int, db: DbDep, _: AdminDep) -> Response:
+    row = await db.get(PeerGrant, grant_id)
+    if row is not None and row.peer_id == peer_id:
+        await db.delete(row)
+        await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

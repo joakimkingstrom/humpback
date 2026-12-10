@@ -7990,6 +7990,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/federation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description This server among others: its name and key, the servers it's paired with, and the
+         *     links waiting to be used.
+         */
+        get: operations["overview_api_federation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename
+         * @description What other servers call this one (they see it when they pair).
+         */
+        put: operations["rename_api_federation_name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Invite
+         * @description A link for another server's admin to pair with this one: once, within a week. It's in
+         *     the answer, and nowhere after.
+         */
+        post: operations["make_invite_api_federation_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Invite */
+        delete: operations["remove_invite_api_federation_invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/pairings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair With
+         * @description Pair with the server a link came from.
+         */
+        post: operations["pair_with_api_federation_pairings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Pairing
+         * @description End a pairing: from now on nothing that server signs is believed here. It's told, if
+         *     it can be reached.
+         */
+        delete: operations["end_pairing_api_federation_pairings__peer_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Pairing
+         * @description How many requests an hour the paired server is answered.
+         */
+        patch: operations["change_pairing_api_federation_pairings__peer_id__patch"];
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}/hello": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Hello
+         * @description Ask the paired server whether it still knows this one (a signed request it answers
+         *     only to a server it's paired with). If its key has changed since, that's caught up on
+         *     first.
+         */
+        post: operations["say_hello_api_federation_pairings__peer_id__hello_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Key
+         * @description A new key for this server. Every paired server is told, signed with the old one; one
+         *     that can't be reached now follows the change when it next checks (the new key is
+         *     published with the old one's signature).
+         */
+        post: operations["change_key_api_federation_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Grants
+         * @description What that server's people may do here.
+         */
+        get: operations["list_grants_api_federation_pairings__peer_id__grants_get"];
+        put?: never;
+        /**
+         * Grant
+         * @description Let one of that server's people do something here (nothing uses these yet but the
+         *     hello: sharing a library will).
+         */
+        post: operations["grant_api_federation_pairings__peer_id__grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/federation/pairings/{peer_id}/grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take Back */
+        delete: operations["take_back_api_federation_pairings__peer_id__grants__grant_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/humpback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe
+         * @description What this server says of itself to another: its name, where it is, and its public key
+         *     (with the key before it, vouching for this one, when it's been changed).
+         */
+        get: operations["describe__well_known_humpback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10444,6 +10675,27 @@ export interface components {
             /** Source */
             source: ("settings" | "environment") | null;
         };
+        /**
+         * FederationOut
+         * @description This server among others: what it's called, where, its key, and who it knows.
+         */
+        FederationOut: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Key Id */
+            key_id: string;
+            /**
+             * Reachable
+             * @description The address is https: other servers can use a link made here.
+             */
+            reachable: boolean;
+            /** Peers */
+            peers: components["schemas"]["PeerOut"][];
+            /** Invites */
+            invites: components["schemas"]["PeerInviteOut"][];
+        };
         /** FileScanOut */
         FileScanOut: {
             /** Id */
@@ -11253,6 +11505,16 @@ export interface components {
              */
             albums: number;
         };
+        /** HelloOut */
+        HelloOut: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Detail
+             * @description What the other server said, or why it couldn't be asked.
+             */
+            detail: string;
+        };
         /** HideSuggestionIn */
         HideSuggestionIn: {
             /** Key */
@@ -11719,6 +11981,21 @@ export interface components {
              * @description The latest finished, newest first.
              */
             finished: components["schemas"]["JobOut"][];
+        };
+        /** KeyChangeOut */
+        KeyChangeOut: {
+            /** Key Id */
+            key_id: string;
+            /**
+             * Told
+             * @description Paired servers that took the new key.
+             */
+            told: string[];
+            /**
+             * Missed
+             * @description Those that couldn't be told: they catch up when they next check.
+             */
+            missed: string[];
         };
         /** LastFmImportIn */
         LastFmImportIn: {
@@ -13765,6 +14042,14 @@ export interface components {
         OwnPermissionIn: {
             own: components["schemas"]["MusicPermission"] | null;
         };
+        /** PairIn */
+        PairIn: {
+            /**
+             * Link
+             * @description The other server's link.
+             */
+            link: string;
+        };
         /**
          * PasskeyAnswer
          * @description What the browser's passkey prompt gave back (its `toJSON()`).
@@ -13805,6 +14090,100 @@ export interface components {
             current?: string | null;
             /** New */
             new: string;
+        };
+        /** PeerChange */
+        PeerChange: {
+            /**
+             * Requests Per Hour
+             * @description 0: nothing is answered.
+             */
+            requests_per_hour: number;
+        };
+        /** PeerGrantIn */
+        PeerGrantIn: {
+            /** Person */
+            person: string;
+            /** What */
+            what: string;
+        };
+        /** PeerGrantOut */
+        PeerGrantOut: {
+            /** Person */
+            person: string;
+            /** What */
+            what: string;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PeerInviteIn */
+        PeerInviteIn: {
+            /**
+             * Note
+             * @description Who it's for.
+             */
+            note?: string | null;
+        };
+        /** PeerInviteOut */
+        PeerInviteOut: {
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Link
+             * @description Only when it's just been made.
+             */
+            link?: string | null;
+        };
+        /** PeerOut */
+        PeerOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Key Id */
+            key_id: string;
+            /**
+             * Invited
+             * @description It used a link made here (else: this one used its link).
+             */
+            invited: boolean;
+            /** Requests Per Hour */
+            requests_per_hour: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Key Changed At */
+            key_changed_at: string | null;
+            /**
+             * Last Heard At
+             * @description Its last signed request here.
+             */
+            last_heard_at: string | null;
+            /**
+             * Last Reached At
+             * @description Our last request it answered.
+             */
+            last_reached_at: string | null;
         };
         /** PersonPermissionOut */
         PersonPermissionOut: {
@@ -16276,6 +16655,11 @@ export interface components {
         SelectSectionsIn: {
             /** Keys */
             keys: string[];
+        };
+        /** ServerNameIn */
+        ServerNameIn: {
+            /** Name */
+            name: string;
         };
         /**
          * ServerOut
@@ -33234,6 +33618,385 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_federation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FederationOut"];
+                };
+            };
+        };
+    };
+    rename_api_federation_name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_invite_api_federation_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerInviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_invite_api_federation_invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pair_with_api_federation_pairings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_pairing_api_federation_pairings__peer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_pairing_api_federation_pairings__peer_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_hello_api_federation_pairings__peer_id__hello_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelloOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_key_api_federation_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyChangeOut"];
+                };
+            };
+        };
+    };
+    list_grants_api_federation_pairings__peer_id__grants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerGrantOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_api_federation_pairings__peer_id__grants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeerGrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeerGrantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_api_federation_pairings__peer_id__grants__grant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer_id: number;
+                grant_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    describe__well_known_humpback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

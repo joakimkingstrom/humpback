@@ -2,25 +2,8 @@ import { useState } from 'react'
 import { useAddAppPassword, useAppPasswords, useRemoveAppPassword } from '../api/accounts'
 import { errorMessage } from '../api/client'
 import { fieldClass } from './looks'
+import { ToCopy } from './ToCopy'
 import { Button, Card, Notice, Spinner } from './ui'
-
-/** One thing to type into the other app, with a button to copy it. */
-function ToCopy({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="w-24 shrink-0 text-muted">{label}</span>
-      <code className="min-w-0 flex-1 break-all rounded bg-surface-2 px-2 py-1 text-xs">{value}</code>
-      <Button
-        size="sm"
-        aria-label={`Copy the ${label.toLowerCase()}`}
-        onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </Button>
-    </div>
-  )
-}
 
 /** Profile: passwords for other apps, the ones that speak Subsonic (Symfonium, Feishin, …),
  * to play this Humpback's library from them. Only where there's a music folder: that's the

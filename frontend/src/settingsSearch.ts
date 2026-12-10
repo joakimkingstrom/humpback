@@ -106,6 +106,11 @@ export function settingsGroups(owner: boolean, admin: boolean): Group[] {
           keywords: 'song songs track tracks popularity Last.fm listeners top tracks sync schedule',
         },
         { to: '/settings/tailscale', label: 'Tailscale', keywords: 'tailnet remote access HTTPS certificate Serve Funnel internet ts.net' },
+        {
+          to: '/settings/other-servers',
+          label: 'Other servers',
+          keywords: 'pair pairing invite link federation friends another Humpback server key revoke signed requests limit',
+        },
         ...(owner
           ? [
               {
